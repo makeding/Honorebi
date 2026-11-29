@@ -76,6 +76,9 @@ class KomorebiDeepLinkTest {
         assertNull(KomorebiDeepLink.parse("komorebi://recording/123?position"))
         assertNull(KomorebiDeepLink.parse("komorebi://recording/123?position=abc"))
         assertNull(KomorebiDeepLink.parse("komorebi://recording/123?position=10&position=20"))
+        assertNull(KomorebiDeepLink.parse("komorebi://recording/123?t=-1"))
+        assertNull(KomorebiDeepLink.parse("komorebi://recording/123?t=abc"))
+        assertNull(KomorebiDeepLink.parse("komorebi://recording/123?position=10&t=20"))
     }
 
     @Test

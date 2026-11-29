@@ -634,8 +634,10 @@ fun rememberManagedExoPlayer(
                         val prevVolume = exoPlayer.volume
                         try {
                             exoPlayer.volume = 0f
+                            exoPlayer.seekTo(exoPlayer.currentPosition)
                             exoPlayer.play()
                             val rendered = kotlinx.coroutines.withTimeoutOrNull(2000L) { signal.await() } != null
+                            if (rendered) delay(150L)
                             Log.i(TAG, "Muted 1-frame render finished: rendered=$rendered")
                         } finally {
                             standbyFrameRenderedSignalRef.compareAndSet(signal, null)
