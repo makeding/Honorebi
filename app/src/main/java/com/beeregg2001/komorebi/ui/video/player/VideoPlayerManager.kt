@@ -84,16 +84,19 @@ private fun RecordedProgram.epgDurationUs(): Long {
     }.getOrDefault(C.TIME_UNSET)
 }
 
-internal fun Throwable.hasHttpResponseCode(responseCode: Int): Boolean {
+internal fun Throwable.httpResponseCodeOrNull(): Int? {
     var cause: Throwable? = this
     while (cause != null) {
-        if (cause is HttpDataSource.InvalidResponseCodeException && cause.responseCode == responseCode) {
-            return true
+        if (cause is HttpDataSource.InvalidResponseCodeException) {
+            return cause.responseCode
         }
         cause = cause.cause
     }
-    return false
+    return null
 }
+
+internal fun Throwable.hasHttpResponseCode(responseCode: Int): Boolean =
+    httpResponseCodeOrNull() == responseCode
 
 /** How a caller-owned, bounded recovery policy wants this player error handled. */
 sealed interface PlayerErrorRecovery {

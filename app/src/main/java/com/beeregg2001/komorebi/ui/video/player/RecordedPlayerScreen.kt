@@ -539,6 +539,9 @@ internal fun RecordedPlayerScreen(
     }
     val sourceBytesRead = remember(tsRecoveryPolicy) { AtomicLong(0L) }
     var tsRecoveryFailure by remember(tsRecoveryPolicy) { mutableStateOf<String?>(null) }
+    var serverErrorRetryCount by remember(recordedPlaybackFence.identity, vs.currentQuality.value) {
+        mutableIntStateOf(0)
+    }
     val renewStreamSession: suspend (ExoPlayer) -> Boolean = { player ->
         if (!currentPlaybackFence.accepts() || currentProgram.id == 0 || vs.currentQuality.value.isBlank()) {
             false
@@ -615,7 +618,12 @@ internal fun RecordedPlayerScreen(
             videoHeight = h
             pixelWidthHeightRatio = ratio
         },
-        onBufferingChanged = { isBuffering = it },
+        onBufferingChanged = { buffering ->
+            isBuffering = buffering
+            if (!buffering && tsRecoveryFailure == null) {
+                serverErrorRetryCount = 0
+            }
+        },
         settingsViewModel = settingsViewModel,
         onPlaybackEnded = {
             handlePlaybackEnded()
@@ -659,7 +667,20 @@ internal fun RecordedPlayerScreen(
             val token = currentPlaybackFence.tokenOrNull()
             if (!currentPlaybackFence.accepts() || token == null) return@rememberManagedExoPlayer PlayerErrorRecovery.UseDefault
             val budget = switchFailureBudget
-                ?: return@rememberManagedExoPlayer PlayerErrorRecovery.UseDefault
+            if (budget == null) {
+                val httpStatusCode = error.httpResponseCodeOrNull()
+                if (httpStatusCode != null && httpStatusCode >= 500) {
+                    serverErrorRetryCount += 1
+                    if (serverErrorRetryCount <= 2 && renewStreamSession(player)) {
+                        return@rememberManagedExoPlayer PlayerErrorRecovery.Handled
+                    }
+                    isBuffering = false
+                    tsRecoveryFailure = "サーバーで映像の生成に失敗しました（HTTP $httpStatusCode）"
+                    onShowControlsChange(true)
+                    return@rememberManagedExoPlayer PlayerErrorRecovery.Handled
+                }
+                return@rememberManagedExoPlayer PlayerErrorRecovery.UseDefault
+            }
             val decision = if (error.hasHttpResponseCode(422)) budget.onHttp422() else budget.onPlaybackError()
             when (decision) {
                 RecordedSwitchFailureDecision.RenewSession -> {

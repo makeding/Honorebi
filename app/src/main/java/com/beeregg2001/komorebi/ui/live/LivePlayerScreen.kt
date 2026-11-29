@@ -4,10 +4,12 @@ package com.beeregg2001.komorebi.ui.live
 
 import com.beeregg2001.komorebi.ui.player.PlaybackLoadingNotice
 
+import android.graphics.Bitmap
 import android.os.Build
 import android.os.PowerManager
 import android.os.SystemClock
 import android.util.Log
+import android.view.SurfaceView
 import androidx.annotation.OptIn
 import androidx.annotation.RequiresApi
 import androidx.compose.animation.*
@@ -39,6 +41,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.media3.common.*
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.AspectRatioFrameLayout
+import androidx.media3.ui.PlayerView
 import com.beeregg2001.komorebi.media.SystemMediaSession
 import androidx.tv.material3.*
 import com.beeregg2001.komorebi.common.AppStrings
@@ -132,6 +135,9 @@ fun LivePlayerScreen(
     var hasStoppedByLifecycle by remember { mutableStateOf(false) }
     var isPausedAfterStandby by remember { mutableStateOf(false) }
     var standbyStartedElapsedMs by remember { mutableStateOf<Long?>(null) }
+    var mainPlayerView by remember { mutableStateOf<PlayerView?>(null) }
+    var standbySnapshot by remember { mutableStateOf<Bitmap?>(null) }
+    var standbySnapshotGeneration by remember { mutableIntStateOf(0) }
     val channelBrowserOpenTrace = remember { ChannelBrowserOpenTrace() }
 
     val groupedChannels by channelViewModel.groupedChannels.collectAsState()
@@ -583,12 +589,44 @@ fun LivePlayerScreen(
         livePlayerViewModel.onDeviceNetworkChanged(isNetworkAvailable)
     }
 
+    fun clearStandbySnapshot() {
+        standbySnapshotGeneration++
+        standbySnapshot?.let { if (!it.isRecycled) it.recycle() }
+        standbySnapshot = null
+    }
+
     fun stopLiveForLifecycle(reason: String, isStandby: Boolean = false) {
         if (isStandby && standbyStartedElapsedMs == null) {
             standbyStartedElapsedMs = SystemClock.elapsedRealtime()
         }
         if (!hasStoppedByLifecycle) {
             hasStoppedByLifecycle = true
+            val surfaceView = if (isStandby && !isTifChannel && standbySnapshot == null) {
+                findSurfaceView(mainPlayerView?.videoSurfaceView)
+            } else {
+                null
+            }
+            if (surfaceView != null && surfaceView.holder.surface?.isValid == true) {
+                val captureGen = ++standbySnapshotGeneration
+                mainPlayer?.playWhenReady = false
+                captureSurfaceSnapshotForStandby(surfaceView) { captured ->
+                    if (captured != null) {
+                        if ((hasStoppedByLifecycle || isPausedAfterStandby) && standbySnapshotGeneration == captureGen) {
+                            standbySnapshot?.let { if (!it.isRecycled) it.recycle() }
+                            standbySnapshot = captured
+                        } else if (!captured.isRecycled) {
+                            captured.recycle()
+                        }
+                    }
+                    if (hasStoppedByLifecycle) {
+                        livePlayerViewModel.releasePlayers(reason)
+                    }
+                }
+                return
+            }
+            livePlayerViewModel.releasePlayers(reason)
+        } else if (!isStandby) {
+            clearStandbySnapshot()
             livePlayerViewModel.releasePlayers(reason)
         }
     }
@@ -601,6 +639,7 @@ fun LivePlayerScreen(
         isPausedAfterStandby = false
         hasStoppedByLifecycle = false
         standbyStartedElapsedMs = null
+        clearStandbySnapshot()
         ps.retryKey++
         if (ps.isDualDisplayMode) livePlayerViewModel.retryDual(uiContext)
         channelViewModel.fetchChannels()
@@ -801,6 +840,7 @@ fun LivePlayerScreen(
 
     LaunchedEffect(currentChannelItem.id) {
         isPausedAfterStandby = false
+        clearStandbySnapshot()
         chasePlaybackFence.invalidate()
         chaseLookupJob?.cancel()
         chaseLookupJob = null
@@ -813,6 +853,7 @@ fun LivePlayerScreen(
 
     DisposableEffect(Unit) {
         onDispose {
+            clearStandbySnapshot()
             chasePlaybackFence.invalidate()
             chaseLookupJob?.cancel()
             recordActionGeneration++
@@ -1181,6 +1222,8 @@ fun LivePlayerScreen(
             } else PlayerSurface(
                 player = mainPlayer,
                 resizeMode = mainResizeMode,
+                onViewCreated = { mainPlayerView = it },
+                onViewUpdated = { mainPlayerView = it },
                 modifier = mainPlayerModifier
                     .graphicsLayer {
                         if (ps.crop.isEnabled) {
@@ -1330,9 +1373,10 @@ fun LivePlayerScreen(
             enter = fadeIn(),
             exit = fadeOut(),
         ) {
-            PlaybackLoadingNotice(
-                message = "一時停止中（決定キーで再開）",
-                loading = false,
+            StandbyPausedOverlay(
+                snapshot = standbySnapshot,
+                channelName = currentChannelItem.name,
+                programTitle = currentChannelItem.programPresent?.title,
             )
         }
 

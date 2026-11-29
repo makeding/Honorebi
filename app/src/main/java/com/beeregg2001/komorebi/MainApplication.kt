@@ -59,6 +59,9 @@ class MainApplication : Application(), Configuration.Provider, ImageLoaderFactor
                     .build()
             }
             .crossfade(false)
+            // Android 8.0/8.1 (e.g. HiSilicon bigfish) can SIGSEGV in native createBitmap
+            // when decoding into Bitmap.Config.HARDWARE.
+            .allowHardware(Build.VERSION.SDK_INT >= Build.VERSION_CODES.P)
             .build()
     }
 
