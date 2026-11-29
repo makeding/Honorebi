@@ -342,6 +342,13 @@ fun rememberManagedExoPlayer(
             initiallyForeground = lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
         )
     }
+    val pendingPausedFrameRefreshRef = remember(
+        recordedPlaybackFence.identity,
+        constructionKey,
+        captionQuality,
+        smbServerList,
+        dataBroadcastingCallback,
+    ) { AtomicBoolean(false) }
     val playerRuntime = remember(
         recordedPlaybackFence.identity,
         constructionKey,
@@ -525,6 +532,17 @@ fun rememberManagedExoPlayer(
                         }
                     }
 
+                    override fun onSurfaceSizeChanged(width: Int, height: Int) {
+                        if (width > 0 && height > 0 &&
+                            pendingPausedFrameRefreshRef.compareAndSet(true, false) &&
+                            !managedPlayer.playWhenReady &&
+                            managedPlayer.playbackState != Player.STATE_IDLE
+                        ) {
+                            Log.i(TAG, "Refreshing paused frame after standby surface attach (${width}x${height})")
+                            managedPlayer.seekTo(managedPlayer.currentPosition)
+                        }
+                    }
+
                     override fun onMetadata(metadata: Metadata) {
                         if (!captionFence.accepts()) return
                         for (i in 0 until metadata.length()) {
@@ -566,6 +584,7 @@ fun rememberManagedExoPlayer(
     val wasPlayingBeforeStandbyRef = remember(playerRuntime) { AtomicBoolean(false) }
 
     fun pauseForStandby(reason: String) {
+        pendingPausedFrameRefreshRef.set(false)
         if (standbyStartedElapsedMsRef.compareAndSet(-1L, SystemClock.elapsedRealtime())) {
             wasPlayingBeforeStandbyRef.set(exoPlayer.playWhenReady)
         }
@@ -591,13 +610,25 @@ fun rememberManagedExoPlayer(
         val durationMs = (SystemClock.elapsedRealtime() - startedAt).coerceAtLeast(0L)
         if (wasPlaying && com.beeregg2001.komorebi.ui.main.shouldAutoResumeAfterStandby(durationMs)) {
             Log.i(TAG, "Auto-resuming ExoPlayer after short standby (${durationMs}ms, reason=$reason)")
+            pendingPausedFrameRefreshRef.set(false)
             exoPlayer.play()
         } else {
             Log.i(
                 TAG,
                 "Keeping ExoPlayer paused after standby (${durationMs}ms, wasPlaying=$wasPlaying, reason=$reason)",
             )
-            if (wasPlaying) currentOnPausedAfterStandby.value()
+            if (wasPlaying) {
+                currentOnPausedAfterStandby.value()
+                if (exoPlayer.playbackState != Player.STATE_IDLE &&
+                    exoPlayer.surfaceSize.width > 0 &&
+                    exoPlayer.surfaceSize.height > 0
+                ) {
+                    pendingPausedFrameRefreshRef.set(false)
+                    exoPlayer.seekTo(exoPlayer.currentPosition)
+                } else {
+                    pendingPausedFrameRefreshRef.set(true)
+                }
+            }
         }
     }
 
