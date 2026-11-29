@@ -99,8 +99,30 @@ fun LiveContent(
     val channelLogoUrls by channelViewModel.channelLogoUrls.collectAsState()
     val backendType by settingsViewModel.backendType.collectAsState(initial = "KONOMITV")
 
+    val selectedGenreId by channelViewModel.selectedLiveGenreId.collectAsState()
+    val savedFocusedChannelId by channelViewModel.lastFocusedLiveChannelId.collectAsState()
+    val effectiveTargetChannelId = if (isReturningFromPlayer) {
+        lastFocusedChannelId ?: savedFocusedChannelId
+    } else {
+        savedFocusedChannelId ?: lastFocusedChannelId
+    }
+
+    val visibleRows = remember(liveRows, selectedGenreId) {
+        if (selectedGenreId == null) {
+            liveRows
+        } else {
+            liveRows.filter { it.genreId == selectedGenreId }
+        }
+    }
+    val showGenreChips = liveRows.size > 1
+
+    val initialScrollIndex = remember(effectiveTargetChannelId, visibleRows, showGenreChips) {
+        val targetId = effectiveTargetChannelId ?: return@remember 0
+        val flatIdx = findFlatChunkIndex(visibleRows, targetId)
+        if (flatIdx >= 0) flatIdx + if (showGenreChips) 1 else 0 else 0
+    }
     val imageLoader = rememberChannelLogoImageLoader()
-    val listState = rememberLazyListState()
+    val listState = rememberLazyListState(initialFirstVisibleItemIndex = initialScrollIndex)
     LaunchedEffect(contentTopRequestId) {
         if (contentTopRequestId > 0L &&
             (listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0)
@@ -121,13 +143,6 @@ fun LiveContent(
     val showDanmakuHeat = backendType != "EDCB"
     val upEdgeRequester = topBarFocusRequester ?: topNavFocusRequester
 
-    val selectedGenreId by channelViewModel.selectedLiveGenreId.collectAsState()
-    val savedFocusedChannelId by channelViewModel.lastFocusedLiveChannelId.collectAsState()
-    val effectiveTargetChannelId = if (isReturningFromPlayer) {
-        lastFocusedChannelId ?: savedFocusedChannelId
-    } else {
-        savedFocusedChannelId ?: lastFocusedChannelId
-    }
     var focusedChannel by remember { mutableStateOf<UiChannelState?>(null) }
     var contentEntryReady by remember { mutableStateOf(false) }
     var lastFocusedChipRequester by remember(liveRows) { mutableStateOf(activeChipFocusRequester) }
@@ -143,14 +158,6 @@ fun LiveContent(
             channelViewModel.selectLiveGenre(null)
         }
         channelViewModel.prefetchChannelLogoUrls(liveRows.flatMap { it.channels }.map { it.channel })
-    }
-
-    val visibleRows = remember(liveRows, selectedGenreId) {
-        if (selectedGenreId == null) {
-            liveRows
-        } else {
-            liveRows.filter { it.genreId == selectedGenreId }
-        }
     }
 
     val firstNonEmptyRowIdx = remember(visibleRows) {
@@ -180,14 +187,14 @@ fun LiveContent(
         }
     }
 
-    val showGenreChips = liveRows.size > 1
-
-    LaunchedEffect(visibleRows, liveRows) {
+    LaunchedEffect(visibleRows, liveRows, effectiveTargetChannelId) {
         val visibleChannels = visibleRows.flatMap { it.channels }
         if (visibleChannels.isNotEmpty()) {
             val currentId = focusedChannel?.channel?.id
             if (currentId == null) {
-                focusedChannel = visibleChannels.firstOrNull()
+                focusedChannel = effectiveTargetChannelId
+                    ?.let { targetId -> visibleChannels.find { it.channel.id == targetId } }
+                    ?: visibleChannels.firstOrNull()
             } else {
                 val updatedChannel = visibleChannels.find { it.channel.id == currentId }
                 // N〇K除外モードの切替やジャンル絞り込みで注視中のチャンネルが一覧から消えたときは、
@@ -221,8 +228,12 @@ fun LiveContent(
             if (targetId != null) {
                 val flatIdx = findFlatChunkIndex(visibleRows, targetId)
                 if (flatIdx != -1) {
-                    listState.scrollToItem(flatIdx + if (showGenreChips) 1 else 0)
-                    withFrameNanos { }
+                    val targetListIdx = flatIdx + if (showGenreChips) 1 else 0
+                    val alreadyVisible = listState.layoutInfo.visibleItemsInfo.any { it.index == targetListIdx }
+                    if (!alreadyVisible) {
+                        listState.scrollToItem(targetListIdx)
+                        withFrameNanos { }
+                    }
                     if (targetChannelFocusRequester.safeRequestFocusWithRetry("LiveChannelTarget")) {
                         consumeReturn()
                     } else {

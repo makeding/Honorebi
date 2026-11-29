@@ -172,8 +172,6 @@ fun TifLivePlayerScreen(
     val powerManager = remember(context) { context.getSystemService(PowerManager::class.java) }
     val systemSleepAllowed by ScreensaverInteractionTracker.systemSleepAllowed.collectAsState()
     val playerIdleOwner = remember { Any() }
-    var standbyStartedElapsedMs by remember(lifecycleOwner) { mutableStateOf<Long?>(null) }
-    var isPausedAfterStandby by remember(lifecycleOwner) { mutableStateOf(false) }
     var isStarted by remember(lifecycleOwner) {
         mutableStateOf(
             lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) &&
@@ -196,10 +194,7 @@ fun TifLivePlayerScreen(
     var sessionGeneration by remember(lifecycleOwner) { mutableIntStateOf(0) }
     var activeViewForLifecycle by remember { mutableStateOf<TvView?>(null) }
 
-    fun stopTifForLifecycle(isStandby: Boolean = false) {
-        if (isStandby && standbyStartedElapsedMs == null) {
-            standbyStartedElapsedMs = SystemClock.elapsedRealtime()
-        }
+    fun stopTifForLifecycle() {
         activeViewForLifecycle?.reset()
         activeViewForLifecycle = null
         isStarted = false
@@ -211,32 +206,14 @@ fun TifLivePlayerScreen(
             powerManager?.isInteractive != false &&
             lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
         ) {
-            val startedAt = standbyStartedElapsedMs
-            standbyStartedElapsedMs = null
-            if (!videoOnly && startedAt != null) {
-                val durationMs = (SystemClock.elapsedRealtime() - startedAt).coerceAtLeast(0L)
-                if (!com.beeregg2001.komorebi.ui.main.shouldAutoResumeAfterStandby(durationMs)) {
-                    isPausedAfterStandby = true
-                    onShowOverlayChange(true)
-                    return
-                }
-            }
-            isPausedAfterStandby = false
             sessionGeneration++
             isStarted = true
         }
     }
 
-    LaunchedEffect(channel.id) {
-        if (isPausedAfterStandby) {
-            isPausedAfterStandby = false
-            startTifIfEligible()
-        }
-    }
-
     LaunchedEffect(pausedExternal) {
         if (pausedExternal) {
-            if (isStarted) stopTifForLifecycle(isStandby = false)
+            if (isStarted) stopTifForLifecycle()
         } else if (isDeviceInteractive) {
             startTifIfEligible()
         }
@@ -244,7 +221,7 @@ fun TifLivePlayerScreen(
 
     LaunchedEffect(isDeviceInteractive) {
         if (!isDeviceInteractive) {
-            if (isStarted) stopTifForLifecycle(isStandby = true)
+            if (isStarted) stopTifForLifecycle()
         } else {
             startTifIfEligible()
         }
@@ -255,11 +232,11 @@ fun TifLivePlayerScreen(
             when (event) {
                 Lifecycle.Event.ON_PAUSE -> {
                     if (powerManager?.isInteractive == false) {
-                        stopTifForLifecycle(isStandby = true)
+                        stopTifForLifecycle()
                     }
                 }
                 Lifecycle.Event.ON_STOP -> {
-                    stopTifForLifecycle(isStandby = powerManager?.isInteractive == false)
+                    stopTifForLifecycle()
                 }
                 Lifecycle.Event.ON_START, Lifecycle.Event.ON_RESUME -> {
                     startTifIfEligible()
@@ -692,19 +669,6 @@ fun TifLivePlayerScreen(
                 val isOkKey = event.key == Key.DirectionCenter ||
                     event.key == Key.Enter ||
                     event.key == Key.NumPadEnter
-                if (!videoOnly && isPausedAfterStandby && !isMiniListOpen && !controlHasFocus &&
-                    (isOkKey ||
-                        native.keyCode == android.view.KeyEvent.KEYCODE_MEDIA_PLAY ||
-                        native.keyCode == android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
-                ) {
-                    if (event.type == KeyEventType.KeyUp && native.repeatCount == 0) {
-                        isPausedAfterStandby = false
-                        standbyStartedElapsedMs = null
-                        sessionGeneration++
-                        isStarted = true
-                    }
-                    return@onPreviewKeyEvent true
-                }
                 if (isOkKey && event.type == KeyEventType.KeyUp && consumeNextOkKeyUp) {
                     consumeNextOkKeyUp = false
                     return@onPreviewKeyEvent true
@@ -756,11 +720,6 @@ fun TifLivePlayerScreen(
         if (target == null) {
             if (videoOnly && pausedExternal) {
                 // Hosted inside LivePlayerScreen, which draws the paused notice.
-            } else if (isPausedAfterStandby) {
-                PlaybackLoadingNotice(
-                    message = "一時停止中（決定キーで再開）",
-                    loading = false,
-                )
             } else {
                 TifStatusBanner(
                     text = when {

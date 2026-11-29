@@ -4,12 +4,10 @@ package com.beeregg2001.komorebi.ui.live
 
 import com.beeregg2001.komorebi.ui.player.PlaybackLoadingNotice
 
-import android.graphics.Bitmap
 import android.os.Build
 import android.os.PowerManager
 import android.os.SystemClock
 import android.util.Log
-import android.view.SurfaceView
 import androidx.annotation.OptIn
 import androidx.annotation.RequiresApi
 import androidx.compose.animation.*
@@ -41,7 +39,6 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.media3.common.*
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.AspectRatioFrameLayout
-import androidx.media3.ui.PlayerView
 import com.beeregg2001.komorebi.media.SystemMediaSession
 import androidx.tv.material3.*
 import com.beeregg2001.komorebi.common.AppStrings
@@ -133,11 +130,6 @@ fun LivePlayerScreen(
         com.beeregg2001.komorebi.media.LocalBackgroundAudioPlaybackEnabled.current
     )
     var hasStoppedByLifecycle by remember { mutableStateOf(false) }
-    var isPausedAfterStandby by remember { mutableStateOf(false) }
-    var standbyStartedElapsedMs by remember { mutableStateOf<Long?>(null) }
-    var mainPlayerView by remember { mutableStateOf<PlayerView?>(null) }
-    var standbySnapshot by remember { mutableStateOf<Bitmap?>(null) }
-    var standbySnapshotGeneration by remember { mutableIntStateOf(0) }
     val channelBrowserOpenTrace = remember { ChannelBrowserOpenTrace() }
 
     val groupedChannels by channelViewModel.groupedChannels.collectAsState()
@@ -589,44 +581,9 @@ fun LivePlayerScreen(
         livePlayerViewModel.onDeviceNetworkChanged(isNetworkAvailable)
     }
 
-    fun clearStandbySnapshot() {
-        standbySnapshotGeneration++
-        standbySnapshot?.let { if (!it.isRecycled) it.recycle() }
-        standbySnapshot = null
-    }
-
-    fun stopLiveForLifecycle(reason: String, isStandby: Boolean = false) {
-        if (isStandby && standbyStartedElapsedMs == null) {
-            standbyStartedElapsedMs = SystemClock.elapsedRealtime()
-        }
+    fun stopLiveForLifecycle(reason: String) {
         if (!hasStoppedByLifecycle) {
             hasStoppedByLifecycle = true
-            val surfaceView = if (isStandby && !isTifChannel && standbySnapshot == null) {
-                findSurfaceView(mainPlayerView?.videoSurfaceView)
-            } else {
-                null
-            }
-            if (surfaceView != null && surfaceView.holder.surface?.isValid == true) {
-                val captureGen = ++standbySnapshotGeneration
-                mainPlayer?.playWhenReady = false
-                captureSurfaceSnapshotForStandby(surfaceView) { captured ->
-                    if (captured != null) {
-                        if ((hasStoppedByLifecycle || isPausedAfterStandby) && standbySnapshotGeneration == captureGen) {
-                            standbySnapshot?.let { if (!it.isRecycled) it.recycle() }
-                            standbySnapshot = captured
-                        } else if (!captured.isRecycled) {
-                            captured.recycle()
-                        }
-                    }
-                    if (hasStoppedByLifecycle) {
-                        livePlayerViewModel.releasePlayers(reason)
-                    }
-                }
-                return
-            }
-            livePlayerViewModel.releasePlayers(reason)
-        } else if (!isStandby) {
-            clearStandbySnapshot()
             livePlayerViewModel.releasePlayers(reason)
         }
     }
@@ -636,10 +593,7 @@ fun LivePlayerScreen(
             TAG,
             "Live screen resuming ($reason): channel=${currentChannelItem.displayChannelId}"
         )
-        isPausedAfterStandby = false
         hasStoppedByLifecycle = false
-        standbyStartedElapsedMs = null
-        clearStandbySnapshot()
         ps.retryKey++
         if (ps.isDualDisplayMode) livePlayerViewModel.retryDual(uiContext)
         channelViewModel.fetchChannels()
@@ -650,22 +604,6 @@ fun LivePlayerScreen(
             powerManager?.isInteractive != false &&
             lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
         ) {
-            val startedAt = standbyStartedElapsedMs
-            standbyStartedElapsedMs = null
-            if (startedAt != null) {
-                val durationMs = (SystemClock.elapsedRealtime() - startedAt).coerceAtLeast(0L)
-                if (!com.beeregg2001.komorebi.ui.main.shouldAutoResumeAfterStandby(durationMs)) {
-                    Log.i(
-                        TAG,
-                        "Live screen staying paused after long standby (${durationMs}ms, reason=$reason): channel=${currentChannelItem.displayChannelId}"
-                    )
-                    hasStoppedByLifecycle = false
-                    isPausedAfterStandby = true
-                    onShowOverlayChange(true)
-                    channelViewModel.fetchChannels()
-                    return
-                }
-            }
             resumeLiveNow(reason)
         }
     }
@@ -673,7 +611,7 @@ fun LivePlayerScreen(
     LaunchedEffect(isDeviceInteractive) {
         if (!isDeviceInteractive) {
             isScreenOff = false
-            stopLiveForLifecycle("screen_off_standby", isStandby = true)
+            stopLiveForLifecycle("screen_off_standby")
         } else {
             resumeLiveIfStopped("screen_on")
         }
@@ -691,9 +629,6 @@ fun LivePlayerScreen(
     ) {
         if (powerManager?.isInteractive == false || !isDeviceInteractive) {
             hasStoppedByLifecycle = true
-            return@LaunchedEffect
-        }
-        if (isPausedAfterStandby) {
             return@LaunchedEffect
         }
         if (isTifChannel) {
@@ -803,7 +738,7 @@ fun LivePlayerScreen(
                         TAG,
                         "Live screen lifecycle ON_PAUSE standby: releasing players for channel=${currentChannelItem.displayChannelId}"
                     )
-                    stopLiveForLifecycle("lifecycle_on_pause_standby", isStandby = true)
+                    stopLiveForLifecycle("lifecycle_on_pause_standby")
                 }
             } else if (event == Lifecycle.Event.ON_STOP) {
                 val isStandby = powerManager?.isInteractive == false
@@ -823,7 +758,7 @@ fun LivePlayerScreen(
                         "Live screen lifecycle ON_STOP: reason=$reason, channel=${currentChannelItem.displayChannelId}, " +
                             "state=${lifecycleOwner.lifecycle.currentState}"
                     )
-                    stopLiveForLifecycle(reason, isStandby = isStandby)
+                    stopLiveForLifecycle(reason)
                 }
             } else if (event == Lifecycle.Event.ON_START || event == Lifecycle.Event.ON_RESUME) {
                 Log.i(
@@ -839,8 +774,6 @@ fun LivePlayerScreen(
     }
 
     LaunchedEffect(currentChannelItem.id) {
-        isPausedAfterStandby = false
-        clearStandbySnapshot()
         chasePlaybackFence.invalidate()
         chaseLookupJob?.cancel()
         chaseLookupJob = null
@@ -853,7 +786,6 @@ fun LivePlayerScreen(
 
     DisposableEffect(Unit) {
         onDispose {
-            clearStandbySnapshot()
             chasePlaybackFence.invalidate()
             chaseLookupJob?.cancel()
             recordActionGeneration++
@@ -1024,22 +956,6 @@ fun LivePlayerScreen(
                         onRemoteKey = dispatchDataBroadcastingRemoteKey,
                     )
                 ) {
-                    return@onKeyEvent true
-                }
-                val resumeKeyCode = keyEvent.nativeKeyEvent.keyCode
-                if (isPausedAfterStandby &&
-                    !isMiniListOpen &&
-                    !isSubMenuOpen &&
-                    ps.crop.mode == PlayerCropMode.HIDDEN &&
-                    (resumeKeyCode == android.view.KeyEvent.KEYCODE_DPAD_CENTER ||
-                        resumeKeyCode == android.view.KeyEvent.KEYCODE_ENTER ||
-                        resumeKeyCode == android.view.KeyEvent.KEYCODE_NUMPAD_ENTER ||
-                        resumeKeyCode == android.view.KeyEvent.KEYCODE_MEDIA_PLAY ||
-                        resumeKeyCode == android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
-                ) {
-                    if (keyEvent.type == KeyEventType.KeyUp && keyEvent.nativeKeyEvent.repeatCount == 0) {
-                        resumeLiveNow("user_resume_key")
-                    }
                     return@onKeyEvent true
                 }
                 ps.handleKeyEvent(
@@ -1215,15 +1131,12 @@ fun LivePlayerScreen(
                         onChannelSelect = onChannelSelect, onChannelPlaybackCommitted = onChannelPlaybackCommitted,
                         showOverlay = false, onShowOverlayChange = onShowOverlayChange,
                         initialCaptions = isSubtitleEnabled, videoOnly = true,
-                        pausedExternal = isPausedAfterStandby,
                         externalCommentsEnabled = isCommentEnabled, onExit = onBackPressed,
                     )
                 }
             } else PlayerSurface(
                 player = mainPlayer,
                 resizeMode = mainResizeMode,
-                onViewCreated = { mainPlayerView = it },
-                onViewUpdated = { mainPlayerView = it },
                 modifier = mainPlayerModifier
                     .graphicsLayer {
                         if (ps.crop.isEnabled) {
@@ -1357,7 +1270,6 @@ fun LivePlayerScreen(
 
         androidx.compose.animation.AnimatedVisibility(
             visible = !isTifChannel && !isPiPMode && !ps.isDualDisplayMode && ps.playerError == null &&
-                !isPausedAfterStandby &&
                 (mainLoadingPresentation.isVisible || isChannelSwitchDebouncing),
             enter = fadeIn(),
             exit = fadeOut(),
@@ -1365,18 +1277,6 @@ fun LivePlayerScreen(
             PlaybackLoadingNotice(
                 message = if (isChannelSwitchDebouncing) currentChannelItem.name else mainLoadingPresentation.message,
                 loading = !isChannelSwitchDebouncing,
-            )
-        }
-
-        androidx.compose.animation.AnimatedVisibility(
-            visible = !isPiPMode && !ps.isDualDisplayMode && isPausedAfterStandby && ps.playerError == null,
-            enter = fadeIn(),
-            exit = fadeOut(),
-        ) {
-            StandbyPausedOverlay(
-                snapshot = standbySnapshot,
-                channelName = currentChannelItem.name,
-                programTitle = currentChannelItem.programPresent?.title,
             )
         }
 

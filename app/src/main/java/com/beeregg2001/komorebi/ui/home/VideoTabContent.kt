@@ -180,31 +180,6 @@ fun VideoTabContent(
     val colors = KomorebiTheme.colors
     val coroutineScope = rememberCoroutineScope()
 
-    val listState = rememberLazyListState()
-    LaunchedEffect(contentTopRequestId) {
-        if (contentTopRequestId > 0L &&
-            (listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0)
-        ) {
-            listState.scrollToItem(0)
-        }
-    }
-    val isScrolled by remember {
-        derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 24 }
-    }
-    LaunchedEffect(isScrolled) { onScrolledChanged(isScrolled) }
-    val recentRowState = rememberLazyListState()
-    val historyRowState = rememberLazyListState()
-    val genreRowState = rememberLazyListState()
-    val seriesRowState = rememberLazyListState()
-    val recordingsRequester = contentFirstItemRequester
-    val onAirRequester = remember { FocusRequester() }
-    val smbRequester = remember { FocusRequester() }
-    val cardFocusRequesters = remember { mutableStateMapOf<VideoCardFocus, FocusRequester>() }
-    var lastFocusedCard by remember { mutableStateOf(homeViewModel.lastVideoCardFocus) }
-    var lastFocusedBanner by remember {
-        mutableStateOf(homeViewModel.lastVideoBannerFocus ?: VideoBannerFocus.RECORDINGS)
-    }
-
     val recentRecordings by recordViewModel.recentRecordings.collectAsState()
     val recentRecordingsLoading by recordViewModel.isRecentRecordingsLoading.collectAsState()
     val watchHistoryReady by homeViewModel.isWatchHistoryReady.collectAsState()
@@ -215,16 +190,6 @@ fun VideoTabContent(
     val programDetail by recordViewModel.programDetail.collectAsState()
     val backendType by settingViewModel.backendType.collectAsState()
 
-    LaunchedEffect(recordViewModel) {
-        // Recent recordings are not part of App startup readiness.  Load them on
-        // first entry to the surface that actually renders them.
-        recordViewModel.fetchRecentRecordings(forceRefresh = false)
-    }
-
-    var focusedProgramId by remember { mutableStateOf<Int?>(null) }
-    // The normal preview stays compact.  A player return may address a program
-    // outside that first page though, so keep its stable item visible long
-    // enough to return focus to what the viewer actually exited.
     val playbackReturnProgramId = lastPlayedProgramId
     val recentItems = remember(recentRecordings, playbackReturnProgramId) {
         recentRecordings.take(20).let { preview ->
@@ -242,6 +207,81 @@ fun VideoTabContent(
                 ?: preview
         }
     }
+    val recentProgramIds = remember(recentItems) { recentItems.map { it.id.toString() } }
+    val historyProgramIds = remember(historyItems) { historyItems.map { it.program.id.toString() } }
+
+    var lastFocusedCard by remember { mutableStateOf(homeViewModel.lastVideoCardFocus) }
+    var lastFocusedBanner by remember {
+        mutableStateOf(homeViewModel.lastVideoBannerFocus ?: VideoBannerFocus.RECORDINGS)
+    }
+    val initialRestoreTarget = remember(
+        isReturningFromPlayer,
+        lastPlayedProgramId,
+        lastFocusedCard,
+        recentProgramIds,
+        historyProgramIds,
+    ) {
+        if (isReturningFromPlayer) {
+            VideoFocusPolicy.playerReturnTarget(
+                playedProgramId = lastPlayedProgramId,
+                recentProgramIds = recentProgramIds,
+                historyProgramIds = historyProgramIds,
+            )
+        } else {
+            VideoFocusPolicy.restoreTarget(
+                requestedProgramId = null,
+                priorTarget = lastFocusedCard,
+                recentProgramIds = recentProgramIds,
+                historyProgramIds = historyProgramIds,
+            )
+        }
+    }
+    val initialColumnIndex = remember(initialRestoreTarget, recentItems) {
+        initialRestoreTarget?.let {
+            VideoFocusPolicy.columnItemIndex(it, recentItems.isNotEmpty())
+        } ?: 0
+    }
+    val initialRecentRowIndex = remember(initialRestoreTarget, recentProgramIds) {
+        if (initialRestoreTarget?.row == VideoFocusRow.RECENT) {
+            val idx = VideoFocusPolicy.rowItemIndex(initialRestoreTarget, recentProgramIds, historyProgramIds)
+            if (idx >= 0) maxOf(0, idx - 1) else 0
+        } else 0
+    }
+    val initialHistoryRowIndex = remember(initialRestoreTarget, historyProgramIds) {
+        if (initialRestoreTarget?.row == VideoFocusRow.HISTORY) {
+            val idx = VideoFocusPolicy.rowItemIndex(initialRestoreTarget, recentProgramIds, historyProgramIds)
+            if (idx >= 0) maxOf(0, idx - 1) else 0
+        } else 0
+    }
+
+    val listState = rememberLazyListState(initialFirstVisibleItemIndex = initialColumnIndex)
+    LaunchedEffect(contentTopRequestId) {
+        if (contentTopRequestId > 0L &&
+            (listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0)
+        ) {
+            listState.scrollToItem(0)
+        }
+    }
+    val isScrolled by remember {
+        derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 24 }
+    }
+    LaunchedEffect(isScrolled) { onScrolledChanged(isScrolled) }
+    val recentRowState = rememberLazyListState(initialFirstVisibleItemIndex = initialRecentRowIndex)
+    val historyRowState = rememberLazyListState(initialFirstVisibleItemIndex = initialHistoryRowIndex)
+    val genreRowState = rememberLazyListState()
+    val seriesRowState = rememberLazyListState()
+    val recordingsRequester = contentFirstItemRequester
+    val onAirRequester = remember { FocusRequester() }
+    val smbRequester = remember { FocusRequester() }
+    val cardFocusRequesters = remember { mutableStateMapOf<VideoCardFocus, FocusRequester>() }
+
+    LaunchedEffect(recordViewModel) {
+        // Recent recordings are not part of App startup readiness.  Load them on
+        // first entry to the surface that actually renders them.
+        recordViewModel.fetchRecentRecordings(forceRefresh = false)
+    }
+
+    var focusedProgramId by remember { mutableStateOf<Int?>(null) }
     val historyByProgramId = remember(watchHistory) {
         watchHistory.associateBy { it.program.id.toString() }
     }
@@ -255,8 +295,6 @@ fun VideoTabContent(
             else groupedSeries[selectedGenre].orEmpty().asSequence()
         source.take(20).toList()
     }
-    val recentProgramIds = remember(recentItems) { recentItems.map { it.id.toString() } }
-    val historyProgramIds = remember(historyItems) { historyItems.map { it.program.id.toString() } }
     val recentFocus = rememberVideoRowFocus(recentProgramIds, recentRowState)
     val historyFocus = rememberVideoRowFocus(historyProgramIds, historyRowState)
     val genreFocus = rememberVideoRowFocus(genreList.map { it ?: "All" }, genreRowState)
@@ -301,6 +339,25 @@ fun VideoTabContent(
         }
     }
 
+    suspend fun scrollAndFocusVideoTarget(target: VideoCardFocus, logPrefix: String): Boolean {
+        val rowIndex = VideoFocusPolicy.rowItemIndex(target, recentProgramIds, historyProgramIds)
+        if (rowIndex < 0) return false
+        val colIndex = VideoFocusPolicy.columnItemIndex(target, recentItems.isNotEmpty())
+        val rowState = when (target.row) {
+            VideoFocusRow.RECENT -> recentRowState
+            VideoFocusRow.HISTORY -> historyRowState
+        }
+        val requester = cardFocusRequesters.getOrPut(target) { FocusRequester() }
+        val colVisible = listState.layoutInfo.visibleItemsInfo.any { it.index == colIndex }
+        val rowVisible = rowState.layoutInfo.visibleItemsInfo.any { it.index == rowIndex }
+        if (!colVisible || !rowVisible) {
+            if (!colVisible) listState.scrollToItem(colIndex)
+            if (!rowVisible) rowState.scrollToItem(maxOf(0, rowIndex - 1))
+            withFrameNanos { } // Let the row attach the keyed card before asking it for focus.
+        }
+        return requester.safeRequestFocusWithRetry("${logPrefix}_${target.row}_${target.programId}")
+    }
+
     suspend fun restoreVideoFocus(requestedProgramId: String?, fallbackToLastBanner: Boolean): Boolean {
         val target = VideoFocusPolicy.restoreTarget(
             requestedProgramId = requestedProgramId,
@@ -308,22 +365,8 @@ fun VideoTabContent(
             recentProgramIds = recentProgramIds,
             historyProgramIds = historyProgramIds,
         )
-        if (target != null) {
-            val rowIndex = VideoFocusPolicy.rowItemIndex(target, recentProgramIds, historyProgramIds)
-            if (rowIndex >= 0) {
-                // Create the stable requester before scrolling.  The lazily composed
-                // card below reads this same instance once its row becomes visible.
-                val requester = cardFocusRequesters.getOrPut(target) { FocusRequester() }
-                listState.scrollToItem(VideoFocusPolicy.columnItemIndex(target, recentItems.isNotEmpty()))
-                when (target.row) {
-                    VideoFocusRow.RECENT -> recentRowState.scrollToItem(maxOf(0, rowIndex - 1))
-                    VideoFocusRow.HISTORY -> historyRowState.scrollToItem(maxOf(0, rowIndex - 1))
-                }
-                withFrameNanos { } // Let the row attach the keyed card before asking it for focus.
-                if (requester.safeRequestFocusWithRetry("VideoTabRestore_${target.row}_${target.programId}")) {
-                    return true
-                }
-            }
+        if (target != null && scrollAndFocusVideoTarget(target, "VideoTabRestore")) {
+            return true
         }
 
         val fallback = if (fallbackToLastBanner) {
@@ -335,22 +378,15 @@ fun VideoTabContent(
         } else {
             onAirRequester
         }
-        listState.scrollToItem(0)
-        withFrameNanos { }
+        if (listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0) {
+            listState.scrollToItem(0)
+            withFrameNanos { }
+        }
         return fallback.safeRequestFocusWithRetry("VideoTabRestoreFallback")
     }
 
-    suspend fun focusPlayerReturnTarget(target: VideoCardFocus): Boolean {
-        val rowIndex = VideoFocusPolicy.rowItemIndex(target, recentProgramIds, historyProgramIds)
-        val requester = cardFocusRequesters.getOrPut(target) { FocusRequester() }
-        listState.scrollToItem(VideoFocusPolicy.columnItemIndex(target, recentItems.isNotEmpty()))
-        when (target.row) {
-            VideoFocusRow.RECENT -> recentRowState.scrollToItem(maxOf(0, rowIndex - 1))
-            VideoFocusRow.HISTORY -> historyRowState.scrollToItem(maxOf(0, rowIndex - 1))
-        }
-        withFrameNanos { }
-        return requester.safeRequestFocusWithRetry("VideoTabPlayerReturn_${target.row}_${target.programId}")
-    }
+    suspend fun focusPlayerReturnTarget(target: VideoCardFocus): Boolean =
+        scrollAndFocusVideoTarget(target, "VideoTabPlayerReturn")
 
     suspend fun restorePlayerReturnFocus(playedProgramId: String?): PlayerReturnRestoreResult {
         // The card may arrive from either the recording refresh or the local
