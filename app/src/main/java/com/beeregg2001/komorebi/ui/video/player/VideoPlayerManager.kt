@@ -349,6 +349,13 @@ fun rememberManagedExoPlayer(
         smbServerList,
         dataBroadcastingCallback,
     ) { AtomicBoolean(false) }
+    val standbyFrameRenderedSignalRef = remember(
+        recordedPlaybackFence.identity,
+        constructionKey,
+        captionQuality,
+        smbServerList,
+        dataBroadcastingCallback,
+    ) { java.util.concurrent.atomic.AtomicReference<kotlinx.coroutines.CompletableDeferred<Unit>?>(null) }
     val playerRuntime = remember(
         recordedPlaybackFence.identity,
         constructionKey,
@@ -532,6 +539,10 @@ fun rememberManagedExoPlayer(
                         }
                     }
 
+                    override fun onRenderedFirstFrame() {
+                        standbyFrameRenderedSignalRef.get()?.complete(Unit)
+                    }
+
                     override fun onMetadata(metadata: Metadata) {
                         if (!captionFence.accepts()) return
                         for (i in 0 until metadata.length()) {
@@ -617,8 +628,20 @@ fun rememberManagedExoPlayer(
                         powerManager?.isInteractive != false &&
                         lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
                     ) {
-                        Log.i(TAG, "Refreshing paused frame after standby wake")
-                        exoPlayer.seekTo(exoPlayer.currentPosition)
+                        Log.i(TAG, "Refreshing paused frame after standby wake (muted 1-frame render)")
+                        val signal = kotlinx.coroutines.CompletableDeferred<Unit>()
+                        standbyFrameRenderedSignalRef.set(signal)
+                        val prevVolume = exoPlayer.volume
+                        try {
+                            exoPlayer.volume = 0f
+                            exoPlayer.play()
+                            val rendered = kotlinx.coroutines.withTimeoutOrNull(2000L) { signal.await() } != null
+                            Log.i(TAG, "Muted 1-frame render finished: rendered=$rendered")
+                        } finally {
+                            standbyFrameRenderedSignalRef.compareAndSet(signal, null)
+                            exoPlayer.pause()
+                            exoPlayer.volume = prevVolume
+                        }
                     }
                 }
             }

@@ -20,6 +20,7 @@ object KomorebiDeepLink {
     const val HOST_LIVE: String = "live"
 
     private const val QUERY_POSITION: String = "position"
+    private const val QUERY_T: String = "t"
     private const val MAX_LIVE_CHANNEL_ID_LENGTH: Int = 128
 
     fun parse(intent: Intent?): PlaybackOpenRequest? {
@@ -88,7 +89,7 @@ object KomorebiDeepLink {
                 val eqIndex = pair.indexOf('=')
                 val rawKey = if (eqIndex >= 0) pair.substring(0, eqIndex) else pair
                 val key = percentDecode(rawKey) ?: return null
-                if (key != QUERY_POSITION) continue
+                if (key != QUERY_POSITION && key != QUERY_T) continue
 
                 if (positionSeconds != null) return null
                 if (eqIndex < 0) return null
