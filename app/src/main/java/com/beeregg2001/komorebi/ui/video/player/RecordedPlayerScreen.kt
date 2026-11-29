@@ -253,6 +253,7 @@ internal fun RecordedPlayerScreen(
         isHdrRenderModeSupported && hdrRenderMode == HdrToneMapping.RENDER_MODE_SDR
 
     val vs = rememberVideoPlayerState()
+    var isStandbyPausedOsdPending by remember(currentProgram.id) { mutableStateOf(false) }
     val dataBroadcastingInput = rememberDataBroadcastingInputState(currentProgram.id)
     val dataBroadcastingChannel = remember(currentProgram) {
         currentProgram.toDataBroadcastingChannel()
@@ -722,7 +723,10 @@ internal fun RecordedPlayerScreen(
                 videoPlayerViewModel.updateWatchHistory(currentProgram, posMs / 1000.0)
             }
         },
-        onPausedAfterStandby = { onShowControlsChange(true) },
+        onPausedAfterStandby = {
+            isStandbyPausedOsdPending = true
+            onShowControlsChange(true)
+        },
     )
 
     RecordedTsRecovery(
@@ -1490,8 +1494,19 @@ internal fun RecordedPlayerScreen(
         onDispose { videoPlayerViewModel.stopStreamMaintenance() }
     }
 
+    LaunchedEffect(showControls) {
+        if (!showControls) isStandbyPausedOsdPending = false
+    }
+
+    LaunchedEffect(vs.lastInteractionTime) {
+        if (isStandbyPausedOsdPending && vs.lastInteractionTime > 0L) {
+            isStandbyPausedOsdPending = false
+        }
+    }
+
     LaunchedEffect(
         showControls,
+        isStandbyPausedOsdPending,
         isSubMenuOpen,
         isSceneSearchOpen,
         ui.isChapterListOpen,
@@ -1507,7 +1522,9 @@ internal fun RecordedPlayerScreen(
             !vs.directionalSeek.isHolding &&
             vs.crop.mode == PlayerCropMode.HIDDEN
         ) {
-            delay(5000); onShowControlsChange(false)
+            delay(if (isStandbyPausedOsdPending) 60_000L else 5_000L)
+            isStandbyPausedOsdPending = false
+            onShowControlsChange(false)
         }
     }
 
