@@ -16,10 +16,13 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import retrofit2.HttpException
 import java.time.DayOfWeek
@@ -80,6 +83,7 @@ class OnAirViewModel private constructor(
     private val onAirProvider: OnAirProvider,
     private val backendConfigurations: Flow<OnAirBackendConfiguration>,
     private val nhkExclusionRepository: NHKExclusionRepository?,
+    showBangumiChineseInfoFlow: Flow<Boolean> = flowOf(true),
 ) : ViewModel() {
     @Inject
     constructor(
@@ -95,13 +99,19 @@ class OnAirViewModel private constructor(
             settingsRepository.cloudflareAccessConfiguration,
         ) { backend, ip, port, access -> OnAirBackendConfiguration(backend, ip, port, access.toString()) },
         nhkExclusionRepository,
+        settingsRepository.showBangumiChineseInfo,
     )
 
     internal constructor(
         onAirProvider: OnAirProvider,
         backendConfigurations: Flow<OnAirBackendConfiguration>,
         testOnly: Unit = Unit,
-    ) : this(onAirProvider, backendConfigurations, null)
+    ) : this(onAirProvider, backendConfigurations, null, flowOf(true))
+    val showBangumiChineseInfo: StateFlow<Boolean> = showBangumiChineseInfoFlow.stateIn(
+        viewModelScope,
+        SharingStarted.WhileSubscribed(5000),
+        true,
+    )
     private val _uiState = MutableStateFlow(OnAirUiState())
     val uiState: StateFlow<OnAirUiState> = _uiState.asStateFlow()
 

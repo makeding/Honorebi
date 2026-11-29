@@ -55,6 +55,7 @@ internal fun OnAirDetail(
     series: OnAirSeries, detail: OnAirExpandedSeries, state: OnAirUiState, viewModel: OnAirViewModel,
     ip: String, port: String,
     timeFormat: String,
+    showBangumiChineseInfo: Boolean = true,
     returnCell: String?, onRestored: () -> Unit, onProgram: (RecordedProgram) -> Unit, onBack: () -> Unit, modifier: Modifier,
     waitingForPlayerReturn: Boolean = false,
     leftNavFocusRequester: FocusRequester = FocusRequester.Cancel,
@@ -247,6 +248,7 @@ internal fun OnAirDetail(
                         series = series,
                         detail = detail,
                         timeFormat = timeFormat,
+                        showBangumiChineseInfo = showBangumiChineseInfo,
                         expanded = state.summaryExpanded,
                         scope = scope,
                         focusRequester = summaryFocus,
@@ -505,6 +507,7 @@ private fun SeriesSummaryPanel(
     series: OnAirSeries,
     detail: OnAirExpandedSeries,
     timeFormat: String,
+    showBangumiChineseInfo: Boolean = true,
     expanded: Boolean,
     scope: kotlinx.coroutines.CoroutineScope,
     focusRequester: FocusRequester,
@@ -520,9 +523,8 @@ private fun SeriesSummaryPanel(
     val summaryReady = detail.summaryStatus == OnAirLoadState.Ready
     val summaryLoading = detail.summaryStatus == OnAirLoadState.Loading || detail.summaryStatus == OnAirLoadState.Idle
     val jpTitle = summary?.bangumiSubjectName?.takeIf(String::isNotBlank) ?: series.title
-    val cnTitle = summary?.bangumiSubjectNameCn?.takeIf(String::isNotBlank)
-    val jpSummary = summary?.bangumiSubjectSummary?.takeIf(String::isNotBlank)
-        ?: summary?.description?.takeIf(String::isNotBlank)
+    val cnTitle = if (showBangumiChineseInfo) summary?.bangumiSubjectNameCn?.takeIf(String::isNotBlank) else null
+    val jpSummary = resolveJapaneseSummary(summary, showBangumiChineseInfo)
     val poster = summary?.bangumiSubjectImageUrl?.takeIf(String::isNotBlank)
     val weekdayName = listOf("月", "火", "水", "木", "金", "土", "日")
         .getOrElse(displayBroadcastWeekday(series.weekday, series.broadcastTime, timeFormat)) { "" }
@@ -655,7 +657,7 @@ private fun SeriesSummaryPanel(
                         }
                     }
                     // 中文あらすじは展開時のみ（収納時は高さを確保して Down をマトリクスへ通す）。
-                    if (expanded) {
+                    if (expanded && showBangumiChineseInfo) {
                         cnSummary(summary, jpSummary)?.let { cnText ->
                             Spacer(Modifier.height(4.dp))
                             Text(
@@ -711,10 +713,23 @@ private fun OnAirDetailMatrixSkeleton(modifier: Modifier = Modifier) {
     }
 }
 
+private val BANGUMI_ORIGINAL_SUMMARY_REGEX = Regex("""(?:【|\[)(?:简|簡)介原文(?:】|\])""")
+
+private fun resolveJapaneseSummary(summary: SeriesProgram?, showBangumiChineseInfo: Boolean): String? {
+    val bangumiSummary = summary?.bangumiSubjectSummary?.trim()?.takeIf(String::isNotEmpty)
+    if (bangumiSummary != null) {
+        val parts = bangumiSummary.split(BANGUMI_ORIGINAL_SUMMARY_REGEX, limit = 2)
+        val original = parts.getOrNull(1)?.trim()?.takeIf(String::isNotEmpty)
+        if (original != null) return original
+        if (showBangumiChineseInfo) return bangumiSummary
+    }
+    return summary?.description?.trim()?.takeIf(String::isNotEmpty)
+}
+
 /** HonomiTV と同じ【簡介原文】分割: 中文パートだけを別段落で出す。 */
 private fun cnSummary(summary: SeriesProgram?, jpSummary: String?): String? {
     val bangumiSummary = summary?.bangumiSubjectSummary?.trim().takeUnless { it.isNullOrEmpty() } ?: return null
-    val parts = bangumiSummary.split(Regex("""(?:【|\[)(?:简|簡)介原文(?:】|\])"""), limit = 2)
+    val parts = bangumiSummary.split(BANGUMI_ORIGINAL_SUMMARY_REGEX, limit = 2)
     val chinese = parts.getOrNull(0)?.trim().takeUnless { it.isNullOrEmpty() } ?: return null
     return if (chinese != jpSummary?.trim()) chinese else null
 }

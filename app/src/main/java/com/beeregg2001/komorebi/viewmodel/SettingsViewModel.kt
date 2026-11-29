@@ -989,6 +989,15 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
+    fun toggleShowBangumiChineseInfo() {
+        viewModelScope.launch(Dispatchers.IO) {
+            settingsRepository.saveBoolean(
+                SettingsRepository.SHOW_BANGUMI_CHINESE_INFO,
+                !settingsRepository.showBangumiChineseInfo.first()
+            )
+        }
+    }
+
     fun toggleTifIntegration() {
         viewModelScope.launch(Dispatchers.IO) {
             val currentBackend = settingsRepository.backendType.first()

@@ -187,6 +187,7 @@ class SettingsRepository @Inject constructor(
 
         val RECEIVE_BETA_UPDATES = booleanPreferencesKey("receive_beta_updates")
         val HIDE_SUB_CHANNELS = booleanPreferencesKey("hide_sub_channels")
+        val SHOW_BANGUMI_CHINESE_INFO = booleanPreferencesKey("show_bangumi_chinese_info")
         val TIF_INTEGRATION_ENABLED = booleanPreferencesKey("tif_integration_enabled")
         val TIF_HIDE_EMPTY_INPUTS = booleanPreferencesKey("tif_hide_empty_inputs")
         val CAST_ACCESS_MODE = stringPreferencesKey("cast_access_mode")
@@ -409,6 +410,8 @@ class SettingsRepository @Inject constructor(
         context.dataStore.data.map { it[HIDE_LAUNCHER_APP_LABELS] ?: false }
     val hideAppsTab: Flow<Boolean> =
         context.dataStore.data.map { it[HIDE_APPS_TAB] ?: false }
+    val showBangumiChineseInfo: Flow<Boolean> =
+        context.dataStore.data.map { it[SHOW_BANGUMI_CHINESE_INFO] ?: true }
     val launcherAppColumns: Flow<String> =
         context.dataStore.data.map { it[LAUNCHER_APP_COLUMNS] ?: "AUTO" }
     val uiSoundEffectsMode: Flow<com.beeregg2001.komorebi.common.UiSoundEffectMode> =

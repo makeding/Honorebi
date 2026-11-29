@@ -155,6 +155,7 @@ fun OnAirScreen(
     onNextTab: (() -> Unit)? = null,
 ) {
     val state by viewModel.uiState.collectAsState()
+    val showBangumiChineseInfo by viewModel.showBangumiChineseInfo.collectAsState()
     val colors = KomorebiTheme.colors
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
@@ -450,6 +451,7 @@ fun OnAirScreen(
                         viewModel = viewModel,
                         ip = konomiIp, port = konomiPort,
                         timeFormat = timeFormat,
+                        showBangumiChineseInfo = showBangumiChineseInfo,
                         returnCell = returnCell,
                         waitingForPlayerReturn = isReturningFromPlayer,
                         onRestored = { returnCell = null; onReturnFocusConsumed() },

@@ -797,6 +797,8 @@ fun DisplaySettingsContent(
     onEditPlayerClockMode: () -> Unit = {},
     screensaverWebUploadR: FocusRequester? = null,
     onOpenScreensaverWebUpload: () -> Unit = {},
+    showBangumiChineseInfoR: FocusRequester? = null,
+    onToggleShowBangumiChineseInfo: () -> Unit = {},
 ) {
     val isTimeLinked = themeSeason == "KOMOREBI" || themeSeason == "KYLE"
     val clockR = playerClockModeR ?: remember { FocusRequester() }
@@ -804,6 +806,7 @@ fun DisplaySettingsContent(
     val galleryR = screensaverGalleryR ?: remember { FocusRequester() }
     val webUploadR = screensaverWebUploadR ?: remember { FocusRequester() }
     val playerPreviewR = screensaverPlayerPreviewR ?: remember { FocusRequester() }
+    val bangumiChineseR = showBangumiChineseInfoR ?: remember { FocusRequester() }
     val baseThemeLabel =
         if (isTimeLinked) "時間連動テーマ" else if (!isDarkMode) AppStrings.SETTINGS_VALUE_THEME_DARK else AppStrings.SETTINGS_VALUE_THEME_LIGHT
 
@@ -927,9 +930,23 @@ fun DisplaySettingsContent(
                     .focusProperties {
                         left = sidebarR
                         up = clockR
-                        down = screensaverEnabledR
+                        down = bangumiChineseR
                     },
                 onClick = { onClick(hideSubChannelsR); onToggleHideSubChannels() }
+            )
+
+            SettingItem(
+                title = "Bangumi の中国語タイトル・あらすじを表示",
+                value = if (preferences.showBangumiChineseInfo) "ON" else "OFF",
+                icon = Icons.Default.Translate,
+                modifier = Modifier
+                    .focusRequester(bangumiChineseR)
+                    .focusProperties {
+                        left = sidebarR
+                        up = hideSubChannelsR
+                        down = screensaverEnabledR
+                    },
+                onClick = { onClick(bangumiChineseR); onToggleShowBangumiChineseInfo() }
             )
         }
         SettingsSection("スクリーンセーバー") {
@@ -938,7 +955,7 @@ fun DisplaySettingsContent(
                 if (screensaverEnabled) "ON" else "OFF",
                 Icons.Default.PhotoLibrary,
                 modifier = Modifier.focusRequester(screensaverEnabledR).focusProperties {
-                    left = sidebarR; up = hideSubChannelsR; down = screensaverTimeoutR
+                    left = sidebarR; up = bangumiChineseR; down = screensaverTimeoutR
                 },
                 onClick = { onClick(screensaverEnabledR); onToggleScreensaver() }
             )
