@@ -372,15 +372,17 @@ fun RecordListScreen(
 
     LaunchedEffect(Unit) {
         if (menuState.isInitialFocusRequested) {
-            val initialTicketGeneration = ticketManager.requestGeneration
-            delay(200)
-            if (initialTicketGeneration > 0L || ticketManager.requestGeneration != initialTicketGeneration) {
-                // ON_RESUME or a user action already selected the destination.
-            } else if (isReturningFromPlayer && lastPlayedProgramId != null) {
+            if (isReturningFromPlayer && lastPlayedProgramId != null) {
                 ticketManager.issue(FocusTicket.TARGET_ID, lastPlayedProgramId)
                 onReturnFocusConsumed()
             } else {
-                ticketManager.issue(FocusTicket.LIST_TOP)
+                val initialTicketGeneration = ticketManager.requestGeneration
+                delay(200)
+                if (initialTicketGeneration > 0L || ticketManager.requestGeneration != initialTicketGeneration) {
+                    // ON_RESUME or a user action already selected the destination.
+                } else {
+                    ticketManager.issue(FocusTicket.LIST_TOP)
+                }
             }
             menuState.isInitialFocusRequested = false
         }

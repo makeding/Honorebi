@@ -71,11 +71,6 @@ fun HomeContents(
     onScrolledChanged: (Boolean) -> Unit = {},
     onNextTab: (() -> Unit)? = null,
 ) {
-    val lazyListState = rememberLazyListState()
-    val isScrolled by remember {
-        derivedStateOf { lazyListState.firstVisibleItemIndex > 0 || lazyListState.firstVisibleItemScrollOffset > 24 }
-    }
-    LaunchedEffect(isScrolled) { onScrolledChanged(isScrolled) }
     val recentRecordings by recordViewModel.recentRecordings.collectAsState()
     val launcherApps by homeViewModel.launcherApps.collectAsState()
     val colors = KomorebiTheme.colors
@@ -85,6 +80,35 @@ fun HomeContents(
     }
     val showQuickApps = !hideAppsTab && quickApps.isNotEmpty()
     val topBarTarget = topBarFocusRequester ?: tabFocusRequester
+
+    val availableSections =
+        remember(watchHistory, lastWatchedChannels, hotChannels, genrePickup, upcomingReserves) {
+            buildList {
+                if (watchHistory.isNotEmpty()) add("history")
+                if (lastWatchedChannels.isNotEmpty()) add("lastWatched")
+                if (hotChannels.isNotEmpty()) add("hot")
+                if (genrePickup.isNotEmpty()) add("pickup")
+                if (upcomingReserves.isNotEmpty()) add("upcoming")
+            }
+        }
+    val lastSectionId = availableSections.lastOrNull()
+    val headerCount = 1 + (if (showQuickApps) 1 else 0)
+
+    val initialListIndex = remember(focusMemory.requestId, availableSections, headerCount) {
+        val request = focusMemory.request
+        if (request != null && request.tab == tabIndex && !request.contentTop) {
+            val section = request.section
+            val idx = if (section != null && section != "shortcuts") availableSections.indexOf(section) else -1
+            if (idx >= 0) headerCount + idx else 0
+        } else {
+            0
+        }
+    }
+    val lazyListState = rememberLazyListState(initialFirstVisibleItemIndex = initialListIndex)
+    val isScrolled by remember {
+        derivedStateOf { lazyListState.firstVisibleItemIndex > 0 || lazyListState.firstVisibleItemScrollOffset > 24 }
+    }
+    LaunchedEffect(isScrolled) { onScrolledChanged(isScrolled) }
 
     val tile0Requester = remember { FocusRequester() }
     val tile1Requester = remember { FocusRequester() }
@@ -110,20 +134,6 @@ fun HomeContents(
         homeViewModel.lastClickedItemId = null
     }
 
-    val availableSections =
-        remember(watchHistory, lastWatchedChannels, hotChannels, genrePickup, upcomingReserves) {
-            buildList {
-                if (watchHistory.isNotEmpty()) add("history")
-                if (lastWatchedChannels.isNotEmpty()) add("lastWatched")
-                if (hotChannels.isNotEmpty()) add("hot")
-                if (genrePickup.isNotEmpty()) add("pickup")
-                if (upcomingReserves.isNotEmpty()) add("upcoming")
-            }
-        }
-    val lastSectionId = availableSections.lastOrNull()
-
-    val headerCount = 1 + (if (showQuickApps) 1 else 0)
-
     LaunchedEffect(focusMemory.requestId, availableSections, headerCount) {
         val request = focusMemory.request ?: return@LaunchedEffect
         if (request.tab != tabIndex) return@LaunchedEffect
@@ -135,8 +145,10 @@ fun HomeContents(
         }
         val section = request.section ?: return@LaunchedEffect
         if (section == "shortcuts") {
-            lazyListState.scrollToItem(0)
-            androidx.compose.runtime.withFrameNanos { }
+            if (lazyListState.firstVisibleItemIndex > 0 || lazyListState.firstVisibleItemScrollOffset > 0) {
+                lazyListState.scrollToItem(0)
+                androidx.compose.runtime.withFrameNanos { }
+            }
             val targetRequester = when (request.itemId) {
                 "live" -> tile0Requester
                 "onair" -> tile1Requester
@@ -151,14 +163,19 @@ fun HomeContents(
         }
         val index = availableSections.indexOf(section)
         if (index < 0) {
-            lazyListState.scrollToItem(0)
-            androidx.compose.runtime.withFrameNanos { }
+            if (lazyListState.firstVisibleItemIndex > 0 || lazyListState.firstVisibleItemScrollOffset > 0) {
+                lazyListState.scrollToItem(0)
+                androidx.compose.runtime.withFrameNanos { }
+            }
             if (externalFocusRequester.safeRequestFocusWithRetry("HomeRestore_MissingSection")) {
                 focusMemory.consume(request.id)
             }
         } else {
-            lazyListState.scrollToItem(headerCount + index)
-            androidx.compose.runtime.withFrameNanos { }
+            val targetIdx = headerCount + index
+            if (lazyListState.layoutInfo.visibleItemsInfo.none { it.index == targetIdx }) {
+                lazyListState.scrollToItem(targetIdx)
+                androidx.compose.runtime.withFrameNanos { }
+            }
             focusMemory.prepare(request.id)
         }
     }

@@ -75,7 +75,7 @@ fun RecordGridContent(
             val index = (0 until pagedRecordings.itemCount).firstOrNull {
                 pagedRecordings.peek(it)?.id == targetId
             }
-            if (index != null) {
+            if (index != null && gridState.layoutInfo.visibleItemsInfo.none { it.index == index }) {
                 // グリッドの場合、対象アイテムの1行（4アイテム）上が見えるようにスクロールする
                 val targetRowFirstIndex = index - (index % 4)
                 gridState.scrollToItem(maxOf(0, targetRowFirstIndex - 4))

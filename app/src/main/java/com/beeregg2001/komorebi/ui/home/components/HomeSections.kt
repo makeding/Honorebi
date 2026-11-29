@@ -52,6 +52,22 @@ import com.beeregg2001.komorebi.ui.theme.TvContentPaddingStart
 import com.beeregg2001.komorebi.viewmodel.HomeViewModel
 import kotlinx.coroutines.delay
 
+/** Creates a [LazyListState] pre-scrolled to the pending restored item if one targets [sectionId]. */
+@Composable
+internal fun rememberRestoredRowState(
+    ids: List<String>,
+    memory: FocusMemory,
+    sectionId: String,
+): LazyListState {
+    val request = memory.request
+    val initialIndex = if (request?.section == sectionId && ids.isNotEmpty()) {
+        ids.indexOf(request.itemId).takeIf { it >= 0 } ?: 0
+    } else {
+        0
+    }
+    return rememberLazyListState(initialFirstVisibleItemIndex = initialIndex)
+}
+
 /** Scroll only for an explicit command, then let its attached card request focus. */
 @Composable
 internal fun restoredRowRequest(
@@ -68,8 +84,10 @@ internal fun restoredRowRequest(
             return@LaunchedEffect
         }
         val index = ids.indexOf(request.itemId).takeIf { it >= 0 } ?: 0
-        rowState.scrollToItem(index)
-        withFrameNanos { }
+        if (rowState.layoutInfo.visibleItemsInfo.none { it.index == index }) {
+            rowState.scrollToItem(index)
+            withFrameNanos { }
+        }
         if (memory.request?.id == request.id) ready = request.copy(itemId = ids[index])
     }
     return ready?.takeIf { it.id == request?.id }
@@ -341,9 +359,10 @@ fun LastWatchedSection(
     isLastSection: Boolean = false,
     onNextTab: (() -> Unit)? = null,
 ) {
-    val rowState = rememberLazyListState()
+    val channelIds = channels.map { it.id }
+    val rowState = rememberRestoredRowState(channelIds, focusMemory, sectionId)
 
-    val restoreRequest = restoredRowRequest(channels.map { it.id }, rowState, focusMemory, sectionId)
+    val restoreRequest = restoredRowRequest(channelIds, rowState, focusMemory, sectionId)
 
     Column(modifier = Modifier.animateContentSize()) {
         SectionHeader(
@@ -437,9 +456,10 @@ fun HotChannelSection(
     isLastSection: Boolean = false,
     onNextTab: (() -> Unit)? = null,
 ) {
-    val rowState = rememberLazyListState()
+    val hotChannelIds = hotChannels.map { it.channel.id }
+    val rowState = rememberRestoredRowState(hotChannelIds, focusMemory, sectionId)
 
-    val restoreRequest = restoredRowRequest(hotChannels.map { it.channel.id }, rowState, focusMemory, sectionId)
+    val restoreRequest = restoredRowRequest(hotChannelIds, rowState, focusMemory, sectionId)
 
     Column(modifier = Modifier.animateContentSize()) {
         SectionHeader(
@@ -531,9 +551,10 @@ fun WatchHistorySection(
     timeFormat: String = "24H",
     onNextTab: (() -> Unit)? = null,
 ) {
-    val rowState = rememberLazyListState()
+    val historyIds = watchHistory.map { it.program.id.toString() }
+    val rowState = rememberRestoredRowState(historyIds, focusMemory, sectionId)
 
-    val restoreRequest = restoredRowRequest(watchHistory.map { it.program.id.toString() }, rowState, focusMemory, sectionId)
+    val restoreRequest = restoredRowRequest(historyIds, rowState, focusMemory, sectionId)
 
     Column(modifier = Modifier.animateContentSize()) {
         SectionHeader(
@@ -634,9 +655,10 @@ fun UpcomingReserveSection(
     isLastSection: Boolean = false,
     onNextTab: (() -> Unit)? = null,
 ) {
-    val rowState = rememberLazyListState()
+    val reserveIds = upcomingReserves.map { it.id.toString() }
+    val rowState = rememberRestoredRowState(reserveIds, focusMemory, sectionId)
 
-    val restoreRequest = restoredRowRequest(upcomingReserves.map { it.id.toString() }, rowState, focusMemory, sectionId)
+    val restoreRequest = restoredRowRequest(reserveIds, rowState, focusMemory, sectionId)
 
     Column(modifier = Modifier.animateContentSize()) {
         SectionHeader(
@@ -735,9 +757,10 @@ fun GenrePickupSection(
     isLastSection: Boolean = false,
     onNextTab: (() -> Unit)? = null,
 ) {
-    val rowState = rememberLazyListState()
+    val pickupIds = genrePickup.map { it.first.id }
+    val rowState = rememberRestoredRowState(pickupIds, focusMemory, sectionId)
 
-    val restoreRequest = restoredRowRequest(genrePickup.map { it.first.id }, rowState, focusMemory, sectionId)
+    val restoreRequest = restoredRowRequest(pickupIds, rowState, focusMemory, sectionId)
 
     Column(modifier = Modifier.animateContentSize()) {
         val timePrefix = when (pickupTimeSlot) {
@@ -835,9 +858,10 @@ fun LauncherAppSection(
     sectionId: String,
     focusMemory: FocusMemory
 ) {
-    val rowState = rememberLazyListState()
+    val appIds = apps.map { it.stableId }
+    val rowState = rememberRestoredRowState(appIds, focusMemory, sectionId)
 
-    val restoreRequest = restoredRowRequest(apps.map { it.stableId }, rowState, focusMemory, sectionId)
+    val restoreRequest = restoredRowRequest(appIds, rowState, focusMemory, sectionId)
 
     Column(modifier = Modifier.animateContentSize()) {
         SectionHeader(

@@ -273,7 +273,9 @@ fun ReserveListScreen(
                         0 -> {
                             val index = reserves.indexOfFirst { it.id == targetId }
                             if (index != -1) {
-                                allListState.scrollToItem(maxOf(0, index - 1))
+                                if (allListState.layoutInfo.visibleItemsInfo.none { it.index == index }) {
+                                    allListState.scrollToItem(maxOf(0, index - 1))
+                                }
                                 isFound = true
                             }
                         }
@@ -281,7 +283,9 @@ fun ReserveListScreen(
                         1 -> {
                             val index = normalReserves.indexOfFirst { it.id == targetId }
                             if (index != -1) {
-                                normalListState.scrollToItem(maxOf(0, index - 1))
+                                if (normalListState.layoutInfo.visibleItemsInfo.none { it.index == index }) {
+                                    normalListState.scrollToItem(maxOf(0, index - 1))
+                                }
                                 isFound = true
                             }
                         }
@@ -314,7 +318,9 @@ fun ReserveListScreen(
                         2 -> {
                             val index = conditions.indexOfFirst { it.id == targetId }
                             if (index != -1) {
-                                conditionListState.scrollToItem(maxOf(0, index - 1))
+                                if (conditionListState.layoutInfo.visibleItemsInfo.none { it.index == index }) {
+                                    conditionListState.scrollToItem(maxOf(0, index - 1))
+                                }
                                 isFound = true
                             }
                         }

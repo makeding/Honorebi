@@ -61,14 +61,17 @@ fun SmbListContent(
     onBackPress: () -> Unit = {},
     onTopBarDownRequesterChanged: (FocusRequester) -> Unit = {}
 ) {
-    val listState = rememberLazyListState()
+    val focusPath = ticketManager.targetPath ?: targetPathToFocus
+    val initialScrollIndex = remember(focusPath, items) {
+        if (focusPath == null) 0
+        else items.indexOfFirst { it.path == focusPath }.let { if (it >= 0) maxOf(0, it - 2) else 0 }
+    }
+    val listState = rememberLazyListState(initialFirstVisibleItemIndex = initialScrollIndex)
     val colors = KomorebiTheme.colors
     // フォーカス演出 (スケール / 枠) は共通トークンに一元化
     val focusSpec = tvCardFocus(TvCardFamily.LIST_ROW)
     val isScrollInProgress = listState.isScrollInProgress
     val itemFocusRequesters = remember { mutableMapOf<String, FocusRequester>() }
-
-    val focusPath = ticketManager.targetPath ?: targetPathToFocus
 
     val firstVisibleItemIndex by remember { derivedStateOf { listState.firstVisibleItemIndex } }
     LaunchedEffect(firstVisibleItemIndex, items.size) {
@@ -87,8 +90,10 @@ fun SmbListContent(
         if (focusPath != null && items.isNotEmpty()) {
             val index = items.indexOfFirst { it.path == focusPath }
             if (index != -1) {
-                listState.scrollToItem(maxOf(0, index - 2))
-                delay(200)
+                if (listState.layoutInfo.visibleItemsInfo.none { it.index == index }) {
+                    listState.scrollToItem(maxOf(0, index - 2))
+                    delay(200)
+                }
                 if (ticketManager.restore(FocusTicket.TARGET_ID, generation, itemFocusRequesters[focusPath], "SMB_List_Focus")) {
                     onTargetFocusConsumed()
                 }
@@ -233,14 +238,19 @@ fun SmbGridContent(
     onBackPress: () -> Unit = {},
     onTopBarDownRequesterChanged: (FocusRequester) -> Unit = {}
 ) {
-    val gridState = rememberLazyGridState()
+    val focusPath = ticketManager.targetPath ?: targetPathToFocus
+    val initialScrollIndex = remember(focusPath, items) {
+        if (focusPath == null) 0
+        else items.indexOfFirst { it.path == focusPath }.let {
+            if (it >= 0) maxOf(0, (it - (it % 4)) - 4) else 0
+        }
+    }
+    val gridState = rememberLazyGridState(initialFirstVisibleItemIndex = initialScrollIndex)
     val colors = KomorebiTheme.colors
     // フォーカス演出 (スケール / 枠 / スクリム) は共通トークンに一元化
     val focusSpec = tvCardFocus(TvCardFamily.GRID)
     val isScrollInProgress = gridState.isScrollInProgress
     val itemFocusRequesters = remember { mutableMapOf<String, FocusRequester>() }
-
-    val focusPath = ticketManager.targetPath ?: targetPathToFocus
 
     val firstVisibleItemIndex by remember { derivedStateOf { gridState.firstVisibleItemIndex } }
     LaunchedEffect(firstVisibleItemIndex, items.size) {
@@ -259,9 +269,11 @@ fun SmbGridContent(
         if (focusPath != null && items.isNotEmpty()) {
             val index = items.indexOfFirst { it.path == focusPath }
             if (index != -1) {
-                val targetRowFirstIndex = index - (index % 4)
-                gridState.scrollToItem(maxOf(0, targetRowFirstIndex - 4))
-                delay(200)
+                if (gridState.layoutInfo.visibleItemsInfo.none { it.index == index }) {
+                    val targetRowFirstIndex = index - (index % 4)
+                    gridState.scrollToItem(maxOf(0, targetRowFirstIndex - 4))
+                    delay(200)
+                }
                 if (ticketManager.restore(FocusTicket.TARGET_ID, generation, itemFocusRequesters[focusPath], "SMB_List_Focus")) {
                     onTargetFocusConsumed()
                 }

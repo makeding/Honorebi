@@ -132,7 +132,7 @@ fun RecordListContent(
             val index = (0 until pagedRecordings.itemCount).firstOrNull {
                 pagedRecordings.peek(it)?.id == targetId
             }
-            if (index != null) {
+            if (index != null && listState.layoutInfo.visibleItemsInfo.none { it.index == index }) {
                 // 対象アイテムの1つ上から見えるようにスクロールする(フォーカス要求と同じ列挙順)。
                 listState.scrollToItem(maxOf(0, index - 1))
             }

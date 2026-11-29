@@ -120,13 +120,20 @@ fun AppsTabContent(
     var pendingFocusAppId by remember { mutableStateOf<String?>(null) }
     var pendingFocusAppIndex by remember { mutableStateOf<Int?>(null) }
     val appFocusRequesters = remember { mutableStateMapOf<String, FocusRequester>() }
-    val gridState = rememberLazyGridState()
+    val catalogApps = if (isHiddenCatalog) hiddenApps else apps
+    val initialGridIndex = remember(focusMemory.requestId, catalogApps) {
+        val request = focusMemory.request
+        if (request != null && request.tab == tabIndex && !request.contentTop && request.section == "apps") {
+            catalogApps.indexOfFirst { it.stableId == request.itemId }.takeIf { it >= 0 } ?: 0
+        } else {
+            0
+        }
+    }
+    val gridState = rememberLazyGridState(initialFirstVisibleItemIndex = initialGridIndex)
     val isScrolled by remember {
         derivedStateOf { gridState.firstVisibleItemIndex > 0 || gridState.firstVisibleItemScrollOffset > 24 }
     }
     LaunchedEffect(isScrolled) { onScrolledChanged(isScrolled) }
-
-    val catalogApps = if (isHiddenCatalog) hiddenApps else apps
 
     LaunchedEffect(isTopNavFocused) {
         if (isTopNavFocused) {
@@ -176,8 +183,10 @@ fun AppsTabContent(
                 focusMemory.consume(request.id)
             }
         } else {
-            gridState.scrollToItem(index)
-            androidx.compose.runtime.withFrameNanos { }
+            if (gridState.layoutInfo.visibleItemsInfo.none { it.index == index }) {
+                gridState.scrollToItem(index)
+                androidx.compose.runtime.withFrameNanos { }
+            }
             val requester = if (index == 0) contentFirstItemRequester
                 else appFocusRequesters.getOrPut(catalogApps[index].stableId) { FocusRequester() }
             if (requester.safeRequestFocusWithRetry("AppsRestore")) {
