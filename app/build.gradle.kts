@@ -165,7 +165,7 @@ android {
         }
         create("releaseFast") {
             initWith(getByName("release"))
-            isDebuggable = true
+            isDebuggable = false
             isMinifyEnabled = false
             isShrinkResources = false
             matchingFallbacks += listOf("release")
