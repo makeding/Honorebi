@@ -532,17 +532,6 @@ fun rememberManagedExoPlayer(
                         }
                     }
 
-                    override fun onSurfaceSizeChanged(width: Int, height: Int) {
-                        if (width > 0 && height > 0 &&
-                            pendingPausedFrameRefreshRef.compareAndSet(true, false) &&
-                            !managedPlayer.playWhenReady &&
-                            managedPlayer.playbackState != Player.STATE_IDLE
-                        ) {
-                            Log.i(TAG, "Refreshing paused frame after standby surface attach (${width}x${height})")
-                            managedPlayer.seekTo(managedPlayer.currentPosition)
-                        }
-                    }
-
                     override fun onMetadata(metadata: Metadata) {
                         if (!captionFence.accepts()) return
                         for (i in 0 until metadata.length()) {
@@ -619,14 +608,18 @@ fun rememberManagedExoPlayer(
             )
             if (wasPlaying) {
                 currentOnPausedAfterStandby.value()
-                if (exoPlayer.playbackState != Player.STATE_IDLE &&
-                    exoPlayer.surfaceSize.width > 0 &&
-                    exoPlayer.surfaceSize.height > 0
-                ) {
-                    pendingPausedFrameRefreshRef.set(false)
-                    exoPlayer.seekTo(exoPlayer.currentPosition)
-                } else {
-                    pendingPausedFrameRefreshRef.set(true)
+                pendingPausedFrameRefreshRef.set(true)
+                scope.launch {
+                    delay(350L)
+                    if (pendingPausedFrameRefreshRef.compareAndSet(true, false) &&
+                        !exoPlayer.playWhenReady &&
+                        exoPlayer.playbackState != Player.STATE_IDLE &&
+                        powerManager?.isInteractive != false &&
+                        lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
+                    ) {
+                        Log.i(TAG, "Refreshing paused frame after standby wake")
+                        exoPlayer.seekTo(exoPlayer.currentPosition)
+                    }
                 }
             }
         }
