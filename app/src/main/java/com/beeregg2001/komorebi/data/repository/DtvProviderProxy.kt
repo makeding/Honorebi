@@ -10,6 +10,7 @@ import com.beeregg2001.komorebi.data.repository.edcb.EdcbRecordRepository
 import com.beeregg2001.komorebi.data.repository.edcb.EdcbReserveRepository
 import com.beeregg2001.komorebi.data.repository.edcb.EdcbEpgRepository
 import com.beeregg2001.komorebi.data.repository.tif.TifRepository
+import com.beeregg2001.komorebi.data.repository.mirakurun.MirakurunEpgRepository
 import kotlinx.coroutines.flow.first
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -22,6 +23,8 @@ import javax.inject.Singleton
 class DtvProviderProxy @Inject constructor(
     private val settingsRepository: SettingsRepository,
     private val konomiRepository: dagger.Lazy<KonomiRepository>,
+    private val mirakurunLiveRepository: dagger.Lazy<MirakurunLiveRepository>,
+    private val mirakurunEpgRepository: dagger.Lazy<MirakurunEpgRepository>,
     private val epgStationRepository: dagger.Lazy<EpgStationRepository>,
     // ★ 修正: 旧 EdcbRepository を削除し、分割した4つのRepositoryをInjectする
     private val edcbLiveRepository: dagger.Lazy<EdcbLiveRepository>,
@@ -35,6 +38,7 @@ class DtvProviderProxy @Inject constructor(
 
     private suspend fun getLiveProvider(): LiveProvider {
         return when (settingsRepository.backendType.first()) {
+            "MIRAKURUN_ONLY" -> mirakurunLiveRepository.get()
             "TIF" -> tifRepository.get()
             "EDCB" -> edcbLiveRepository.get()
             "EPGSTATION" -> epgStationRepository.get()
@@ -66,6 +70,7 @@ class DtvProviderProxy @Inject constructor(
 
     internal fun getEpgProvider(backend: String): EpgProvider {
         return when (backend) {
+            "MIRAKURUN_ONLY" -> mirakurunEpgRepository.get()
             "TIF" -> tifRepository.get()
             "EDCB" -> edcbEpgRepository.get()
             "EPGSTATION" -> epgStationRepository.get()

@@ -36,7 +36,7 @@ val packageConnectionSetupWeb by tasks.registering(PackageConnectionSetupWeb::cl
     assetOutputDirectory.set(layout.buildDirectory.dir("generated/connectionSetupAssets"))
     into(assetOutputDirectory)
 }
-val dataBroadcastWebDirectory = rootProject.layout.projectDirectory.dir("databroadcast-web")
+val dataBroadcastWebDirectory = rootProject.layout.projectDirectory.dir("../aribdatabroadcast")
 val installDataBroadcastWeb by tasks.registering(Exec::class) {
     workingDir(dataBroadcastWebDirectory)
     commandLine("pnpm", "install", "--frozen-lockfile")
