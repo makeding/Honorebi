@@ -1662,17 +1662,23 @@ internal fun RecordedPlayerScreen(
         (nextEpisodeCountdownStartMs + NEXT_EPISODE_COUNTDOWN_WINDOW_MS)
             .coerceAtMost(trustedPlaybackEndDurationMs)
             .coerceAtLeast(nextEpisodeCountdownStartMs)
+    val isUserSeekingOrScrubbing =
+        isSeekingPreviewVisible ||
+            vs.directionalSeek.isHolding ||
+            deferredSeek.targetMs != null ||
+            vs.pendingSeekPositionMs != null
     val nextEpisodeCountdownRemainingMs =
-        (nextEpisodeCountdownEndMs - getEffectivePositionMs()).coerceAtLeast(0L)
+        (nextEpisodeCountdownEndMs - getCurrentPositionMs()).coerceAtLeast(0L)
     val showNextEpisodeCountdown =
         nextSeriesProgram != null &&
                 isNextEpisodeLandingEligible &&
                 !isRecordingChasePlayback &&
                 !hasAutoStartedNextEpisode &&
                 !isNextEpisodeCountdownCancelled &&
+                !isUserSeekingOrScrubbing &&
                 trustedPlaybackEndDurationMs > NEXT_EPISODE_COUNTDOWN_WINDOW_MS &&
                 exoPlayer.playbackState == Player.STATE_READY &&
-                getEffectivePositionMs() >= nextEpisodeCountdownStartMs
+                getCurrentPositionMs() >= nextEpisodeCountdownStartMs
     RunRecordedDirectionalSeek(
         state = vs,
         playbackIdentity = exoPlayer to recordedPlaybackFence.identity,
