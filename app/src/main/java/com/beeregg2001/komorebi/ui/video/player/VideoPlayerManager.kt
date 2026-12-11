@@ -63,6 +63,8 @@ import com.beeregg2001.komorebi.util.mmts.B60DataBroadcastingCallback
 import com.beeregg2001.komorebi.viewmodel.SettingsViewModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
@@ -233,10 +235,10 @@ fun rememberManagedExoPlayer(
 
     val captionQuality = vs.currentQuality.value
     val subtitleFontId by settingsViewModel.subtitleFont.collectAsState()
-    val captionDecoder = remember(recordedPlaybackFence.identity, captionQuality, constructionKey, subtitleFontId) {
+    val captionDecoder = remember(recordedPlaybackFence.identity, captionQuality, constructionKey) {
         NativeCaptionDecoder(context, fontId = subtitleFontId)
     }
-    val superimposeDecoder = remember(recordedPlaybackFence.identity, captionQuality, constructionKey, subtitleFontId) {
+    val superimposeDecoder = remember(recordedPlaybackFence.identity, captionQuality, constructionKey) {
         NativeCaptionDecoder(
             captionType = NativeCaptionDecoder.TYPE_SUPERIMPOSE,
             context = context,
@@ -254,6 +256,7 @@ fun rememberManagedExoPlayer(
             captionQuality == vs.currentQuality.value && recordedPlaybackFence.accepts()
         }
     }
+    val currentSubtitleLanguageId = rememberUpdatedState(subtitleLanguageId)
     val currentOnSubtitleLanguagesChanged = rememberUpdatedState(onSubtitleLanguagesChanged)
     val currentOnVideoTracksChanged = rememberUpdatedState(onVideoTracksChanged)
     val currentOnVideoSizeChanged = rememberUpdatedState(onVideoSizeChanged)
@@ -264,9 +267,15 @@ fun rememberManagedExoPlayer(
     val currentOnPlayerErrorRecovery = rememberUpdatedState(onPlayerErrorRecovery)
     val currentOnStopOrDispose = rememberUpdatedState(onStopOrDispose)
     val currentOnPausedAfterStandby = rememberUpdatedState(onPausedAfterStandby)
+    LaunchedEffect(captionDecoder, superimposeDecoder, subtitleFontId) {
+        withContext(Dispatchers.IO) {
+            captionDecoder.setFontId(subtitleFontId)
+            superimposeDecoder.setFontId(subtitleFontId)
+        }
+    }
     LaunchedEffect(captionFence, subtitleResetSerial) {
         captionFence.reset()
-        captionDecoder.reset(subtitleLanguageId)
+        captionDecoder.reset(currentSubtitleLanguageId.value)
         superimposeDecoder.reset()
         currentOnSubtitleLanguagesChanged.value(emptyList())
     }
@@ -342,6 +351,13 @@ fun rememberManagedExoPlayer(
             initiallyForeground = lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
         )
     }
+    val isRuntimeRetired = remember(
+        recordedPlaybackFence.identity,
+        constructionKey,
+        captionQuality,
+        smbServerList,
+        dataBroadcastingCallback,
+    ) { AtomicBoolean(false) }
     val pendingPausedFrameRefreshRef = remember(
         recordedPlaybackFence.identity,
         constructionKey,
@@ -356,6 +372,17 @@ fun rememberManagedExoPlayer(
         smbServerList,
         dataBroadcastingCallback,
     ) { java.util.concurrent.atomic.AtomicReference<kotlinx.coroutines.CompletableDeferred<Unit>?>(null) }
+    val runtimeJob = remember(
+        recordedPlaybackFence.identity,
+        constructionKey,
+        captionQuality,
+        smbServerList,
+        dataBroadcastingCallback,
+        scope,
+    ) { SupervisorJob(scope.coroutineContext[Job]) }
+    val runtimeScope = remember(runtimeJob, scope) {
+        CoroutineScope(scope.coroutineContext + runtimeJob)
+    }
     val playerRuntime = remember(
         recordedPlaybackFence.identity,
         constructionKey,
@@ -472,7 +499,7 @@ fun rememberManagedExoPlayer(
                         ) return
                         if (!captionFence.accepts()) return
                         captionFence.reset()
-                        captionDecoder.reset(subtitleLanguageId)
+                        captionDecoder.reset(currentSubtitleLanguageId.value)
                         superimposeDecoder.reset()
                         currentOnSubtitleLanguagesChanged.value(emptyList())
                     }
@@ -507,9 +534,9 @@ fun rememberManagedExoPlayer(
                             return
                         }
                         val recoveryGeneration = recoveryLifecycleGate.beginRecovery()
-                        scope.launch {
+                        runtimeScope.launch {
                             try {
-                                if (!recordedPlaybackFence.accepts() || !captionFence.accepts()) return@launch
+                                if (isRuntimeRetired.get() || !recordedPlaybackFence.accepts() || !captionFence.accepts()) return@launch
                                 when (currentOnPlayerErrorRecovery.value(managedPlayer, error)) {
                                     PlayerErrorRecovery.Handled -> return@launch
                                     PlayerErrorRecovery.Reprepare -> Unit
@@ -522,11 +549,13 @@ fun rememberManagedExoPlayer(
                                         }
                                     }
                                 }
+                                if (isRuntimeRetired.get() || !recordedPlaybackFence.accepts() || !captionFence.accepts()) return@launch
                                 currentOnBufferingChanged.value(true)
                                 delay(3000L)
+                                if (isRuntimeRetired.get()) return@launch
                                 when (recoveryLifecycleGate.finishDelay(
                                     token = recoveryGeneration,
-                                    stillCurrent = recordedPlaybackFence.accepts() && captionFence.accepts(),
+                                    stillCurrent = !isRuntimeRetired.get() && recordedPlaybackFence.accepts() && captionFence.accepts(),
                                 )) {
                                     PlayerRecoveryResumeDecision.ResumeNow ->
                                         runtime.reprepare(playWhenReady = true)
@@ -571,7 +600,7 @@ fun rememberManagedExoPlayer(
     }
     val exoPlayer = playerRuntime.player
 
-    LaunchedEffect(vs.currentAudioMode) {
+    LaunchedEffect(playerRuntime, vs.currentAudioMode) {
         applyAudioSelectionAndMatrix(vs.currentAudioMode, exoPlayer)
     }
 
@@ -620,9 +649,10 @@ fun rememberManagedExoPlayer(
             if (wasPlaying) {
                 currentOnPausedAfterStandby.value()
                 pendingPausedFrameRefreshRef.set(true)
-                scope.launch {
+                runtimeScope.launch {
                     delay(350L)
-                    if (pendingPausedFrameRefreshRef.compareAndSet(true, false) &&
+                    if (!isRuntimeRetired.get() &&
+                        pendingPausedFrameRefreshRef.compareAndSet(true, false) &&
                         !exoPlayer.playWhenReady &&
                         exoPlayer.playbackState != Player.STATE_IDLE &&
                         powerManager?.isInteractive != false &&
@@ -641,8 +671,10 @@ fun rememberManagedExoPlayer(
                             Log.i(TAG, "Muted 1-frame render finished: rendered=$rendered")
                         } finally {
                             standbyFrameRenderedSignalRef.compareAndSet(signal, null)
-                            exoPlayer.pause()
-                            exoPlayer.volume = prevVolume
+                            if (!isRuntimeRetired.get()) {
+                                exoPlayer.pause()
+                                exoPlayer.volume = prevVolume
+                            }
                         }
                     }
                 }
@@ -691,7 +723,11 @@ fun rememberManagedExoPlayer(
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose {
+            isRuntimeRetired.set(true)
             recoveryLifecycleGate.retire()
+            pendingPausedFrameRefreshRef.set(false)
+            standbyFrameRenderedSignalRef.getAndSet(null)?.cancel()
+            runtimeJob.cancel()
             try {
                 currentOnStopOrDispose.value(exoPlayer)
             } finally {

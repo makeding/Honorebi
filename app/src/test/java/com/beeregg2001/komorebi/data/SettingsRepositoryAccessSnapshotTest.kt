@@ -49,4 +49,20 @@ class SettingsRepositoryAccessSnapshotTest {
         assertEquals("updated-client-id", reader.cloudflareAccessConfiguration.value.clientId)
         assertEquals("updated-client-secret", reader.cloudflareAccessConfiguration.value.clientSecret)
     }
+
+    @Test
+    fun awaitCloudflareAccessConfigurationAndResolveSettingsRepositoryWorkOnColdStart() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Application>()
+        val writer = resolveSettingsRepository(context)
+        writer.saveString(SettingsRepository.KONOMI_IP, "https://cold.example.test")
+        writer.saveString(SettingsRepository.KONOMI_PORT, "7000")
+        writer.saveCloudflareAccessCredentials("cold-id", "cold-secret")
+
+        val reader = resolveSettingsRepository(context)
+        val snapshot = reader.awaitCloudflareAccessConfiguration()
+
+        assertEquals("cold-id", snapshot.clientId)
+        assertEquals("cold-secret", snapshot.clientSecret)
+        assertEquals("https://cold.example.test:7000", snapshot.backendBaseUrl)
+    }
 }

@@ -81,15 +81,19 @@ internal fun rememberRecordedComments(
         val pending = Channel<ArchivedComment>(256)
         val client = JikkyoClient(watchUrl)
         val consumer = launch {
-            for (first in pending) {
-                val batch = arrayListOf(first)
-                delay(250L)
-                while (batch.size < 256) {
-                    batch.add(pending.tryReceive().getOrNull() ?: break)
+            try {
+                for (first in pending) {
+                    val batch = arrayListOf(first)
+                    delay(250L)
+                    while (batch.size < 256) {
+                        batch.add(pending.tryReceive().getOrNull() ?: break)
+                    }
+                    if (!fence.accepts()) return@launch
+                    appendUniqueArchivedComments(comments, keys, batch)
+                    Log.i("RecordedComments", "WS merged: video=$videoId received=${batch.size} total=${comments.size}")
                 }
-                if (!fence.accepts()) return@launch
-                appendUniqueArchivedComments(comments, keys, batch)
-                Log.i("RecordedComments", "WS merged: video=$videoId received=${batch.size} total=${comments.size}")
+            } finally {
+                pending.cancel()
             }
         }
         try {

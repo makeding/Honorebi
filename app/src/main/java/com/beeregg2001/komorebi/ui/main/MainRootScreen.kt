@@ -93,7 +93,7 @@ fun MainRootScreen(
     deepLinkRequests: Flow<PlaybackOpenRequest> = emptyFlow(),
     onRemotePlaybackOpened: () -> Unit = {},
     isInOsPip: Boolean = false,
-    osPipDismissVersion: Int = 0,
+    osPipDismissEvents: Flow<Unit> = emptyFlow(),
     onOsPipStateChanged: (eligible: Boolean, autoEnter: Boolean, isPlaying: Boolean, canSeek: Boolean) -> Unit = { _, _, _, _ -> },
     onRegisterPipTransportActions: (togglePlayPause: () -> Unit, seekRelativeMs: (Long) -> Unit) -> Unit = { _, _ -> },
     onInternalActivityLaunch: () -> Unit = {},
@@ -274,7 +274,7 @@ fun MainRootScreen(
         homeViewModel = homeViewModel,
         defaultSystemChannel = defaultSystemChannel,
         isInOsPip = isInOsPip,
-        osPipDismissVersion = osPipDismissVersion,
+        osPipDismissEvents = osPipDismissEvents,
         isOsPipEligible = isOsPipEligible,
         osPipAutoEnter = osPipAutoEnter,
         effectivePipIsPlaying = effectivePipIsPlaying,
@@ -452,6 +452,19 @@ fun MainRootScreen(
                 onSaveLastChannel = homeViewModel::saveLastChannel,
             )
 
+            val resolveRemoteContentType: () -> String = {
+                when {
+                    state.playbackState.livePlayback != null -> {
+                        val live = state.playbackState.livePlayback!!.channel
+                        if (live.id.startsWith("tif:") &&
+                            !com.beeregg2001.komorebi.ui.live.usesLiveOsd(live.id, live.type)
+                        ) "Input" else "Live"
+                    }
+                    state.playbackState.recordedPlayback != null -> "Recorded"
+                    state.playbackState.renderPlaybackTarget is PlaybackTarget.Smb -> "Smb"
+                    else -> "Idle"
+                }
+            }
             CompositionLocalProvider(
                 LocalUpgradeSpotlightTargets provides spotlightTargets,
                 LocalUpgradeTourActive provides isUpgradeTourActive,
@@ -459,22 +472,29 @@ fun MainRootScreen(
             ) {
                 RootSystemMediaSessionHost(
                     playbackSessionEpoch = state.playbackState.playbackSessionEpoch,
-                    remoteContentType = when {
-                        state.playbackState.livePlayback != null -> {
-                            val liveChannel = state.playbackState.livePlayback!!.channel
-                            if (liveChannel.id.startsWith("tif:") &&
-                                !com.beeregg2001.komorebi.ui.live.usesLiveOsd(liveChannel.id, liveChannel.type)
-                            ) "Input" else "Live"
-                        }
-                        state.playbackState.recordedPlayback != null -> "Recorded"
-                        state.playbackState.renderPlaybackTarget is PlaybackTarget.Smb -> "Smb"
-                        else -> "Idle"
-                    },
+                    remoteContentType = resolveRemoteContentType(),
                     remoteSeriesId = state.playbackState.recordedPlayback?.program?.seriesId,
                     isPlaybackSwitching = state.playbackState.playbackPhase is PlaybackPhase.Switching,
                     remoteControlClient = remoteControlViewModel.client,
                     backgroundAudioPlaybackEnabled = backgroundAudioPlaybackEnabled,
                     isDeviceInteractive = appWakeState.isInteractive,
+                    isDeviceInteractiveFlow = appWakeState.isInteractiveFlow,
+                    isBackgroundAudioPlaybackEnabledNow = {
+                        val currentRenderTarget = state.playbackState.renderPlaybackTarget
+                        val currentIsTifLive = currentRenderTarget is PlaybackTarget.Live &&
+                            currentRenderTarget.channel.id.startsWith("tif:")
+                        settingsViewModel.deepTvFeatureSettings.value.backgroundPlaybackMode == BackgroundPlaybackMode.AUDIO_ONLY &&
+                            appWakeState.isInteractiveFlow.value &&
+                            state.playbackState.isPlaybackActive &&
+                            !currentIsTifLive &&
+                            (currentRenderTarget is PlaybackTarget.Live ||
+                                currentRenderTarget is PlaybackTarget.Recorded ||
+                                currentRenderTarget is PlaybackTarget.Smb)
+                    },
+                    currentPlaybackEpochNow = { state.playbackState.playbackSessionEpoch },
+                    currentContentTypeNow = resolveRemoteContentType,
+                    currentSeriesIdNow = { state.playbackState.recordedPlayback?.program?.seriesId },
+                    isPlaybackSwitchingNow = { state.playbackState.playbackPhase is PlaybackPhase.Switching },
                     onSystemPlaybackSnapshotChanged = { isPlaying, canSeek ->
                         systemPlaybackIsPlaying = isPlaying
                         systemPlaybackCanSeek = canSeek

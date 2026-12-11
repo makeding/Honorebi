@@ -8,11 +8,13 @@ import com.beeregg2001.komorebi.data.model.BackendConfig
 import com.beeregg2001.komorebi.data.model.Channel
 import com.beeregg2001.komorebi.data.model.StreamSource
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
@@ -97,6 +99,7 @@ class LiveJikkyoManager @Inject constructor(
     private var currentToken: LiveChannelSessionToken? = null
     private val sessionLock = Any()
     private val processedCommentIds = Collections.synchronizedSet(LinkedHashSet<String>())
+    @Volatile
     private var jikkyoChannelsCache: JSONArray? = null
 
     fun startJikkyo(
@@ -137,15 +140,18 @@ class LiveJikkyoManager @Inject constructor(
         startJob.start()
     }
 
-    fun stopJikkyo() {
+    fun stopJikkyo(token: LiveChannelSessionToken? = null) {
+        val clientToStop: JikkyoClient?
         synchronized(sessionLock) {
+            if (token != null && currentToken != token) return
             jikkyoStartJob?.cancel()
             jikkyoStartJob = null
-            jikkyoClient?.stop()
+            clientToStop = jikkyoClient
             jikkyoClient = null
             currentToken = null
             processedCommentIds.clear()
         }
+        clientToStop?.stop()
     }
 
     private suspend fun getJikkyoWatchSessionUrl(channel: Channel, source: StreamSource?): String? {
@@ -159,13 +165,21 @@ class LiveJikkyoManager @Inject constructor(
                     channel.displayChannelId,
                 )
                 val request = Request.Builder().url(apiUrl).build()
-                val response = okHttpClient.newCall(request).execute()
-
-                val bodyString = response.body?.string() ?: "{}"
-                if (response.isSuccessful) {
-                    val json = JSONObject(bodyString)
-                    return json.optString("watch_session_url").takeIf { it.isNotEmpty() }
+                val call = okHttpClient.newCall(request)
+                val cancelHandle = currentCoroutineContext()[Job]?.invokeOnCompletion { call.cancel() }
+                try {
+                    call.execute().use { response ->
+                        val bodyString = response.body?.string() ?: "{}"
+                        if (response.isSuccessful) {
+                            val json = JSONObject(bodyString)
+                            return json.optString("watch_session_url").takeIf { it.isNotEmpty() }
+                        }
+                    }
+                } finally {
+                    cancelHandle?.dispose()
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 // Ignore
             }
@@ -183,7 +197,7 @@ class LiveJikkyoManager @Inject constructor(
     }
 
     private fun getJikkyoChannels(): JSONArray {
-        if (jikkyoChannelsCache != null) return jikkyoChannelsCache!!
+        jikkyoChannelsCache?.let { return it }
         return try {
             val jsonString =
                 context.assets.open("jikkyo_channels.json").bufferedReader().use { it.readText() }

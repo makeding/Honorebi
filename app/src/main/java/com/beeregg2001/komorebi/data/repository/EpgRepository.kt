@@ -19,11 +19,16 @@ import com.google.gson.reflect.TypeToken
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.text.Normalizer
 import java.time.OffsetDateTime
@@ -33,12 +38,14 @@ import java.util.concurrent.atomic.AtomicLong
 import java.util.zip.GZIPInputStream
 import java.util.zip.GZIPOutputStream
 import javax.inject.Inject
+import javax.inject.Singleton
 
 data class EpgSearchResultItem(
     val program: EpgProgram,
     val channel: EpgChannel
 )
 
+@Singleton
 class EpgRepository @Inject constructor(
     @ApplicationContext private val context: Context, // ★ 追加: キャッシュディレクトリを使用するためContextを注入
     private val epgProvider: DtvProviderProxy,
@@ -48,9 +55,15 @@ class EpgRepository @Inject constructor(
 ) {
     private val memoryCache = ConcurrentHashMap<String, List<EpgChannelWrapper>>()
     private val cacheGeneration = AtomicLong()
+    private val cacheWriteScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val cacheWriteJobs = ConcurrentHashMap<String, Job>()
+    private val cacheWriteMutexes = ConcurrentHashMap<String, Mutex>()
+
     fun clearMemoryCache() {
         cacheGeneration.incrementAndGet()
         memoryCache.clear()
+        cacheWriteJobs.values.forEach { it.cancel() }
+        cacheWriteJobs.clear()
     }
 
     // ==========================================
@@ -58,27 +71,52 @@ class EpgRepository @Inject constructor(
     // ==========================================
 
     @OptIn(UnstableApi::class)
-    private suspend fun saveToFileCache(channelType: String, channels: List<EpgChannelWrapper>) = withContext(Dispatchers.IO) {
-        try {
-            val cacheFile = java.io.File(context.cacheDir, "epg_cache_${channelType}.json.gz")
-            // 直接GZIP圧縮しながらファイルへ書き込む（Base64のオーバーヘッドを削減）
-            java.io.FileOutputStream(cacheFile).use { fos ->
-                GZIPOutputStream(fos).use { gzip ->
-                    val jsonString = gson.toJson(channels)
-                    gzip.write(jsonString.toByteArray(Charsets.UTF_8))
+    private suspend fun saveToFileCache(
+        channelType: String,
+        channels: List<EpgChannelWrapper>,
+        expectedGeneration: Long? = null
+    ) = withContext(Dispatchers.IO) {
+        val mutex = cacheWriteMutexes.computeIfAbsent(channelType) { Mutex() }
+        mutex.withLock {
+            try {
+                if (expectedGeneration != null && cacheGeneration.get() != expectedGeneration) return@withLock
+                val cacheFile = java.io.File(context.cacheDir, "epg_cache_${channelType}.json.gz")
+                val tempFile = java.io.File(context.cacheDir, "epg_cache_${channelType}.json.gz.tmp.${System.nanoTime()}")
+                try {
+                    // 直接GZIP圧縮しながら一時ファイルへ書き込む（Base64のオーバーヘッドを削減）
+                    java.io.FileOutputStream(tempFile).use { fos ->
+                        GZIPOutputStream(fos).use { gzip ->
+                            val jsonString = gson.toJson(channels)
+                            gzip.write(jsonString.toByteArray(Charsets.UTF_8))
+                        }
+                    }
+                    if (expectedGeneration != null && cacheGeneration.get() != expectedGeneration) {
+                        tempFile.delete()
+                        return@withLock
+                    }
+                    if (!tempFile.renameTo(cacheFile)) {
+                        tempFile.copyTo(cacheFile, overwrite = true)
+                        tempFile.delete()
+                    }
+                } catch (e: Throwable) {
+                    tempFile.delete()
+                    throw e
                 }
-            }
 
-            // DBにはメタデータと「FILE_BASED」という文字列だけを保存して2MB制限を回避
-            epgCacheDao.insertOrUpdate(
-                EpgCacheEntity(
-                    channelType = channelType,
-                    dataJson = "FILE_BASED",
-                    updatedAt = System.currentTimeMillis()
+                if (expectedGeneration != null && cacheGeneration.get() != expectedGeneration) return@withLock
+                // DBにはメタデータと「FILE_BASED」という文字列だけを保存して2MB制限を回避
+                epgCacheDao.insertOrUpdate(
+                    EpgCacheEntity(
+                        channelType = channelType,
+                        dataJson = "FILE_BASED",
+                        updatedAt = System.currentTimeMillis()
+                    )
                 )
-            )
-        } catch (e: Exception) {
-            Log.e("EPG", "File Cache Save Error for $channelType", e)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e("EPG", "File Cache Save Error for $channelType", e)
+            }
         }
     }
 
@@ -106,6 +144,8 @@ class EpgRepository @Inject constructor(
             val listType = object : TypeToken<List<EpgChannelWrapper>>() {}.type
             return@withContext gson.fromJson(jsonString, listType)
 
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.e("EPG", "File Cache Read Error for $channelType", e)
             return@withContext null
@@ -351,10 +391,17 @@ class EpgRepository @Inject constructor(
             memoryCache[channelType] = channels
             emit(Result.success(channels))
 
-            CoroutineScope(Dispatchers.IO).launch {
-                // ★修正: ファイルへ保存する
-                saveToFileCache("${backend}_${channelType}", channels)
+            val cacheKey = "${backend}_${channelType}"
+            val writeJob = cacheWriteScope.launch(start = CoroutineStart.LAZY) {
+                try {
+                    // ★修正: ファイルへ保存する
+                    saveToFileCache(cacheKey, channels, generation)
+                } finally {
+                    cacheWriteJobs.remove(cacheKey, coroutineContext[Job])
+                }
             }
+            cacheWriteJobs.put(cacheKey, writeJob)?.cancel()
+            writeJob.start()
         } catch (e: Exception) {
             if (e is CancellationException) throw e
             Log.e("EPG", "Fetch Error: $startTime to $endTime", e)
@@ -380,6 +427,8 @@ class EpgRepository @Inject constructor(
                 channelType = channelType
             )
             Result.success(channels)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.e("EPG", "Fetch Error: $startTime to $endTime", e)
             Result.failure(e)
@@ -390,6 +439,8 @@ class EpgRepository @Inject constructor(
         return try {
             val channels = epgProvider.getPinnedEpgPrograms(pinnedIds.joinToString(","))
             Result.success(channels)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(e)
         }

@@ -10,14 +10,29 @@ class TifJikkyoViewModel @Inject constructor(private val manager: LiveJikkyoMana
     private val sessions = LiveChannelSessionCoordinator()
     val comments = manager.liveComments
 
+    private var activeToken: LiveChannelSessionToken? = null
+
     fun start(channel: Channel): LiveChannelSessionToken {
         val token = sessions.begin(LivePlaybackSlot.MAIN, channel.id)
+        activeToken = token
         manager.startJikkyo(channel, null, token, sessions::isCurrent)
         return token
     }
 
     fun stop() {
+        val token = activeToken
+        activeToken = null
         sessions.end(LivePlaybackSlot.MAIN)
-        manager.stopJikkyo()
+        manager.stopJikkyo(token)
+    }
+
+    override fun onCleared() {
+        super.onCleared()
+        val token = activeToken
+        activeToken = null
+        sessions.end(LivePlaybackSlot.MAIN)
+        if (token != null) {
+            manager.stopJikkyo(token)
+        }
     }
 }

@@ -32,6 +32,7 @@ class JikkyoClient(
     private var job: Job? = null
     private var reconnectJob: Job? = null
     private var historySocket: WebSocket? = null
+    @Volatile
     private var generation = 0L
     private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
 
@@ -56,7 +57,21 @@ class JikkyoClient(
             if (stopped) return
             // This is deliberately invoked outside [lock]. The consumer may suspend while its
             // bounded UI channel catches up, which makes the WebSocket callback apply backpressure.
-            onCommentReceived = { raw -> runBlocking { onComment(raw) } }
+            onCommentReceived = { raw ->
+                runBlocking {
+                    val callerJob = coroutineContext[Job]
+                    val cancelHandle = scope.coroutineContext.job.invokeOnCompletion {
+                        callerJob?.cancel()
+                    }
+                    try {
+                        if (!stopped && scope.isActive) {
+                            onComment(raw)
+                        }
+                    } finally {
+                        cancelHandle.dispose()
+                    }
+                }
+            }
         }
         connect(chase = ChaseConfig(recordingStartUnixSeconds))
     }
@@ -279,6 +294,8 @@ class JikkyoClient(
         } ?: return
         try {
             callback(text)
+        } catch (e: CancellationException) {
+            // Expected when stop() cancels an in-flight runBlocking chase delivery.
         } catch (e: Exception) {
             if (!stopped && generation == connectionGeneration) Log.w("JikkyoClient", "Chase comment consumer rejected a message", e)
         }

@@ -4,6 +4,8 @@ import com.beeregg2001.komorebi.data.ConnectionAccountSettings
 import com.beeregg2001.komorebi.data.model.DeviceAuthRequest
 import com.google.gson.GsonBuilder
 import kotlinx.coroutines.*
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import io.ktor.http.ContentType
 import io.ktor.server.application.call
 import io.ktor.server.response.respondText
@@ -21,6 +23,7 @@ fun Route.connectionAccountRoutes(
     logout: () -> Unit,
 ) {
     val gson = GsonBuilder().serializeNulls().create()
+    val routeMutex = Mutex()
     var pairingSession: ConnectionSetupSession? = null
     var pairing: DeviceAuthRequest? = null
     var pairingOrigin = ""
@@ -41,7 +44,9 @@ fun Route.connectionAccountRoutes(
         val current = session()
         if (current == null) { call.setupExpired(); return }
         try {
-            val result = current.authorized(call.request.headers["X-Setup-Token"]) { action(current) }
+            val result = current.authorized(call.request.headers["X-Setup-Token"]) {
+                routeMutex.withLock { action(current) }
+            }
             call.respondText(gson.toJson(result), ContentType.Application.Json)
         } catch (error: Exception) { call.setupFailure(error, "ACCOUNT_FAILED") }
     }
@@ -62,21 +67,33 @@ fun Route.connectionAccountRoutes(
                             while (System.currentTimeMillis() < deadline && current.accepts(current.token)) {
                                 delay(activePairing.interval.coerceAtLeast(1) * 1000L)
                                 val done = current.authorized(current.token) {
-                                    if (pairingSession !== current || pairing !== activePairing) return@authorized true
-                                    if (pairingOrigin != origin() || System.currentTimeMillis() >= deadline) {
-                                        pairingStatus = "expired"; return@authorized true
+                                    routeMutex.withLock {
+                                        if (pairingSession !== current || pairing !== activePairing) return@withLock true
+                                        if (pairingOrigin != origin() || System.currentTimeMillis() >= deadline) {
+                                            pairingStatus = "expired"; return@withLock true
+                                        }
+                                        val user = poll(activePairing, current)
+                                        if (user != null) { result = user; pairingStatus = "success" }
+                                        user != null
                                     }
-                                    val user = poll(activePairing, current)
-                                    if (user != null) { result = user; pairingStatus = "success" }
-                                    user != null
                                 }
                                 if (done) return@launch
                             }
-                            current.authorized(current.token) { pairingStatus = "expired" }
+                            current.authorized(current.token) {
+                                routeMutex.withLock {
+                                    if (pairingSession === current && pairing === activePairing) {
+                                        pairingStatus = "expired"
+                                    }
+                                }
+                            }
                         } catch (cancelled: CancellationException) { throw cancelled }
                         catch (error: Exception) {
                             if (current.accepts(current.token)) current.authorized(current.token) {
-                                failure = error; pairingStatus = "failure"
+                                routeMutex.withLock {
+                                    if (pairingSession === current && pairing === activePairing) {
+                                        failure = error; pairingStatus = "failure"
+                                    }
+                                }
                             }
                         }
                     }

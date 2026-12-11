@@ -13,6 +13,8 @@ import androidx.compose.ui.platform.LocalContext
 import com.beeregg2001.komorebi.data.remote.HonomiRemoteCommand
 import com.beeregg2001.komorebi.data.remote.HonomiRemoteControlClient
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.drop
 
 internal val LocalSystemMediaSessionController = compositionLocalOf<SystemMediaSessionController?> { null }
 internal val LocalSystemMediaSessionEpoch = compositionLocalOf<Long?> { null }
@@ -55,6 +57,12 @@ fun RootSystemMediaSessionHost(
     remoteControlClient: HonomiRemoteControlClient,
     backgroundAudioPlaybackEnabled: Boolean = false,
     isDeviceInteractive: Boolean = true,
+    isDeviceInteractiveFlow: StateFlow<Boolean>? = null,
+    isBackgroundAudioPlaybackEnabledNow: (() -> Boolean)? = null,
+    currentPlaybackEpochNow: (() -> Long?)? = null,
+    currentContentTypeNow: (() -> String)? = null,
+    currentSeriesIdNow: (() -> Int?)? = null,
+    isPlaybackSwitchingNow: (() -> Boolean)? = null,
     onSystemPlaybackSnapshotChanged: ((isPlaying: Boolean, canSeek: Boolean) -> Unit)? = null,
     onRegisterTransportActions: ((
         togglePlayPause: () -> Unit,
@@ -75,44 +83,56 @@ fun RootSystemMediaSessionHost(
     val currentSnapshotCallback by rememberUpdatedState(onSystemPlaybackSnapshotChanged)
 
     fun sendCurrentState() {
+        val liveContentType = currentContentTypeNow?.invoke() ?: currentContentType
+        val liveSeriesId = currentSeriesIdNow?.invoke() ?: currentSeriesId
+        val livePlaybackSwitching = isPlaybackSwitchingNow?.invoke() ?: currentPlaybackSwitching
+        val liveBackgroundAudioEnabled =
+            isBackgroundAudioPlaybackEnabledNow?.invoke() ?: currentBackgroundAudioEnabled
+        val livePlaybackEpoch = currentPlaybackEpochNow?.invoke() ?: currentPlaybackEpoch
+
         val state = controller.playbackState()
         val isPlaying = state?.isPlaying ?: false
-        val canSeek = !currentPlaybackSwitching &&
-            (currentContentType == "Recorded" || currentContentType == "Smb") &&
+        val canSeek = !livePlaybackSwitching &&
+            (liveContentType == "Recorded" || liveContentType == "Smb") &&
             state?.canSeek == true
         currentSnapshotCallback?.invoke(isPlaying, canSeek)
         BackgroundPlaybackService.sync(
             context = context,
-            active = currentBackgroundAudioEnabled && currentPlaybackEpoch != null,
+            active = liveBackgroundAudioEnabled && livePlaybackEpoch != null,
             title = state?.title.orEmpty(),
             subtitle = state?.subtitle.orEmpty(),
             isPlaying = isPlaying,
         )
         // 外部入力 (HDMI / Aux 等) は SystemMediaSession を持たず TifLivePlayerScreen 側が
         // contentType="Input" と input_signal を直接通知するため、5秒周期ポーリングで Idle 上書きしない。
-        if (currentContentType == "Input") return
+        if (liveContentType == "Input") return
         remoteControlClient.sendState(
-            contentType = if (state == null) "Idle" else currentContentType,
+            contentType = if (state == null) "Idle" else liveContentType,
             title = state?.title,
             subtitle = state?.subtitle,
             artworkUrl = state?.artworkUrl,
             isPlaying = isPlaying,
-            isBuffering = currentPlaybackSwitching || state?.isBuffering == true,
+            isBuffering = livePlaybackSwitching || state?.isBuffering == true,
             positionSeconds = state?.positionSeconds,
             durationSeconds = state?.durationSeconds,
-            canSeek = !currentPlaybackSwitching && currentContentType == "Recorded" && state?.canSeek == true,
+            canSeek = !livePlaybackSwitching && liveContentType == "Recorded" && state?.canSeek == true,
             playbackRate = state?.playbackRate,
             isChasePlayback = state?.isChasePlayback == true,
             chapters = state?.chapters ?: emptyList(),
             cmSkipMode = state?.cmSkipMode,
-            seriesId = if (state == null || currentContentType != "Recorded") null else currentSeriesId,
+            seriesId = if (state == null || liveContentType != "Recorded") null else liveSeriesId,
         )
     }
 
     DisposableEffect(controller) {
         BackgroundPlaybackService.onTogglePlayPauseRequested = { controller.togglePlayPause() }
         BackgroundPlaybackService.onStopRequested = {
-            if (currentIsDeviceInteractive) controller.stop()
+            val interactive = isDeviceInteractiveFlow?.value ?: currentIsDeviceInteractive
+            if (interactive) {
+                val epochToClose = currentPlaybackEpochNow?.invoke() ?: currentPlaybackEpoch
+                controller.stop()
+                epochToClose?.let(controller::closeEpoch)
+            }
         }
         onRegisterTransportActions?.invoke(
             { controller.togglePlayPause() },
@@ -130,9 +150,20 @@ fun RootSystemMediaSessionHost(
         sendCurrentState()
     }
 
+    LaunchedEffect(controller, isDeviceInteractiveFlow) {
+        isDeviceInteractiveFlow?.drop(1)?.collect { interactive ->
+            if (!interactive) {
+                controller.pause()
+                sendCurrentState()
+            }
+        }
+    }
+
     LaunchedEffect(controller, remoteControlClient) {
         remoteControlClient.commands.collect { command ->
-            if (!shouldDispatchRemoteTransport(command, currentContentType, currentPlaybackSwitching)) return@collect
+            val liveContentType = currentContentTypeNow?.invoke() ?: currentContentType
+            val livePlaybackSwitching = isPlaybackSwitchingNow?.invoke() ?: currentPlaybackSwitching
+            if (!shouldDispatchRemoteTransport(command, liveContentType, livePlaybackSwitching)) return@collect
             when (command) {
                 HonomiRemoteCommand.Play -> controller.play()
                 HonomiRemoteCommand.Pause -> controller.pause()

@@ -26,13 +26,16 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.AndroidView
 import com.beeregg2001.komorebi.BuildConfig
 import com.beeregg2001.komorebi.data.DataBroadcastingSettings
 import com.beeregg2001.komorebi.data.model.Channel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
@@ -44,7 +47,9 @@ import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.net.URLEncoder
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicReference
 
 private const val B24_TAG = "B24DataBroadcasting"
@@ -83,6 +88,14 @@ private class B24JavascriptBridge(
     private val onApplicationExited: () -> Unit,
 ) {
     private val mainHandler = Handler(Looper.getMainLooper())
+    private val bridgeHttpClient = httpClient.newBuilder()
+        .readTimeout(15, TimeUnit.SECONDS)
+        .callTimeout(20, TimeUnit.SECONDS)
+        .build()
+
+    fun release() {
+        mainHandler.removeCallbacksAndMessages(null)
+    }
 
     @JavascriptInterface
     fun isDebug(): Boolean = BuildConfig.DEBUG
@@ -154,7 +167,7 @@ private class B24JavascriptBridge(
                 .url("$base/api/data-broadcasting/request/$uri")
                 .get()
                 .build()
-            httpClient.newCall(request).execute().use { resp ->
+            bridgeHttpClient.newCall(request).execute().use { resp ->
                 val bytes = resp.body?.bytes() ?: ByteArray(0)
                 val headersObj = JSONObject()
                 for (i in 0 until resp.headers.size) {
@@ -184,7 +197,7 @@ private class B24JavascriptBridge(
                 .url("$base/api/data-broadcasting/request/$uri")
                 .post(payload.toRequestBody("application/x-www-form-urlencoded".toMediaType()))
                 .build()
-            httpClient.newCall(request).execute().use { resp ->
+            bridgeHttpClient.newCall(request).execute().use { resp ->
                 val bytes = resp.body?.bytes() ?: ByteArray(0)
                 JSONObject().apply {
                     put("ok", true)
@@ -208,7 +221,7 @@ private class B24JavascriptBridge(
             val url = "$base/api/data-broadcasting/internet-status" +
                 "?destination=$encodedDest&is_icmp=$isIcmp&timeout_milliseconds=$timeoutMillis"
             val request = Request.Builder().url(url).get().build()
-            httpClient.newCall(request).execute().use { resp ->
+            bridgeHttpClient.newCall(request).execute().use { resp ->
                 if (!resp.isSuccessful) return@use ""
                 val raw = resp.body?.string().orEmpty()
                 val json = JSONObject(raw)
@@ -251,6 +264,12 @@ fun B24DataBroadcastingWebViewOverlay(
     val dataPortRef = remember { AtomicReference<WebMessagePort?>(null) }
     var shellReady by remember { mutableStateOf(false) }
     var rendererGeneration by remember { mutableIntStateOf(0) }
+    val streamGeneration = remember { AtomicLong(0L) }
+    val latestOnStatus by rememberUpdatedState(onStatus)
+    val latestOnMediaPlane by rememberUpdatedState(onMediaPlane)
+    val latestOnBlankModeChanged by rememberUpdatedState(onBlankModeChanged)
+    val latestOnNumericKeyUsageChanged by rememberUpdatedState(onNumericKeyUsageChanged)
+    val latestOnApplicationExited by rememberUpdatedState(onApplicationExited)
 
     val cachedBaseUrl = remember { AtomicReference(konomiBaseUrl) }
     val cachedAllowExternalNetwork = remember { AtomicBoolean(settings.allowExternalNetwork) }
@@ -260,6 +279,7 @@ fun B24DataBroadcastingWebViewOverlay(
     cachedReceiverInfoJson.set(buildReceiverInfoJson(settings))
 
     key(rendererGeneration, settings.allowExternalNetwork, settings.zipcode, settings.prefectureCode) {
+        val bridgeRef = remember { mutableStateOf<B24JavascriptBridge?>(null) }
         AndroidView(
             factory = { context ->
                 WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG)
@@ -284,20 +304,19 @@ fun B24DataBroadcastingWebViewOverlay(
                         userAgentString = "$userAgentString HonorebiB24Receiver"
                     }
 
-                    addJavascriptInterface(
-                        B24JavascriptBridge(
-                            httpClient = httpClient,
-                            konomiBaseUrl = { cachedBaseUrl.get() },
-                            allowExternalNetwork = { cachedAllowExternalNetwork.get() },
-                            receiverInfoJson = { cachedReceiverInfoJson.get() },
-                            onStatus = onStatus,
-                            onMediaPlane = onMediaPlane,
-                            onBlankModeChanged = onBlankModeChanged,
-                            onNumericKeyUsageChanged = onNumericKeyUsageChanged,
-                            onApplicationExited = onApplicationExited,
-                        ),
-                        "ARIBNative",
+                    val bridge = B24JavascriptBridge(
+                        httpClient = httpClient,
+                        konomiBaseUrl = { cachedBaseUrl.get() },
+                        allowExternalNetwork = { cachedAllowExternalNetwork.get() },
+                        receiverInfoJson = { cachedReceiverInfoJson.get() },
+                        onStatus = { latestOnStatus(it) },
+                        onMediaPlane = { latestOnMediaPlane(it) },
+                        onBlankModeChanged = { latestOnBlankModeChanged(it) },
+                        onNumericKeyUsageChanged = { latestOnNumericKeyUsageChanged(it) },
+                        onApplicationExited = { latestOnApplicationExited() },
                     )
+                    bridgeRef.value = bridge
+                    addJavascriptInterface(bridge, "ARIBNative")
 
                     webViewClient = B24WebViewClient(
                         openAsset = { path -> context.assets.open(path) },
@@ -319,8 +338,8 @@ fun B24DataBroadcastingWebViewOverlay(
                             shellReady = false
                             dataPortRef.getAndSet(null)?.close()
                             webViewRef.value = null
-                            onMediaPlane(null)
-                            onBlankModeChanged(false)
+                            latestOnMediaPlane(null)
+                            latestOnBlankModeChanged(false)
                             rendererGeneration += 1
                         },
                     )
@@ -341,6 +360,9 @@ fun B24DataBroadcastingWebViewOverlay(
             },
             onRelease = { webView ->
                 shellReady = false
+                streamGeneration.incrementAndGet()
+                bridgeRef.value?.release()
+                bridgeRef.value = null
                 dataPortRef.getAndSet(null)?.close()
                 if (webViewRef.value === webView) webViewRef.value = null
                 webView.stopLoading()
@@ -384,8 +406,10 @@ fun B24DataBroadcastingWebViewOverlay(
             displayChannelId = channel.displayChannelId,
             apiQuality = apiQuality,
         )
+        val myGeneration = streamGeneration.incrementAndGet()
         val mainHandler = Handler(Looper.getMainLooper())
         val call = httpClient.newCall(Request.Builder().url(streamUrl).get().build())
+        val cancelHandle = coroutineContext[Job]?.invokeOnCompletion { call.cancel() }
 
         try {
             withContext(Dispatchers.IO) {
@@ -401,15 +425,21 @@ fun B24DataBroadcastingWebViewOverlay(
 
                     fun flushPending() {
                         if (pending.size() == 0) return
+                        if (streamGeneration.get() != myGeneration) {
+                            pending.reset()
+                            return
+                        }
                         val encoded = Base64.encodeToString(pending.toByteArray(), Base64.NO_WRAP)
                         pending.reset()
                         lastFlushMs = System.currentTimeMillis()
                         val port = dataPortRef.get()
                         if (port != null) {
+                            if (streamGeneration.get() != myGeneration) return
                             runCatching { port.postMessage(WebMessage(encoded)) }
                                 .onFailure { Log.w(B24_TAG, "WebMessagePort post failed", it) }
                         } else {
                             mainHandler.post {
+                                if (streamGeneration.get() != myGeneration) return@post
                                 webViewRef.value?.evaluateJavascript(
                                     "window.HonorebiB24?.pushChunkBase64?.(${JSONObject.quote(encoded)})",
                                     null,
@@ -418,7 +448,7 @@ fun B24DataBroadcastingWebViewOverlay(
                         }
                     }
 
-                    while (isActive) {
+                    while (isActive && streamGeneration.get() == myGeneration) {
                         val read = input.read(readBuf)
                         if (read <= 0) break
                         pending.write(readBuf, 0, read)
@@ -430,12 +460,16 @@ fun B24DataBroadcastingWebViewOverlay(
                     flushPending()
                 }
             }
+        } catch (ex: CancellationException) {
+            throw ex
         } catch (ex: Exception) {
             if (isActive) {
                 Log.w(B24_TAG, "PSI stream interrupted for ${channel.displayChannelId}: ${ex.message}")
             }
         } finally {
+            cancelHandle?.dispose()
             call.cancel()
+            mainHandler.removeCallbacksAndMessages(null)
         }
     }
 

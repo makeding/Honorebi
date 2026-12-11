@@ -1056,6 +1056,7 @@ class SettingsViewModel @Inject constructor(
     }
 
     private var ktorServer: EmbeddedServer<CIOApplicationEngine, CIOApplicationEngine.Configuration>? = null
+    private val ktorServerMutex = kotlinx.coroutines.sync.Mutex()
     private val _localIpAddress = MutableStateFlow(getLocalIpAddress())
     val localIpAddress: StateFlow<String> = _localIpAddress
 
@@ -1063,31 +1064,19 @@ class SettingsViewModel @Inject constructor(
     val connectionSetupState = _connectionSetupState.asStateFlow()
 
     fun startConnectionSetup(source: String? = null) {
-        try {
-            _connectionSetupState.value.session?.revoke()
-            _connectionSetupState.value = ConnectionSetupUiState(ConnectionSetupSession(source = source))
-            startGeminiLocalServer()
-        } catch (error: Exception) {
-            _connectionSetupState.value.session?.revoke()
-            _connectionSetupState.value = com.beeregg2001.komorebi.setup.ConnectionSetupUiState(
-                error = "設定ページを開けませんでした。ネットワーク接続を確認して再試行してください。",
-            )
-            Log.e("SettingsViewModel", "Connection setup server failed", error)
-        }
+        _connectionSetupState.value.session?.revoke()
+        _connectionSetupState.value = ConnectionSetupUiState(ConnectionSetupSession(source = source))
+        startGeminiLocalServer(
+            errorMessage = "設定ページを開けませんでした。ネットワーク接続を確認して再試行してください。"
+        )
     }
 
     fun startScreensaverSetup() {
-        try {
-            _connectionSetupState.value.session?.revoke()
-            _connectionSetupState.value = ConnectionSetupUiState(ConnectionSetupSession(source = "SCREENSAVER"))
-            startGeminiLocalServer()
-        } catch (error: Exception) {
-            _connectionSetupState.value.session?.revoke()
-            _connectionSetupState.value = com.beeregg2001.komorebi.setup.ConnectionSetupUiState(
-                error = "画像管理ページを開けませんでした。ネットワーク接続を確認して再試行してください。",
-            )
-            Log.e("SettingsViewModel", "Screensaver setup server failed", error)
-        }
+        _connectionSetupState.value.session?.revoke()
+        _connectionSetupState.value = ConnectionSetupUiState(ConnectionSetupSession(source = "SCREENSAVER"))
+        startGeminiLocalServer(
+            errorMessage = "画像管理ページを開けませんでした。ネットワーク接続を確認して再試行してください。"
+        )
     }
 
     private suspend fun saveWebConnectionSettings(snapshot: com.beeregg2001.komorebi.data.ConnectionSettingsSnapshot): com.beeregg2001.komorebi.data.ConnectionSettingsSnapshot = connectionUpdateMutex.withLock {
@@ -1103,77 +1092,107 @@ class SettingsViewModel @Inject constructor(
         saved.copy(account = com.beeregg2001.komorebi.data.ConnectionAccountSettings(honomiSession.value?.userName))
     }
 
-    fun startGeminiLocalServer() {
-        if (ktorServer != null) return
-        if (_connectionSetupState.value.session == null) _connectionSetupState.value = ConnectionSetupUiState(ConnectionSetupSession())
+    fun startGeminiLocalServer(
+        errorMessage: String = "設定ページを開けませんでした。ネットワーク接続を確認して再試行してください。"
+    ) {
+        val session = _connectionSetupState.value.session
+            ?: ConnectionSetupSession().also { _connectionSetupState.value = ConnectionSetupUiState(it) }
         _localIpAddress.value = getLocalIpAddress()
 
-        ktorServer = embeddedServer(CIO, port = 8081) {
-            routing {
-                connectionSetupRoutes(
-                    session = { _connectionSetupState.value.session },
-                    read = { settingsRepository.connectionSettings().copy(account = com.beeregg2001.komorebi.data.ConnectionAccountSettings(honomiSession.value?.userName)) },
-                    save = { saveWebConnectionSettings(it) },
-                    readAsset = { path -> context.assets.open(path).use { it.readBytes() } },
-                )
-                screensaverSetupRoutes(
-                    session = { _connectionSetupState.value.session },
-                    store = screensaverImageStore,
-                    readAsset = { path -> context.assets.open(path).use { it.readBytes() } },
-                )
-                get("/") { call.respondText(getSetupHtml(), ContentType.Text.Html) }
-                post("/submit") {
-                    val active = _connectionSetupState.value.session
-                    if (active == null) { call.setupExpired(); return@post }
-                    try {
-                        active.authorized(call.request.headers["X-Setup-Token"]) {
-                            val form = call.receiveParameters()
-                            val key = form["api_key"].orEmpty()
-                            require(key.isNotBlank()) { "APIキーを入力してください。" }
-                            if (!active.accepts(active.token)) throw SetupExpiredException()
-                            settingsRepository.saveString(SettingsRepository.GEMINI_API_KEY, key)
-                        }
-                        call.respondText("保存しました。", ContentType.Text.Plain)
-                    } catch (error: Exception) { call.setupFailure(error) }
+        viewModelScope.launch(Dispatchers.IO) {
+            ktorServerMutex.withLock {
+                if (!session.accepts(session.token) || _connectionSetupState.value.session !== session) {
+                    return@withLock
                 }
-                connectionAccountRoutes(
-                    session = { _connectionSetupState.value.session },
-                    account = { com.beeregg2001.komorebi.data.ConnectionAccountSettings(honomiSession.value?.userName) },
-                    origin = {
-                        val config = settingsRepository.connectionSettings().sources.first { it.id == "KONOMITV" }
-                        require(config.host.isNotBlank()) { "KonomiTV の接続先を保存してからログインしてください。" }
-                        "${config.host}:${config.port}"
-                    },
-                    create = { createHonomiPairing().getOrThrow() },
-                    poll = { pairing, active ->
-                        honomiAuthRepository.get().pollPairing(pairing) { active.accepts(active.token) }.getOrThrow()?.let {
-                            viewModelScope.launch { watchHistoryRepository.syncWithServer() }
-                            com.beeregg2001.komorebi.data.ConnectionAccountSettings(it.userName)
+                if (ktorServer != null) return@withLock
+                try {
+                    ktorServer = embeddedServer(CIO, port = 8081) {
+                        routing {
+                            connectionSetupRoutes(
+                                session = { _connectionSetupState.value.session },
+                                read = { settingsRepository.connectionSettings().copy(account = com.beeregg2001.komorebi.data.ConnectionAccountSettings(honomiSession.value?.userName)) },
+                                save = { saveWebConnectionSettings(it) },
+                                readAsset = { path -> context.assets.open(path).use { it.readBytes() } },
+                            )
+                            screensaverSetupRoutes(
+                                session = { _connectionSetupState.value.session },
+                                store = screensaverImageStore,
+                                readAsset = { path -> context.assets.open(path).use { it.readBytes() } },
+                            )
+                            get("/") { call.respondText(getSetupHtml(), ContentType.Text.Html) }
+                            post("/submit") {
+                                val active = _connectionSetupState.value.session
+                                if (active == null) { call.setupExpired(); return@post }
+                                try {
+                                    active.authorized(call.request.headers["X-Setup-Token"]) {
+                                        val form = call.receiveParameters()
+                                        val key = form["api_key"].orEmpty()
+                                        require(key.isNotBlank()) { "APIキーを入力してください。" }
+                                        if (!active.accepts(active.token)) throw SetupExpiredException()
+                                        settingsRepository.saveString(SettingsRepository.GEMINI_API_KEY, key)
+                                    }
+                                    call.respondText("保存しました。", ContentType.Text.Plain)
+                                } catch (error: Exception) { call.setupFailure(error) }
+                            }
+                            connectionAccountRoutes(
+                                session = { _connectionSetupState.value.session },
+                                account = { com.beeregg2001.komorebi.data.ConnectionAccountSettings(honomiSession.value?.userName) },
+                                origin = {
+                                    val config = settingsRepository.connectionSettings().sources.first { it.id == "KONOMITV" }
+                                    require(config.host.isNotBlank()) { "KonomiTV の接続先を保存してからログインしてください。" }
+                                    "${config.host}:${config.port}"
+                                },
+                                create = { createHonomiPairing().getOrThrow() },
+                                poll = { pairing, active ->
+                                    honomiAuthRepository.get().pollPairing(pairing) { active.accepts(active.token) }.getOrThrow()?.let {
+                                        viewModelScope.launch { watchHistoryRepository.syncWithServer() }
+                                        com.beeregg2001.komorebi.data.ConnectionAccountSettings(it.userName)
+                                    }
+                                },
+                                logout = { logoutHonomi() },
+                            )
                         }
-                    },
-                    logout = { logoutHonomi() },
-                )
+                    }.start(wait = false)
+                    Log.i("SettingsViewModel", "Started Local Server on port 8081")
+                } catch (error: kotlinx.coroutines.CancellationException) {
+                    throw error
+                } catch (error: Exception) {
+                    ktorServer = null
+                    session.revoke()
+                    if (_connectionSetupState.value.session === session) {
+                        _connectionSetupState.value = com.beeregg2001.komorebi.setup.ConnectionSetupUiState(
+                            error = errorMessage,
+                        )
+                    }
+                    Log.e("SettingsViewModel", "Failed to start Local Server", error)
+                }
             }
-        }.start(wait = false)
-        Log.i("SettingsViewModel", "Started Local Server on port 8081")
+        }
     }
 
     fun stopGeminiLocalServer() {
         _connectionSetupState.value.session?.revoke()
         _connectionSetupState.value = com.beeregg2001.komorebi.setup.ConnectionSetupUiState()
-        val stopping = ktorServer
-        ktorServer = null
         viewModelScope.launch(Dispatchers.IO) {
-            stopping?.stop(gracePeriodMillis = 500, timeoutMillis = 1000)
-            Log.i("SettingsViewModel", "Stopped Local Server")
+            ktorServerMutex.withLock {
+                val stopping = ktorServer
+                ktorServer = null
+                stopping?.stop(gracePeriodMillis = 500, timeoutMillis = 1000)
+                Log.i("SettingsViewModel", "Stopped Local Server")
+            }
         }
     }
 
     override fun onCleared() {
         _connectionSetupState.value.session?.revoke()
         _connectionSetupState.value = com.beeregg2001.komorebi.setup.ConnectionSetupUiState()
-        ktorServer?.stop(gracePeriodMillis = 0, timeoutMillis = 1000)
-        ktorServer = null
+        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.IO).launch {
+            ktorServerMutex.withLock {
+                val stopping = ktorServer
+                ktorServer = null
+                stopping?.stop(gracePeriodMillis = 0, timeoutMillis = 1000)
+            }
+        }
         super.onCleared()
     }
 

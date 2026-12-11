@@ -134,6 +134,43 @@ class JikkyoClientTest {
         client.stop()
     }
 
+    @Test
+    fun chaseStopUnblocksBlockedCommentCallback() {
+        val factory = FakeWebSocketFactory()
+        val client = JikkyoClient(
+            "wss://jikkyo.example.test/watch",
+            factory,
+            reconnectDelayMillis = 0,
+            delayForRetry = {},
+        )
+        val enteredCallback = java.util.concurrent.CountDownLatch(1)
+        val deliveryFinished = java.util.concurrent.CountDownLatch(1)
+        client.startChase(100.0) {
+            enteredCallback.countDown()
+            kotlinx.coroutines.awaitCancellation()
+        }
+        factory.awaitCount(1)
+
+        val watch = factory.entries.single()
+        watch.listener.onMessage(
+            watch.socket,
+            """{"type":"room","data":{"threadId":"thread","yourPostKey":"key","messageServer":{"uri":"wss://jikkyo.example.test/comments"}}}""",
+        )
+        factory.awaitCount(3)
+        val history = factory.entries[2]
+        history.listener.onOpen(history.socket, response())
+
+        val deliveryThread = Thread {
+            history.listener.onMessage(history.socket, """{"chat":{"date":150,"date_usec":1,"content":"blocking"}}""")
+            deliveryFinished.countDown()
+        }.apply { start() }
+
+        assertTrue("Callback did not start in time", enteredCallback.await(2, TimeUnit.SECONDS))
+        client.stop()
+        assertTrue("stop() did not unblock runBlocking comment callback", deliveryFinished.await(2, TimeUnit.SECONDS))
+        deliveryThread.join(1_000)
+    }
+
     private fun response(): okhttp3.Response = okhttp3.Response.Builder()
         .request(Request.Builder().url("wss://jikkyo.example.test/response").build())
         .protocol(okhttp3.Protocol.HTTP_1_1)

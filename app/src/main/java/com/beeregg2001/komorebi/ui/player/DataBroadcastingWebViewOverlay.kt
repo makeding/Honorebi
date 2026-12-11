@@ -74,6 +74,10 @@ private class B60JavascriptBridge(
 ) {
     private val mainHandler = Handler(Looper.getMainLooper())
 
+    fun release() {
+        mainHandler.removeCallbacksAndMessages(null)
+    }
+
     @JavascriptInterface
     fun currentMediaTimeSeconds(): Double = currentMediaTimeSeconds.invoke()
 
@@ -174,6 +178,11 @@ fun DataBroadcastingWebViewOverlay(
     var rendererGeneration by remember { mutableIntStateOf(0) }
     val latestCurrentMediaTimeSeconds by rememberUpdatedState(currentMediaTimeSeconds)
     val latestChannel by rememberUpdatedState(channel)
+    val latestOnStatus by rememberUpdatedState(onStatus)
+    val latestOnMediaPlane by rememberUpdatedState(onMediaPlane)
+    val latestOnCaptionSubscription by rememberUpdatedState(onCaptionSubscription)
+    val latestOnBlankModeChanged by rememberUpdatedState(onBlankModeChanged)
+    val latestOnApplicationExited by rememberUpdatedState(onApplicationExited)
     val cachedCurrentMediaTimeMillis = remember { AtomicLong(0L) }
     val cachedInputSource = remember { AtomicReference(inputSource.wireValue) }
     val cachedAllowExternalNetwork = remember { AtomicBoolean(settings.allowExternalNetwork) }
@@ -192,6 +201,7 @@ fun DataBroadcastingWebViewOverlay(
     }
 
     key(rendererGeneration, settings.allowExternalNetwork, settings.zipcode, settings.prefectureCode) {
+        val bridgeRef = remember { mutableStateOf<B60JavascriptBridge?>(null) }
         AndroidView(
             factory = { context ->
                 WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG)
@@ -216,24 +226,23 @@ fun DataBroadcastingWebViewOverlay(
                     userAgentString = userAgentString + " HonorebiB60Receiver"
                 }
 
-                addJavascriptInterface(
-                    B60JavascriptBridge(
-                        // Javascript interfaces run on WebView's JavaBridge thread. ExoPlayer
-                        // must only be queried from the main thread, so expose the cached value.
-                        currentMediaTimeSeconds = {
-                            cachedCurrentMediaTimeMillis.get() / 1000.0
-                        },
-                        inputSource = { cachedInputSource.get() },
-                        allowExternalNetwork = { cachedAllowExternalNetwork.get() },
-                        receiverInfoJson = { cachedReceiverInfoJson.get() },
-                        onStatus = onStatus,
-                        onMediaPlane = onMediaPlane,
-                        onCaptionSubscription = onCaptionSubscription,
-                        onBlankModeChanged = onBlankModeChanged,
-                        onApplicationExited = onApplicationExited
-                    ),
-                    "ARIBNative"
+                val bridge = B60JavascriptBridge(
+                    // Javascript interfaces run on WebView's JavaBridge thread. ExoPlayer
+                    // must only be queried from the main thread, so expose the cached value.
+                    currentMediaTimeSeconds = {
+                        cachedCurrentMediaTimeMillis.get() / 1000.0
+                    },
+                    inputSource = { cachedInputSource.get() },
+                    allowExternalNetwork = { cachedAllowExternalNetwork.get() },
+                    receiverInfoJson = { cachedReceiverInfoJson.get() },
+                    onStatus = { latestOnStatus(it) },
+                    onMediaPlane = { latestOnMediaPlane(it) },
+                    onCaptionSubscription = { latestOnCaptionSubscription(it) },
+                    onBlankModeChanged = { latestOnBlankModeChanged(it) },
+                    onApplicationExited = { latestOnApplicationExited() }
                 )
+                bridgeRef.value = bridge
+                addJavascriptInterface(bridge, "ARIBNative")
                     webViewClient = B60WebViewClient(
                         store = store,
                         allowExternalNetwork = { cachedAllowExternalNetwork.get() },
@@ -243,8 +252,8 @@ fun DataBroadcastingWebViewOverlay(
                             Log.e(TAG, "B60 renderer process gone; recreating WebView (crash=$didCrash)")
                             shellReady = false
                             webViewRef.value = null
-                            onMediaPlane(null)
-                            onBlankModeChanged(false)
+                            latestOnMediaPlane(null)
+                            latestOnBlankModeChanged(false)
                             rendererGeneration += 1
                         }
                     )
@@ -263,6 +272,8 @@ fun DataBroadcastingWebViewOverlay(
             },
             onRelease = { webView ->
                 shellReady = false
+                bridgeRef.value?.release()
+                bridgeRef.value = null
                 if (webViewRef.value === webView) webViewRef.value = null
                 webView.stopLoading()
                 webView.removeJavascriptInterface("ARIBNative")

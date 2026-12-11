@@ -12,7 +12,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.Player
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
-import com.beeregg2001.komorebi.data.SettingsRepository
+import com.beeregg2001.komorebi.data.resolveSettingsRepository
 
 /** Owns only PlayerView attachment. Geometry, crop and focus stay in the calling scene. */
 @Composable
@@ -25,7 +25,7 @@ fun PlayerSurface(
     onViewUpdated: (PlayerView) -> Unit = {}
 ) {
     val context = LocalContext.current
-    val repository = remember(context) { SettingsRepository(context.applicationContext) }
+    val repository = remember(context) { resolveSettingsRepository(context) }
     val repoDrmEnabled by repository.playerDrmEnabled.collectAsState(initial = true)
     val isDrmEnabled = drmEnabled ?: repoDrmEnabled
 

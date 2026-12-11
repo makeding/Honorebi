@@ -21,6 +21,9 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 const val STANDBY_AUTO_RESUME_THRESHOLD_MS = 60_000L
 
@@ -34,6 +37,8 @@ internal class AppWakeState {
         internal set
     var isInteractive by mutableStateOf(true)
         internal set
+    internal val _isInteractiveFlow = MutableStateFlow(true)
+    val isInteractiveFlow: StateFlow<Boolean> = _isInteractiveFlow.asStateFlow()
     var generation by mutableIntStateOf(0)
         internal set
     var sessionStartedAtMillis by mutableLongStateOf(0L)
@@ -54,6 +59,7 @@ internal fun rememberAppWakeState(onAwakeChanged: (Boolean) -> Unit = {}): AppWa
 
         fun update() {
             state.isInteractive = interactive
+            state._isInteractiveFlow.value = interactive
             val next = resumed && interactive
             if (next && !state.isAwake) {
                 if (wasAwake) state.generation++

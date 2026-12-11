@@ -48,8 +48,10 @@ import dagger.hilt.android.EntryPointAccessors
 import com.beeregg2001.komorebi.common.safeRequestFocus
 import com.beeregg2001.komorebi.common.safeRequestFocusWithRetry
 import com.beeregg2001.komorebi.ui.player.formatPlayerDurationSeconds
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -59,6 +61,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileOutputStream
 import java.security.MessageDigest
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.floor
 
 private const val TAG = "SceneSearchOverlay"
@@ -99,7 +102,7 @@ class TileSheetLoader(
         ).settingsRepository().cloudflareAccessConfiguration.value
     },
 ) {
-    private var isReleased = false
+    private val isReleased = AtomicBoolean(false)
 
     @OptIn(ExperimentalCoroutinesApi::class)
     private val decodeDispatcher = Dispatchers.IO.limitedParallelism(2)
@@ -110,9 +113,15 @@ class TileSheetLoader(
     private val sheetLoadingMutex = Mutex()
 
     fun release() {
-        isReleased = true
-        fullSheetBitmap?.recycle()
-        fullSheetBitmap = null
+        isReleased.set(true)
+        if (sheetLoadingMutex.tryLock()) {
+            try {
+                fullSheetBitmap?.recycle()
+                fullSheetBitmap = null
+            } finally {
+                sheetLoadingMutex.unlock()
+            }
+        }
     }
 
     internal suspend fun loadRegion(
@@ -122,15 +131,16 @@ class TileSheetLoader(
         tileW: Int,
         tileH: Int,
     ): TileSheetRegion? {
-        if (isReleased) return null
+        if (isReleased.get()) return null
 
         return withContext(decodeDispatcher) {
-            if (!isActive || isReleased) return@withContext null
+            if (!isActive || isReleased.get()) return@withContext null
             try {
                 val sheet = getOrLoadFullSheet(url) ?: run {
                     Log.w(TAG, "[TileLoader] Failed to get or load full sheet!")
                     return@withContext null
                 }
+                if (isReleased.get() || sheet.isRecycled) return@withContext null
 
                 // シートを縮小デコードしている場合はタイルサイズも同じ比率で換算する
                 val sample = sheetSampleSize.coerceAtLeast(1)
@@ -144,6 +154,8 @@ class TileSheetLoader(
                     return@withContext null
                 }
                 TileSheetRegion(sheet, bounds)
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.e(TAG, "[TileLoader] Error loading tile region: col=$col, row=$row", e)
                 null
@@ -152,31 +164,58 @@ class TileSheetLoader(
     }
 
     private suspend fun getOrLoadFullSheet(url: String): Bitmap? {
-        if (fullSheetBitmap != null && !fullSheetBitmap!!.isRecycled) return fullSheetBitmap
+        if (isReleased.get()) return null
         return sheetLoadingMutex.withLock {
-            if (fullSheetBitmap != null && !fullSheetBitmap!!.isRecycled) return@withLock fullSheetBitmap
-            if (isReleased) return@withLock null
+            if (isReleased.get()) {
+                fullSheetBitmap?.recycle()
+                fullSheetBitmap = null
+                return@withLock null
+            }
+            val existing = fullSheetBitmap
+            if (existing != null && !existing.isRecycled) return@withLock existing
             try {
                 Log.i(TAG, "[TileLoader] Start loading full sheet from: $url")
 
                 val fileName = hashString(url) + ".webp"
                 val file = File(context.cacheDir, fileName)
+                val tempFile = File(context.cacheDir, "$fileName.tmp")
 
                 if (!file.exists() || file.length() == 0L) {
                     Log.i(
                         TAG,
                         "[TileLoader] Downloading sheet to local cache file: ${file.absolutePath}"
                     )
-                    withContext(Dispatchers.IO) {
-                        CloudflareAccessUrlConnection.open(
+                    val downloaded = withContext(Dispatchers.IO) {
+                        val conn = CloudflareAccessUrlConnection.open(
                             initialUrl = url,
                             configuration = cloudflareAccessConfiguration,
-                        ).inputStream.use { input ->
-                            FileOutputStream(file).use { output ->
-                                input.copyTo(output)
+                        )
+                        try {
+                            conn.inputStream.use { input ->
+                                FileOutputStream(tempFile).use { output ->
+                                    input.copyTo(output)
+                                }
                             }
+                            if (isReleased.get() || !currentCoroutineContext().isActive) {
+                                tempFile.delete()
+                                return@withContext false
+                            }
+                            if (!tempFile.renameTo(file)) {
+                                tempFile.copyTo(file, overwrite = true)
+                                tempFile.delete()
+                            }
+                            true
+                        } catch (e: CancellationException) {
+                            tempFile.delete()
+                            throw e
+                        } catch (t: Throwable) {
+                            tempFile.delete()
+                            throw t
+                        } finally {
+                            conn.disconnect()
                         }
                     }
+                    if (!downloaded) return@withLock null
                     Log.i(TAG, "[TileLoader] Download complete. File size: ${file.length()} bytes")
                 } else {
                     Log.i(
@@ -185,6 +224,8 @@ class TileSheetLoader(
                     )
                 }
 
+                if (isReleased.get()) return@withLock null
+
                 // シートは録画長に応じて非常に大きくなるため、端末RAMに応じた上限ポリシーで等比縮小 + RGB_565 デコードする。
                 val decoded = TileSheetBitmapDecoder.decode(
                     file = file,
@@ -192,6 +233,16 @@ class TileSheetLoader(
                 )
 
                 if (decoded != null) {
+                    if (isReleased.get()) {
+                        decoded.bitmap.recycle()
+                        fullSheetBitmap?.recycle()
+                        fullSheetBitmap = null
+                        return@withLock null
+                    }
+                    val previous = fullSheetBitmap
+                    if (previous != null && previous !== decoded.bitmap && !previous.isRecycled) {
+                        previous.recycle()
+                    }
                     fullSheetBitmap = decoded.bitmap
                     sheetSampleSize = decoded.sampleSize
                     Log.i(
@@ -199,14 +250,16 @@ class TileSheetLoader(
                         "[TileLoader] Successfully decoded sheet. Size: ${decoded.bitmap.width}x${decoded.bitmap.height} " +
                             "(sampleSize=${decoded.sampleSize})"
                     )
+                    decoded.bitmap
                 } else {
                     Log.e(
                         TAG,
                         "[TileLoader] Failed to decode image file! (BitmapFactory returned null)"
                     )
+                    null
                 }
-
-                decoded?.bitmap
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.e(TAG, "[TileLoader] Exception during sheet download or decoding", e)
                 null

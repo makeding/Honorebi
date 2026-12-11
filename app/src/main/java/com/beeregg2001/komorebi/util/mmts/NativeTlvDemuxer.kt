@@ -138,45 +138,55 @@ class NativeTlvDemuxer(
         exposeAllVideoTracks
     )
 
+    @Synchronized
     fun push(data: ByteArray, length: Int) {
         check(handle != 0L) { "Native TLV demuxer is closed" }
         nativeLib.pushTlvData(handle, data, length)
     }
 
+    @Synchronized
     fun flush() {
         if (handle != 0L) nativeLib.flushTlvDemuxer(handle)
     }
 
+    @Synchronized
     fun reset() {
         if (handle != 0L) nativeLib.resetTlvDemuxer(handle)
     }
 
+    @Synchronized
     fun setLayerMode(modeVideoPacketId: Int?, selectedVideoPacketId: Int?, audioPacketId: Int?) {
         if (handle != 0L) nativeLib.setTlvLayerMode(
             handle, modeVideoPacketId ?: -1, selectedVideoPacketId ?: -1, audioPacketId ?: -1)
     }
 
+    @Synchronized
     fun setPlaybackPosition(positionUs: Long, outputStarted: Boolean) {
         if (handle != 0L) nativeLib.setTlvPlaybackPosition(handle, positionUs, outputStarted)
     }
 
+    @Synchronized
     fun completeLayerSwitch(accepted: Boolean) {
         if (handle != 0L) nativeLib.completeTlvLayerSwitch(handle, accepted)
     }
 
+    @Synchronized
     fun reposition(inputOffset: Long) {
         if (handle != 0L) nativeLib.repositionTlvDemuxer(handle, inputOffset)
     }
 
+    @Synchronized
     fun getSeekPoints(targetUs: Long): LongArray {
         if (handle == 0L) return longArrayOf(-1L, -1L, -1L, -1L)
         return nativeLib.getTlvSeekPoints(handle, targetUs)
     }
 
+    @Synchronized
     override fun close() {
-        if (handle == 0L) return
-        nativeLib.closeTlvDemuxer(handle)
+        val activeHandle = handle
+        if (activeHandle == 0L) return
         handle = 0L
+        nativeLib.closeTlvDemuxer(activeHandle)
     }
 
     companion object {

@@ -47,13 +47,13 @@ class BackgroundPlaybackService : Service() {
                     val state = synchronized(stateLock) { stateMachine.currentDesiredState() }
                     runCatching { enterForeground(state) }
                 }
+                onStopRequested?.invoke()
                 synchronized(stateLock) {
                     stateMachine.onStopActionHandled()
                     if (activeService === this) {
                         activeService = null
                     }
                 }
-                onStopRequested?.invoke()
                 stopForegroundCompat()
                 stopSelf()
                 return START_NOT_STICKY

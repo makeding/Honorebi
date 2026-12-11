@@ -17,16 +17,21 @@ import com.beeregg2001.komorebi.data.account.AccountRecoverySummary
 import com.beeregg2001.komorebi.data.account.KomorebiAccount
 import com.beeregg2001.komorebi.data.account.shouldPromptAccountRecovery
 import com.beeregg2001.komorebi.data.account.summarizeRecoverableAccount
+import dagger.hilt.EntryPoint
+import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
+import dagger.hilt.components.SingletonComponent
 import com.beeregg2001.komorebi.data.model.CmSkipMode
 import com.beeregg2001.komorebi.data.api.interceptor.CloudflareAccessConfiguration
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -89,30 +94,61 @@ internal fun normalizeStartupTab(value: String?): String =
 
 internal fun normalizeCmSkipMode(value: String?): String = CmSkipMode.fromPreference(value).name
 
+@EntryPoint
+@InstallIn(SingletonComponent::class)
+interface SettingsRepositoryEntryPoint {
+    fun settingsRepository(): SettingsRepository
+}
+
+internal fun resolveSettingsRepository(context: Context): SettingsRepository {
+    val appContext = context.applicationContext ?: context
+    return if (appContext is dagger.hilt.internal.GeneratedComponentManagerHolder) {
+        dagger.hilt.android.EntryPointAccessors.fromApplication(
+            appContext,
+            SettingsRepositoryEntryPoint::class.java
+        ).settingsRepository()
+    } else {
+        SettingsRepository(appContext)
+    }
+}
+
 @Singleton
 class SettingsRepository @Inject constructor(
-    @ApplicationContext private val context: Context
+    @ApplicationContext context: Context
 ) {
+    private val context: Context = context.applicationContext ?: context
     private val settingsScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val networkSettingsMutex = Mutex()
     private val _cloudflareAccessConfiguration = MutableStateFlow(CloudflareAccessConfiguration())
-    val cloudflareAccessConfiguration: StateFlow<CloudflareAccessConfiguration> by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
-        // Load once on first access (warmed asynchronously in init) so the first network request
-        // observes persisted credentials without blocking the main thread during DI construction.
-        _cloudflareAccessConfiguration.value = runBlocking {
-            context.dataStore.data.first().toCloudflareAccessConfiguration()
-        }
-        settingsScope.launch {
-            context.dataStore.data.collect {
-                _cloudflareAccessConfiguration.value = it.toCloudflareAccessConfiguration()
+    private val cloudflareAccessReady = CompletableDeferred<CloudflareAccessConfiguration>()
+    val cloudflareAccessConfiguration: StateFlow<CloudflareAccessConfiguration>
+        get() {
+            if (!cloudflareAccessReady.isCompleted) {
+                kotlinx.coroutines.runBlocking { cloudflareAccessReady.await() }
             }
+            return _cloudflareAccessConfiguration.asStateFlow()
         }
-        _cloudflareAccessConfiguration
-    }
+
+    suspend fun awaitCloudflareAccessConfiguration(): CloudflareAccessConfiguration =
+        cloudflareAccessReady.await()
 
     init {
         settingsScope.launch(Dispatchers.IO) {
-            runCatching { cloudflareAccessConfiguration }
+            try {
+                this@SettingsRepository.context.dataStore.data.collect { prefs ->
+                    val config = prefs.toCloudflareAccessConfiguration()
+                    _cloudflareAccessConfiguration.value = config
+                    if (!cloudflareAccessReady.isCompleted) {
+                        cloudflareAccessReady.complete(config)
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Throwable) {
+                if (!cloudflareAccessReady.isCompleted) {
+                    cloudflareAccessReady.complete(_cloudflareAccessConfiguration.value)
+                }
+            }
         }
     }
     companion object {

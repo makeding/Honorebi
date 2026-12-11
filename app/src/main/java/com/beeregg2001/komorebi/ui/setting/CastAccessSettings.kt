@@ -6,13 +6,14 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import com.beeregg2001.komorebi.data.SettingsRepository
+import com.beeregg2001.komorebi.data.resolveSettingsRepository
 import com.beeregg2001.komorebi.data.remote.CastAccessMode
 import kotlinx.coroutines.launch
 
 @Composable
 fun CastAccessSettings(modifier: Modifier = Modifier) {
     val context = LocalContext.current
-    val repository = remember(context) { SettingsRepository(context) }
+    val repository = remember(context) { resolveSettingsRepository(context) }
     val mode by repository.castAccessMode.collectAsState(initial = CastAccessMode.ACCOUNT)
     val scope = rememberCoroutineScope()
     SettingItem(

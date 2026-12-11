@@ -16,15 +16,19 @@ class NativeCaptionDecoder(
     private var fontPath: String = SubtitleFontFiles.installFont(appContext, this.fontId)
     private var handle: Long = nativeLib.openCaptionDecoder(captionType, fontPath)
     private var languages: List<NativeCaptionLanguage> = emptyList()
+    @Volatile
+    private var closed: Boolean = false
 
     /** 字幕フォントを切り替える。同じ ID なら何もしない。 */
     @Synchronized
     fun setFontId(id: String) {
+        if (closed) return
         val font = SubtitleFontFiles.fromId(id)
         if (font.id == fontId) return
         fontId = font.id
         fontPath = SubtitleFontFiles.installFont(appContext, font.id)
         val activeHandle = handle
+        handle = 0L
         if (activeHandle != 0L) nativeLib.closeCaptionDecoder(activeHandle)
         handle = nativeLib.openCaptionDecoder(captionType, fontPath)
         languages = emptyList()
@@ -134,7 +138,9 @@ class NativeCaptionDecoder(
 
     @Synchronized
     fun reset(languageId: Int = 1) {
+        if (closed) return
         val activeHandle = handle
+        handle = 0L
         if (activeHandle != 0L) nativeLib.closeCaptionDecoder(activeHandle)
         handle = nativeLib.openCaptionDecoder(captionType, fontPath)
         languages = emptyList()
@@ -145,6 +151,8 @@ class NativeCaptionDecoder(
 
     @Synchronized
     override fun close() {
+        if (closed) return
+        closed = true
         val activeHandle = handle
         handle = 0L
         languages = emptyList()

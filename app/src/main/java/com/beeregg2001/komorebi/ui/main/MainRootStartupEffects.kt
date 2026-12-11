@@ -24,6 +24,7 @@ import com.beeregg2001.komorebi.viewmodel.RecordViewModel
 import com.beeregg2001.komorebi.viewmodel.ReserveViewModel
 import com.beeregg2001.komorebi.viewmodel.SettingsViewModel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 
@@ -361,7 +362,7 @@ internal fun MainRootOsPipEffects(
     homeViewModel: HomeViewModel,
     defaultSystemChannel: Channel?,
     isInOsPip: Boolean,
-    osPipDismissVersion: Int,
+    osPipDismissEvents: Flow<Unit>,
     isOsPipEligible: Boolean,
     osPipAutoEnter: Boolean,
     effectivePipIsPlaying: Boolean,
@@ -376,8 +377,8 @@ internal fun MainRootOsPipEffects(
     DisposableEffect(Unit) {
         onDispose { currentOnOsPipStateChanged(false, false, false, false) }
     }
-    LaunchedEffect(osPipDismissVersion) {
-        if (osPipDismissVersion > 0) {
+    LaunchedEffect(osPipDismissEvents) {
+        osPipDismissEvents.collect {
             state.playbackState.leavePlayback(returningFromPlayer = false)
         }
     }

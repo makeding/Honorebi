@@ -19,9 +19,11 @@ import java.io.IOException
 class AudioRecorderHelper(private val context: Context) {
 
     private var audioRecord: AudioRecord? = null
+
+    @Volatile
     private var isRecording = false
     private var recordingJob: Job? = null
-    private val coroutineScope = CoroutineScope(Dispatchers.IO + Job())
+    private val coroutineScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
 
     private var outputFile: File? = null
 
@@ -40,25 +42,33 @@ class AudioRecorderHelper(private val context: Context) {
             return
         }
 
+        if (bufferSize <= 0) {
+            Log.e("AudioRecorderHelper", "無効なバッファサイズです: $bufferSize")
+            return
+        }
+
         stopRecording()
         outputFile = File(context.cacheDir, "ai_concierge_voice.wav")
 
         try {
             // ★修正: Fire OS などのTV端末で拾いやすい「VOICE_RECOGNITION」に変更
-            audioRecord = AudioRecord(
+            val record = AudioRecord(
                 MediaRecorder.AudioSource.VOICE_RECOGNITION,
                 sampleRate,
                 channelConfig,
                 audioFormat,
                 bufferSize
             )
+            audioRecord = record
 
-            if (audioRecord?.state != AudioRecord.STATE_INITIALIZED) {
+            if (record.state != AudioRecord.STATE_INITIALIZED) {
                 Log.e("AudioRecorderHelper", "AudioRecordの初期化に失敗しました")
+                record.release()
+                audioRecord = null
                 return
             }
 
-            audioRecord?.startRecording()
+            record.startRecording()
             isRecording = true
             Log.i("AudioRecorderHelper", "🎤 録音を開始しました")
 
@@ -67,31 +77,60 @@ class AudioRecorderHelper(private val context: Context) {
             }
         } catch (e: SecurityException) {
             Log.e("AudioRecorderHelper", "セキュリティ例外", e)
+            isRecording = false
+            audioRecord?.release()
+            audioRecord = null
         } catch (e: Exception) {
             Log.e("AudioRecorderHelper", "録音の開始に失敗しました", e)
+            isRecording = false
+            audioRecord?.release()
+            audioRecord = null
         }
     }
 
     fun stopRecording(): File? {
-        if (!isRecording) return null
+        if (!isRecording && recordingJob == null && audioRecord == null) return null
 
+        val wasRecording = isRecording
         isRecording = false
+        val record = audioRecord
+        val job = recordingJob
+        recordingJob = null
+
         try {
-            audioRecord?.apply {
-                stop()
-                release()
+            if (wasRecording) {
+                record?.stop()
             }
         } catch (e: Exception) {
             Log.e("AudioRecorderHelper", "録音の停止時にエラー", e)
-        } finally {
-            audioRecord = null
         }
 
-        recordingJob?.cancel()
-        recordingJob = null
+        if (job != null) {
+            try {
+                runBlocking { job.join() }
+            } catch (e: Exception) {
+                Log.e("AudioRecorderHelper", "録音ジョブの待機時にエラー", e)
+            }
+        }
 
+        try {
+            record?.release()
+        } catch (e: Exception) {
+            Log.e("AudioRecorderHelper", "AudioRecordの解放時にエラー", e)
+        } finally {
+            if (audioRecord === record) {
+                audioRecord = null
+            }
+        }
+
+        if (!wasRecording) return null
         Log.i("AudioRecorderHelper", "⏹️ 録音を終了し、WAVファイルを保存しました")
         return outputFile
+    }
+
+    fun release() {
+        stopRecording()
+        coroutineScope.cancel()
     }
 
     private fun writeAudioDataToFile(file: File) {

@@ -23,6 +23,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import com.beeregg2001.komorebi.data.SettingsRepository
+import com.beeregg2001.komorebi.data.resolveSettingsRepository
 import com.beeregg2001.komorebi.data.model.DeviceAuthRequest
 import com.beeregg2001.komorebi.data.repository.tif.TifInput
 import com.beeregg2001.komorebi.ui.home.LocalUpgradeTourActive
@@ -90,7 +91,7 @@ private fun SettingsMenuScreen(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val repository = remember { SettingsRepository(context) }
+    val repository = remember(context) { resolveSettingsRepository(context) }
     val homeEnvironment = remember(context) { LauncherEnvironmentDetector.detect(context) }
     var isDefaultHome by remember { mutableStateOf(false) }
 

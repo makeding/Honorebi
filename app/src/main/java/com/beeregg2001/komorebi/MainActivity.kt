@@ -43,6 +43,8 @@ import dagger.hilt.android.AndroidEntryPoint
 import com.beeregg2001.komorebi.util.AppUpdater
 import com.beeregg2001.komorebi.util.UpdateState
 import javax.inject.Inject
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.launch
 
 @AndroidEntryPoint
@@ -79,7 +81,7 @@ class MainActivity : ComponentActivity() {
     private var stoppedDuringStandby = false
     private var pendingStandbyWakeHomeGraceUntilUptimeMs = 0L
     private var isInOsPip by mutableStateOf(false)
-    private var osPipDismissVersion by mutableIntStateOf(0)
+    private val osPipDismissEvents = MutableSharedFlow<Unit>(extraBufferCapacity = 8)
     private var osPipEligible = false
     private var osPipAutoEnter = false
     private var osPipIsPlaying = false
@@ -190,7 +192,7 @@ class MainActivity : ComponentActivity() {
                     deepLinkRequests = deepLinkDispatcher.requests,
                     onRemotePlaybackOpened = ::showRemotePlayback,
                     isInOsPip = isInOsPip,
-                    osPipDismissVersion = osPipDismissVersion,
+                    osPipDismissEvents = osPipDismissEvents.asSharedFlow(),
                     onOsPipStateChanged = { eligible, autoEnter, isPlaying, canSeek ->
                         osPipEligible = eligible
                         osPipAutoEnter = autoEnter
@@ -330,7 +332,7 @@ class MainActivity : ComponentActivity() {
                     stoppedWhileInPip = stoppedWhileInPip,
                 )
             ) {
-                osPipDismissVersion++
+                osPipDismissEvents.tryEmit(Unit)
                 exitingOsPipAwaitingResume = false
             } else if (wasInPip) {
                 exitingOsPipAwaitingResume = true
@@ -386,7 +388,7 @@ class MainActivity : ComponentActivity() {
             stoppedWhileInPip = true
         } else if (exitingOsPipAwaitingResume) {
             exitingOsPipAwaitingResume = false
-            osPipDismissVersion++
+            osPipDismissEvents.tryEmit(Unit)
         }
     }
 

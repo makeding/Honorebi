@@ -33,7 +33,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.*
-import com.beeregg2001.komorebi.data.SettingsRepository
+import com.beeregg2001.komorebi.data.resolveSettingsRepository
 import com.beeregg2001.komorebi.data.model.ReserveRecordSettings
 import com.beeregg2001.komorebi.ui.setting.SelectionDialog
 import com.beeregg2001.komorebi.ui.theme.SystemFontFamily
@@ -59,7 +59,7 @@ fun ReserveSettingsDialog(
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
-    val repository = remember { SettingsRepository(context) }
+    val repository = remember(context) { resolveSettingsRepository(context) }
     val colors = KomorebiTheme.colors
     val gson = remember { Gson() }
 
