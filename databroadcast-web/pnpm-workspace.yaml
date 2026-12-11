@@ -1,3 +1,0 @@
-blockExoticSubdeps: false
-onlyBuiltDependencies:
-  - esbuild
