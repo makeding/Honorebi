@@ -670,6 +670,7 @@ fun HomeLauncherScreen(
                                             ?: KonomiDataMapper.toDomainModel(historyItem)
                                     )
                                 },
+                                onRecordedClick = { onProgramSelected(it) },
                                 onReserveClick = onReserveSelected,
                                 onProgramClick = { onEpgProgramSelected(it) },
                                 onNavigateToTab = { targetTitle ->
@@ -688,6 +689,7 @@ fun HomeLauncherScreen(
                                 konomiPort = konomiPort,
                                 mirakurunIp = mirakurunIp,
                                 mirakurunPort = mirakurunPort,
+                                backendType = backendType,
                                 tabFocusRequester = snapshotTabRequester,
                                 externalFocusRequester = snapshotContentRequester,
                                 lastFocusedChannelId = ui.internalLastPlayerChannelId

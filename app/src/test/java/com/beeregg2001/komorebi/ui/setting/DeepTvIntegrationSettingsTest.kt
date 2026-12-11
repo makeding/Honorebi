@@ -167,7 +167,9 @@ class DeepTvIntegrationSettingsTest {
         compose.waitForIdle()
         compose.waitUntil(3000) { runBlocking { !repository.tifIntegrationEnabled.first() } }
         assertFalse(runBlocking { repository.tifIntegrationEnabled.first() })
-        compose.waitForIdle()
+        compose.waitUntil(3000) {
+            compose.onAllNodes(hasText("OFF")).fetchSemanticsNodes().isNotEmpty()
+        }
 
         toggle.assertIsFocused().assertTextContains("OFF")
         compose.onNode(hasText("入力ソースにテレビ信号を表示")).assertDoesNotExist()

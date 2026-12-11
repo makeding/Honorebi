@@ -638,6 +638,98 @@ fun WatchHistorySection(
 
 @RequiresApi(Build.VERSION_CODES.O)
 @Composable
+fun RecentRecordingsSection(
+    recentRecordings: List<RecordedProgram>,
+    watchHistory: List<KonomiHistoryProgram>,
+    konomiIp: String,
+    konomiPort: String,
+    backendType: String,
+    getLogoUrl: suspend (String) -> String = { "" },
+    shouldCropLogo: Boolean = false,
+    modifier: Modifier = Modifier,
+    leftEdgeFocusRequester: FocusRequester = FocusRequester.Cancel,
+    onRecordedClick: (RecordedProgram) -> Unit,
+    homeViewModel: HomeViewModel,
+    sectionId: String,
+    focusMemory: FocusMemory,
+    isLastSection: Boolean = false,
+    timeFormat: String = "24H",
+    onNextTab: (() -> Unit)? = null,
+) {
+    val displayItems = remember(recentRecordings) { recentRecordings.take(20) }
+    val itemIds = remember(displayItems) { displayItems.map { it.id.toString() } }
+    val historyByProgramId = remember(watchHistory) {
+        watchHistory.associateBy { it.program.id.toString() }
+    }
+    val rowState = rememberRestoredRowState(itemIds, focusMemory, sectionId)
+    val restoreRequest = restoredRowRequest(itemIds, rowState, focusMemory, sectionId)
+
+    Column(modifier = Modifier.animateContentSize()) {
+        SectionHeader(
+            "最近の録画",
+            Icons.Default.VideoLibrary,
+            Modifier.padding(start = TvContentPaddingStart, end = TvContentPaddingEnd, bottom = 4.dp)
+        )
+        LazyRow(
+            state = rowState,
+            modifier = modifier,
+            contentPadding = PaddingValues(
+                start = TvContentPaddingStart,
+                end = TvContentPaddingEnd,
+                top = 12.dp,
+                bottom = 12.dp
+            ),
+            horizontalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            itemsIndexed(
+                displayItems,
+                key = { _, it -> "home_rec_${it.id}" }
+            ) { index, program ->
+                val specificRequester = remember { FocusRequester() }
+                LaunchedEffect(restoreRequest?.id) {
+                    if (restoreRequest?.section == sectionId &&
+                        restoreRequest.itemId == program.id.toString()
+                    ) {
+                        if (specificRequester.safeRequestFocusWithRetry("HomeRestore_RecentRecording")) {
+                            focusMemory.consume(restoreRequest.id)
+                        }
+                    }
+                }
+                val isCurrentlyRecording =
+                    program.isRecording || program.recordedVideo.status == "Recording"
+                VideoRecentRecordCard(
+                    program = program,
+                    history = historyByProgramId[program.id.toString()],
+                    konomiIp = konomiIp,
+                    konomiPort = konomiPort,
+                    backendType = backendType,
+                    onClick = { onRecordedClick(program) },
+                    onFocus = {},
+                    isCurrentlyRecording = isCurrentlyRecording,
+                    focusRequester = specificRequester,
+                    timeFormat = timeFormat,
+                    getLogoUrl = getLogoUrl,
+                    shouldCropLogo = shouldCropLogo,
+                    modifier = Modifier
+                        .focusProperties {
+                            if (index == 0) left = leftEdgeFocusRequester
+                            if (index == displayItems.lastIndex) right = FocusRequester.Cancel
+                        }
+                        .bottomBoundaryDown(isLastSection, onNextTab)
+                        .onFocusChanged {
+                            if (it.isFocused || it.hasFocus) {
+                                homeViewModel.lastClickedSection = sectionId
+                                homeViewModel.lastClickedItemId = program.id.toString()
+                            }
+                        }
+                )
+            }
+        }
+    }
+}
+
+@RequiresApi(Build.VERSION_CODES.O)
+@Composable
 fun UpcomingReserveSection(
     upcomingReserves: List<ReserveItem>,
     getLogoUrl: suspend (String) -> String,

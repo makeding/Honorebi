@@ -47,11 +47,13 @@ fun HomeContents(
     shouldCropLogo: Boolean,
     onChannelClick: (Channel) -> Unit,
     onHistoryClick: (KonomiHistoryProgram) -> Unit,
+    onRecordedClick: (RecordedProgram) -> Unit = {},
     onReserveClick: (ReserveItem) -> Unit,
     onProgramClick: (EpgProgram) -> Unit,
     onNavigateToTab: (String) -> Unit,
     konomiIp: String, konomiPort: String,
     mirakurunIp: String, mirakurunPort: String,
+    backendType: String = "KONOMITV",
     tabFocusRequester: FocusRequester,
     externalFocusRequester: FocusRequester,
     onUiReady: () -> Unit = {},
@@ -82,9 +84,10 @@ fun HomeContents(
     val topBarTarget = topBarFocusRequester ?: tabFocusRequester
 
     val availableSections =
-        remember(watchHistory, lastWatchedChannels, hotChannels, genrePickup, upcomingReserves) {
+        remember(watchHistory, recentRecordings, lastWatchedChannels, hotChannels, genrePickup, upcomingReserves) {
             buildList {
                 if (watchHistory.isNotEmpty()) add("history")
+                if (recentRecordings.isNotEmpty()) add("recentRecordings")
                 if (lastWatchedChannels.isNotEmpty()) add("lastWatched")
                 if (hotChannels.isNotEmpty()) add("hot")
                 if (genrePickup.isNotEmpty()) add("pickup")
@@ -309,6 +312,28 @@ fun HomeContents(
                     focusMemory = focusMemory,
                     timeFormat = timeFormat,
                     isLastSection = lastSectionId == "history",
+                    onNextTab = onNextTab,
+                )
+            }
+        }
+
+        if (recentRecordings.isNotEmpty()) {
+            item(key = "section_recent_recordings") {
+                RecentRecordingsSection(
+                    recentRecordings = recentRecordings,
+                    watchHistory = watchHistory,
+                    konomiIp = konomiIp,
+                    konomiPort = konomiPort,
+                    backendType = backendType,
+                    getLogoUrl = getLogoUrl,
+                    shouldCropLogo = shouldCropLogo,
+                    leftEdgeFocusRequester = tabFocusRequester,
+                    onRecordedClick = onRecordedClick,
+                    homeViewModel = homeViewModel,
+                    sectionId = "recentRecordings",
+                    focusMemory = focusMemory,
+                    isLastSection = lastSectionId == "recentRecordings",
+                    timeFormat = timeFormat,
                     onNextTab = onNextTab,
                 )
             }
