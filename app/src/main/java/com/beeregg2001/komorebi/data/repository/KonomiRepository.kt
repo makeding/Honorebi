@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -48,6 +49,7 @@ class KonomiRepository @Inject constructor(
     suspend fun refreshUser() {
         runCatching { apiService.getCurrentUser() }
             .onSuccess { _currentUser.value = it }
+            .onFailure { if (it is CancellationException) throw it }
     }
 
     // ==========================================
@@ -189,9 +191,11 @@ class KonomiRepository @Inject constructor(
 
     suspend fun getBookmarks(): Result<List<KonomiProgram>> =
         runCatching { apiService.getBookmarks() }
+            .onFailure { if (it is CancellationException) throw it }
 
     suspend fun getWatchHistory(): Result<List<KonomiHistoryProgram>> =
         runCatching { apiService.getWatchHistory() }
+            .onFailure { if (it is CancellationException) throw it }
 
     // ==========================================
     // ニコニコ実況 (コメント) 関連
@@ -199,10 +203,11 @@ class KonomiRepository @Inject constructor(
 
     suspend fun getJikkyoInfo(channelId: String) = runCatching {
         apiService.getJikkyoInfo(channelId)
-    }
+    }.onFailure { if (it is CancellationException) throw it }
 
     suspend fun syncPlaybackPosition(programId: String, position: Double) {
         runCatching { apiService.updateWatchHistory(HistoryUpdateRequest(programId, position)) }
+            .onFailure { if (it is CancellationException) throw it }
     }
 
     /** HonomiTV ローカル拡張: 録画ファイル内の指定時刻直前のキーフレーム位置を解決する */

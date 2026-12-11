@@ -316,6 +316,7 @@ class EpgViewModel @OptIn(UnstableApi::class)
                 }.awaitAll()
             }
         } catch (e: Exception) {
+            if (e is CancellationException) throw e
             emptyList()
         }
     }
@@ -403,8 +404,10 @@ class EpgViewModel @OptIn(UnstableApi::class)
                     fullEpgData = data
                     epgMemoryCache[typeToFetch] = data
 
-                    fullLogoUrls =
+                    val fetchedLogos =
                         withContext(Dispatchers.Default) { data.map { getLogoUrl(it.channel) } }
+                    if (generation != backendGeneration) return@onSuccess
+                    fullLogoUrls = fetchedLogos
                     logoMemoryCache[typeToFetch] = fullLogoUrls
 
                     sliceAndEmitEpgData()
@@ -446,31 +449,35 @@ class EpgViewModel @OptIn(UnstableApi::class)
         val generation = backendGeneration
         val data = fullEpgData
         val logos = fullLogoUrls
-        sliceJob = viewModelScope.launch(Dispatchers.Default) {
+        val targetTime = currentTargetTime
+        val mIp = mirakurunIp
+        val mPort = mirakurunPort
+        sliceJob = viewModelScope.launch {
+            val slicedData = withContext(Dispatchers.Default) {
+                val tvDayStart = getTvDayStart(targetTime)
+                val tvDayEnd = tvDayStart.plusHours(24)
 
-            val tvDayStart = getTvDayStart(currentTargetTime)
-            val tvDayEnd = tvDayStart.plusHours(24)
-
-            val slicedData = data.map { wrapper ->
-                val filteredPrograms = wrapper.programs.filter { prog ->
-                    try {
-                        val pStart = OffsetDateTime.parse(prog.start_time)
-                        val pEnd = OffsetDateTime.parse(prog.end_time)
-                        pEnd.isAfter(tvDayStart) && pStart.isBefore(tvDayEnd)
-                    } catch (e: Exception) {
-                        false
+                data.map { wrapper ->
+                    val filteredPrograms = wrapper.programs.filter { prog ->
+                        try {
+                            val pStart = OffsetDateTime.parse(prog.start_time)
+                            val pEnd = OffsetDateTime.parse(prog.end_time)
+                            pEnd.isAfter(tvDayStart) && pStart.isBefore(tvDayEnd)
+                        } catch (e: Exception) {
+                            false
+                        }
                     }
+                    wrapper.copy(programs = filteredPrograms)
                 }
-                wrapper.copy(programs = filteredPrograms)
             }
 
             if (generation != backendGeneration) return@launch
             uiState = EpgUiState.Success(
                 data = slicedData,
                 logoUrls = logos,
-                mirakurunIp = mirakurunIp,
-                mirakurunPort = mirakurunPort,
-                targetTime = currentTargetTime
+                mirakurunIp = mIp,
+                mirakurunPort = mPort,
+                targetTime = targetTime
             )
         }
     }

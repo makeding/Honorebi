@@ -20,12 +20,14 @@ import android.os.Looper
 import android.provider.Settings
 import android.service.notification.StatusBarNotification
 import android.util.Log
+import android.util.LruCache
 import androidx.core.app.NotificationManagerCompat
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.lang.ref.WeakReference
+import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.math.max
@@ -200,11 +202,12 @@ class NotificationCenterRepository @Inject constructor(
     internal fun onListenerDisconnected(service: KomorebiNotificationListenerService) {
         synchronized(lock) {
             val current = listenerServiceRef?.get()
-            if (current == null || current === service) {
-                listenerServiceRef = null
-                unregisterMediaSessionListenerLocked()
-                lastRawNotifications = emptyList()
+            if (current != null && current !== service) {
+                return
             }
+            listenerServiceRef = null
+            unregisterMediaSessionListenerLocked()
+            lastRawNotifications = emptyList()
         }
         val granted = checkListenerAccess()
         _isAccessGranted.value = granted
@@ -476,6 +479,11 @@ class NotificationCenterRepository @Inject constructor(
                     republishNotifications()
                 }
             }
+            val previousController = activeControllers[key]
+            val previousCallback = controllerCallbacks[key]
+            if (previousController != null && previousCallback != null) {
+                runCatching { previousController.unregisterCallback(previousCallback) }
+            }
             activeControllers[key] = controller
             controllerCallbacks[key] = callback
             runCatching {
@@ -637,12 +645,20 @@ class NotificationCenterRepository @Inject constructor(
         )
     }
 
+    private val appLabelCache = ConcurrentHashMap<String, String>()
+    private val appIconCache = object : LruCache<String, Bitmap>(32) {}
+
     private fun resolveAppLabel(packageName: String, substituteName: String?): String {
-        val fromPm = runCatching {
+        val cached = appLabelCache[packageName]
+        val fromPm = cached ?: runCatching {
             val pm = context.packageManager
             val appInfo = pm.getApplicationInfo(packageName, 0)
             pm.getApplicationLabel(appInfo)?.toString()?.trim()
-        }.getOrNull()
+        }.getOrNull()?.also { label ->
+            if (label.isNotBlank()) {
+                appLabelCache[packageName] = label
+            }
+        }
         return when {
             !fromPm.isNullOrBlank() -> fromPm
             !substituteName.isNullOrBlank() -> substituteName
@@ -650,10 +666,19 @@ class NotificationCenterRepository @Inject constructor(
         }
     }
 
-    private fun loadAppIconBitmap(packageName: String): Bitmap? = runCatching {
-        val drawable = context.packageManager.getApplicationIcon(packageName)
-        drawableToDownscaledBitmap(drawable, MAX_APP_ICON_DIMENSION_PX)
-    }.getOrNull()
+    private fun loadAppIconBitmap(packageName: String): Bitmap? {
+        synchronized(appIconCache) {
+            appIconCache.get(packageName)?.let { return it }
+        }
+        return runCatching {
+            val drawable = context.packageManager.getApplicationIcon(packageName)
+            drawableToDownscaledBitmap(drawable, MAX_APP_ICON_DIMENSION_PX)?.also { bitmap ->
+                synchronized(appIconCache) {
+                    appIconCache.put(packageName, bitmap)
+                }
+            }
+        }.getOrNull()
+    }
 
     private fun drawableToDownscaledBitmap(drawable: Drawable, maxSizePx: Int): Bitmap? {
         if (drawable is BitmapDrawable && drawable.bitmap != null) {

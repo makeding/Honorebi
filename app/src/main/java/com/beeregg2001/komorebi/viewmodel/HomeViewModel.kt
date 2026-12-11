@@ -22,6 +22,7 @@ import com.beeregg2001.komorebi.util.UpdateState
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.channels.Channel as CoroutineChannel
@@ -401,6 +402,7 @@ class HomeViewModel @Inject constructor(
             liveProvider.getChannels()
             Log.i("Komorebi_Failsafe", "Health check passed for backend: $currentBackend")
         } catch (e: Throwable) {
+            if (e is CancellationException) throw e
             Log.e("Komorebi_Failsafe", "Health check FAILED for backend: $currentBackend", e)
             _isFallbackTriggered.value = true
             Log.w(
@@ -499,11 +501,13 @@ class HomeViewModel @Inject constructor(
                         konomiRepository.refreshUser()
                     }
                 } catch (e: Exception) {
+                    if (e is CancellationException) throw e
                     Log.w("HomeViewModel", "Failed to sync KonomiTV data. Skipping.", e)
                 }
 
                 fetchAllTypeGenrePickup()
             } catch (e: Exception) {
+                if (e is CancellationException) throw e
                 Log.e("HomeViewModel", "Error refreshing home data", e)
             } finally {
                 isRefreshingHomeData = false
@@ -531,6 +535,7 @@ class HomeViewModel @Inject constructor(
             try {
                 lastChannelRepository.clearLastChannels()
             } catch (e: Exception) {
+                if (e is CancellationException) throw e
                 Log.e("HomeViewModel", "Failed to clear last channels", e)
             }
         }

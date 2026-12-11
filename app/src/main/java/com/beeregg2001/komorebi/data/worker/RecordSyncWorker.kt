@@ -8,6 +8,7 @@ import androidx.work.*
 import com.beeregg2001.komorebi.data.sync.RecordSyncEngine
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
+import kotlinx.coroutines.CancellationException
 import java.util.concurrent.TimeUnit
 
 @HiltWorker
@@ -52,6 +53,8 @@ class RecordSyncWorker @AssistedInject constructor(
             syncEngine.smartSync()
 
             Result.success()
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.e("RecordSyncWorker", "Error during periodic sync", e)
             Result.retry()

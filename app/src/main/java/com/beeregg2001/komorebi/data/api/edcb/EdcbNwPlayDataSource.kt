@@ -149,38 +149,38 @@ class EdcbNwPlayDataSource(
                     controlClient?.sendCommand(CMD2_EPG_SRV_NWPLAY_SET_POS, setPosPayload)
                 }
 
-                val serverSocket = ServerSocket(0).apply { soTimeout = 15000 }
-                val myPort = serverSocket.localPort
-                Log.i(TAG, "[STEP 3] Local ServerSocket ready on port $myPort")
+                ServerSocket(0).apply { soTimeout = 15000 }.use { serverSocket ->
+                    val myPort = serverSocket.localPort
+                    Log.i(TAG, "[STEP 3] Local ServerSocket ready on port $myPort")
 
-                val setIpPayload =
-                    ByteBuffer.allocate(if (useVer) 20 else 18).order(ByteOrder.LITTLE_ENDIAN)
-                        .apply {
-                            if (useVer) putShort(CMD_VER)
-                            putInt(14)
-                            putInt(ctrlId)
-                            putInt(0)
-                            putShort(0)
-                            putShort(myPort.toShort())
-                            put(0.toByte())
-                            put(1.toByte())
-                        }.array()
-                controlClient?.sendCommand(CMD2_EPG_SRV_NWPLAY_SET_IP, setIpPayload)
+                    val setIpPayload =
+                        ByteBuffer.allocate(if (useVer) 20 else 18).order(ByteOrder.LITTLE_ENDIAN)
+                            .apply {
+                                if (useVer) putShort(CMD_VER)
+                                putInt(14)
+                                putInt(ctrlId)
+                                putInt(0)
+                                putShort(0)
+                                putShort(myPort.toShort())
+                                put(0.toByte())
+                                put(1.toByte())
+                            }.array()
+                    controlClient?.sendCommand(CMD2_EPG_SRV_NWPLAY_SET_IP, setIpPayload)
 
-                val playPayload = if (useVer) {
-                    ByteBuffer.allocate(6).order(ByteOrder.LITTLE_ENDIAN)
-                        .apply { putShort(CMD_VER); putInt(ctrlId) }.array()
-                } else {
-                    ByteBuffer.allocate(4).order(ByteOrder.LITTLE_ENDIAN).apply { putInt(ctrlId) }
-                        .array()
+                    val playPayload = if (useVer) {
+                        ByteBuffer.allocate(6).order(ByteOrder.LITTLE_ENDIAN)
+                            .apply { putShort(CMD_VER); putInt(ctrlId) }.array()
+                    } else {
+                        ByteBuffer.allocate(4).order(ByteOrder.LITTLE_ENDIAN).apply { putInt(ctrlId) }
+                            .array()
+                    }
+                    controlClient?.sendCommand(CMD2_EPG_SRV_NWPLAY_PLAY, playPayload)
+
+                    Log.i(TAG, "[STEP 4] Waiting for stream connection...")
+                    dataSocket = serverSocket.accept()
+                    dataSocket?.soTimeout = 15000
+                    dataInputStream = dataSocket?.getInputStream()
                 }
-                controlClient?.sendCommand(CMD2_EPG_SRV_NWPLAY_PLAY, playPayload)
-
-                Log.i(TAG, "[STEP 4] Waiting for stream connection...")
-                dataSocket = serverSocket.accept()
-                dataSocket?.soTimeout = 15000
-                dataInputStream = dataSocket?.getInputStream()
-                serverSocket.close()
 
                 opened = true
                 Log.i(TAG, "===== ALL NWPLAY STEPS COMPLETED SUCCESSFULLY =====")
@@ -211,25 +211,33 @@ class EdcbNwPlayDataSource(
     override fun getUri(): Uri? = null
 
     override fun close() {
-        if (!opened) return
+        val wasOpened = opened
         opened = false
         try {
-            dataInputStream?.close(); dataSocket?.close()
+            dataInputStream?.close()
+        } catch (e: Exception) {
+        }
+        try {
+            dataSocket?.close()
         } catch (e: Exception) {
         }
         if (ctrlId != -1) {
+            val idToClose = ctrlId
+            val client = controlClient
             runBlocking {
                 val closePayload = ByteBuffer.allocate(6).order(ByteOrder.LITTLE_ENDIAN).apply {
                     putShort(CMD_VER)
-                    putInt(ctrlId)
+                    putInt(idToClose)
                 }.array()
                 try {
-                    controlClient?.sendCommand(CMD2_EPG_SRV_NWPLAY_CLOSE, closePayload)
+                    client?.sendCommand(CMD2_EPG_SRV_NWPLAY_CLOSE, closePayload)
                 } catch (e: Exception) {
                 }
             }
         }
         controlClient = null; dataInputStream = null; dataSocket = null; ctrlId = -1
-        transferEnded()
+        if (wasOpened) {
+            transferEnded()
+        }
     }
 }

@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicLong
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -23,6 +24,7 @@ class ChannelLogoCache @Inject constructor(
 ) {
     private val logoCache = ConcurrentHashMap<String, String>()
     private val inFlightLogoIds = ConcurrentHashMap.newKeySet<String>()
+    private val generation = AtomicLong(0L)
     private val _channelLogoUrls = MutableStateFlow<Map<String, String>>(emptyMap())
     val channelLogoUrls: StateFlow<Map<String, String>> = _channelLogoUrls.asStateFlow()
 
@@ -39,6 +41,7 @@ class ChannelLogoCache @Inject constructor(
 
     /** メモリ上のロゴ URL と解決中フラグをすべて破棄する */
     fun clear() {
+        generation.incrementAndGet()
         logoCache.clear()
         inFlightLogoIds.clear()
         _channelLogoUrls.value = emptyMap()
@@ -55,6 +58,7 @@ class ChannelLogoCache @Inject constructor(
         peek(channel.id) ?: channel.displayChannelId.takeIf { it.isNotBlank() }?.let(::peek)
 
     suspend fun prefetchChannelLogoUrls(channels: Collection<Channel>) {
+        val requestGeneration = generation.get()
         val backend = settingsRepository.backendType.first()
         val pendingChannels = channels.filter { channel ->
             val candidateIds = channelLogoCandidateIds(channel, backend)
@@ -69,19 +73,28 @@ class ChannelLogoCache @Inject constructor(
         if (pendingChannels.isEmpty()) return
 
         val resolvedLogoUrls = LinkedHashMap<String, String>()
-        pendingChannels.forEach { channel ->
-            try {
-                val logoUrl = resolveChannelLogoUrl(channel, publish = false)
-                if (logoUrl.isNotBlank()) {
-                    channel.logoKeys().forEach { resolvedLogoUrls[it] = logoUrl }
-                    channelLogoCandidateIds(channel, backend)
-                        .forEach { resolvedLogoUrls[it] = logoUrl }
+        try {
+            pendingChannels.forEach { channel ->
+                if (generation.get() != requestGeneration) return@forEach
+                try {
+                    val logoUrl = resolveChannelLogoUrl(channel, publish = false)
+                    if (generation.get() == requestGeneration && logoUrl.isNotBlank()) {
+                        channel.logoKeys().forEach { resolvedLogoUrls[it] = logoUrl }
+                        channelLogoCandidateIds(channel, backend)
+                            .forEach { resolvedLogoUrls[it] = logoUrl }
+                    }
+                } finally {
+                    channel.logoKeys().forEach { inFlightLogoIds.remove(it) }
                 }
-            } finally {
+            }
+            if (generation.get() == requestGeneration) {
+                publishLogoUrls(resolvedLogoUrls)
+            }
+        } finally {
+            pendingChannels.forEach { channel ->
                 channel.logoKeys().forEach { inFlightLogoIds.remove(it) }
             }
         }
-        publishLogoUrls(resolvedLogoUrls)
     }
 
     suspend fun getChannelLogoUrl(channel: Channel): String {
@@ -89,10 +102,12 @@ class ChannelLogoCache @Inject constructor(
     }
 
     private suspend fun resolveChannelLogoUrl(channel: Channel, publish: Boolean): String {
+        val requestGeneration = generation.get()
         val keys = channel.logoKeys()
         val candidateIds = channelLogoCandidateIds(channel, settingsRepository.backendType.first())
         for (candidateId in candidateIds) {
             val logoUrl = resolveChannelLogoUrl(candidateId, publish)
+            if (generation.get() != requestGeneration) return ""
             if (logoUrl.isNotBlank()) {
                 rememberLogoUrl(keys + candidateIds, logoUrl, publish)
                 return logoUrl
@@ -107,7 +122,9 @@ class ChannelLogoCache @Inject constructor(
 
     private suspend fun resolveChannelLogoUrl(channelId: String, publish: Boolean): String {
         logoCache[channelId]?.let { return it }
+        val requestGeneration = generation.get()
         val logoUrl = liveProvider.getChannelLogoUrl(channelId)
+        if (generation.get() != requestGeneration) return ""
         rememberLogoUrl(listOf(channelId), logoUrl, publish)
         return logoUrl
     }

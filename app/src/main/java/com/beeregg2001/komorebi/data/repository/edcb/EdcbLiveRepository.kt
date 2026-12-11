@@ -10,6 +10,7 @@ import com.beeregg2001.komorebi.data.model.Channel
 import com.beeregg2001.komorebi.data.model.ChannelApiResponse
 import com.beeregg2001.komorebi.data.repository.LiveProvider
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
@@ -20,6 +21,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -56,7 +58,7 @@ class EdcbLiveRepository @Inject constructor(
         }.build()
     }
 
-    private val failedLogoIds = mutableSetOf<String>()
+    private val failedLogoIds = ConcurrentHashMap.newKeySet<String>()
     private var jikkyoChannelsCache: JSONArray? = null
 
     private suspend fun getHttpBaseUrl(): String {
@@ -309,6 +311,7 @@ class EdcbLiveRepository @Inject constructor(
                 bs4k = bs4k.sortedBy { it.channelNumber.toIntOrNull() ?: 9999 }
             )
         } catch (e: Exception) {
+            if (e is CancellationException) throw e
             Log.e(TAG, "Failed to get channels", e)
             // ★ 修正: 例外をスローしてUIに知らせる
             throw Exception("チャンネル一覧の取得に失敗しました。\nEDCBの接続設定とサーバーの稼働状況を確認してください。\n[詳細]: ${e.message}")
@@ -384,6 +387,7 @@ class EdcbLiveRepository @Inject constructor(
                 return@withContext m3u8Url
 
             } catch (e: Exception) {
+                if (e is CancellationException) throw e
                 Log.e(TAG, "Failed to build live stream URL", e)
                 // ★ 修正: URL構築失敗時も例外を投げて知らせる
                 throw Exception("ライブストリームの開始に失敗しました。\n[詳細]: ${e.message}")
@@ -435,6 +439,8 @@ class EdcbLiveRepository @Inject constructor(
                         }
                     }
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to download and cache logo for $channelId", e)
             }

@@ -1,6 +1,7 @@
 package com.beeregg2001.komorebi.data.auth
 
 import android.content.Context
+import android.os.Looper
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
@@ -26,6 +27,8 @@ class HonomiSessionStore @Inject constructor(@ApplicationContext context: Contex
     private val preferences = context.getSharedPreferences("honomi_session", Context.MODE_PRIVATE)
     private val account = KomorebiAccount(context)
 
+    private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
     @Volatile
     private var cachedSession: HonomiSession? = null
 
@@ -33,10 +36,18 @@ class HonomiSessionStore @Inject constructor(@ApplicationContext context: Contex
     private var isLoaded: Boolean = false
 
     init {
-        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+        warmUpAsync()
+    }
+
+    private fun warmUpAsync() {
+        ioScope.launch {
             ensureLoaded()
         }
     }
+
+    private fun isMainThread(): Boolean = runCatching {
+        Looper.myLooper() != null && Looper.myLooper() == Looper.getMainLooper()
+    }.getOrDefault(false)
 
     private fun ensureLoaded() {
         if (isLoaded) return
@@ -51,12 +62,18 @@ class HonomiSessionStore @Inject constructor(@ApplicationContext context: Contex
                 cachedSession = legacy
             }
             preferences.edit().putBoolean(KEY_SESSION_MIGRATED, true)
-                .remove(KEY_IV).remove(KEY_TOKEN).remove(KEY_ORIGIN).remove(KEY_USER_ID).remove(KEY_USER_NAME).commit()
+                .remove(KEY_IV).remove(KEY_TOKEN).remove(KEY_ORIGIN).remove(KEY_USER_ID).remove(KEY_USER_NAME).apply()
             isLoaded = true
         }
     }
 
     fun current(): HonomiSession? {
+        if (isMainThread()) {
+            if (!isLoaded) {
+                warmUpAsync()
+            }
+            return cachedSession
+        }
         ensureLoaded()
         return account.read()?.session.also { cachedSession = it }
     }
@@ -115,7 +132,13 @@ class HonomiSessionStore @Inject constructor(@ApplicationContext context: Contex
         }
         HonomiSession(origin, String(cipher.doFinal(encrypted), Charsets.UTF_8), userId, userName)
     }.getOrElse {
-        preferences.edit().clear().apply()
+        preferences.edit()
+            .remove(KEY_IV)
+            .remove(KEY_TOKEN)
+            .remove(KEY_ORIGIN)
+            .remove(KEY_USER_ID)
+            .remove(KEY_USER_NAME)
+            .apply()
         null
     }
 

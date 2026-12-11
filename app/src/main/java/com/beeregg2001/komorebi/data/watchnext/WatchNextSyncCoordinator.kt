@@ -118,7 +118,6 @@ class WatchNextSyncCoordinator @Inject constructor(
     private suspend fun syncOnce(snapshot: SyncSnapshot) {
         val backendChanged = lastBackendType != null && lastBackendType != snapshot.backendType
         if (lastBackendType != snapshot.backendType) {
-            lastBackendType = snapshot.backendType
             programLookupCache.clear()
             missingProgramLookupCache.clear()
             seriesCandidateCache.clear()
@@ -130,12 +129,14 @@ class WatchNextSyncCoordinator @Inject constructor(
         if (snapshot.backendType.isBlank() || snapshot.backendType == "TIF") {
             publisher.clearAll()
             artworkCache.prune(emptySet())
+            lastBackendType = snapshot.backendType
             return
         }
 
         if (!snapshot.watchNextEnabled) {
             publisher.clearAll()
             artworkCache.prune(emptySet())
+            lastBackendType = snapshot.backendType
             return
         }
 
@@ -270,6 +271,7 @@ class WatchNextSyncCoordinator @Inject constructor(
             preserveNextRows = nextResolution.fetchFailed && !snapshot.exclusionActive && !backendChanged,
         )
         publisher.apply(ops, posterUris)
+        lastBackendType = snapshot.backendType
 
         val deletedRowIds = ops.filterIsInstance<WatchNextOp.Delete>().mapTo(HashSet()) { it.rowId }
         val keepArtworkIds = buildSet {

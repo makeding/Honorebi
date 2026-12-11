@@ -41,6 +41,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
+import java.util.concurrent.atomic.AtomicLong
 import javax.inject.Inject
 
 private const val TAG = "Komorebi_RecordVM"
@@ -183,6 +184,7 @@ class RecordViewModel @Inject constructor(
     private var onlineChannelIndexJob: Job? = null
     private var onlineFilterIndexJob: Job? = null
     private var expandedSeriesJob: Job? = null
+    private val expandedSeriesGeneration = AtomicLong(0L)
     private var channelIndexRequested = false
     private var filterIndexesRequested = false
     private var rawGroupedChannels: Map<String, List<Pair<String, String>>> = emptyMap()
@@ -439,6 +441,7 @@ class RecordViewModel @Inject constructor(
         }
 
         expandedSeriesJob?.cancel()
+        val requestGeneration = expandedSeriesGeneration.incrementAndGet()
         _expandedSeries.value = ExpandedSeriesState(seriesId = seriesId, isLoading = true)
         expandedSeriesJob = viewModelScope.launch(Dispatchers.IO) {
             try {
@@ -452,21 +455,32 @@ class RecordViewModel @Inject constructor(
                     rawPrograms += response.recordedPrograms
                     page++
                 }
-                _expandedSeries.value = ExpandedSeriesState(
-                    seriesId = seriesId,
-                    programs = rawPrograms.filterNot(nhkExclusionRepository::isExcluded),
-                )
+                val filtered = rawPrograms.filterNot(nhkExclusionRepository::isExcluded)
+                withContext(Dispatchers.Main.immediate) {
+                    if (expandedSeriesGeneration.get() == requestGeneration) {
+                        _expandedSeries.value = ExpandedSeriesState(
+                            seriesId = seriesId,
+                            programs = filtered,
+                        )
+                    }
+                }
             } catch (e: Exception) {
+                if (e is CancellationException) throw e
                 Log.e(TAG, "Failed to load expanded series", e)
-                _expandedSeries.value = ExpandedSeriesState(
-                    seriesId = seriesId,
-                    errorMessage = "シリーズの録画番組を取得できませんでした",
-                )
+                withContext(Dispatchers.Main.immediate) {
+                    if (expandedSeriesGeneration.get() == requestGeneration) {
+                        _expandedSeries.value = ExpandedSeriesState(
+                            seriesId = seriesId,
+                            errorMessage = "シリーズの録画番組を取得できませんでした",
+                        )
+                    }
+                }
             }
         }
     }
 
     fun collapseSeries() {
+        expandedSeriesGeneration.incrementAndGet()
         expandedSeriesJob?.cancel()
         expandedSeriesJob = null
         _expandedSeries.value = ExpandedSeriesState()
@@ -586,7 +600,11 @@ class RecordViewModel @Inject constructor(
 
             resolveChaseRecordingLookup {
                 val latest = recordProvider.getRecordedPrograms(page = 1, order = "desc").recordedPrograms
-                if (latest.isNotEmpty()) appContentStore.refreshRecentRecordings()
+                if (latest.isNotEmpty()) {
+                    withContext(Dispatchers.Main.immediate) {
+                        appContentStore.refreshRecentRecordings()
+                    }
+                }
                 findCurrentRecordingForChannel(channel, latest.filterNot(nhkExclusionRepository::isExcluded))
             }
         }
@@ -667,6 +685,7 @@ class RecordViewModel @Inject constructor(
 
                     Log.d("StreamMaintenance", "Keep-Alive sent. Session: $sessionId")
                 } catch (e: Exception) {
+                    if (e is CancellationException) throw e
                     Log.e("StreamMaintenance", "Failed to send Keep-Alive", e)
                 }
                 delay(4000L)
@@ -692,7 +711,12 @@ class RecordViewModel @Inject constructor(
         onlineChannelIndexJob = viewModelScope.launch(Dispatchers.IO) {
             try {
                 val channelsResponse = liveProvider.getChannels()
-                buildOnlineChannelMap(channelsResponse, exclusion)
+                val groupedChannels = buildOnlineChannelMap(channelsResponse)
+                withContext(Dispatchers.Main.immediate) {
+                    if (!isActive || exclusion != nhkExclusionRepository.state.value) return@withContext
+                    rawGroupedChannels = groupedChannels
+                    publishVisibleChannels()
+                }
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
                 Log.e(TAG, "Failed to load online channel index", e)
@@ -710,13 +734,19 @@ class RecordViewModel @Inject constructor(
             return
         }
 
+        val exclusion = nhkExclusionRepository.state.value
+        _isSeriesLoading.value = true
+        _seriesError.value = null
         onlineFilterIndexJob = viewModelScope.launch(Dispatchers.IO) {
-            val exclusion = nhkExclusionRepository.state.value
-            _isSeriesLoading.value = true
-            _seriesError.value = null
             try {
-                val channelsResponse = runCatching { liveProvider.getChannels() }.getOrNull()
-                channelsResponse?.let { buildOnlineChannelMap(it, exclusion) }
+                val channelsResponse = try {
+                    liveProvider.getChannels()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    null
+                }
+                val newGroupedChannels = channelsResponse?.let { buildOnlineChannelMap(it) }
 
                 val grouped = mutableMapOf<String, MutableList<SeriesInfo>>()
                 val rawSeries = mutableListOf<com.beeregg2001.komorebi.data.model.SeriesProgram>()
@@ -736,28 +766,41 @@ class RecordViewModel @Inject constructor(
                     page += 1
                 } while (seriesList.isNotEmpty() && loaded < response.total)
 
-                if (!isActive || exclusion != nhkExclusionRepository.state.value) return@launch
-                rawOnlineSeries = rawSeries
-                rawGroupedSeries = grouped.mapValues { (_, list) ->
+                val newRawGroupedSeries = grouped.mapValues { (_, list) ->
                     list.distinctBy { it.seriesId ?: it.displayTitle }.sortedBy { it.displayTitle }
                 }.filterValues { it.isNotEmpty() }
-                publishVisibleSeries()
+
+                withContext(Dispatchers.Main.immediate) {
+                    if (!isActive || exclusion != nhkExclusionRepository.state.value) return@withContext
+                    newGroupedChannels?.let {
+                        rawGroupedChannels = it
+                        publishVisibleChannels()
+                    }
+                    rawOnlineSeries = rawSeries
+                    rawGroupedSeries = newRawGroupedSeries
+                    publishVisibleSeries()
+                }
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
-                if (isActive && exclusion == nhkExclusionRepository.state.value) {
-                    _seriesError.value = com.beeregg2001.komorebi.ui.video.libraryFailureMessage(e)
+                withContext(Dispatchers.Main.immediate) {
+                    if (isActive && exclusion == nhkExclusionRepository.state.value) {
+                        _seriesError.value = com.beeregg2001.komorebi.ui.video.libraryFailureMessage(e)
+                    }
                 }
                 Log.e(TAG, "Failed to load online filter indexes", e)
             } finally {
-                if (isActive && exclusion == nhkExclusionRepository.state.value) _isSeriesLoading.value = false
+                withContext(Dispatchers.Main.immediate) {
+                    if (isActive && exclusion == nhkExclusionRepository.state.value) {
+                        _isSeriesLoading.value = false
+                    }
+                }
             }
         }
     }
 
     private fun buildOnlineChannelMap(
         response: com.beeregg2001.komorebi.data.model.ChannelApiResponse,
-        exclusion: NHKExclusionState = nhkExclusionRepository.state.value,
-    ) {
+    ): Map<String, List<Pair<String, String>>> {
         val grouped = linkedMapOf(
             "地デジ" to response.terrestrial.orEmpty(),
             "BS" to response.bs.orEmpty(),
@@ -765,14 +808,12 @@ class RecordViewModel @Inject constructor(
             "CS" to response.cs.orEmpty(),
             "SKY" to response.sky.orEmpty()
         )
-        if (exclusion != nhkExclusionRepository.state.value) return
-        rawGroupedChannels = grouped
+        return grouped
             .filterValues { it.isNotEmpty() }
             .mapValues { (_, channels) ->
                 channels.sortedWith(compareBy({ it.channelNumber }, { it.displayChannelId }))
                     .map { it.name to it.id }
             }
-        publishVisibleChannels()
     }
 
     private fun publishVisibleChannels() {

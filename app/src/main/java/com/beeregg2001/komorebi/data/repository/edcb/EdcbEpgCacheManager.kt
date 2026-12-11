@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.time.LocalDateTime
+import java.util.concurrent.atomic.AtomicLong
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -34,21 +35,29 @@ class EdcbEpgCacheManager @Inject constructor(
 
     private val epgMutex = Mutex()
     private val managerScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val cacheGeneration = AtomicLong(0L)
+    @Volatile
     private var fullEpgFetchJob: Job? = null
 
     // --- キャッシュデータ ---
+    @Volatile
     var cachedServices: List<EdcbServiceInfo> = emptyList()
         private set
+    @Volatile
     var cachedEvents: List<EdcbEventInfo> = emptyList()
         private set
 
+    @Volatile
     var lastEpgFetchTime = 0L
         private set
+    @Volatile
     var isFullEpgFetched = false
         private set
 
     // サブチャンネル判定用マップ
+    @Volatile
     private var tsidToSidsMap: Map<Int, List<Int>> = emptyMap()
+    @Volatile
     private var bsPrefixToSidsMap: Map<Int, List<Int>> = emptyMap()
 
     // ========================================================================
@@ -88,6 +97,7 @@ class EdcbEpgCacheManager @Inject constructor(
                         }
                         return@withLock
                     }
+                    val generation = cacheGeneration.get()
                     try {
                         Log.i(TAG, "🔄 Fetching fresh EPG data from EDCB (Quick Load)...")
                         val (ip, port) = getTcpIpAndPort()
@@ -119,6 +129,8 @@ class EdcbEpgCacheManager @Inject constructor(
                             edcbApi.getEventInfos(targetServices, fetchStartTime, fetchEndTime)
                                 .getOrNull() ?: emptyList()
 
+                        if (cacheGeneration.get() != generation) return@withLock
+
                         cachedServices = targetServices
                         cachedEvents = events
                         lastEpgFetchTime = System.currentTimeMillis()
@@ -141,8 +153,9 @@ class EdcbEpgCacheManager @Inject constructor(
                         )
 
                         // 裏側で全期間のEPG取得を開始
-                        fetchFullEpgDataInBackground(targetServices, ip, port)
+                        fetchFullEpgDataInBackground(targetServices, ip, port, generation)
                     } catch (e: Exception) {
+                        if (e is CancellationException) throw e
                         Log.e(TAG, "Failed to fetch EPG data", e)
                         // ★ 修正: エラーを握りつぶさず、分かりやすい日本語でスローする
                         throw Exception("EDCBサーバーからの番組表データ取得に失敗しました。\nIPアドレスやポート設定、EDCBの稼働状況を確認してください。\n[詳細]: ${e.message}")
@@ -156,7 +169,8 @@ class EdcbEpgCacheManager @Inject constructor(
     private fun fetchFullEpgDataInBackground(
         services: List<EdcbServiceInfo>,
         ip: String,
-        port: Int
+        port: Int,
+        expectedGeneration: Long = cacheGeneration.get()
     ) {
         fullEpgFetchJob?.cancel()
         fullEpgFetchJob = managerScope.launch {
@@ -165,20 +179,29 @@ class EdcbEpgCacheManager @Inject constructor(
                 val edcbApi = EdcbApi(ip, port)
                 // 期間指定なしで全取得
                 val allEvents = edcbApi.getEventInfos(services).getOrNull()
+                ensureActive()
 
-                if (allEvents != null) {
+                if (allEvents != null && cacheGeneration.get() == expectedGeneration) {
+                    var updated = false
                     epgMutex.withLock {
-                        cachedEvents = allEvents
-                        isFullEpgFetched = true
-                        lastEpgFetchTime = System.currentTimeMillis()
-                        Log.i(
-                            TAG,
-                            "✅ Full EPG Cache updated in background! Events=${cachedEvents.size}"
-                        )
+                        ensureActive()
+                        if (cacheGeneration.get() == expectedGeneration) {
+                            cachedEvents = allEvents
+                            isFullEpgFetched = true
+                            lastEpgFetchTime = System.currentTimeMillis()
+                            updated = true
+                            Log.i(
+                                TAG,
+                                "✅ Full EPG Cache updated in background! Events=${cachedEvents.size}"
+                            )
+                        }
                     }
-                    epgBackgroundUpdateEvent.tryEmit(Unit)
+                    if (updated) {
+                        epgBackgroundUpdateEvent.tryEmit(Unit)
+                    }
                 }
             } catch (e: Exception) {
+                if (e is CancellationException) throw e
                 // バックグラウンド処理のエラーはUIを邪魔しないようログ出力のみ
                 Log.e(TAG, "❌ Failed to fetch full EPG data in background", e)
             }
@@ -189,8 +212,11 @@ class EdcbEpgCacheManager @Inject constructor(
      * バックエンド切り替え時などにキャッシュをクリアする
      */
     fun clearCache() {
+        val gen = cacheGeneration.incrementAndGet()
+        fullEpgFetchJob?.cancel()
         managerScope.launch {
             epgMutex.withLock {
+                if (cacheGeneration.get() != gen) return@withLock
                 cachedServices = emptyList()
                 cachedEvents = emptyList()
                 lastEpgFetchTime = 0L

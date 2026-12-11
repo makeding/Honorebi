@@ -1,6 +1,7 @@
 package com.beeregg2001.komorebi.data.api.edcb
 
 import android.util.Log
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -14,6 +15,7 @@ import java.nio.ByteOrder
 class EdcbTcpClient(private val ip: String, private val port: Int) {
     companion object {
         private const val TAG = "EdcbTcpClient"
+        private const val MAX_PAYLOAD_SIZE = 64 * 1024 * 1024
 
         // ★ 修正: アプリ全体からEDCBへのTCP通信を順番に処理し、Socketの競合によるConnection Errorを防ぐ
         private val tcpMutex = Mutex()
@@ -65,6 +67,11 @@ class EdcbTcpClient(private val ip: String, private val port: Int) {
                         return@withContext ByteBuffer.allocate(0)
                     }
 
+                    if (size < 0 || size > MAX_PAYLOAD_SIZE) {
+                        Log.e(TAG, "Invalid response payload size: $size")
+                        return@withContext null
+                    }
+
                     // ペイロード受信
                     val payloadBytes = readExactBytes(inputStream, size)
                         ?: throw Exception("Connection closed prematurely by EDCB. Expected $size bytes.")
@@ -72,6 +79,7 @@ class EdcbTcpClient(private val ip: String, private val port: Int) {
                     return@withContext ByteBuffer.wrap(payloadBytes).order(ByteOrder.LITTLE_ENDIAN)
 
                 } catch (e: Exception) {
+                    if (e is CancellationException) throw e
                     Log.e(TAG, "TCP Communication Error to $ip:$port", e)
                     return@withContext null
                 } finally {

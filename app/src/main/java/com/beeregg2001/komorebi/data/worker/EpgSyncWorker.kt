@@ -9,6 +9,7 @@ import androidx.work.*
 import com.beeregg2001.komorebi.data.sync.EpgSyncEngine
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
+import kotlinx.coroutines.CancellationException
 import java.util.concurrent.TimeUnit
 
 @HiltWorker
@@ -24,6 +25,8 @@ class EpgSyncWorker @AssistedInject constructor(
         return try {
             syncEngine.syncEpgData()
             Result.success()
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.e("EpgSyncWorker", "EPG sync failed, scheduling retry.", e)
             Result.retry()

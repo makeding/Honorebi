@@ -15,6 +15,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.launch
@@ -318,9 +319,11 @@ class RecordSyncEngine @Inject constructor(
                         error = e.localizedMessage ?: "不明なエラーが発生しました"
                     )
                 } finally {
-                    jobMutex.withLock {
-                        if (activeSyncJob == currentJob) {
-                            activeSyncJob = null
+                    withContext(NonCancellable) {
+                        jobMutex.withLock {
+                            if (activeSyncJob == currentJob) {
+                                activeSyncJob = null
+                            }
                         }
                     }
                 }

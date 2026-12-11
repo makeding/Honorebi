@@ -14,6 +14,7 @@ import com.google.gson.JsonArray
 import com.google.gson.JsonObject
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -151,78 +152,94 @@ class HonomiRemoteControlClient @Inject constructor(
     private val _commands = MutableSharedFlow<HonomiRemoteCommand>(extraBufferCapacity = 16)
     val commands: SharedFlow<HonomiRemoteCommand> = _commands.asSharedFlow()
     private var connectionJob: Job? = null
-    @Volatile private var activeWebSocket: WebSocket? = null
-    @Volatile private var latestStateJson: String? = null
-    @Volatile private var inputSources: JsonArray? = null
-    @Volatile private var accessMode = CastAccessMode.ACCOUNT
+    private val stateLock = Any()
+    private var activeWebSocket: WebSocket? = null
+    private var latestStateJson: String? = null
+    private var inputSources: JsonArray? = null
+    private var accessMode = CastAccessMode.ACCOUNT
     private var sourceCommandResult: JsonObject? = null
 
     fun reportInputSignal(sourceId: String, status: String, reason: String? = null) {
-        val state = latestStateJson?.let { gson.fromJson(it, JsonObject::class.java) } ?: return
-        state.add("input_signal", JsonObject().apply {
-            addProperty("source_id", sourceId)
-            addProperty("status", status)
-            reason?.let { addProperty("reason", it) }
-        })
-        state.addProperty("state_sequence", ++stateSequence)
-        latestStateJson = gson.toJson(state)
-        activeWebSocket?.send(latestStateJson!!)
+        synchronized(stateLock) {
+            val state = latestStateJson?.let { gson.fromJson(it, JsonObject::class.java) } ?: return
+            state.add("input_signal", JsonObject().apply {
+                addProperty("source_id", sourceId)
+                addProperty("status", status)
+                reason?.let { addProperty("reason", it) }
+            })
+            state.addProperty("state_sequence", ++stateSequence)
+            val json = gson.toJson(state)
+            latestStateJson = json
+            activeWebSocket?.send(json)
+        }
     }
 
     fun reportSourceResult(commandId: String, applied: Boolean, errorCode: String? = null) {
-        val state = latestStateJson?.let { gson.fromJson(it, JsonObject::class.java) } ?: return
-        sourceCommandResult = JsonObject().apply {
-            addProperty("command_id", commandId)
-            addProperty("status", if (applied) "Applied" else "Failed")
-            errorCode?.let { addProperty("error_code", it) }
+        synchronized(stateLock) {
+            val state = latestStateJson?.let { gson.fromJson(it, JsonObject::class.java) } ?: return
+            sourceCommandResult = JsonObject().apply {
+                addProperty("command_id", commandId)
+                addProperty("status", if (applied) "Applied" else "Failed")
+                errorCode?.let { addProperty("error_code", it) }
+            }
+            state.add("source_command_result", sourceCommandResult)
+            state.addProperty("state_sequence", ++stateSequence)
+            val json = gson.toJson(state)
+            latestStateJson = json
+            activeWebSocket?.send(json)
         }
-        state.add("source_command_result", sourceCommandResult)
-        state.addProperty("state_sequence", ++stateSequence)
-        latestStateJson = gson.toJson(state)
-        activeWebSocket?.send(latestStateJson!!)
     }
 
     fun updateInputSources(sources: JsonArray) {
-        inputSources = sources
-        val state = latestStateJson?.let { gson.fromJson(it, JsonObject::class.java) } ?: return
-        state.add("input_sources", sources)
-        state.addProperty("state_sequence", ++stateSequence)
-        latestStateJson = gson.toJson(state)
-        activeWebSocket?.send(latestStateJson!!)
+        synchronized(stateLock) {
+            inputSources = sources
+            val state = latestStateJson?.let { gson.fromJson(it, JsonObject::class.java) } ?: return
+            state.add("input_sources", sources)
+            state.addProperty("state_sequence", ++stateSequence)
+            val json = gson.toJson(state)
+            latestStateJson = json
+            activeWebSocket?.send(json)
+        }
     }
     private var nhkCommandResult: JsonObject? = null
     private val appliedNHKCommands = linkedSetOf<String>()
 
-    fun wasNHKCommandApplied(commandId: String): Boolean = commandId in appliedNHKCommands
+    fun wasNHKCommandApplied(commandId: String): Boolean = synchronized(stateLock) {
+        commandId in appliedNHKCommands
+    }
 
     fun reportNHKExclusionResult(commandId: String, applied: Boolean) {
-        if (applied) {
-            appliedNHKCommands.add(commandId)
-            if (appliedNHKCommands.size > 64) appliedNHKCommands.remove(appliedNHKCommands.first())
+        synchronized(stateLock) {
+            if (applied) {
+                appliedNHKCommands.add(commandId)
+                if (appliedNHKCommands.size > 64) appliedNHKCommands.remove(appliedNHKCommands.first())
+            }
+            nhkCommandResult = JsonObject().apply {
+                addProperty("command_id", commandId)
+                addProperty("status", if (applied) "Applied" else "Failed")
+                if (!applied) addProperty("error_code", "NHK_EXCLUSION_SAVE_FAILED")
+            }
+            refreshNHKExclusionState()
         }
-        nhkCommandResult = JsonObject().apply {
-            addProperty("command_id", commandId)
-            addProperty("status", if (applied) "Applied" else "Failed")
-            if (!applied) addProperty("error_code", "NHK_EXCLUSION_SAVE_FAILED")
-        }
-        refreshNHKExclusionState()
     }
 
     fun refreshNHKExclusionState() {
-        val current = latestStateJson?.let { gson.fromJson(it, JsonObject::class.java) } ?: JsonObject().apply {
-            addProperty("type", "State")
-            add("capabilities", JsonObject().apply {
-                add("commands", JsonArray().apply { add("SelectSource") })
-            })
-            inputSources?.let { add("input_sources", it) }
-            addProperty("content_type", "Idle")
+        synchronized(stateLock) {
+            val current = latestStateJson?.let { gson.fromJson(it, JsonObject::class.java) } ?: JsonObject().apply {
+                addProperty("type", "State")
+                add("capabilities", JsonObject().apply {
+                    add("commands", JsonArray().apply { add("SelectSource") })
+                })
+                inputSources?.let { add("input_sources", it) }
+                addProperty("content_type", "Idle")
+            }
+            addNHKExclusionState(current)
+            current.addProperty("access_mode", accessMode.name)
+            current.addProperty("state_sequence", ++stateSequence)
+            val json = gson.toJson(current)
+            latestStateJson = json
+            activeWebSocket?.send(json)
         }
-        addNHKExclusionState(current)
-        current.addProperty("access_mode", accessMode.name)
-        current.addProperty("state_sequence", ++stateSequence)
-        val json = gson.toJson(current)
-        latestStateJson = json
-        activeWebSocket?.send(json)
     }
 
     private fun addNHKExclusionState(target: JsonObject) {
@@ -232,8 +249,8 @@ class HonomiRemoteControlClient @Inject constructor(
         target.addProperty("nhk_exclusion_expires_at", exclusion.expiresAtMillis)
         target.add("nhk_exclusion_command_result", nhkCommandResult)
     }
-    // sendState() は常にメインスレッドから呼ばれるが、再接続時の再送と競合しないよう連番も @Volatile で保持する。
-    @Volatile private var stateSequence: Long = 0L
+    // stateLock 下で連番をインクリメントし、再接続時の再送と競合しないようにする。
+    private var stateSequence: Long = 0L
 
     /** 現在の再生状態を HonomiTV の接続先選択・操作メニューへ通知する。 */
     fun sendState(
@@ -252,125 +269,147 @@ class HonomiRemoteControlClient @Inject constructor(
         cmSkipMode: CmSkipMode? = null,
         seriesId: Int? = null,
     ) {
-        val state = JsonObject().apply {
-            addProperty("type", "State")
-            addProperty("access_mode", accessMode.name)
-            add("capabilities", JsonObject().apply {
-                addProperty("protocol_version", 1)
-                add("commands", JsonArray().apply {
-                    listOf("OpenLive", "OpenRecording", "Play", "Pause", "Stop", "SeekRelative", "SeekTo", "SkipChapter", "SkipCM", "SetCMSkipMode", "EnableTemporaryNHKHide", "VolumeUp", "VolumeDown", "VolumeMute", "SelectSource").forEach { add(it) }
+        synchronized(stateLock) {
+            val state = JsonObject().apply {
+                addProperty("type", "State")
+                addProperty("access_mode", accessMode.name)
+                add("capabilities", JsonObject().apply {
+                    addProperty("protocol_version", 1)
+                    add("commands", JsonArray().apply {
+                        listOf("OpenLive", "OpenRecording", "Play", "Pause", "Stop", "SeekRelative", "SeekTo", "SkipChapter", "SkipCM", "SetCMSkipMode", "EnableTemporaryNHKHide", "VolumeUp", "VolumeDown", "VolumeMute", "SelectSource").forEach { add(it) }
+                    })
                 })
-            })
-            inputSources?.let { add("input_sources", it) }
-            addNHKExclusionState(this)
-            add("source_command_result", sourceCommandResult)
-            addProperty("content_type", contentType)
-            title?.let { addProperty("title", it) }
-            subtitle?.let { addProperty("subtitle", it) }
-            artworkUrl?.let { addProperty("artwork_url", it) }
-            addProperty("is_playing", isPlaying)
-            addProperty("is_buffering", isBuffering)
-            addProperty("can_seek", canSeek)
-            addProperty(
-                "can_adjust_volume",
-                !context.getSystemService(AudioManager::class.java).isVolumeFixed,
-            )
-            positionSeconds?.let { addProperty("position_seconds", it) }
-            durationSeconds?.let { addProperty("duration_seconds", it) }
-            playbackRate?.let { addProperty("playback_rate", it) }
-            addProperty("is_chase_playback", isChasePlayback)
-            cmSkipMode?.let { addProperty("cm_skip_mode", it.toRemoteValue()) }
-            seriesId?.let { addProperty("series_id", it) }
-            // チャプターが空の録画 (CM 判定なし) では、進捗バー側で「チャプターあり」と誤認しないよう配列ごと省く。
-            if (chapters.isNotEmpty()) {
-                add("chapters", JsonArray().apply {
-                    chapters.forEach { chapter ->
-                        add(JsonObject().apply {
-                            addProperty("start_seconds", chapter.startSeconds)
-                            addProperty("end_seconds", chapter.endSeconds)
-                            addProperty("is_cm", chapter.isCm)
-                            addProperty("label", chapter.label)
-                        })
-                    }
-                })
+                inputSources?.let { add("input_sources", it) }
+                addNHKExclusionState(this)
+                add("source_command_result", sourceCommandResult)
+                addProperty("content_type", contentType)
+                title?.let { addProperty("title", it) }
+                subtitle?.let { addProperty("subtitle", it) }
+                artworkUrl?.let { addProperty("artwork_url", it) }
+                addProperty("is_playing", isPlaying)
+                addProperty("is_buffering", isBuffering)
+                addProperty("can_seek", canSeek)
+                addProperty(
+                    "can_adjust_volume",
+                    !context.getSystemService(AudioManager::class.java).isVolumeFixed,
+                )
+                positionSeconds?.let { addProperty("position_seconds", it) }
+                durationSeconds?.let { addProperty("duration_seconds", it) }
+                playbackRate?.let { addProperty("playback_rate", it) }
+                addProperty("is_chase_playback", isChasePlayback)
+                cmSkipMode?.let { addProperty("cm_skip_mode", it.toRemoteValue()) }
+                seriesId?.let { addProperty("series_id", it) }
+                // チャプターが空の録画 (CM 判定なし) では、進捗バー側で「チャプターあり」と誤認しないよう配列ごと省く。
+                if (chapters.isNotEmpty()) {
+                    add("chapters", JsonArray().apply {
+                        chapters.forEach { chapter ->
+                            add(JsonObject().apply {
+                                addProperty("start_seconds", chapter.startSeconds)
+                                addProperty("end_seconds", chapter.endSeconds)
+                                addProperty("is_cm", chapter.isCm)
+                                addProperty("label", chapter.label)
+                            })
+                        }
+                    })
+                }
+                // HonomiTV 側は State を受け取った時刻を基点に再生位置を補間する。
+                // サーバーはデバイス一覧の変化でも同じ state を再ブロードキャストするため、
+                // 「本当に新しい state か」を連番で見分けられないと進捗バーが巻き戻ってしまう。
+                addProperty("state_sequence", ++stateSequence)
             }
-            // HonomiTV 側は State を受け取った時刻を基点に再生位置を補間する。
-            // サーバーはデバイス一覧の変化でも同じ state を再ブロードキャストするため、
-            // 「本当に新しい state か」を連番で見分けられないと進捗バーが巻き戻ってしまう。
-            addProperty("state_sequence", ++stateSequence)
+            val stateJson = gson.toJson(state)
+            latestStateJson = stateJson
+            activeWebSocket?.send(stateJson)
         }
-        val stateJson = gson.toJson(state)
-        latestStateJson = stateJson
-        activeWebSocket?.send(stateJson)
     }
 
     /** ルート画面の寿命に合わせて接続を開始する。同じ画面からの重複開始は無視する。 */
     fun start(scope: CoroutineScope) {
         if (connectionJob?.isActive == true) return
-        scope.launch {
-            settingsRepository.castAccessMode.distinctUntilChanged().collect { mode ->
-                accessMode = mode
-                refreshNHKExclusionState()
-            }
-        }
         connectionJob = scope.launch {
-            accessMode = settingsRepository.castAccessMode.first()
+            launch {
+                settingsRepository.castAccessMode.distinctUntilChanged().collect { mode ->
+                    synchronized(stateLock) {
+                        accessMode = mode
+                    }
+                    refreshNHKExclusionState()
+                }
+            }
+            val initialMode = settingsRepository.castAccessMode.first()
+            synchronized(stateLock) {
+                accessMode = initialMode
+            }
             refreshNHKExclusionState()
             while (currentCoroutineContext().isActive) {
-                val sessionAndDeviceId = withContext(Dispatchers.IO) {
-                    sessionStore.current()?.let { it to sessionStore.remoteDeviceId() }
-                }
-                if (sessionAndDeviceId == null) {
-                    delay(RECONNECT_DELAY_MILLISECONDS)
-                    continue
-                }
-                val (session, deviceId) = sessionAndDeviceId
-
-                val completed = CompletableDeferred<Unit>()
-                val configuredDeviceName = Settings.Global.getString(context.contentResolver, "device_name")
-                    ?: Settings.Secure.getString(context.contentResolver, "bluetooth_name")
-                val deviceName = configuredDeviceName?.takeIf { it.isNotBlank() } ?: listOf(Build.MANUFACTURER, Build.MODEL)
-                    .filter { it.isNotBlank() }
-                    .joinToString(" ")
-                    .ifBlank { "Komorebi TV" }
-                val url = session.origin.toHttpUrl().newBuilder()
-                    .addPathSegments("api/remote/receiver")
-                    .addPathSegment(deviceId)
-                    .addQueryParameter("device_name", deviceName)
-                    .build()
-                val request = Request.Builder()
-                    .url(url)
-                    .header("Authorization", "Bearer ${session.token}")
-                    .build()
-                val webSocket = webSocketClient.newWebSocket(request, object : WebSocketListener() {
-                    override fun onOpen(webSocket: WebSocket, response: Response) {
-                        activeWebSocket = webSocket
-                        // 再接続時は一時的な Idle で再生中の状態を上書きせず、直前の完全な状態を即座に再送する。
-                        latestStateJson?.let(webSocket::send) ?: sendState(contentType = "Idle")
-                    }
-
-                    override fun onMessage(webSocket: WebSocket, text: String) {
-                        when (val event = parseHonomiRemoteServerEvent(gson, text)) {
-                            HonomiRemoteServerEvent.RequestState -> latestStateJson?.let(webSocket::send)
-                            is HonomiRemoteServerEvent.Command -> if (accessMode != CastAccessMode.OFF) _commands.tryEmit(event.command)
-                            null -> Unit
-                        }
-                    }
-
-                    override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
-                        completed.complete(Unit)
-                    }
-
-                    override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
-                        Log.w(TAG, "Remote control connection failed; reconnecting.", t)
-                        completed.complete(Unit)
-                    }
-                })
                 try {
-                    completed.await()
-                } finally {
-                    if (activeWebSocket === webSocket) activeWebSocket = null
-                    webSocket.cancel()
+                    val sessionAndDeviceId = withContext(Dispatchers.IO) {
+                        sessionStore.current()?.let { it to sessionStore.remoteDeviceId() }
+                    }
+                    if (sessionAndDeviceId == null) {
+                        delay(RECONNECT_DELAY_MILLISECONDS)
+                        continue
+                    }
+                    val (session, deviceId) = sessionAndDeviceId
+
+                    val completed = CompletableDeferred<Unit>()
+                    val configuredDeviceName = Settings.Global.getString(context.contentResolver, "device_name")
+                        ?: Settings.Secure.getString(context.contentResolver, "bluetooth_name")
+                    val deviceName = configuredDeviceName?.takeIf { it.isNotBlank() } ?: listOf(Build.MANUFACTURER, Build.MODEL)
+                        .filter { it.isNotBlank() }
+                        .joinToString(" ")
+                        .ifBlank { "Komorebi TV" }
+                    val url = session.origin.toHttpUrl().newBuilder()
+                        .addPathSegments("api/remote/receiver")
+                        .addPathSegment(deviceId)
+                        .addQueryParameter("device_name", deviceName)
+                        .build()
+                    val request = Request.Builder()
+                        .url(url)
+                        .header("Authorization", "Bearer ${session.token}")
+                        .build()
+                    val webSocket = webSocketClient.newWebSocket(request, object : WebSocketListener() {
+                        override fun onOpen(webSocket: WebSocket, response: Response) {
+                            synchronized(stateLock) {
+                                activeWebSocket = webSocket
+                                // 再接続時は一時的な Idle で再生中の状態を上書きせず、直前の完全な状態を即座に再送する。
+                                latestStateJson?.let(webSocket::send) ?: sendState(contentType = "Idle")
+                            }
+                        }
+
+                        override fun onMessage(webSocket: WebSocket, text: String) {
+                            when (val event = parseHonomiRemoteServerEvent(gson, text)) {
+                                HonomiRemoteServerEvent.RequestState -> synchronized(stateLock) {
+                                    latestStateJson?.let(webSocket::send)
+                                }
+                                is HonomiRemoteServerEvent.Command -> {
+                                    val mode = synchronized(stateLock) { accessMode }
+                                    if (mode != CastAccessMode.OFF) _commands.tryEmit(event.command)
+                                }
+                                null -> Unit
+                            }
+                        }
+
+                        override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
+                            completed.complete(Unit)
+                        }
+
+                        override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
+                            Log.w(TAG, "Remote control connection failed; reconnecting.", t)
+                            completed.complete(Unit)
+                        }
+                    })
+                    try {
+                        completed.await()
+                    } finally {
+                        synchronized(stateLock) {
+                            if (activeWebSocket === webSocket) activeWebSocket = null
+                        }
+                        webSocket.cancel()
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (t: Throwable) {
+                    Log.w(TAG, "Remote control loop error; retrying.", t)
                 }
                 delay(RECONNECT_DELAY_MILLISECONDS)
             }

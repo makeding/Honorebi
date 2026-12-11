@@ -106,14 +106,13 @@ class PreviewChannelSyncCoordinator @Inject constructor(
             lastExclusionRevision != snapshot.exclusionRevision
         val forceSyncEmpty = backendChanged || exclusionJustActivated || exclusionRevisionChangedWhileActive
 
-        lastBackendType = snapshot.backendType
-        lastExclusionActive = snapshot.exclusionActive
-        lastExclusionRevision = snapshot.exclusionRevision
-
         if (snapshot.backendType.isBlank() || snapshot.backendType == "TIF") {
             publisher.clearAll()
             artworkCache.prunePreview(PreviewArtworkKind.LIVE, emptySet())
             artworkCache.prunePreview(PreviewArtworkKind.RECORDING, emptySet())
+            lastBackendType = snapshot.backendType
+            lastExclusionActive = snapshot.exclusionActive
+            lastExclusionRevision = snapshot.exclusionRevision
             return null
         }
 
@@ -128,6 +127,10 @@ class PreviewChannelSyncCoordinator @Inject constructor(
             nowMillis = nowMillis,
             forceSyncEmpty = forceSyncEmpty,
         )
+
+        lastBackendType = snapshot.backendType
+        lastExclusionActive = snapshot.exclusionActive
+        lastExclusionRevision = snapshot.exclusionRevision
 
         return if (snapshot.liveEnabled) {
             PreviewChannelPlanner.nextRefreshDelayMillis(liveCandidates, System.currentTimeMillis())
