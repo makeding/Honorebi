@@ -169,8 +169,9 @@ internal fun MainRootScreensaverDialog(
             val previousDim = window?.attributes?.dimAmount ?: 0f
             if (hostState.usePlayerSaver) window?.setDimAmount(0f)
             val originalCallback = window?.callback
+            var installedCallback: Window.Callback? = null
             if (window != null && originalCallback != null) {
-                window.callback = object : Window.Callback by originalCallback {
+                installedCallback = object : Window.Callback by originalCallback {
                     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
                         if (handleScreensaverKey(event, hostState::dismiss) { key ->
                                 context.getSystemService(AudioManager::class.java)
@@ -182,9 +183,10 @@ internal fun MainRootScreensaverDialog(
                         return originalCallback.dispatchKeyEvent(event)
                     }
                 }
+                window.callback = installedCallback
             }
             onDispose {
-                if (window != null && originalCallback != null && window.callback !== originalCallback) {
+                if (window != null && originalCallback != null && installedCallback != null && window.callback === installedCallback) {
                     window.callback = originalCallback
                 }
                 window?.setDimAmount(previousDim)

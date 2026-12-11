@@ -121,6 +121,7 @@ class SmbViewModel @Inject constructor(
     private val prefs = context.getSharedPreferences("smb_prefs", Context.MODE_PRIVATE)
 
     // ★ 追加: 検索用のJob（キャンセルできるように保持）
+    private var initJob: Job? = null
     private var searchJob: Job? = null
     private var directoryJob: Job? = null
     private var requestGeneration = 0L
@@ -199,25 +200,34 @@ class SmbViewModel @Inject constructor(
 
     fun initSmb(resumePath: String? = null) {
         if (_isLoading.value) return
+        initJob?.cancel()
+        requestGeneration += 1
+        val generation = requestGeneration
         _isLoading.value = true
         _errorMessage.value = null
-        viewModelScope.launch {
+        initJob = viewModelScope.launch {
             val json = try {
                 settingsRepository.smbServerList.first()
             } catch (e: CancellationException) {
-                _isLoading.value = false
+                if (generation == requestGeneration) _isLoading.value = false
                 throw e
             } catch (e: Exception) {
-                _errorMessage.value = libraryFailureMessage(e)
-                _isLoading.value = false
+                if (generation == requestGeneration && isActive) {
+                    _errorMessage.value = libraryFailureMessage(e)
+                    _isLoading.value = false
+                }
                 return@launch
             }
+            if (generation != requestGeneration || !isActive) return@launch
+
             val type = object : TypeToken<List<SmbServer>>() {}.type
-            cachedServers = try {
+            val servers = try {
                 Gson().fromJson<List<SmbServer>>(json, type) ?: emptyList()
             } catch (e: Exception) {
                 emptyList()
             }
+            if (generation != requestGeneration || !isActive) return@launch
+            cachedServers = servers
 
             if (cachedServers.isEmpty()) {
                 _errorMessage.value =
@@ -381,30 +391,31 @@ class SmbViewModel @Inject constructor(
                 val user = server?.user ?: ""
                 val pass = server?.password ?: ""
                 val context = SmbContextBuilder.build(user, pass)
+                try {
+                    val basePath = videoItem.path
+                    val nameWithoutExt = basePath.substringBeforeLast(".")
+                    val candidates = listOf(
+                        "$basePath.chapter",
+                        "$nameWithoutExt.chapter",
+                        "$basePath.chapter.txt",
+                        "$nameWithoutExt.chapter.txt"
+                    )
 
-                val basePath = videoItem.path
-                val nameWithoutExt = basePath.substringBeforeLast(".")
-                val candidates = listOf(
-                    "$basePath.chapter",
-                    "$nameWithoutExt.chapter",
-                    "$basePath.chapter.txt",
-                    "$nameWithoutExt.chapter.txt"
-                )
-
-                var targetFile: SmbFile? = null
-                for (candidatePath in candidates) {
-                    val file = SmbFile(candidatePath, context)
-                    if (file.exists()) {
-                        targetFile = file
-                        break
+                    for (candidatePath in candidates) {
+                        SmbFile(candidatePath, context).use { file ->
+                            if (file.exists()) {
+                                val text = ChapterParser.decode(file.inputStream.use { it.readBytes() })
+                                return@withContext ChapterParser.parse(text, durationSec)
+                            }
+                        }
                     }
+
+                    emptyList()
+                } finally {
+                    runCatching { context.close() }
                 }
-
-                if (targetFile == null) return@withContext emptyList()
-
-                val text = ChapterParser.decode(targetFile.inputStream.use { it.readBytes() })
-                ChapterParser.parse(text, durationSec)
-
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.e("SmbViewModel", "Failed to load chapters for SMB item", e)
                 emptyList()

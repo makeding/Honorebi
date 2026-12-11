@@ -16,6 +16,7 @@ class SmbDataSource(
     private val cifsContext: CIFSContext
 ) : BaseDataSource(/* isNetwork = */ true) {
 
+    private var smbFile: SmbFile? = null
     private var file: SmbRandomAccessFile? = null
     private var uri: Uri? = null
     private var bytesRemaining: Long = 0
@@ -33,8 +34,9 @@ class SmbDataSource(
 
         try {
             val smbPath = uri.toString()
-            val smbFile = SmbFile(smbPath, cifsContext)
-            file = SmbRandomAccessFile(smbFile, "r")
+            val openedSmbFile = SmbFile(smbPath, cifsContext)
+            smbFile = openedSmbFile
+            file = SmbRandomAccessFile(openedSmbFile, "r")
 
             file?.seek(dataSpec.position)
 
@@ -52,6 +54,10 @@ class SmbDataSource(
             transferStarted(dataSpec)
             return bytesRemaining
         } catch (e: Exception) {
+            runCatching { file?.close() }
+            file = null
+            runCatching { smbFile?.close() }
+            smbFile = null
             handleException(e)
             throw SmbDataSourceException(e)
         }
@@ -107,6 +113,8 @@ class SmbDataSource(
             handleException(e)
         } finally {
             file = null
+            runCatching { smbFile?.close() }
+            smbFile = null
             if (opened) {
                 opened = false
                 transferEnded()

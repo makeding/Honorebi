@@ -85,8 +85,8 @@ internal fun SmbPlayerScreen(
     val state = rememberVideoPlayerState()
     var isScreenOff by remember { mutableStateOf(false) }
     val isDeviceInteractive = com.beeregg2001.komorebi.media.LocalDeviceInteractive.current
-    LaunchedEffect(isDeviceInteractive) {
-        if (!isDeviceInteractive) isScreenOff = false
+    LaunchedEffect(isDeviceInteractive, isPiPMode) {
+        if (!isDeviceInteractive || isPiPMode) isScreenOff = false
     }
     val fence = remember(metadata.stableId) {
         RecordedPlaybackFence(token = null, isCurrent = { true }, identity = metadata.stableId)
@@ -265,7 +265,6 @@ internal fun SmbPlayerScreen(
             .build()
     }
 
-    BackHandler(enabled = isPiPMode) {}
     BackHandler(enabled = !isPiPMode && sourceRequest != PlaybackSourceRequest.Ready) {
         onBackPressed()
     }
@@ -456,7 +455,10 @@ internal fun SmbPlayerScreen(
             isVisible = isSubMenuOpen,
             onCloseMenu = { onSubMenuToggle(false) },
             onPiPRequested = onPiPRequested,
-            onScreenOff = { isScreenOff = true },
+            onScreenOff = {
+                onSubMenuToggle(false)
+                isScreenOff = true
+            },
             capabilities = PlaybackUiCapabilities.Smb,
         )
         AnimatedVisibility(

@@ -166,8 +166,8 @@ internal fun RecordedPlayerScreen(
     var currentProgram by remember(initialProgram) { mutableStateOf(initialProgram) }
     var isScreenOff by remember { mutableStateOf(false) }
     val isDeviceInteractive = com.beeregg2001.komorebi.media.LocalDeviceInteractive.current
-    LaunchedEffect(isDeviceInteractive) {
-        if (!isDeviceInteractive) isScreenOff = false
+    LaunchedEffect(isDeviceInteractive, isPiPMode) {
+        if (!isDeviceInteractive || isPiPMode) isScreenOff = false
     }
     val fetchedDetail by videoPlayerViewModel.programDetail.collectAsState()
 
@@ -1823,8 +1823,6 @@ internal fun RecordedPlayerScreen(
         onShowToast(recordedHdrRenderModeMessage(nextMode))
     }
 
-    BackHandler(enabled = isPiPMode) {}
-
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -2072,7 +2070,10 @@ internal fun RecordedPlayerScreen(
                 onCloseModernSettings = { ui.isModernSettingsOpen = false },
                 onCloseSubMenu = { onSubMenuToggle(false) },
                 onPiPRequested = onPiPRequested,
-                onScreenOff = { isScreenOff = true },
+                onScreenOff = {
+                    onSubMenuToggle(false)
+                    isScreenOff = true
+                },
                 isModern = isModern
             )
         }

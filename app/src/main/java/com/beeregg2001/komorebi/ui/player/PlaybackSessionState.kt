@@ -165,7 +165,7 @@ class PlaybackSessionState {
         exitMiniPlayer: Boolean = true,
     ) {
         invalidatePlaybackOpenIntents()
-        startPlayback(PlaybackTarget.Live(channel), initialPlaybackPositionMs)
+        startPlayback(PlaybackTarget.Live(channel), 0L)
         lastSelectedChannelId = channel.id
         lastSelectedProgramId = null
         isReturningFromPlayer = false

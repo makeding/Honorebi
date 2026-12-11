@@ -81,7 +81,9 @@ fun DualDisplayPlayer(
     isSubtitleEnabled: Boolean,
     mainError: String?,
     onRetryMain: () -> Unit,
-    onRetryDual: () -> Unit
+    onRetryDual: () -> Unit,
+    mainFocusRequester: FocusRequester = remember { FocusRequester() },
+    isFocusEnabled: Boolean = true,
 ) {
     val colors = KomorebiTheme.colors
     val animatedLeftWeight by animateFloatAsState(
@@ -126,7 +128,8 @@ fun DualDisplayPlayer(
     Row(
         modifier = Modifier
             .fillMaxSize()
-            .focusable()
+            .focusRequester(mainFocusRequester)
+            .focusable(isFocusEnabled)
     ) {
         // --- 左画面 (メインプレイヤー) ---
         Box(

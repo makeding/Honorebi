@@ -1,6 +1,7 @@
 package com.beeregg2001.komorebi.ui.reserve
 
 import android.os.Build
+import androidx.activity.compose.BackHandler
 import androidx.annotation.RequiresApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -194,6 +195,43 @@ fun ConditionEditDialog(
         showDeleteConfirm = true
     }
 
+    fun handleDialogBack() {
+        when {
+            isEditingKeyword -> {
+                keyboardController?.hide()
+                focusManager.clearFocus()
+                isEditingKeyword = false
+            }
+
+            showAdvancedSettings -> {
+                showAdvancedSettings = false
+                scope.launch { delay(100); runCatching { advancedBtnRequester.requestFocus() } }
+            }
+
+            showDeleteConfirm -> {
+                showDeleteConfirm = false
+                scope.launch { delay(100); runCatching { keywordBtnRequester.requestFocus() } }
+            }
+
+            showDayOfWeekDialog -> {
+                showDayOfWeekDialog = false
+                scope.launch { delay(100); runCatching { dayOfWeekBtnRequester.requestFocus() } }
+            }
+
+            numberSelectTarget != null -> {
+                val target = numberSelectTarget!!
+                numberSelectTarget = null
+                restoreNumberSelectFocus(target)
+            }
+
+            else -> onDismiss()
+        }
+    }
+
+    BackHandler(enabled = true) {
+        handleDialogBack()
+    }
+
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -203,36 +241,7 @@ fun ConditionEditDialog(
                 if (it.type == KeyEventType.KeyDown &&
                     it.nativeKeyEvent.keyCode == android.view.KeyEvent.KEYCODE_BACK
                 ) {
-                    when {
-                        isEditingKeyword -> {
-                            keyboardController?.hide()
-                            focusManager.clearFocus()
-                            isEditingKeyword = false
-                        }
-
-                        showAdvancedSettings -> {
-                            showAdvancedSettings = false
-                            scope.launch { delay(100); runCatching { advancedBtnRequester.requestFocus() } }
-                        }
-
-                        showDeleteConfirm -> {
-                            showDeleteConfirm = false
-                            scope.launch { delay(100); runCatching { keywordBtnRequester.requestFocus() } }
-                        }
-
-                        showDayOfWeekDialog -> {
-                            showDayOfWeekDialog = false
-                            scope.launch { delay(100); runCatching { dayOfWeekBtnRequester.requestFocus() } }
-                        }
-
-                        numberSelectTarget != null -> {
-                            val target = numberSelectTarget!!
-                            numberSelectTarget = null
-                            restoreNumberSelectFocus(target)
-                        }
-
-                        else -> onDismiss()
-                    }
+                    handleDialogBack()
                     true
                 } else false
             },

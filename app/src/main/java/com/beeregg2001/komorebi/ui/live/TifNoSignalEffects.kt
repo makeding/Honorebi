@@ -29,10 +29,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
@@ -705,7 +708,11 @@ private fun AnalogStaticEffect(
     paused: Boolean,
     onDegraded: () -> Unit,
 ) {
-    val frames = remember { buildStaticFrames() }
+    val frames by produceState<List<ImageBitmap>>(initialValue = emptyList()) {
+        value = withContext(Dispatchers.Default) {
+            buildStaticFrames()
+        }
+    }
     val elapsedState = rememberElapsedSeconds(paused = paused, onDegraded = onDegraded)
 
     Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
@@ -733,18 +740,20 @@ private fun AnalogStaticEffect(
                     onDrawBehind {
                         val elapsed = elapsedState.value
                         val tick = (elapsed * 24f).toInt().coerceAtLeast(0)
-                        val frameIdx = tick % frames.size
-                        // Flip X/Y across ticks so 6 frames produce 24 non-repeating variations
-                        val flipX = if (((tick / frames.size) and 1) == 1) -1f else 1f
-                        val flipY = if (((tick / (frames.size * 2)) and 1) == 1) -1f else 1f
+                        if (frames.isNotEmpty()) {
+                            val frameIdx = tick % frames.size
+                            // Flip X/Y across ticks so 6 frames produce 24 non-repeating variations
+                            val flipX = if (((tick / frames.size) and 1) == 1) -1f else 1f
+                            val flipY = if (((tick / (frames.size * 2)) and 1) == 1) -1f else 1f
 
-                        scale(scaleX = flipX, scaleY = flipY, pivot = center) {
-                            drawImage(
-                                image = frames[frameIdx],
-                                dstOffset = IntOffset.Zero,
-                                dstSize = dstSize,
-                                filterQuality = FilterQuality.Low,
-                            )
+                            scale(scaleX = flipX, scaleY = flipY, pivot = center) {
+                                drawImage(
+                                    image = frames[frameIdx],
+                                    dstOffset = IntOffset.Zero,
+                                    dstSize = dstSize,
+                                    filterQuality = FilterQuality.Low,
+                                )
+                            }
                         }
 
                         // Subtle dark-room luminance clamp so full-contrast snow stays comfortable on TV

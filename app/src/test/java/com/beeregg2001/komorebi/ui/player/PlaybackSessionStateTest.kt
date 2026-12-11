@@ -407,6 +407,16 @@ class PlaybackSessionStateTest {
         assertFalse(state.isPlayerSubMenuOpen)
     }
 
+    @Test
+    fun enterLiveResetsInitialPlaybackPositionMsFromPriorRecordedSession() {
+        val state = PlaybackSessionState()
+        state.enterRecorded(recording(), initialPositionMs = 123_456L)
+        assertEquals(123_456L, state.initialPlaybackPositionMs)
+
+        state.enterLive(channel())
+        assertEquals(0L, state.initialPlaybackPositionMs)
+    }
+
     private fun channel(id: String = "gr-test") = Channel(
         id = id,
         displayChannelId = "gr011",

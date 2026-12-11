@@ -193,15 +193,17 @@ fun TifLivePlayerScreen(
     // 世代はSTART毎に変え、停止直後に再開した場合も旧セッションを再使用しない。
     var sessionGeneration by remember(lifecycleOwner) { mutableIntStateOf(0) }
     var activeViewForLifecycle by remember { mutableStateOf<TvView?>(null) }
+    val latestPausedExternal by rememberUpdatedState(pausedExternal)
 
     fun stopTifForLifecycle() {
+        activeViewForLifecycle?.setCallback(null)
         activeViewForLifecycle?.reset()
         activeViewForLifecycle = null
         isStarted = false
     }
 
     fun startTifIfEligible() {
-        if (pausedExternal) return
+        if (latestPausedExternal) return
         if (!isStarted &&
             powerManager?.isInteractive != false &&
             lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
@@ -247,6 +249,7 @@ fun TifLivePlayerScreen(
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose {
             lifecycleOwner.lifecycle.removeObserver(observer)
+            activeViewForLifecycle?.setCallback(null)
             activeViewForLifecycle?.reset()
             activeViewForLifecycle = null
         }
@@ -743,11 +746,13 @@ fun TifLivePlayerScreen(
                 AndroidView(
                     factory = { viewContext ->
                         TvView(viewContext).apply {
+                            val tvView = this
                             isFocusable = false
                             isFocusableInTouchMode = false
                             keepScreenOn = isStarted && !systemSleepAllowed
                             setCallback(object : TvView.TvInputCallback() {
                                 override fun onVideoAvailable(inputId: String) {
+                                    if (activeView !== tvView || activeViewForLifecycle !== tvView) return
                                     val remoteContentType = if (usesLiveOsd(latestChannel.id, latestChannel.type)) "Live" else "Input"
                                     remoteControlViewModel.client.sendState(contentType = remoteContentType, title = latestChannel.name, isPlaying = true)
                                     remoteControlViewModel.client.reportInputSignal(latestChannel.id, "Available", null)
@@ -759,6 +764,7 @@ fun TifLivePlayerScreen(
                                 }
 
                                 override fun onContentBlocked(inputId: String, rating: TvContentRating) {
+                                    if (activeView !== tvView || activeViewForLifecycle !== tvView) return
                                     contentBlocked = true
                                     videoStatus = TifVideoStatus.Notice(
                                         "視聴年齢制限によりブロックされています。端末のTV入力・保護者による使用制限の設定を確認し、許可後に「再選局」を選択してください。"
@@ -766,6 +772,7 @@ fun TifLivePlayerScreen(
                                 }
 
                                 override fun onContentAllowed(inputId: String) {
+                                    if (activeView !== tvView || activeViewForLifecycle !== tvView) return
                                     if (contentBlocked) {
                                         contentBlocked = false
                                         videoStatus = if (videoAvailable) {
@@ -777,6 +784,7 @@ fun TifLivePlayerScreen(
                                 }
 
                                 override fun onVideoSizeChanged(inputId: String, width: Int, height: Int) {
+                                    if (activeView !== tvView || activeViewForLifecycle !== tvView) return
                                     if (width > 0 && height > 0) {
                                         videoAvailable = true
                                         if (!contentBlocked) videoStatus = TifVideoStatus.Playing
@@ -784,6 +792,7 @@ fun TifLivePlayerScreen(
                                 }
 
                                 override fun onVideoUnavailable(inputId: String, reason: Int) {
+                                    if (activeView !== tvView || activeViewForLifecycle !== tvView) return
                                     remoteControlViewModel.client.reportInputSignal(latestChannel.id, "Unavailable", reason.toString())
                                     videoAvailable = false
                                     lastUnavailableReason = reason
@@ -793,18 +802,21 @@ fun TifLivePlayerScreen(
                                 }
 
                                 override fun onConnectionFailed(inputId: String) {
+                                    if (activeView !== tvView || activeViewForLifecycle !== tvView) return
                                     remoteControlViewModel.client.reportInputSignal(latestChannel.id, "Error", "CONNECTION_FAILED")
                                     videoAvailable = false
                                     videoStatus = TifVideoStatus.NoSignal("TV入力との接続に失敗しました")
                                 }
 
                                 override fun onDisconnected(inputId: String) {
+                                    if (activeView !== tvView || activeViewForLifecycle !== tvView) return
                                     remoteControlViewModel.client.reportInputSignal(latestChannel.id, "Error", "DISCONNECTED")
                                     videoAvailable = false
                                     videoStatus = TifVideoStatus.NoSignal("TV入力との接続が切れました")
                                 }
 
                                 override fun onTracksChanged(inputId: String, tracks: MutableList<TvTrackInfo>) {
+                                    if (activeView !== tvView || activeViewForLifecycle !== tvView) return
                                     audioTracks = tracks.filter { it.type == TvTrackInfo.TYPE_AUDIO }
                                     subtitleTracks = tracks.filter { it.type == TvTrackInfo.TYPE_SUBTITLE }
                                     android.util.Log.d("TifCaptions", "input=$inputId subtitleTracks=" +
@@ -813,6 +825,7 @@ fun TifLivePlayerScreen(
                                 }
 
                                 override fun onTrackSelected(inputId: String, type: Int, trackId: String?) {
+                                    if (activeView !== tvView || activeViewForLifecycle !== tvView) return
                                     if (type == TvTrackInfo.TYPE_AUDIO) selectedAudioId = trackId
                                     if (type == TvTrackInfo.TYPE_SUBTITLE) {
                                         selectedSubtitleId = trackId
@@ -821,14 +834,17 @@ fun TifLivePlayerScreen(
                                 }
                             })
                             try {
+                                activeView = tvView
+                                activeViewForLifecycle = tvView
                                 setStreamVolume(1.0f)
                                 tune(tuneTarget.inputId, tuneTarget.channelUri)
                                 tunedUri = tuneTarget.channelUri
-                                activeView = this
-                                activeViewForLifecycle = this
                             } catch (error: Exception) {
-                                videoStatus = TifVideoStatus.Notice("TV入力の選局に失敗しました: " + error.message)
+                                if (activeView === tvView) activeView = null
+                                if (activeViewForLifecycle === tvView) activeViewForLifecycle = null
+                                setCallback(null)
                                 reset()
+                                videoStatus = TifVideoStatus.Notice("TV入力の選局に失敗しました: " + error.message)
                             }
                         }
                     },

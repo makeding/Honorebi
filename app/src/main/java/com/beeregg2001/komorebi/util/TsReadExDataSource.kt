@@ -118,6 +118,8 @@ class TsReadExDataSource(
         }
         val responseCode = connection?.responseCode ?: -1
         if (!HttpByteRangePolicy.acceptsResponse(dataSpec.position, responseCode)) {
+            connection?.disconnect()
+            connection = null
             throw HttpStatusException(
                 responseCode,
                 if (dataSpec.position > 0L && responseCode == HttpURLConnection.HTTP_OK) {
@@ -185,8 +187,9 @@ class TsReadExDataSource(
         var relayConnected = false
 
         while (System.currentTimeMillis() - relayStartTime < 10000) {
+            var s: Socket? = null
             try {
-                val s = Socket()
+                s = Socket()
                 s.soTimeout = 15000
                 s.connect(InetSocketAddress(ip, port), 3000)
 
@@ -197,9 +200,10 @@ class TsReadExDataSource(
                 if (retRelay == CMD_SUCCESS) {
                     relaySocket = s; relayConnected = true; break
                 } else {
-                    s.close()
+                    runCatching { s.close() }
                 }
             } catch (e: Exception) {
+                runCatching { s?.close() }
                 Log.e(TAG, "Relay attempt fail: ${e.message}")
             }
             Thread.sleep(1000)
@@ -314,9 +318,6 @@ class TsReadExDataSource(
             false
         } catch (error: HttpStatusException) {
             if (error.responseCode != HTTP_RANGE_NOT_SATISFIABLE) throw error
-            Log.d(TAG, "Growing MPEG-TS source has not advanced yet", error)
-            true
-        } catch (error: IOException) {
             Log.d(TAG, "Growing MPEG-TS source has not advanced yet", error)
             true
         }

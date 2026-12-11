@@ -101,7 +101,7 @@ fun MainRootDialogs(
     DisposableEffect(audioRecorderHelper) {
         onDispose {
             if (audioRecorderHelper.isInitialized()) {
-                audioRecorderHelper.value.stopRecording()
+                audioRecorderHelper.value.release()
             }
         }
     }

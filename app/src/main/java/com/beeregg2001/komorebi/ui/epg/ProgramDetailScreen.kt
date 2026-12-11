@@ -135,7 +135,7 @@ fun ProgramDetailScreen(
         isClickEnabled = true
     }
 
-    BackHandler(enabled = isClickEnabled) {
+    BackHandler(enabled = true) {
         if (showEpgReserveDialog) {
             showEpgReserveDialog = false
             coroutineScope.launch {

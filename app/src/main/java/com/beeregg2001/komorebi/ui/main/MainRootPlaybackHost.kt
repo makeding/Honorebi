@@ -12,6 +12,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.withFrameNanos
@@ -276,6 +277,7 @@ fun MainRootPlaybackHost(
             }
 
             is PlaybackTarget.Smb -> {
+                key(target.item.path) {
                     VideoPlayerScreen(
                         videoPlayerViewModel = hiltViewModel(),
                         settingsViewModel = hiltViewModel(),
@@ -298,6 +300,7 @@ fun MainRootPlaybackHost(
                             state.playbackState.enterMiniPlayer()
                         },
                     )
+                }
             }
 
             PlaybackTarget.None -> Unit

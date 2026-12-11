@@ -12,6 +12,7 @@ internal enum class MainRootBackAction {
     IGNORE,
     CLOSE_AI_CONCIERGE,
     DISMISS_SELECTED_CONDITION_RESERVE,
+    DISMISS_EDITING_CONDITION,
     DISMISS_EDITING_NEW_PROGRAM,
     DISMISS_EDITING_RESERVE_ITEM,
     DISMISS_RESERVE_TO_DELETE,
@@ -29,16 +30,17 @@ internal enum class MainRootBackAction {
     TRIGGER_HOME_BACK,
 }
 
-/** Pure, side-effect-free priority ladder matching MainRootScreen's exact 19-branch Back order. */
+/** Pure, side-effect-free priority ladder matching MainRootScreen's exact Back order. */
 internal fun resolveMainRootBackAction(state: MainRootState): MainRootBackAction = when {
     state.isAiConciergeOpen -> MainRootBackAction.CLOSE_AI_CONCIERGE
     state.selectedConditionReserveItem != null -> MainRootBackAction.DISMISS_SELECTED_CONDITION_RESERVE
+    state.editingCondition != null -> MainRootBackAction.DISMISS_EDITING_CONDITION
     state.editingNewProgram != null -> MainRootBackAction.DISMISS_EDITING_NEW_PROGRAM
     state.editingReserveItem != null -> MainRootBackAction.DISMISS_EDITING_RESERVE_ITEM
     state.reserveToDelete != null -> MainRootBackAction.DISMISS_RESERVE_TO_DELETE
     state.selectedProgramForAutoReserve != null -> MainRootBackAction.DISMISS_AUTO_RESERVE_PROGRAM
     state.showDeleteConfirmDialog -> MainRootBackAction.DISMISS_DELETE_CONFIRM_DIALOG
-    state.playbackState.isPlaybackActive -> MainRootBackAction.HANDLE_PLAYBACK_BACK
+    state.playbackState.isPlaybackActive && !state.playbackState.isMiniPlayerMode -> MainRootBackAction.HANDLE_PLAYBACK_BACK
     state.isSettingsOpen -> MainRootBackAction.CLOSE_SETTINGS
     state.epgSelectedProgram != null -> MainRootBackAction.DISMISS_EPG_SELECTED_PROGRAM
     state.selectedReserve != null -> MainRootBackAction.DISMISS_SELECTED_RESERVE
@@ -47,6 +49,7 @@ internal fun resolveMainRootBackAction(state: MainRootState): MainRootBackAction
     state.isOnAirOpen -> MainRootBackAction.CLOSE_ON_AIR
     state.isRecordListOpen -> MainRootBackAction.CLOSE_RECORD_LIST
     state.isSeriesListOpen -> MainRootBackAction.CLOSE_SERIES_LIST
+    state.playbackState.isPlaybackActive && state.playbackState.isMiniPlayerMode -> MainRootBackAction.HANDLE_PLAYBACK_BACK
     state.showConnectionErrorDialog -> MainRootBackAction.IGNORE
     !(state.isDataReady && state.isUiReady) -> MainRootBackAction.IGNORE
     else -> MainRootBackAction.TRIGGER_HOME_BACK
@@ -152,6 +155,7 @@ internal class MainRootNavigationController(
         when (action) {
             MainRootBackAction.CLOSE_AI_CONCIERGE -> onCloseAiConcierge(true)
             MainRootBackAction.DISMISS_SELECTED_CONDITION_RESERVE -> state.selectedConditionReserveItem = null
+            MainRootBackAction.DISMISS_EDITING_CONDITION -> state.editingCondition = null
             MainRootBackAction.DISMISS_EDITING_NEW_PROGRAM -> state.editingNewProgram = null
             MainRootBackAction.DISMISS_EDITING_RESERVE_ITEM -> state.editingReserveItem = null
             MainRootBackAction.DISMISS_RESERVE_TO_DELETE -> state.reserveToDelete = null

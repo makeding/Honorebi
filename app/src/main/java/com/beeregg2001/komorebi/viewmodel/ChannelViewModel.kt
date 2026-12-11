@@ -74,8 +74,6 @@ class ChannelViewModel @Inject constructor(
 
     val sourceErrors: StateFlow<Map<String, String?>> = appContentStore.sourceErrors
 
-    private var isPollingPaused = false
-
     val channelLogoUrls: StateFlow<Map<String, String>> = channelLogoCache.channelLogoUrls
 
     private val _selectedLiveGenreId = MutableStateFlow<String?>(null)
@@ -92,11 +90,8 @@ class ChannelViewModel @Inject constructor(
         _lastFocusedLiveChannelId.value = channelId
     }
 
-    fun setPollingPaused(paused: Boolean) {
-        if (isPollingPaused != paused) {
-            isPollingPaused = paused
-            appContentStore.setPollingPaused(paused)
-        }
+    fun setLiveOverlayPollingActive(active: Boolean) {
+        appContentStore.setLiveOverlayPollingActive(active)
     }
 
     @RequiresApi(Build.VERSION_CODES.O)
@@ -151,11 +146,11 @@ class ChannelViewModel @Inject constructor(
 
     @RequiresApi(Build.VERSION_CODES.O)
     fun startPolling() {
-        appContentStore.setPollingPaused(false)
+        appContentStore.setLauncherPollingActive(true)
     }
 
     fun stopPolling() {
-        appContentStore.setPollingPaused(true)
+        appContentStore.setLauncherPollingActive(false)
     }
 
     fun saveToHistory(program: RecordedProgram) {

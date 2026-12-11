@@ -563,7 +563,6 @@ fun LivePlayerScreen(
     )
 
     DisposableEffect(Unit) {
-        channelViewModel.setPollingPaused(true)
         onDispose {
             Log.d(
                 TAG,
@@ -571,7 +570,7 @@ fun LivePlayerScreen(
                     "releasing players to free hardware decoders."
             )
             livePlayerViewModel.releasePlayers("screen_dispose")
-            channelViewModel.setPollingPaused(false)
+            channelViewModel.setLiveOverlayPollingActive(false)
         }
     }
 
@@ -595,7 +594,7 @@ fun LivePlayerScreen(
         )
         hasStoppedByLifecycle = false
         ps.retryKey++
-        if (ps.isDualDisplayMode) livePlayerViewModel.retryDual(uiContext)
+        if (ps.isDualDisplayMode) livePlayerViewModel.retryDual()
         channelViewModel.fetchChannels()
     }
 
@@ -647,7 +646,6 @@ fun LivePlayerScreen(
         }
 
         livePlayerViewModel.playMainChannel(
-            uiContext = uiContext,
             channel = currentChannelItem,
             source = ps.currentStreamSource,
             isEdcbDirect = ps.isEdcbDirect,
@@ -674,7 +672,6 @@ fun LivePlayerScreen(
             if (dualQuality == null || dualQuality.value.isBlank()) return@LaunchedEffect
 
             livePlayerViewModel.playDualChannel(
-                uiContext = uiContext,
                 channel = rightChannel,
                 source = ps.currentStreamSource,
                 isEdcbDirect = ps.isEdcbDirect,
@@ -857,8 +854,8 @@ fun LivePlayerScreen(
         label = "liveOverlaySubtitleAvoidance"
     )
 
-    LaunchedEffect(isUiVisible) {
-        channelViewModel.setPollingPaused(!isUiVisible)
+    LaunchedEffect(isUiVisible, isPiPMode) {
+        channelViewModel.setLiveOverlayPollingActive(!isPiPMode && isUiVisible)
     }
 
     LaunchedEffect(isMiniListOpen) {
@@ -890,7 +887,6 @@ fun LivePlayerScreen(
             )
         } else if (
             !isPiPMode &&
-            !ps.isDualDisplayMode &&
             !currentIsMiniListOpen &&
             !currentIsManualOverlay &&
             !currentIsPinnedOverlay &&
@@ -902,7 +898,7 @@ fun LivePlayerScreen(
                 maxRetries = 6,
                 delayMillis = 80L,
                 isCurrent = {
-                    !isSubMenuOpen && !isPiPMode && !ps.isDualDisplayMode &&
+                    !isSubMenuOpen && !isPiPMode &&
                         !currentIsMiniListOpen && !currentIsManualOverlay &&
                         !currentIsPinnedOverlay && ps.crop.mode == PlayerCropMode.HIDDEN
                 }
@@ -1008,8 +1004,10 @@ fun LivePlayerScreen(
                 isDualBuffering = dualRuntimeState.playbackState != Player.STATE_READY,
                 isSubtitleEnabled = isSubtitleEnabled,
                 mainError = mainError,
-                onRetryMain = { livePlayerViewModel.retryMain(uiContext); mainFocusRequester.safeRequestFocus(TAG) },
-                onRetryDual = { livePlayerViewModel.retryDual(uiContext); mainFocusRequester.safeRequestFocus(TAG) }
+                onRetryMain = { livePlayerViewModel.retryMain(); mainFocusRequester.safeRequestFocus(TAG) },
+                onRetryDual = { livePlayerViewModel.retryDual(); mainFocusRequester.safeRequestFocus(TAG) },
+                mainFocusRequester = mainFocusRequester,
+                isFocusEnabled = !isPiPMode && !isMiniListOpen && !isSubMenuOpen && ps.crop.mode == PlayerCropMode.HIDDEN,
             )
         } else {
             if (isDataBroadcastingActive && isB60Channel) {
@@ -1372,7 +1370,7 @@ fun LivePlayerScreen(
                     if (enterMiniPlayer) {
                         onPiPRequested()
                     } else {
-                        chaseLookupJob = scope.launch {
+                        scope.launch {
                             delay(200)
                             mainFocusRequester.safeRequestFocus(TAG)
                         }
@@ -1541,7 +1539,7 @@ fun LivePlayerScreen(
                 },
                 onHdrRenderModeToggle = {
                     val nextMode = if (hdrRenderMode == "SDR_TONE_MAP") "ORIGINAL" else "SDR_TONE_MAP"
-                    livePlayerViewModel.setHdrRenderMode(uiContext, nextMode)
+                    livePlayerViewModel.setHdrRenderMode(nextMode)
                     onShowToast(
                         if (nextMode == "SDR_TONE_MAP") {
                             "HDR 表示：ハードウェア SDR 変換を確認中"
@@ -1671,8 +1669,15 @@ fun LivePlayerScreen(
                     onSubMenuToggle(false)
                 },
                 onPiPRequested = onPiPRequested,
-                onScreenOff = { isScreenOff = true },
+                onScreenOff = {
+                    onSubMenuToggle(false)
+                    isScreenOff = true
+                },
             )
+        }
+
+        LaunchedEffect(isPiPMode) {
+            if (isPiPMode) isScreenOff = false
         }
 
         LaunchedEffect(mainPlayer, isScreenOff) {

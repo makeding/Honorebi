@@ -76,6 +76,7 @@ import com.google.zxing.BarcodeFormat
 import com.google.zxing.EncodeHintType
 import com.google.zxing.qrcode.QRCodeWriter
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 
 sealed class SettingDialogState {
@@ -764,26 +765,34 @@ fun DefaultHomeGuideDialog(
                 }
                 LaunchedEffect(environment, installedTvTweaksVersionCode) {
                     if (environment != HomeEnvironment.GOOGLE_TV || installedTvTweaksVersionCode == null) return@LaunchedEffect
-                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                        runCatching {
+                    val remoteName = try {
+                        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                             val jsonText = java.net.URL("https://huggy.moe/downloads/tvtweaks/latest.json").readText()
                             val json = org.json.JSONObject(jsonText)
                             val remoteCode = json.optLong("versionCode", 0L)
-                            val remoteName = json.optString("versionName", "")
-                            if (remoteCode > installedTvTweaksVersionCode && remoteName.isNotBlank()) {
-                                availableTvTweaksUpdate = remoteName
-                                if (tvTweaksInstallStatus == null) {
-                                    tvTweaksInstallStatus = "TVTweaks の新しいバージョン (v$remoteName) があります"
-                                }
-                            }
+                            val name = json.optString("versionName", "")
+                            if (remoteCode > installedTvTweaksVersionCode && name.isNotBlank()) name else null
+                        }
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        null
+                    }
+                    if (remoteName != null) {
+                        availableTvTweaksUpdate = remoteName
+                        if (tvTweaksInstallStatus == null) {
+                            tvTweaksInstallStatus = "TVTweaks の新しいバージョン (v$remoteName) があります"
                         }
                     }
                 }
 
                 val activeTvTweaksReceiver = remember { mutableStateOf<android.content.BroadcastReceiver?>(null) }
+                val isTvTweaksDisposed = remember(tvTweaksContext) { java.util.concurrent.atomic.AtomicBoolean(false) }
                 DisposableEffect(tvTweaksContext) {
+                    isTvTweaksDisposed.set(false)
                     val appContext = tvTweaksContext.applicationContext
                     onDispose {
+                        isTvTweaksDisposed.set(true)
                         activeTvTweaksReceiver.value?.let { receiver ->
                             runCatching { appContext.unregisterReceiver(receiver) }
                         }
@@ -830,85 +839,111 @@ fun DefaultHomeGuideDialog(
                                 isInstallingTvTweaks = true
                                 tvTweaksInstallStatus = "TVTweaks をダウンロード中…"
                                 tvTweaksScope.launch(kotlinx.coroutines.Dispatchers.IO) {
-                                    val result = runCatching {
+                                    val appContext = tvTweaksContext.applicationContext
+                                    try {
                                         val apkUrl = runCatching {
                                             val jsonText = java.net.URL("https://huggy.moe/downloads/tvtweaks/latest.json").readText()
                                             org.json.JSONObject(jsonText).optString("apkUrl")
                                                 .ifBlank { "https://huggy.moe/downloads/tvtweaks/tvtweaks-release-0.1.0.apk" }
                                         }.getOrDefault("https://huggy.moe/downloads/tvtweaks/tvtweaks-release-0.1.0.apk")
 
-                                        val installer = tvTweaksContext.packageManager.packageInstaller
+                                        if (isTvTweaksDisposed.get()) return@launch
+                                        ensureActive()
+
+                                        val installer = appContext.packageManager.packageInstaller
                                         val params = android.content.pm.PackageInstaller.SessionParams(
                                             android.content.pm.PackageInstaller.SessionParams.MODE_FULL_INSTALL,
                                         )
                                         val sessionId = installer.createSession(params)
+                                        var committed = false
                                         installer.openSession(sessionId).use { session ->
-                                            java.net.URL(apkUrl).openStream().use { input ->
-                                                session.openWrite("tvtweaks.apk", 0, -1).use { out ->
-                                                    input.copyTo(out)
-                                                    session.fsync(out)
-                                                }
-                                            }
-                                            val appContext = tvTweaksContext.applicationContext
-                                            val action = "com.beeregg2001.komorebi.TVTWEAKS_INSTALL"
-                                            val receiver = object : android.content.BroadcastReceiver() {
-                                                override fun onReceive(ctx: android.content.Context?, intent: android.content.Intent?) {
-                                                    if (intent?.action != action) return
-                                                    val status = intent.getIntExtra(
-                                                        android.content.pm.PackageInstaller.EXTRA_STATUS,
-                                                        android.content.pm.PackageInstaller.STATUS_FAILURE,
-                                                    )
-                                                    if (status == android.content.pm.PackageInstaller.STATUS_PENDING_USER_ACTION) {
-                                                        @Suppress("DEPRECATION")
-                                                        val confirm = intent.getParcelableExtra<android.content.Intent>(android.content.Intent.EXTRA_INTENT)
-                                                        if (confirm != null) {
-                                                            confirm.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
-                                                            runCatching { appContext.startActivity(confirm) }
-                                                        }
-                                                    } else {
-                                                        runCatching { appContext.unregisterReceiver(this) }
-                                                        if (activeTvTweaksReceiver.value === this) {
-                                                            activeTvTweaksReceiver.value = null
-                                                        }
-                                                        isInstallingTvTweaks = false
-                                                        tvTweaksInstallStatus = if (status == android.content.pm.PackageInstaller.STATUS_SUCCESS) {
-                                                            "TVTweaks のインストールが完了しました"
-                                                        } else {
-                                                            "インストールに失敗しました ($status)"
-                                                        }
+                                            try {
+                                                java.net.URL(apkUrl).openStream().use { input ->
+                                                    session.openWrite("tvtweaks.apk", 0, -1).use { out ->
+                                                        input.copyTo(out)
+                                                        session.fsync(out)
                                                     }
                                                 }
-                                            }
-                                            activeTvTweaksReceiver.value?.let { previous ->
-                                                runCatching { appContext.unregisterReceiver(previous) }
-                                            }
-                                            androidx.core.content.ContextCompat.registerReceiver(
-                                                appContext,
-                                                receiver,
-                                                android.content.IntentFilter(action),
-                                                androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED,
-                                            )
-                                            activeTvTweaksReceiver.value = receiver
-                                            try {
-                                                val pi = android.app.PendingIntent.getBroadcast(
-                                                    appContext,
-                                                    sessionId,
-                                                    android.content.Intent(action).setPackage(appContext.packageName),
-                                                    android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_MUTABLE,
-                                                )
-                                                session.commit(pi.intentSender)
-                                            } catch (e: Exception) {
-                                                runCatching { appContext.unregisterReceiver(receiver) }
-                                                if (activeTvTweaksReceiver.value === receiver) {
-                                                    activeTvTweaksReceiver.value = null
+                                                ensureActive()
+                                                if (isTvTweaksDisposed.get()) return@launch
+                                                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                                                    ensureActive()
+                                                    if (isTvTweaksDisposed.get()) return@withContext
+                                                    val action = "com.beeregg2001.komorebi.TVTWEAKS_INSTALL"
+                                                    val receiver = object : android.content.BroadcastReceiver() {
+                                                        override fun onReceive(ctx: android.content.Context?, intent: android.content.Intent?) {
+                                                            if (intent?.action != action) return
+                                                            val status = intent.getIntExtra(
+                                                                android.content.pm.PackageInstaller.EXTRA_STATUS,
+                                                                android.content.pm.PackageInstaller.STATUS_FAILURE,
+                                                            )
+                                                            if (status == android.content.pm.PackageInstaller.STATUS_PENDING_USER_ACTION) {
+                                                                @Suppress("DEPRECATION")
+                                                                val confirm = intent.getParcelableExtra<android.content.Intent>(android.content.Intent.EXTRA_INTENT)
+                                                                if (confirm != null && !isTvTweaksDisposed.get()) {
+                                                                    confirm.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                                                                    runCatching { appContext.startActivity(confirm) }
+                                                                }
+                                                            } else {
+                                                                runCatching { appContext.unregisterReceiver(this) }
+                                                                if (!isTvTweaksDisposed.get()) {
+                                                                    if (activeTvTweaksReceiver.value === this) {
+                                                                        activeTvTweaksReceiver.value = null
+                                                                    }
+                                                                    isInstallingTvTweaks = false
+                                                                    tvTweaksInstallStatus = if (status == android.content.pm.PackageInstaller.STATUS_SUCCESS) {
+                                                                        "TVTweaks のインストールが完了しました"
+                                                                    } else {
+                                                                        "インストールに失敗しました ($status)"
+                                                                    }
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+                                                    activeTvTweaksReceiver.value?.let { previous ->
+                                                        runCatching { appContext.unregisterReceiver(previous) }
+                                                    }
+                                                    androidx.core.content.ContextCompat.registerReceiver(
+                                                        appContext,
+                                                        receiver,
+                                                        android.content.IntentFilter(action),
+                                                        androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED,
+                                                    )
+                                                    activeTvTweaksReceiver.value = receiver
+                                                    try {
+                                                        val pi = android.app.PendingIntent.getBroadcast(
+                                                            appContext,
+                                                            sessionId,
+                                                            android.content.Intent(action).setPackage(appContext.packageName),
+                                                            android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_MUTABLE,
+                                                        )
+                                                        session.commit(pi.intentSender)
+                                                        committed = true
+                                                    } catch (e: Exception) {
+                                                        runCatching { appContext.unregisterReceiver(receiver) }
+                                                        if (activeTvTweaksReceiver.value === receiver) {
+                                                            activeTvTweaksReceiver.value = null
+                                                        }
+                                                        throw e
+                                                    }
                                                 }
-                                                throw e
+                                            } finally {
+                                                if (!committed) {
+                                                    runCatching { session.abandon() }
+                                                }
                                             }
                                         }
-                                    }
-                                    if (result.isFailure) {
-                                        isInstallingTvTweaks = false
-                                        tvTweaksInstallStatus = "ダウンロードに失敗しました: ${result.exceptionOrNull()?.message}"
+                                    } catch (e: kotlinx.coroutines.CancellationException) {
+                                        throw e
+                                    } catch (e: Exception) {
+                                        if (!isTvTweaksDisposed.get()) {
+                                            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                                                if (!isTvTweaksDisposed.get()) {
+                                                    isInstallingTvTweaks = false
+                                                    tvTweaksInstallStatus = "ダウンロードに失敗しました: ${e.message}"
+                                                }
+                                            }
+                                        }
                                     }
                                 }
                             },

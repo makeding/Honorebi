@@ -134,6 +134,13 @@ class AppContentStore internal constructor(
     }
     @Volatile
     private var isRecordingPollingEnabled = false
+    @Volatile
+    private var isLauncherPollingActive = false
+    @Volatile
+    private var isLiveOverlayPollingActive = false
+
+    private fun isChannelPollingActive(): Boolean =
+        isLauncherPollingActive || isLiveOverlayPollingActive
 
     init {
         scope.launch {
@@ -171,7 +178,13 @@ class AppContentStore internal constructor(
         }
     }
 
-    fun setPollingPaused(paused: Boolean) = Unit
+    fun setLauncherPollingActive(active: Boolean) {
+        isLauncherPollingActive = active
+    }
+
+    fun setLiveOverlayPollingActive(active: Boolean) {
+        isLiveOverlayPollingActive = active
+    }
 
     fun setAppAwake(awake: Boolean) {
         if (appAwake == awake) return
@@ -260,7 +273,9 @@ class AppContentStore internal constructor(
 
                 if (!isActive) break
                 val now = elapsedRealtime()
-                if (appAwake && channelSourceAvailable() && channelRetry.canAttempt(now - lastChannelsFetchedAtMillis)) {
+                if (appAwake && channelSourceAvailable() && isChannelPollingActive() &&
+                    channelRetry.canAttempt(now - lastChannelsFetchedAtMillis)
+                ) {
                     fetchChannelsInternal()
                 }
             }

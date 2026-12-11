@@ -3,8 +3,11 @@ package com.beeregg2001.komorebi.ui.main
 import android.app.Application
 import com.beeregg2001.komorebi.data.model.Channel
 import com.beeregg2001.komorebi.data.model.EpgProgram
+import com.beeregg2001.komorebi.data.model.ProgramSearchCondition
+import com.beeregg2001.komorebi.data.model.RecordSettings
 import com.beeregg2001.komorebi.data.model.RecordedProgram
 import com.beeregg2001.komorebi.data.model.RecordedVideo
+import com.beeregg2001.komorebi.data.model.ReservationCondition
 import com.beeregg2001.komorebi.data.model.ReserveChannel
 import com.beeregg2001.komorebi.data.model.ReserveItem
 import com.beeregg2001.komorebi.data.model.ReserveProgramDetail
@@ -29,11 +32,13 @@ class MainRootNavigationControllerTest {
         val state = MainRootState()
         val epg = epgProgram()
         val reserve = reserveItem()
+        val condition = reservationCondition()
         val recording = recording()
         val ch = channel()
 
         state.isAiConciergeOpen = true
         state.selectedConditionReserveItem = reserve
+        state.editingCondition = condition
         state.editingNewProgram = epg
         state.editingReserveItem = reserve
         state.reserveToDelete = reserve
@@ -59,6 +64,9 @@ class MainRootNavigationControllerTest {
         assertEquals(MainRootBackAction.DISMISS_SELECTED_CONDITION_RESERVE, resolveMainRootBackAction(state))
         state.selectedConditionReserveItem = null
         // 3
+        assertEquals(MainRootBackAction.DISMISS_EDITING_CONDITION, resolveMainRootBackAction(state))
+        state.editingCondition = null
+        // 4
         assertEquals(MainRootBackAction.DISMISS_EDITING_NEW_PROGRAM, resolveMainRootBackAction(state))
         state.editingNewProgram = null
         // 4
@@ -386,6 +394,62 @@ class MainRootNavigationControllerTest {
         assertEquals(3, clearSearchCalls)
     }
 
+    @Test
+    fun resolveMainRootBackAction_closesOverlaysBeforeMiniPlayerAndRestoresMiniPlayerBeforeHome() {
+        val state = MainRootState().apply {
+            isDataReady = true
+            isUiReady = true
+            playbackState.enterLive(channel())
+            playbackState.enterMiniPlayer()
+            isSettingsOpen = true
+            isSeriesListOpen = true
+            showConnectionErrorDialog = true
+        }
+
+        // Overlays/sub-screens close before Mini-Player Back handling
+        assertEquals(MainRootBackAction.CLOSE_SETTINGS, resolveMainRootBackAction(state))
+        state.closeSettings()
+        assertEquals(MainRootBackAction.CLOSE_SERIES_LIST, resolveMainRootBackAction(state))
+        state.isSeriesListOpen = false
+
+        // Once overlays/sub-screens are closed, Mini-Player handles Back before connection error / home back
+        assertEquals(MainRootBackAction.HANDLE_PLAYBACK_BACK, resolveMainRootBackAction(state))
+        val controller = MainRootNavigationController(state = state, nowMillis = { 1_000L })
+        val action = controller.handleBackPress(
+            onCloseAiConcierge = {},
+            onCloseSettings = {},
+            onResetRecordSearch = {},
+        )
+        assertEquals(MainRootBackAction.HANDLE_PLAYBACK_BACK, action)
+        assertFalse(state.playbackState.isMiniPlayerMode)
+
+        // With Mini-Player exited, fullscreen playback handles Back
+        assertEquals(MainRootBackAction.HANDLE_PLAYBACK_BACK, resolveMainRootBackAction(state))
+        state.playbackState.resetPlayback()
+
+        // Then connection error / home back apply
+        assertEquals(MainRootBackAction.IGNORE, resolveMainRootBackAction(state))
+        state.showConnectionErrorDialog = false
+        assertEquals(MainRootBackAction.TRIGGER_HOME_BACK, resolveMainRootBackAction(state))
+    }
+
+    @Test
+    fun handleBackPress_dismissesEditingCondition() {
+        val state = MainRootState().apply {
+            editingCondition = reservationCondition()
+        }
+        val controller = MainRootNavigationController(state = state, nowMillis = { 1_000L })
+
+        val action = controller.handleBackPress(
+            onCloseAiConcierge = {},
+            onCloseSettings = {},
+            onResetRecordSearch = {},
+        )
+
+        assertEquals(MainRootBackAction.DISMISS_EDITING_CONDITION, action)
+        assertNull(state.editingCondition)
+    }
+
     private fun epgProgram() = EpgProgram(
         id = "epg-1",
         channel_id = "gr-test",
@@ -406,6 +470,13 @@ class MainRootNavigationControllerTest {
         id = 1,
         channel = ReserveChannel(id = "gr-test", name = "Test Channel"),
         program = ReserveProgramDetail(id = "epg-1", title = "Test Reserve"),
+    )
+
+    private fun reservationCondition() = ReservationCondition(
+        id = 1,
+        reservationCount = 0,
+        programSearchCondition = ProgramSearchCondition(),
+        recordSettings = RecordSettings(),
     )
 
     private fun channel(id: String = "gr-test") = Channel(

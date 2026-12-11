@@ -45,6 +45,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicLong
 
 data class QuickVideoCandidates(
     val seriesPrograms: List<RecordedProgram> = emptyList(),
@@ -126,13 +128,15 @@ class VideoPlayerViewModel @Inject constructor(
     private var qualityFetchGeneration = 0L
     private var streamMaintenanceJob: Job? = null
     private var quickVideoFetchJob: Job? = null
-    private val quickVideoCache = mutableMapOf<String, QuickVideoCandidates>()
+    private val quickVideoGeneration = AtomicLong(0L)
+    private val quickVideoCache = ConcurrentHashMap<String, QuickVideoCandidates>()
     private var quickSeriesIdentity: String? = null
     private var preferredQuickSeriesChannelId: String? = null
 
     init {
         viewModelScope.launch {
             nhkExclusionRepository.state.collect {
+                quickVideoGeneration.incrementAndGet()
                 quickVideoFetchJob?.cancel()
                 quickVideoCache.clear()
                 val current = _quickVideoCandidates.value
@@ -222,6 +226,10 @@ class VideoPlayerViewModel @Inject constructor(
         }
         detailFetchJob?.cancel()
         _programDetail.value = null
+        _tiledThumbnailUrl.value = null
+        _chapters.value = emptyList()
+        _externalChapters.value = emptyList()
+        _isLiveStream.value = false
         _programDetailRequest.value = ProgramDetailRequest(videoId, loading = true)
         detailFetchJob = viewModelScope.launch {
             val result = try {
@@ -355,6 +363,7 @@ class VideoPlayerViewModel @Inject constructor(
         }
 
         quickVideoFetchJob?.cancel()
+        val generation = quickVideoGeneration.incrementAndGet()
         quickVideoFetchJob = viewModelScope.launch(Dispatchers.IO) {
             try {
                 val seriesDeferred = async {
@@ -393,18 +402,23 @@ class VideoPlayerViewModel @Inject constructor(
                     fetchedAtMillis = System.currentTimeMillis(),
                     isLoading = false
                 )
-                quickVideoCache[cacheKey] = fresh
-                _quickVideoCandidates.value = fresh
+                if (isActive && quickVideoGeneration.get() == generation) {
+                    quickVideoCache[cacheKey] = fresh
+                    _quickVideoCandidates.value = fresh
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to refresh quick video candidates", e)
-                _quickVideoCandidates.value = localCandidates.copy(isLoading = false)
+                if (quickVideoGeneration.get() == generation) {
+                    _quickVideoCandidates.value = localCandidates.copy(isLoading = false)
+                }
             }
         }
     }
 
     fun cancelQuickVideoRefresh() {
+        quickVideoGeneration.incrementAndGet()
         quickVideoFetchJob?.cancel()
         quickVideoFetchJob = null
         val current = _quickVideoCandidates.value
@@ -607,6 +621,8 @@ class VideoPlayerViewModel @Inject constructor(
                         TAG,
                         "Keep-Alive sent. [video=${program.recordedVideo.id}, quality=${streamSession.quality}, session=${streamSession.sessionId}]"
                     )
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     Log.e(TAG, "Failed to send Keep-Alive", e)
                 }

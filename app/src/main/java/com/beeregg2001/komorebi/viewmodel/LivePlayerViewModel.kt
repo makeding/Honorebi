@@ -92,7 +92,6 @@ private data class LiveSlotIntent(
     val source: StreamSource,
     val isEdcbDirect: Boolean,
     val quality: StreamQuality,
-    val uiContext: Context,
 )
 
 private data class LiveNetworkRecoveryRequest(
@@ -329,7 +328,7 @@ class LivePlayerViewModel @Inject constructor(
                 }
             }
         }
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.IO) {
             settingsRepository.subtitleFont.collect { fontId ->
                 mainCaptionDecoder.setFontId(fontId)
                 mainSuperimposeDecoder.setFontId(fontId)
@@ -375,7 +374,6 @@ class LivePlayerViewModel @Inject constructor(
                 )
             }
         }
-        startSignalPolling()
     }
 
     suspend fun getInitialEdcbDirect(): Boolean {
@@ -465,14 +463,14 @@ class LivePlayerViewModel @Inject constructor(
         )
         _mainPlayer.value = null
         clearMainRuntimeState()
+        mainRawMmtsLayerController.reset()
         if (releaseSlot) mainSlot.stop(reason) else mainSlot.releasePlayback(reason)
+        stopSignalPollingIfIdle()
         mainCaptionFence.reset()
         mainB62SubtitleSamples.clearPending()
         mainCaptionDecoder.reset(_currentSubtitleLanguageId.value)
         mainSuperimposeDecoder.reset()
         _mainSubtitleLanguages.value = emptyList()
-
-        mainRawMmtsLayerController.reset()
 
         if (!preserveTerminalStatus) {
             _mainSseStatus.value = "Standby"; _mainSseDetail.value = AppStrings.SSE_CONNECTING
@@ -496,7 +494,9 @@ class LivePlayerViewModel @Inject constructor(
                 "player=${_dualPlayer.value != null}, channel=${dualCurrentChannel?.displayChannelId}, " +
                 "source=$dualCurrentSource, quality=${dualCurrentQuality?.value}"
         )
+        dualRawMmtsLayerController.reset()
         if (releaseSlot) dualSlot.stop(reason) else dualSlot.releasePlayback(reason)
+        stopSignalPollingIfIdle()
         dualCaptionFence.reset()
         dualB62SubtitleSamples.clearPending()
         dualCaptionDecoder.reset(_currentSubtitleLanguageId.value)
@@ -505,7 +505,6 @@ class LivePlayerViewModel @Inject constructor(
 
         _dualPlayer.value = null
         clearDualRuntimeState()
-        dualRawMmtsLayerController.reset()
 
         if (!preserveTerminalStatus) {
             _dualSseStatus.value = "Standby"; _dualSseDetail.value = AppStrings.SSE_CONNECTING
@@ -524,10 +523,13 @@ class LivePlayerViewModel @Inject constructor(
                 "mainChannel=${mainCurrentChannel?.displayChannelId}, dualChannel=${dualCurrentChannel?.displayChannelId}"
         )
         liveAudioFocus.release()
+        mainIntent = null
+        dualIntent = null
         stopMainPlaybackSafely(reason, endSession = false)
         stopDualPlaybackSafely(reason, endSession = false)
         endChannelSession(LivePlaybackSlot.MAIN)
         endChannelSession(LivePlaybackSlot.DUAL)
+        stopSignalPollingIfIdle()
     }
 
     /** Called by the root's connectivity state, which owns the process-wide network callback. */
@@ -577,7 +579,7 @@ class LivePlayerViewModel @Inject constructor(
             if (!channelSessions.isCurrent(request.token) || !request.run.isCurrent()) return@launchRecoveryWhenIdle
             mainIntent?.let { intent ->
                 Log.i(TAG, "main retrying after device network regained token=${request.token.epoch}")
-                playMainChannel(intent.uiContext, intent.channel, intent.source, intent.isEdcbDirect, intent.quality,
+                playMainChannel(intent.channel, intent.source, intent.isEdcbDirect, intent.quality,
                     isAutoRetry = true)
             }
         }
@@ -591,7 +593,7 @@ class LivePlayerViewModel @Inject constructor(
             if (!channelSessions.isCurrent(request.token) || !request.run.isCurrent()) return@launchRecoveryWhenIdle
             dualIntent?.let { intent ->
                 Log.i(TAG, "dual retrying after device network regained token=${request.token.epoch}")
-                playDualChannel(intent.uiContext, intent.channel, intent.source, intent.isEdcbDirect, intent.quality,
+                playDualChannel(intent.channel, intent.source, intent.isEdcbDirect, intent.quality,
                     isAutoRetry = true)
             }
         }
@@ -607,7 +609,7 @@ class LivePlayerViewModel @Inject constructor(
             if (!channelSessions.isCurrent(token) || !run.isCurrent()) return@launchRecovery
             mainIntent?.let { intent ->
                 Log.i(TAG, "main reopening server-restarted stream token=${token.epoch}")
-                playMainChannel(intent.uiContext, intent.channel, intent.source, intent.isEdcbDirect, intent.quality,
+                playMainChannel(intent.channel, intent.source, intent.isEdcbDirect, intent.quality,
                     isAutoRetry = true)
             }
         }
@@ -623,14 +625,14 @@ class LivePlayerViewModel @Inject constructor(
             if (!channelSessions.isCurrent(token) || !run.isCurrent()) return@launchRecovery
             dualIntent?.let { intent ->
                 Log.i(TAG, "dual reopening server-restarted stream token=${token.epoch}")
-                playDualChannel(intent.uiContext, intent.channel, intent.source, intent.isEdcbDirect, intent.quality,
+                playDualChannel(intent.channel, intent.source, intent.isEdcbDirect, intent.quality,
                     isAutoRetry = true)
             }
         }
     }
 
     private fun handleMainError(
-        uiContext: Context, error: PlaybackException, token: LiveChannelSessionToken,
+        error: PlaybackException, token: LiveChannelSessionToken,
         run: LivePlaybackSlotController.Run,
     ) {
         if (!channelSessions.isCurrent(token) || !run.isCurrent() || run.isRecovering()) return
@@ -640,7 +642,7 @@ class LivePlayerViewModel @Inject constructor(
             return
         }
         if (HdrToneMapping.rejectionCause(error) != null) {
-            recoverRejectedHdrToneMapping(uiContext, token)
+            recoverRejectedHdrToneMapping(token)
             return
         }
         run.launchRecovery(viewModelScope) {
@@ -686,7 +688,7 @@ class LivePlayerViewModel @Inject constructor(
                 }
                 mainIntent?.let { intent ->
                     playMainChannel(
-                        intent.uiContext, intent.channel, intent.source, intent.isEdcbDirect, intent.quality,
+                        intent.channel, intent.source, intent.isEdcbDirect, intent.quality,
                         true
                     )
                 }
@@ -701,7 +703,7 @@ class LivePlayerViewModel @Inject constructor(
     }
 
     private fun handleDualError(
-        uiContext: Context, error: PlaybackException, token: LiveChannelSessionToken,
+        error: PlaybackException, token: LiveChannelSessionToken,
         run: LivePlaybackSlotController.Run,
     ) {
         if (!channelSessions.isCurrent(token) || !run.isCurrent() || run.isRecovering()) return
@@ -711,7 +713,7 @@ class LivePlayerViewModel @Inject constructor(
             return
         }
         if (HdrToneMapping.rejectionCause(error) != null) {
-            recoverRejectedHdrToneMapping(uiContext, token)
+            recoverRejectedHdrToneMapping(token)
             return
         }
         run.launchRecovery(viewModelScope) {
@@ -756,7 +758,7 @@ class LivePlayerViewModel @Inject constructor(
                 }
                 dualIntent?.let { intent ->
                     playDualChannel(
-                        intent.uiContext, intent.channel, intent.source, intent.isEdcbDirect, intent.quality,
+                        intent.channel, intent.source, intent.isEdcbDirect, intent.quality,
                         true
                     )
                 }
@@ -767,7 +769,7 @@ class LivePlayerViewModel @Inject constructor(
         }
     }
 
-    private fun recoverRejectedHdrToneMapping(uiContext: Context, token: LiveChannelSessionToken) {
+    private fun recoverRejectedHdrToneMapping(token: LiveChannelSessionToken) {
         if (!hdrToneMappingRecoveryRunning.compareAndSet(false, true)) return
         viewModelScope.launch {
             try {
@@ -788,7 +790,6 @@ class LivePlayerViewModel @Inject constructor(
                 mainCurrentChannel?.let { channel ->
                     mainCurrentQuality?.let { quality ->
                         playMainChannel(
-                            uiContext,
                             channel,
                             mainCurrentSource,
                             mainIsEdcbDirect,
@@ -800,7 +801,6 @@ class LivePlayerViewModel @Inject constructor(
                 dualCurrentChannel?.let { channel ->
                     dualCurrentQuality?.let { quality ->
                         playDualChannel(
-                            uiContext,
                             channel,
                             dualCurrentSource,
                             dualIsEdcbDirect,
@@ -816,7 +816,7 @@ class LivePlayerViewModel @Inject constructor(
     }
 
     fun playMainChannel(
-        uiContext: Context, channel: Channel, source: StreamSource,
+        channel: Channel, source: StreamSource,
         isEdcbDirect: Boolean, quality: StreamQuality, isAutoRetry: Boolean = false,
         onPlaybackRequestCommitted: (Channel) -> Unit = {}
     ) {
@@ -824,7 +824,7 @@ class LivePlayerViewModel @Inject constructor(
         if (channel.displayChannelId.isBlank() || channel.displayChannelId == "null") return
         val shouldDebounce = !isAutoRetry && mainCurrentChannel != null && mainCurrentChannel?.id != channel.id
         val preserveExistingPlayback = shouldDebounce && mainSlot.currentRuntime() != null
-        if (!isAutoRetry) mainIntent = LiveSlotIntent(channel, source, isEdcbDirect, quality, uiContext)
+        if (!isAutoRetry) mainIntent = LiveSlotIntent(channel, source, isEdcbDirect, quality)
         val token = beginChannelSession(LivePlaybackSlot.MAIN, channel.id)
         Log.i(TAG, "main request channel=${channel.id} source=$source quality=${quality.value} token=${token.epoch} retry=$isAutoRetry")
         if (!isAutoRetry) {
@@ -877,63 +877,64 @@ class LivePlayerViewModel @Inject constructor(
                             _mainSseDetail.value = "ストリームを準備中..."
                         }
                     }
+                }
+                if (!channelSessions.isCurrent(token)) return@launch
 
-                    mainRun.withCreatedResource(
-                        create = {
-                            livePlaybackSourceResolver.resolve(
-                                channel, source, isEdcbDirect, quality,
-                                LivePlaybackSlot.MAIN.streamNumber, mainTsDataSourceFactory
-                            )
-                        },
-                        leaseOf = { it.upstreamSession }
-                    ) { resolvedRequest, commitLease ->
-                        Log.i(TAG, "main resolve channel=${channel.id} source=${resolvedRequest.source} quality=${resolvedRequest.quality.value} token=${token.epoch} session=${resolvedRequest.upstreamSession?.id}")
-                        if (!channelSessions.isCurrent(token)) return@withCreatedResource
-                        mainCurrentSource = resolvedRequest.source
-                        mainIsEdcbDirect = resolvedRequest.isEdcbDirect
-                        mainCurrentQuality = resolvedRequest.quality
+                mainRun.withCreatedResource(
+                    create = {
+                        livePlaybackSourceResolver.resolve(
+                            channel, source, isEdcbDirect, quality,
+                            LivePlaybackSlot.MAIN.streamNumber, mainTsDataSourceFactory
+                        )
+                    },
+                    leaseOf = { it.upstreamSession }
+                ) { resolvedRequest, commitLease ->
+                    Log.i(TAG, "main resolve channel=${channel.id} source=${resolvedRequest.source} quality=${resolvedRequest.quality.value} token=${token.epoch} session=${resolvedRequest.upstreamSession?.id}")
+                    if (!channelSessions.isCurrent(token)) return@withCreatedResource
+                    mainCurrentSource = resolvedRequest.source
+                    mainIsEdcbDirect = resolvedRequest.isEdcbDirect
+                    mainCurrentQuality = resolvedRequest.quality
 
-                        val audioOutputMode = settingsRepository.audioOutputMode.first()
-                        val hdrRenderMode = settingsRepository.hdrRenderMode.first()
-                        if (!channelSessions.isCurrent(token)) return@withCreatedResource
-                        withContext(Dispatchers.Main) {
-                            if (!channelSessions.isCurrent(token)) return@withContext
-                            val runtime = PlayerRuntime(context, livePlayerProfile(audioOutputMode, hdrRenderMode, channel.type == "BS4K"))
-                            if (!channelSessions.isCurrent(token)) {
-                                runtime.release()
-                                return@withContext
-                            }
-                            if (!mainRun.installRuntime(runtime)) return@withContext
-                            _mainPlayer.value = runtime.player
-                            bindMainRuntimeState(runtime)
-                            attachMainRuntimeListeners(runtime, resolvedRequest.source, token, uiContext, mainRun)
-                            if (resolvedRequest.source == StreamSource.MIRAKURUN || resolvedRequest.source == StreamSource.EDCB) {
-                                _mainSseStatus.value = "ONAir"; _mainSseDetail.value = ""
-                            } else if (!channel.supportsLiveStreamSession() && resolvedRequest.config is BackendConfig.KonomiTv) {
-                                startMainSse(
-                                    uiContext,
-                                    channel.displayChannelId,
-                                    resolvedRequest.apiQuality,
-                                    resolvedRequest.config,
-                                    token, mainRun
-                                )
-                            }
-                            startPlayback(
-                                runtime,
-                                resolvedRequest,
-                                mainTsDataSourceFactory,
-                                { pts, data -> decodeAndEmitMainSubtitle(token, pts, data) },
-                                { sample -> decodeAndEmitMainB62Subtitle(token, sample) },
-                                if (channel.capabilities.dataBroadcasting) LiveSessionDataBroadcastingCallback(
-                                    token, channelSessions, dataBroadcastingStore
-                                ) else null,
-                                mainRawMmtsLayerController,
-                                token
+                    val audioOutputMode = settingsRepository.audioOutputMode.first()
+                    val hdrRenderMode = settingsRepository.hdrRenderMode.first()
+                    if (!channelSessions.isCurrent(token)) return@withCreatedResource
+                    withContext(Dispatchers.Main) {
+                        if (!channelSessions.isCurrent(token)) return@withContext
+                        val runtime = PlayerRuntime(context, livePlayerProfile(audioOutputMode, hdrRenderMode, channel.type == "BS4K"))
+                        if (!channelSessions.isCurrent(token)) {
+                            runtime.release()
+                            return@withContext
+                        }
+                        if (!mainRun.installRuntime(runtime)) return@withContext
+                        ensureSignalPolling()
+                        _mainPlayer.value = runtime.player
+                        bindMainRuntimeState(runtime)
+                        attachMainRuntimeListeners(runtime, resolvedRequest.source, token, mainRun)
+                        if (resolvedRequest.source == StreamSource.MIRAKURUN || resolvedRequest.source == StreamSource.EDCB) {
+                            _mainSseStatus.value = "ONAir"; _mainSseDetail.value = ""
+                        } else if (!channel.supportsLiveStreamSession() && resolvedRequest.config is BackendConfig.KonomiTv) {
+                            startMainSse(
+                                channel.displayChannelId,
+                                resolvedRequest.apiQuality,
+                                resolvedRequest.config,
+                                token, mainRun
                             )
-                            if (!commitLease()) return@withContext
-                            if (!channel.isJellyfin) {
-                                liveJikkyoManager.startJikkyo(channel, resolvedRequest.source, token, channelSessions::isCurrent)
-                            }
+                        }
+                        startPlayback(
+                            runtime,
+                            resolvedRequest,
+                            mainTsDataSourceFactory,
+                            { pts, data -> decodeAndEmitMainSubtitle(token, pts, data) },
+                            { sample -> decodeAndEmitMainB62Subtitle(token, sample) },
+                            if (channel.capabilities.dataBroadcasting) LiveSessionDataBroadcastingCallback(
+                                token, channelSessions, dataBroadcastingStore
+                            ) else null,
+                            mainRawMmtsLayerController,
+                            token
+                        )
+                        if (!commitLease()) return@withContext
+                        if (!channel.isJellyfin) {
+                            liveJikkyoManager.startJikkyo(channel, resolvedRequest.source, token, channelSessions::isCurrent)
                         }
                     }
                 }
@@ -942,7 +943,6 @@ class LivePlayerViewModel @Inject constructor(
                 withContext(Dispatchers.Main) {
                     if (channelSessions.isCurrent(token) && mainRun.isCurrent()) {
                         handleMainError(
-                            uiContext,
                             PlaybackException("ストリームの作成がタイムアウトしました", e, PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT),
                             token, mainRun
                         )
@@ -955,7 +955,6 @@ class LivePlayerViewModel @Inject constructor(
                 withContext(Dispatchers.Main) {
                     if (!channelSessions.isCurrent(token)) return@withContext
                     handleMainError(
-                        uiContext,
                         PlaybackException(e.message, e, PlaybackException.ERROR_CODE_UNSPECIFIED), token, mainRun
                     )
                 }
@@ -966,12 +965,12 @@ class LivePlayerViewModel @Inject constructor(
     }
 
     fun playDualChannel(
-        uiContext: Context, channel: Channel, source: StreamSource,
+        channel: Channel, source: StreamSource,
         isEdcbDirect: Boolean, quality: StreamQuality, isAutoRetry: Boolean = false
     ) {
         if (!nhkExclusionRepository.state.value.isLoaded || nhkExclusionRepository.isExcluded(channel)) return
         if (channel.displayChannelId.isBlank() || channel.displayChannelId == "null") return
-        if (!isAutoRetry) dualIntent = LiveSlotIntent(channel, source, isEdcbDirect, quality, uiContext)
+        if (!isAutoRetry) dualIntent = LiveSlotIntent(channel, source, isEdcbDirect, quality)
         val token = beginChannelSession(LivePlaybackSlot.DUAL, channel.id)
         Log.i(TAG, "dual request channel=${channel.id} source=$source quality=${quality.value} token=${token.epoch} retry=$isAutoRetry")
         if (!isAutoRetry) {
@@ -994,60 +993,60 @@ class LivePlayerViewModel @Inject constructor(
                             _dualSseDetail.value = "ストリームを準備中..."
                         }
                     }
-                    delay(if (isAutoRetry) 0 else 600)
-                    if (!channelSessions.isCurrent(token)) return@withLock
+                }
+                delay(if (isAutoRetry) 0 else 600)
+                if (!channelSessions.isCurrent(token)) return@launch
 
-                    dualRun.withCreatedResource(
-                        create = {
-                            livePlaybackSourceResolver.resolve(
-                                channel, source, isEdcbDirect, quality,
-                                LivePlaybackSlot.DUAL.streamNumber, dualTsDataSourceFactory
-                            )
-                        },
-                        leaseOf = { it.upstreamSession }
-                    ) { resolvedRequest, commitLease ->
-                        Log.i(TAG, "dual resolve channel=${channel.id} source=${resolvedRequest.source} quality=${resolvedRequest.quality.value} token=${token.epoch} session=${resolvedRequest.upstreamSession?.id}")
-                        if (!channelSessions.isCurrent(token)) return@withCreatedResource
-                        dualCurrentSource = resolvedRequest.source
-                        dualIsEdcbDirect = resolvedRequest.isEdcbDirect
-                        dualCurrentQuality = resolvedRequest.quality
+                dualRun.withCreatedResource(
+                    create = {
+                        livePlaybackSourceResolver.resolve(
+                            channel, source, isEdcbDirect, quality,
+                            LivePlaybackSlot.DUAL.streamNumber, dualTsDataSourceFactory
+                        )
+                    },
+                    leaseOf = { it.upstreamSession }
+                ) { resolvedRequest, commitLease ->
+                    Log.i(TAG, "dual resolve channel=${channel.id} source=${resolvedRequest.source} quality=${resolvedRequest.quality.value} token=${token.epoch} session=${resolvedRequest.upstreamSession?.id}")
+                    if (!channelSessions.isCurrent(token)) return@withCreatedResource
+                    dualCurrentSource = resolvedRequest.source
+                    dualIsEdcbDirect = resolvedRequest.isEdcbDirect
+                    dualCurrentQuality = resolvedRequest.quality
 
-                        val audioOutputMode = settingsRepository.audioOutputMode.first()
-                        val hdrRenderMode = settingsRepository.hdrRenderMode.first()
-                        if (!channelSessions.isCurrent(token)) return@withCreatedResource
-                        withContext(Dispatchers.Main) {
-                            if (!channelSessions.isCurrent(token)) return@withContext
-                            val runtime = PlayerRuntime(context, livePlayerProfile(audioOutputMode, hdrRenderMode, channel.type == "BS4K"))
-                            if (!channelSessions.isCurrent(token)) {
-                                runtime.release()
-                                return@withContext
-                            }
-                            if (!dualRun.installRuntime(runtime)) return@withContext
-                            _dualPlayer.value = runtime.player
-                            bindDualRuntimeState(runtime)
-                            attachDualRuntimeListeners(runtime, resolvedRequest.source, token, uiContext, dualRun)
-                            if (resolvedRequest.source == StreamSource.MIRAKURUN || resolvedRequest.source == StreamSource.EDCB) {
-                                _dualSseStatus.value = "ONAir"; _dualSseDetail.value = ""
-                            } else if (!channel.supportsLiveStreamSession() && resolvedRequest.config is BackendConfig.KonomiTv) {
-                                startDualSse(
-                                    uiContext,
-                                    channel.displayChannelId,
-                                    resolvedRequest.apiQuality,
-                                    resolvedRequest.config,
-                                    token, dualRun
-                                )
-                            }
-                            startPlayback(
-                                runtime,
-                                resolvedRequest,
-                                dualTsDataSourceFactory,
-                                { pts, data -> decodeAndEmitDualSubtitle(token, pts, data) },
-                                { sample -> decodeAndEmitDualB62Subtitle(token, sample) },
-                                rawMmtsLayerController = dualRawMmtsLayerController,
-                                sessionToken = token
-                            )
-                            if (!commitLease()) return@withContext
+                    val audioOutputMode = settingsRepository.audioOutputMode.first()
+                    val hdrRenderMode = settingsRepository.hdrRenderMode.first()
+                    if (!channelSessions.isCurrent(token)) return@withCreatedResource
+                    withContext(Dispatchers.Main) {
+                        if (!channelSessions.isCurrent(token)) return@withContext
+                        val runtime = PlayerRuntime(context, livePlayerProfile(audioOutputMode, hdrRenderMode, channel.type == "BS4K"))
+                        if (!channelSessions.isCurrent(token)) {
+                            runtime.release()
+                            return@withContext
                         }
+                        if (!dualRun.installRuntime(runtime)) return@withContext
+                        ensureSignalPolling()
+                        _dualPlayer.value = runtime.player
+                        bindDualRuntimeState(runtime)
+                        attachDualRuntimeListeners(runtime, resolvedRequest.source, token, dualRun)
+                        if (resolvedRequest.source == StreamSource.MIRAKURUN || resolvedRequest.source == StreamSource.EDCB) {
+                            _dualSseStatus.value = "ONAir"; _dualSseDetail.value = ""
+                        } else if (!channel.supportsLiveStreamSession() && resolvedRequest.config is BackendConfig.KonomiTv) {
+                            startDualSse(
+                                channel.displayChannelId,
+                                resolvedRequest.apiQuality,
+                                resolvedRequest.config,
+                                token, dualRun
+                            )
+                        }
+                        startPlayback(
+                            runtime,
+                            resolvedRequest,
+                            dualTsDataSourceFactory,
+                            { pts, data -> decodeAndEmitDualSubtitle(token, pts, data) },
+                            { sample -> decodeAndEmitDualB62Subtitle(token, sample) },
+                            rawMmtsLayerController = dualRawMmtsLayerController,
+                            sessionToken = token
+                        )
+                        if (!commitLease()) return@withContext
                     }
                 }
             } catch (e: TimeoutCancellationException) {
@@ -1055,7 +1054,6 @@ class LivePlayerViewModel @Inject constructor(
                 withContext(Dispatchers.Main) {
                     if (channelSessions.isCurrent(token) && dualRun.isCurrent()) {
                         handleDualError(
-                            uiContext,
                             PlaybackException("ストリームの作成がタイムアウトしました", e, PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT),
                             token, dualRun
                         )
@@ -1068,7 +1066,6 @@ class LivePlayerViewModel @Inject constructor(
                 withContext(Dispatchers.Main) {
                     if (!channelSessions.isCurrent(token)) return@withContext
                     handleDualError(
-                        uiContext,
                         PlaybackException(e.message, e, PlaybackException.ERROR_CODE_UNSPECIFIED), token, dualRun
                     )
                 }
@@ -1086,7 +1083,7 @@ class LivePlayerViewModel @Inject constructor(
         endChannelSession(LivePlaybackSlot.DUAL)
     }
 
-    fun setHdrRenderMode(uiContext: Context, mode: String) {
+    fun setHdrRenderMode(mode: String) {
         val normalizedMode = if (mode == "SDR_TONE_MAP" && isHdrToSdrToneMappingSupported) {
             "SDR_TONE_MAP"
         } else {
@@ -1097,7 +1094,6 @@ class LivePlayerViewModel @Inject constructor(
             val channel = mainCurrentChannel ?: return@launch
             val quality = mainCurrentQuality ?: return@launch
             playMainChannel(
-                uiContext = uiContext,
                 channel = channel,
                 source = mainCurrentSource,
                 isEdcbDirect = mainIsEdcbDirect,
@@ -1257,18 +1253,18 @@ class LivePlayerViewModel @Inject constructor(
         _mainPlayerErrorIsCapabilityRelated.value = false
     }
 
-    fun retryMain(uiContext: Context) {
+    fun retryMain() {
         val intent = mainIntent ?: return
         mainAutoRetryCount = 0
         _mainPlayerError.value = null
         _mainPlayerErrorIsCapabilityRelated.value = false
-        playMainChannel(uiContext, intent.channel, intent.source, intent.isEdcbDirect, intent.quality)
+        playMainChannel(intent.channel, intent.source, intent.isEdcbDirect, intent.quality)
     }
 
-    fun retryDual(uiContext: Context) {
+    fun retryDual() {
         val intent = dualIntent ?: return
         dualAutoRetryCount = 0
-        playDualChannel(uiContext, intent.channel, intent.source, intent.isEdcbDirect, intent.quality)
+        playDualChannel(intent.channel, intent.source, intent.isEdcbDirect, intent.quality)
     }
 
     /** The scene consumes this snapshot; runtime remains the only basic event listener. */
@@ -1322,17 +1318,16 @@ class LivePlayerViewModel @Inject constructor(
         runtime: PlayerRuntime,
         source: StreamSource,
         token: LiveChannelSessionToken,
-        uiContext: Context,
         run: LivePlaybackSlotController.Run,
     ) {
         runtime.addListener(object : Player.Listener {
-            override fun onPlayerError(error: PlaybackException) = handleMainError(uiContext, error, token, run)
+            override fun onPlayerError(error: PlaybackException) = handleMainError(error, token, run)
 
             override fun onPlaybackStateChanged(playbackState: Int) {
                 if (channelSessions.isCurrent(token)) Log.i(TAG, "main state=$playbackState channel=${token.channelId} token=${token.epoch} position=${runtime.player.currentPosition} playing=${runtime.player.isPlaying}")
                 if (playbackState == Player.STATE_ENDED && source == StreamSource.KONOMITV &&
                     channelSessions.isCurrent(token) && run.isCurrent()) {
-                    handleMainError(uiContext, PlaybackException(
+                    handleMainError(PlaybackException(
                         "ライブストリームが切断されました", null, PlaybackException.ERROR_CODE_IO_UNSPECIFIED
                     ), token, run)
                 }
@@ -1374,17 +1369,16 @@ class LivePlayerViewModel @Inject constructor(
         runtime: PlayerRuntime,
         source: StreamSource,
         token: LiveChannelSessionToken,
-        uiContext: Context,
         run: LivePlaybackSlotController.Run,
     ) {
         runtime.addListener(object : Player.Listener {
-            override fun onPlayerError(error: PlaybackException) = handleDualError(uiContext, error, token, run)
+            override fun onPlayerError(error: PlaybackException) = handleDualError(error, token, run)
 
             override fun onPlaybackStateChanged(playbackState: Int) {
                 if (channelSessions.isCurrent(token)) Log.i(TAG, "dual state=$playbackState channel=${token.channelId} token=${token.epoch} position=${runtime.player.currentPosition} playing=${runtime.player.isPlaying}")
                 if (playbackState == Player.STATE_ENDED && source == StreamSource.KONOMITV &&
                     channelSessions.isCurrent(token) && run.isCurrent()) {
-                    handleDualError(uiContext, PlaybackException(
+                    handleDualError(PlaybackException(
                         "ライブストリームが切断されました", null, PlaybackException.ERROR_CODE_IO_UNSPECIFIED
                     ), token, run)
                 }
@@ -1454,17 +1448,17 @@ class LivePlayerViewModel @Inject constructor(
     }
 
     private fun startMainSse(
-        uiContext: Context, channelId: String, quality: String, config: BackendConfig.KonomiTv,
+        channelId: String, quality: String, config: BackendConfig.KonomiTv,
         token: LiveChannelSessionToken, run: LivePlaybackSlotController.Run,
-    ) = startSlotSse(uiContext, channelId, quality, config, token, run, true)
+    ) = startSlotSse(channelId, quality, config, token, run, true)
 
     private fun startDualSse(
-        uiContext: Context, channelId: String, quality: String, config: BackendConfig.KonomiTv,
+        channelId: String, quality: String, config: BackendConfig.KonomiTv,
         token: LiveChannelSessionToken, run: LivePlaybackSlotController.Run,
-    ) = startSlotSse(uiContext, channelId, quality, config, token, run, false)
+    ) = startSlotSse(channelId, quality, config, token, run, false)
 
     private fun startSlotSse(
-        uiContext: Context, channelId: String, quality: String, config: BackendConfig.KonomiTv,
+        channelId: String, quality: String, config: BackendConfig.KonomiTv,
         token: LiveChannelSessionToken, run: LivePlaybackSlotController.Run, main: Boolean,
     ) {
         val slot = if (main) mainSlot else dualSlot
@@ -1472,8 +1466,8 @@ class LivePlayerViewModel @Inject constructor(
         val detailFlow = if (main) _mainSseDetail else _dualSseDetail
         val label = if (main) "main" else "dual"
         val fail: (PlaybackException) -> Unit = { error ->
-            if (main) handleMainError(uiContext, error, token, run)
-            else handleDualError(uiContext, error, token, run)
+            if (main) handleMainError(error, token, run)
+            else handleDualError(error, token, run)
         }
         val request = Request.Builder()
             .url(UrlBuilder.getKonomiTvLiveEventsUrl(config.ip, config.port, channelId, quality))
@@ -1599,10 +1593,23 @@ class LivePlayerViewModel @Inject constructor(
         )
     }
 
+    private fun ensureSignalPolling() {
+        if (signalPollJob?.isActive == true) return
+        if (mainSlot.currentRuntime() == null && dualSlot.currentRuntime() == null) return
+        startSignalPolling()
+    }
+
+    private fun stopSignalPollingIfIdle() {
+        if (mainSlot.currentRuntime() == null && dualSlot.currentRuntime() == null) {
+            signalPollJob?.cancel()
+            signalPollJob = null
+        }
+    }
+
     private fun startSignalPolling() {
         signalPollJob?.cancel()
         signalPollJob = viewModelScope.launch(Dispatchers.Main) {
-            while (true) {
+            while (mainSlot.currentRuntime() != null || dualSlot.currentRuntime() != null) {
                 val now = SystemClock.elapsedRealtime()
                 mainSlot.currentRuntime()?.player?.let { player ->
                     if (mainPlaybackHealth.observe(now, player.isPlaying, player.currentPosition) && mainAutoRetryCount > 0) {
@@ -1626,6 +1633,7 @@ class LivePlayerViewModel @Inject constructor(
                 }
                 delay(1000)
             }
+            signalPollJob = null
         }
     }
 

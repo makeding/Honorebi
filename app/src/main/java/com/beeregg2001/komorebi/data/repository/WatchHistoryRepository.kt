@@ -1,6 +1,7 @@
 package com.beeregg2001.komorebi.data.repository
 
 import android.os.Build
+import android.util.Log
 import androidx.annotation.RequiresApi
 import com.beeregg2001.komorebi.data.api.KonomiApi
 import com.beeregg2001.komorebi.data.api.HistorySyncBackendTarget
@@ -17,11 +18,14 @@ import com.beeregg2001.komorebi.data.model.LiveHistoryPlaybackProgress
 import com.beeregg2001.komorebi.data.auth.HonomiSessionStore
 import com.beeregg2001.komorebi.data.auth.HonomiSession
 import com.beeregg2001.komorebi.data.SettingsRepository
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.flatMapLatest
@@ -39,7 +43,14 @@ class WatchHistoryRepository @Inject constructor(
     private val sessionStore: HonomiSessionStore,
     private val settingsRepository: SettingsRepository,
 ) {
-    private val saveScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    companion object {
+        private const val TAG = "WatchHistoryRepository"
+    }
+
+    private val saveExceptionHandler = CoroutineExceptionHandler { _, throwable ->
+        Log.e(TAG, "Unhandled exception in watch history saveScope", throwable)
+    }
+    private val saveScope = CoroutineScope(SupervisorJob() + Dispatchers.IO + saveExceptionHandler)
     private val pendingSaveJobs = ConcurrentHashMap<Int, Job>()
     private val pendingLiveSaveJobs = ConcurrentHashMap<String, Job>()
 
@@ -56,28 +67,44 @@ class WatchHistoryRepository @Inject constructor(
     @RequiresApi(Build.VERSION_CODES.O)
     suspend fun refreshHistoryFromApi() {
         val session = sessionStore.current() ?: return
-        runCatching { apiService.getSyncedWatchHistory(target(session)) }.onSuccess {
-            if (sessionStore.isCurrent(session)) applyRemoteHistory(it.items)
+        try {
+            val response = apiService.getSyncedWatchHistory(target(session))
+            if (sessionStore.isCurrent(session)) applyRemoteHistory(response.items)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
         }
     }
 
     suspend fun saveWatchHistory(program: RecordedProgram, positionSeconds: Double, durationSeconds: Double? = null) {
+        saveWatchHistory(program, positionSeconds, durationSeconds, sessionStore.current())
+    }
+
+    private suspend fun saveWatchHistory(
+        program: RecordedProgram,
+        positionSeconds: Double,
+        durationSeconds: Double?,
+        session: HonomiSession?,
+    ) {
         // 1. ローカルDBに保存
         val entity = KonomiDataMapper.toEntity(program, positionSeconds)
         watchHistoryDao.insertOrUpdate(entity)
 
-        val session = sessionStore.current()
-        if (session != null) {
+        if (session != null && sessionStore.isCurrent(session)) {
             val now = entity.watchedAt / 1000.0
             val duration = durationSeconds ?: program.recordedVideo.duration.takeUnless { program.requiresRawMmtsPlayback }
             val progress = duration?.takeIf { it.isFinite() && it > 0.0 && !program.isRecording && program.recordedVideo.status == "Recorded" }
                 ?.let { HistoryPlaybackProgress(program.id, positionSeconds, it) }
-            runCatching {
-                apiService.updateSyncedWatchHistory(
+            try {
+                val response = apiService.updateSyncedWatchHistory(
                     WatchedHistoryPayload(listOf(WatchedHistoryItem(program.id, positionSeconds, now, now)), progress),
                     target(session),
                 )
-            }.onSuccess { response -> if (sessionStore.isCurrent(session)) applyRemoteHistory(response.items) }
+                if (sessionStore.isCurrent(session)) applyRemoteHistory(response.items)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+            }
         }
     }
 
@@ -131,10 +158,14 @@ class WatchHistoryRepository @Inject constructor(
      */
     fun enqueueWatchHistorySave(program: RecordedProgram, positionSeconds: Double, durationSeconds: Double? = null) {
         val programId = program.id
+        val session = sessionStore.current()
+        var previousJob: Job? = null
         val job = saveScope.launch(start = CoroutineStart.LAZY) {
-            saveWatchHistory(program, positionSeconds, durationSeconds)
+            previousJob?.cancelAndJoin()
+            saveWatchHistory(program, positionSeconds, durationSeconds, session)
         }
-        pendingSaveJobs.put(programId, job)?.cancel()
+        previousJob = pendingSaveJobs.put(programId, job)
+        previousJob?.cancel()
         job.invokeOnCompletion { pendingSaveJobs.remove(programId, job) }
         job.start()
     }
@@ -151,18 +182,23 @@ class WatchHistoryRepository @Inject constructor(
 
     private fun enqueueLiveWatchHistorySave(session: HonomiSession, progress: LiveHistoryPlaybackProgress) {
         val key = "${session.origin}|${session.userId}|${progress.channel_id}"
+        var previousJob: Job? = null
         val job = saveScope.launch(start = CoroutineStart.LAZY) {
+            previousJob?.cancelAndJoin()
             if (!sessionStore.isCurrent(session)) return@launch
-            runCatching {
-                apiService.updateSyncedWatchHistory(
+            try {
+                val response = apiService.updateSyncedWatchHistory(
                     WatchedHistoryPayload(items = emptyList(), live_playback_progress = progress),
                     target(session),
                 )
-            }.onSuccess { response ->
                 if (sessionStore.isCurrent(session)) applyRemoteHistory(response.items)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
             }
         }
-        pendingLiveSaveJobs.put(key, job)?.cancel()
+        previousJob = pendingLiveSaveJobs.put(key, job)
+        previousJob?.cancel()
         job.invokeOnCompletion { pendingLiveSaveJobs.remove(key, job) }
         job.start()
     }
