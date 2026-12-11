@@ -93,14 +93,16 @@ class WatchNextPlannerTest {
     }
 
     @Test
-    fun `CONTINUE drops items at or below 5s and at or above 95 percent completion`() {
+    fun `CONTINUE drops items at or below 5s and at or above 95 percent or 2min remaining`() {
         val history = listOf(
-            WatchNextHistoryInput(1, "Too Early", 1000.0, 5.0, nowMillis - 1_000L),
-            WatchNextHistoryInput(2, "Valid Lower", 1000.0, 5.1, nowMillis - 2_000L),
-            WatchNextHistoryInput(3, "Valid Upper", 1000.0, 949.9, nowMillis - 3_000L),
-            WatchNextHistoryInput(4, "Completed Exact", 1000.0, 950.0, nowMillis - 4_000L),
-            WatchNextHistoryInput(5, "Completed Over", 1000.0, 995.0, nowMillis - 5_000L),
+            WatchNextHistoryInput(1, "Too Early", 3600.0, 5.0, nowMillis - 1_000L),
+            WatchNextHistoryInput(2, "Valid Lower", 3600.0, 5.1, nowMillis - 2_000L),
+            WatchNextHistoryInput(3, "Valid Upper", 3600.0, 3419.9, nowMillis - 3_000L),
+            WatchNextHistoryInput(4, "Completed Exact", 3600.0, 3420.0, nowMillis - 4_000L),
+            WatchNextHistoryInput(5, "Completed Over", 3600.0, 3550.0, nowMillis - 5_000L),
             WatchNextHistoryInput(6, "Unknown Duration", 0.0, 120.0, nowMillis - 6_000L),
+            WatchNextHistoryInput(7, "Remaining Valid", 1800.0, 1679.9, nowMillis - 7_000L),
+            WatchNextHistoryInput(8, "Remaining 2m Done", 1800.0, 1680.0, nowMillis - 8_000L),
         )
 
         val result = WatchNextPlanner.plan(
@@ -112,7 +114,7 @@ class WatchNextPlannerTest {
             nowMillis = nowMillis,
         )
 
-        assertEquals(listOf(2, 3, 6), result.map { it.recordedProgramId })
+        assertEquals(listOf(2, 3, 6, 7), result.map { it.recordedProgramId })
         val unknownDurationItem = result.first { it.recordedProgramId == 6 }
         assertNull(unknownDurationItem.durationMillis)
         assertNull(unknownDurationItem.positionMillis)

@@ -20,11 +20,14 @@ class WatchProgressPolicyTest {
 
     @Test
     fun isInProgress_respectsNinetyFivePercentCompletionThreshold() {
-        val duration = 1000.0
-        assertTrue(WatchProgressPolicy.isInProgress(949.99, duration))
-        assertFalse(WatchProgressPolicy.isInProgress(950.0, duration))
-        assertFalse(WatchProgressPolicy.isInProgress(1000.0, duration))
-        assertFalse(WatchProgressPolicy.isInProgress(1200.0, duration))
+        val duration = 3600.0
+        assertTrue(WatchProgressPolicy.isInProgress(3419.99, duration))
+        assertFalse(WatchProgressPolicy.isInProgress(3420.0, duration))
+        assertFalse(WatchProgressPolicy.isInProgress(3500.0, duration))
+        assertFalse(WatchProgressPolicy.isInProgress(3800.0, duration))
+        // Remaining <= 2 minutes (120s) on a 30-min program
+        assertTrue(WatchProgressPolicy.isInProgress(1679.99, 1800.0))
+        assertFalse(WatchProgressPolicy.isInProgress(1680.0, 1800.0))
     }
 
     @Test
@@ -46,9 +49,14 @@ class WatchProgressPolicyTest {
 
     @Test
     fun isCompleted_checksNinetyFivePercentThresholdAndValidInputs() {
-        assertFalse(WatchProgressPolicy.isCompleted(949.99, 1000.0))
-        assertTrue(WatchProgressPolicy.isCompleted(950.0, 1000.0))
-        assertTrue(WatchProgressPolicy.isCompleted(1000.0, 1000.0))
+        assertFalse(WatchProgressPolicy.isCompleted(3419.99, 3600.0))
+        assertTrue(WatchProgressPolicy.isCompleted(3420.0, 3600.0))
+        assertTrue(WatchProgressPolicy.isCompleted(3600.0, 3600.0))
+        assertFalse(WatchProgressPolicy.isCompleted(1679.99, 1800.0))
+        assertTrue(WatchProgressPolicy.isCompleted(1680.0, 1800.0))
+        // Short clip guard: < 50% watched is not completed even if <= 120s remains
+        assertFalse(WatchProgressPolicy.isCompleted(60.0, 150.0))
+        assertTrue(WatchProgressPolicy.isCompleted(114.0, 120.0))
         assertFalse(WatchProgressPolicy.isCompleted(950.0, null))
         assertFalse(WatchProgressPolicy.isCompleted(950.0, 0.0))
         assertFalse(WatchProgressPolicy.isCompleted(950.0, -10.0))

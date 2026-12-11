@@ -88,9 +88,15 @@ private fun buildRecordedHeroPreview(
         startFormat.takeIf { it.isNotBlank() },
         durationText.takeIf { it.isNotBlank() },
     ).joinToString(" · ")
-    val resumeLabel = if (progress != null) {
-        "続きから ${formatDurationBadge(playbackPos)}"
-    } else null
+    val isCompleted = com.beeregg2001.komorebi.data.watchnext.WatchProgressPolicy.isCompleted(
+        playbackPos,
+        duration.takeIf { it > 0 },
+    )
+    val resumeLabel = when {
+        isCompleted -> "視聴済み"
+        progress != null -> "続きから ${formatDurationBadge(playbackPos)}"
+        else -> null
+    }
 
     return VideoHeroPreview(
         title = program.title,
@@ -128,6 +134,10 @@ private fun buildHistoryHeroPreview(
         startFormat.takeIf { it.isNotBlank() },
         durationText.takeIf { it.isNotBlank() },
     ).joinToString(" · ")
+    val isCompleted = com.beeregg2001.komorebi.data.watchnext.WatchProgressPolicy.isCompleted(
+        historyItem.playback_position,
+        duration.takeIf { it > 0 },
+    )
     val watchedText = formatDurationBadge(historyItem.playback_position.coerceAtLeast(0.0))
         .ifBlank { "00:00" }
 
@@ -137,7 +147,7 @@ private fun buildHistoryHeroPreview(
         description = matchedProgram?.description?.takeIf { it.isNotBlank() }
             ?: historyItem.program.description,
         progress = progress ?: 0.01f,
-        resumeLabel = "続きから $watchedText",
+        resumeLabel = if (isCompleted) "視聴済み" else "続きから $watchedText",
     )
 }
 
