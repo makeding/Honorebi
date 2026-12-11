@@ -168,7 +168,10 @@ class DeepTvIntegrationSettingsTest {
         compose.waitUntil(3000) { runBlocking { !repository.tifIntegrationEnabled.first() } }
         assertFalse(runBlocking { repository.tifIntegrationEnabled.first() })
         compose.waitUntil(3000) {
-            compose.onAllNodes(hasText("OFF")).fetchSemanticsNodes().isNotEmpty()
+            runCatching {
+                toggle.assertTextContains("OFF")
+                true
+            }.getOrDefault(false)
         }
 
         toggle.assertIsFocused().assertTextContains("OFF")

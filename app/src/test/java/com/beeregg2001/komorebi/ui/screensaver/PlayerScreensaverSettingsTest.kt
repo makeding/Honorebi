@@ -120,7 +120,11 @@ class PlayerScreensaverSettingsTest {
         row("一時停止中の待ち時間").assertIsFocused().performKeyInput { pressKey(Key.DirectionDown) }
         row("一時停止中のスタイル").assertIsFocused().performKeyInput { pressKey(Key.DirectionDown) }
         row("再生終了後の画面保持").assertIsFocused().performKeyInput { pressKey(Key.DirectionDown) }
+        row("スクリーンセーバー後のスリープ").assertIsFocused().performKeyInput { pressKey(Key.DirectionDown) }
+        row("無信号時にスリープを許可").assertIsFocused().performKeyInput { pressKey(Key.DirectionDown) }
         interval.assertIsFocused().performKeyInput { pressKey(Key.DirectionUp) }
+        row("無信号時にスリープを許可").assertIsFocused().performKeyInput { pressKey(Key.DirectionUp) }
+        row("スクリーンセーバー後のスリープ").assertIsFocused().performKeyInput { pressKey(Key.DirectionUp) }
         row("再生終了後の画面保持").assertIsFocused().performKeyInput { pressKey(Key.DirectionUp) }
         row("一時停止中のスタイル").assertIsFocused().performKeyInput { pressKey(Key.DirectionUp) }
         row("一時停止中の待ち時間").assertIsFocused().performKeyInput { pressKey(Key.DirectionUp) }
