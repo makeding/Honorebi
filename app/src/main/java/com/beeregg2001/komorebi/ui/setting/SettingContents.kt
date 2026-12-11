@@ -799,6 +799,10 @@ fun DisplaySettingsContent(
     onOpenScreensaverWebUpload: () -> Unit = {},
     showBangumiChineseInfoR: FocusRequester? = null,
     onToggleShowBangumiChineseInfo: () -> Unit = {},
+    screensaverSleepMinutes: Int = 0,
+    onCycleScreensaverSleep: () -> Unit = {},
+    noSignalAllowSleep: Boolean = false,
+    onToggleNoSignalAllowSleep: () -> Unit = {},
 ) {
     val isTimeLinked = themeSeason == "KOMOREBI" || themeSeason == "KYLE"
     val clockR = playerClockModeR ?: remember { FocusRequester() }
@@ -807,6 +811,8 @@ fun DisplaySettingsContent(
     val webUploadR = screensaverWebUploadR ?: remember { FocusRequester() }
     val playerPreviewR = screensaverPlayerPreviewR ?: remember { FocusRequester() }
     val bangumiChineseR = showBangumiChineseInfoR ?: remember { FocusRequester() }
+    val screensaverSleepR = remember { FocusRequester() }
+    val noSignalSleepR = remember { FocusRequester() }
     val baseThemeLabel =
         if (isTimeLinked) "時間連動テーマ" else if (!isDarkMode) AppStrings.SETTINGS_VALUE_THEME_DARK else AppStrings.SETTINGS_VALUE_THEME_LIGHT
 
@@ -991,7 +997,7 @@ fun DisplaySettingsContent(
                 if (playerEndSleepMinutes == 0) "保持しない" else "$playerEndSleepMinutes 分",
                 Icons.Default.Bedtime,
                 modifier = Modifier.focusRequester(playerEndSleepR).focusProperties {
-                    left = sidebarR; up = screensaverPlayerStyleR; down = screensaverIntervalR
+                    left = sidebarR; up = screensaverPlayerStyleR; down = screensaverSleepR
                 },
                 onClick = { onClick(playerEndSleepR); onCyclePlayerEndSleep() }
             )
@@ -1001,11 +1007,34 @@ fun DisplaySettingsContent(
                 color = KomorebiTheme.colors.textSecondary,
             )
             SettingItem(
+                "スクリーンセーバー後のスリープ",
+                if (screensaverSleepMinutes == 0) "しない" else "$screensaverSleepMinutes 分",
+                Icons.Default.Bedtime,
+                modifier = Modifier.focusRequester(screensaverSleepR).focusProperties {
+                    left = sidebarR; up = playerEndSleepR; down = noSignalSleepR
+                },
+                onClick = { onClick(screensaverSleepR); onCycleScreensaverSleep() }
+            )
+            SettingItem(
+                "無信号時にスリープを許可",
+                if (noSignalAllowSleep) "ON" else "OFF",
+                Icons.Default.Bedtime,
+                modifier = Modifier.focusRequester(noSignalSleepR).focusProperties {
+                    left = sidebarR; up = screensaverSleepR; down = screensaverIntervalR
+                },
+                onClick = { onClick(noSignalSleepR); onToggleNoSignalAllowSleep() }
+            )
+            Text(
+                "アプリ内スクリーンセーバーが無効なとき、TV入力の無信号画面で画面保持を解除してテレビのスリープを許可します。",
+                style = MaterialTheme.typography.bodySmall,
+                color = KomorebiTheme.colors.textSecondary,
+            )
+            SettingItem(
                 "画像の切り替え間隔",
                 "$screensaverIntervalSeconds 秒",
                 Icons.Default.Slideshow,
                 modifier = Modifier.focusRequester(screensaverIntervalR).focusProperties {
-                    left = sidebarR; up = playerEndSleepR; down = screensaverTransitionR
+                    left = sidebarR; up = noSignalSleepR; down = screensaverTransitionR
                 },
                 onClick = { onClick(screensaverIntervalR); onCycleScreensaverInterval() }
             )

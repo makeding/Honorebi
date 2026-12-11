@@ -87,6 +87,8 @@ internal fun ColumnScope.SettingCategoryContentHost(
     screensaverPlayerTimeout: Int,
     screensaverPlayerStyle: String,
     playerEndSleepMinutes: Int,
+    screensaverSleepMinutes: Int = 0,
+    noSignalAllowSleep: Boolean = false,
     screensaverInterval: Int,
     screensaverTransition: String,
     screensaverImageCount: Int,
@@ -886,6 +888,23 @@ internal fun ColumnScope.SettingCategoryContentHost(
             screensaverWebUploadR = focusRequesters.screensaverWebUploadRequester,
             onOpenScreensaverWebUpload = {
                 controller.activeDialog = SettingDialogState.ScreensaverWebSetup
+            },
+            screensaverSleepMinutes = screensaverSleepMinutes,
+            onCycleScreensaverSleep = {
+                viewModel.setScreensaverSleepMinutes(
+                    when (screensaverSleepMinutes) {
+                        0 -> 10
+                        10 -> 15
+                        15 -> 30
+                        30 -> 60
+                        60 -> 120
+                        else -> 0
+                    }
+                )
+            },
+            noSignalAllowSleep = noSignalAllowSleep,
+            onToggleNoSignalAllowSleep = {
+                viewModel.setNoSignalAllowSleep(!noSignalAllowSleep)
             },
         )
 

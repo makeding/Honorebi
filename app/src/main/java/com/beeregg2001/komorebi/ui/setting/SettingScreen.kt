@@ -115,6 +115,8 @@ private fun SettingsMenuScreen(
     val screensaverPlayerTimeout by viewModel.screensaverPlayerTimeoutMinutes.collectAsState()
     val screensaverPlayerStyle by viewModel.screensaverPlayerStyle.collectAsState()
     val playerEndSleepMinutes by viewModel.playerEndSleepMinutes.collectAsState()
+    val screensaverSleepMinutes by viewModel.screensaverSleepMinutes.collectAsState()
+    val noSignalAllowSleep by viewModel.noSignalAllowSleep.collectAsState()
     val screensaverInterval by viewModel.screensaverIntervalSeconds.collectAsState()
     val screensaverTransition by viewModel.screensaverTransition.collectAsState()
     val screensaverImages by viewModel.screensaverImageUris.collectAsState()
@@ -190,6 +192,8 @@ private fun SettingsMenuScreen(
                 screensaverPlayerTimeout = screensaverPlayerTimeout,
                 screensaverPlayerStyle = screensaverPlayerStyle,
                 playerEndSleepMinutes = playerEndSleepMinutes,
+                screensaverSleepMinutes = screensaverSleepMinutes,
+                noSignalAllowSleep = noSignalAllowSleep,
                 screensaverInterval = screensaverInterval,
                 screensaverTransition = screensaverTransition,
                 screensaverImageCount = screensaverImages.size,

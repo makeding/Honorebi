@@ -171,6 +171,9 @@ fun TifLivePlayerScreen(
     val isDeviceInteractive = com.beeregg2001.komorebi.media.LocalDeviceInteractive.current
     val powerManager = remember(context) { context.getSystemService(PowerManager::class.java) }
     val systemSleepAllowed by ScreensaverInteractionTracker.systemSleepAllowed.collectAsState()
+    val noSignalAllowSleep by settingsViewModel.noSignalAllowSleep.collectAsState()
+    val screensaverEnabled by settingsViewModel.screensaverEnabled.collectAsState()
+    val storedScreensaverImages by settingsViewModel.screensaverImageUris.collectAsState()
     val playerIdleOwner = remember { Any() }
     var isStarted by remember(lifecycleOwner) {
         mutableStateOf(
@@ -179,15 +182,6 @@ fun TifLivePlayerScreen(
                 isDeviceInteractive &&
                 !pausedExternal
         )
-    }
-    DisposableEffect(playerIdleOwner, isStarted) {
-        ScreensaverInteractionTracker.updatePlayer(
-            playerIdleOwner,
-            PlayerIdleSession(active = isStarted),
-        )
-        onDispose {
-            ScreensaverInteractionTracker.updatePlayer(playerIdleOwner, null)
-        }
     }
     // Composeが停止中に描画フレームを持たなくても、TvViewを直ちにresetする。
     // 世代はSTART毎に変え、停止直後に再開した場合も旧セッションを再使用しない。
@@ -272,6 +266,19 @@ fun TifLivePlayerScreen(
 
     var videoStatus by remember(isStarted, sessionGeneration) {
         mutableStateOf<TifVideoStatus>(TifVideoStatus.Transient("映像の受信を開始しています…"))
+    }
+    val isNoSignal = videoStatus is TifVideoStatus.NoSignal
+    val hasAppScreensaver = screensaverEnabled &&
+        (screensaverImageUris.isNotEmpty() || storedScreensaverImages.isNotEmpty())
+    val releaseWakeLockForNoSignal = noSignalAllowSleep && !hasAppScreensaver && isNoSignal
+    DisposableEffect(playerIdleOwner, isStarted, noSignalAllowSleep, isNoSignal) {
+        ScreensaverInteractionTracker.updatePlayer(
+            playerIdleOwner,
+            PlayerIdleSession(active = isStarted && !(noSignalAllowSleep && isNoSignal)),
+        )
+        onDispose {
+            ScreensaverInteractionTracker.updatePlayer(playerIdleOwner, null)
+        }
     }
     var handshakeRetryPending by remember(isStarted, sessionGeneration) {
         mutableStateOf(false)
@@ -749,7 +756,7 @@ fun TifLivePlayerScreen(
                             val tvView = this
                             isFocusable = false
                             isFocusableInTouchMode = false
-                            keepScreenOn = isStarted && !systemSleepAllowed
+                            keepScreenOn = isStarted && !systemSleepAllowed && !releaseWakeLockForNoSignal
                             setCallback(object : TvView.TvInputCallback() {
                                 override fun onVideoAvailable(inputId: String) {
                                     if (activeView !== tvView || activeViewForLifecycle !== tvView) return
@@ -849,7 +856,7 @@ fun TifLivePlayerScreen(
                         }
                     },
                     update = { view ->
-                        view.keepScreenOn = isStarted && !systemSleepAllowed
+                        view.keepScreenOn = isStarted && !systemSleepAllowed && !releaseWakeLockForNoSignal
                         if (tunedUri != tuneTarget.channelUri) {
                             try {
                                 view.setStreamVolume(1.0f)

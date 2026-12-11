@@ -16,8 +16,10 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -147,12 +149,26 @@ internal fun MainRootScreensaverDialog(
     }
     val context = LocalContext.current
     val screensaverInterval by settingsViewModel.screensaverIntervalSeconds.collectAsState()
+    val screensaverSleepMinutes by settingsViewModel.screensaverSleepMinutes.collectAsState()
     val screensaverTransition by settingsViewModel.screensaverTransition.collectAsState()
     val screensaverShowUpcoming by settingsViewModel.screensaverShowUpcoming.collectAsState()
     val upcoming = rememberUpcomingRecordings(
         enabled = screensaverShowUpcoming && !hostState.usePlayerSaver,
         visible = true,
     )
+    var sleepReached by remember { mutableStateOf(false) }
+    LaunchedEffect(screensaverSleepMinutes) {
+        sleepReached = false
+        ScreensaverInteractionTracker.allowScreensaverSleep(false)
+        if (screensaverSleepMinutes > 0) {
+            kotlinx.coroutines.delay(screensaverSleepMinutes * 60_000L)
+            sleepReached = true
+            ScreensaverInteractionTracker.allowScreensaverSleep(true)
+        }
+    }
+    DisposableEffect(Unit) {
+        onDispose { ScreensaverInteractionTracker.allowScreensaverSleep(false) }
+    }
 
     Dialog(
         onDismissRequest = hostState::dismiss,
@@ -162,7 +178,8 @@ internal fun MainRootScreensaverDialog(
         val dialogView = LocalView.current
         SideEffect {
             dialogView.keepScreenOn =
-                hostState.pausedPlayback != null || (hostState.playbackEnded && !hostState.systemSleepAllowed)
+                !sleepReached &&
+                    (hostState.pausedPlayback != null || (hostState.playbackEnded && !hostState.systemSleepAllowed))
         }
         DisposableEffect(dialogView, hostState.usePlayerSaver) {
             val window = (dialogView.parent as? DialogWindowProvider)?.window

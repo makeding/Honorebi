@@ -26,10 +26,26 @@ object ScreensaverInteractionTracker {
     val playbackEnded = _playbackEnded.asStateFlow()
     private val _systemSleepAllowed = MutableStateFlow(false)
     val systemSleepAllowed = _systemSleepAllowed.asStateFlow()
+    @Volatile private var endedSleepAllowed = false
+    @Volatile private var screensaverSleepAllowed = false
 
-    internal fun allowSystemSleep(allowed: Boolean) { _systemSleepAllowed.value = allowed }
+    private fun updateSystemSleepAllowed() {
+        _systemSleepAllowed.value = endedSleepAllowed || screensaverSleepAllowed
+    }
+
+    internal fun allowSystemSleep(allowed: Boolean) {
+        endedSleepAllowed = allowed
+        updateSystemSleepAllowed()
+    }
+
+    internal fun allowScreensaverSleep(allowed: Boolean) {
+        screensaverSleepAllowed = allowed
+        updateSystemSleepAllowed()
+    }
 
     fun onUserInteraction() {
+        endedSleepAllowed = false
+        screensaverSleepAllowed = false
         _systemSleepAllowed.value = false
         _lastInteractionMillis.value = SystemClock.elapsedRealtime()
     }
@@ -44,7 +60,10 @@ object ScreensaverInteractionTracker {
         val active = sessions.values.any { it.active }
         val paused = if (active) null else sessions.values.firstNotNullOfOrNull { it.paused }
         val ended = !active && paused == null && sessions.isNotEmpty() && sessions.values.all { it.ended }
-        if (!ended) _systemSleepAllowed.value = false
+        if (!ended) {
+            endedSleepAllowed = false
+            updateSystemSleepAllowed()
+        }
         if (_playbackActive.value != active || (_pausedPlayback.value != null) != (paused != null) ||
             _playbackEnded.value != ended) onUserInteraction()
         _playbackActive.value = active

@@ -523,6 +523,12 @@ class SettingsViewModel @Inject constructor(
     val playerEndSleepMinutes: StateFlow<Int> = settingsRepository.playerEndSleepMinutes.stateIn(
         viewModelScope, SharingStarted.Eagerly, 60
     )
+    val screensaverSleepMinutes: StateFlow<Int> = settingsRepository.screensaverSleepMinutes.stateIn(
+        viewModelScope, SharingStarted.Eagerly, 0
+    )
+    val noSignalAllowSleep: StateFlow<Boolean> = settingsRepository.noSignalAllowSleep.stateIn(
+        viewModelScope, SharingStarted.Eagerly, false
+    )
     val screensaverIntervalSeconds: StateFlow<Int> = settingsRepository.screensaverIntervalSeconds.stateIn(
         viewModelScope, SharingStarted.Eagerly, 30
     )
@@ -554,6 +560,14 @@ class SettingsViewModel @Inject constructor(
 
     fun setPlayerEndSleepMinutes(minutes: Int) = viewModelScope.launch(Dispatchers.IO) {
         settingsRepository.saveInt(SettingsRepository.PLAYER_END_SLEEP_MINUTES, minutes)
+    }
+
+    fun setScreensaverSleepMinutes(minutes: Int) = viewModelScope.launch(Dispatchers.IO) {
+        settingsRepository.saveInt(SettingsRepository.SCREENSAVER_SLEEP_MINUTES, minutes)
+    }
+
+    fun setNoSignalAllowSleep(enabled: Boolean) = viewModelScope.launch(Dispatchers.IO) {
+        settingsRepository.saveBoolean(SettingsRepository.NO_SIGNAL_ALLOW_SLEEP, enabled)
     }
 
     fun setScreensaverIntervalSeconds(seconds: Int) = viewModelScope.launch(Dispatchers.IO) {

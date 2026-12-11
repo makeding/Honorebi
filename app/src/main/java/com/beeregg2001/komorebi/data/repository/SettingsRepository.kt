@@ -246,6 +246,8 @@ class SettingsRepository @Inject constructor(
         val SCREENSAVER_PLAYER_TIMEOUT_MINUTES = intPreferencesKey("screensaver_player_timeout_minutes")
         val SCREENSAVER_PLAYER_STYLE = stringPreferencesKey("screensaver_player_style")
         val PLAYER_END_SLEEP_MINUTES = intPreferencesKey("player_end_sleep_minutes")
+        val SCREENSAVER_SLEEP_MINUTES = intPreferencesKey("screensaver_sleep_minutes")
+        val NO_SIGNAL_ALLOW_SLEEP = booleanPreferencesKey("no_signal_allow_sleep")
         val SCREENSAVER_INTERVAL_SECONDS = intPreferencesKey("screensaver_interval_seconds")
         val SCREENSAVER_TRANSITION = stringPreferencesKey("screensaver_transition")
         val SCREENSAVER_IMAGE_URIS = stringPreferencesKey("screensaver_image_uris")
@@ -607,6 +609,10 @@ class SettingsRepository @Inject constructor(
         context.dataStore.data.map { it[SCREENSAVER_PLAYER_STYLE] ?: "SLIDESHOW" }
     val playerEndSleepMinutes: Flow<Int> =
         context.dataStore.data.map { it[PLAYER_END_SLEEP_MINUTES] ?: 60 }
+    val screensaverSleepMinutes: Flow<Int> =
+        context.dataStore.data.map { it[SCREENSAVER_SLEEP_MINUTES] ?: 0 }
+    val noSignalAllowSleep: Flow<Boolean> =
+        context.dataStore.data.map { it[NO_SIGNAL_ALLOW_SLEEP] ?: false }
     val screensaverIntervalSeconds: Flow<Int> =
         context.dataStore.data.map { it[SCREENSAVER_INTERVAL_SECONDS] ?: 30 }
     val screensaverTransition: Flow<String> =
