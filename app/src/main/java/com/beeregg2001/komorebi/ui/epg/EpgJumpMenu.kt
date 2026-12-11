@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.*
 import com.beeregg2001.komorebi.common.safeRequestFocus
+import com.beeregg2001.komorebi.ui.focus.awaitNextFrame
 import com.beeregg2001.komorebi.ui.theme.KomorebiTheme
 import kotlinx.coroutines.delay
 import java.time.OffsetDateTime
@@ -84,7 +85,7 @@ fun EpgJumpMenu(
 
     // ★ 修正: ただ最初の枠を探すのではなく、initialTime に最も近い枠を探してフォーカスする
     LaunchedEffect(initialTime) {
-        delay(100)
+        awaitNextFrame()
         var targetDIdx = 0
         var targetTIdx = 0
         var minDiff = Long.MAX_VALUE

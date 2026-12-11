@@ -26,6 +26,7 @@ import androidx.media3.common.util.UnstableApi
 import com.beeregg2001.komorebi.common.AppStrings
 import com.beeregg2001.komorebi.common.UserFacingFailure
 import com.beeregg2001.komorebi.common.safeRequestFocus
+import com.beeregg2001.komorebi.ui.focus.awaitNextFrame
 import com.beeregg2001.komorebi.data.mapper.ReserveMapper
 import com.beeregg2001.komorebi.data.model.Channel
 import com.beeregg2001.komorebi.data.model.ReserveItem
@@ -378,7 +379,7 @@ fun MainRootDialogs(
                         SingleReservationResult.Success -> scope.launch {
                             state.editingReserveItem = null
                             state.showToast(AppStrings.TOAST_RESERVE_UPDATED)
-                            delay(200); detailFocusRequester.safeRequestFocus("ProgramDetail")
+                            awaitNextFrame(); detailFocusRequester.safeRequestFocus("ProgramDetail")
                         }
                         is SingleReservationResult.Failure -> editReservationFailure = result.failure
                         SingleReservationResult.AlreadySubmitting -> Unit
@@ -387,7 +388,7 @@ fun MainRootDialogs(
             },
             onDismiss = {
                 state.editingReserveItem = null
-                scope.launch { delay(200); detailFocusRequester.safeRequestFocus("ProgramDetail") }
+                scope.launch { awaitNextFrame(); detailFocusRequester.safeRequestFocus("ProgramDetail") }
             }
         )
     }
@@ -422,7 +423,7 @@ fun MainRootDialogs(
             },
             onDismiss = {
                 state.editingNewProgram = null
-                scope.launch { delay(200); detailFocusRequester.safeRequestFocus("ProgramDetail") }
+                scope.launch { awaitNextFrame(); detailFocusRequester.safeRequestFocus("ProgramDetail") }
             }
         )
     }

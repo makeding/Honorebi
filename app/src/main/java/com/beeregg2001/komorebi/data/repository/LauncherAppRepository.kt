@@ -13,7 +13,7 @@ import android.os.Build
 import android.provider.Settings
 import android.util.Log
 import com.beeregg2001.komorebi.data.model.LauncherApp
-import com.google.gson.Gson
+import com.beeregg2001.komorebi.util.SharedGson
 import com.google.gson.reflect.TypeToken
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
@@ -37,7 +37,7 @@ class LauncherAppRepository @Inject constructor(
     private val packageManager = context.packageManager
     private val launcherCachePreferences =
         context.getSharedPreferences(LAUNCHER_CACHE_PREFERENCES, Context.MODE_PRIVATE)
-    private val gson = Gson()
+    private val gson get() = SharedGson.instance
 
     fun observeLauncherApps(refreshRequests: Flow<Unit>): Flow<List<LauncherApp>> =
         merge(packageChanges(), refreshRequests)

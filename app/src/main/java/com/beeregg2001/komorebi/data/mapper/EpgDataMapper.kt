@@ -6,11 +6,11 @@ import com.beeregg2001.komorebi.data.local.entity.EpgChannelEntity
 import com.beeregg2001.komorebi.data.local.entity.EpgProgramEntity
 import com.beeregg2001.komorebi.data.model.EpgChannel
 import com.beeregg2001.komorebi.data.model.EpgProgram
-import com.google.gson.Gson
+import com.beeregg2001.komorebi.util.SharedGson
 import java.time.OffsetDateTime
 
 object EpgDataMapper {
-    private val gson = Gson()
+    private val gson get() = SharedGson.instance
 
     fun toChannelEntity(apiModel: EpgChannel): EpgChannelEntity {
         return EpgChannelEntity(

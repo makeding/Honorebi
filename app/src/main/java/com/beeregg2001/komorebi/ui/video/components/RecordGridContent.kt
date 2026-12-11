@@ -132,14 +132,23 @@ fun RecordGridContent(
                 if (index == 0) itemModifier = itemModifier.focusRequester(firstItemFocusRequester)
                 itemModifier = itemModifier.focusRequester(specificRequester)
 
-                LaunchedEffect(ticketManager.currentTicket, ticketManager.requestGeneration) {
-                    val ticket = ticketManager.currentTicket
-                    val generation = ticketManager.requestGeneration
-                    if (ticket == FocusTicket.TARGET_ID && program.id == ticketManager.targetProgramId) {
-                        // 🌟 修正4: スクロールやレイアウトが完了するのを少し待ってから確実にフォーカスを要求する
-                        delay(100)
-                        ticketManager.restore(FocusTicket.TARGET_ID, generation, specificRequester, "Ticket_TARGET_ID_Grid")
+                val targetGeneration by remember(program.id, ticketManager) {
+                    derivedStateOf {
+                        if (ticketManager.currentTicket == FocusTicket.TARGET_ID &&
+                            ticketManager.targetProgramId == program.id
+                        ) {
+                            ticketManager.requestGeneration
+                        } else {
+                            null
+                        }
                     }
+                }
+
+                LaunchedEffect(targetGeneration) {
+                    val generation = targetGeneration ?: return@LaunchedEffect
+                    // 🌟 修正4: スクロールやレイアウトが完了するのを少し待ってから確実にフォーカスを要求する
+                    delay(100)
+                    ticketManager.restore(FocusTicket.TARGET_ID, generation, specificRequester, "Ticket_TARGET_ID_Grid")
                 }
 
                 if (index < 4) itemModifier = itemModifier.focusProperties { up = upFocusTarget }

@@ -39,6 +39,7 @@ import com.beeregg2001.komorebi.common.UserFacingFailure
 import com.beeregg2001.komorebi.data.util.toDeviceTime
 import com.beeregg2001.komorebi.ui.theme.SystemFontFamily
 import com.beeregg2001.komorebi.common.safeRequestFocus
+import com.beeregg2001.komorebi.ui.focus.awaitNextFrame
 import com.beeregg2001.komorebi.ui.theme.KomorebiTheme
 import com.beeregg2001.komorebi.ui.reserve.EpgReserveDialog
 import com.beeregg2001.komorebi.util.TitleNormalizer
@@ -128,7 +129,7 @@ fun ProgramDetailScreen(
     LaunchedEffect(safeProgram) {
         isClickEnabled = false
         yield()
-        delay(100)
+        awaitNextFrame()
         initialFocusRequester.safeRequestFocus("ProgramDetail")
         isReady = true
         delay(400)
@@ -139,7 +140,7 @@ fun ProgramDetailScreen(
         if (showEpgReserveDialog) {
             showEpgReserveDialog = false
             coroutineScope.launch {
-                delay(100)
+                awaitNextFrame()
                 epgReserveButtonRequester.safeRequestFocus("ProgramDetail")
             }
         } else {
@@ -529,7 +530,7 @@ fun ProgramDetailScreen(
                 onDismiss = {
                     showEpgReserveDialog = false
                     coroutineScope.launch {
-                        delay(100)
+                        awaitNextFrame()
                         epgReserveButtonRequester.safeRequestFocus("ProgramDetail")
                     }
                 }

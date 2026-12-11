@@ -48,6 +48,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.tv.material3.*
 import com.beeregg2001.komorebi.common.safeRequestFocus
 import com.beeregg2001.komorebi.common.safeRequestFocusWithRetry
+import com.beeregg2001.komorebi.ui.focus.awaitNextFrame
 import com.beeregg2001.komorebi.data.model.EpgProgram
 import com.beeregg2001.komorebi.data.model.ReserveItem
 import com.beeregg2001.komorebi.ui.epg.components.EpgSearchResultsScreen
@@ -145,7 +146,7 @@ fun EpgNavigationContainer(
     var wasJumpMenuOpen by remember { mutableStateOf(isJumpMenuOpen) }
     LaunchedEffect(isJumpMenuOpen) {
         if (wasJumpMenuOpen && !isJumpMenuOpen && !isInternalJumping) {
-            delay(50)
+            awaitNextFrame()
             if (!jumpButtonRequester.safeRequestFocusWithRetry(
                     tag = "EpgNav_JumpDismiss",
                     maxRetries = 2,
@@ -182,7 +183,7 @@ fun EpgNavigationContainer(
         keyboardController?.hide()
         onExecuteSearch(query)
         scope.launch {
-            delay(100)
+            awaitNextFrame()
             isSearchBarVisible = false
         }
     }
@@ -208,7 +209,7 @@ fun EpgNavigationContainer(
 
     LaunchedEffect(isSearchBarVisible) {
         if (isSearchBarVisible) {
-            delay(50)
+            awaitNextFrame()
             searchInputFocusRequester.safeRequestFocus("EpgSearchOpen")
         }
     }
@@ -233,7 +234,7 @@ fun EpgNavigationContainer(
     LaunchedEffect(isSearching, activeSearchQuery) {
         if (activeSearchQuery.isNotEmpty()) {
             if (isSearching) {
-                delay(50)
+                awaitNextFrame()
                 searchResultsBackButtonRequester.safeRequestFocus("Searching_BackBtn")
             } else {
                 delay(150)

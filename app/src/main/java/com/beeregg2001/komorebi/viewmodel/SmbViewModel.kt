@@ -11,7 +11,7 @@ import com.beeregg2001.komorebi.ui.video.smb.SmbItem
 import com.beeregg2001.komorebi.ui.video.smb.SmbDirectoryReader
 import com.beeregg2001.komorebi.ui.video.libraryFailureMessage
 import com.beeregg2001.komorebi.util.ChapterParser
-import com.google.gson.Gson
+import com.beeregg2001.komorebi.util.SharedGson
 import com.google.gson.reflect.TypeToken
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -222,7 +222,7 @@ class SmbViewModel @Inject constructor(
 
             val type = object : TypeToken<List<SmbServer>>() {}.type
             val servers = try {
-                Gson().fromJson<List<SmbServer>>(json, type) ?: emptyList()
+                SharedGson.instance.fromJson<List<SmbServer>>(json, type) ?: emptyList()
             } catch (e: Exception) {
                 emptyList()
             }

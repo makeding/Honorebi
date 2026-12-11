@@ -1,6 +1,7 @@
 package com.beeregg2001.komorebi.setup
 
 import com.beeregg2001.komorebi.data.ConnectionSettingsSnapshot
+import com.beeregg2001.komorebi.util.SharedGson
 import com.google.gson.GsonBuilder
 import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
@@ -31,7 +32,7 @@ internal suspend fun ApplicationCall.setupFailure(error: Exception, code: String
         else if (invalid) "入力内容を確認して再送信してください。"
         else error.message?.takeIf { it.matches(Regex(".*\\(HTTP [0-9]{3}\\).*")) }
             ?: "テレビに設定を反映できませんでした。接続を確認して再試行してください。"
-    respondText(com.google.gson.Gson().toJson(mapOf("code" to if (invalid) "INVALID_CONNECTION" else code, "message" to message)),
+    respondText(SharedGson.instance.toJson(mapOf("code" to if (invalid) "INVALID_CONNECTION" else code, "message" to message)),
         ContentType.Application.Json, if (invalid) HttpStatusCode.BadRequest else HttpStatusCode.InternalServerError)
 }
 

@@ -32,6 +32,7 @@ import com.beeregg2001.komorebi.ui.theme.SystemFontFamily
 import com.beeregg2001.komorebi.ui.theme.KomorebiTheme
 import com.beeregg2001.komorebi.ui.components.DialogActionButton
 import com.beeregg2001.komorebi.ui.components.DialogActionRole
+import com.beeregg2001.komorebi.ui.focus.awaitNextFrame
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.time.OffsetDateTime
@@ -116,13 +117,13 @@ fun EpgReserveDialog(
     }
 
     LaunchedEffect(Unit) {
-        delay(50)
+        awaitNextFrame()
         runCatching { firstItemFocusRequester.requestFocus() }
     }
 
     fun restoreNumberSelectFocus(target: NumberSelectType) {
         scope.launch {
-            delay(50)
+            awaitNextFrame()
             runCatching {
                 when (target) {
                     NumberSelectType.START_HOUR -> startHourBtnRequester.requestFocus()
@@ -152,15 +153,15 @@ fun EpgReserveDialog(
                         isEditingKeyword = false
                         keyboardController?.hide()
                         scope.launch {
-                            delay(50)
+                            awaitNextFrame()
                             runCatching { firstItemFocusRequester.requestFocus() }
                         }
                     } else if (showAdvancedSettings) {
                         showAdvancedSettings = false
-                        scope.launch { delay(50); runCatching { advancedBtnRequester.requestFocus() } }
+                        scope.launch { awaitNextFrame(); runCatching { advancedBtnRequester.requestFocus() } }
                     } else if (showDayOfWeekDialog) {
                         showDayOfWeekDialog = false
-                        scope.launch { delay(50); runCatching { dayOfWeekBtnRequester.requestFocus() } }
+                        scope.launch { awaitNextFrame(); runCatching { dayOfWeekBtnRequester.requestFocus() } }
                     } else if (numberSelectTarget != null) {
                         val target = numberSelectTarget!!
                         numberSelectTarget = null
@@ -234,7 +235,7 @@ fun EpgReserveDialog(
                                     isEditingKeyword = false
                                     keyboardController?.hide()
                                     scope.launch {
-                                        delay(50)
+                                        awaitNextFrame()
                                         runCatching { firstItemFocusRequester.requestFocus() }
                                     }
                                 }
@@ -246,7 +247,7 @@ fun EpgReserveDialog(
                             )
                         )
                         LaunchedEffect(Unit) {
-                            delay(50)
+                            awaitNextFrame()
                             runCatching { textFieldFocusRequester.requestFocus() }
                             keyboardController?.show()
                         }
@@ -413,11 +414,11 @@ fun EpgReserveDialog(
                     advIsFuzzySearch = fuzzy; advDuplicateScope = dup; advPriority = pri
                     advIsEventRelay = relay; advIsExactRecord = exact
                     showAdvancedSettings = false
-                    scope.launch { delay(100); runCatching { advancedBtnRequester.requestFocus() } }
+                    scope.launch { awaitNextFrame(); runCatching { advancedBtnRequester.requestFocus() } }
                 },
                 onDismiss = {
                     showAdvancedSettings = false
-                    scope.launch { delay(100); runCatching { advancedBtnRequester.requestFocus() } }
+                    scope.launch { awaitNextFrame(); runCatching { advancedBtnRequester.requestFocus() } }
                 }
             )
         }
@@ -428,11 +429,11 @@ fun EpgReserveDialog(
                 onConfirm = {
                     if (it.isNotEmpty()) selectedDaysOfWeek = it
                     showDayOfWeekDialog = false
-                    scope.launch { delay(50); runCatching { dayOfWeekBtnRequester.requestFocus() } }
+                    scope.launch { awaitNextFrame(); runCatching { dayOfWeekBtnRequester.requestFocus() } }
                 },
                 onDismiss = {
                     showDayOfWeekDialog = false
-                    scope.launch { delay(50); runCatching { dayOfWeekBtnRequester.requestFocus() } }
+                    scope.launch { awaitNextFrame(); runCatching { dayOfWeekBtnRequester.requestFocus() } }
                 }
             )
         }

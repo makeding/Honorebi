@@ -42,6 +42,7 @@ import com.beeregg2001.komorebi.ui.theme.tvCardMarquee
 import com.beeregg2001.komorebi.ui.video.FocusTicket
 import com.beeregg2001.komorebi.ui.video.FocusTicketManager
 import com.beeregg2001.komorebi.common.safeRequestFocusWithRetry
+import com.beeregg2001.komorebi.ui.focus.awaitNextFrame
 import kotlinx.coroutines.delay
 
 @SuppressLint("RememberInComposition")
@@ -92,7 +93,7 @@ fun SmbListContent(
             if (index != -1) {
                 if (listState.layoutInfo.visibleItemsInfo.none { it.index == index }) {
                     listState.scrollToItem(maxOf(0, index - 2))
-                    delay(200)
+                    awaitNextFrame()
                 }
                 if (ticketManager.restore(FocusTicket.TARGET_ID, generation, itemFocusRequesters[focusPath], "SMB_List_Focus")) {
                     onTargetFocusConsumed()
@@ -272,7 +273,7 @@ fun SmbGridContent(
                 if (gridState.layoutInfo.visibleItemsInfo.none { it.index == index }) {
                     val targetRowFirstIndex = index - (index % 4)
                     gridState.scrollToItem(maxOf(0, targetRowFirstIndex - 4))
-                    delay(200)
+                    awaitNextFrame()
                 }
                 if (ticketManager.restore(FocusTicket.TARGET_ID, generation, itemFocusRequesters[focusPath], "SMB_List_Focus")) {
                     onTargetFocusConsumed()

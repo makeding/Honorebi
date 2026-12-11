@@ -3,7 +3,7 @@ package com.beeregg2001.komorebi.data.api.interceptor
 import android.os.Build
 import androidx.annotation.RequiresApi
 import com.beeregg2001.komorebi.data.model.*
-import com.google.gson.Gson
+import com.beeregg2001.komorebi.util.SharedGson
 import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.Protocol
@@ -18,7 +18,7 @@ import kotlin.random.Random
  * 多種多様なシリーズ名、ジャンル、放送局を生成し、SQLiteのGROUP BYや集計の限界をテストします。
  */
 class MockRecordInterceptor : Interceptor {
-    private val gson = Gson()
+    private val gson get() = SharedGson.instance
 
     private val totalRecords = 40000
     private val pageSize = 30

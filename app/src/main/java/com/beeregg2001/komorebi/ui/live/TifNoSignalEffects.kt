@@ -25,6 +25,7 @@ import androidx.compose.material.icons.filled.SettingsInputHdmi
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -502,6 +503,38 @@ private fun AribColorBarsEffect(
 // 1b. Dynamic Diagonal-Scrolling ARIB Color Bars (Late-night DTV Test Broadcast)
 // ---------------------------------------------------------------------------
 @Composable
+private fun rememberNowMillisState(paused: Boolean): State<Long> {
+    val nowMillisState = remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(paused) {
+        if (paused) return@LaunchedEffect
+        while (isActive) {
+            nowMillisState.longValue = System.currentTimeMillis()
+            delay(1000L)
+        }
+    }
+    return nowMillisState
+}
+
+@Composable
+private fun FormattedClockText(
+    nowMillisProvider: () -> Long,
+    pattern: String,
+    style: TextStyle,
+    modifier: Modifier = Modifier,
+) {
+    val fmt = remember(pattern) { SimpleDateFormat(pattern, Locale.JAPANESE) }
+    val formatted by remember(fmt, nowMillisProvider) {
+        derivedStateOf { fmt.format(Date(nowMillisProvider())) }
+    }
+    Text(
+        text = formatted,
+        style = style,
+        maxLines = 1,
+        modifier = modifier,
+    )
+}
+
+@Composable
 private fun AribScrollingColorBarsEffect(
     statusText: String,
     inputLabel: String,
@@ -510,18 +543,9 @@ private fun AribScrollingColorBarsEffect(
     onDegraded: () -> Unit,
 ) {
     val elapsedState = rememberElapsedSeconds(paused = paused, onDegraded = onDegraded)
-    var nowMillis by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(paused) {
-        if (paused) return@LaunchedEffect
-        while (isActive) {
-            nowMillis = System.currentTimeMillis()
-            delay(1000L)
-        }
-    }
+    val nowMillisState = rememberNowMillisState(paused = paused)
+    val nowMillisProvider = remember(nowMillisState) { { nowMillisState.value } }
 
-    val dateFmt = remember { SimpleDateFormat("yyyy年M月d日(E)", Locale.JAPANESE) }
-    val timeFmt = remember { SimpleDateFormat("H:mm", Locale.JAPANESE) }
-    val dateObj = remember(nowMillis / 1000L) { Date(nowMillis) }
     val clockShadow = remember { Shadow(color = Color.Black.copy(alpha = 0.24f), offset = Offset(1f, 1f), blurRadius = 2f) }
 
     Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
@@ -588,8 +612,9 @@ private fun AribScrollingColorBarsEffect(
                 .padding(end = 68.dp, bottom = 84.dp),
             horizontalAlignment = Alignment.End,
         ) {
-            Text(
-                text = dateFmt.format(dateObj),
+            FormattedClockText(
+                nowMillisProvider = nowMillisProvider,
+                pattern = "yyyy年M月d日(E)",
                 style = TextStyle(
                     color = Color.White,
                     fontSize = 31.sp,
@@ -598,7 +623,6 @@ private fun AribScrollingColorBarsEffect(
                     fontFeatureSettings = "tnum",
                     shadow = clockShadow,
                 ),
-                maxLines = 1,
             )
             Spacer(modifier = Modifier.height(10.dp))
             Row(
@@ -606,8 +630,9 @@ private fun AribScrollingColorBarsEffect(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                Text(
-                    text = timeFmt.format(dateObj),
+                FormattedClockText(
+                    nowMillisProvider = nowMillisProvider,
+                    pattern = "H:mm",
                     style = TextStyle(
                         color = Color.White,
                         fontSize = 34.sp,
@@ -616,7 +641,6 @@ private fun AribScrollingColorBarsEffect(
                         fontFeatureSettings = "tnum",
                         shadow = clockShadow,
                     ),
-                    maxLines = 1,
                     modifier = Modifier.padding(start = 16.dp),
                 )
                 Row(
@@ -696,7 +720,7 @@ private fun buildStaticFrames(): List<ImageBitmap> {
                 pixels[rowOffset + x] = (0xFF shl 24) or (r shl 16) or (g shl 8) or b
             }
         }
-        Bitmap.createBitmap(pixels, STATIC_TEX_W, STATIC_TEX_H, Bitmap.Config.ARGB_8888).asImageBitmap()
+        Bitmap.createBitmap(pixels, STATIC_TEX_W, STATIC_TEX_H, Bitmap.Config.RGB_565).asImageBitmap()
     }
 }
 
@@ -963,22 +987,8 @@ private fun MinimalClockEffect(
     isPassthroughInput: Boolean,
     paused: Boolean,
 ) {
-    var nowMillis by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(paused) {
-        if (paused) return@LaunchedEffect
-        while (isActive) {
-            nowMillis = System.currentTimeMillis()
-            delay(1000L)
-        }
-    }
-
-    val timeFmt = remember { SimpleDateFormat("HH:mm", Locale.JAPANESE) }
-    val dateFmt = remember { SimpleDateFormat("M月d日 (E)", Locale.JAPANESE) }
-    val minuteBucket = (nowMillis / 60_000L).toInt()
-    val timeText = remember(minuteBucket) { timeFmt.format(Date(nowMillis)) }
-    val dateText = remember(minuteBucket) { dateFmt.format(Date(nowMillis)) }
-    val shiftX = sin(minuteBucket * 0.7f) * 32f
-    val shiftY = cos(minuteBucket * 0.5f) * 18f
+    val nowMillisState = rememberNowMillisState(paused = paused)
+    val nowMillisProvider = remember(nowMillisState) { { nowMillisState.value } }
 
     Box(
         modifier = Modifier
@@ -990,13 +1000,15 @@ private fun MinimalClockEffect(
             modifier = Modifier
                 .padding(bottom = 52.dp)
                 .graphicsLayer {
-                    translationX = shiftX
-                    translationY = shiftY
+                    val minuteBucket = (nowMillisState.value / 60_000L).toInt()
+                    translationX = sin(minuteBucket * 0.7f) * 32f
+                    translationY = cos(minuteBucket * 0.5f) * 18f
                 },
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Text(
-                text = timeText,
+            FormattedClockText(
+                nowMillisProvider = nowMillisProvider,
+                pattern = "HH:mm",
                 style = TextStyle(
                     color = Color.White.copy(alpha = 0.92f),
                     fontSize = 104.sp,
@@ -1007,8 +1019,9 @@ private fun MinimalClockEffect(
                 ),
             )
             Spacer(modifier = Modifier.height(6.dp))
-            Text(
-                text = dateText,
+            FormattedClockText(
+                nowMillisProvider = nowMillisProvider,
+                pattern = "M月d日 (E)",
                 style = TextStyle(
                     color = Color.White.copy(alpha = 0.55f),
                     fontSize = 20.sp,

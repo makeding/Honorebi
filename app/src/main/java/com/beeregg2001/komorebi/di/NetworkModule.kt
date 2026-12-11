@@ -10,6 +10,7 @@ import com.beeregg2001.komorebi.data.auth.HonomiSessionStore
 import com.beeregg2001.komorebi.data.api.interceptor.CloudflareAccessConfiguration
 import com.beeregg2001.komorebi.data.api.interceptor.CloudflareAccessInterceptor
 import com.beeregg2001.komorebi.data.network.purposeScopedHttpClient
+import com.beeregg2001.komorebi.util.SharedGson
 import com.google.gson.Gson
 import dagger.Module
 import dagger.Provides
@@ -106,7 +107,7 @@ object NetworkModule {
     @Provides
     @Singleton
     fun provideGson(): Gson {
-        return Gson()
+        return SharedGson.instance
     }
 
     @Provides

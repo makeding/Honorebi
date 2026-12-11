@@ -36,6 +36,7 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.zIndex
 import androidx.tv.material3.*
 import com.beeregg2001.komorebi.common.safeRequestFocus
+import com.beeregg2001.komorebi.ui.focus.awaitNextFrame
 import com.beeregg2001.komorebi.ui.components.DialogActionButton
 import com.beeregg2001.komorebi.ui.components.DialogActionRole
 import com.beeregg2001.komorebi.ui.theme.KomorebiTheme
@@ -334,7 +335,7 @@ fun UpdateDialog(
     val colors = KomorebiTheme.colors
     val focusRequester = remember { FocusRequester() }
 
-    LaunchedEffect(Unit) { delay(100); focusRequester.requestFocus() }
+    LaunchedEffect(Unit) { awaitNextFrame(); focusRequester.requestFocus() }
 
     Box(
         modifier = Modifier

@@ -4,13 +4,13 @@ import android.os.Build
 import androidx.annotation.RequiresApi
 import com.beeregg2001.komorebi.data.local.entity.WatchHistoryEntity
 import com.beeregg2001.komorebi.data.model.*
-import com.google.gson.Gson
+import com.beeregg2001.komorebi.util.SharedGson
 import com.google.gson.reflect.TypeToken
 import java.time.Instant
 import java.time.format.DateTimeFormatter
 
 object KonomiDataMapper {
-    private val gson = Gson()
+    private val gson get() = SharedGson.instance
     private val mapType = object : TypeToken<Map<String, String>>() {}.type
 
     @RequiresApi(Build.VERSION_CODES.O)

@@ -17,6 +17,7 @@ import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import com.beeregg2001.komorebi.data.SettingsRepository
 import com.beeregg2001.komorebi.ui.theme.KomorebiTheme
+import com.beeregg2001.komorebi.util.SharedGson
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 
@@ -106,6 +107,6 @@ class ScreensaverDreamService : DreamService(), LifecycleOwner, SavedStateRegist
 
 @androidx.compose.runtime.Composable
 private fun rememberDreamImages(json: String): List<String> = androidx.compose.runtime.remember(json) {
-    runCatching { com.google.gson.Gson().fromJson(json, Array<String>::class.java)?.toList().orEmpty() }
+    runCatching { SharedGson.instance.fromJson(json, Array<String>::class.java)?.toList().orEmpty() }
         .getOrDefault(emptyList())
 }

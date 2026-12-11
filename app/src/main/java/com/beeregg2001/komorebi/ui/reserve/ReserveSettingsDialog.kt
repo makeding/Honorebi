@@ -41,8 +41,8 @@ import com.beeregg2001.komorebi.ui.theme.KomorebiTheme
 import com.beeregg2001.komorebi.ui.components.DialogActionButton
 import com.beeregg2001.komorebi.ui.components.DialogActionRole
 import com.beeregg2001.komorebi.common.UserFacingFailure
+import com.beeregg2001.komorebi.util.SharedGson
 import com.beeregg2001.komorebi.viewmodel.PostRecordingBatch
-import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
 import kotlinx.coroutines.delay
 
@@ -61,7 +61,7 @@ fun ReserveSettingsDialog(
     val context = LocalContext.current
     val repository = remember(context) { resolveSettingsRepository(context) }
     val colors = KomorebiTheme.colors
-    val gson = remember { Gson() }
+    val gson = SharedGson.instance
 
     var isEnabled by remember { mutableStateOf(initialSettings.isEnabled) }
     var priority by remember { mutableIntStateOf(initialSettings.priority) }

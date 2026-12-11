@@ -6,7 +6,7 @@ import android.graphics.BitmapFactory
 import android.net.Uri
 import com.beeregg2001.komorebi.data.SettingsRepository
 import com.beeregg2001.komorebi.ui.setting.ScreensaverImageFiles
-import com.google.gson.Gson
+import com.beeregg2001.komorebi.util.SharedGson
 import com.google.gson.GsonBuilder
 import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
@@ -68,7 +68,7 @@ class ScreensaverImageStore(
     }
 
     private val mutex = Mutex()
-    private val gson = Gson()
+    private val gson get() = SharedGson.instance
     internal val cacheDir: File get() = context.cacheDir
 
     suspend fun readUris(): List<String> {
@@ -255,7 +255,7 @@ private suspend fun ApplicationCall.screensaverError(
     message: String,
 ) {
     respondText(
-        Gson().toJson(mapOf("code" to code, "message" to message)),
+        SharedGson.instance.toJson(mapOf("code" to code, "message" to message)),
         ContentType.Application.Json,
         status,
     )

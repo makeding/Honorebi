@@ -50,6 +50,7 @@ import androidx.tv.material3.Surface
 import androidx.tv.material3.SurfaceDefaults
 import com.beeregg2001.komorebi.common.safeRequestFocus
 import com.beeregg2001.komorebi.common.safeRequestFocusWithRetry
+import com.beeregg2001.komorebi.ui.focus.awaitNextFrame
 import com.beeregg2001.komorebi.ui.components.LocalShowToast
 import com.beeregg2001.komorebi.ui.theme.KomorebiTheme
 import com.beeregg2001.komorebi.ui.video.*
@@ -168,7 +169,7 @@ fun SmbLibraryScreen(
             isSearchBarVisible -> {
                 isSearchBarVisible = false
                 scope.launch {
-                    delay(50)
+                    awaitNextFrame()
                     if (activeSearchQuery.isNotEmpty()) focuses.contentContainer.safeRequestFocus("SearchHide")
                     else ticketManager.issue(FocusTicket.LIST_TOP)
                 }

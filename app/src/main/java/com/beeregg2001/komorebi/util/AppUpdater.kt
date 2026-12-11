@@ -24,6 +24,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONObject
 import javax.inject.Inject
+import javax.inject.Named
 import javax.inject.Singleton
 
 sealed class UpdateState {
@@ -49,7 +50,8 @@ sealed class UpdateState {
 
 @Singleton
 class AppUpdater @Inject constructor(
-    @ApplicationContext private val context: Context
+    @ApplicationContext private val context: Context,
+    @Named("access") private val client: OkHttpClient = OkHttpClient(),
 ) {
     internal constructor(context: Context, versionJsonUrl: String) : this(context) {
         this.versionJsonUrl = versionJsonUrl
@@ -60,8 +62,6 @@ class AppUpdater @Inject constructor(
     private val checkMutex = Mutex()
     private val _updateState = MutableStateFlow(restoreInstallState())
     val updateState: StateFlow<UpdateState> = _updateState.asStateFlow()
-
-    private val client by lazy { OkHttpClient() }
 
     private var versionJsonUrl = VERSION_JSON_URL
 

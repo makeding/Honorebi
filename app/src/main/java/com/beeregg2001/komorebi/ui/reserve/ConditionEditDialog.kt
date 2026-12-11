@@ -608,7 +608,10 @@ fun ConditionEditDialog(
                                     .fillMaxSize()
                                     .graphicsLayer { clip = false }
                             ) {
-                                items(relatedReserves.size) { index ->
+                                items(
+                                    count = relatedReserves.size,
+                                    key = { index -> relatedReserves[index].id }
+                                ) { index ->
                                     val reserve = relatedReserves[index]
                                     val timeStr = remember(reserve.program.startTime, reserve.program.endTime, timeFormat) {
                                         val start = runCatching {

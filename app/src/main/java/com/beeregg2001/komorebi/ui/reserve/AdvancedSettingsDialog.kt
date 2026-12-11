@@ -48,6 +48,7 @@ import androidx.tv.material3.*
 import com.beeregg2001.komorebi.ui.theme.KomorebiTheme
 import com.beeregg2001.komorebi.ui.components.DialogActionButton
 import com.beeregg2001.komorebi.ui.components.DialogActionRole
+import com.beeregg2001.komorebi.ui.focus.awaitNextFrame
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -212,7 +213,7 @@ fun AdvancedSettingsDialog(
                                 )
                             )
                         }
-                        LaunchedEffect(Unit) { delay(50); runCatching { excludeFieldRequester.requestFocus() }; keyboardController?.show() }
+                        LaunchedEffect(Unit) { awaitNextFrame(); runCatching { excludeFieldRequester.requestFocus() }; keyboardController?.show() }
                     } else {
                         AdvancedSettingRow(
                             label = "除外キーワード",

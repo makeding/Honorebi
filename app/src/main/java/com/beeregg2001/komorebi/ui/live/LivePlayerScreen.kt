@@ -46,6 +46,7 @@ import com.beeregg2001.komorebi.data.SettingsRepository
 import com.beeregg2001.komorebi.viewmodel.*
 import com.beeregg2001.komorebi.common.safeRequestFocus
 import com.beeregg2001.komorebi.common.safeRequestFocusWithRetry
+import com.beeregg2001.komorebi.ui.focus.awaitNextFrame
 import com.beeregg2001.komorebi.data.model.AudioMode
 import com.beeregg2001.komorebi.data.model.Channel
 import com.beeregg2001.komorebi.data.model.RecordedProgram
@@ -862,7 +863,7 @@ fun LivePlayerScreen(
         if (!isMiniListOpen) {
             isMiniPlayerSelectionPending = false
             if (!currentIsManualOverlay && !currentIsSubMenuOpen && !isPiPMode && ps.crop.mode == PlayerCropMode.HIDDEN) {
-                delay(100)
+                awaitNextFrame()
                 mainFocusRequester.safeRequestFocusWithRetry(
                     tag = TAG,
                     maxRetries = 6,
@@ -878,7 +879,7 @@ fun LivePlayerScreen(
 
     LaunchedEffect(isSubMenuOpen) {
         if (isSubMenuOpen && !isPiPMode) {
-            delay(100)
+            awaitNextFrame()
             subMenuFocusRequester.safeRequestFocusWithRetry(
                 tag = TAG,
                 maxRetries = 6,
@@ -1230,7 +1231,7 @@ fun LivePlayerScreen(
                 onClose = {
                     ps.crop.mode = PlayerCropMode.HIDDEN
                     scope.launch {
-                        delay(100)
+                        awaitNextFrame()
                         if (ps.crop.mode == PlayerCropMode.HIDDEN &&
                             !isPiPMode &&
                             !currentIsSubMenuOpen &&
@@ -1371,7 +1372,7 @@ fun LivePlayerScreen(
                         onPiPRequested()
                     } else {
                         scope.launch {
-                            delay(200)
+                            awaitNextFrame()
                             mainFocusRequester.safeRequestFocus(TAG)
                         }
                     }

@@ -1,6 +1,7 @@
 package com.beeregg2001.komorebi.data
 
 import androidx.datastore.preferences.core.Preferences
+import com.beeregg2001.komorebi.util.SharedGson
 
 enum class ConnectionSource(val backend: String, val label: String) {
     KONOMITV("KONOMITV", "KonomiTV"),
@@ -61,7 +62,7 @@ data class ConnectionSettingsSnapshot(
 
 internal fun ConnectionSettingsSnapshot.recordCacheIdentity(): String? =
     if (mainSystem == "TIF") null
-    else mainSystem + ":" + com.google.gson.Gson().toJson(sources.firstOrNull { it.id == mainSystem })
+    else mainSystem + ":" + SharedGson.instance.toJson(sources.firstOrNull { it.id == mainSystem })
 
 @androidx.annotation.Keep
 data class ConnectionAccessSettings(
@@ -76,7 +77,7 @@ data class ConnectionSmbSettings(
 data class ConnectionAccountSettings(val userName: String? = null)
 
 internal fun Preferences.storedSmbServers(): List<com.beeregg2001.komorebi.viewmodel.SmbServer> =
-    com.google.gson.Gson().fromJson(this[SettingsRepository.SMB_SERVER_LIST] ?: "[]",
+    SharedGson.instance.fromJson(this[SettingsRepository.SMB_SERVER_LIST] ?: "[]",
         object : com.google.gson.reflect.TypeToken<List<com.beeregg2001.komorebi.viewmodel.SmbServer>>() {}.type)
         ?: emptyList()
 

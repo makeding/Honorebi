@@ -18,8 +18,8 @@ import com.beeregg2001.komorebi.data.repository.LastChannelRepository
 import com.beeregg2001.komorebi.data.repository.LiveProvider
 import com.beeregg2001.komorebi.data.repository.WatchHistoryRepository
 import com.beeregg2001.komorebi.util.AppUpdater
+import com.beeregg2001.komorebi.util.SharedGson
 import com.beeregg2001.komorebi.util.UpdateState
-import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
@@ -145,7 +145,7 @@ class HomeViewModel @Inject constructor(
             if (app.stableId !in current) {
                 settingsRepository.saveString(
                     SettingsRepository.LAUNCHER_APP_HIDDEN,
-                    Gson().toJson(current + app.stableId)
+                    SharedGson.instance.toJson(current + app.stableId)
                 )
             }
         }
@@ -156,7 +156,7 @@ class HomeViewModel @Inject constructor(
             val current = parseStringList(settingsRepository.launcherAppHidden.first())
             settingsRepository.saveString(
                 SettingsRepository.LAUNCHER_APP_HIDDEN,
-                Gson().toJson(current.filterNot { it == app.stableId })
+                SharedGson.instance.toJson(current.filterNot { it == app.stableId })
             )
         }
     }
@@ -176,7 +176,7 @@ class HomeViewModel @Inject constructor(
             visibleIds.add(targetIndex, item)
             settingsRepository.saveString(
                 SettingsRepository.LAUNCHER_APP_ORDER,
-                Gson().toJson(visibleIds)
+                SharedGson.instance.toJson(visibleIds)
             )
         }
     }
@@ -189,7 +189,7 @@ class HomeViewModel @Inject constructor(
 
     private fun parseStringList(json: String): List<String> =
         runCatching {
-            Gson().fromJson<List<String>>(json, STRING_LIST_TYPE) ?: emptyList()
+            SharedGson.instance.fromJson<List<String>>(json, STRING_LIST_TYPE) ?: emptyList()
         }.getOrDefault(emptyList())
 
     fun dismissFallbackWarning() {

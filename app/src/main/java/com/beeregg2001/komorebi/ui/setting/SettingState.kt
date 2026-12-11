@@ -9,9 +9,9 @@ import com.beeregg2001.komorebi.data.TifNoSignalStyle
 
 import androidx.compose.runtime.*
 import com.beeregg2001.komorebi.data.SettingsRepository
+import com.beeregg2001.komorebi.util.SharedGson
 import com.beeregg2001.komorebi.viewmodel.PostRecordingBatch
 import com.beeregg2001.komorebi.viewmodel.SmbServer
-import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
 
 @Stable
@@ -89,7 +89,7 @@ class SettingPreferences(
 
 @Composable
 fun rememberSettingPreferences(repository: SettingsRepository): SettingPreferences {
-    val gson = remember { Gson() }
+    val gson = SharedGson.instance
 
     val batchListJson = repository.postRecordingBatchList.collectAsState(initial = "[]").value
     val batchList = remember(batchListJson) {

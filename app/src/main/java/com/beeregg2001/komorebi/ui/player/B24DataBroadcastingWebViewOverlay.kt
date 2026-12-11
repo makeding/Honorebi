@@ -397,7 +397,7 @@ fun B24DataBroadcastingWebViewOverlay(
             put("userVisible", isUserVisible)
         }
         webView.evaluateJavascript(
-            "window.HonorebiB24?.start?.(${JSONObject.quote(startPayload.toString())})",
+            "window.aribb24?.start?.(${JSONObject.quote(startPayload.toString())})",
             null,
         )
 
@@ -441,7 +441,7 @@ fun B24DataBroadcastingWebViewOverlay(
                             mainHandler.post {
                                 if (streamGeneration.get() != myGeneration) return@post
                                 webViewRef.value?.evaluateJavascript(
-                                    "window.HonorebiB24?.pushChunkBase64?.(${JSONObject.quote(encoded)})",
+                                    "window.aribb24?.pushChunkBase64?.(${JSONObject.quote(encoded)})",
                                     null,
                                 )
                             }
@@ -476,7 +476,7 @@ fun B24DataBroadcastingWebViewOverlay(
     LaunchedEffect(shellReady, isUserVisible) {
         if (!shellReady) return@LaunchedEffect
         webViewRef.value?.evaluateJavascript(
-            "window.HonorebiB24?.setUserVisible?.($isUserVisible)",
+            "window.aribb24?.setUserVisible?.($isUserVisible)",
             null,
         )
     }

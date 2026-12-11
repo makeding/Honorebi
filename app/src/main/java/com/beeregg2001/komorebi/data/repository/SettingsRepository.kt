@@ -3,6 +3,7 @@ package com.beeregg2001.komorebi.data
 import android.content.Context
 import android.util.Log
 import com.beeregg2001.komorebi.common.UrlBuilder
+import com.beeregg2001.komorebi.util.SharedGson
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -723,7 +724,7 @@ class SettingsRepository @Inject constructor(
             it[PREFERRED_STREAM_SOURCE] = snapshot.preferredSource
             it[EDCB_RECORD_PLAY_METHOD] = snapshot.edcbRecordPlayMethod
             it[CF_ACCESS_CLIENT_ID] = id; it[CF_ACCESS_CLIENT_SECRET] = secret
-            it[SMB_SERVER_LIST] = com.google.gson.Gson().toJson(smb)
+            it[SMB_SERVER_LIST] = SharedGson.instance.toJson(smb)
             it.syncAccount(KomorebiAccount(context))
         }
         cloudflareAccessConfiguration.first { it == saved.toCloudflareAccessConfiguration() }

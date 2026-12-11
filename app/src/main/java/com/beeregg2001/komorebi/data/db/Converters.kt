@@ -2,11 +2,11 @@ package com.beeregg2001.komorebi.data.db
 
 import androidx.room.TypeConverter
 import com.beeregg2001.komorebi.data.model.EpgGenre // ★忘れずにインポートしてください
-import com.google.gson.Gson
+import com.beeregg2001.komorebi.util.SharedGson
 import com.google.gson.reflect.TypeToken
 
 class Converters {
-    private val gson = Gson()
+    private val gson get() = SharedGson.instance
 
     // --- 既存のMap用コンバーター ---
     @TypeConverter

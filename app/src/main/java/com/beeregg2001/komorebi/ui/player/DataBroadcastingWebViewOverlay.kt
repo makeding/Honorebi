@@ -308,7 +308,7 @@ fun DataBroadcastingWebViewOverlay(
                     "B60 start: entry=${status.entryPath} captionTags=${status.captionComponentTags}"
                 )
                 webView.evaluateJavascript(
-                    "window.KomorebiB60?.start?.(${JSONObject.quote(payload.toString())})",
+                    "window.aribb60?.start?.(${JSONObject.quote(payload.toString())})",
                     null
                 )
                 return@collect
@@ -319,7 +319,7 @@ fun DataBroadcastingWebViewOverlay(
                 lastCaptionTagsKey = captionTagsKey
                 val tagsJson = JSONArray(status.captionComponentTags).toString()
                 webView.evaluateJavascript(
-                    "window.KomorebiB60?.setCaptionTracks?.($tagsJson)",
+                    "window.aribb60?.setCaptionTracks?.($tagsJson)",
                     null
                 )
             }
@@ -329,7 +329,7 @@ fun DataBroadcastingWebViewOverlay(
                 lastLctKey = lctKey
                 val value = status.lctBackgroundColorRgb?.toString() ?: "null"
                 webView.evaluateJavascript(
-                    "window.KomorebiB60?.updateLctBackgroundColor?.($value)",
+                    "window.aribb60?.updateLctBackgroundColor?.($value)",
                     null
                 )
             }
@@ -341,7 +341,7 @@ fun DataBroadcastingWebViewOverlay(
                 lastProgramPair = programPair
                 val programInfo = buildProgramInfo(status, latestChannel)
                 webView.evaluateJavascript(
-                    "window.KomorebiB60?.updateProgramInfo?.(" +
+                    "window.aribb60?.updateProgramInfo?.(" +
                         "${JSONObject.quote(programInfo.toString())})",
                     null
                 )
@@ -354,7 +354,7 @@ fun DataBroadcastingWebViewOverlay(
                 if (clockJson != null) {
                     lastClockSentAtMs = nowMs
                     webView.evaluateJavascript(
-                        "window.KomorebiB60?.updateBroadcastClock?.(" +
+                        "window.aribb60?.updateBroadcastClock?.(" +
                             "${JSONObject.quote(clockJson.toString())})",
                         null
                     )
@@ -368,7 +368,7 @@ fun DataBroadcastingWebViewOverlay(
         store.resourceChanges.collect { change ->
             if (!change.updated || change.generation != store.status.value.generation) return@collect
             webViewRef.value?.evaluateJavascript(
-                "window.KomorebiB60?.resourceChanged?.(" +
+                "window.aribb60?.resourceChanged?.(" +
                     "${JSONObject.quote(change.path)}, true)",
                 null
             )
@@ -386,7 +386,7 @@ fun DataBroadcastingWebViewOverlay(
                 put("data", packet.data)
             }
             webViewRef.value?.evaluateJavascript(
-                "window.KomorebiB60?.pushCaption?.(${JSONObject.quote(payload.toString())})",
+                "window.aribb60?.pushCaption?.(${JSONObject.quote(payload.toString())})",
                 null
             )
         }

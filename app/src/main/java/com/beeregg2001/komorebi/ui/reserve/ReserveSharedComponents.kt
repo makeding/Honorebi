@@ -114,7 +114,7 @@ fun DayOfWeekSelectionDialog(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.graphicsLayer { clip = false }
                 ) {
-                    items(dayOrder) { dayValue ->
+                    items(dayOrder, key = { it }) { dayValue ->
                         val isSelected = selected.contains(dayValue)
                         val isFirst = dayValue == dayOrder.first()
                         Surface(
@@ -240,7 +240,7 @@ fun NumberSelectionDialog(
                         .fillMaxWidth()
                         .graphicsLayer { clip = false }
                 ) {
-                    items(range.toList()) { num ->
+                    items(range.toList(), key = { it }) { num ->
                         val isInitial = num == initialValue
 
                         // ★ 修正: isHour と timeFormat に応じて表示テキストを生成

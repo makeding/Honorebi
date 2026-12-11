@@ -4,12 +4,12 @@ import android.accounts.Account
 import android.accounts.AccountManager
 import android.content.Context
 import com.beeregg2001.komorebi.data.auth.HonomiSession
-import com.google.gson.Gson
+import com.beeregg2001.komorebi.util.SharedGson
 
 /** The system account owns the recovery profile and session in a single atomic record. */
 class KomorebiAccount(context: Context) {
     private val manager = AccountManager.get(context)
-    private val gson = Gson()
+    private val gson get() = SharedGson.instance
 
     data class Record(val settings: Map<String, String> = emptyMap(), val session: HonomiSession? = null)
 

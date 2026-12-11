@@ -182,12 +182,21 @@ fun RecordListContent(
                     val specificRequester =
                         itemFocusRequesters.getOrPut(program.id) { FocusRequester() }
 
-                    LaunchedEffect(ticketManager.currentTicket, ticketManager.requestGeneration) {
-                        val ticket = ticketManager.currentTicket
-                        val generation = ticketManager.requestGeneration
-                        if (ticket == FocusTicket.TARGET_ID && program.id == ticketManager.targetProgramId) {
-                            ticketManager.restore(FocusTicket.TARGET_ID, generation, specificRequester, "Ticket_TARGET_ID")
+                    val targetGeneration by remember(program.id, ticketManager) {
+                        derivedStateOf {
+                            if (ticketManager.currentTicket == FocusTicket.TARGET_ID &&
+                                ticketManager.targetProgramId == program.id
+                            ) {
+                                ticketManager.requestGeneration
+                            } else {
+                                null
+                            }
                         }
+                    }
+
+                    LaunchedEffect(targetGeneration) {
+                        val generation = targetGeneration ?: return@LaunchedEffect
+                        ticketManager.restore(FocusTicket.TARGET_ID, generation, specificRequester, "Ticket_TARGET_ID")
                     }
 
                     RecordListItem(

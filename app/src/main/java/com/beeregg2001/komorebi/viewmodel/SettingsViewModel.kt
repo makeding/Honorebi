@@ -28,8 +28,8 @@ import com.beeregg2001.komorebi.util.UpdateState
 import com.beeregg2001.komorebi.data.auth.HonomiAuthRepository
 import com.beeregg2001.komorebi.data.auth.HonomiSession
 import com.beeregg2001.komorebi.data.model.DeviceAuthRequest
-import com.google.gson.Gson
 import com.beeregg2001.komorebi.data.recordCacheIdentity
+import com.beeregg2001.komorebi.util.SharedGson
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import com.google.gson.reflect.TypeToken
@@ -114,7 +114,7 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch { nhkExclusionRepository.setMode(mode) }
     }
 
-    private val gson = Gson()
+    private val gson get() = SharedGson.instance
     private val connectionUpdateMutex = Mutex()
     internal val screensaverImageStore = ScreensaverImageStore(context, settingsRepository)
 
@@ -530,7 +530,7 @@ class SettingsViewModel @Inject constructor(
         viewModelScope, SharingStarted.Eagerly, "FADE"
     )
     val screensaverImageUris: StateFlow<List<String>> = settingsRepository.screensaverImageUris
-        .map { json -> runCatching { Gson().fromJson(json, Array<String>::class.java)?.toList().orEmpty() }.getOrDefault(emptyList()) }
+        .map { json -> runCatching { gson.fromJson(json, Array<String>::class.java)?.toList().orEmpty() }.getOrDefault(emptyList()) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     val screensaverShowUpcoming: StateFlow<Boolean> = settingsRepository.screensaverShowUpcoming.stateIn(
         viewModelScope, SharingStarted.Eagerly, false
@@ -565,7 +565,7 @@ class SettingsViewModel @Inject constructor(
     }
 
     fun setScreensaverImageUris(uris: List<String>) = viewModelScope.launch(Dispatchers.IO) {
-        settingsRepository.saveString(SettingsRepository.SCREENSAVER_IMAGE_URIS, Gson().toJson(uris.distinct()))
+        settingsRepository.saveString(SettingsRepository.SCREENSAVER_IMAGE_URIS, gson.toJson(uris.distinct()))
     }
 
     suspend fun importScreensaverImages(uris: List<android.net.Uri>): List<String> =

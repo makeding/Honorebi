@@ -59,6 +59,7 @@ import androidx.tv.material3.*
 import com.beeregg2001.komorebi.common.AppStrings
 import com.beeregg2001.komorebi.common.safeRequestFocus
 import com.beeregg2001.komorebi.common.safeRequestFocusWithRetry
+import com.beeregg2001.komorebi.ui.focus.awaitNextFrame
 import com.beeregg2001.komorebi.ui.theme.tnum
 import com.beeregg2001.komorebi.ui.theme.KomorebiTheme
 import com.beeregg2001.komorebi.ui.theme.TvCardFocusBorderWidth
@@ -1333,7 +1334,7 @@ fun MultiSelectionDialog(
     val initialFocusRequester = remember { FocusRequester() }
 
     LaunchedEffect(Unit) {
-        delay(50); try {
+        awaitNextFrame(); try {
         initialFocusRequester.requestFocus()
     } catch (e: Exception) {
     }
@@ -1468,7 +1469,7 @@ fun ConfirmClearDialog(
 ) {
     val colors = KomorebiTheme.colors
     val focusRequester = remember { FocusRequester() }
-    LaunchedEffect(Unit) { delay(100); focusRequester.safeRequestFocus() }
+    LaunchedEffect(Unit) { awaitNextFrame(); focusRequester.safeRequestFocus() }
 
     Box(
         modifier = Modifier
