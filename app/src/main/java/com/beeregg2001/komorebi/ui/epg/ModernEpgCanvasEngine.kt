@@ -17,7 +17,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Schedule
-import androidx.compose.material3.CircularProgressIndicator
+import com.beeregg2001.komorebi.ui.components.EpgGridSkeleton
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -438,12 +438,7 @@ fun ModernEpgCanvasEngine_Smooth(
                 }
 
                 if (uiState is EpgUiState.Loading || epgState.isCalculating || (!hasRenderedFirstFrame && !isJumping)) {
-                    Box(
-                        Modifier
-                            .fillMaxSize()
-                            .background(colors.background.copy(alpha = 0.5f)),
-                        contentAlignment = Alignment.Center
-                    ) { CircularProgressIndicator(color = colors.textPrimary) }
+                    EpgGridSkeleton()
                 }
             }
         }

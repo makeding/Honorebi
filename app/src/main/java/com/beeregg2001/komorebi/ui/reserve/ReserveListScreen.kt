@@ -12,7 +12,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.CircularProgressIndicator
+import com.beeregg2001.komorebi.ui.components.ReserveListSkeleton
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
@@ -490,9 +490,7 @@ fun ReserveListScreen(
         }
 
         if (showBlockingSpinner) {
-            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(color = colors.textPrimary)
-            }
+            ReserveListSkeleton()
         } else {
             AnimatedContent(
                 targetState = selectedTabIndex,

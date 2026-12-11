@@ -16,7 +16,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Whatshot
-import androidx.compose.material3.CircularProgressIndicator
+import com.beeregg2001.komorebi.ui.components.LiveListSkeleton
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
@@ -271,7 +271,7 @@ fun LiveContent(
                 if (backendType == "TIF" && !isLoading) {
                     Text(channelError ?: "テレビ入力がありません。設定から入力の登録とチャンネルスキャンを行ってください。", color = colors.textPrimary)
                 } else {
-                    CircularProgressIndicator(color = colors.textPrimary.copy(alpha = 0.5f))
+                    LiveListSkeleton()
                 }
             }
         } else {

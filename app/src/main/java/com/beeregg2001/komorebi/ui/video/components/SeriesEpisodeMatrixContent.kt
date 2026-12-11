@@ -6,7 +6,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.CircularProgressIndicator
+import com.beeregg2001.komorebi.ui.components.SeriesEpisodeMatrixSkeleton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -156,10 +156,7 @@ fun SeriesEpisodeMatrixContent(
             Spacer(Modifier.height(14.dp))
 
             when {
-                state.isLoading -> Box(
-                    modifier = Modifier.fillMaxWidth().height(128.dp),
-                    contentAlignment = Alignment.Center,
-                ) { CircularProgressIndicator(color = colors.accent) }
+                state.isLoading -> SeriesEpisodeMatrixSkeleton()
 
                 state.errorMessage != null -> Box(
                     modifier = Modifier.fillMaxWidth().height(96.dp),

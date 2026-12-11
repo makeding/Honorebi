@@ -8,7 +8,7 @@ import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.material3.CircularProgressIndicator
+import com.beeregg2001.komorebi.ui.components.EpgSearchResultsSkeleton
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
@@ -51,9 +51,9 @@ fun EpgSearchResultsScreen(
                     .focusRequester(listFocusRequester)
                     .focusProperties { up = backButtonFocusRequester }
                     .focusable(),
-                contentAlignment = Alignment.Center
+                contentAlignment = Alignment.TopCenter
             ) {
-                CircularProgressIndicator(color = colors.textPrimary)
+                EpgSearchResultsSkeleton()
             }
         } else if (searchResults.isEmpty()) {
             Box(
