@@ -29,13 +29,23 @@ object SmbThumbnailCapturer {
         return File(dir, "$hex.jpg")
     }
 
+    fun validCachedFileFor(context: Context, smbPath: String): File? {
+        val file = cacheFileFor(context, smbPath)
+        if (!file.exists() || file.length() <= 0L) return null
+        val decoded = runCatching { android.graphics.BitmapFactory.decodeFile(file.absolutePath) }.getOrNull()
+            ?: return null
+        val uniform = isMostlyUniformFrame(decoded)
+        decoded.recycle()
+        return if (uniform) null else file
+    }
+
     suspend fun captureFromView(
         context: Context,
         rootView: View,
         smbPath: String,
     ): String? {
         val targetFile = cacheFileFor(context, smbPath)
-        if (targetFile.exists() && targetFile.length() > 0L) {
+        if (validCachedFileFor(context, smbPath) != null) {
             return targetFile.absolutePath
         }
 

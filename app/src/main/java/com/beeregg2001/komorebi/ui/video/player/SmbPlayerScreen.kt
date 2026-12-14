@@ -148,8 +148,8 @@ internal fun SmbPlayerScreen(
     val appContext = androidx.compose.ui.platform.LocalContext.current.applicationContext
     var capturedThumbPath by remember(metadata.stableId) {
         mutableStateOf(
-            item.thumbnailUrl ?: SmbThumbnailCapturer.cacheFileFor(appContext, item.path)
-                .takeIf { it.exists() && it.length() > 0L }?.absolutePath,
+            SmbThumbnailCapturer.validCachedFileFor(appContext, item.path)?.absolutePath
+                ?: item.thumbnailUrl?.takeIf { java.io.File(it).exists() },
         )
     }
     var sourceRequest by remember(metadata.stableId) {

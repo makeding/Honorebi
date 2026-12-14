@@ -130,6 +130,7 @@ private fun BelowCardMetadata(
     logoUrl: String = "",
     shouldCropLogo: Boolean = false,
     allowNetworkImages: Boolean = true,
+    isSmb: Boolean = false,
 ) {
     val colors = KomorebiTheme.colors
     val context = LocalContext.current
@@ -171,20 +172,38 @@ private fun BelowCardMetadata(
                         contentDescription = null,
                         contentScale = if (shouldCropLogo) ContentScale.Crop else ContentScale.Fit,
                         modifier = Modifier
+                            .padding(top = 1.dp)
                             .width(24.dp)
-                            .height(14.dp)
+                            .height(13.dp)
                             .clip(RoundedCornerShape(2.dp)),
                     )
+                } else if (isSmb) {
+                    Box(
+                        modifier = Modifier
+                            .padding(top = 1.dp)
+                            .height(13.dp)
+                            .clip(RoundedCornerShape(2.dp))
+                            .background(colors.accent.copy(alpha = 0.22f))
+                            .padding(horizontal = 4.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = "SMB",
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontSize = 9.sp,
+                                lineHeight = 9.sp,
+                                fontWeight = FontWeight.Bold,
+                                platformStyle = PlatformTextStyle(includeFontPadding = false),
+                            ),
+                            color = colors.accent,
+                        )
+                    }
                 }
                 Text(
                     text = subtitle,
                     style = MaterialTheme.typography.labelMedium.tnum.copy(
                         lineHeight = 14.sp,
                         platformStyle = PlatformTextStyle(includeFontPadding = false),
-                        lineHeightStyle = LineHeightStyle(
-                            alignment = LineHeightStyle.Alignment.Center,
-                            trim = LineHeightStyle.Trim.Both,
-                        ),
                     ),
                     color = if (isFocused) colors.textSecondary else colors.textMuted,
                     maxLines = 1,
@@ -520,6 +539,7 @@ fun VideoWatchHistoryCard(
                 logoUrl = logoUrl,
                 shouldCropLogo = shouldCropLogo,
                 allowNetworkImages = allowNetworkImages,
+                isSmb = historyItem.smbPath != null,
             )
         }
     }
