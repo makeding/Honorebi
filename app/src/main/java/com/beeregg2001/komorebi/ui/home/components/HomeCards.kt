@@ -458,7 +458,6 @@ fun WatchHistoryCard(
                                 contentDescription = null,
                                 contentScale = if (shouldCropLogo) ContentScale.Crop else ContentScale.Fit,
                                 modifier = Modifier
-                                    .padding(top = 1.dp)
                                     .width(24.dp)
                                     .height(13.dp)
                                     .clip(RoundedCornerShape(2.dp)),
@@ -466,7 +465,6 @@ fun WatchHistoryCard(
                         } else if (history.smbPath != null) {
                             Box(
                                 modifier = Modifier
-                                    .padding(top = 1.dp)
                                     .height(13.dp)
                                     .clip(RoundedCornerShape(2.dp))
                                     .background(colors.accent.copy(alpha = 0.22f))
@@ -488,7 +486,8 @@ fun WatchHistoryCard(
                         Text(
                             text = metaText,
                             style = MaterialTheme.typography.labelMedium.tnum.copy(
-                                lineHeight = 14.sp,
+                                fontSize = 12.sp,
+                                lineHeight = 12.sp,
                                 platformStyle = androidx.compose.ui.text.PlatformTextStyle(includeFontPadding = false),
                             ),
                             color = if (isFocused) colors.accent else colors.textSecondary,
