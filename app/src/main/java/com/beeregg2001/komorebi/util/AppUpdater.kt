@@ -203,6 +203,12 @@ class AppUpdater @Inject constructor(
     }
 
     private fun restoreInstallState(): UpdateState {
+        val sessionId = installPreferences.getInt("session_id", -1)
+        if (sessionId >= 0 && getCurrentVersionCode() > installPreferences.getLong("previous_version", Long.MAX_VALUE)) {
+            installPreferences.edit().remove("session_id").remove("confirmation").remove("error")
+                .putString("result", "success").commit()
+            return UpdateState.UpToDate
+        }
         installPreferences.getString("error", null)?.let { return UpdateState.Error(it, installationFailure = true) }
         installPreferences.getString("confirmation", null)?.let {
             return try {
@@ -214,12 +220,7 @@ class AppUpdater @Inject constructor(
                 )
             }
         }
-        val sessionId = installPreferences.getInt("session_id", -1)
         if (sessionId >= 0) {
-            if (getCurrentVersionCode() > installPreferences.getLong("previous_version", Long.MAX_VALUE)) {
-                installPreferences.edit().remove("session_id").putString("result", "success").commit()
-                return UpdateState.UpToDate
-            }
             if (context.packageManager.packageInstaller.getSessionInfo(sessionId) != null) return UpdateState.Installing
             // A missing session alone never establishes success. A late callback may still replace this error.
             val error = "更新が完了したことを確認できませんでした。更新を再確認してください [INSTALL_INTERRUPTED]"
