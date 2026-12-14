@@ -669,6 +669,10 @@ class SettingsRepository @Inject constructor(
     suspend fun connectionSettings(): ConnectionSettingsSnapshot =
         context.dataStore.data.first().connectionSettingsSnapshot()
 
+    suspend fun storedSmbPassword(serverId: String): String =
+        if (serverId.isBlank()) ""
+        else context.dataStore.data.first().storedSmbServers().firstOrNull { it.id == serverId }?.password.orEmpty()
+
     /** All source fields and the main system become visible in one DataStore transaction. */
     suspend fun saveConnectionSettings(snapshot: ConnectionSettingsSnapshot, beforeCommit: () -> Unit = {}): ConnectionSettingsSnapshot = networkSettingsMutex.withLock {
         val sources = requireNotNull(snapshot.sources) { "接続先を入力してください。" }

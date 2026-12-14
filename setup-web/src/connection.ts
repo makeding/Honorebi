@@ -26,6 +26,12 @@ export interface SmbServer {
   password: string | null;
   passwordConfigured: boolean;
 }
+export interface SmbTestResult {
+  ok: boolean;
+  itemCount?: number | null;
+  code?: string | null;
+  message: string;
+}
 export interface ConnectionSnapshot {
   sources: ConnectionSource[];
   mainSystem: MainSystem | null;
@@ -190,8 +196,21 @@ export function canSave(
     sources.every(validSource)
   );
 }
+export function canTestSmbServer(s: SmbServer): boolean {
+  const ip = s.ip.trim();
+  return ip !== "" && !/\s/.test(ip) && isPort(s.port);
+}
 export function validSmbServer(s: SmbServer): boolean {
-  return s.name.trim() !== "" && s.ip.trim() !== "" && isPort(s.port);
+  return s.name.trim() !== "" && canTestSmbServer(s);
+}
+export function smbTestBody(s: SmbServer) {
+  return {
+    id: s.id,
+    ip: s.ip.trim(),
+    port: String(s.port.trim() || "445"),
+    user: s.user.trim(),
+    ...(s.password !== null ? { password: s.password } : {}),
+  };
 }
 export function saveBody(s: ConnectionSnapshot) {
   return {

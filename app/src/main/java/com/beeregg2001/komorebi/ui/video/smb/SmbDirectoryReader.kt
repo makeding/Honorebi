@@ -17,19 +17,23 @@ open class SmbDirectoryReader @Inject constructor() {
             path.startsWith("smb://$host:$port/") || path.startsWith("smb://$host/")
         }
         val context = SmbContextBuilder.build(server?.user.orEmpty(), server?.password.orEmpty())
-        SmbFile(path, context).use { directory ->
-            if (!directory.exists()) throw FileNotFoundException()
-            directory.listFiles().orEmpty().mapNotNull { child ->
-                child.use {
-                    if (child.name.startsWith('.')) null else SmbItem(
-                        name = child.name.replace("/", ""),
-                        path = child.url.toString(),
-                        isDirectory = child.isDirectory,
-                        size = runCatching { child.length() }.getOrDefault(0L),
-                        lastModified = runCatching { child.lastModified() }.getOrDefault(0L),
-                    )
+        try {
+            SmbFile(path, context).use { directory ->
+                if (!directory.exists()) throw FileNotFoundException()
+                directory.listFiles().orEmpty().mapNotNull { child ->
+                    child.use {
+                        if (child.name.startsWith('.')) null else SmbItem(
+                            name = child.name.replace("/", ""),
+                            path = child.url.toString(),
+                            isDirectory = child.isDirectory,
+                            size = runCatching { child.length() }.getOrDefault(0L),
+                            lastModified = runCatching { child.lastModified() }.getOrDefault(0L),
+                        )
+                    }
                 }
             }
+        } finally {
+            context.close()
         }
     }
 }

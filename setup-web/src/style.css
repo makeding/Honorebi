@@ -403,17 +403,74 @@ h1 {
 }
 .smb-card {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 14px;
-  padding: 2px 16px 18px;
+  padding: 16px;
   border: 1px solid #63474d;
-  border-radius: 12px;
+  border-radius: 14px;
+  background: #322124;
 }
-.smb-card label {
-  padding-top: 12px;
+.smb-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid #63474d;
 }
-.smb-card .secondary {
-  align-self: end;
+.smb-card-title {
+  min-width: 0;
+  display: grid;
+  gap: 3px;
+}
+.smb-card-title strong,
+.smb-card-title small {
+  overflow-wrap: anywhere;
+}
+.smb-card-title small {
+  color: #cdbdbf;
+  font-size: 0.85rem;
+}
+.smb-remove-btn {
+  min-height: 38px;
+  padding: 0 14px;
+}
+.smb-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 14px;
+}
+.smb-field-wide {
+  grid-column: 1 / -1;
+}
+.smb-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+.smb-feedback {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+}
+.smb-feedback > * {
+  width: 100%;
+  margin: 0;
+}
+.smb-test-pending {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  color: #e8d9db;
+  background: #211618;
+}
+.spinner-sm {
+  width: 18px;
+  height: 18px;
+  border-width: 2px;
+  flex-shrink: 0;
 }
 .empty-note {
   margin: 0;
@@ -461,8 +518,11 @@ h1 {
   color: #ffb4c8;
 }
 @media (max-width: 520px) {
-  .smb-card {
+  .smb-fields {
     grid-template-columns: 1fr;
+  }
+  .smb-field-wide {
+    grid-column: auto;
   }
   .block-title {
     align-items: center;

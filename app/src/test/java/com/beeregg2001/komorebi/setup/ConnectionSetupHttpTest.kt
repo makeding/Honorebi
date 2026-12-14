@@ -207,4 +207,75 @@ class ConnectionSetupHttpTest {
         assertEquals("MIRAKURUN_ONLY", ConnectionSourcePolicy.resolve("KONOMITV", configured))
         assertEquals("KONOMITV", ConnectionSourcePolicy.resolve(null, emptyList()))
     }
+
+    @Test fun smbConnectionTestRouteValidatesSessionAndInputAndBuildsShareUrls() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Application>()
+        val repository = SettingsRepository(context)
+        val gson = GsonBuilder().serializeNulls().create()
+        var session: ConnectionSetupSession? = ConnectionSetupSession("smb-token")
+        var lastRequest: SmbConnectionTestRequest? = null
+        var lastPassword: String? = null
+        val server = embeddedServer(CIO, host = "127.0.0.1", port = 0) {
+            routing {
+                connectionSetupRoutes(
+                    session = { session },
+                    read = { repository.connectionSettings() },
+                    save = { repository.saveConnectionSettings(it) },
+                    readAsset = { path -> context.assets.open(path).use { it.readBytes() } },
+                    testSmb = { req ->
+                        lastRequest = req
+                        lastPassword = req.password ?: repository.storedSmbPassword(req.id)
+                        SmbConnectionTestResult(ok = true, itemCount = 3, message = "接続に成功しました（3 件）")
+                    },
+                )
+            }
+        }.start(wait = false)
+        try {
+            val port = server.engine.resolvedConnectors().first().port
+            val client = OkHttpClient()
+            fun postTest(body: String, token: String = "smb-token"): Pair<Int, String> {
+                val request = Request.Builder().url("http://127.0.0.1:$port/api/connections/smb/test")
+                    .header("X-Setup-Token", token)
+                    .post(body.toRequestBody("application/json".toMediaType())).build()
+                return client.newCall(request).execute().use { it.code to it.body!!.string() }
+            }
+
+            assertEquals(401, postTest("""{"ip":"192.168.1.50","port":"445"}""", token = "wrong").first)
+            assertEquals(400, postTest("""{"ip":"","port":"445"}""").first)
+            assertEquals(400, postTest("""{"ip":"192.168.1.50","port":"99999"}""").first)
+
+            val initial = repository.connectionSettings()
+            repository.saveConnectionSettings(
+                initial.copy(
+                    mainSystem = "TIF",
+                    smbServers = listOf(ConnectionSmbSettings("nas-1", "NAS", "192.168.1.50/Recorded", "445", "alice", "stored-pass")),
+                ),
+            )
+
+            val okWithStored = postTest("""{"id":"nas-1","ip":"192.168.1.50/Recorded","port":"445","user":"alice"}""")
+            assertEquals(200, okWithStored.first)
+            val result = gson.fromJson(okWithStored.second, SmbConnectionTestResult::class.java)
+            assertTrue(result.ok)
+            assertEquals(3, result.itemCount)
+            assertEquals("192.168.1.50/Recorded", lastRequest?.ip)
+            assertEquals("stored-pass", lastPassword)
+
+            val okWithOverride = postTest("""{"id":"nas-1","ip":"192.168.1.50","port":"","user":"alice","password":""}""")
+            assertEquals(200, okWithOverride.first)
+            assertEquals("445", lastRequest?.port)
+            assertEquals("", lastPassword)
+
+            assertEquals(
+                "smb://192.168.1.50:445/" to "",
+                com.beeregg2001.komorebi.ui.video.smb.SmbConnectionTester.buildTestUrl("192.168.1.50", "445"),
+            )
+            assertEquals(
+                "smb://192.168.1.50:445/Recorded/" to "Recorded",
+                com.beeregg2001.komorebi.ui.video.smb.SmbConnectionTester.buildTestUrl("192.168.1.50/Recorded/", ""),
+            )
+        } finally {
+            session?.revoke()
+            server.stop(0, 1000)
+        }
+    }
 }

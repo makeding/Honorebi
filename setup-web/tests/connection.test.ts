@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   blankSnapshot,
   canSave,
+  canTestSmbServer,
   connectionPlaceholder,
   isConfigured,
   isHttpPort,
@@ -9,7 +10,10 @@ import {
   resolveMainSystem,
   saveBody,
   setupTokenFromHash,
+  smbTestBody,
+  validSmbServer,
   type ConnectionSource,
+  type SmbServer,
 } from "../src/connection";
 
 const source = (
@@ -103,5 +107,33 @@ describe("connection form behavior", () => {
     const body = saveBody(blankSnapshot());
     expect(JSON.stringify(body)).not.toContain("account");
     expect(JSON.stringify(body)).not.toContain("Setup-Token");
+  });
+  it("validates SMB servers and builds test payloads without leaking null passwords", () => {
+    const base: SmbServer = {
+      id: "nas-1",
+      name: "",
+      ip: "192.168.1.50/Recorded",
+      port: "445",
+      user: "alice",
+      password: null,
+      passwordConfigured: true,
+    };
+    expect(canTestSmbServer(base)).toBe(true);
+    expect(validSmbServer(base)).toBe(false);
+    expect(canTestSmbServer({ ...base, ip: "192.168.1.50 /Recorded" })).toBe(false);
+    expect(canTestSmbServer({ ...base, port: "0" })).toBe(false);
+    expect(smbTestBody(base)).toEqual({
+      id: "nas-1",
+      ip: "192.168.1.50/Recorded",
+      port: "445",
+      user: "alice",
+    });
+    expect(smbTestBody({ ...base, password: "" })).toEqual({
+      id: "nas-1",
+      ip: "192.168.1.50/Recorded",
+      port: "445",
+      user: "alice",
+      password: "",
+    });
   });
 });

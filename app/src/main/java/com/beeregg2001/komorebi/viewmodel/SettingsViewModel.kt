@@ -1127,6 +1127,12 @@ class SettingsViewModel @Inject constructor(
                                 read = { settingsRepository.connectionSettings().copy(account = com.beeregg2001.komorebi.data.ConnectionAccountSettings(honomiSession.value?.userName)) },
                                 save = { saveWebConnectionSettings(it) },
                                 readAsset = { path -> context.assets.open(path).use { it.readBytes() } },
+                                testSmb = { req ->
+                                    val password = req.password ?: settingsRepository.storedSmbPassword(req.id)
+                                    com.beeregg2001.komorebi.ui.video.smb.SmbConnectionTester.test(
+                                        req.ip, req.port, req.user, password,
+                                    )
+                                },
                             )
                             screensaverSetupRoutes(
                                 session = { _connectionSetupState.value.session },

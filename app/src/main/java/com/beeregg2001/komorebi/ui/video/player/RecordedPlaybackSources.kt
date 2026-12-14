@@ -407,9 +407,15 @@ internal fun buildRecordedExtractorsFactory(
     onRawMmtsSubtitleData: (com.beeregg2001.komorebi.util.mmts.B62SubtitleSample) -> Unit,
     dataBroadcastingCallback: B60DataBroadcastingCallback?,
     seekResolutionRef: AtomicReference<RecordedSeekResolution?>? = null,
-): ExtractorsFactory = ExtractorsFactory {
+): ExtractorsFactory = object : ExtractorsFactory {
+    override fun createExtractors(): Array<Extractor> = create(false)
+
+    override fun createExtractors(uri: Uri, responseHeaders: Map<String, List<String>>): Array<Extractor> =
+        create(uri.scheme in setOf("smb", "file", "content"))
+
+    private fun create(allowCuesSeek: Boolean): Array<Extractor> {
     if (constructionKey.isRawMmtsPlayback) {
-        return@ExtractorsFactory TlvExtractorsFactory(
+        return TlvExtractorsFactory(
             preferredVideoPacketId = null,
             enableSeeking = true,
             enableDurationProbe = true,
@@ -446,7 +452,7 @@ internal fun buildRecordedExtractorsFactory(
                     DefaultTsPayloadReaderFactory.FLAG_DETECT_ACCESS_UNITS
             )
             setTsExtractorMode(TsExtractor.MODE_SINGLE_PMT)
-            setMatroskaExtractorFlags(MatroskaExtractor.FLAG_DISABLE_SEEK_FOR_CUES)
+            if (!allowCuesSeek) setMatroskaExtractorFlags(MatroskaExtractor.FLAG_DISABLE_SEEK_FOR_CUES)
         }.createExtractors()
     }
 
@@ -474,7 +480,8 @@ internal fun buildRecordedExtractorsFactory(
             }
         }
     }
-    extractors
+    return extractors
+    }
 }
 
 private fun seekMapWrappedTsExtractor(

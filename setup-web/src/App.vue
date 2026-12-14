@@ -3,6 +3,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue"
 import {
   blankSnapshot,
   canSave as canSaveConnection,
+  canTestSmbServer,
   connectionPlaceholder,
   isConfigured,
   normalizeSnapshot,
@@ -10,12 +11,14 @@ import {
   resolveMainSystem,
   saveBody,
   setupTokenFromHash,
+  smbTestBody,
   sourceIds,
   validSmbServer,
   validAccess,
   validSource,
   type ConnectionSnapshot,
   type SmbServer,
+  type SmbTestResult,
   type SourceId,
 } from "./connection";
 import { draftKey, editableSettings, createDraft, applyDraft } from "./draft";
@@ -268,6 +271,56 @@ function newSmbId() {
     "",
   );
 }
+type SmbTestState = {
+  status: "idle" | "testing" | "success" | "failure";
+  message: string;
+};
+const smbTests = ref<Record<string, SmbTestState>>({});
+function smbTestState(id: string): SmbTestState {
+  return smbTests.value[id] ?? { status: "idle", message: "" };
+}
+function clearSmbTest(id: string) {
+  if (smbTests.value[id]) delete smbTests.value[id];
+}
+function clearSmbPassword(server: SmbServer) {
+  server.password = "";
+  clearSmbTest(server.id);
+}
+async function testSmb(server: SmbServer) {
+  if (controlsLocked.value || !canTestSmbServer(server)) return;
+  if (smbTestState(server.id).status === "testing") return;
+  smbTests.value[server.id] = {
+    status: "testing",
+    message: "SMB サーバーへの接続を確認しています…",
+  };
+  try {
+    const result = (await request(
+      "/api/connections/smb/test",
+      "POST",
+      smbTestBody(server),
+    )) as SmbTestResult;
+    if (result.ok) {
+      smbTests.value[server.id] = {
+        status: "success",
+        message: result.message || "接続に成功しました。",
+      };
+    } else {
+      const suffix = result.code ? ` (${result.code})` : "";
+      smbTests.value[server.id] = {
+        status: "failure",
+        message: `${result.message || "接続に失敗しました。"}${suffix}`,
+      };
+    }
+  } catch (cause) {
+    smbTests.value[server.id] = {
+      status: "failure",
+      message:
+        cause instanceof Error
+          ? cause.message
+          : "接続テストを実行できませんでした。",
+    };
+  }
+}
 function addSmb() {
   snapshot.value.smbServers.push({
     id: newSmbId(),
@@ -303,10 +356,12 @@ function handleConfirmKey(event: KeyboardEvent) {
   }
 }
 async function confirmRemove() {
-  if (removeTarget.value)
+  if (removeTarget.value) {
+    clearSmbTest(removeTarget.value.id);
     snapshot.value.smbServers = snapshot.value.smbServers.filter(
       (s) => s.id !== removeTarget.value?.id,
     );
+  }
   removeTarget.value = null;
   await nextTick(); addSmbButton.value?.focus();
 }
@@ -625,7 +680,9 @@ onBeforeUnmount(stopPolling);
           <div class="block-title">
             <div>
               <h2>SMB サーバー</h2>
-              <p>録画ファイルを参照するサーバーを追加できます。</p>
+              <p>
+                録画ファイルを参照する NAS や共有フォルダを追加できます。アドレスは「IP」または「IP/共有フォルダ」の形式で入力します。
+              </p>
             </div>
             <button
               class="secondary"
@@ -642,56 +699,119 @@ onBeforeUnmount(stopPolling);
             :key="server.id"
             class="smb-card"
           >
-            <label
-              >名前<input
-                v-model="server.name"
-                :disabled="controlsLocked" /></label
-            ><label
-              >アドレス<input
-                v-model="server.ip"
-                :disabled="controlsLocked" /></label
-            ><label
-              >ポート<input
-                v-model="server.port"
+            <div class="smb-card-header">
+              <div class="smb-card-title">
+                <strong>{{ server.name.trim() || "新しい SMB サーバー" }}</strong>
+                <small>{{
+                  server.ip.trim()
+                    ? `${server.ip.trim()}:${server.port || "445"}`
+                    : "アドレス未入力"
+                }}</small>
+              </div>
+              <button
+                class="secondary danger smb-remove-btn"
+                type="button"
                 :disabled="controlsLocked"
-                inputmode="numeric" /></label
-            ><label
-              >ユーザー名<input
-                v-model="server.user"
-                :disabled="controlsLocked"
-                autocomplete="username" /></label
-            ><label
-              >パスワード<input
-                v-model="server.password"
-                :disabled="controlsLocked"
-                type="password"
-                :placeholder="
-                  server.passwordConfigured
-                    ? '設定済み（変更する場合のみ入力）'
-                    : ''
+                @click="requestRemove(server, $event)"
+              >
+                削除
+              </button>
+            </div>
+            <div class="smb-fields">
+              <label
+                >名前<input
+                  v-model="server.name"
+                  :disabled="controlsLocked"
+                  placeholder="例: 自宅 NAS" /></label
+              ><label
+                >ポート<input
+                  v-model="server.port"
+                  :disabled="controlsLocked"
+                  inputmode="numeric"
+                  placeholder="445"
+                  @input="clearSmbTest(server.id)" /></label
+              ><label class="smb-field-wide"
+                >アドレス（IP / 共有フォルダ）<input
+                  v-model="server.ip"
+                  :disabled="controlsLocked"
+                  inputmode="url"
+                  placeholder="例: 192.168.1.50/Recorded"
+                  @input="clearSmbTest(server.id)" /></label
+              ><label
+                >ユーザー名<input
+                  v-model="server.user"
+                  :disabled="controlsLocked"
+                  autocomplete="username"
+                  placeholder="ゲスト接続の場合は空欄"
+                  @input="clearSmbTest(server.id)" /></label
+              ><label
+                >パスワード<input
+                  v-model="server.password"
+                  :disabled="controlsLocked"
+                  type="password"
+                  :placeholder="
+                    server.passwordConfigured
+                      ? '設定済み（変更する場合のみ入力）'
+                      : 'ゲスト接続の場合は空欄'
+                  "
+                  autocomplete="new-password"
+                  @input="clearSmbTest(server.id)"
+              /></label>
+            </div>
+            <div class="smb-actions">
+              <button
+                class="secondary"
+                type="button"
+                :disabled="
+                  controlsLocked ||
+                  !canTestSmbServer(server) ||
+                  smbTestState(server.id).status === 'testing'
                 "
-                autocomplete="new-password" /></label
-            >
-            <button
-              v-if="server.passwordConfigured && server.password === null"
-              class="secondary"
-              type="button"
-              :disabled="controlsLocked"
-              @click="server.password = ''"
-            >
-              パスワードを消去
-            </button>
-            <button
-              class="secondary danger"
-              type="button"
-              :disabled="controlsLocked"
-              @click="requestRemove(server, $event)"
-            >
-              削除
-            </button>
-            <p v-if="!validSmbServer(server)" class="field-error">
-              名前、アドレス、ポート番号を確認してください。
-            </p>
+                @click="testSmb(server)"
+              >
+                {{
+                  smbTestState(server.id).status === "testing"
+                    ? "接続テスト中…"
+                    : "接続テスト"
+                }}
+              </button>
+              <button
+                v-if="server.passwordConfigured && server.password === null"
+                class="secondary"
+                type="button"
+                :disabled="controlsLocked"
+                @click="clearSmbPassword(server)"
+              >
+                パスワードを消去
+              </button>
+            </div>
+            <div class="smb-feedback" aria-live="polite">
+              <p v-if="!validSmbServer(server)" class="field-error">
+                名前、アドレス（空白不可）、ポート番号を確認してください。
+              </p>
+              <p
+                v-else-if="smbTestState(server.id).status === 'testing'"
+                class="smb-test-pending"
+                role="status"
+              >
+                <span class="spinner spinner-sm" />
+                {{ smbTestState(server.id).message }}
+              </p>
+              <p
+                v-else-if="smbTestState(server.id).status === 'success'"
+                class="success"
+                role="status"
+              >
+                {{ smbTestState(server.id).message }}
+              </p>
+              <p
+                v-else-if="smbTestState(server.id).status === 'failure'"
+                class="save-error"
+                role="alert"
+              >
+                {{ smbTestState(server.id).message }}
+              </p>
+            </div>
           </div>
           <p v-if="snapshot.smbServers.length === 0" class="empty-note">
             SMB サーバーは未登録です。

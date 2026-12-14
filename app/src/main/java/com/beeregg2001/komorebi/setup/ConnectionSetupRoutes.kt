@@ -58,11 +58,31 @@ class SetupExpiredException : IllegalStateException()
 
 data class ConnectionSetupUiState(val session: ConnectionSetupSession? = null, val error: String? = null)
 
+@androidx.annotation.Keep
+data class SmbConnectionTestRequest(
+    val id: String = "",
+    val ip: String = "",
+    val port: String = "445",
+    val user: String = "",
+    val password: String? = null,
+)
+
+@androidx.annotation.Keep
+data class SmbConnectionTestResult(
+    val ok: Boolean,
+    val itemCount: Int? = null,
+    val code: String? = null,
+    val message: String,
+)
+
 fun Route.connectionSetupRoutes(
     session: () -> ConnectionSetupSession?,
     read: suspend () -> ConnectionSettingsSnapshot,
     save: suspend (ConnectionSettingsSnapshot) -> ConnectionSettingsSnapshot,
     readAsset: (String) -> ByteArray,
+    testSmb: suspend (SmbConnectionTestRequest) -> SmbConnectionTestResult = {
+        SmbConnectionTestResult(ok = false, code = "UNSUPPORTED", message = "SMB 接続テストに対応していません。")
+    },
 ) {
     val gson = GsonBuilder().serializeNulls().create()
     get("/connections") {
@@ -115,5 +135,28 @@ fun Route.connectionSetupRoutes(
             }
             call.respondText(gson.toJson(saved), ContentType.Application.Json)
         } catch (error: Exception) { call.setupFailure(error) }
+    }
+    post("/api/connections/smb/test") {
+        val current = session()
+        call.response.headers.append("Cache-Control", "no-store")
+        if (current == null) { call.setupExpired(); return@post }
+        try {
+            if (!current.accepts(call.request.headers["X-Setup-Token"])) throw SetupExpiredException()
+            val body = call.receiveText()
+            require(body.length <= 8192) { "入力内容が長すぎます。" }
+            val payload = requireNotNull(gson.fromJson(body, SmbConnectionTestRequest::class.java)) {
+                "入力内容を確認してください。"
+            }
+            val ip = payload.ip.trim()
+            require(ip.isNotEmpty() && ip.none(Char::isWhitespace)) {
+                "SMB サーバーのアドレスを入力してください。"
+            }
+            val port = payload.port.trim().ifEmpty { "445" }
+            require(port.toIntOrNull() in 1..65535) {
+                "ポート番号は 1〜65535 で入力してください。"
+            }
+            val result = testSmb(payload.copy(ip = ip, port = port))
+            call.respondText(gson.toJson(result), ContentType.Application.Json)
+        } catch (error: Exception) { call.setupFailure(error, code = "SMB_TEST_FAILED") }
     }
 }
