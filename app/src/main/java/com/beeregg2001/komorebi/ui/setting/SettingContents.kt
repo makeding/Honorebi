@@ -343,7 +343,10 @@ fun PlaybackSettingsContent(
     onSeekStep: () -> Unit,
     onPreferOriginalMpegTs: () -> Unit,
     onToggleMirakurunDual: () -> Unit,
-    onClick: (FocusRequester) -> Unit
+    onClick: (FocusRequester) -> Unit,
+    smbTitleMode: String = "FRIENDLY",
+    smbTitleModeR: FocusRequester = remember { FocusRequester() },
+    onSmbTitleMode: () -> Unit = {},
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(24.dp)) {
         Text(
@@ -503,9 +506,23 @@ fun PlaybackSettingsContent(
                 modifier = Modifier.focusRequester(mirakurunDualR).focusProperties {
                     left = sidebarR
                     up = seekStepR
-                    down = FocusRequester.Cancel
+                    down = smbTitleModeR
                 },
                 onClick = { onClick(mirakurunDualR); onToggleMirakurunDual() }
+            )
+        }
+
+        SettingsSection("ファイルライブラリ (SMB) 再生設定") {
+            SettingItem(
+                title = "動画タイトルの表示",
+                value = if (smbTitleMode == "RAW") "ファイル名そのまま" else "フレンドリー表示（標準）",
+                icon = Icons.Default.Subtitles,
+                modifier = Modifier.focusRequester(smbTitleModeR).focusProperties {
+                    left = sidebarR
+                    up = mirakurunDualR
+                    down = FocusRequester.Cancel
+                },
+                onClick = { onClick(smbTitleModeR); onSmbTitleMode() }
             )
         }
     }

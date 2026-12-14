@@ -14,9 +14,12 @@ data class SmbPlaybackMetadata(
     val lastModifiedMs: Long,
 ) {
     companion object {
-        fun from(item: SmbItem) = SmbPlaybackMetadata(
+        fun from(
+            item: SmbItem,
+            titleMode: SmbTitleMode = SmbTitleMode.FRIENDLY,
+        ) = SmbPlaybackMetadata(
             stableId = "smb:${item.path}",
-            title = item.name,
+            title = SmbTitleFormatter.formatTitle(item.name, titleMode),
             location = item.path,
             thumbnailUrl = item.thumbnailUrl,
             sizeBytes = item.size,

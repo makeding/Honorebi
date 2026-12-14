@@ -21,17 +21,26 @@ internal fun BoxScope.SmbWallClock(
     isProgramInfoOpen: Boolean,
     cropMode: PlayerCropMode,
     isPiPMode: Boolean,
+    positionMs: () -> Long = { 0L },
+    durationMs: Long = 0L,
+    speed: Float = 1f,
     now: () -> ZonedDateTime = { ZonedDateTime.now() },
 ) {
-    // Local files have no news classification or broadcast end time.
     if (showControls && !isSubMenuOpen && !isProgramInfoOpen &&
-        cropMode == PlayerCropMode.HIDDEN && !isPiPMode &&
-        clockMode.showsCurrentTime(null)
+        cropMode == PlayerCropMode.HIDDEN && !isPiPMode
     ) {
+        val endTime = androidx.compose.runtime.remember(timeFormat, positionMs, durationMs, speed) {
+            { current: ZonedDateTime ->
+                recordedEndTimeLabel(current, timeFormat, positionMs(), durationMs, speed)
+            }
+        }
         PlayerWallClock(
             timeFormat = timeFormat,
             modifier = Modifier.align(Alignment.TopStart).padding(24.dp).testTag("smb-wall-clock"),
             now = now,
+            showCurrentTime = clockMode.showsCurrentTime(null),
+            secondaryText = endTime,
+            secondaryModifier = Modifier.testTag("smb-end-time"),
         )
     }
 }

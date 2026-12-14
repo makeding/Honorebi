@@ -11,6 +11,8 @@ import androidx.compose.foundation.gestures.BringIntoViewSpec
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.focus.FocusRequester
@@ -353,7 +355,10 @@ internal fun ColumnScope.SettingCategoryContentHost(
             onClick = { controller.recordRestoreTarget(it, SettingsCategory.DEEP_TV) },
         )
 
-        SettingsCategory.PLAYBACK -> PlaybackSettingsContent(
+        SettingsCategory.PLAYBACK -> {
+            val smbTitleMode by repository.smbTitleMode.collectAsState(initial = "FRIENDLY")
+            val smbTitleModeR = remember { FocusRequester() }
+            PlaybackSettingsContent(
             prefs.liveQuality,
             prefs.videoQuality,
             prefs.liveSubtitleDefault,
@@ -536,7 +541,25 @@ internal fun ColumnScope.SettingCategoryContentHost(
                     }
                 }
             },
-        ) { controller.recordRestoreTarget(it, SettingsCategory.PLAYBACK) }
+            onClick = { controller.recordRestoreTarget(it, SettingsCategory.PLAYBACK) },
+            smbTitleMode = smbTitleMode,
+            smbTitleModeR = smbTitleModeR,
+            onSmbTitleMode = {
+                controller.activeDialog = SettingDialogState.Selection(
+                    "SMB 動画タイトルの表示",
+                    listOf(
+                        "フレンドリー表示（作品名・期・話数を整形）" to "FRIENDLY",
+                        "ファイル名そのまま" to "RAW",
+                    ),
+                    smbTitleMode,
+                ) {
+                    scope.launch {
+                        repository.saveString(SettingsRepository.SMB_TITLE_MODE, it)
+                    }
+                }
+            },
+        )
+        }
 
         SettingsCategory.DATA_BROADCASTING -> DataBroadcastingSettingsContent(
             settings = prefs.dataBroadcasting,

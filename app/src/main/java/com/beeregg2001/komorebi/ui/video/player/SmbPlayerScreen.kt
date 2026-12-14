@@ -64,6 +64,8 @@ import com.beeregg2001.komorebi.ui.video.smb.SmbDirectoryReader
 import com.beeregg2001.komorebi.ui.video.smb.SmbItem
 import com.beeregg2001.komorebi.ui.video.smb.SmbPlaybackMetadata
 import com.beeregg2001.komorebi.ui.video.smb.SmbThumbnailCapturer
+import com.beeregg2001.komorebi.ui.video.smb.SmbTitleFormatter
+import com.beeregg2001.komorebi.ui.video.smb.SmbTitleMode
 import com.beeregg2001.komorebi.ui.video.smb.subtitle.SmbSubtitleLoader
 import com.beeregg2001.komorebi.ui.video.smb.subtitle.SmbSubtitleOverlay
 import com.beeregg2001.komorebi.ui.video.smb.subtitle.SmbSubtitlePanel
@@ -166,6 +168,10 @@ internal fun SmbPlayerScreen(
     }
     val smbSubtitleSize = remember(smbSubtitleSizeStr) {
         com.beeregg2001.komorebi.ui.video.smb.subtitle.SmbSubtitleSize.fromKey(smbSubtitleSizeStr)
+    }
+    val smbTitleModeStr by settingsViewModel.smbTitleMode.collectAsState()
+    val displayMetadata = remember(metadata, item.name, smbTitleModeStr) {
+        metadata.copy(title = SmbTitleFormatter.formatTitle(item.name, SmbTitleMode.fromKey(smbTitleModeStr)))
     }
     val isModern = playerUiMode == "MODERN"
     var subtitleAvoidanceObstacles by remember { mutableStateOf(emptyList<Rect>()) }
@@ -579,9 +585,12 @@ internal fun SmbPlayerScreen(
             showControls = showControls && !isSubtitleShiftHudOpen, isSubMenuOpen = isSubMenuOpen || isModernSettingsOpen || isSubtitlePanelOpen || isSubtitlePickerOpen,
             isProgramInfoOpen = isProgramInfoOpen, cropMode = state.crop.mode,
             isPiPMode = isPiPMode,
+            positionMs = { currentPositionMs(player, positionMs) },
+            durationMs = durationMs,
+            speed = state.currentSpeed,
         )
         PlayerControls(
-            mediaInfo = PlaybackMediaInfo.smb(metadata),
+            mediaInfo = PlaybackMediaInfo.smb(displayMetadata),
             capabilities = PlaybackUiCapabilities.Smb,
             timeFormat = timeFormat,
             allComments = emptyList(),
@@ -613,7 +622,7 @@ internal fun SmbPlayerScreen(
             },
         )
         VideoTopSubMenuUI(
-            mediaInfo = PlaybackMediaInfo.smb(metadata),
+            mediaInfo = PlaybackMediaInfo.smb(displayMetadata),
             currentProgram = null,
             seriesPrograms = emptyList(),
             quickPrograms = emptyList(),
@@ -803,7 +812,7 @@ internal fun SmbPlayerScreen(
             )
         }
         if (isProgramInfoOpen) {
-            val presentation = PlayerProgramPresentation.smb(metadata, "24h")
+            val presentation = PlayerProgramPresentation.smb(displayMetadata, "24h")
             BackHandler { isProgramInfoOpen = false }
             PlayerProgramPanel(
                 channelName = presentation.channelName,
