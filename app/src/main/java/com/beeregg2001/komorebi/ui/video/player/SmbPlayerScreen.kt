@@ -796,7 +796,6 @@ internal fun SmbPlayerScreen(
                 },
                 onClose = {
                     isSubtitleShiftHudOpen = false
-                    isSubtitlePanelOpen = true
                 },
             )
         }
