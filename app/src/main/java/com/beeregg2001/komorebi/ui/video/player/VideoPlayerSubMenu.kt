@@ -103,6 +103,8 @@ fun VideoTopSubMenuUI(
     onVideoSelect: (RecordedProgram) -> Unit,
     onChannelSelect: (Channel) -> Unit = {},
     canOpenKeyframeGrid: Boolean = false,
+    subtitleSummary: String? = null,
+    onSubtitleSettingsClick: (() -> Unit)? = null,
     onKeyframeGridToggle: () -> Unit = {},
     openQuickVideosInitially: Boolean = false,
     isVisible: Boolean = true,
@@ -380,15 +382,15 @@ fun VideoTopSubMenuUI(
                 VideoMenuTileItem(
                     title = "字幕",
                     icon = Icons.Default.Subtitles,
-                    subtitle = if (isSubtitleEnabled) "表示" else "非表示",
-                    onClick = onSubtitleToggle,
+                    subtitle = subtitleSummary ?: if (isSubtitleEnabled) "表示" else "非表示",
+                    onClick = onSubtitleSettingsClick ?: onSubtitleToggle,
                     modifier = Modifier
                         .then(if (initialFocusTile == "subtitles") Modifier.focusRequester(focusRequester) else Modifier)
                         .focusProperties { down = FocusRequester.Cancel },
                     contentColor = colors.textPrimary,
                     enabled = subtitlesEnabled
                 )
-                if (subtitleLanguages.size > 1 && currentSubtitleLanguage != null) {
+                if (onSubtitleSettingsClick == null && subtitleLanguages.size > 1 && currentSubtitleLanguage != null) {
                     VideoMenuTileItem(
                         title = "字幕言語",
                         icon = Icons.Default.Translate,

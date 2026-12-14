@@ -80,6 +80,8 @@ fun AnimatedVisibilityScope.ModernVideoSettingsOverlay(
     onLCropToggle: () -> Unit,
     onCmSkipModeToggle: () -> Unit,
     capabilities: PlaybackUiCapabilities = PlaybackUiCapabilities.Recorded,
+    subtitleSummary: String? = null,
+    onSubtitleSettingsClick: (() -> Unit)? = null,
     onClose: () -> Unit
 ) {
     val colors = KomorebiTheme.colors
@@ -197,9 +199,9 @@ fun AnimatedVisibilityScope.ModernVideoSettingsOverlay(
                         )
                         ModernSettingRow(
                             title = "字幕",
-                            value = if (isSubtitleEnabled) "表示" else "非表示",
+                            value = subtitleSummary ?: if (isSubtitleEnabled) "表示" else "非表示",
                             icon = Icons.Default.Subtitles,
-                            onClick = onSubtitleToggle,
+                            onClick = onSubtitleSettingsClick ?: onSubtitleToggle,
                             modifier = if (initialFocusRow == "subtitles") Modifier.focusRequester(initialFocusRequester) else Modifier,
                             enabled = capabilities.subtitles
                         )

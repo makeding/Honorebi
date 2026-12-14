@@ -60,8 +60,17 @@ import com.beeregg2001.komorebi.ui.subtitle.NativeCaptionLanguage
 import com.beeregg2001.komorebi.ui.subtitle.NativeCaptionOverlay
 import com.beeregg2001.komorebi.ui.subtitle.UpdateRecordedCaptionState
 import com.beeregg2001.komorebi.ui.subtitle.rememberRecordedCaptionState
+import com.beeregg2001.komorebi.ui.video.smb.SmbDirectoryReader
 import com.beeregg2001.komorebi.ui.video.smb.SmbItem
 import com.beeregg2001.komorebi.ui.video.smb.SmbPlaybackMetadata
+import com.beeregg2001.komorebi.ui.video.smb.subtitle.SmbSubtitleLoader
+import com.beeregg2001.komorebi.ui.video.smb.subtitle.SmbSubtitleOverlay
+import com.beeregg2001.komorebi.ui.video.smb.subtitle.SmbSubtitlePanel
+import com.beeregg2001.komorebi.ui.video.smb.subtitle.SmbSubtitlePickerDialog
+import com.beeregg2001.komorebi.ui.video.smb.subtitle.SmbSubtitleShiftHud
+import com.beeregg2001.komorebi.ui.video.smb.subtitle.SmbSubtitleSourceType
+import com.beeregg2001.komorebi.ui.video.smb.subtitle.SmbSubtitleTrack
+import com.beeregg2001.komorebi.ui.video.smb.subtitle.formatSubtitleShift
 import com.beeregg2001.komorebi.ui.video.player.policy.SmbPlaybackRecoveryDecision
 import com.beeregg2001.komorebi.ui.video.player.policy.SmbPlaybackRecoveryPolicy
 import com.beeregg2001.komorebi.viewmodel.SettingsViewModel
@@ -99,6 +108,39 @@ internal fun SmbPlayerScreen(
     var subtitleLanguageId by remember(metadata.stableId) { mutableLongStateOf(1L) }
     var isProgramInfoOpen by remember(metadata.stableId) { mutableStateOf(false) }
     var isModernSettingsOpen by remember(metadata.stableId) { mutableStateOf(false) }
+    var isSubtitlePanelOpen by remember(metadata.stableId) { mutableStateOf(false) }
+    var isSubtitlePickerOpen by remember(metadata.stableId) { mutableStateOf(false) }
+    var isSubtitleShiftHudOpen by remember(metadata.stableId) { mutableStateOf(false) }
+    var embeddedSmbSubtitles by remember(metadata.stableId) { mutableStateOf(emptyList<SmbSubtitleTrack>()) }
+    var externalSmbSubtitles by remember(metadata.stableId) { mutableStateOf(emptyList<SmbSubtitleTrack>()) }
+    var selectedSmbSubtitleId by remember(metadata.stableId) { mutableStateOf<String?>(null) }
+    var smbSubtitleShiftMs by remember(metadata.stableId) { mutableLongStateOf(0L) }
+    var embeddedCueTexts by remember(metadata.stableId) { mutableStateOf(emptyList<String>()) }
+    var liveSubtitlePositionMs by remember(metadata.stableId) { mutableLongStateOf(initialPositionMs.coerceAtLeast(0L)) }
+    val allSmbSubtitleTracks = remember(embeddedSmbSubtitles, externalSmbSubtitles) {
+        embeddedSmbSubtitles + externalSmbSubtitles
+    }
+    val activeSmbSubtitleTrack = remember(allSmbSubtitleTracks, selectedSmbSubtitleId, state.isSubtitleEnabled) {
+        if (state.isSubtitleEnabled) allSmbSubtitleTracks.firstOrNull { it.id == selectedSmbSubtitleId } else null
+    }
+    val smbSubtitleSummary = remember(state.isSubtitleEnabled, activeSmbSubtitleTrack, allSmbSubtitleTracks, smbSubtitleShiftMs) {
+        if (!state.isSubtitleEnabled || activeSmbSubtitleTrack == null) {
+            "OFF"
+        } else {
+            val idx = allSmbSubtitleTracks.indexOf(activeSmbSubtitleTrack) + 1
+            val shiftSuffix = if (
+                smbSubtitleShiftMs != 0L &&
+                activeSmbSubtitleTrack.sourceType != SmbSubtitleSourceType.EMBEDDED
+            ) {
+                " (${formatSubtitleShift(smbSubtitleShiftMs)})"
+            } else {
+                ""
+            }
+            "Sub $idx$shiftSuffix"
+        }
+    }
+    val anySubtitleOverlayOpen = isSubtitlePanelOpen || isSubtitlePickerOpen || isSubtitleShiftHudOpen
+    val smbServers by settingsViewModel.smbServerList.collectAsState()
     var sourceRequest by remember(metadata.stableId) {
         mutableStateOf<PlaybackSourceRequest>(PlaybackSourceRequest.Pending())
     }
@@ -112,7 +154,7 @@ internal fun SmbPlayerScreen(
     var subtitleAvoidanceObstacles by remember { mutableStateOf(emptyList<Rect>()) }
     val subtitleAvoidanceProgress by animateFloatAsState(
         targetValue = if (
-            showControls && !isSubMenuOpen && !isModernSettingsOpen && !isProgramInfoOpen &&
+            showControls && !isSubMenuOpen && !isModernSettingsOpen && !isProgramInfoOpen && !anySubtitleOverlayOpen &&
                 sourceRequest == PlaybackSourceRequest.Ready &&
                 !state.crop.isEnabled && subtitleAvoidanceObstacles.isNotEmpty()
         ) 1f else 0f,
@@ -127,11 +169,12 @@ internal fun SmbPlayerScreen(
         isSubMenuOpen,
         isModernSettingsOpen,
         isProgramInfoOpen,
+        anySubtitleOverlayOpen,
         sourceRequest,
         state.crop.mode,
         isPiPMode,
     ) {
-        if (isPiPMode || state.crop.mode != PlayerCropMode.HIDDEN) return@LaunchedEffect
+        if (isPiPMode || state.crop.mode != PlayerCropMode.HIDDEN || anySubtitleOverlayOpen) return@LaunchedEffect
         withFrameNanos { }
         when {
             isProgramInfoOpen -> programInfoCloseFocusRequester.safeRequestFocusWithRetry(
@@ -146,7 +189,7 @@ internal fun SmbPlayerScreen(
                 controlsFocusRequester.safeRequestFocusWithRetry(
                     tag = "SmbPlayerScreen",
                     isCurrent = {
-                        !isModernSettingsOpen && !isSubMenuOpen && !isProgramInfoOpen &&
+                        !isModernSettingsOpen && !isSubMenuOpen && !isProgramInfoOpen && !anySubtitleOverlayOpen &&
                             sourceRequest == PlaybackSourceRequest.Ready && showControls &&
                             state.crop.mode == PlayerCropMode.HIDDEN
                     },
@@ -156,7 +199,7 @@ internal fun SmbPlayerScreen(
                 mainFocusRequester.safeRequestFocusWithRetry(
                     tag = "SmbPlayerScreen",
                     isCurrent = {
-                        !isModernSettingsOpen && !isSubMenuOpen && !isProgramInfoOpen &&
+                        !isModernSettingsOpen && !isSubMenuOpen && !isProgramInfoOpen && !anySubtitleOverlayOpen &&
                             sourceRequest == PlaybackSourceRequest.Ready && !showControls &&
                             state.crop.mode == PlayerCropMode.HIDDEN
                     },
@@ -233,6 +276,98 @@ internal fun SmbPlayerScreen(
     LaunchedEffect(smbSubtitleEnabledStr) {
         state.isSubtitleEnabled = smbSubtitleEnabledStr == "ON"
     }
+    LaunchedEffect(item.path, smbServers) {
+        val discovered = SmbSubtitleLoader.discoverCompanionTracks(
+            videoPath = item.path,
+            videoName = item.name,
+            servers = smbServers,
+            directoryReader = SmbDirectoryReader(),
+        )
+        if (discovered.isNotEmpty()) {
+            val existingPaths = externalSmbSubtitles.mapNotNull { it.path }.toSet()
+            val merged = externalSmbSubtitles + discovered.filter { it.path !in existingPaths }
+            externalSmbSubtitles = merged
+            if (selectedSmbSubtitleId == null) {
+                selectedSmbSubtitleId = merged.first().id
+            }
+        }
+    }
+    DisposableEffect(player) {
+        val listener = object : Player.Listener {
+            override fun onTracksChanged(tracks: androidx.media3.common.Tracks) {
+                val textTracks = tracks.groups.mapIndexedNotNull { groupIdx, group ->
+                    if (group.type != C.TRACK_TYPE_TEXT) return@mapIndexedNotNull null
+                    (0 until group.length).map { trackIdx ->
+                        val format = group.getTrackFormat(trackIdx)
+                        val label = format.label?.takeIf { it.isNotBlank() }
+                            ?: format.language?.takeIf { it.isNotBlank() && it != C.LANGUAGE_UNDETERMINED }
+                            ?: "内蔵字幕 ${trackIdx + 1}"
+                        SmbSubtitleTrack(
+                            id = "emb:$groupIdx:$trackIdx",
+                            label = label,
+                            sourceType = SmbSubtitleSourceType.EMBEDDED,
+                            embeddedGroupIndex = groupIdx,
+                            embeddedTrackIndex = trackIdx,
+                        )
+                    }
+                }.flatten()
+                embeddedSmbSubtitles = textTracks
+                if (selectedSmbSubtitleId == null && textTracks.isNotEmpty()) {
+                    selectedSmbSubtitleId = textTracks.first().id
+                }
+            }
+
+            override fun onCues(cueGroup: androidx.media3.common.text.CueGroup) {
+                embeddedCueTexts = cueGroup.cues
+                    .mapNotNull { it.text?.toString()?.trim()?.takeIf { t -> t.isNotEmpty() } }
+            }
+        }
+        player.addListener(listener)
+        onDispose { player.removeListener(listener) }
+    }
+    LaunchedEffect(player, activeSmbSubtitleTrack, state.isSubtitleEnabled) {
+        val builder = player.trackSelectionParameters.buildUpon()
+        if (state.isSubtitleEnabled && activeSmbSubtitleTrack?.sourceType == SmbSubtitleSourceType.EMBEDDED) {
+            val group = player.currentTracks.groups.getOrNull(activeSmbSubtitleTrack.embeddedGroupIndex)
+            if (group != null && group.type == C.TRACK_TYPE_TEXT) {
+                builder
+                    .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
+                    .setOverrideForType(
+                        androidx.media3.common.TrackSelectionOverride(
+                            group.mediaTrackGroup,
+                            activeSmbSubtitleTrack.embeddedTrackIndex,
+                        ),
+                    )
+            }
+        } else {
+            builder
+                .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
+                .clearOverridesOfType(C.TRACK_TYPE_TEXT)
+        }
+        player.trackSelectionParameters = builder.build()
+        if (activeSmbSubtitleTrack?.sourceType != SmbSubtitleSourceType.EMBEDDED) {
+            embeddedCueTexts = emptyList()
+        }
+    }
+    LaunchedEffect(
+        player,
+        state.isSubtitleEnabled,
+        activeSmbSubtitleTrack,
+        state.isPlayerPlaying,
+        isSubtitleShiftHudOpen,
+        smbSubtitleShiftMs,
+    ) {
+        liveSubtitlePositionMs = currentPositionMs(player, positionMs)
+        if (!state.isSubtitleEnabled || activeSmbSubtitleTrack == null ||
+            activeSmbSubtitleTrack.sourceType == SmbSubtitleSourceType.EMBEDDED
+        ) {
+            return@LaunchedEffect
+        }
+        while (true) {
+            liveSubtitlePositionMs = currentPositionMs(player, positionMs)
+            kotlinx.coroutines.delay(if (state.isPlayerPlaying) 80L else 250L)
+        }
+    }
     LaunchedEffect(isModern) {
         if (isModern) onSubMenuToggle(false) else isModernSettingsOpen = false
     }
@@ -252,7 +387,7 @@ internal fun SmbPlayerScreen(
     RunRecordedDirectionalSeek(
         state = state,
         playbackIdentity = player,
-        enabled = !isPiPMode && !isSubMenuOpen && !isModernSettingsOpen && !isProgramInfoOpen &&
+        enabled = !isPiPMode && !isSubMenuOpen && !isModernSettingsOpen && !isProgramInfoOpen && !anySubtitleOverlayOpen &&
             sourceRequest == PlaybackSourceRequest.Ready &&
             state.crop.mode == com.beeregg2001.komorebi.ui.player.PlayerCropMode.HIDDEN,
         durationMs = durationMs,
@@ -278,7 +413,7 @@ internal fun SmbPlayerScreen(
                     isPiPMode = isPiPMode,
                     isModern = isModern,
                     showControls = showControls,
-                    isSubOverlayOpen = isSubMenuOpen || isModernSettingsOpen || isProgramInfoOpen ||
+                    isSubOverlayOpen = isSubMenuOpen || isModernSettingsOpen || isProgramInfoOpen || anySubtitleOverlayOpen ||
                         sourceRequest != PlaybackSourceRequest.Ready ||
                         state.crop.mode != com.beeregg2001.komorebi.ui.player.PlayerCropMode.HIDDEN,
                     chapters = emptyList(),
@@ -338,14 +473,25 @@ internal fun SmbPlayerScreen(
                 }
                 .focusRequester(mainFocusRequester)
                 .focusable(
-                    !isPiPMode && !isSubMenuOpen && !isModernSettingsOpen && !isProgramInfoOpen &&
+                    !isPiPMode && !isSubMenuOpen && !isModernSettingsOpen && !isProgramInfoOpen && !anySubtitleOverlayOpen &&
                         state.crop.mode == PlayerCropMode.HIDDEN &&
                         sourceRequest == PlaybackSourceRequest.Ready
                 ),
         )
+        SmbSubtitleOverlay(
+            visible = state.isSubtitleEnabled && activeSmbSubtitleTrack != null,
+            cues = activeSmbSubtitleTrack?.cues.orEmpty(),
+            positionMs = liveSubtitlePositionMs,
+            shiftMs = smbSubtitleShiftMs,
+            embeddedCueTexts = embeddedCueTexts,
+            isEmbeddedSelected = activeSmbSubtitleTrack?.sourceType == SmbSubtitleSourceType.EMBEDDED,
+            avoidanceObstacles = subtitleAvoidanceObstacles,
+            avoidanceProgress = subtitleAvoidanceProgress,
+            modifier = Modifier.fillMaxSize(),
+        )
         NativeCaptionOverlay(
             cue = captions.caption.value,
-            visible = state.isSubtitleEnabled,
+            visible = state.isSubtitleEnabled && activeSmbSubtitleTrack == null,
             modifier = Modifier.fillMaxSize(),
             avoidanceObstacles = subtitleAvoidanceObstacles,
             avoidanceProgress = subtitleAvoidanceProgress,
@@ -363,7 +509,7 @@ internal fun SmbPlayerScreen(
         }
         SmbWallClock(
             timeFormat = timeFormat, clockMode = playerClockMode,
-            showControls = showControls, isSubMenuOpen = isSubMenuOpen || isModernSettingsOpen,
+            showControls = showControls && !isSubtitleShiftHudOpen, isSubMenuOpen = isSubMenuOpen || isModernSettingsOpen || isSubtitlePanelOpen || isSubtitlePickerOpen,
             isProgramInfoOpen = isProgramInfoOpen, cropMode = state.crop.mode,
             isPiPMode = isPiPMode,
         )
@@ -373,7 +519,7 @@ internal fun SmbPlayerScreen(
             timeFormat = timeFormat,
             allComments = emptyList(),
             tiledThumbnailUrl = metadata.thumbnailUrl,
-            isVisible = showControls && state.crop.mode == PlayerCropMode.HIDDEN,
+            isVisible = showControls && !isSubtitleShiftHudOpen && state.crop.mode == PlayerCropMode.HIDDEN,
             isSeekingPreviewVisible = false,
             isModernUi = isModern,
             isPlaying = state.isPlayerPlaying,
@@ -435,6 +581,11 @@ internal fun SmbPlayerScreen(
                 toggleRecordedSubtitle(state, onShowToast)
                 settingsViewModel.updateSmbSubtitleEnabled(state.isSubtitleEnabled)
             },
+            subtitleSummary = smbSubtitleSummary,
+            onSubtitleSettingsClick = {
+                onSubMenuToggle(false)
+                isSubtitlePanelOpen = true
+            },
             onSubtitleLanguageToggle = {
                 val (id, message) = nextRecordedSubtitleLanguage(subtitleLanguageId.toInt(), subtitleLanguages)
                 subtitleLanguageId = id.toLong()
@@ -484,6 +635,11 @@ internal fun SmbPlayerScreen(
                     toggleRecordedSubtitle(state, onShowToast)
                     settingsViewModel.updateSmbSubtitleEnabled(state.isSubtitleEnabled)
                 },
+                subtitleSummary = smbSubtitleSummary,
+                onSubtitleSettingsClick = {
+                    isModernSettingsOpen = false
+                    isSubtitlePanelOpen = true
+                },
                 onQualitySelect = {},
                 onCommentToggle = {},
                 onLCropToggle = {
@@ -495,6 +651,65 @@ internal fun SmbPlayerScreen(
                 onCmSkipModeToggle = {},
                 capabilities = PlaybackUiCapabilities.Smb,
                 onClose = { isModernSettingsOpen = false },
+            )
+        }
+        if (isSubtitlePanelOpen && !isSubtitlePickerOpen && !isSubtitleShiftHudOpen) {
+            SmbSubtitlePanel(
+                tracks = allSmbSubtitleTracks,
+                selectedTrackId = selectedSmbSubtitleId,
+                isSubtitleEnabled = state.isSubtitleEnabled,
+                shiftMs = smbSubtitleShiftMs,
+                onSelectOff = {
+                    state.isSubtitleEnabled = false
+                    settingsViewModel.updateSmbSubtitleEnabled(false)
+                    onShowToast("字幕: OFF")
+                },
+                onSelectTrack = { track ->
+                    selectedSmbSubtitleId = track.id
+                    state.isSubtitleEnabled = true
+                    settingsViewModel.updateSmbSubtitleEnabled(true)
+                    onShowToast("字幕: ${track.label}")
+                },
+                onOpenFilePicker = {
+                    isSubtitlePickerOpen = true
+                },
+                onOpenShiftHud = {
+                    isSubtitlePanelOpen = false
+                    onShowControlsChange(false)
+                    isSubtitleShiftHudOpen = true
+                },
+                onClose = { isSubtitlePanelOpen = false },
+            )
+        }
+        if (isSubtitlePickerOpen) {
+            SmbSubtitlePickerDialog(
+                initialDirectory = item.path.substringBeforeLast('/') + "/",
+                servers = smbServers,
+                onSubtitleLoaded = { loaded ->
+                    val replaced = externalSmbSubtitles.filterNot { it.id == loaded.id } + loaded
+                    externalSmbSubtitles = replaced
+                    selectedSmbSubtitleId = loaded.id
+                    state.isSubtitleEnabled = true
+                    settingsViewModel.updateSmbSubtitleEnabled(true)
+                    isSubtitlePickerOpen = false
+                    onShowToast("字幕を読み込みました: ${loaded.label}")
+                },
+                onDismiss = { isSubtitlePickerOpen = false },
+            )
+        }
+        if (isSubtitleShiftHudOpen) {
+            SmbSubtitleShiftHud(
+                shiftMs = smbSubtitleShiftMs,
+                isPlaying = state.isPlayerPlaying,
+                trackLabel = activeSmbSubtitleTrack?.label ?: "外部字幕",
+                onShiftChange = { smbSubtitleShiftMs = it },
+                onTogglePlayPause = {
+                    if (player.isPlaying) player.pause() else player.play()
+                },
+                onClose = {
+                    isSubtitleShiftHudOpen = false
+                    isSubtitlePanelOpen = true
+                },
             )
         }
         AnimatedVisibility(
