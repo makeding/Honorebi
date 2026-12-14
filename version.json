@@ -1,20 +1,20 @@
 {
-  "versionCode": 46,
-  "versionName": "1.2.11-huggy",
-  "releaseNotes": "Honorebi 1.2.11。ホーム画面への「最近の録画」追加、各一覧・番組表のスケルトン表示化、95%／残り2分での視聴完了判定とシーク中の次話誤発動防止、スクリーンセーバー後の自動スリープ・無信号時スリープ許可設定に加え、プレイヤー／バックグラウンド／OS PiP／データ放送まわりの安定性とパフォーマンスを大幅に改善しました。",
-  "apkUrl": "https://github.com/makeding/Honorebi/releases/download/v1.2.11-huggy/app-universal-release.apk",
+  "versionCode": 47,
+  "versionName": "1.2.12-huggy",
+  "releaseNotes": "追いかけ再生時に実況コメントが重複して表示される問題を修正しました。",
+  "apkUrl": "https://github.com/makeding/Honorebi/releases/download/v1.2.12-huggy/app-universal-release.apk",
   "apkUrls": {
-    "arm64-v8a": "https://github.com/makeding/Honorebi/releases/download/v1.2.11-huggy/app-arm64-v8a-release.apk",
-    "armeabi-v7a": "https://github.com/makeding/Honorebi/releases/download/v1.2.11-huggy/app-armeabi-v7a-release.apk"
+    "arm64-v8a": "https://github.com/makeding/Honorebi/releases/download/v1.2.12-huggy/app-arm64-v8a-release.apk",
+    "armeabi-v7a": "https://github.com/makeding/Honorebi/releases/download/v1.2.12-huggy/app-armeabi-v7a-release.apk"
   },
   "beta": {
-    "versionCode": 46,
-    "versionName": "1.2.11-huggy",
-    "releaseNotes": "Honorebi 1.2.11。ホーム画面への「最近の録画」追加、各一覧・番組表のスケルトン表示化、95%／残り2分での視聴完了判定とシーク中の次話誤発動防止、スクリーンセーバー後の自動スリープ・無信号時スリープ許可設定に加え、プレイヤー／バックグラウンド／OS PiP／データ放送まわりの安定性とパフォーマンスを大幅に改善しました。",
-    "apkUrl": "https://github.com/makeding/Honorebi/releases/download/v1.2.11-huggy/app-universal-release.apk",
+    "versionCode": 47,
+    "versionName": "1.2.12-huggy",
+    "releaseNotes": "追いかけ再生時に実況コメントが重複して表示される問題を修正しました。",
+    "apkUrl": "https://github.com/makeding/Honorebi/releases/download/v1.2.12-huggy/app-universal-release.apk",
     "apkUrls": {
-      "arm64-v8a": "https://github.com/makeding/Honorebi/releases/download/v1.2.11-huggy/app-arm64-v8a-release.apk",
-      "armeabi-v7a": "https://github.com/makeding/Honorebi/releases/download/v1.2.11-huggy/app-armeabi-v7a-release.apk"
+      "arm64-v8a": "https://github.com/makeding/Honorebi/releases/download/v1.2.12-huggy/app-arm64-v8a-release.apk",
+      "armeabi-v7a": "https://github.com/makeding/Honorebi/releases/download/v1.2.12-huggy/app-armeabi-v7a-release.apk"
     }
   }
 }
