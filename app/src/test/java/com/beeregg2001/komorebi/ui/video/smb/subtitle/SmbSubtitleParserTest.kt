@@ -1,5 +1,6 @@
 package com.beeregg2001.komorebi.ui.video.smb.subtitle
 
+import com.beeregg2001.komorebi.ui.video.smb.SmbItem
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -74,5 +75,27 @@ class SmbSubtitleParserTest {
         assertEquals("0.0s", formatSubtitleShift(0L))
         assertEquals("+0.3s", formatSubtitleShift(300L))
         assertEquals("-1.2s", formatSubtitleShift(-1200L))
+    }
+
+    @Test
+    fun fuzzyMatchesCurrentEpisodeOnlyAndRejectsOtherEpisodes() {
+        val entries = listOf(
+            SmbItem("BEATLESS - S01E01.ass", "smb://nas/BEATLESS - S01E01.ass", false, 0L, 0L),
+            SmbItem("BEATLESS - S01E02.ass", "smb://nas/BEATLESS - S01E02.ass", false, 0L, 0L),
+            SmbItem("BEATLESS - S01E03.ass", "smb://nas/BEATLESS - S01E03.ass", false, 0L, 0L),
+            SmbItem("BEATLESS - S01E01.sc.srt", "smb://nas/BEATLESS - S01E01.sc.srt", false, 0L, 0L),
+        )
+        val matched = SmbSubtitleMatcher.filterAndRank("BEATLESS - S01E01.mkv", entries)
+        assertEquals(
+            listOf("BEATLESS - S01E01.ass", "BEATLESS - S01E01.sc.srt"),
+            matched.map { it.name },
+        )
+
+        val fansubEntries = listOf(
+            SmbItem("BEATLESS - 01 [CHS].ass", "smb://nas/BEATLESS - 01 [CHS].ass", false, 0L, 0L),
+            SmbItem("BEATLESS - 02 [CHS].ass", "smb://nas/BEATLESS - 02 [CHS].ass", false, 0L, 0L),
+        )
+        val fansubMatched = SmbSubtitleMatcher.filterAndRank("[SweetSub][BEATLESS][01][1080p][HEVC].mkv", fansubEntries)
+        assertEquals(listOf("BEATLESS - 01 [CHS].ass"), fansubMatched.map { it.name })
     }
 }

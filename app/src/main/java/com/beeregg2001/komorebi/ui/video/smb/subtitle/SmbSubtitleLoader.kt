@@ -58,16 +58,8 @@ object SmbSubtitleLoader {
         directoryReader: SmbDirectoryReader,
     ): List<SmbSubtitleTrack> = runCatching {
         val parentDir = videoPath.substringBeforeLast('/') + "/"
-        val baseName = videoName.substringBeforeLast('.')
         val entries = directoryReader.read(parentDir, servers)
-        val candidates = entries
-            .filter { !it.isDirectory && SmbSubtitleParser.isSupportedSubtitleFile(it.name) }
-            .sortedWith(
-                compareByDescending<com.beeregg2001.komorebi.ui.video.smb.SmbItem> {
-                    it.name.startsWith(baseName, ignoreCase = true)
-                }.thenBy { it.name.lowercase() }
-            )
-            .take(8)
+        val candidates = SmbSubtitleMatcher.filterAndRank(videoName, entries)
         candidates.mapNotNull { item ->
             runCatching { loadTrack(item.path, item.name, servers) }.getOrNull()
         }

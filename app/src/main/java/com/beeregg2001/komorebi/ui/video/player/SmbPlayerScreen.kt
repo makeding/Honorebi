@@ -289,6 +289,7 @@ internal fun SmbPlayerScreen(
             externalSmbSubtitles = merged
             if (selectedSmbSubtitleId == null) {
                 selectedSmbSubtitleId = merged.first().id
+                state.isSubtitleEnabled = true
             }
         }
     }
