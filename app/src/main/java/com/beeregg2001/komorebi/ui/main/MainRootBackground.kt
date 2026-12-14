@@ -119,8 +119,7 @@ fun MainRootBackground(
                     com.beeregg2001.komorebi.ui.video.smb.SmbLibraryScreen(
                         onBack = { state.isSmbLibraryOpen = false },
                         onFileClick = { item ->
-                            // ★ 修正: SMBファイルをクリックしたら、プレイヤーを起動する
-                            state.playbackState.enterSmb(item)
+                            state.playbackState.enterSmb(item, settingsViewModel.smbResumePositionMs(item.path))
                         },
                         // ★ 追加: 再生画面から戻ってきた際のフォーカス復帰用パラメータ
                         isReturningFromPlayer = state.playbackState.isReturningFromPlayer,
@@ -314,6 +313,9 @@ fun MainRootBackground(
                         onShowAllRecordings = { state.isRecordListOpen = true },
                         onShowSeriesList = { state.isSeriesListOpen = true },
                         onShowSmbLibrary = { state.isSmbLibraryOpen = true },
+                        onSmbSelected = { item, resumeMs ->
+                            state.playbackState.enterSmb(item, resumeMs)
+                        },
                         onShowOnAir = { state.isOnAirOpen = true },
                         isReturningFromPlayer = state.playbackState.isReturningFromPlayer,
                         onReturnFocusConsumed = { state.playbackState.isReturningFromPlayer = false },

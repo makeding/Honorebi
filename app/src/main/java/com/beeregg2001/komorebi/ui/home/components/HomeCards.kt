@@ -284,7 +284,9 @@ fun WatchHistoryCard(
         konomiPort,
         program.id.toString()
     )
-    val primaryUrl = matchedProgram?.directThumbnailUrl ?: fallbackUrl
+    val primaryUrl = history.smbThumbnailPath?.let { "file://$it" }
+        ?: matchedProgram?.directThumbnailUrl
+        ?: fallbackUrl
     var currentThumbnailUrl by remember(program.id, primaryUrl) { mutableStateOf(primaryUrl) }
 
     val (progress, remainingMinutes) = remember(history, matchedProgram) {

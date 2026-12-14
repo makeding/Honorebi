@@ -53,6 +53,7 @@ class HomeViewModel @Inject constructor(
     private val appUpdater: AppUpdater,
     private val nhkExclusionRepository: com.beeregg2001.komorebi.data.repository.NHKExclusionRepository,
     private val recordProvider: com.beeregg2001.komorebi.data.repository.RecordProvider,
+    private val smbWatchHistoryStore: com.beeregg2001.komorebi.data.repository.SmbWatchHistoryStore,
 ) : ViewModel() {
 
     private val _isLoading = MutableStateFlow(false)
@@ -202,9 +203,13 @@ class HomeViewModel @Inject constructor(
     private var lastWatchHistoryExclusionActive: Boolean? = null
 
     val watchHistory: StateFlow<List<KonomiHistoryProgram>> =
-        combine(watchHistoryRepository.getLocalWatchHistory(), nhkExclusionRepository.state) { entities, exclusion ->
-            entities to exclusion
-        }.transformLatest { (entities, exclusion) ->
+        combine(
+            watchHistoryRepository.getLocalWatchHistory(),
+            smbWatchHistoryStore.historyFlow,
+            nhkExclusionRepository.state,
+        ) { entities, smbItems, exclusion ->
+            Triple(entities, smbItems, exclusion)
+        }.transformLatest { (entities, smbItems, exclusion) ->
             val policyChanged = lastWatchHistoryExclusionActive != exclusion.isActive
             // Keep the previous rows visible while this ordinary update projects,
             // but do not let a playback-return fallback mistake those rows for a
@@ -222,7 +227,7 @@ class HomeViewModel @Inject constructor(
                 emit(emptyList())
             }
             emit(withContext(Dispatchers.IO) {
-                entities.mapNotNull { entity ->
+                val recordedHistory = entities.mapNotNull { entity ->
                     val recordedProgram = recordProvider.getRecordedProgram(entity.id).getOrNull()
                     if (exclusion.isActive && (recordedProgram == null || nhkExclusionRepository.isExcluded(recordedProgram))) {
                         null
@@ -230,6 +235,8 @@ class HomeViewModel @Inject constructor(
                         KonomiDataMapper.toUiModel(entity).copy(channel = recordedProgram?.channel)
                     }
                 }
+                val smbHistory = smbWatchHistoryStore.toHistoryPrograms(smbItems)
+                (recordedHistory + smbHistory).sortedByDescending { it.last_watched_at }
             })
             lastWatchHistoryExclusionActive = exclusion.isActive
             _isWatchHistoryReady.value = true

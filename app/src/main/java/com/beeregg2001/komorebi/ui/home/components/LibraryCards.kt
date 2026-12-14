@@ -406,7 +406,9 @@ fun VideoWatchHistoryCard(
         konomiPort,
         videoId.toString()
     )
-    val primaryUrl = matchedProgram?.directThumbnailUrl ?: fallbackUrl
+    val primaryUrl = historyItem.smbThumbnailPath?.let { "file://$it" }
+        ?: matchedProgram?.directThumbnailUrl
+        ?: fallbackUrl
     var currentThumbnailUrl by remember(videoId, primaryUrl) { mutableStateOf(primaryUrl) }
 
     val duration = matchedProgram?.duration ?: 0.0

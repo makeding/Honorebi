@@ -63,6 +63,7 @@ import com.beeregg2001.komorebi.ui.subtitle.rememberRecordedCaptionState
 import com.beeregg2001.komorebi.ui.video.smb.SmbDirectoryReader
 import com.beeregg2001.komorebi.ui.video.smb.SmbItem
 import com.beeregg2001.komorebi.ui.video.smb.SmbPlaybackMetadata
+import com.beeregg2001.komorebi.ui.video.smb.SmbThumbnailCapturer
 import com.beeregg2001.komorebi.ui.video.smb.subtitle.SmbSubtitleLoader
 import com.beeregg2001.komorebi.ui.video.smb.subtitle.SmbSubtitleOverlay
 import com.beeregg2001.komorebi.ui.video.smb.subtitle.SmbSubtitlePanel
@@ -141,6 +142,14 @@ internal fun SmbPlayerScreen(
     }
     val anySubtitleOverlayOpen = isSubtitlePanelOpen || isSubtitlePickerOpen || isSubtitleShiftHudOpen
     val smbServers by settingsViewModel.smbServerList.collectAsState()
+    val rootView = androidx.compose.ui.platform.LocalView.current
+    val appContext = androidx.compose.ui.platform.LocalContext.current.applicationContext
+    var capturedThumbPath by remember(metadata.stableId) {
+        mutableStateOf(
+            item.thumbnailUrl ?: SmbThumbnailCapturer.cacheFileFor(appContext, item.path)
+                .takeIf { it.exists() && it.length() > 0L }?.absolutePath,
+        )
+    }
     var sourceRequest by remember(metadata.stableId) {
         mutableStateOf<PlaybackSourceRequest>(PlaybackSourceRequest.Pending())
     }
@@ -249,7 +258,9 @@ internal fun SmbPlayerScreen(
             }
         },
         onStopOrDispose = { stoppedPlayer ->
-            positionMs = currentPositionMs(stoppedPlayer, positionMs)
+            val currentPos = currentPositionMs(stoppedPlayer, positionMs)
+            positionMs = currentPos
+            settingsViewModel.saveSmbWatchProgress(item, currentPos, durationMs, capturedThumbPath)
         },
         onPausedAfterStandby = { onShowControlsChange(true) },
         settingsViewModel = settingsViewModel,
@@ -275,6 +286,31 @@ internal fun SmbPlayerScreen(
     }
     LaunchedEffect(smbSubtitleEnabledStr) {
         state.isSubtitleEnabled = smbSubtitleEnabledStr == "ON"
+    }
+    LaunchedEffect(player, state.isPlayerPlaying, metadata.stableId) {
+        if (!state.isPlayerPlaying) {
+            val pos = currentPositionMs(player, positionMs)
+            if (pos > 0L) {
+                settingsViewModel.saveSmbWatchProgress(item, pos, durationMs, capturedThumbPath)
+            }
+            return@LaunchedEffect
+        }
+        while (true) {
+            val pos = currentPositionMs(player, positionMs)
+            settingsViewModel.saveSmbWatchProgress(item, pos, durationMs, capturedThumbPath)
+            kotlinx.coroutines.delay(10_000L)
+        }
+    }
+    LaunchedEffect(sourceRequest, state.isPlayerPlaying, metadata.stableId) {
+        if (sourceRequest != PlaybackSourceRequest.Ready || !state.isPlayerPlaying || capturedThumbPath != null) {
+            return@LaunchedEffect
+        }
+        kotlinx.coroutines.delay(2_500L)
+        val thumb = SmbThumbnailCapturer.captureFromView(appContext, rootView, item.path)
+        if (thumb != null) {
+            capturedThumbPath = thumb
+            settingsViewModel.updateSmbThumbnail(item.path, thumb)
+        }
     }
     LaunchedEffect(item.path, smbServers) {
         val discovered = SmbSubtitleLoader.discoverCompanionTracks(

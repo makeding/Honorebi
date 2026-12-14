@@ -68,7 +68,11 @@ data class KonomiHistoryProgram(
     val tileInterval: Double = 10.0,
     val tileWidth: Int = 320,
     val tileHeight: Int = 180,
-    val channel: RecordedChannel? = null
+    val channel: RecordedChannel? = null,
+    val smbPath: String? = null,
+    val smbThumbnailPath: String? = null,
+    val smbSizeBytes: Long = 0L,
+    val smbLastModifiedMs: Long = 0L,
 )
 
 data class KonomiProgram(

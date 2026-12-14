@@ -99,10 +99,28 @@ class SettingsViewModel @Inject constructor(
     private val cacheManager: CacheManager,
     private val appUpdater: AppUpdater,
     val nhkExclusionRepository: com.beeregg2001.komorebi.data.repository.NHKExclusionRepository,
+    private val smbWatchHistoryStore: com.beeregg2001.komorebi.data.repository.SmbWatchHistoryStore,
 ) : ViewModel() {
 
     val nhkExclusionState = nhkExclusionRepository.state
+    val smbWatchHistory = smbWatchHistoryStore.historyFlow
     val updateState: StateFlow<UpdateState> = appUpdater.updateState
+
+    fun saveSmbWatchProgress(
+        item: com.beeregg2001.komorebi.ui.video.smb.SmbItem,
+        positionMs: Long,
+        durationMs: Long,
+        thumbnailPath: String? = null,
+    ) {
+        smbWatchHistoryStore.saveProgress(item, positionMs, durationMs, thumbnailPath)
+    }
+
+    fun updateSmbThumbnail(path: String, thumbnailPath: String) {
+        smbWatchHistoryStore.updateThumbnail(path, thumbnailPath)
+    }
+
+    fun smbResumePositionMs(path: String): Long =
+        smbWatchHistoryStore.resumePositionMs(path)
 
     fun checkForUpdates() {
         viewModelScope.launch {

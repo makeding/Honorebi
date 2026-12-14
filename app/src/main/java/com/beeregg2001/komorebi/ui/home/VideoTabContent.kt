@@ -182,6 +182,7 @@ fun VideoTabContent(
     onContentReady: () -> Unit = {},
     contentTopRequestId: Long = 0L,
     onShowSmbLibrary: () -> Unit = {},
+    onSmbSelected: (com.beeregg2001.komorebi.ui.video.smb.SmbItem, Long) -> Unit = { _, _ -> },
     onShowOnAir: () -> Unit = {},
     topBarFocusRequester: FocusRequester? = null,
     onScrolledChanged: (Boolean) -> Unit = {},
@@ -843,18 +844,30 @@ fun VideoTabContent(
                                     shouldCropLogo = shouldCropLogo,
                                     onClick = {
                                         homeViewModel.lastVideoCardFocus = focusTarget
-                                        val programToPlay =
-                                            matchedProgram?.copy(playbackPosition = historyItem.playback_position)
-                                                ?: KonomiDataMapper.toDomainModel(historyItem)
-                                        onProgramClick(programToPlay)
+                                        if (historyItem.smbPath != null) {
+                                            onSmbSelected(
+                                                com.beeregg2001.komorebi.ui.video.smb.SmbItem(
+                                                    name = historyItem.smbPath.substringAfterLast('/'),
+                                                    path = historyItem.smbPath,
+                                                    isDirectory = false,
+                                                    size = historyItem.smbSizeBytes,
+                                                    lastModified = historyItem.smbLastModifiedMs,
+                                                    thumbnailUrl = historyItem.smbThumbnailPath,
+                                                ),
+                                                (historyItem.playback_position * 1000.0).toLong().coerceAtLeast(0L),
+                                            )
+                                        } else {
+                                            val programToPlay =
+                                                matchedProgram?.copy(playbackPosition = historyItem.playback_position)
+                                                    ?: KonomiDataMapper.toDomainModel(historyItem)
+                                            onProgramClick(programToPlay)
+                                        }
                                     },
                                     onFocus = {
                                         lastFocusedCard = focusTarget
-                                        val videoId = matchedProgram?.id ?: try {
-                                            historyItem.program.id.toString().toInt()
-                                        } catch (e: Exception) {
-                                            0
-                                        }
+                                        val videoId = matchedProgram?.id
+                                            ?: historyItem.program.id.toString().toIntOrNull()
+                                            ?: 0
                                         if (videoId != 0) {
                                             focusedProgramId = videoId
                                             if (isNetworkAvailable) {

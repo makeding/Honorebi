@@ -120,6 +120,7 @@ fun HomeLauncherScreen(
     onShowAllRecordings: () -> Unit = {},
     onShowSeriesList: () -> Unit = {},
     onShowSmbLibrary: () -> Unit = {},
+    onSmbSelected: (com.beeregg2001.komorebi.ui.video.smb.SmbItem, Long) -> Unit = { _, _ -> },
     onShowOnAir: () -> Unit = {},
     isReturningFromPlayer: Boolean = false,
     onReturnFocusConsumed: () -> Unit = {},
@@ -663,12 +664,26 @@ fun HomeLauncherScreen(
                                 shouldCropLogo = shouldCropLogo,
                                 onChannelClick = onChannelClick,
                                 onHistoryClick = { historyItem ->
-                                    val programId = historyItem.program.id.toIntOrNull()
-                                    val betterProgram = ui.recentRecordings.find { it.id == programId }
-                                    onProgramSelected(
-                                        betterProgram?.copy(playbackPosition = historyItem.playback_position)
-                                            ?: KonomiDataMapper.toDomainModel(historyItem)
-                                    )
+                                    if (historyItem.smbPath != null) {
+                                        onSmbSelected(
+                                            com.beeregg2001.komorebi.ui.video.smb.SmbItem(
+                                                name = historyItem.smbPath.substringAfterLast('/'),
+                                                path = historyItem.smbPath,
+                                                isDirectory = false,
+                                                size = historyItem.smbSizeBytes,
+                                                lastModified = historyItem.smbLastModifiedMs,
+                                                thumbnailUrl = historyItem.smbThumbnailPath,
+                                            ),
+                                            (historyItem.playback_position * 1000.0).toLong().coerceAtLeast(0L),
+                                        )
+                                    } else {
+                                        val programId = historyItem.program.id.toIntOrNull()
+                                        val betterProgram = ui.recentRecordings.find { it.id == programId }
+                                        onProgramSelected(
+                                            betterProgram?.copy(playbackPosition = historyItem.playback_position)
+                                                ?: KonomiDataMapper.toDomainModel(historyItem)
+                                        )
+                                    }
                                 },
                                 onRecordedClick = { onProgramSelected(it) },
                                 onReserveClick = onReserveSelected,
@@ -756,6 +771,7 @@ fun HomeLauncherScreen(
                                 onShowAllRecordings = onShowAllRecordings,
                                 onShowSeriesList = onShowSeriesList,
                                 onShowSmbLibrary = onShowSmbLibrary,
+                                onSmbSelected = onSmbSelected,
                                 onShowOnAir = openOnAirTab,
                                 topBarFocusRequester = topBarEntryRequester,
                                 openedSeriesTitle = ui.openedSeriesTitle,
