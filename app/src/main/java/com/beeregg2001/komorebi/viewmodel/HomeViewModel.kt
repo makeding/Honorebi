@@ -204,12 +204,19 @@ class HomeViewModel @Inject constructor(
 
     val watchHistory: StateFlow<List<KonomiHistoryProgram>> =
         combine(
-            watchHistoryRepository.getLocalWatchHistory(),
-            smbWatchHistoryStore.historyFlow,
+            combine(
+                watchHistoryRepository.getLocalWatchHistory(),
+                smbWatchHistoryStore.historyFlow,
+                settingsRepository.smbTitleMode,
+            ) { entities, smbItems, smbTitleModeStr ->
+                Triple(entities, smbItems, smbTitleModeStr)
+            },
             nhkExclusionRepository.state,
-        ) { entities, smbItems, exclusion ->
-            Triple(entities, smbItems, exclusion)
-        }.transformLatest { (entities, smbItems, exclusion) ->
+        ) { smbTriple, exclusion ->
+            smbTriple to exclusion
+        }.transformLatest { (smbTriple, exclusion) ->
+            val (entities, smbItems, smbTitleModeStr) = smbTriple
+            val smbTitleMode = com.beeregg2001.komorebi.ui.video.smb.SmbTitleMode.fromKey(smbTitleModeStr)
             val policyChanged = lastWatchHistoryExclusionActive != exclusion.isActive
             // Keep the previous rows visible while this ordinary update projects,
             // but do not let a playback-return fallback mistake those rows for a
@@ -235,7 +242,7 @@ class HomeViewModel @Inject constructor(
                         KonomiDataMapper.toUiModel(entity).copy(channel = recordedProgram?.channel)
                     }
                 }
-                val smbHistory = smbWatchHistoryStore.toHistoryPrograms(smbItems)
+                val smbHistory = smbWatchHistoryStore.toHistoryPrograms(smbItems, smbTitleMode)
                 (recordedHistory + smbHistory).sortedByDescending { it.last_watched_at }
             })
             lastWatchHistoryExclusionActive = exclusion.isActive

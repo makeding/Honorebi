@@ -319,11 +319,14 @@ internal fun SmbPlayerScreen(
         if (sourceRequest != PlaybackSourceRequest.Ready || !state.isPlayerPlaying || capturedThumbPath != null) {
             return@LaunchedEffect
         }
-        kotlinx.coroutines.delay(2_500L)
-        val thumb = SmbThumbnailCapturer.captureFromView(appContext, rootView, item.path)
-        if (thumb != null) {
-            capturedThumbPath = thumb
-            settingsViewModel.updateSmbThumbnail(item.path, thumb)
+        repeat(3) { attempt ->
+            kotlinx.coroutines.delay(if (attempt == 0) 2_500L else 8_000L)
+            val thumb = SmbThumbnailCapturer.captureFromView(appContext, rootView, item.path)
+            if (thumb != null) {
+                capturedThumbPath = thumb
+                settingsViewModel.updateSmbThumbnail(item.path, thumb)
+                return@LaunchedEffect
+            }
         }
     }
     LaunchedEffect(item.path, smbServers) {

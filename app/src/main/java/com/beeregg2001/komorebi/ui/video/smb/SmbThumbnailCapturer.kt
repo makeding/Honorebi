@@ -54,11 +54,46 @@ object SmbThumbnailCapturer {
             if (surfaceView != null && surfaceView.holder.surface.isValid) {
                 val bitmap = captureSurfaceView(surfaceView)
                 if (bitmap != null) {
+                    if (isMostlyUniformFrame(bitmap)) {
+                        bitmap.recycle()
+                        return null
+                    }
                     return saveBitmap(bitmap, targetFile)
                 }
             }
         }
         return null
+    }
+
+    private fun isMostlyUniformFrame(bitmap: Bitmap): Boolean {
+        val w = bitmap.width
+        val h = bitmap.height
+        if (w <= 0 || h <= 0) return true
+        var sum = 0.0
+        var sumSq = 0.0
+        var count = 0
+        val stepX = (w / 16).coerceAtLeast(1)
+        val stepY = (h / 9).coerceAtLeast(1)
+        var y = stepY / 2
+        while (y < h) {
+            var x = stepX / 2
+            while (x < w) {
+                val pixel = bitmap.getPixel(x, y)
+                val r = (pixel shr 16) and 0xFF
+                val g = (pixel shr 8) and 0xFF
+                val b = pixel and 0xFF
+                val luma = 0.299 * r + 0.587 * g + 0.114 * b
+                sum += luma
+                sumSq += luma * luma
+                count++
+                x += stepX
+            }
+            y += stepY
+        }
+        if (count == 0) return true
+        val mean = sum / count
+        val variance = (sumSq / count) - (mean * mean)
+        return mean < 18.0 || mean > 238.0 || variance < 120.0
     }
 
     private suspend fun captureSurfaceView(surfaceView: SurfaceView): Bitmap? =

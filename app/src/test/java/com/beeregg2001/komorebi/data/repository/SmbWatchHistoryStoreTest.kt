@@ -40,7 +40,7 @@ class SmbWatchHistoryStoreTest {
 
         val projected = store.toHistoryPrograms(store.historyFlow.value)
         assertEquals(1, projected.size)
-        assertEquals("BEATLESS - S01E01", projected.first().program.title)
+        assertEquals("BEATLESS 第1期 第1話", projected.first().program.title)
         assertEquals(item.path, projected.first().smbPath)
         assertEquals(thumbFile.absolutePath, projected.first().smbThumbnailPath)
         assertEquals(125.0, projected.first().playback_position, 0.01)

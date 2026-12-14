@@ -320,11 +320,15 @@ fun WatchHistoryCard(
             )
         }.getOrDefault("")
     }
-    val metaText = remember(matchedProgram?.channel?.name, broadcastDate) {
-        listOfNotNull(
-            matchedProgram?.channel?.name?.takeIf { it.isNotBlank() },
-            broadcastDate.takeIf { it.isNotBlank() },
-        ).joinToString(" · ")
+    val metaText = remember(matchedProgram?.channel?.name, history.channel?.name, history.smbPath, broadcastDate) {
+        if (history.smbPath != null) {
+            broadcastDate
+        } else {
+            listOfNotNull(
+                (matchedProgram?.channel?.name ?: history.channel?.name)?.takeIf { it.isNotBlank() },
+                broadcastDate.takeIf { it.isNotBlank() },
+            ).joinToString(" · ")
+        }
     }
 
     val context = LocalContext.current
@@ -458,6 +462,26 @@ fun WatchHistoryCard(
                                     .height(14.dp)
                                     .clip(RoundedCornerShape(2.dp)),
                             )
+                        } else if (history.smbPath != null) {
+                            Box(
+                                modifier = Modifier
+                                    .height(14.dp)
+                                    .clip(RoundedCornerShape(2.dp))
+                                    .background(colors.accent.copy(alpha = 0.22f))
+                                    .padding(horizontal = 4.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = "SMB",
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontSize = 9.sp,
+                                        lineHeight = 9.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        platformStyle = androidx.compose.ui.text.PlatformTextStyle(includeFontPadding = false),
+                                    ),
+                                    color = colors.accent,
+                                )
+                            }
                         }
                         Text(
                             text = metaText,

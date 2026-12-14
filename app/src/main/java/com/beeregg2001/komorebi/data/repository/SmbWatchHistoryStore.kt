@@ -6,6 +6,8 @@ import com.beeregg2001.komorebi.data.model.KonomiHistoryProgram
 import com.beeregg2001.komorebi.data.model.KonomiProgram
 import com.beeregg2001.komorebi.data.model.RecordedChannel
 import com.beeregg2001.komorebi.ui.video.smb.SmbItem
+import com.beeregg2001.komorebi.ui.video.smb.SmbTitleFormatter
+import com.beeregg2001.komorebi.ui.video.smb.SmbTitleMode
 import com.beeregg2001.komorebi.util.SharedGson
 import com.google.gson.reflect.TypeToken
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -104,7 +106,10 @@ class SmbWatchHistoryStore @Inject constructor(
         return (item.playbackPositionSec * 1000.0).toLong().coerceAtLeast(0L)
     }
 
-    fun toHistoryPrograms(items: List<SmbWatchHistoryItem>): List<KonomiHistoryProgram> {
+    fun toHistoryPrograms(
+        items: List<SmbWatchHistoryItem>,
+        titleMode: SmbTitleMode = SmbTitleMode.FRIENDLY,
+    ): List<KonomiHistoryProgram> {
         return items.map { item ->
             val endMs = item.watchedAtMs
             val durationMs = (item.durationSec * 1000.0).toLong().coerceAtLeast(0L)
@@ -113,7 +118,7 @@ class SmbWatchHistoryStore @Inject constructor(
             KonomiHistoryProgram(
                 program = KonomiProgram(
                     id = "smb:${item.path}",
-                    title = item.name.substringBeforeLast('.'),
+                    title = SmbTitleFormatter.formatTitle(item.name, titleMode),
                     description = "SMB ファイル",
                     detail = null,
                     start_time = DateTimeFormatter.ISO_INSTANT.format(Instant.ofEpochMilli(startMs)),
