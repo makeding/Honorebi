@@ -347,6 +347,15 @@ fun PlaybackSettingsContent(
     smbTitleMode: String = "FRIENDLY",
     smbTitleModeR: FocusRequester = remember { FocusRequester() },
     onSmbTitleMode: () -> Unit = {},
+    smbSubtitleEnabled: String = "OFF",
+    smbSubtitleEnabledR: FocusRequester = remember { FocusRequester() },
+    onSmbSubtitleEnabled: () -> Unit = {},
+    smbSubtitleStyle: String = "OUTLINE",
+    smbSubtitleStyleR: FocusRequester = remember { FocusRequester() },
+    onSmbSubtitleStyle: () -> Unit = {},
+    smbSubtitleSize: String = "MEDIUM",
+    smbSubtitleSizeR: FocusRequester = remember { FocusRequester() },
+    onSmbSubtitleSize: () -> Unit = {},
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(24.dp)) {
         Text(
@@ -520,9 +529,42 @@ fun PlaybackSettingsContent(
                 modifier = Modifier.focusRequester(smbTitleModeR).focusProperties {
                     left = sidebarR
                     up = mirakurunDualR
-                    down = FocusRequester.Cancel
+                    down = smbSubtitleEnabledR
                 },
                 onClick = { onClick(smbTitleModeR); onSmbTitleMode() }
+            )
+            SettingItem(
+                title = "SMB 字幕の初期表示",
+                value = if (smbSubtitleEnabled == "ON") "表示" else "非表示（外部一致時は自動表示）",
+                icon = Icons.Default.Subtitles,
+                modifier = Modifier.focusRequester(smbSubtitleEnabledR).focusProperties {
+                    left = sidebarR
+                    up = smbTitleModeR
+                    down = smbSubtitleStyleR
+                },
+                onClick = { onClick(smbSubtitleEnabledR); onSmbSubtitleEnabled() }
+            )
+            SettingItem(
+                title = "SMB 字幕の表示スタイル",
+                value = com.beeregg2001.komorebi.ui.video.smb.subtitle.SmbSubtitleStyle.fromKey(smbSubtitleStyle).label,
+                icon = Icons.Default.Subtitles,
+                modifier = Modifier.focusRequester(smbSubtitleStyleR).focusProperties {
+                    left = sidebarR
+                    up = smbSubtitleEnabledR
+                    down = smbSubtitleSizeR
+                },
+                onClick = { onClick(smbSubtitleStyleR); onSmbSubtitleStyle() }
+            )
+            SettingItem(
+                title = "SMB 字幕の文字サイズ",
+                value = com.beeregg2001.komorebi.ui.video.smb.subtitle.SmbSubtitleSize.fromKey(smbSubtitleSize).label,
+                icon = Icons.Default.Subtitles,
+                modifier = Modifier.focusRequester(smbSubtitleSizeR).focusProperties {
+                    left = sidebarR
+                    up = smbSubtitleStyleR
+                    down = FocusRequester.Cancel
+                },
+                onClick = { onClick(smbSubtitleSizeR); onSmbSubtitleSize() }
             )
         }
     }

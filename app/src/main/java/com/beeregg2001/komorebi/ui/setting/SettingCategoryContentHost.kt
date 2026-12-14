@@ -357,7 +357,13 @@ internal fun ColumnScope.SettingCategoryContentHost(
 
         SettingsCategory.PLAYBACK -> {
             val smbTitleMode by repository.smbTitleMode.collectAsState(initial = "FRIENDLY")
+            val smbSubtitleEnabled by repository.smbSubtitleEnabled.collectAsState(initial = "OFF")
+            val smbSubtitleStyle by repository.smbSubtitleStyle.collectAsState(initial = "OUTLINE")
+            val smbSubtitleSize by repository.smbSubtitleSize.collectAsState(initial = "MEDIUM")
             val smbTitleModeR = remember { FocusRequester() }
+            val smbSubtitleEnabledR = remember { FocusRequester() }
+            val smbSubtitleStyleR = remember { FocusRequester() }
+            val smbSubtitleSizeR = remember { FocusRequester() }
             PlaybackSettingsContent(
             prefs.liveQuality,
             prefs.videoQuality,
@@ -555,6 +561,42 @@ internal fun ColumnScope.SettingCategoryContentHost(
                 ) {
                     scope.launch {
                         repository.saveString(SettingsRepository.SMB_TITLE_MODE, it)
+                    }
+                }
+            },
+            smbSubtitleEnabled = smbSubtitleEnabled,
+            smbSubtitleEnabledR = smbSubtitleEnabledR,
+            onSmbSubtitleEnabled = {
+                scope.launch {
+                    repository.saveString(
+                        SettingsRepository.SMB_SUBTITLE_ENABLED,
+                        if (smbSubtitleEnabled == "ON") "OFF" else "ON",
+                    )
+                }
+            },
+            smbSubtitleStyle = smbSubtitleStyle,
+            smbSubtitleStyleR = smbSubtitleStyleR,
+            onSmbSubtitleStyle = {
+                controller.activeDialog = SettingDialogState.Selection(
+                    "SMB 字幕の表示スタイル",
+                    com.beeregg2001.komorebi.ui.video.smb.subtitle.SmbSubtitleStyle.entries.map { it.label to it.key },
+                    smbSubtitleStyle,
+                ) {
+                    scope.launch {
+                        repository.saveString(SettingsRepository.SMB_SUBTITLE_STYLE, it)
+                    }
+                }
+            },
+            smbSubtitleSize = smbSubtitleSize,
+            smbSubtitleSizeR = smbSubtitleSizeR,
+            onSmbSubtitleSize = {
+                controller.activeDialog = SettingDialogState.Selection(
+                    "SMB 字幕の文字サイズ",
+                    com.beeregg2001.komorebi.ui.video.smb.subtitle.SmbSubtitleSize.entries.map { it.label to it.key },
+                    smbSubtitleSize,
+                ) {
+                    scope.launch {
+                        repository.saveString(SettingsRepository.SMB_SUBTITLE_SIZE, it)
                     }
                 }
             },
