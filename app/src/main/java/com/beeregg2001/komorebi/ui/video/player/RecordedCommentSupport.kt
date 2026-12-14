@@ -105,30 +105,37 @@ internal fun parseChaseWsArchivedComment(jsonText: String, recordingStartUnix: L
             time = commentTime.coerceAtLeast(0.0),
             text = content,
             color = color,
-            author = chat.optString("user_id", ""),
+            author = chat.optString("user_id", "").removePrefix("nicolive:"),
             type = position,
             size = size
         )
     }.getOrNull()
 
-private fun getCommentColor(command: String): String? = when (command) {
+private fun getCommentColor(command: String): String? = when {
+    command.matches(Regex("^#[0-9A-Fa-f]{6}$")) -> command
+    else -> when (command) {
+    "white" -> "#FFEAEA"
     "red" -> "#F02840"
-    "pink" -> "#FF8080"
-    "orange" -> "#FFC000"
-    "yellow" -> "#FFFF00"
-    "green" -> "#00FF00"
-    "cyan" -> "#00FFFF"
-    "blue" -> "#0000FF"
-    "purple" -> "#C000FF"
-    "black" -> "#000000"
+    "pink" -> "#FD7E80"
+    "orange" -> "#FDA708"
+    "yellow" -> "#FFE133"
+    "green" -> "#64DD17"
+    "cyan" -> "#00D4F5"
+    "blue" -> "#4763FF"
+    "purple" -> "#D500F9"
+    "black" -> "#1E1310"
     "niconicowhite", "white2" -> "#CCCC99"
     "truered", "red2" -> "#CC0033"
+    "pink2" -> "#FF33CC"
     "passionorange", "orange2" -> "#FF6600"
     "madyellow", "yellow2" -> "#999900"
     "elementalgreen", "green2" -> "#00CC66"
-    "marineblue", "blue2" -> "#33FFFC"
+    "cyan2" -> "#00CCCC"
+    "marineblue", "blue2" -> "#3399FF"
     "nobleviolet", "purple2" -> "#6633CC"
+    "black2" -> "#666666"
     else -> null
+    }
 }
 
 private fun getCommentPosition(command: String): String? = when (command) {
