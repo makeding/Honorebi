@@ -25,6 +25,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.FolderOpen
+import androidx.compose.material.icons.filled.FormatSize
+import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.RadioButtonUnchecked
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Subtitles
@@ -58,10 +60,14 @@ fun SmbSubtitlePanel(
     selectedTrackId: String?,
     isSubtitleEnabled: Boolean,
     shiftMs: Long,
+    subtitleStyle: SmbSubtitleStyle = SmbSubtitleStyle.OUTLINE,
+    subtitleSize: SmbSubtitleSize = SmbSubtitleSize.MEDIUM,
     onSelectOff: () -> Unit,
     onSelectTrack: (SmbSubtitleTrack) -> Unit,
     onOpenFilePicker: () -> Unit,
     onOpenShiftHud: () -> Unit,
+    onCycleStyle: () -> Unit = {},
+    onCycleSize: () -> Unit = {},
     onClose: () -> Unit,
 ) {
     val colors = KomorebiTheme.colors
@@ -171,6 +177,27 @@ fun SmbSubtitlePanel(
                     icon = Icons.Default.Schedule,
                     enabled = canShift,
                     onClick = onOpenShiftHud,
+                )
+
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = "スタイル設定",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = colors.textSecondary,
+                )
+                PanelActionRow(
+                    title = "表示スタイル: ${subtitleStyle.label}",
+                    subtitle = "押して切り替え",
+                    icon = Icons.Default.Palette,
+                    enabled = true,
+                    onClick = onCycleStyle,
+                )
+                PanelActionRow(
+                    title = "文字サイズ: ${subtitleSize.label}",
+                    subtitle = "押して切り替え（小 / 標準 / 大）",
+                    icon = Icons.Default.FormatSize,
+                    enabled = true,
+                    onClick = onCycleSize,
                 )
 
                 Spacer(Modifier.height(8.dp))

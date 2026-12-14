@@ -83,11 +83,17 @@ object SmbSubtitleParser {
         return cues.sortedBy { it.startMs }
     }
 
+    private data class AssStyleInfo(
+        val alignment: SmbSubtitleVerticalAlign = SmbSubtitleVerticalAlign.BOTTOM,
+        val primaryColorArgb: Int? = null,
+        val outlineColorArgb: Int? = null,
+    )
+
     fun parseAss(content: String): List<SmbSubtitleCue> {
         val normalized = content.replace("\r\n", "\n").replace('\r', '\n')
         var section = ""
         var styleFormat = emptyList<String>()
-        val styleAlignments = mutableMapOf<String, SmbSubtitleVerticalAlign>()
+        val styles = mutableMapOf<String, AssStyleInfo>()
         var eventFormat = listOf("Layer", "Start", "End", "Style", "Name", "MarginL", "MarginR", "MarginV", "Effect", "Text")
         val cues = mutableListOf<SmbSubtitleCue>()
 
@@ -108,11 +114,19 @@ object SmbSubtitleParser {
                             val parts = line.substringAfter(':').split(',')
                             val nameIdx = styleFormat.indexOf("name")
                             val alignIdx = styleFormat.indexOf("alignment")
-                            if (nameIdx >= 0 && alignIdx >= 0 && nameIdx < parts.size && alignIdx < parts.size) {
+                            val primaryIdx = styleFormat.indexOf("primarycolour")
+                            val outlineIdx = styleFormat.indexOf("outlinecolour")
+                            if (nameIdx >= 0 && nameIdx < parts.size) {
                                 val styleName = parts[nameIdx].trim()
-                                val alignCode = parts[alignIdx].trim().toIntOrNull()
-                                if (styleName.isNotEmpty() && alignCode != null) {
-                                    styleAlignments[styleName] = assAlignmentToVertical(alignCode)
+                                val alignCode = if (alignIdx in parts.indices) parts[alignIdx].trim().toIntOrNull() else null
+                                val primaryArgb = if (primaryIdx in parts.indices) parseAssColor(parts[primaryIdx].trim()) else null
+                                val outlineArgb = if (outlineIdx in parts.indices) parseAssColor(parts[outlineIdx].trim()) else null
+                                if (styleName.isNotEmpty()) {
+                                    styles[styleName] = AssStyleInfo(
+                                        alignment = alignCode?.let(::assAlignmentToVertical) ?: SmbSubtitleVerticalAlign.BOTTOM,
+                                        primaryColorArgb = primaryArgb,
+                                        outlineColorArgb = outlineArgb,
+                                    )
                                 }
                             }
                         }
@@ -139,15 +153,27 @@ object SmbSubtitleParser {
 
                             val rawText = fields[textIdx]
                             if (assDrawingTagRegex.containsMatchIn(rawText)) continue
-                            val styleAlign = if (styleIdx >= 0 && styleIdx < fields.size) {
-                                styleAlignments[fields[styleIdx].trim()] ?: SmbSubtitleVerticalAlign.BOTTOM
+                            val styleInfo = if (styleIdx >= 0 && styleIdx < fields.size) {
+                                styles[fields[styleIdx].trim()]
                             } else {
-                                SmbSubtitleVerticalAlign.BOTTOM
+                                null
                             }
-                            val align = extractVerticalAlign(rawText, styleAlign)
+                            val align = extractVerticalAlign(
+                                rawText,
+                                styleInfo?.alignment ?: SmbSubtitleVerticalAlign.BOTTOM,
+                            )
                             val cleanText = cleanDialogueText(rawText)
                             if (cleanText.isNotEmpty()) {
-                                cues.add(SmbSubtitleCue(startMs = startMs, endMs = endMs, text = cleanText, verticalAlign = align))
+                                cues.add(
+                                    SmbSubtitleCue(
+                                        startMs = startMs,
+                                        endMs = endMs,
+                                        text = cleanText,
+                                        verticalAlign = align,
+                                        primaryColorArgb = styleInfo?.primaryColorArgb,
+                                        outlineColorArgb = styleInfo?.outlineColorArgb,
+                                    ),
+                                )
                             }
                         }
                     }
@@ -165,6 +191,18 @@ object SmbSubtitleParser {
         if (cues.isEmpty()) return emptyList()
         val effectiveTimeMs = positionMs - shiftMs
         return cues.filter { effectiveTimeMs in it.startMs until it.endMs }
+    }
+
+    private fun parseAssColor(raw: String): Int? {
+        val hex = raw.removePrefix("&H").removePrefix("&h").removeSuffix("&").trim()
+        val value = hex.toLongOrNull(16) ?: return null
+        val assAlpha = ((value shr 24) and 0xFF).toInt()
+        if (assAlpha >= 0xF0) return null
+        val alpha = 255 - assAlpha
+        val blue = (value shr 16) and 0xFF
+        val green = (value shr 8) and 0xFF
+        val red = value and 0xFF
+        return ((alpha.toLong() shl 24) or (red shl 16) or (green shl 8) or blue).toInt()
     }
 
     private fun parseAssTimestamp(raw: String): Long? {

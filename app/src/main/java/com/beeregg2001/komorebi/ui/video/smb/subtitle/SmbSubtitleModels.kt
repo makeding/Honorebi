@@ -14,11 +14,38 @@ enum class SmbSubtitleVerticalAlign {
     BOTTOM,
 }
 
+enum class SmbSubtitleStyle(val key: String, val label: String) {
+    OUTLINE("OUTLINE", "枠線のみ（標準）"),
+    BOX("BOX", "背景ボックス");
+
+    fun next(): SmbSubtitleStyle = if (this == OUTLINE) BOX else OUTLINE
+
+    companion object {
+        fun fromKey(key: String?): SmbSubtitleStyle =
+            entries.firstOrNull { it.key == key } ?: OUTLINE
+    }
+}
+
+enum class SmbSubtitleSize(val key: String, val label: String, val fontSizeSp: Int, val lineHeightSp: Int) {
+    SMALL("SMALL", "小", 22, 30),
+    MEDIUM("MEDIUM", "標準", 26, 34),
+    LARGE("LARGE", "大", 32, 42);
+
+    fun next(): SmbSubtitleSize = entries[(ordinal + 1) % entries.size]
+
+    companion object {
+        fun fromKey(key: String?): SmbSubtitleSize =
+            entries.firstOrNull { it.key == key } ?: MEDIUM
+    }
+}
+
 data class SmbSubtitleCue(
     val startMs: Long,
     val endMs: Long,
     val text: String,
     val verticalAlign: SmbSubtitleVerticalAlign = SmbSubtitleVerticalAlign.BOTTOM,
+    val primaryColorArgb: Int? = null,
+    val outlineColorArgb: Int? = null,
 )
 
 data class SmbSubtitleTrack(

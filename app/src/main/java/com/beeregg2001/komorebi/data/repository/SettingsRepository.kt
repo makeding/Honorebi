@@ -184,6 +184,8 @@ class SettingsRepository @Inject constructor(
         val HDR_RENDER_MODE = stringPreferencesKey("hdr_render_mode")
         val VIDEO_PLAYBACK_SPEED = stringPreferencesKey("video_playback_speed")
         val SMB_SUBTITLE_ENABLED = stringPreferencesKey("smb_subtitle_enabled")
+        val SMB_SUBTITLE_STYLE = stringPreferencesKey("smb_subtitle_style")
+        val SMB_SUBTITLE_SIZE = stringPreferencesKey("smb_subtitle_size")
 
         val PLAYER_UI_MODE = stringPreferencesKey("player_ui_mode")
         val AUTO_CM_SKIP = stringPreferencesKey("auto_cm_skip")
@@ -375,6 +377,10 @@ class SettingsRepository @Inject constructor(
         context.dataStore.data.map { it[VIDEO_PLAYBACK_SPEED] ?: "1.0" }
     val smbSubtitleEnabled: Flow<String> =
         context.dataStore.data.map { it[SMB_SUBTITLE_ENABLED] ?: "OFF" }
+    val smbSubtitleStyle: Flow<String> =
+        context.dataStore.data.map { it[SMB_SUBTITLE_STYLE] ?: "OUTLINE" }
+    val smbSubtitleSize: Flow<String> =
+        context.dataStore.data.map { it[SMB_SUBTITLE_SIZE] ?: "MEDIUM" }
     val playerUiMode: Flow<String> = context.dataStore.data.map { it[PLAYER_UI_MODE] ?: "CLASSIC" }
     val autoCmSkip: Flow<String> = context.dataStore.data.map { normalizeCmSkipMode(it[AUTO_CM_SKIP]) }
     val recordedSeekStepSeconds: Flow<Int> = context.dataStore.data.map {

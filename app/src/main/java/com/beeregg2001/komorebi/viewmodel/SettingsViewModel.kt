@@ -297,6 +297,16 @@ class SettingsViewModel @Inject constructor(
         SharingStarted.WhileSubscribed(5000),
         "OFF"
     )
+    val smbSubtitleStyle: StateFlow<String> = settingsRepository.smbSubtitleStyle.stateIn(
+        viewModelScope,
+        SharingStarted.WhileSubscribed(5000),
+        "OUTLINE"
+    )
+    val smbSubtitleSize: StateFlow<String> = settingsRepository.smbSubtitleSize.stateIn(
+        viewModelScope,
+        SharingStarted.WhileSubscribed(5000),
+        "MEDIUM"
+    )
     val subtitleCommentLayer: StateFlow<String> = settingsRepository.subtitleCommentLayer.stateIn(
         viewModelScope,
         SharingStarted.WhileSubscribed(5000),
@@ -814,6 +824,14 @@ class SettingsViewModel @Inject constructor(
             SettingsRepository.SMB_SUBTITLE_ENABLED,
             if (enabled) "ON" else "OFF"
         )
+    }
+
+    fun updateSmbSubtitleStyle(styleKey: String) = viewModelScope.launch(Dispatchers.IO) {
+        settingsRepository.saveString(SettingsRepository.SMB_SUBTITLE_STYLE, styleKey)
+    }
+
+    fun updateSmbSubtitleSize(sizeKey: String) = viewModelScope.launch(Dispatchers.IO) {
+        settingsRepository.saveString(SettingsRepository.SMB_SUBTITLE_SIZE, sizeKey)
     }
 
     private suspend fun connectionConfigurationChanged(

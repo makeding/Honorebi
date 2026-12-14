@@ -159,6 +159,14 @@ internal fun SmbPlayerScreen(
     val playerUiMode by settingsViewModel.playerUiMode.collectAsState()
     val videoPlaybackSpeedStr by settingsViewModel.videoPlaybackSpeed.collectAsState()
     val smbSubtitleEnabledStr by settingsViewModel.smbSubtitleEnabled.collectAsState()
+    val smbSubtitleStyleStr by settingsViewModel.smbSubtitleStyle.collectAsState()
+    val smbSubtitleSizeStr by settingsViewModel.smbSubtitleSize.collectAsState()
+    val smbSubtitleStyle = remember(smbSubtitleStyleStr) {
+        com.beeregg2001.komorebi.ui.video.smb.subtitle.SmbSubtitleStyle.fromKey(smbSubtitleStyleStr)
+    }
+    val smbSubtitleSize = remember(smbSubtitleSizeStr) {
+        com.beeregg2001.komorebi.ui.video.smb.subtitle.SmbSubtitleSize.fromKey(smbSubtitleSizeStr)
+    }
     val isModern = playerUiMode == "MODERN"
     var subtitleAvoidanceObstacles by remember { mutableStateOf(emptyList<Rect>()) }
     val subtitleAvoidanceProgress by animateFloatAsState(
@@ -430,6 +438,26 @@ internal fun SmbPlayerScreen(
         durationMs = durationMs,
     )
     LaunchedEffect(showControls) { if (!showControls) state.directionalSeek.cancel() }
+    LaunchedEffect(
+        showControls,
+        isSubMenuOpen,
+        isModernSettingsOpen,
+        isProgramInfoOpen,
+        anySubtitleOverlayOpen,
+        state.crop.mode,
+        state.lastInteractionTime,
+        state.isSeekBarFocused,
+        state.directionalSeek.isHolding,
+    ) {
+        if (showControls && !isSubMenuOpen && !isModernSettingsOpen && !isProgramInfoOpen &&
+            !anySubtitleOverlayOpen && !state.isSeekBarFocused &&
+            !state.directionalSeek.isHolding &&
+            state.crop.mode == PlayerCropMode.HIDDEN
+        ) {
+            kotlinx.coroutines.delay(5_000L)
+            onShowControlsChange(false)
+        }
+    }
     LaunchedEffect(player, isScreenOff) {
         player.trackSelectionParameters = player.trackSelectionParameters
             .buildUpon()
@@ -522,6 +550,8 @@ internal fun SmbPlayerScreen(
             shiftMs = smbSubtitleShiftMs,
             embeddedCueTexts = embeddedCueTexts,
             isEmbeddedSelected = activeSmbSubtitleTrack?.sourceType == SmbSubtitleSourceType.EMBEDDED,
+            subtitleStyle = smbSubtitleStyle,
+            subtitleSize = smbSubtitleSize,
             avoidanceObstacles = subtitleAvoidanceObstacles,
             avoidanceProgress = subtitleAvoidanceProgress,
             modifier = Modifier.fillMaxSize(),
@@ -569,7 +599,7 @@ internal fun SmbPlayerScreen(
             seekPreviewPositionMs = { state.directionalSeek.previewPositionMs },
             displayBufferedPositionMsProvider = { player.bufferedPosition.coerceAtLeast(currentPositionMs(player, positionMs)) },
             controlsFocusRequester = controlsFocusRequester,
-            onSeekBarFocusChanged = {},
+            onSeekBarFocusChanged = { state.isSeekBarFocused = it },
             onPlayPauseToggle = { if (player.isPlaying) player.pause() else player.play() },
             onSeekBack = { captions.seek(); player.seekTo((currentPositionMs(player, positionMs) - 10_000L).coerceAtLeast(0L)) },
             onSeekForward = { captions.seek(); player.seekTo(smbSeekTarget(currentPositionMs(player, positionMs) + 30_000L, durationMs)) },
@@ -696,6 +726,8 @@ internal fun SmbPlayerScreen(
                 selectedTrackId = selectedSmbSubtitleId,
                 isSubtitleEnabled = state.isSubtitleEnabled,
                 shiftMs = smbSubtitleShiftMs,
+                subtitleStyle = smbSubtitleStyle,
+                subtitleSize = smbSubtitleSize,
                 onSelectOff = {
                     state.isSubtitleEnabled = false
                     settingsViewModel.updateSmbSubtitleEnabled(false)
@@ -714,6 +746,16 @@ internal fun SmbPlayerScreen(
                     isSubtitlePanelOpen = false
                     onShowControlsChange(false)
                     isSubtitleShiftHudOpen = true
+                },
+                onCycleStyle = {
+                    val next = smbSubtitleStyle.next()
+                    settingsViewModel.updateSmbSubtitleStyle(next.key)
+                    onShowToast("字幕スタイル: ${next.label}")
+                },
+                onCycleSize = {
+                    val next = smbSubtitleSize.next()
+                    settingsViewModel.updateSmbSubtitleSize(next.key)
+                    onShowToast("文字サイズ: ${next.label}")
                 },
                 onClose = { isSubtitlePanelOpen = false },
             )
