@@ -74,6 +74,9 @@ fun HomeContents(
     onNextTab: (() -> Unit)? = null,
 ) {
     val recentRecordings by recordViewModel.recentRecordings.collectAsState()
+    LaunchedEffect(recordViewModel) {
+        recordViewModel.fetchRecentRecordings()
+    }
     val launcherApps by homeViewModel.launcherApps.collectAsState()
     val colors = KomorebiTheme.colors
 
