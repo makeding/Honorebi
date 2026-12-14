@@ -171,7 +171,7 @@ internal fun SmbPlayerScreen(
     var subtitleAvoidanceObstacles by remember { mutableStateOf(emptyList<Rect>()) }
     val subtitleAvoidanceProgress by animateFloatAsState(
         targetValue = if (
-            showControls && !isSubMenuOpen && !isModernSettingsOpen && !isProgramInfoOpen && !anySubtitleOverlayOpen &&
+            showControls && !isSubtitleShiftHudOpen &&
                 sourceRequest == PlaybackSourceRequest.Ready &&
                 !state.crop.isEnabled && subtitleAvoidanceObstacles.isNotEmpty()
         ) 1f else 0f,
