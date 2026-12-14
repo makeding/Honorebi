@@ -81,6 +81,8 @@
 
 # jcifs-ng (SMB) — suppress optional JDK Kerberos/JAAS/JGSS and Servlet API references
 -keep class jcifs.** { *; }
+# BouncyCastle provider loads algorithm implementations by class name at runtime.
+-keep class org.bouncycastle.** { *; }
 -dontwarn javax.security.auth.callback.NameCallback
 -dontwarn javax.security.auth.kerberos.**
 -dontwarn javax.security.auth.login.**
