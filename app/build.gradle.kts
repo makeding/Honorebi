@@ -115,8 +115,8 @@ android {
         applicationId = "com.beeregg2001.Honorebi"
         minSdk = 24
         targetSdk = 34
-        versionCode = 49 // 数値を1つ上げる
-        versionName = "1.2.13-beta2-huggy"
+        versionCode = 50 // 数値を1つ上げる
+        versionName = "1.2.13-huggy"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
