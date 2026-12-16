@@ -27,6 +27,7 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import com.beeregg2001.komorebi.common.safeRequestFocusWithRetry
 import com.beeregg2001.komorebi.data.model.KonomiHistoryProgram
+import com.beeregg2001.komorebi.ui.components.ignoreUnpairedConfirmKeyUp
 import com.beeregg2001.komorebi.ui.theme.KomorebiTheme
 import com.beeregg2001.komorebi.ui.theme.TvCardFocusBorderWidth
 import com.beeregg2001.komorebi.ui.theme.TvCardRadiusListRow
@@ -89,6 +90,7 @@ fun WatchHistoryActionDialog(
         },
         confirmButton = {
             Row(
+                modifier = Modifier.ignoreUnpairedConfirmKeyUp(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {

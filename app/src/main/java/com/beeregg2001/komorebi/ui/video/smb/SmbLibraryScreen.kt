@@ -52,6 +52,7 @@ import com.beeregg2001.komorebi.common.safeRequestFocus
 import com.beeregg2001.komorebi.common.safeRequestFocusWithRetry
 import com.beeregg2001.komorebi.ui.focus.awaitNextFrame
 import com.beeregg2001.komorebi.ui.components.LocalShowToast
+import com.beeregg2001.komorebi.ui.components.ignoreUnpairedConfirmKeyUp
 import com.beeregg2001.komorebi.ui.theme.KomorebiTheme
 import com.beeregg2001.komorebi.ui.video.*
 import com.beeregg2001.komorebi.viewmodel.SmbSortOrder
@@ -967,6 +968,7 @@ fun BoxScope.SmbRightMenuOverlay(
             modifier = Modifier
                 .width(260.dp)
                 .fillMaxHeight()
+                .ignoreUnpairedConfirmKeyUp()
                 .focusProperties { left = FocusRequester.Cancel; right = FocusRequester.Cancel }
                 .onKeyEvent {
                     if (it.type == KeyEventType.KeyDown && (it.key == Key.DirectionLeft || it.key == Key.Back || it.key == Key.Escape)) {

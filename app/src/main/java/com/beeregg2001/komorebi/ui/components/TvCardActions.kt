@@ -96,3 +96,48 @@ fun Modifier.tvConfirmOrMenuAction(
             }
     }
 }
+
+/**
+ * Consumes DPAD_CENTER / ENTER KeyUp events (and key-repeat KeyDown events) when the
+ * initial KeyDown(repeatCount == 0) did not occur inside this subtree.
+ * Prevents releasing a long-press confirm key from immediately clicking a newly opened
+ * dialog or overlay button after focus moves into it.
+ */
+fun Modifier.ignoreUnpairedConfirmKeyUp(): Modifier = composed {
+    var sawConfirmKeyDown by remember { mutableStateOf(false) }
+
+    this
+        .onFocusChanged {
+            if (!it.hasFocus) {
+                sawConfirmKeyDown = false
+            }
+        }
+        .onPreviewKeyEvent { event ->
+            val keyCode = event.nativeKeyEvent.keyCode
+            val isConfirmKey = keyCode == AndroidKeyEvent.KEYCODE_DPAD_CENTER ||
+                keyCode == AndroidKeyEvent.KEYCODE_ENTER
+            if (!isConfirmKey) return@onPreviewKeyEvent false
+
+            when (event.type) {
+                KeyEventType.KeyDown -> {
+                    if (event.nativeKeyEvent.repeatCount == 0) {
+                        sawConfirmKeyDown = true
+                        false
+                    } else {
+                        !sawConfirmKeyDown
+                    }
+                }
+
+                KeyEventType.KeyUp -> {
+                    if (sawConfirmKeyDown) {
+                        sawConfirmKeyDown = false
+                        false
+                    } else {
+                        true
+                    }
+                }
+
+                else -> false
+            }
+        }
+}
