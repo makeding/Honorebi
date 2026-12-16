@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.tv.material3.*
+import com.beeregg2001.komorebi.common.AppStrings
 import com.beeregg2001.komorebi.common.ProgramTimeFormatter
 import com.beeregg2001.komorebi.common.safeRequestFocus
 import com.beeregg2001.komorebi.common.safeRequestFocusWithRetry
@@ -44,6 +45,7 @@ import com.beeregg2001.komorebi.data.mapper.KonomiDataMapper
 import com.beeregg2001.komorebi.data.model.KonomiHistoryProgram
 import com.beeregg2001.komorebi.data.model.RecordedProgram
 import com.beeregg2001.komorebi.data.util.toDeviceTime
+import com.beeregg2001.komorebi.ui.components.LocalShowToast
 import com.beeregg2001.komorebi.ui.home.components.*
 import com.beeregg2001.komorebi.ui.theme.KomorebiTheme
 import com.beeregg2001.komorebi.ui.theme.TvCardFocusBorderWidth
@@ -292,6 +294,9 @@ fun VideoTabContent(
         recordViewModel.fetchRecentRecordings(forceRefresh = false)
     }
 
+    val showToast = LocalShowToast.current
+    var actionMenuHistory by remember { mutableStateOf<KonomiHistoryProgram?>(null) }
+    var pendingHistoryRestoreTick by remember { mutableIntStateOf(0) }
     var focusedProgramId by remember { mutableStateOf<Int?>(null) }
     val historyByProgramId = remember(watchHistory) {
         watchHistory.associateBy { it.program.id.toString() }
@@ -463,6 +468,12 @@ fun VideoTabContent(
             }
         }
     }
+    LaunchedEffect(pendingHistoryRestoreTick, historyProgramIds) {
+        if (pendingHistoryRestoreTick > 0) {
+            restoreVideoFocus(requestedProgramId = null, fallbackToLastBanner = true)
+            pendingHistoryRestoreTick = 0
+        }
+    }
 
     val upTarget = topBarFocusRequester ?: tabFocusRequester
     val upToTopBarModifier = Modifier.onPreviewKeyEvent { event ->
@@ -515,6 +526,28 @@ fun VideoTabContent(
     val gachaRequester = remember { FocusRequester() }
     val watchedHistoryIds = remember(watchHistory) {
         watchHistory.mapNotNull { it.program.id.toIntOrNull() }.toSet()
+    }
+    val launchHistoryItem: (KonomiHistoryProgram, VideoCardFocus) -> Unit = { historyItem, focusTarget ->
+        homeViewModel.lastVideoCardFocus = focusTarget
+        if (historyItem.smbPath != null) {
+            onSmbSelected(
+                com.beeregg2001.komorebi.ui.video.smb.SmbItem(
+                    name = historyItem.smbPath.substringAfterLast('/'),
+                    path = historyItem.smbPath,
+                    isDirectory = false,
+                    size = historyItem.smbSizeBytes,
+                    lastModified = historyItem.smbLastModifiedMs,
+                    thumbnailUrl = historyItem.smbThumbnailPath,
+                ),
+                (historyItem.playback_position * 1000.0).toLong().coerceAtLeast(0L),
+            )
+        } else {
+            val matched = recentByProgramId[historyItem.program.id.toString()]
+            val programToPlay =
+                matched?.copy(playbackPosition = historyItem.playback_position)
+                    ?: KonomiDataMapper.toDomainModel(historyItem)
+            onProgramClick(programToPlay)
+        }
     }
     val unwatchedBacklog = remember(recentItems, watchedHistoryIds) {
         com.beeregg2001.komorebi.common.summarizeUnwatchedBacklog(recentItems, watchedHistoryIds)
@@ -842,26 +875,11 @@ fun VideoTabContent(
                                     timeFormat = timeFormat,
                                     getLogoUrl = getLogoUrl,
                                     shouldCropLogo = shouldCropLogo,
-                                    onClick = {
+                                    onClick = { launchHistoryItem(historyItem, focusTarget) },
+                                    onLongClick = {
+                                        lastFocusedCard = focusTarget
                                         homeViewModel.lastVideoCardFocus = focusTarget
-                                        if (historyItem.smbPath != null) {
-                                            onSmbSelected(
-                                                com.beeregg2001.komorebi.ui.video.smb.SmbItem(
-                                                    name = historyItem.smbPath.substringAfterLast('/'),
-                                                    path = historyItem.smbPath,
-                                                    isDirectory = false,
-                                                    size = historyItem.smbSizeBytes,
-                                                    lastModified = historyItem.smbLastModifiedMs,
-                                                    thumbnailUrl = historyItem.smbThumbnailPath,
-                                                ),
-                                                (historyItem.playback_position * 1000.0).toLong().coerceAtLeast(0L),
-                                            )
-                                        } else {
-                                            val programToPlay =
-                                                matchedProgram?.copy(playbackPosition = historyItem.playback_position)
-                                                    ?: KonomiDataMapper.toDomainModel(historyItem)
-                                            onProgramClick(programToPlay)
-                                        }
+                                        actionMenuHistory = historyItem
                                     },
                                     onFocus = {
                                         lastFocusedCard = focusTarget
@@ -1052,5 +1070,36 @@ fun VideoTabContent(
                 }
             }
         }
+    }
+
+    actionMenuHistory?.let { target ->
+        WatchHistoryActionDialog(
+            history = target,
+            onPlay = {
+                actionMenuHistory = null
+                val targetId = target.program.id.toString()
+                launchHistoryItem(target, VideoCardFocus(VideoFocusRow.HISTORY, targetId))
+            },
+            onDelete = {
+                val targetId = target.program.id.toString()
+                val idx = historyProgramIds.indexOf(targetId)
+                val remaining = historyProgramIds.filterNot { it == targetId }
+                val neighborId = if (remaining.isNotEmpty() && idx >= 0) {
+                    remaining[idx.coerceAtMost(remaining.lastIndex)]
+                } else {
+                    null
+                }
+                lastFocusedCard = neighborId?.let { VideoCardFocus(VideoFocusRow.HISTORY, it) }
+                homeViewModel.lastVideoCardFocus = lastFocusedCard
+                homeViewModel.deleteWatchHistoryItem(target)
+                actionMenuHistory = null
+                showToast(AppStrings.TOAST_WATCH_HISTORY_DELETED)
+                pendingHistoryRestoreTick++
+            },
+            onDismiss = {
+                actionMenuHistory = null
+                pendingHistoryRestoreTick++
+            },
+        )
     }
 }

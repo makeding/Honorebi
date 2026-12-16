@@ -43,6 +43,7 @@ import com.beeregg2001.komorebi.ui.components.rememberChannelLogoImageLoader
 import com.beeregg2001.komorebi.ui.components.rememberChannelLogoUrl
 import com.beeregg2001.komorebi.ui.components.recordedThumbnailCacheKey
 import com.beeregg2001.komorebi.ui.components.recordedThumbnailModel
+import com.beeregg2001.komorebi.ui.components.tvConfirmOrMenuAction
 import com.beeregg2001.komorebi.ui.theme.KomorebiTheme
 import com.beeregg2001.komorebi.ui.theme.StatusRecordingColor
 import com.beeregg2001.komorebi.ui.theme.TvCardFocusBorderWidthCard
@@ -269,7 +270,8 @@ fun WatchHistoryCard(
     settingViewModel: SettingsViewModel = hiltViewModel(),
     onClick: () -> Unit,
     onFocus: (progress: Float, thumbnailUrl: String) -> Unit = { _, _ -> },
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onLongClick: (() -> Unit)? = null,
 ) {
     var isFocused by remember { mutableStateOf(false) }
     val colors = KomorebiTheme.colors
@@ -352,6 +354,7 @@ fun WatchHistoryCard(
         onClick = onClick,
         modifier = modifier
             .width(216.dp)
+            .tvConfirmOrMenuAction(onClick = onClick, onMenuAction = onLongClick)
             .onFocusChanged {
                 isFocused = it.isFocused
                 if (it.isFocused) onFocus(progress, currentThumbnailUrl)

@@ -1,5 +1,7 @@
 package com.beeregg2001.komorebi.data.watchnext
 
+import com.beeregg2001.komorebi.data.model.KonomiHistoryProgram
+import com.beeregg2001.komorebi.data.model.KonomiProgram
 import com.beeregg2001.komorebi.data.model.RecordedProgram
 import com.beeregg2001.komorebi.data.model.RecordedVideo
 import org.junit.Assert.assertEquals
@@ -80,6 +82,51 @@ class WatchProgressPolicyTest {
         assertEquals(1800.0, WatchProgressPolicy.effectiveDurationSeconds(program(videoDuration = 0.0, programDuration = 1800.0)))
         assertNull(WatchProgressPolicy.effectiveDurationSeconds(program(videoDuration = 0.0, programDuration = 0.0)))
         assertNull(WatchProgressPolicy.effectiveDurationSeconds(program(videoDuration = -5.0, programDuration = Double.NaN)))
+    }
+
+    @Test
+    fun filterInProgressHistory_excludesCompletedAndBarelyStartedEntries() {
+        val completed = KonomiHistoryProgram(
+            program = KonomiProgram(
+                id = "1",
+                title = "Finished Episode",
+                description = "",
+                detail = null,
+                start_time = "2026-12-14T21:30:00+09:00",
+                end_time = "2026-12-14T22:00:07+09:00",
+                channel_id = "ch1",
+            ),
+            playback_position = 1807.0,
+            last_watched_at = "2026-12-16T10:00:00Z",
+        )
+        val barelyStarted = completed.copy(
+            program = completed.program.copy(id = "2", title = "Just Started"),
+            playback_position = 3.0,
+        )
+        val inProgress = completed.copy(
+            program = completed.program.copy(id = "3", title = "In Progress"),
+            playback_position = 900.0,
+        )
+        val smbCompleted = KonomiHistoryProgram(
+            program = KonomiProgram(
+                id = "smb://nas/video.mp4",
+                title = "SMB Finished",
+                description = "SMB",
+                detail = null,
+                start_time = "2026-12-16T09:00:00Z",
+                end_time = "2026-12-16T09:30:00Z",
+                channel_id = "smb",
+            ),
+            playback_position = 0.0,
+            last_watched_at = "2026-12-16T09:30:00Z",
+            smbPath = "smb://nas/video.mp4",
+        )
+
+        val filtered = WatchProgressPolicy.filterInProgressHistory(
+            watchHistory = listOf(completed, barelyStarted, inProgress, smbCompleted),
+            recentRecordings = emptyList(),
+        )
+        assertEquals(listOf("3"), filtered.map { it.program.id })
     }
 
     private fun program(videoDuration: Double, programDuration: Double): RecordedProgram =

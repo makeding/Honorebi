@@ -42,6 +42,7 @@ import com.beeregg2001.komorebi.ui.theme.tvCardMarquee
 import com.beeregg2001.komorebi.ui.video.FocusTicket
 import com.beeregg2001.komorebi.ui.video.FocusTicketManager
 import com.beeregg2001.komorebi.common.safeRequestFocusWithRetry
+import com.beeregg2001.komorebi.ui.components.tvConfirmOrMenuAction
 import com.beeregg2001.komorebi.ui.focus.awaitNextFrame
 import kotlinx.coroutines.delay
 
@@ -142,6 +143,10 @@ fun SmbListContent(
                     .height(56.dp)
                     .focusRequester(specificRequester)
                     .then(if (index == 0) Modifier.focusRequester(focuses.firstItem) else Modifier)
+                    .tvConfirmOrMenuAction(
+                        onClick = { onItemClick(item) },
+                        onMenuAction = { if (!isScrollInProgress) onOpenRightMenu(item) },
+                    )
                     .onFocusChanged {
                         isFocused = it.isFocused
                         if (it.isFocused) onFocusedItemChanged(item)
@@ -324,6 +329,10 @@ fun SmbGridContent(
                     .aspectRatio(16f / 9f)
                     .focusRequester(specificRequester)
                     .then(if (index == 0) Modifier.focusRequester(focuses.firstItem) else Modifier)
+                    .tvConfirmOrMenuAction(
+                        onClick = { onItemClick(item) },
+                        onMenuAction = { if (!isScrollInProgress) onOpenRightMenu(item) },
+                    )
                     .onFocusChanged {
                         isFocused = it.isFocused
                         if (it.isFocused) {

@@ -5,6 +5,7 @@ import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.beeregg2001.komorebi.data.SettingsRepository
+import com.beeregg2001.komorebi.data.repository.SmbWatchHistoryStore
 import com.beeregg2001.komorebi.ui.video.player.ChapterInfo
 import com.beeregg2001.komorebi.ui.video.smb.player.SmbContextBuilder
 import com.beeregg2001.komorebi.ui.video.smb.SmbItem
@@ -40,6 +41,7 @@ class SmbViewModel @Inject constructor(
     private val settingsRepository: SettingsRepository,
     @ApplicationContext private val context: Context,
     private val directoryReader: SmbDirectoryReader,
+    private val smbWatchHistoryStore: SmbWatchHistoryStore = SmbWatchHistoryStore(context),
 ) : ViewModel() {
 
     private val _currentPath = MutableStateFlow("")
@@ -117,6 +119,8 @@ class SmbViewModel @Inject constructor(
 
     private val _pinnedFolders = MutableStateFlow<List<SmbItem>>(emptyList())
     val pinnedFolders: StateFlow<List<SmbItem>> = _pinnedFolders
+
+    val noHistoryFolders: StateFlow<Set<String>> = smbWatchHistoryStore.noHistoryFoldersFlow
 
     private val prefs = context.getSharedPreferences("smb_prefs", Context.MODE_PRIVATE)
 
@@ -452,5 +456,17 @@ class SmbViewModel @Inject constructor(
 
     fun isPinned(path: String): Boolean {
         return _pinnedFolders.value.any { it.path == path }
+    }
+
+    fun isHistoryDisabledForPath(path: String): Boolean {
+        return smbWatchHistoryStore.isHistoryDisabledForPath(path)
+    }
+
+    fun isDirectNoHistoryFolder(path: String): Boolean {
+        return smbWatchHistoryStore.isDirectNoHistoryFolder(path)
+    }
+
+    fun toggleNoHistoryFolder(item: SmbItem): Boolean {
+        return smbWatchHistoryStore.toggleNoHistoryFolder(item.path)
     }
 }

@@ -137,7 +137,9 @@ fun QuickResumeHeroCard(
         isLoading,
     ) {
         val allChannels = groupedChannels.values.flatten()
-        val firstHistory = watchHistory.firstOrNull()
+        val firstHistory = com.beeregg2001.komorebi.data.watchnext.WatchProgressPolicy
+            .filterInProgressHistory(watchHistory, recentRecordings)
+            .firstOrNull()
         val firstLastWatched = lastWatchedChannels.firstOrNull()
         val firstHot = hotChannels.firstOrNull()
         when {

@@ -6,6 +6,7 @@ import com.beeregg2001.komorebi.data.model.KonomiHistoryProgram
 import com.beeregg2001.komorebi.data.model.KonomiProgram
 import com.beeregg2001.komorebi.data.model.RecordedChannel
 import com.beeregg2001.komorebi.ui.video.smb.SmbItem
+import com.beeregg2001.komorebi.ui.video.smb.SmbThumbnailCapturer
 import com.beeregg2001.komorebi.ui.video.smb.SmbTitleFormatter
 import com.beeregg2001.komorebi.ui.video.smb.SmbTitleMode
 import com.beeregg2001.komorebi.util.SharedGson
@@ -39,9 +40,15 @@ class SmbWatchHistoryStore @Inject constructor(
     companion object {
         private const val PREF_NAME = "smb_watch_history_prefs"
         private const val KEY_ITEMS = "items_json"
+        private const val KEY_NO_HISTORY_FOLDERS = "no_history_folders"
         private const val MAX_ITEMS = 50
         private const val MIN_SAVE_POSITION_MS = 5_000L
         private const val END_COMPLETION_MARGIN_MS = 15_000L
+
+        fun normalizeFolderPath(path: String): String {
+            val trimmed = path.trim()
+            return if (trimmed.endsWith("/")) trimmed else "$trimmed/"
+        }
     }
 
     private val prefs by lazy { context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE) }
@@ -51,12 +58,49 @@ class SmbWatchHistoryStore @Inject constructor(
     private val _historyFlow = MutableStateFlow(loadLocked())
     val historyFlow: StateFlow<List<SmbWatchHistoryItem>> = _historyFlow.asStateFlow()
 
+    private val _noHistoryFoldersFlow = MutableStateFlow(loadNoHistoryFoldersLocked())
+    val noHistoryFoldersFlow: StateFlow<Set<String>> = _noHistoryFoldersFlow.asStateFlow()
+
+    fun isHistoryDisabledForPath(path: String): Boolean {
+        val prefixes = _noHistoryFoldersFlow.value
+        if (prefixes.isEmpty()) return false
+        val normalized = normalizeFolderPath(path)
+        return prefixes.any { prefix ->
+            path.startsWith(prefix) || normalized.startsWith(prefix)
+        }
+    }
+
+    fun isDirectNoHistoryFolder(folderPath: String): Boolean {
+        val normalized = normalizeFolderPath(folderPath)
+        return normalized in _noHistoryFoldersFlow.value
+    }
+
+    fun toggleNoHistoryFolder(folderPath: String): Boolean {
+        val normalized = normalizeFolderPath(folderPath)
+        synchronized(lock) {
+            val current = _noHistoryFoldersFlow.value.toMutableSet()
+            val enabled = if (normalized in current) {
+                current.remove(normalized)
+                false
+            } else {
+                current.add(normalized)
+                true
+            }
+            persistNoHistoryFoldersLocked(current)
+            if (enabled) {
+                purgePrefixLocked(normalized)
+            }
+            return enabled
+        }
+    }
+
     fun saveProgress(
         item: SmbItem,
         positionMs: Long,
         durationMs: Long,
         thumbnailPath: String? = null,
     ) {
+        if (isHistoryDisabledForPath(item.path)) return
         if (positionMs < MIN_SAVE_POSITION_MS && thumbnailPath == null) return
         val normalizedPosSec = if (durationMs > 0L && positionMs >= durationMs - END_COMPLETION_MARGIN_MS) {
             0.0
@@ -91,6 +135,7 @@ class SmbWatchHistoryStore @Inject constructor(
     }
 
     fun updateThumbnail(path: String, thumbnailPath: String) {
+        if (isHistoryDisabledForPath(path)) return
         synchronized(lock) {
             val current = _historyFlow.value
             val idx = current.indexOfFirst { it.path == path }
@@ -98,6 +143,26 @@ class SmbWatchHistoryStore @Inject constructor(
             val updated = current.toMutableList()
             updated[idx] = updated[idx].copy(thumbnailPath = thumbnailPath)
             persistLocked(updated)
+        }
+    }
+
+    fun removeByPath(path: String) {
+        synchronized(lock) {
+            val current = _historyFlow.value
+            val removed = current.filter { it.path == path }
+            if (removed.isEmpty()) return
+            removed.forEach { deleteThumbnailFiles(it) }
+            persistLocked(current.filterNot { it.path == path })
+        }
+    }
+
+    fun clearAll() {
+        synchronized(lock) {
+            val current = _historyFlow.value
+            current.forEach { deleteThumbnailFiles(it) }
+            if (current.isNotEmpty()) {
+                persistLocked(emptyList())
+            }
         }
     }
 
@@ -152,5 +217,36 @@ class SmbWatchHistoryStore @Inject constructor(
     private fun persistLocked(items: List<SmbWatchHistoryItem>) {
         _historyFlow.value = items
         prefs.edit().putString(KEY_ITEMS, SharedGson.instance.toJson(items)).apply()
+    }
+
+    private fun loadNoHistoryFoldersLocked(): Set<String> {
+        return prefs.getStringSet(KEY_NO_HISTORY_FOLDERS, emptySet())
+            .orEmpty()
+            .map { normalizeFolderPath(it) }
+            .toSet()
+    }
+
+    private fun persistNoHistoryFoldersLocked(folders: Set<String>) {
+        val immutable = folders.toSet()
+        _noHistoryFoldersFlow.value = immutable
+        prefs.edit().putStringSet(KEY_NO_HISTORY_FOLDERS, immutable).apply()
+    }
+
+    private fun purgePrefixLocked(normalizedPrefix: String) {
+        val current = _historyFlow.value
+        val toRemove = current.filter { it.path.startsWith(normalizedPrefix) }
+        if (toRemove.isEmpty()) return
+        toRemove.forEach { deleteThumbnailFiles(it) }
+        persistLocked(current.filterNot { it.path.startsWith(normalizedPrefix) })
+    }
+
+    private fun deleteThumbnailFiles(item: SmbWatchHistoryItem) {
+        item.thumbnailPath?.let { path ->
+            runCatching { File(path).takeIf { it.exists() }?.delete() }
+        }
+        runCatching {
+            val cacheFile = SmbThumbnailCapturer.cacheFileFor(context, item.path)
+            if (cacheFile.exists()) cacheFile.delete()
+        }
     }
 }

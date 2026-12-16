@@ -19,6 +19,17 @@ interface KonomiApi {
         @Tag target: HistorySyncBackendTarget,
     ): WatchedHistoryPayload
 
+    @DELETE("api/settings/client/watched-history/{videoId}")
+    suspend fun deleteSyncedWatchHistoryItem(
+        @Path("videoId") videoId: Int,
+        @Tag target: HistorySyncBackendTarget,
+    ): WatchedHistoryPayload
+
+    @DELETE("api/settings/client/watched-history")
+    suspend fun clearSyncedWatchHistory(
+        @Tag target: HistorySyncBackendTarget,
+    ): WatchedHistoryPayload
+
     // --- チャンネル ---
     @GET("api/channels")
     suspend fun getChannels(): Response<ChannelApiResponse>

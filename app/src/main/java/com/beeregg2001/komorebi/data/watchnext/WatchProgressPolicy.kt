@@ -1,6 +1,8 @@
 package com.beeregg2001.komorebi.data.watchnext
 
+import com.beeregg2001.komorebi.data.model.KonomiHistoryProgram
 import com.beeregg2001.komorebi.data.model.RecordedProgram
+import java.time.OffsetDateTime
 
 /**
  * Single source of truth for deciding whether a recorded program has meaningful
@@ -34,4 +36,30 @@ object WatchProgressPolicy {
     fun effectiveDurationSeconds(program: RecordedProgram): Double? =
         program.recordedVideo.duration.takeIf { it.isFinite() && it > 0.0 }
             ?: program.duration.takeIf { it.isFinite() && it > 0.0 }
+
+    fun effectiveHistoryDurationSeconds(
+        history: KonomiHistoryProgram,
+        matchedProgram: RecordedProgram?,
+    ): Double? {
+        val fromProgram = matchedProgram?.let(::effectiveDurationSeconds)
+        if (fromProgram != null) return fromProgram
+        return runCatching {
+            val start = OffsetDateTime.parse(history.program.start_time).toEpochSecond()
+            val end = OffsetDateTime.parse(history.program.end_time).toEpochSecond()
+            (end - start).toDouble().takeIf { it.isFinite() && it > 0.0 }
+        }.getOrNull()
+    }
+
+    fun filterInProgressHistory(
+        watchHistory: List<KonomiHistoryProgram>,
+        recentRecordings: List<RecordedProgram>,
+    ): List<KonomiHistoryProgram> {
+        if (watchHistory.isEmpty()) return emptyList()
+        val recentById = recentRecordings.associateBy { it.id.toString() }
+        return watchHistory.filter { history ->
+            val matched = recentById[history.program.id]
+            val duration = effectiveHistoryDurationSeconds(history, matched)
+            isInProgress(history.playback_position, duration)
+        }
+    }
 }

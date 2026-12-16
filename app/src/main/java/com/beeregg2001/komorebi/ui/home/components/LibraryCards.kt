@@ -42,6 +42,7 @@ import com.beeregg2001.komorebi.data.model.RecordedProgram
 import com.beeregg2001.komorebi.data.util.toDeviceTime
 import com.beeregg2001.komorebi.ui.components.recordedThumbnailCacheKey
 import com.beeregg2001.komorebi.ui.components.recordedThumbnailModel
+import com.beeregg2001.komorebi.ui.components.tvConfirmOrMenuAction
 import com.beeregg2001.komorebi.ui.theme.KomorebiTheme
 import com.beeregg2001.komorebi.ui.theme.TvCardFamily
 import com.beeregg2001.komorebi.ui.theme.TvCardFocusBorderWidth
@@ -231,6 +232,7 @@ fun VideoRecentRecordCard(
     allowNetworkImages: Boolean = true,
     getLogoUrl: suspend (String) -> String = { "" },
     shouldCropLogo: Boolean = false,
+    onLongClick: (() -> Unit)? = null,
 ) {
     val colors = KomorebiTheme.colors
     val focusSpec = tvCardFocus(TvCardFamily.GRID)
@@ -404,6 +406,7 @@ fun VideoWatchHistoryCard(
     allowNetworkImages: Boolean = true,
     getLogoUrl: suspend (String) -> String = { "" },
     shouldCropLogo: Boolean = false,
+    onLongClick: (() -> Unit)? = null,
 ) {
     val colors = KomorebiTheme.colors
     val focusSpec = tvCardFocus(TvCardFamily.GRID)
@@ -479,6 +482,7 @@ fun VideoWatchHistoryCard(
             .width(VideoCardWidth)
             .height(VideoCardTotalHeight)
             .focusRequester(focusRequester)
+            .tvConfirmOrMenuAction(onClick = onClick, onMenuAction = onLongClick)
             .onFocusChanged { isFocused = it.isFocused || it.hasFocus; if (isFocused) onFocus() },
         scale = ClickableSurfaceDefaults.scale(focusedScale = focusSpec.focusedScale),
         colors = ClickableSurfaceDefaults.colors(

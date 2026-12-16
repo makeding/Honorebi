@@ -88,6 +88,7 @@ fun SmbLibraryScreen(
     val sortOrder by viewModel.sortOrder.collectAsState()
 
     val pinnedFolders by viewModel.pinnedFolders.collectAsState()
+    val noHistoryFolders by viewModel.noHistoryFolders.collectAsState()
     val drives by viewModel.drives.collectAsState()
     val currentPath by viewModel.currentPath.collectAsState()
     val isLoading by viewModel.isLoading.collectAsState()
@@ -374,10 +375,20 @@ fun SmbLibraryScreen(
         )
 
         // --- オーバーレイ群 ---
+        val selectedNoHistoryDirect = remember(selectedItemForMenu, noHistoryFolders) {
+            selectedItemForMenu?.takeIf { it.isDirectory }
+                ?.let { viewModel.isDirectNoHistoryFolder(it.path) } ?: false
+        }
+        val selectedNoHistoryEffective = remember(selectedItemForMenu, noHistoryFolders) {
+            selectedItemForMenu?.takeIf { it.isDirectory }
+                ?.let { viewModel.isHistoryDisabledForPath(it.path) } ?: false
+        }
         SmbRightMenuOverlay(
             isOpen = isRightMenuOpen,
             item = selectedItemForMenu,
             isPinned = selectedItemForMenu?.let { viewModel.isPinned(it.path) } ?: false,
+            isNoHistoryDirect = selectedNoHistoryDirect,
+            isNoHistoryEffective = selectedNoHistoryEffective,
             onClose = { handleBackPress() },
             onPlayClick = { item ->
                 isRightMenuOpen = false
@@ -390,7 +401,18 @@ fun SmbLibraryScreen(
             onPinToggle = { item ->
                 val added = viewModel.togglePin(item)
                 showToast(if (added) "ピン留めしました" else "ピン留めを解除しました")
-            }
+            },
+            onNoHistoryToggle = { item ->
+                if (!selectedNoHistoryDirect && selectedNoHistoryEffective) {
+                    showToast("親フォルダの設定により視聴履歴はオフになっています")
+                } else {
+                    val disabled = viewModel.toggleNoHistoryFolder(item)
+                    showToast(
+                        if (disabled) "このフォルダの視聴履歴を記録しない設定にしました"
+                        else "このフォルダの視聴履歴の記録を再開しました",
+                    )
+                }
+            },
         )
 
         SmbFileDetailOverlay(
@@ -904,10 +926,13 @@ fun BoxScope.SmbRightMenuOverlay(
     isOpen: Boolean,
     item: SmbItem?,
     isPinned: Boolean,
+    isNoHistoryDirect: Boolean = false,
+    isNoHistoryEffective: Boolean = false,
     onClose: () -> Unit,
     onPlayClick: (SmbItem) -> Unit,
     onDetailClick: () -> Unit,
-    onPinToggle: (SmbItem) -> Unit
+    onPinToggle: (SmbItem) -> Unit,
+    onNoHistoryToggle: (SmbItem) -> Unit = {},
 ) {
     val colors = KomorebiTheme.colors
     val focusRequester = remember { FocusRequester() }
@@ -940,7 +965,7 @@ fun BoxScope.SmbRightMenuOverlay(
             .zIndex(11f)) {
         Surface(
             modifier = Modifier
-                .width(220.dp)
+                .width(260.dp)
                 .fillMaxHeight()
                 .focusProperties { left = FocusRequester.Cancel; right = FocusRequester.Cancel }
                 .onKeyEvent {
@@ -990,6 +1015,20 @@ fun BoxScope.SmbRightMenuOverlay(
                             icon = Icons.Default.PushPin,
                             label = if (isPinned) "ピン留め解除" else "ピン留めする",
                             onClick = { item?.let { onPinToggle(it) } })
+                        if (item?.isDirectory == true) {
+                            Spacer(Modifier.height(12.dp))
+                            val noHistoryLabel = when {
+                                isNoHistoryDirect -> "視聴履歴の記録を再開"
+                                isNoHistoryEffective -> "履歴OFF（親フォルダ設定）"
+                                else -> "視聴履歴を記録しない"
+                            }
+                            SmbSideMenuItem(
+                                icon = if (isNoHistoryEffective) Icons.Default.Visibility else Icons.Default.VisibilityOff,
+                                iconTint = if (isNoHistoryEffective) colors.accent else Color.Unspecified,
+                                label = noHistoryLabel,
+                                onClick = { onNoHistoryToggle(item) },
+                            )
+                        }
                     }
                 }
             }

@@ -103,6 +103,7 @@ class RecordViewModel @Inject constructor(
     private val programDao: RecordedProgramDao,
     private val appContentStore: AppContentStore,
     private val nhkExclusionRepository: NHKExclusionRepository,
+    private val smbWatchHistoryStore: com.beeregg2001.komorebi.data.repository.SmbWatchHistoryStore,
     @ApplicationContext private val context: Context
 ) : ViewModel() {
 
@@ -659,6 +660,7 @@ class RecordViewModel @Inject constructor(
         viewModelScope.launch {
             try {
                 historyRepository.clearWatchHistory()
+                smbWatchHistoryStore.clearAll()
             } catch (e: Exception) {
             }
         }

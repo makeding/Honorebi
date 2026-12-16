@@ -122,6 +122,9 @@ class SettingsViewModel @Inject constructor(
     fun smbResumePositionMs(path: String): Long =
         smbWatchHistoryStore.resumePositionMs(path)
 
+    fun isSmbHistoryDisabled(path: String): Boolean =
+        smbWatchHistoryStore.isHistoryDisabledForPath(path)
+
     fun checkForUpdates() {
         viewModelScope.launch {
             appUpdater.checkForUpdates(settingsRepository.receiveBetaUpdates.first(), userInitiated = true)

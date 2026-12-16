@@ -474,6 +474,20 @@ class HomeViewModel @Inject constructor(
         appUpdater.resetState()
     }
 
+    fun deleteWatchHistoryItem(historyItem: KonomiHistoryProgram) {
+        viewModelScope.launch {
+            if (historyItem.smbPath != null) {
+                smbWatchHistoryStore.removeByPath(historyItem.smbPath)
+            } else {
+                val programId = historyItem.program.id.toIntOrNull()
+                    ?: historyItem.videoId?.takeIf { it > 0 }
+                if (programId != null) {
+                    watchHistoryRepository.deleteWatchHistory(programId)
+                }
+            }
+        }
+    }
+
     fun refreshHomeData() {
         if (isRefreshingHomeData) return
         isRefreshingHomeData = true
@@ -512,6 +526,7 @@ class HomeViewModel @Inject constructor(
                                 entitiesToSave
                             )
                         }
+                        watchHistoryRepository.refreshHistoryFromApi()
                         konomiRepository.refreshUser()
                     }
                 } catch (e: Exception) {

@@ -1,5 +1,6 @@
 package com.beeregg2001.komorebi.data.repository
 
+import android.content.Context
 import android.os.Build
 import android.util.Log
 import androidx.annotation.RequiresApi
@@ -18,6 +19,9 @@ import com.beeregg2001.komorebi.data.model.LiveHistoryPlaybackProgress
 import com.beeregg2001.komorebi.data.auth.HonomiSessionStore
 import com.beeregg2001.komorebi.data.auth.HonomiSession
 import com.beeregg2001.komorebi.data.SettingsRepository
+import com.beeregg2001.komorebi.util.SharedGson
+import com.google.gson.reflect.TypeToken
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
@@ -42,10 +46,19 @@ class WatchHistoryRepository @Inject constructor(
     private val konomiRepository: KonomiRepository,
     private val sessionStore: HonomiSessionStore,
     private val settingsRepository: SettingsRepository,
+    @ApplicationContext private val context: Context,
 ) {
     companion object {
         private const val TAG = "WatchHistoryRepository"
+        private const val SYNC_PREF_NAME = "watch_history_sync_prefs"
+        private const val KEY_PENDING_DELETES = "pending_deletes_json"
+        private const val KEY_PENDING_CLEAR_AT = "pending_clear_at_json"
     }
+
+    private val syncPrefs by lazy { context.getSharedPreferences(SYNC_PREF_NAME, Context.MODE_PRIVATE) }
+    private val syncLock = Any()
+    private val pendingDeleteMapType = object : TypeToken<MutableMap<String, MutableMap<Int, Long>>>() {}.type
+    private val pendingClearMapType = object : TypeToken<MutableMap<String, Long>>() {}.type
 
     private val saveExceptionHandler = CoroutineExceptionHandler { _, throwable ->
         Log.e(TAG, "Unhandled exception in watch history saveScope", throwable)
@@ -67,9 +80,13 @@ class WatchHistoryRepository @Inject constructor(
     @RequiresApi(Build.VERSION_CODES.O)
     suspend fun refreshHistoryFromApi() {
         val session = sessionStore.current() ?: return
+        val owner = sessionIdentity(session)
         try {
+            if (!flushPendingDeletes(session, owner)) return
             val response = apiService.getSyncedWatchHistory(target(session))
-            if (sessionStore.isCurrent(session)) applyRemoteHistory(response.items)
+            if (sessionStore.isCurrent(session)) {
+                applyRemoteHistory(response.items, owner, isAuthoritativeSnapshot = true)
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
@@ -91,6 +108,8 @@ class WatchHistoryRepository @Inject constructor(
         watchHistoryDao.insertOrUpdate(entity)
 
         if (session != null && sessionStore.isCurrent(session)) {
+            val owner = sessionIdentity(session)
+            clearPendingDelete(owner, program.id)
             val now = entity.watchedAt / 1000.0
             val duration = durationSeconds ?: program.recordedVideo.duration.takeUnless { program.requiresRawMmtsPlayback }
             val progress = duration?.takeIf { it.isFinite() && it > 0.0 && !program.isRecording && program.recordedVideo.status == "Recorded" }
@@ -100,7 +119,7 @@ class WatchHistoryRepository @Inject constructor(
                     WatchedHistoryPayload(listOf(WatchedHistoryItem(program.id, positionSeconds, now, now)), progress),
                     target(session),
                 )
-                if (sessionStore.isCurrent(session)) applyRemoteHistory(response.items)
+                if (sessionStore.isCurrent(session)) applyRemoteHistory(response.items, owner)
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
@@ -110,15 +129,17 @@ class WatchHistoryRepository @Inject constructor(
 
     suspend fun syncWithServer() {
         val session = sessionStore.current() ?: return
+        val owner = sessionIdentity(session)
         val previousOwner = sessionStore.historyOwner()
         if (previousOwner != null && !sessionStore.isHistoryOwner(session)) {
             val remoteItems = apiService.getSyncedWatchHistory(target(session)).items
             if (!sessionStore.isCurrent(session)) return
             watchHistoryDao.clearAll()
-            applyRemoteHistory(remoteItems)
+            applyRemoteHistory(remoteItems, owner, isAuthoritativeSnapshot = true)
             sessionStore.markHistoryOwner(session)
             return
         }
+        flushPendingDeletes(session, owner)
         val localItems = watchHistoryDao.getAllHistoryOnce().map {
             WatchedHistoryItem(
                 videoId = it.id,
@@ -129,13 +150,28 @@ class WatchHistoryRepository @Inject constructor(
         }
         val merged = apiService.updateSyncedWatchHistory(WatchedHistoryPayload(localItems), target(session))
         if (!sessionStore.isCurrent(session)) return
-        applyRemoteHistory(merged.items)
+        applyRemoteHistory(merged.items, owner)
         sessionStore.markHistoryOwner(session)
     }
 
-    private suspend fun applyRemoteHistory(items: List<WatchedHistoryItem>) {
+    private suspend fun applyRemoteHistory(
+        items: List<WatchedHistoryItem>,
+        owner: String? = null,
+        isAuthoritativeSnapshot: Boolean = false,
+    ) {
+        if (isAuthoritativeSnapshot) {
+            val remoteIds = items.map { it.videoId }.toSet()
+            watchHistoryDao.getAllHistoryOnce().forEach { local ->
+                if (local.id !in remoteIds && !pendingSaveJobs.containsKey(local.id)) {
+                    watchHistoryDao.deleteById(local.id)
+                }
+            }
+        }
         items.forEach { remote ->
             val watchedAt = (remote.updatedAt * 1000).toLong()
+            if (owner != null && isSuppressedByPendingDelete(owner, remote.videoId, watchedAt)) {
+                return@forEach
+            }
             val local = watchHistoryDao.getById(remote.videoId)
             if (local != null && watchedAt > local.watchedAt) {
                 watchHistoryDao.insertOrUpdate(
@@ -191,7 +227,7 @@ class WatchHistoryRepository @Inject constructor(
                     WatchedHistoryPayload(items = emptyList(), live_playback_progress = progress),
                     target(session),
                 )
-                if (sessionStore.isCurrent(session)) applyRemoteHistory(response.items)
+                if (sessionStore.isCurrent(session)) applyRemoteHistory(response.items, sessionIdentity(session))
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
@@ -243,8 +279,169 @@ class WatchHistoryRepository @Inject constructor(
         watchHistoryDao.insertOrUpdateAll(entities)
     }
 
+    suspend fun deleteWatchHistory(programId: Int) {
+        pendingSaveJobs.remove(programId)?.cancelAndJoin()
+        val deletedAtMs = System.currentTimeMillis()
+        watchHistoryDao.deleteById(programId)
+        val session = sessionStore.current() ?: return
+        val owner = sessionIdentity(session)
+        markPendingDelete(owner, programId, deletedAtMs)
+        try {
+            val response = apiService.deleteSyncedWatchHistoryItem(programId, target(session))
+            if (sessionStore.isCurrent(session)) {
+                clearPendingDelete(owner, programId)
+                applyRemoteHistory(response.items, owner, isAuthoritativeSnapshot = true)
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+        }
+    }
+
     // ★追加: 履歴の全削除
     suspend fun clearWatchHistory() {
+        pendingSaveJobs.values.toList().forEach { it.cancel() }
+        pendingSaveJobs.clear()
+        val clearedAtMs = System.currentTimeMillis()
         watchHistoryDao.clearAll()
+        val session = sessionStore.current() ?: return
+        val owner = sessionIdentity(session)
+        markPendingClear(owner, clearedAtMs)
+        try {
+            apiService.clearSyncedWatchHistory(target(session))
+            if (sessionStore.isCurrent(session)) {
+                clearPendingClear(owner)
+                clearAllPendingDeletes(owner)
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+        }
+    }
+
+    private fun sessionIdentity(session: HonomiSession): String = "${session.origin}|${session.userId}"
+
+    private suspend fun flushPendingDeletes(session: HonomiSession, owner: String): Boolean {
+        val pendingClearAt = getPendingClearAt(owner)
+        if (pendingClearAt != null) {
+            try {
+                apiService.clearSyncedWatchHistory(target(session))
+                if (!sessionStore.isCurrent(session)) return false
+                clearPendingClear(owner)
+                clearAllPendingDeletes(owner)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                return false
+            }
+        }
+        val pendingDeletes = getPendingDeletes(owner)
+        for ((videoId, _) in pendingDeletes) {
+            if (!sessionStore.isCurrent(session)) return false
+            if (pendingSaveJobs.containsKey(videoId)) {
+                clearPendingDelete(owner, videoId)
+                continue
+            }
+            try {
+                apiService.deleteSyncedWatchHistoryItem(videoId, target(session))
+                if (sessionStore.isCurrent(session)) {
+                    clearPendingDelete(owner, videoId)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                return false
+            }
+        }
+        return true
+    }
+
+    private fun loadPendingDeletesLocked(): MutableMap<String, MutableMap<Int, Long>> {
+        val raw = syncPrefs.getString(KEY_PENDING_DELETES, null) ?: return mutableMapOf()
+        return runCatching {
+            SharedGson.instance.fromJson<MutableMap<String, MutableMap<Int, Long>>>(raw, pendingDeleteMapType)
+        }.getOrNull() ?: mutableMapOf()
+    }
+
+    private fun savePendingDeletesLocked(map: MutableMap<String, MutableMap<Int, Long>>) {
+        syncPrefs.edit().putString(KEY_PENDING_DELETES, SharedGson.instance.toJson(map)).apply()
+    }
+
+    private fun loadPendingClearsLocked(): MutableMap<String, Long> {
+        val raw = syncPrefs.getString(KEY_PENDING_CLEAR_AT, null) ?: return mutableMapOf()
+        return runCatching {
+            SharedGson.instance.fromJson<MutableMap<String, Long>>(raw, pendingClearMapType)
+        }.getOrNull() ?: mutableMapOf()
+    }
+
+    private fun savePendingClearsLocked(map: MutableMap<String, Long>) {
+        syncPrefs.edit().putString(KEY_PENDING_CLEAR_AT, SharedGson.instance.toJson(map)).apply()
+    }
+
+    private fun markPendingDelete(owner: String, videoId: Int, deletedAtMs: Long) {
+        synchronized(syncLock) {
+            val all = loadPendingDeletesLocked()
+            val perOwner = all.getOrPut(owner) { mutableMapOf() }
+            perOwner[videoId] = deletedAtMs
+            savePendingDeletesLocked(all)
+        }
+    }
+
+    private fun clearPendingDelete(owner: String, videoId: Int) {
+        synchronized(syncLock) {
+            val all = loadPendingDeletesLocked()
+            val perOwner = all[owner] ?: return
+            if (perOwner.remove(videoId) != null) {
+                if (perOwner.isEmpty()) all.remove(owner)
+                savePendingDeletesLocked(all)
+            }
+        }
+    }
+
+    private fun clearAllPendingDeletes(owner: String) {
+        synchronized(syncLock) {
+            val all = loadPendingDeletesLocked()
+            if (all.remove(owner) != null) {
+                savePendingDeletesLocked(all)
+            }
+        }
+    }
+
+    private fun getPendingDeletes(owner: String): Map<Int, Long> {
+        synchronized(syncLock) {
+            return loadPendingDeletesLocked()[owner]?.toMap().orEmpty()
+        }
+    }
+
+    private fun markPendingClear(owner: String, clearedAtMs: Long) {
+        synchronized(syncLock) {
+            val all = loadPendingClearsLocked()
+            all[owner] = clearedAtMs
+            savePendingClearsLocked(all)
+        }
+    }
+
+    private fun clearPendingClear(owner: String) {
+        synchronized(syncLock) {
+            val all = loadPendingClearsLocked()
+            if (all.remove(owner) != null) {
+                savePendingClearsLocked(all)
+            }
+        }
+    }
+
+    private fun getPendingClearAt(owner: String): Long? {
+        synchronized(syncLock) {
+            return loadPendingClearsLocked()[owner]
+        }
+    }
+
+    private fun isSuppressedByPendingDelete(owner: String, videoId: Int, remoteUpdatedAtMs: Long): Boolean {
+        synchronized(syncLock) {
+            val clearAt = loadPendingClearsLocked()[owner]
+            if (clearAt != null && remoteUpdatedAtMs <= clearAt) return true
+            val deletedAt = loadPendingDeletesLocked()[owner]?.get(videoId) ?: return false
+            return remoteUpdatedAtMs <= deletedAt
+        }
     }
 }

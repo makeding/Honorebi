@@ -23,8 +23,12 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.tv.material3.*
+import com.beeregg2001.komorebi.common.AppStrings
+import com.beeregg2001.komorebi.common.safeRequestFocus
 import com.beeregg2001.komorebi.common.safeRequestFocusWithRetry
 import com.beeregg2001.komorebi.data.model.*
+import com.beeregg2001.komorebi.data.watchnext.WatchProgressPolicy
+import com.beeregg2001.komorebi.ui.components.LocalShowToast
 import com.beeregg2001.komorebi.ui.home.components.*
 import com.beeregg2001.komorebi.ui.theme.KomorebiTheme
 import com.beeregg2001.komorebi.ui.theme.TvContentPaddingEnd
@@ -79,6 +83,11 @@ fun HomeContents(
     }
     val launcherApps by homeViewModel.launcherApps.collectAsState()
     val colors = KomorebiTheme.colors
+    val showToast = LocalShowToast.current
+    var actionMenuHistory by remember { mutableStateOf<KonomiHistoryProgram?>(null) }
+    val continueWatchHistory = remember(watchHistory, recentRecordings) {
+        WatchProgressPolicy.filterInProgressHistory(watchHistory, recentRecordings)
+    }
 
     val quickApps = remember(launcherApps) {
         launcherApps.filterNot { homeViewModel.isPinnedSystemApp(it) }.take(5)
@@ -87,9 +96,9 @@ fun HomeContents(
     val topBarTarget = topBarFocusRequester ?: tabFocusRequester
 
     val availableSections =
-        remember(watchHistory, recentRecordings, lastWatchedChannels, hotChannels, genrePickup, upcomingReserves) {
+        remember(continueWatchHistory, recentRecordings, lastWatchedChannels, hotChannels, genrePickup, upcomingReserves) {
             buildList {
-                if (watchHistory.isNotEmpty()) add("history")
+                if (continueWatchHistory.isNotEmpty()) add("history")
                 if (recentRecordings.isNotEmpty()) add("recentRecordings")
                 if (lastWatchedChannels.isNotEmpty()) add("lastWatched")
                 if (hotChannels.isNotEmpty()) add("hot")
@@ -208,7 +217,7 @@ fun HomeContents(
             ) {
                 val isHomeLoading by homeViewModel.isLoading.collectAsState()
                 QuickResumeHeroCard(
-                    watchHistory = watchHistory,
+                    watchHistory = continueWatchHistory,
                     recentRecordings = recentRecordings,
                     lastWatchedChannels = lastWatchedChannels,
                     hotChannels = hotChannels,
@@ -299,10 +308,10 @@ fun HomeContents(
         }
 
         // Zone 3+: Scrollable content rows
-        if (watchHistory.isNotEmpty()) {
+        if (continueWatchHistory.isNotEmpty()) {
             item(key = "section_history") {
                 WatchHistorySection(
-                    watchHistory = watchHistory,
+                    watchHistory = continueWatchHistory,
                     recentRecordings = recentRecordings,
                     konomiIp = konomiIp,
                     konomiPort = konomiPort,
@@ -310,6 +319,7 @@ fun HomeContents(
                     shouldCropLogo = shouldCropLogo,
                     leftEdgeFocusRequester = tabFocusRequester,
                     onHistoryClick = onHistoryClick,
+                    onHistoryLongClick = { actionMenuHistory = it },
                     homeViewModel = homeViewModel,
                     sectionId = "history",
                     focusMemory = focusMemory,
@@ -416,6 +426,40 @@ fun HomeContents(
                 )
             }
         }
+    }
+
+    actionMenuHistory?.let { target ->
+        WatchHistoryActionDialog(
+            history = target,
+            onPlay = {
+                actionMenuHistory = null
+                onHistoryClick(target)
+            },
+            onDelete = {
+                val targetId = target.program.id.toString()
+                val ids = continueWatchHistory.map { it.program.id.toString() }
+                val idx = ids.indexOf(targetId)
+                val remaining = ids.filterNot { it == targetId }
+                val neighborId = if (remaining.isNotEmpty() && idx >= 0) {
+                    remaining[idx.coerceAtMost(remaining.lastIndex)]
+                } else {
+                    null
+                }
+                homeViewModel.deleteWatchHistoryItem(target)
+                actionMenuHistory = null
+                showToast(AppStrings.TOAST_WATCH_HISTORY_DELETED)
+                if (neighborId != null) {
+                    focusMemory.remember(tabIndex, "history", neighborId)
+                } else {
+                    externalFocusRequester.safeRequestFocus("HomeHistoryDeletedFallback")
+                }
+            },
+            onDismiss = {
+                val targetId = target.program.id.toString()
+                actionMenuHistory = null
+                focusMemory.remember(tabIndex, "history", targetId)
+            },
+        )
     }
 }
 

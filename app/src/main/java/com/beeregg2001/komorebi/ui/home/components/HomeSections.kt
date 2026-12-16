@@ -543,6 +543,7 @@ fun WatchHistorySection(
     contentFirstItemRequester: FocusRequester? = null,
     leftEdgeFocusRequester: FocusRequester = FocusRequester.Cancel,
     onHistoryClick: (KonomiHistoryProgram) -> Unit,
+    onHistoryLongClick: (KonomiHistoryProgram) -> Unit = {},
     onUpdateHeroInfo: (HomeHeroInfo) -> Unit = {},
     homeViewModel: HomeViewModel,
     sectionId: String,
@@ -599,6 +600,7 @@ fun WatchHistorySection(
                     shouldCropLogo = shouldCropLogo,
                     timeFormat = timeFormat,
                     onClick = { onHistoryClick(history) },
+                    onLongClick = { onHistoryLongClick(history) },
                     onFocus = { progressVal, thumbnailUrl ->
                         onUpdateHeroInfo(
                             HomeHeroInfo(

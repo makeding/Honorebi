@@ -1,0 +1,98 @@
+package com.beeregg2001.komorebi.ui.components
+
+import android.view.KeyEvent as AndroidKeyEvent
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+private const val CARD_LONG_PRESS_MS = 350L
+
+/**
+ * Attaches TV remote long-press confirm (DPAD_CENTER / ENTER) and MENU key handling
+ * so cards and rows can open secondary action menus without conflicting with short clicks
+ * or directional navigation.
+ */
+fun Modifier.tvConfirmOrMenuAction(
+    onClick: () -> Unit,
+    onMenuAction: (() -> Unit)?,
+): Modifier {
+    if (onMenuAction == null) return this
+    return composed {
+        val scope = rememberCoroutineScope()
+        val currentOnClick by rememberUpdatedState(onClick)
+        val currentOnMenuAction by rememberUpdatedState(onMenuAction)
+        var confirmPressed by remember { mutableStateOf(false) }
+        var consumedLongPress by remember { mutableStateOf(false) }
+        var longPressJob by remember { mutableStateOf<Job?>(null) }
+
+        this
+            .onFocusChanged {
+                if (!it.isFocused && !it.hasFocus) {
+                    longPressJob?.cancel()
+                    confirmPressed = false
+                    consumedLongPress = false
+                }
+            }
+            .onPreviewKeyEvent { event ->
+                val keyCode = event.nativeKeyEvent.keyCode
+                val isConfirmKey = keyCode == AndroidKeyEvent.KEYCODE_DPAD_CENTER ||
+                    keyCode == AndroidKeyEvent.KEYCODE_ENTER
+                when {
+                    isConfirmKey &&
+                        event.type == KeyEventType.KeyDown &&
+                        event.nativeKeyEvent.repeatCount == 0 -> {
+                        confirmPressed = true
+                        consumedLongPress = false
+                        longPressJob?.cancel()
+                        longPressJob = scope.launch {
+                            delay(CARD_LONG_PRESS_MS)
+                            if (confirmPressed) {
+                                consumedLongPress = true
+                                currentOnMenuAction()
+                            }
+                        }
+                        true
+                    }
+
+                    isConfirmKey && event.type == KeyEventType.KeyDown -> true
+
+                    isConfirmKey && event.type == KeyEventType.KeyUp -> {
+                        longPressJob?.cancel()
+                        val wasLongPress = consumedLongPress
+                        confirmPressed = false
+                        consumedLongPress = false
+                        if (!wasLongPress) {
+                            currentOnClick()
+                        }
+                        true
+                    }
+
+                    keyCode == AndroidKeyEvent.KEYCODE_MENU &&
+                        event.type == KeyEventType.KeyDown -> true
+
+                    keyCode == AndroidKeyEvent.KEYCODE_MENU &&
+                        event.type == KeyEventType.KeyUp -> {
+                        longPressJob?.cancel()
+                        confirmPressed = false
+                        consumedLongPress = false
+                        currentOnMenuAction()
+                        true
+                    }
+
+                    else -> false
+                }
+            }
+    }
+}
