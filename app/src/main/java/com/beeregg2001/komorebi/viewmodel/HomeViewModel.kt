@@ -277,6 +277,7 @@ class HomeViewModel @Inject constructor(
     val isWatchHistoryReady: StateFlow<Boolean> = _isWatchHistoryReady.asStateFlow()
     private var lastWatchHistoryExclusionActive: Boolean? = null
 
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     val watchHistory: StateFlow<List<KonomiHistoryProgram>> =
         combine(
             combine(

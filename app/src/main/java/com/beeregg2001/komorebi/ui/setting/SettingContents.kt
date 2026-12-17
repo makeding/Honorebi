@@ -17,6 +17,7 @@ import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Launch
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.*
 import androidx.compose.runtime.*
@@ -116,7 +117,7 @@ fun GeneralSettingsContent(
             SettingItem(
                 title = AppStrings.SETTINGS_ITEM_STARTUP_TAB,
                 value = startupTab,
-                icon = Icons.Default.Launch,
+                icon = Icons.AutoMirrored.Filled.Launch,
                 modifier = Modifier
                     .focusRequester(startupTabR)
                     .focusProperties {

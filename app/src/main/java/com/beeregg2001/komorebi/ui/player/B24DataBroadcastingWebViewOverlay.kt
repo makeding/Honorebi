@@ -223,7 +223,7 @@ private class B24JavascriptBridge(
             val request = Request.Builder().url(url).get().build()
             bridgeHttpClient.newCall(request).execute().use { resp ->
                 if (!resp.isSuccessful) return@use ""
-                val raw = resp.body?.string().orEmpty()
+                val raw = resp.body.string()
                 val json = JSONObject(raw)
                 JSONObject().apply {
                     put("success", json.optBoolean("success", false))
@@ -295,7 +295,6 @@ fun B24DataBroadcastingWebViewOverlay(
                     this.settings.apply {
                         javaScriptEnabled = true
                         domStorageEnabled = true
-                        databaseEnabled = false
                         allowFileAccess = false
                         allowContentAccess = false
                         mediaPlaybackRequiresUserGesture = false
@@ -418,7 +417,7 @@ fun B24DataBroadcastingWebViewOverlay(
                         Log.w(B24_TAG, "PSI stream returned HTTP ${response.code} for $streamUrl")
                         return@use
                     }
-                    val input = response.body?.byteStream() ?: return@use
+                    val input = response.body.byteStream()
                     val readBuf = ByteArray(8 * 1024)
                     val pending = ByteArrayOutputStream(B24_CHUNK_FLUSH_BYTES)
                     var lastFlushMs = System.currentTimeMillis()

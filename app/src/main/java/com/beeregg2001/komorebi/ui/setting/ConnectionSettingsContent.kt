@@ -5,6 +5,7 @@ package com.beeregg2001.komorebi.ui.setting
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -101,7 +102,7 @@ fun ConnectionSettingsContent(
             fontWeight = FontWeight.Bold)
         val detail = source
         if (jellyfinDetail) {
-            row(0, "接続設定に戻る", "", Icons.Default.ArrowBack,
+            row(0, "接続設定に戻る", "", Icons.AutoMirrored.Filled.ArrowBack,
                 FocusRequester.Cancel, itemRs[1]) { returnToSources() }
             row(1, "スマホで設定", "", Icons.Default.QrCode,
                 itemRs[0], itemRs[2]) { onWebSetupJellyfin() }
@@ -127,7 +128,7 @@ fun ConnectionSettingsContent(
                 }
             }
         } else if (detail != null) {
-            row(0, "接続設定に戻る", "", Icons.Default.ArrowBack,
+            row(0, "接続設定に戻る", "", Icons.AutoMirrored.Filled.ArrowBack,
                 FocusRequester.Cancel, itemRs[1]) { returnToSources() }
             row(1, "スマホで設定", "", Icons.Default.QrCode,
                 itemRs[0], itemRs[2]) { onWebSetup(detail) }

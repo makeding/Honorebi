@@ -1019,7 +1019,7 @@ class SettingsViewModel @Inject constructor(
                         )
                     }
                     val contentType = response.header("Content-Type").orEmpty()
-                    val body = response.body?.string().orEmpty()
+                    val body = response.body.string()
                     ensureNotHtmlResponse(contentType, body, normalizedUrl)
                     val mapType = object : TypeToken<Map<String, Any?>>() {}.type
                     val parsed = gson.fromJson<Map<String, Any?>>(body, mapType)
@@ -1095,7 +1095,7 @@ class SettingsViewModel @Inject constructor(
         accessOkHttpClient.newCall(meRequest).execute().use { response ->
             if (response.isSuccessful) {
                 val contentType = response.header("Content-Type").orEmpty()
-                val body = response.body?.string().orEmpty()
+                val body = response.body.string()
                 ensureNotHtmlResponse(contentType, body, normalizedUrl)
                 val mapType = object : TypeToken<Map<String, Any?>>() {}.type
                 val parsed = runCatching { gson.fromJson<Map<String, Any?>>(body, mapType) }.getOrNull()
@@ -1128,7 +1128,7 @@ class SettingsViewModel @Inject constructor(
                 )
             }
             val contentType = response.header("Content-Type").orEmpty()
-            val body = response.body?.string().orEmpty()
+            val body = response.body.string()
             ensureNotHtmlResponse(contentType, body, normalizedUrl)
             return fallbackUsername.ifBlank { "API Key" } to ""
         }
@@ -1571,7 +1571,7 @@ class SettingsViewModel @Inject constructor(
                     )
                 }
             } else if (hasNewToken ||
-                (hasNewPassword && (submittedPassword!!.isNotEmpty() || !existingMatches)) ||
+                (hasNewPassword && (submittedPassword.isNotEmpty() || !existingMatches)) ||
                 (!existingMatches && submittedJellyfin.username.isNotBlank())
             ) {
                 val outcome = try {

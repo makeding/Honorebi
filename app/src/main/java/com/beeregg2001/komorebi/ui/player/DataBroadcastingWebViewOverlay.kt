@@ -217,7 +217,6 @@ fun DataBroadcastingWebViewOverlay(
                 this.settings.apply {
                     javaScriptEnabled = true
                     domStorageEnabled = true
-                    databaseEnabled = false
                     allowFileAccess = false
                     allowContentAccess = false
                     mediaPlaybackRequiresUserGesture = false

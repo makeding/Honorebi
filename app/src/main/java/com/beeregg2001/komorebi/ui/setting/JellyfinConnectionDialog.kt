@@ -71,7 +71,7 @@ fun JellyfinConnectionDialog(
             .fillMaxSize()
             .background(DialogBackdropScrim)
             .focusProperties {
-                exit = { if (isClosing) FocusRequester.Default else FocusRequester.Cancel }
+                onExit = { if (!isClosing) cancelFocusChange() }
             }
             .focusGroup()
             .handleSettingBackKey(enabled = !saving) {
