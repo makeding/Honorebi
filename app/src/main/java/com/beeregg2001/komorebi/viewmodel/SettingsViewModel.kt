@@ -15,7 +15,14 @@ import androidx.annotation.Keep
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import coil.imageLoader
+import com.beeregg2001.komorebi.data.ConnectionSourcePolicy
+import com.beeregg2001.komorebi.data.JellyfinSettingsSnapshot
 import com.beeregg2001.komorebi.data.SettingsRepository
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import javax.inject.Named
 import com.beeregg2001.komorebi.data.local.AppDatabase
 import com.beeregg2001.komorebi.data.sync.RecordSyncEngine
 import com.beeregg2001.komorebi.data.model.StreamQuality
@@ -100,6 +107,7 @@ class SettingsViewModel @Inject constructor(
     private val appUpdater: AppUpdater,
     val nhkExclusionRepository: com.beeregg2001.komorebi.data.repository.NHKExclusionRepository,
     private val smbWatchHistoryStore: com.beeregg2001.komorebi.data.repository.SmbWatchHistoryStore,
+    @Named("access") private val accessOkHttpClient: OkHttpClient,
 ) : ViewModel() {
 
     val nhkExclusionState = nhkExclusionRepository.state
@@ -897,6 +905,162 @@ class SettingsViewModel @Inject constructor(
         settingsRepository.saveString(SettingsRepository.EDCB_RECORD_PLAY_METHOD, method)
         _dataRefreshRevision.value++
         forceSyncStreamQualities()
+    }
+
+    val jellyfinSettings: StateFlow<JellyfinSettingsSnapshot> =
+        settingsRepository.jellyfinSettings.stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(5000),
+            JellyfinSettingsSnapshot(),
+        )
+
+    private fun buildJellyfinAuthHeader(deviceId: String, token: String? = null): String {
+        val device = (android.os.Build.MODEL ?: "Android TV")
+            .replace("\"", "'")
+            .filter { !it.isISOControl() }
+            .ifBlank { "Android TV" }
+        val version = BuildConfig.VERSION_NAME.replace("\"", "'").ifBlank { "1.0.0" }
+        val base = """MediaBrowser Client="Honorebi", Device="$device", DeviceId="$deviceId", Version="$version""""
+        return if (token.isNullOrBlank()) base else """$base, Token="$token""""
+    }
+
+    suspend fun connectJellyfin(
+        serverUrl: String,
+        username: String,
+        password: String,
+        apiToken: String = "",
+    ): Result<JellyfinSettingsSnapshot> = withContext(Dispatchers.IO) {
+        val normalizedUrl = ConnectionSourcePolicy.normalizeJellyfinUrl(serverUrl)
+        if (normalizedUrl.isBlank()) {
+            return@withContext Result.failure(
+                IllegalArgumentException("Jellyfin サーバーの URL を正しく入力してください（例: http://192.168.1.10:8096）。")
+            )
+        }
+        val cleanToken = apiToken.trim()
+        val cleanUser = username.trim()
+        if (cleanToken.isBlank() && cleanUser.isBlank()) {
+            return@withContext Result.failure(
+                IllegalArgumentException("ユーザー名または API トークンを入力してください。")
+            )
+        }
+        val deviceId = settingsRepository.getOrCreateJellyfinDeviceId()
+        return@withContext runCatching {
+            if (cleanToken.isNotBlank()) {
+                val (resolvedUser, resolvedUserId) = verifyJellyfinApiToken(normalizedUrl, deviceId, cleanToken, cleanUser)
+                settingsRepository.saveJellyfinCredentials(
+                    url = normalizedUrl,
+                    username = resolvedUser,
+                    userId = resolvedUserId,
+                    accessToken = cleanToken,
+                    deviceId = deviceId,
+                    enabled = true,
+                ).also { _dataRefreshRevision.value++ }
+            } else {
+                val payload = gson.toJson(mapOf("Username" to cleanUser, "Pw" to password))
+                val request = Request.Builder()
+                    .url("$normalizedUrl/Users/AuthenticateByName")
+                    .header("Authorization", buildJellyfinAuthHeader(deviceId))
+                    .header("Accept", "application/json")
+                    .post(payload.toRequestBody("application/json; charset=utf-8".toMediaType()))
+                    .build()
+                accessOkHttpClient.newCall(request).execute().use { response ->
+                    if (!response.isSuccessful) {
+                        throw IllegalStateException(
+                            when (response.code) {
+                                400, 401, 403 -> "ユーザー名またはパスワードが正しくありません。"
+                                404 -> "Jellyfin サーバーが見つかりません。URL を確認してください。"
+                                else -> "Jellyfin サーバーに接続できませんでした (HTTP ${response.code})。"
+                            }
+                        )
+                    }
+                    val body = response.body?.string().orEmpty()
+                    val mapType = object : TypeToken<Map<String, Any?>>() {}.type
+                    val parsed = gson.fromJson<Map<String, Any?>>(body, mapType)
+                        ?: throw IllegalStateException("Jellyfin からの応答を解析できませんでした。")
+                    val accessToken = (parsed["AccessToken"] as? String)?.trim().orEmpty()
+                    if (accessToken.isBlank()) {
+                        throw IllegalStateException("Jellyfin からアクセストークンを取得できませんでした。")
+                    }
+                    @Suppress("UNCHECKED_CAST")
+                    val userMap = parsed["User"] as? Map<String, Any?>
+                    val resolvedUserId = (userMap?.get("Id") as? String).orEmpty()
+                    val resolvedUsername = (userMap?.get("Name") as? String)?.ifBlank { cleanUser } ?: cleanUser
+                    settingsRepository.saveJellyfinCredentials(
+                        url = normalizedUrl,
+                        username = resolvedUsername,
+                        userId = resolvedUserId,
+                        accessToken = accessToken,
+                        deviceId = deviceId,
+                        enabled = true,
+                    ).also { _dataRefreshRevision.value++ }
+                }
+            }
+        }.recoverCatching { throwable ->
+            when (throwable) {
+                is kotlinx.coroutines.CancellationException -> throw throwable
+                is IllegalArgumentException, is IllegalStateException -> throw throwable
+                is java.io.IOException -> throw IllegalStateException(
+                    "Jellyfin サーバーへ接続できませんでした。URL やネットワーク接続を確認してください。"
+                )
+                else -> throw IllegalStateException("Jellyfin の接続に失敗しました。")
+            }
+        }
+    }
+
+    private fun verifyJellyfinApiToken(
+        normalizedUrl: String,
+        deviceId: String,
+        token: String,
+        fallbackUsername: String,
+    ): Pair<String, String> {
+        val meRequest = Request.Builder()
+            .url("$normalizedUrl/Users/Me")
+            .header("Authorization", buildJellyfinAuthHeader(deviceId, token))
+            .header("Accept", "application/json")
+            .get()
+            .build()
+        accessOkHttpClient.newCall(meRequest).execute().use { response ->
+            if (response.isSuccessful) {
+                val body = response.body?.string().orEmpty()
+                val mapType = object : TypeToken<Map<String, Any?>>() {}.type
+                val parsed = runCatching { gson.fromJson<Map<String, Any?>>(body, mapType) }.getOrNull()
+                val name = (parsed?.get("Name") as? String)?.takeIf { it.isNotBlank() }
+                    ?: fallbackUsername.ifBlank { "API Key" }
+                val id = (parsed?.get("Id") as? String).orEmpty()
+                return name to id
+            }
+            if (response.code == 401 || response.code == 403) {
+                throw IllegalStateException("API トークンが無効です。")
+            }
+        }
+        val infoRequest = Request.Builder()
+            .url("$normalizedUrl/System/Info")
+            .header("Authorization", buildJellyfinAuthHeader(deviceId, token))
+            .header("Accept", "application/json")
+            .get()
+            .build()
+        accessOkHttpClient.newCall(infoRequest).execute().use { response ->
+            if (!response.isSuccessful) {
+                throw IllegalStateException(
+                    when (response.code) {
+                        401, 403 -> "API トークンが無効です。"
+                        404 -> "Jellyfin サーバーが見つかりません。URL を確認してください。"
+                        else -> "Jellyfin サーバーに接続できませんでした (HTTP ${response.code})。"
+                    }
+                )
+            }
+            return fallbackUsername.ifBlank { "API Key" } to ""
+        }
+    }
+
+    fun disconnectJellyfin() = viewModelScope.launch(Dispatchers.IO) {
+        settingsRepository.clearJellyfinCredentials()
+        _dataRefreshRevision.value++
+    }
+
+    fun setJellyfinEnabled(enabled: Boolean) = viewModelScope.launch(Dispatchers.IO) {
+        settingsRepository.setJellyfinEnabled(enabled)
+        _dataRefreshRevision.value++
     }
 
     fun triggerFullSync() {

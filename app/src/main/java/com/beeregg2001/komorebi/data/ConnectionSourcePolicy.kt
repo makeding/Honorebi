@@ -2,6 +2,7 @@ package com.beeregg2001.komorebi.data
 
 import androidx.datastore.preferences.core.Preferences
 import com.beeregg2001.komorebi.util.SharedGson
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 enum class ConnectionSource(val backend: String, val label: String) {
     KONOMITV("KONOMITV", "KonomiTV"),
@@ -28,6 +29,34 @@ object ConnectionSourcePolicy {
     fun resolve(selected: String?, configured: List<ConnectionSource>): String =
         if (selected == ConnectionSource.TIF.backend) ConnectionSource.TIF.backend else configured.firstOrNull { it.backend == selected }?.backend
             ?: configured.firstOrNull()?.backend ?: selected ?: "KONOMITV"
+
+    /**
+     * Normalizes a user-entered Jellyfin server URL (e.g. "https://jf.example.com/" or
+     * "192.168.1.10:8096") into a canonical base URL without trailing slash.
+     * Returns an empty string if the input is blank or invalid.
+     */
+    fun normalizeJellyfinUrl(rawUrl: String): String {
+        val trimmed = rawUrl.trim().trimEnd('/')
+        if (trimmed.isEmpty() || trimmed.any(Char::isWhitespace)) return ""
+        val withScheme = when {
+            trimmed.startsWith("http://", ignoreCase = true) -> "http://" + trimmed.substring(7)
+            trimmed.startsWith("https://", ignoreCase = true) -> "https://" + trimmed.substring(8)
+            trimmed.matches(Regex("""^(\d{1,3}\.){3}\d{1,3}(:\d+)?(/.*)?$""")) ||
+                trimmed.startsWith("localhost", ignoreCase = true) ||
+                trimmed.contains(":8096") -> "http://$trimmed"
+            else -> "https://$trimmed"
+        }
+        val parsed = withScheme.toHttpUrlOrNull() ?: return ""
+        if (parsed.scheme !in listOf("http", "https") || parsed.host.isBlank()) return ""
+        return parsed.toString().trimEnd('/')
+    }
+
+    /** Extracts a concise host (with non-default port) label for UI status display. */
+    fun jellyfinHostLabel(url: String): String {
+        val parsed = normalizeJellyfinUrl(url).toHttpUrlOrNull() ?: return url.trim()
+        val defaultPort = if (parsed.scheme == "https") 443 else 80
+        return if (parsed.port != defaultPort) "${parsed.host}:${parsed.port}" else parsed.host
+    }
 }
 
 internal fun Preferences.configuredConnectionSources(): List<ConnectionSource> =

@@ -285,6 +285,14 @@ class SettingsRepository @Inject constructor(
         // デバッグ設定
         val DEBUG_MENU_ENABLED = booleanPreferencesKey("debug_menu_enabled")
         val PLAYER_DRM_ENABLED = booleanPreferencesKey("player_drm_enabled")
+
+        // Jellyfin (独立した追加ソース)
+        val JELLYFIN_ENABLED = booleanPreferencesKey("jellyfin_enabled")
+        val JELLYFIN_URL = stringPreferencesKey("jellyfin_url")
+        val JELLYFIN_USERNAME = stringPreferencesKey("jellyfin_username")
+        val JELLYFIN_USER_ID = stringPreferencesKey("jellyfin_user_id")
+        val JELLYFIN_ACCESS_TOKEN = stringPreferencesKey("jellyfin_access_token")
+        val JELLYFIN_DEVICE_ID = stringPreferencesKey("jellyfin_device_id")
     }
 
     val isInitialized: Flow<Boolean> = context.dataStore.data
@@ -653,6 +661,18 @@ class SettingsRepository @Inject constructor(
     val debugMenuEnabled: Flow<Boolean> = context.dataStore.data.map { it[DEBUG_MENU_ENABLED] ?: false }
     val playerDrmEnabled: Flow<Boolean> = context.dataStore.data.map { it[PLAYER_DRM_ENABLED] ?: true }
 
+    val jellyfinEnabled: Flow<Boolean> = context.dataStore.data.map { it[JELLYFIN_ENABLED] ?: false }
+    val jellyfinUrl: Flow<String> = context.dataStore.data.map {
+        ConnectionSourcePolicy.normalizeJellyfinUrl(it[JELLYFIN_URL].orEmpty())
+    }
+    val jellyfinUsername: Flow<String> = context.dataStore.data.map { it[JELLYFIN_USERNAME] ?: "" }
+    val jellyfinUserId: Flow<String> = context.dataStore.data.map { it[JELLYFIN_USER_ID] ?: "" }
+    val jellyfinAccessToken: Flow<String> = context.dataStore.data.map { it[JELLYFIN_ACCESS_TOKEN] ?: "" }
+    val jellyfinDeviceId: Flow<String> = context.dataStore.data.map { it[JELLYFIN_DEVICE_ID] ?: "" }
+    val jellyfinSettings: Flow<JellyfinSettingsSnapshot> = context.dataStore.data.map {
+        it.toJellyfinSettingsSnapshot()
+    }
+
     suspend fun saveDebugMenuEnabled(enabled: Boolean) {
         saveBoolean(DEBUG_MENU_ENABLED, enabled)
     }
@@ -790,6 +810,68 @@ class SettingsRepository @Inject constructor(
         cloudflareAccessConfiguration.first { it == saved }
     }
 
+    suspend fun getOrCreateJellyfinDeviceId(): String = networkSettingsMutex.withLock {
+        val existing = context.dataStore.data.first()[JELLYFIN_DEVICE_ID].orEmpty().trim()
+        if (existing.isNotBlank()) return@withLock existing
+        val generated = java.util.UUID.randomUUID().toString()
+        context.dataStore.edit { settings ->
+            val current = settings[JELLYFIN_DEVICE_ID].orEmpty().trim()
+            if (current.isBlank()) {
+                settings[JELLYFIN_DEVICE_ID] = generated
+            }
+        }
+        context.dataStore.data.first()[JELLYFIN_DEVICE_ID].orEmpty().ifBlank { generated }
+    }
+
+    suspend fun jellyfinSettingsSnapshot(): JellyfinSettingsSnapshot =
+        context.dataStore.data.first().toJellyfinSettingsSnapshot()
+
+    suspend fun saveJellyfinCredentials(
+        url: String,
+        username: String,
+        userId: String,
+        accessToken: String,
+        deviceId: String? = null,
+        enabled: Boolean = true,
+    ): JellyfinSettingsSnapshot = networkSettingsMutex.withLock {
+        val normalizedUrl = ConnectionSourcePolicy.normalizeJellyfinUrl(url)
+        require(normalizedUrl.isNotBlank()) { "Jellyfin サーバーの URL を正しく入力してください。" }
+        val cleanToken = accessToken.trim()
+        require(cleanToken.isNotBlank()) { "アクセストークンが空です。" }
+        lateinit var snapshot: JellyfinSettingsSnapshot
+        val saved = context.dataStore.edit { settings ->
+            val resolvedDeviceId = deviceId?.trim()?.takeIf { it.isNotBlank() }
+                ?: settings[JELLYFIN_DEVICE_ID]?.trim()?.takeIf { it.isNotBlank() }
+                ?: java.util.UUID.randomUUID().toString()
+            settings[JELLYFIN_ENABLED] = enabled
+            settings[JELLYFIN_URL] = normalizedUrl
+            settings[JELLYFIN_USERNAME] = username.trim()
+            settings[JELLYFIN_USER_ID] = userId.trim()
+            settings[JELLYFIN_ACCESS_TOKEN] = cleanToken
+            settings[JELLYFIN_DEVICE_ID] = resolvedDeviceId
+            snapshot = settings.toJellyfinSettingsSnapshot()
+        }.toCloudflareAccessConfiguration()
+        cloudflareAccessConfiguration.first { it == saved }
+        snapshot
+    }
+
+    suspend fun setJellyfinEnabled(enabled: Boolean) = networkSettingsMutex.withLock {
+        context.dataStore.edit { settings ->
+            settings[JELLYFIN_ENABLED] = enabled
+        }
+    }
+
+    suspend fun clearJellyfinCredentials() = networkSettingsMutex.withLock {
+        val saved = context.dataStore.edit { settings ->
+            settings[JELLYFIN_ENABLED] = false
+            settings.remove(JELLYFIN_URL)
+            settings.remove(JELLYFIN_USERNAME)
+            settings.remove(JELLYFIN_USER_ID)
+            settings.remove(JELLYFIN_ACCESS_TOKEN)
+        }.toCloudflareAccessConfiguration()
+        cloudflareAccessConfiguration.first { it == saved }
+    }
+
     suspend fun getStreamSourceUrl(source: com.beeregg2001.komorebi.data.model.StreamSource): String {
         val prefs = context.dataStore.data.first()
         var ip = ""
@@ -872,6 +954,7 @@ internal fun androidx.datastore.preferences.core.Preferences.toCloudflareAccessC
         CloudflareAccessConfiguration.origin(prefs[SettingsRepository.MIRAKURUN_IP].orEmpty(), prefs[SettingsRepository.MIRAKURUN_PORT] ?: "40772", "http"),
         CloudflareAccessConfiguration.origin(prefs[SettingsRepository.EDCB_IP].orEmpty(), prefs[SettingsRepository.EDCB_HTTP_PORT] ?: "5510", "http"),
         CloudflareAccessConfiguration.origin(prefs[SettingsRepository.EPGSTATION_IP].orEmpty(), prefs[SettingsRepository.EPGSTATION_PORT] ?: "8888", "http"),
+        CloudflareAccessConfiguration.origin(prefs[SettingsRepository.JELLYFIN_URL].orEmpty(), "443", "https"),
     ).filterNotNull().toSet()
     return CloudflareAccessConfiguration(
         clientId = prefs[SettingsRepository.CF_ACCESS_CLIENT_ID].orEmpty().filterNot(Char::isWhitespace),
@@ -883,3 +966,26 @@ internal fun androidx.datastore.preferences.core.Preferences.toCloudflareAccessC
         ),
     )
 }
+
+@androidx.annotation.Keep
+data class JellyfinSettingsSnapshot(
+    val enabled: Boolean = false,
+    val url: String = "",
+    val username: String = "",
+    val userId: String = "",
+    val accessToken: String = "",
+    val deviceId: String = "",
+) {
+    val isConfigured: Boolean
+        get() = enabled && url.isNotBlank() && accessToken.isNotBlank()
+}
+
+internal fun androidx.datastore.preferences.core.Preferences.toJellyfinSettingsSnapshot(): JellyfinSettingsSnapshot =
+    JellyfinSettingsSnapshot(
+        enabled = this[SettingsRepository.JELLYFIN_ENABLED] ?: false,
+        url = ConnectionSourcePolicy.normalizeJellyfinUrl(this[SettingsRepository.JELLYFIN_URL].orEmpty()),
+        username = this[SettingsRepository.JELLYFIN_USERNAME].orEmpty(),
+        userId = this[SettingsRepository.JELLYFIN_USER_ID].orEmpty(),
+        accessToken = this[SettingsRepository.JELLYFIN_ACCESS_TOKEN].orEmpty(),
+        deviceId = this[SettingsRepository.JELLYFIN_DEVICE_ID].orEmpty(),
+    )

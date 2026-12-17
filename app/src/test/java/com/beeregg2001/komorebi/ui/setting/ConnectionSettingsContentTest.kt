@@ -107,7 +107,7 @@ class ConnectionSettingsContentTest {
                 back = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
                 val scroll = rememberScrollState()
                 val preferences = rememberSettingPreferences(repository)
-                val requesters = remember { List(8) { FocusRequester() } }
+                val requesters = remember { List(ConnectionItemIndex.COUNT) { FocusRequester() } }
                 entryFocus = requesters.first()
                 Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
                     ConnectionSettingsContent(preferences, "huggy", { accountClicks++ }, {}, {}, emptyList(), {},
@@ -163,5 +163,52 @@ class ConnectionSettingsContentTest {
         compose.onNodeWithText("TV入力を再読み込み").assertIsFocused()
             .performKeyInput { pressKey(Key.DirectionUp) }
         compose.onNodeWithText("チャンネル診断").assertIsFocused()
+    }
+
+    @Test fun jellyfinSectionShowsStatusAndPreservesDpadChain() {
+        val repository = SettingsRepository(ApplicationProvider.getApplicationContext())
+        runBlocking {
+            repository.clearJellyfinCredentials()
+            repository.saveString(SettingsRepository.SMB_SERVER_LIST, "[]")
+        }
+        var jellyfinClicks = 0
+        compose.setContent {
+            KomorebiTheme(AppTheme.AUTUMN) {
+                val scroll = rememberScrollState()
+                val preferences = rememberSettingPreferences(repository)
+                val requesters = remember { List(ConnectionItemIndex.COUNT) { FocusRequester() } }
+                Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
+                    ConnectionSettingsContent(
+                        preferences, "huggy", {}, {}, {}, emptyList(), {},
+                        { _, _ -> }, {}, {}, {}, {}, {}, requesters,
+                        remember { FocusRequester() }, scroll, false, {},
+                        onEditJellyfin = { jellyfinClicks++ },
+                    )
+                }
+            }
+        }
+        val jellyfinRow = compose.onNode(hasText("Jellyfin サーバー") and hasClickAction())
+        jellyfinRow.performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Jellyfin サーバー").assertExists()
+        jellyfinRow.requestFocus().performKeyInput { pressKey(Key.DirectionCenter) }
+        assertEquals(1, jellyfinClicks)
+        jellyfinRow.performKeyInput { pressKey(Key.DirectionDown) }
+        compose.onNode(hasText("新しいSMBサーバーを追加") and hasClickAction()).assertIsFocused()
+            .performKeyInput { pressKey(Key.DirectionUp) }
+        jellyfinRow.assertIsFocused()
+        jellyfinRow.performKeyInput { pressKey(Key.DirectionUp) }
+        compose.onNode(hasText("サービス トークン") and hasClickAction()).assertIsFocused()
+
+        runBlocking {
+            repository.saveJellyfinCredentials(
+                url = "https://jf.example.com",
+                username = "alice",
+                userId = "u1",
+                accessToken = "tok-1",
+            )
+        }
+        compose.waitUntil {
+            compose.onAllNodesWithText("alice @ jf.example.com").fetchSemanticsNodes().isNotEmpty()
+        }
     }
 }

@@ -310,6 +310,9 @@ internal fun ColumnScope.SettingCategoryContentHost(
                     prefs.cfAccessClientSecret,
                 ) { id, secret -> repository.saveCloudflareAccessCredentials(id, secret) }
             },
+            onEditJellyfin = {
+                controller.activeDialog = SettingDialogState.JellyfinConnection
+            },
             itemRs = focusRequesters.itemRequesters(SettingsCategory.CONNECTION),
             sidebarR = focusRequesters.categoryRequester(SettingsCategory.CONNECTION),
             scrollState = mainScrollState,

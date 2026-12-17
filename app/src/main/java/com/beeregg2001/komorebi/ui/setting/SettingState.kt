@@ -87,6 +87,12 @@ class SettingPreferences(
     val tifNoSignalAccentColor: TifNoSignalAccentColor = TifNoSignalAccentColor.RANDOM,
     val deepTvFeatures: DeepTvFeatureSettings = DeepTvFeatureSettings(),
     val dataBroadcasting: DataBroadcastingSettings = DataBroadcastingSettings(),
+    val jellyfinEnabled: Boolean = false,
+    val jellyfinUrl: String = "",
+    val jellyfinUsername: String = "",
+    val jellyfinUserId: String = "",
+    val jellyfinAccessToken: String = "",
+    val jellyfinDeviceId: String = "",
 )
 
 @Composable
@@ -184,6 +190,12 @@ fun rememberSettingPreferences(repository: SettingsRepository): SettingPreferenc
         smbServerList = smbList,
         epgColumnCount = repository.epgColumnCount.collectAsState(initial = "7").value,
         epgFontSizeScale = repository.epgFontSizeScale.collectAsState(initial = "1.0").value,
-        epgVisibleHours = repository.epgVisibleHours.collectAsState(initial = "6").value
+        epgVisibleHours = repository.epgVisibleHours.collectAsState(initial = "6").value,
+        jellyfinEnabled = repository.jellyfinEnabled.collectAsState(initial = false).value,
+        jellyfinUrl = repository.jellyfinUrl.collectAsState(initial = "").value,
+        jellyfinUsername = repository.jellyfinUsername.collectAsState(initial = "").value,
+        jellyfinUserId = repository.jellyfinUserId.collectAsState(initial = "").value,
+        jellyfinAccessToken = repository.jellyfinAccessToken.collectAsState(initial = "").value,
+        jellyfinDeviceId = repository.jellyfinDeviceId.collectAsState(initial = "").value,
     )
 }

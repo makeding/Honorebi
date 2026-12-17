@@ -44,6 +44,7 @@ fun ConnectionSettingsContent(
     isDialogOpen: Boolean,
     onClick: (FocusRequester) -> Unit,
     tifIntegrationEnabled: Boolean = true,
+    onEditJellyfin: () -> Unit = {},
 ) {
     var source by remember { mutableStateOf<ConnectionSource?>(null) }
     var origin by remember { mutableIntStateOf(0) }
@@ -182,9 +183,29 @@ fun ConnectionSettingsContent(
                     modifier = Modifier.padding(horizontal = 24.dp), color = colors.textSecondary,
                     style = MaterialTheme.typography.bodyMedium)
             }
+            SettingsSection("Jellyfin") {
+                val jellyfinConnected = prefs.jellyfinEnabled &&
+                    prefs.jellyfinUrl.isNotBlank() &&
+                    prefs.jellyfinAccessToken.isNotBlank()
+                val jellyfinStatus = if (jellyfinConnected) {
+                    val host = ConnectionSourcePolicy.jellyfinHostLabel(prefs.jellyfinUrl)
+                    if (prefs.jellyfinUsername.isNotBlank() && host.isNotBlank()) {
+                        "${prefs.jellyfinUsername} @ $host"
+                    } else {
+                        "接続済み"
+                    }
+                } else {
+                    AppStrings.SETTINGS_VALUE_UNSET
+                }
+                row(7, "Jellyfin サーバー", jellyfinStatus,
+                    Icons.Default.LiveTv, itemRs[6], itemRs[8], action = onEditJellyfin)
+                Text("HonomiTV/EDCB/Mirakurun と併用できる追加の IPTV・VOD ソースとして接続します。",
+                    modifier = Modifier.padding(horizontal = 24.dp), color = colors.textSecondary,
+                    style = MaterialTheme.typography.bodyMedium)
+            }
             SettingsSection("ファイルライブラリ (SMB) 接続設定") {
-                row(7, "新しいSMBサーバーを追加", "", Icons.Default.Add,
-                    itemRs[6], smbItemRs.firstOrNull() ?: FocusRequester.Cancel, action = onAddSmbServer)
+                row(8, "新しいSMBサーバーを追加", "", Icons.Default.Add,
+                    itemRs[7], smbItemRs.firstOrNull() ?: FocusRequester.Cancel, action = onAddSmbServer)
                 if (prefs.smbServerList.isEmpty()) {
                     Text("登録されたSMBサーバーはありません", modifier = Modifier.padding(16.dp),
                         style = MaterialTheme.typography.bodyMedium, color = colors.textSecondary.copy(0.6f))
@@ -194,7 +215,7 @@ fun ConnectionSettingsContent(
                     SettingItem(server.name, server.ip, Icons.Default.Storage,
                         modifier = Modifier.focusRequester(requester).focusProperties {
                             left = sidebarR
-                            up = if (index == 0) itemRs[7] else smbItemRs[index - 1]
+                            up = if (index == 0) itemRs[8] else smbItemRs[index - 1]
                             down = smbItemRs.getOrNull(index + 1) ?: FocusRequester.Cancel
                         }, onClick = { onClick(requester); onSmbServerClick(server) })
                 }

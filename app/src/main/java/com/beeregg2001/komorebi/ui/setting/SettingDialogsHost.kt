@@ -101,6 +101,22 @@ internal fun BoxScope.SettingDialogsHost(
             { clientId, clientSecret -> state.onConfirm(clientId, clientSecret) },
         )
 
+        is SettingDialogState.JellyfinConnection -> JellyfinConnectionDialog(
+            initialUrl = prefs.jellyfinUrl,
+            initialUsername = prefs.jellyfinUsername,
+            isConnected = prefs.jellyfinEnabled && prefs.jellyfinUrl.isNotBlank() && prefs.jellyfinAccessToken.isNotBlank(),
+            onDismiss = { onCloseDialog() },
+            onConnect = { url, username, password, apiToken ->
+                viewModel.connectJellyfin(url, username, password, apiToken).map {
+                    showToast("Jellyfin サーバーに接続しました")
+                }
+            },
+            onDisconnect = {
+                viewModel.disconnectJellyfin()
+                showToast("Jellyfin の接続を解除しました")
+            },
+        )
+
         is SettingDialogState.BatchInput -> BatchInputDialog(
             { onCloseDialog() },
             { n, p -> state.onConfirm(n, p); onCloseDialog() },

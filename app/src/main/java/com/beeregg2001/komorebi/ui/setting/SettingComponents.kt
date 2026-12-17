@@ -180,6 +180,7 @@ sealed class SettingDialogState {
     data class SmbSetup(val target: SmbServer? = null) : SettingDialogState()
     data class SmbManualInput(val target: SmbServer? = null, val onConfirm: (SmbServer) -> Unit) :
         SettingDialogState()
+    object JellyfinConnection : SettingDialogState()
 }
 
 data class Category(val name: String, val icon: ImageVector)
