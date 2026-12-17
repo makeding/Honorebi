@@ -4,8 +4,10 @@ import com.beeregg2001.komorebi.data.api.interceptor.BackendOriginInterceptor
 import com.beeregg2001.komorebi.data.api.interceptor.BackendApiResponseInterceptor
 import com.beeregg2001.komorebi.data.SettingsRepository
 import com.beeregg2001.komorebi.BuildConfig
+import com.beeregg2001.komorebi.common.UrlBuilder
 import com.beeregg2001.komorebi.data.api.KonomiApi
 import com.beeregg2001.komorebi.data.api.HistorySyncBackendTarget
+import com.beeregg2001.komorebi.data.api.epgstation.EpgStationApi
 import com.beeregg2001.komorebi.data.auth.HonomiSessionStore
 import com.beeregg2001.komorebi.data.api.interceptor.CloudflareAccessConfiguration
 import com.beeregg2001.komorebi.data.api.interceptor.CloudflareAccessInterceptor
@@ -16,12 +18,16 @@ import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.Interceptor
 import okhttp3.ConnectionPool
 import okhttp3.OkHttpClient
 import okhttp3.logging.HttpLoggingInterceptor
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
+import java.io.IOException
 import java.util.concurrent.TimeUnit
 import javax.inject.Singleton
 import javax.inject.Named
@@ -127,5 +133,56 @@ object NetworkModule {
     @Singleton
     fun provideKonomiApi(retrofit: Retrofit): KonomiApi {
         return retrofit.create(KonomiApi::class.java)
+    }
+
+    @Provides
+    @Singleton
+    fun provideEpgStationApi(
+        @Named("access") accessOkHttpClient: OkHttpClient,
+        settingsRepository: SettingsRepository,
+        gson: Gson,
+    ): EpgStationApi {
+        val client = accessOkHttpClient.newBuilder()
+            .connectTimeout(30, TimeUnit.SECONDS)
+            .readTimeout(30, TimeUnit.SECONDS)
+            .writeTimeout(30, TimeUnit.SECONDS)
+            .addInterceptor(Interceptor { chain ->
+                val request = chain.request()
+                val (ip, port) = runBlocking {
+                    settingsRepository.epgStationIp.first() to settingsRepository.epgStationPort.first()
+                }
+                if (ip.isBlank()) {
+                    throw IOException("EPGStation の接続先が設定されていません。")
+                }
+                val formatted = UrlBuilder.formatBaseUrl(ip, port, "http")
+                val base = formatted.toHttpUrlOrNull()
+                    ?: throw IOException("EPGStation の URL が不正です: $formatted")
+                val urlBuilder = request.url.newBuilder()
+                    .scheme(base.scheme)
+                    .host(base.host)
+                    .port(base.port)
+                val baseSegments = base.encodedPathSegments.filter { it.isNotEmpty() }
+                if (baseSegments.isNotEmpty()) {
+                    val originalSegments = request.url.encodedPathSegments.filter { it.isNotEmpty() }
+                    val combinedPath = "/" + (baseSegments + originalSegments).joinToString("/")
+                    urlBuilder.encodedPath(combinedPath)
+                }
+                val snapshot = settingsRepository.cloudflareAccessConfiguration.value
+                chain.proceed(
+                    request.newBuilder()
+                        .url(urlBuilder.build())
+                        .tag(CloudflareAccessConfiguration::class.java, snapshot)
+                        .build()
+                )
+            })
+            .addInterceptor(BackendApiResponseInterceptor())
+            .build()
+
+        return Retrofit.Builder()
+            .baseUrl("http://localhost:8888/")
+            .client(client)
+            .addConverterFactory(GsonConverterFactory.create(gson))
+            .build()
+            .create(EpgStationApi::class.java)
     }
 }
