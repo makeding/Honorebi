@@ -48,24 +48,18 @@ data class PlayerProgramPresentation(
             playbackInfo: JellyfinVodPlaybackInfo? = null,
         ): PlayerProgramPresentation {
             val durationMin = (item.durationMs / 60_000L).toInt()
-            val metadata = buildList {
-                item.seriesName?.takeIf { it.isNotBlank() && it != displayTitle }?.let {
-                    add("シリーズ" to it)
+            val summaryMeta = buildList {
+                if (item.isEpisode && item.parentIndexNumber != null) {
+                    add("シーズン${item.parentIndexNumber}")
                 }
-                if (item.isEpisode && item.indexNumber != null) {
-                    val seasonPrefix = item.parentIndexNumber?.let { "シーズン$it " } ?: ""
-                    add("エピソード" to "${seasonPrefix}第${item.indexNumber}話")
-                }
-                item.productionYear?.let { add("公開年" to "${it}年") }
-                if (durationMin > 0) add("再生時間" to "${durationMin}分")
-                playbackInfo?.let { add("再生方式" to it.playMethod.apiValue) }
-                item.path?.takeIf { it.isNotBlank() }?.let { add("パス" to it) }
-            }
+                item.productionYear?.let { add("${it}年") }
+                if (durationMin > 0) add("${durationMin}分")
+            }.joinToString(" · ")
             return PlayerProgramPresentation(
                 channelName = item.seriesName?.takeIf { it.isNotBlank() && it != displayTitle } ?: "Jellyfin",
                 title = displayTitle,
                 description = item.overview.takeIf { it.isNotBlank() } ?: "概要情報はありません。",
-                metadata = metadata,
+                metadata = if (summaryMeta.isNotBlank()) listOf("情報" to summaryMeta) else emptyList(),
             )
         }
     }

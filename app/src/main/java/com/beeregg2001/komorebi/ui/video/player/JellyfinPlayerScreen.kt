@@ -23,9 +23,11 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -44,9 +46,11 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -58,13 +62,17 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.media3.common.C
@@ -83,8 +91,11 @@ import androidx.tv.material3.Icon
 import androidx.tv.material3.LocalContentColor
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
+import coil.compose.AsyncImage
+import coil.request.ImageRequest
 import com.beeregg2001.komorebi.common.safeRequestFocusWithRetry
 import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinAuthHeader
+import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinServerConfig
 import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinVodItem
 import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinVodPlaybackInfo
 import com.beeregg2001.komorebi.data.model.CmSkipMode
@@ -97,8 +108,6 @@ import com.beeregg2001.komorebi.ui.player.PlaybackUiCapabilities
 import com.beeregg2001.komorebi.ui.player.PlayerBufferProfile
 import com.beeregg2001.komorebi.ui.player.PlayerCropMode
 import com.beeregg2001.komorebi.ui.player.PlayerProfile
-import com.beeregg2001.komorebi.ui.player.PlayerProgramPanel
-import com.beeregg2001.komorebi.ui.player.PlayerProgramPresentation
 import com.beeregg2001.komorebi.ui.player.PlayerRuntime
 import com.beeregg2001.komorebi.ui.player.PlayerScreenOffOverlay
 import com.beeregg2001.komorebi.ui.player.PlayerSurface
@@ -106,12 +115,14 @@ import com.beeregg2001.komorebi.ui.player.PlayerWallClock
 import com.beeregg2001.komorebi.ui.player.PlayerZoomOrigin
 import com.beeregg2001.komorebi.ui.screensaver.TrackPlayerIdle
 import com.beeregg2001.komorebi.ui.theme.KomorebiTheme
+import com.beeregg2001.komorebi.ui.theme.tnum
 import com.beeregg2001.komorebi.ui.video.player.policy.NEXT_EPISODE_COUNTDOWN_WINDOW_MS
 import com.beeregg2001.komorebi.util.playbackHttpDataSourceFactory
 import com.beeregg2001.komorebi.viewmodel.JellyfinPlayerViewModel
 import com.beeregg2001.komorebi.viewmodel.SettingsViewModel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import java.time.ZonedDateTime
 
 private const val TAG = "JellyfinPlayerScreen"
@@ -795,7 +806,7 @@ private fun JellyfinPlayerContent(
                 timeFormat = timeFormat,
                 allComments = emptyList(),
                 tiledThumbnailUrl = null,
-                isVisible = showControls && !isTrackPanelOpen && state.crop.mode == PlayerCropMode.HIDDEN,
+                isVisible = showControls && !isTrackPanelOpen && !isProgramInfoOpen && state.crop.mode == PlayerCropMode.HIDDEN,
                 isSeekingPreviewVisible = false,
                 isModernUi = isModern,
                 isPlaying = state.isPlayerPlaying,
@@ -992,31 +1003,14 @@ private fun JellyfinPlayerContent(
         }
 
         if (isProgramInfoOpen && !isPiPMode) {
-            val presentation = remember(item, displayTitle, playbackInfo) {
-                PlayerProgramPresentation.jellyfin(
-                    item = item,
-                    displayTitle = displayTitle,
-                    playbackInfo = playbackInfo,
-                )
-            }
-            BackHandler { isProgramInfoOpen = false }
-            PlayerProgramPanel(
-                channelName = presentation.channelName,
-                logoUrl = presentation.logoUrl,
-                shouldCropLogo = presentation.shouldCropLogo,
-                title = presentation.title,
-                description = presentation.description,
-                detail = presentation.detail,
-                metadata = presentation.metadata,
-                scrollState = rememberScrollState(),
-                feedback = {
-                    Button(
-                        onClick = { isProgramInfoOpen = false },
-                        modifier = Modifier
-                            .width(120.dp)
-                            .focusRequester(programInfoCloseFocusRequester),
-                    ) { Text("閉じる") }
-                },
+            val artTargetId = item.logoItemId ?: item.seriesId ?: item.id
+            JellyfinProgramInfoPanel(
+                item = item,
+                logoUrl = jellyfinPlayerViewModel.getImageUrl(artTargetId, "Logo", 560, 140),
+                bannerUrl = jellyfinPlayerViewModel.getImageUrl(artTargetId, "Banner", 800, 160),
+                serverConfig = serverConfig,
+                closeFocusRequester = programInfoCloseFocusRequester,
+                onClose = { isProgramInfoOpen = false },
             )
         }
 
@@ -1326,6 +1320,202 @@ private fun TrackPanelRow(
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
+    }
+}
+
+@Composable
+private fun JellyfinProgramInfoPanel(
+    item: JellyfinVodItem,
+    logoUrl: String,
+    bannerUrl: String,
+    serverConfig: JellyfinServerConfig,
+    closeFocusRequester: FocusRequester,
+    onClose: () -> Unit,
+) {
+    val colors = KomorebiTheme.colors
+    val context = LocalContext.current
+    val scrollState = rememberScrollState()
+    val scope = rememberCoroutineScope()
+
+    var imageTier by remember(item.id, logoUrl, bannerUrl) { mutableIntStateOf(0) }
+    var imageLoaded by remember(item.id, logoUrl, bannerUrl) { mutableStateOf(false) }
+
+    val currentArtUrl = when (imageTier) {
+        0 -> logoUrl
+        1 -> bannerUrl
+        else -> ""
+    }
+    val imageRequest = remember(currentArtUrl, serverConfig) {
+        if (currentArtUrl.isBlank()) {
+            null
+        } else {
+            ImageRequest.Builder(context)
+                .data(currentArtUrl)
+                .addHeader(JellyfinAuthHeader.HEADER_NAME, JellyfinAuthHeader.build(serverConfig))
+                .crossfade(false)
+                .build()
+        }
+    }
+
+    val titleText = remember(item, imageLoaded) {
+        if (imageLoaded && item.isEpisode && !item.seriesName.isNullOrBlank()) {
+            val epPrefix = item.indexNumber?.let { "第${it}話 " } ?: ""
+            "$epPrefix${item.name}"
+        } else {
+            buildString {
+                if (!item.seriesName.isNullOrBlank() && item.seriesName != item.name) {
+                    append(item.seriesName).append(" ")
+                }
+                if (item.isEpisode && item.indexNumber != null) {
+                    append("第").append(item.indexNumber).append("話 ")
+                }
+                append(item.name)
+            }
+        }
+    }
+
+    val metaLine = remember(item) {
+        val durationMin = (item.durationMs / 60_000L).toInt()
+        listOfNotNull(
+            item.parentIndexNumber?.let { "シーズン$it" },
+            item.productionYear?.let { "${it}年" },
+            durationMin.takeIf { it > 0 }?.let { "${it}分" },
+        ).joinToString(" · ")
+    }
+
+    BackHandler { onClose() }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .zIndex(15f)
+            .onPreviewKeyEvent { event ->
+                if (event.type == KeyEventType.KeyDown) {
+                    when (event.key) {
+                        Key.DirectionDown -> {
+                            scope.launch {
+                                scrollState.animateScrollTo((scrollState.value + 160).coerceAtMost(scrollState.maxValue))
+                            }
+                            true
+                        }
+                        Key.DirectionUp -> {
+                            scope.launch {
+                                scrollState.animateScrollTo((scrollState.value - 160).coerceAtLeast(0))
+                            }
+                            true
+                        }
+                        else -> false
+                    }
+                } else false
+            },
+        contentAlignment = Alignment.BottomCenter,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(420.dp)
+                .background(
+                    Brush.verticalGradient(
+                        colors = listOf(
+                            Color.Transparent,
+                            Color.Black.copy(alpha = 0.88f),
+                            Color.Black.copy(alpha = 0.96f),
+                        ),
+                    ),
+                )
+                .padding(horizontal = 64.dp, vertical = 28.dp),
+        ) {
+            // Fixed-height Logo / Banner slot (stays empty placeholder when absent)
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(54.dp),
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                if (imageRequest != null) {
+                    AsyncImage(
+                        model = imageRequest,
+                        contentDescription = item.seriesName ?: item.name,
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier
+                            .heightIn(max = 52.dp)
+                            .widthIn(max = 320.dp)
+                            .then(if (imageTier == 1) Modifier.clip(RoundedCornerShape(6.dp)) else Modifier),
+                        onSuccess = { imageLoaded = true },
+                        onError = {
+                            imageLoaded = false
+                            imageTier += 1
+                        },
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(10.dp))
+
+            Text(
+                text = titleText,
+                color = Color.White,
+                fontSize = 26.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 2,
+                lineHeight = 32.sp,
+                overflow = TextOverflow.Ellipsis,
+            )
+
+            if (metaLine.isNotBlank()) {
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = metaLine,
+                    style = MaterialTheme.typography.labelLarge.tnum,
+                    color = colors.accent,
+                    maxLines = 1,
+                )
+            }
+
+            Spacer(Modifier.height(14.dp))
+
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .verticalScroll(scrollState),
+            ) {
+                Text(
+                    text = item.overview.takeIf { it.isNotBlank() } ?: "概要情報はありません。",
+                    color = Color.White.copy(alpha = 0.9f),
+                    style = MaterialTheme.typography.bodyLarge,
+                    lineHeight = 24.sp,
+                )
+            }
+
+            Spacer(Modifier.height(12.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                Button(
+                    onClick = onClose,
+                    modifier = Modifier
+                        .width(120.dp)
+                        .focusRequester(closeFocusRequester),
+                    colors = ButtonDefaults.colors(
+                        containerColor = Color.White.copy(alpha = 0.14f),
+                        contentColor = Color.White,
+                        focusedContainerColor = Color.White,
+                        focusedContentColor = Color.Black,
+                    ),
+                ) {
+                    Text("閉じる")
+                }
+                Text(
+                    text = "上下キーでスクロール · 戻るで閉じる",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = Color.White.copy(alpha = 0.6f),
+                )
+            }
+        }
     }
 }
 

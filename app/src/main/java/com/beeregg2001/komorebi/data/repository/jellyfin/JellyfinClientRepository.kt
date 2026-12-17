@@ -867,6 +867,15 @@ class JellyfinClientRepository @Inject constructor(
         val type = dto.type?.trim()?.takeIf { it.isNotEmpty() } ?: JellyfinVodItem.TYPE_VIDEO
         val runTimeTicks = dto.runTimeTicks
             ?: dto.mediaSources?.firstOrNull()?.runTimeTicks
+        val hasOwnLogo = !dto.imageTags?.get("Logo").isNullOrBlank()
+        val hasParentLogo = !dto.parentLogoImageTag.isNullOrBlank()
+        val hasOwnBanner = !dto.imageTags?.get("Banner").isNullOrBlank()
+        val resolvedLogoItemId = when {
+            hasOwnLogo -> id
+            hasParentLogo -> dto.parentLogoItemId?.takeIf { it.isNotBlank() }
+                ?: dto.seriesId?.takeIf { it.isNotBlank() }
+            else -> dto.seriesId?.takeIf { it.isNotBlank() }
+        }
         return JellyfinVodItem(
             id = id,
             name = dto.name?.takeIf { it.isNotBlank() } ?: "名称未設定",
@@ -874,6 +883,9 @@ class JellyfinClientRepository @Inject constructor(
             overview = dto.overview.orEmpty(),
             primaryImageAspectRatio = dto.primaryImageAspectRatio,
             hasPrimaryImage = !dto.imageTags?.get("Primary").isNullOrBlank(),
+            hasLogoImage = hasOwnLogo || hasParentLogo,
+            hasBannerImage = hasOwnBanner,
+            logoItemId = resolvedLogoItemId,
             runTimeTicks = runTimeTicks,
             playbackPositionTicks = (dto.userData?.playbackPositionTicks ?: 0L).coerceAtLeast(0L),
             playedPercentage = dto.userData?.playedPercentage,

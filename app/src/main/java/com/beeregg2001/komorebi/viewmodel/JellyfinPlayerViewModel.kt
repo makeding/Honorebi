@@ -38,6 +38,19 @@ class JellyfinPlayerViewModel @Inject constructor(
 
     private val reportScope = CoroutineScope(NonCancellable + Dispatchers.IO)
 
+    fun getImageUrl(
+        itemId: String,
+        imageType: String = "Logo",
+        maxWidth: Int = 560,
+        maxHeight: Int = 160,
+    ): String = jellyfinRepository.getItemImageUrl(
+        config = _serverConfig.value,
+        itemId = itemId,
+        imageType = imageType,
+        maxWidth = maxWidth,
+        maxHeight = maxHeight,
+    )
+
     fun resolvePlayback(item: JellyfinVodItem, startPositionMs: Long) {
         _playbackInfo.value = null
         _errorMessage.value = null
