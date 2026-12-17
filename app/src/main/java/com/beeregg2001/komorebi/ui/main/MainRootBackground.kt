@@ -331,6 +331,7 @@ fun MainRootBackground(
                         onReturnToPlayerClick = { state.playbackState.isMiniPlayerMode = false },
                         onInternalActivityLaunch = onInternalActivityLaunch,
                         onClockClick = onTriggerScreensaver,
+                        onOpenAiConcierge = { state.isAiConciergeOpen = true },
                         aiFocusReturnTick = state.aiFocusReturnTick,
                         onAiReturnConsumed = { state.aiFocusReturnTick = 0 },
                         overlayReturnFocusTick = state.overlayReturnFocusTick,

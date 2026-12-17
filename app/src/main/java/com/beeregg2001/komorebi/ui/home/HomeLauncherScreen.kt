@@ -135,6 +135,7 @@ fun HomeLauncherScreen(
     onReturnToPlayerClick: () -> Unit = {},
     onInternalActivityLaunch: () -> Unit = {},
     onClockClick: () -> Unit = {},
+    onOpenAiConcierge: () -> Unit = {},
     aiFocusReturnTick: Int = 0,
     onAiReturnConsumed: () -> Unit = {},
     overlayReturnFocusTick: Int = 0,
@@ -158,8 +159,10 @@ fun HomeLauncherScreen(
         com.beeregg2001.komorebi.data.repository.tif.TifInput.isSupported(context)
     }
     var showTvInputs by remember { mutableStateOf(false) }
+    var tvInputsOpenedFromShortcut by remember { mutableStateOf(false) }
     var showNotificationCenter by remember { mutableStateOf(false) }
     var notificationDrawerOpenReason by remember { mutableStateOf(NotificationDrawerOpenReason.BELL) }
+    var notificationOpenedFromShortcut by remember { mutableStateOf(false) }
     var isRestoringStripFocus by remember { mutableStateOf(false) }
 
     val notificationUiState by notificationCenterViewModel.uiState.collectAsState()
@@ -721,7 +724,29 @@ fun HomeLauncherScreen(
                                 tabIndex = snapshotTabIndex,
                                 topBarFocusRequester = topBarEntryRequester,
                                 onShowAllRecordings = onShowAllRecordings,
+                                onShowSeriesList = onShowSeriesList,
+                                onShowSmbLibrary = onShowSmbLibrary,
                                 onShowOnAir = openOnAirTab,
+                                onOpenSettings = { onSettingsToggle(true) },
+                                onOpenAiConcierge = onOpenAiConcierge,
+                                showInputSource = showInputSource,
+                                onOpenInputSource = {
+                                    if (useTifPicker) {
+                                        tvInputsOpenedFromShortcut = true
+                                        showTvInputs = true
+                                    } else {
+                                        inputSourceApp?.let {
+                                            onInternalActivityLaunch()
+                                            homeViewModel.launchInputSourcePicker(it)
+                                        }
+                                    }
+                                },
+                                onOpenNotifications = {
+                                    notificationDrawerOpenReason = NotificationDrawerOpenReason.BELL
+                                    notificationOpenedFromShortcut = true
+                                    showNotificationCenter = true
+                                },
+                                onTriggerScreensaver = onClockClick,
                                 hideAppsTab = hideAppsTab,
                                 onScrolledChanged = { isContentScrolled = it },
                                 onNextTab = switchToNextTab,
@@ -907,13 +932,17 @@ fun HomeLauncherScreen(
                             is LauncherMediaPillState.InternalMiniPlayer -> onReturnToPlayerClick()
                             is LauncherMediaPillState.ExternalMedia -> {
                                 notificationDrawerOpenReason = NotificationDrawerOpenReason.MEDIA_PILL
+                                notificationOpenedFromShortcut = false
                                 showNotificationCenter = true
                             }
                             LauncherMediaPillState.None -> Unit
                         }
                     },
                     onLaunchInputSourcePicker = {
-                        if (useTifPicker) showTvInputs = true
+                        if (useTifPicker) {
+                            tvInputsOpenedFromShortcut = false
+                            showTvInputs = true
+                        }
                         else inputSourceApp?.let {
                             onInternalActivityLaunch()
                             homeViewModel.launchInputSourcePicker(it)
@@ -942,6 +971,7 @@ fun HomeLauncherScreen(
                     bellFocusRequester = bellFocusRequester,
                     onBellClick = {
                         notificationDrawerOpenReason = NotificationDrawerOpenReason.BELL
+                        notificationOpenedFromShortcut = false
                         showNotificationCenter = true
                     },
                     clockFocusRequester = clockFocusRequester,
@@ -1113,10 +1143,16 @@ fun HomeLauncherScreen(
                 hideEmptyInputs = tifHideEmptyInputs,
                 showTunerChannels = tifShowTunerInputs,
                 onDismiss = {
+                    val returnToShortcut = tvInputsOpenedFromShortcut
+                    tvInputsOpenedFromShortcut = false
                     showTvInputs = false
-                    scope.launch {
-                        androidx.compose.runtime.withFrameNanos { }
-                        inputSourceFocusRequester.safeRequestFocus("TvInputDismiss")
+                    if (returnToShortcut) {
+                        applyReturnFocus(FocusReturnTrigger.OVERLAY_DISMISS)
+                    } else {
+                        scope.launch {
+                            androidx.compose.runtime.withFrameNanos { }
+                            inputSourceFocusRequester.safeRequestFocus("TvInputDismiss")
+                        }
                     }
                 },
             )
@@ -1155,24 +1191,31 @@ fun HomeLauncherScreen(
                     notificationCenterViewModel.refreshAccessStatus()
                 },
                 onDismiss = {
-                    val opener = if (notificationDrawerOpenReason == NotificationDrawerOpenReason.MEDIA_PILL) {
-                        returnPlayerFocusRequester
+                    val returnToShortcut = notificationOpenedFromShortcut
+                    notificationOpenedFromShortcut = false
+                    if (returnToShortcut) {
+                        showNotificationCenter = false
+                        applyReturnFocus(FocusReturnTrigger.OVERLAY_DISMISS)
                     } else {
-                        bellFocusRequester
-                    }
-                    isRestoringStripFocus = true
-                    showNotificationCenter = false
-                    scope.launch {
-                        withFrameNanos { }
-                        val restored = opener.safeRequestFocus("NotificationDrawerDismiss_Opener") ||
-                            bellFocusRequester.safeRequestFocus("NotificationDrawerDismiss_Bell") ||
-                            wifiSettingsFocusRequester.safeRequestFocus("NotificationDrawerDismiss_Wifi") ||
-                            clockFocusRequester.safeRequestFocus("NotificationDrawerDismiss_Clock")
-                        if (!restored) {
-                            tabController.tabRequester(tabController.selectedTab).safeRequestFocus("NotificationDrawerDismiss_Rail")
+                        val opener = if (notificationDrawerOpenReason == NotificationDrawerOpenReason.MEDIA_PILL) {
+                            returnPlayerFocusRequester
+                        } else {
+                            bellFocusRequester
                         }
-                        withFrameNanos { }
-                        isRestoringStripFocus = false
+                        isRestoringStripFocus = true
+                        showNotificationCenter = false
+                        scope.launch {
+                            withFrameNanos { }
+                            val restored = opener.safeRequestFocus("NotificationDrawerDismiss_Opener") ||
+                                bellFocusRequester.safeRequestFocus("NotificationDrawerDismiss_Bell") ||
+                                wifiSettingsFocusRequester.safeRequestFocus("NotificationDrawerDismiss_Wifi") ||
+                                clockFocusRequester.safeRequestFocus("NotificationDrawerDismiss_Clock")
+                            if (!restored) {
+                                tabController.tabRequester(tabController.selectedTab).safeRequestFocus("NotificationDrawerDismiss_Rail")
+                            }
+                            withFrameNanos { }
+                            isRestoringStripFocus = false
+                        }
                     }
                 },
             )

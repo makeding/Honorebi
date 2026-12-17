@@ -26,6 +26,8 @@ import androidx.tv.material3.*
 import com.beeregg2001.komorebi.common.AppStrings
 import com.beeregg2001.komorebi.common.safeRequestFocus
 import com.beeregg2001.komorebi.common.safeRequestFocusWithRetry
+import com.beeregg2001.komorebi.data.HomeQuickShortcut
+import com.beeregg2001.komorebi.data.HomeQuickShortcuts
 import com.beeregg2001.komorebi.data.model.*
 import com.beeregg2001.komorebi.data.watchnext.WatchProgressPolicy
 import com.beeregg2001.komorebi.ui.components.LocalShowToast
@@ -73,7 +75,15 @@ fun HomeContents(
     tabIndex: Int = 0,
     topBarFocusRequester: FocusRequester? = null,
     onShowAllRecordings: () -> Unit = {},
+    onShowSeriesList: () -> Unit = {},
+    onShowSmbLibrary: () -> Unit = {},
     onShowOnAir: () -> Unit = {},
+    onOpenSettings: () -> Unit = {},
+    onOpenAiConcierge: () -> Unit = {},
+    showInputSource: Boolean = false,
+    onOpenInputSource: () -> Unit = {},
+    onOpenNotifications: () -> Unit = {},
+    onTriggerScreensaver: () -> Unit = {},
     hideAppsTab: Boolean = false,
     onScrolledChanged: (Boolean) -> Unit = {},
     onNextTab: (() -> Unit)? = null,
@@ -86,6 +96,25 @@ fun HomeContents(
     val colors = KomorebiTheme.colors
     val showToast = LocalShowToast.current
     var actionMenuHistory by remember { mutableStateOf<KonomiHistoryProgram?>(null) }
+    var editingShortcutSlot by remember { mutableStateOf<Int?>(null) }
+    var lastEditedShortcutSlot by remember { mutableStateOf<Int?>(null) }
+    val rawShortcutsJson by homeViewModel.homeQuickShortcutsJson.collectAsState()
+    val isTifBackend = backendType == "TIF"
+    val shortcutSlots = remember(rawShortcutsJson, isTifBackend, hideAppsTab, showInputSource) {
+        HomeQuickShortcuts.resolveSlots(
+            rawJson = rawShortcutsJson,
+            isTif = isTifBackend,
+            hideAppsTab = hideAppsTab,
+            showInputSource = showInputSource,
+        )
+    }
+    val availableShortcuts = remember(isTifBackend, hideAppsTab, showInputSource) {
+        HomeQuickShortcuts.availableShortcuts(
+            isTif = isTifBackend,
+            hideAppsTab = hideAppsTab,
+            showInputSource = showInputSource,
+        )
+    }
     val continueWatchHistory = remember(watchHistory, recentRecordings) {
         WatchProgressPolicy.filterInProgressHistory(watchHistory, recentRecordings)
     }
@@ -150,6 +179,93 @@ fun HomeContents(
         homeViewModel.lastClickedItemId = null
     }
 
+    fun handleShortcutClick(slotIndex: Int, shortcut: HomeQuickShortcut) {
+        val slotId = "slot_$slotIndex"
+        when (shortcut) {
+            HomeQuickShortcut.LIVE -> {
+                clearLastClickedSection()
+                onNavigateToTab("ライブ")
+            }
+            HomeQuickShortcut.ON_AIR -> {
+                homeViewModel.lastClickedSection = "shortcuts"
+                homeViewModel.lastClickedItemId = slotId
+                onShowOnAir()
+            }
+            HomeQuickShortcut.RECORDINGS -> {
+                homeViewModel.lastClickedSection = "shortcuts"
+                homeViewModel.lastClickedItemId = slotId
+                onShowAllRecordings()
+            }
+            HomeQuickShortcut.EPG -> {
+                clearLastClickedSection()
+                onNavigateToTab("番組表")
+            }
+            HomeQuickShortcut.RESERVE -> {
+                clearLastClickedSection()
+                onNavigateToTab("録画予約")
+            }
+            HomeQuickShortcut.SERIES -> {
+                homeViewModel.lastClickedSection = "shortcuts"
+                homeViewModel.lastClickedItemId = slotId
+                onShowSeriesList()
+            }
+            HomeQuickShortcut.VIDEO -> {
+                clearLastClickedSection()
+                onNavigateToTab("ビデオ")
+            }
+            HomeQuickShortcut.SMB_LIBRARY -> {
+                homeViewModel.lastClickedSection = "shortcuts"
+                homeViewModel.lastClickedItemId = slotId
+                onShowSmbLibrary()
+            }
+            HomeQuickShortcut.APPS -> {
+                clearLastClickedSection()
+                onNavigateToTab("アプリ")
+            }
+            HomeQuickShortcut.AI_CONCIERGE -> {
+                homeViewModel.lastClickedSection = "shortcuts"
+                homeViewModel.lastClickedItemId = slotId
+                onOpenAiConcierge()
+            }
+            HomeQuickShortcut.TV_INPUTS -> {
+                homeViewModel.lastClickedSection = "shortcuts"
+                homeViewModel.lastClickedItemId = slotId
+                onOpenInputSource()
+            }
+            HomeQuickShortcut.NOTIFICATIONS -> {
+                homeViewModel.lastClickedSection = "shortcuts"
+                homeViewModel.lastClickedItemId = slotId
+                onOpenNotifications()
+            }
+            HomeQuickShortcut.SCREENSAVER -> {
+                homeViewModel.lastClickedSection = "shortcuts"
+                homeViewModel.lastClickedItemId = slotId
+                onTriggerScreensaver()
+            }
+            HomeQuickShortcut.SETTINGS -> {
+                homeViewModel.lastClickedSection = "shortcuts"
+                homeViewModel.lastClickedItemId = slotId
+                onOpenSettings()
+            }
+        }
+    }
+
+    LaunchedEffect(editingShortcutSlot) {
+        if (editingShortcutSlot == null) {
+            val slotToRestore = lastEditedShortcutSlot ?: return@LaunchedEffect
+            lastEditedShortcutSlot = null
+            androidx.compose.runtime.withFrameNanos { }
+            val requester = when (slotToRestore) {
+                0 -> tile0Requester
+                1 -> tile1Requester
+                2 -> tile2Requester
+                3 -> tile3Requester
+                else -> externalFocusRequester
+            }
+            requester.safeRequestFocusWithRetry("HomeShortcutEditDismiss_$slotToRestore")
+        }
+    }
+
     LaunchedEffect(focusMemory.requestId, availableSections, headerCount) {
         val request = focusMemory.request ?: return@LaunchedEffect
         if (request.tab != tabIndex) return@LaunchedEffect
@@ -166,10 +282,10 @@ fun HomeContents(
                 androidx.compose.runtime.withFrameNanos { }
             }
             val targetRequester = when (request.itemId) {
-                "live" -> tile0Requester
-                "onair" -> tile1Requester
-                "recordings" -> tile2Requester
-                "reserves" -> tile3Requester
+                "slot_0", "live" -> tile0Requester
+                "slot_1", "onair" -> tile1Requester
+                "slot_2", "recordings" -> tile2Requester
+                "slot_3", "reserves" -> tile3Requester
                 else -> externalFocusRequester
             }
             if (targetRequester.safeRequestFocusWithRetry("HomeRestore_Shortcut_${request.itemId}")) {
@@ -265,6 +381,7 @@ fun HomeContents(
                 )
 
                 QuickShortcutsGrid(
+                    slots = shortcutSlots,
                     lastWatchedChannelName = lastWatchedChannels.firstOrNull()?.name,
                     recentRecordingsCount = recentRecordings.size,
                     upcomingReserves = upcomingReserves,
@@ -275,18 +392,10 @@ fun HomeContents(
                     tile1Requester = tile1Requester,
                     tile2Requester = tile2Requester,
                     tile3Requester = tile3Requester,
-                    onNavigateToTab = {
-                        clearLastClickedSection()
-                        onNavigateToTab(it)
-                    },
-                    onShowOnAir = {
-                        homeViewModel.lastClickedSection = "shortcuts"
-                        homeViewModel.lastClickedItemId = "onair"
-                        onShowOnAir()
-                    },
-                    onShowAllRecordings = {
-                        clearLastClickedSection()
-                        onShowAllRecordings()
+                    onSlotClick = ::handleShortcutClick,
+                    onSlotEdit = { slotIndex ->
+                        lastEditedShortcutSlot = slotIndex
+                        editingShortcutSlot = slotIndex
                     },
                     modifier = Modifier.weight(0.42f),
                     isBottomRow = !showQuickApps && availableSections.isEmpty(),
@@ -436,6 +545,31 @@ fun HomeContents(
             }
         }
         }
+    }
+
+    editingShortcutSlot?.let { slotIndex ->
+        val currentShortcut = shortcutSlots.getOrNull(slotIndex)
+        val defaultSlots = HomeQuickShortcuts.defaultSlots(isTif = isTifBackend)
+        HomeShortcutEditDialog(
+            slotIndex = slotIndex,
+            currentShortcut = currentShortcut,
+            allSlots = shortcutSlots,
+            availableShortcuts = availableShortcuts,
+            showResetDefaults = shortcutSlots != defaultSlots,
+            onSelectShortcut = { selected ->
+                homeViewModel.updateHomeQuickShortcut(slotIndex, selected, isTif = isTifBackend)
+                editingShortcutSlot = null
+            },
+            onClearSlot = {
+                homeViewModel.updateHomeQuickShortcut(slotIndex, null, isTif = isTifBackend)
+                editingShortcutSlot = null
+            },
+            onResetDefaults = {
+                homeViewModel.resetHomeQuickShortcuts()
+                editingShortcutSlot = null
+            },
+            onDismiss = { editingShortcutSlot = null },
+        )
     }
 
     actionMenuHistory?.let { target ->

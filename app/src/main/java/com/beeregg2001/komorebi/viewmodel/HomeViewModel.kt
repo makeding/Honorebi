@@ -6,6 +6,8 @@ import androidx.annotation.RequiresApi
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.beeregg2001.komorebi.common.UrlBuilder
+import com.beeregg2001.komorebi.data.HomeQuickShortcut
+import com.beeregg2001.komorebi.data.HomeQuickShortcuts
 import com.beeregg2001.komorebi.data.SettingsRepository
 import com.beeregg2001.komorebi.data.util.toDeviceTime
 import com.beeregg2001.komorebi.data.local.entity.LastChannelEntity
@@ -61,6 +63,9 @@ class HomeViewModel @Inject constructor(
 
     val backendType: StateFlow<String> = settingsRepository.backendType
         .stateIn(viewModelScope, SharingStarted.Eagerly, "KONOMITV")
+
+    val homeQuickShortcutsJson: StateFlow<String?> = settingsRepository.homeQuickShortcutsJson
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     var lastClickedSection: String? = null
     var lastClickedItemId: String? = null
@@ -185,6 +190,21 @@ class HomeViewModel @Inject constructor(
     fun showAllLauncherApps() {
         viewModelScope.launch {
             settingsRepository.saveString(SettingsRepository.LAUNCHER_APP_HIDDEN, "[]")
+        }
+    }
+
+    fun updateHomeQuickShortcut(slotIndex: Int, shortcut: HomeQuickShortcut?, isTif: Boolean) {
+        viewModelScope.launch {
+            val currentRaw = settingsRepository.homeQuickShortcutsJson.first()
+            val currentSlots = HomeQuickShortcuts.parseRawSlots(currentRaw, isTif = isTif)
+            val updated = HomeQuickShortcuts.updateSlot(currentSlots, slotIndex, shortcut)
+            settingsRepository.saveHomeQuickShortcutsJson(HomeQuickShortcuts.serializeSlots(updated))
+        }
+    }
+
+    fun resetHomeQuickShortcuts() {
+        viewModelScope.launch {
+            settingsRepository.clearHomeQuickShortcuts()
         }
     }
 

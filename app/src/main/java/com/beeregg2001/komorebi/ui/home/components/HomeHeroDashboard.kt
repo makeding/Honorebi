@@ -12,11 +12,22 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Apps
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.FiberSmartRecord
+import androidx.compose.material.icons.filled.FolderShared
+import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.LiveTv
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.SettingsInputHdmi
 import androidx.compose.material.icons.filled.VideoLibrary
+import androidx.compose.material.icons.filled.Wallpaper
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
@@ -32,7 +43,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import com.beeregg2001.komorebi.data.HomeQuickShortcut
+import com.beeregg2001.komorebi.ui.components.tvConfirmOrMenuAction
 import com.beeregg2001.komorebi.ui.home.bottomBoundaryDown
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -388,10 +402,28 @@ fun QuickResumeHeroCard(
     }
 }
 
+internal fun homeShortcutIcon(shortcut: HomeQuickShortcut): ImageVector = when (shortcut) {
+    HomeQuickShortcut.LIVE -> Icons.Default.LiveTv
+    HomeQuickShortcut.ON_AIR -> Icons.Default.Schedule
+    HomeQuickShortcut.RECORDINGS -> Icons.Default.VideoLibrary
+    HomeQuickShortcut.EPG -> Icons.Default.DateRange
+    HomeQuickShortcut.RESERVE -> Icons.Default.FiberSmartRecord
+    HomeQuickShortcut.SERIES -> Icons.Default.List
+    HomeQuickShortcut.VIDEO -> Icons.Default.PlayCircle
+    HomeQuickShortcut.SMB_LIBRARY -> Icons.Default.FolderShared
+    HomeQuickShortcut.APPS -> Icons.Default.Apps
+    HomeQuickShortcut.AI_CONCIERGE -> Icons.Default.AutoAwesome
+    HomeQuickShortcut.TV_INPUTS -> Icons.Default.SettingsInputHdmi
+    HomeQuickShortcut.NOTIFICATIONS -> Icons.Default.Notifications
+    HomeQuickShortcut.SCREENSAVER -> Icons.Default.Wallpaper
+    HomeQuickShortcut.SETTINGS -> Icons.Default.Settings
+}
+
 @OptIn(ExperimentalTvMaterial3Api::class, ExperimentalComposeUiApi::class)
 @RequiresApi(Build.VERSION_CODES.O)
 @Composable
 fun QuickShortcutsGrid(
+    slots: List<HomeQuickShortcut?>,
     lastWatchedChannelName: String?,
     recentRecordingsCount: Int,
     upcomingReserves: List<ReserveItem>,
@@ -402,9 +434,8 @@ fun QuickShortcutsGrid(
     tile1Requester: FocusRequester,
     tile2Requester: FocusRequester,
     tile3Requester: FocusRequester,
-    onNavigateToTab: (String) -> Unit,
-    onShowOnAir: () -> Unit,
-    onShowAllRecordings: () -> Unit,
+    onSlotClick: (Int, HomeQuickShortcut) -> Unit,
+    onSlotEdit: (Int) -> Unit,
     modifier: Modifier = Modifier,
     isBottomRow: Boolean = false,
     onNextTab: (() -> Unit)? = null,
@@ -418,6 +449,40 @@ fun QuickShortcutsGrid(
         }
     }
 
+    @Composable
+    fun renderSlot(slotIndex: Int, tileModifier: Modifier) {
+        val shortcut = slots.getOrNull(slotIndex)
+        val taggedModifier = tileModifier.testTag("home_shortcut_tile_$slotIndex")
+        if (shortcut == null) {
+            QuickAddShortcutTile(
+                onClick = { onSlotEdit(slotIndex) },
+                modifier = taggedModifier,
+            )
+        } else {
+            val subtitle = when (shortcut) {
+                HomeQuickShortcut.LIVE -> lastWatchedChannelName
+                HomeQuickShortcut.RECORDINGS -> if (recentRecordingsCount > 0) "${recentRecordingsCount} 番組" else null
+                HomeQuickShortcut.RESERVE -> if (upcomingReserves.isNotEmpty()) "予約 ${upcomingReserves.size}件" else null
+                else -> null
+            }
+            val badgeText = when (shortcut) {
+                HomeQuickShortcut.LIVE -> "LIVE"
+                HomeQuickShortcut.RESERVE -> nextReserveBadge
+                else -> null
+            }
+            QuickShortcutTile(
+                title = shortcut.title,
+                subtitle = subtitle,
+                icon = homeShortcutIcon(shortcut),
+                badgeText = badgeText,
+                badgeIsRecording = shortcut == HomeQuickShortcut.LIVE,
+                onClick = { onSlotClick(slotIndex, shortcut) },
+                onLongClick = { onSlotEdit(slotIndex) },
+                modifier = taggedModifier,
+            )
+        }
+    }
+
     Column(
         modifier = modifier.fillMaxHeight(),
         verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -428,14 +493,9 @@ fun QuickShortcutsGrid(
                 .weight(1f),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            QuickShortcutTile(
-                title = "ライブ",
-                subtitle = lastWatchedChannelName,
-                icon = Icons.Default.LiveTv,
-                badgeText = "LIVE",
-                badgeIsRecording = true,
-                onClick = { onNavigateToTab("ライブ") },
-                modifier = Modifier
+            renderSlot(
+                slotIndex = 0,
+                tileModifier = Modifier
                     .weight(1f)
                     .fillMaxHeight()
                     .focusRequester(tile0Requester)
@@ -446,12 +506,9 @@ fun QuickShortcutsGrid(
                         down = tile2Requester
                     },
             )
-            QuickShortcutTile(
-                title = "放送中",
-                subtitle = null,
-                icon = Icons.Default.Schedule,
-                onClick = onShowOnAir,
-                modifier = Modifier
+            renderSlot(
+                slotIndex = 1,
+                tileModifier = Modifier
                     .weight(1f)
                     .fillMaxHeight()
                     .focusRequester(tile1Requester)
@@ -469,12 +526,9 @@ fun QuickShortcutsGrid(
                 .weight(1f),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            QuickShortcutTile(
-                title = "録画リスト",
-                subtitle = if (recentRecordingsCount > 0) "${recentRecordingsCount} 番組" else null,
-                icon = Icons.Default.VideoLibrary,
-                onClick = onShowAllRecordings,
-                modifier = Modifier
+            renderSlot(
+                slotIndex = 2,
+                tileModifier = Modifier
                     .weight(1f)
                     .fillMaxHeight()
                     .focusRequester(tile2Requester)
@@ -485,16 +539,9 @@ fun QuickShortcutsGrid(
                     }
                     .bottomBoundaryDown(isBottomRow, onNextTab),
             )
-            QuickShortcutTile(
-                title = "番組表",
-                subtitle = if (upcomingReserves.isNotEmpty()) "予約 ${upcomingReserves.size}件" else null,
-                icon = Icons.Default.DateRange,
-                badgeText = nextReserveBadge,
-                badgeIsRecording = false,
-                onClick = {
-                    onNavigateToTab(if (upcomingReserves.isNotEmpty()) "録画予約" else "番組表")
-                },
-                modifier = Modifier
+            renderSlot(
+                slotIndex = 3,
+                tileModifier = Modifier
                     .weight(1f)
                     .fillMaxHeight()
                     .focusRequester(tile3Requester)
@@ -511,11 +558,65 @@ fun QuickShortcutsGrid(
 
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
+private fun QuickAddShortcutTile(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = KomorebiTheme.colors
+    var isFocused by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(TvCardRadiusGrid)
+
+    Surface(
+        onClick = onClick,
+        modifier = modifier
+            .onFocusChanged { isFocused = it.isFocused }
+            .tvConfirmOrMenuAction(onClick = onClick, onMenuAction = onClick),
+        shape = ClickableSurfaceDefaults.shape(shape),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = TvCardFocusScaleListRow),
+        colors = ClickableSurfaceDefaults.colors(
+            containerColor = colors.surface1,
+            focusedContainerColor = colors.surface2,
+            contentColor = colors.textSecondary,
+            focusedContentColor = colors.textPrimary,
+        ),
+        border = ClickableSurfaceDefaults.border(
+            border = Border(BorderStroke(1.dp, colors.borderSubtle), shape = shape),
+            focusedBorder = Border(BorderStroke(TvCardFocusBorderWidth, colors.accent), shape = shape),
+        ),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center,
+        ) {
+            Icon(
+                imageVector = Icons.Default.Add,
+                contentDescription = "ショートカットを追加",
+                tint = if (isFocused) colors.accent else colors.textSecondary,
+                modifier = Modifier.size(18.dp),
+            )
+            Spacer(Modifier.width(6.dp))
+            Text(
+                text = "追加",
+                style = MaterialTheme.typography.titleSmall,
+                color = if (isFocused) colors.textPrimary else colors.textSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalTvMaterial3Api::class)
+@Composable
 private fun QuickShortcutTile(
     title: String,
     subtitle: String?,
     icon: ImageVector,
     onClick: () -> Unit,
+    onLongClick: () -> Unit,
     modifier: Modifier = Modifier,
     badgeText: String? = null,
     badgeIsRecording: Boolean = false,
@@ -527,7 +628,9 @@ private fun QuickShortcutTile(
 
     Surface(
         onClick = onClick,
-        modifier = modifier.onFocusChanged { isFocused = it.isFocused },
+        modifier = modifier
+            .onFocusChanged { isFocused = it.isFocused }
+            .tvConfirmOrMenuAction(onClick = onClick, onMenuAction = onLongClick),
         shape = ClickableSurfaceDefaults.shape(shape),
         scale = ClickableSurfaceDefaults.scale(focusedScale = TvCardFocusScaleListRow),
         colors = ClickableSurfaceDefaults.colors(

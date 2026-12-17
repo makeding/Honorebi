@@ -219,6 +219,7 @@ class SettingsRepository @Inject constructor(
         val DEFAULT_RECORD_LIST_VIEW = stringPreferencesKey("default_record_list_view")
         val LAUNCHER_APP_ORDER = stringPreferencesKey("launcher_app_order")
         val LAUNCHER_APP_HIDDEN = stringPreferencesKey("launcher_app_hidden")
+        val HOME_QUICK_SHORTCUTS = stringPreferencesKey("home_quick_shortcuts")
         val HIDE_LAUNCHER_APP_LABELS = booleanPreferencesKey("hide_launcher_app_labels")
         val HIDE_APPS_TAB = booleanPreferencesKey("hide_apps_tab")
         val LAUNCHER_APP_COLUMNS = stringPreferencesKey("launcher_app_columns")
@@ -455,6 +456,8 @@ class SettingsRepository @Inject constructor(
         context.dataStore.data.map { it[LAUNCHER_APP_ORDER] ?: "[]" }
     val launcherAppHidden: Flow<String> =
         context.dataStore.data.map { it[LAUNCHER_APP_HIDDEN] ?: "[]" }
+    val homeQuickShortcutsJson: Flow<String?> =
+        context.dataStore.data.map { it[HOME_QUICK_SHORTCUTS] }
     val hideLauncherAppLabels: Flow<Boolean> =
         context.dataStore.data.map { it[HIDE_LAUNCHER_APP_LABELS] ?: false }
     val hideAppsTab: Flow<Boolean> =
@@ -760,6 +763,14 @@ class SettingsRepository @Inject constructor(
         value: Int
     ) {
         context.dataStore.edit { settings -> settings[key] = value }
+    }
+
+    suspend fun saveHomeQuickShortcutsJson(json: String) {
+        context.dataStore.edit { settings -> settings[HOME_QUICK_SHORTCUTS] = json }
+    }
+
+    suspend fun clearHomeQuickShortcuts() {
+        context.dataStore.edit { settings -> settings.remove(HOME_QUICK_SHORTCUTS) }
     }
 
     /** Access credentials are an atomic pair: incomplete values are never persisted. */
