@@ -26,7 +26,8 @@ object EpgDataMapper {
             jikkyoForce = apiModel.jikkyo_force,
             isSubchannel = apiModel.is_subchannel,
             isRadiochannel = apiModel.is_radiochannel,
-            isWatchable = apiModel.is_watchable
+            isWatchable = apiModel.is_watchable,
+            hasPaidProgram = apiModel.has_paid_program
         )
     }
 

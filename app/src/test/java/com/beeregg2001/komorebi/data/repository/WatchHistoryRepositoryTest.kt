@@ -111,7 +111,7 @@ class WatchHistoryRepositoryTest {
         dao = FakeWatchHistoryDao()
         sessionStore = HonomiSessionStore(context)
         sessionStore.save(HonomiSession(origin = baseUrl, token = "test-token", userId = 1, userName = "tester"))
-        val konomiRepo = KonomiRepository(api, settings, context)
+        val konomiRepo = KonomiRepository(api, settings, sessionStore, context)
         repo = WatchHistoryRepository(
             apiService = api,
             watchHistoryDao = dao,
@@ -212,5 +212,27 @@ class WatchHistoryRepositoryTest {
         assertEquals("GET", thirdReq.method)
         assertNull(dao.getById(301))
         assertEquals(302, dao.getById(302)?.id)
+    }
+
+    @Test
+    fun `clearWatchHistory with includeCloud false clears local only without calling DELETE`() = kotlinx.coroutines.test.runTest {
+        dao.insertOrUpdate(entity(401))
+        val result = repo.clearWatchHistory(includeCloud = false)
+        assertTrue(result.isSuccess)
+        assertNull(dao.getById(401))
+        assertEquals(0, server.requestCount)
+    }
+
+    @Test
+    fun `clearWatchHistory with includeCloud true clears local and calls DELETE`() = kotlinx.coroutines.test.runTest {
+        dao.insertOrUpdate(entity(402))
+        server.enqueue(MockResponse().setResponseCode(200).setBody("""{"items":[]}"""))
+
+        val result = repo.clearWatchHistory(includeCloud = true)
+        assertTrue(result.isSuccess)
+        assertNull(dao.getById(402))
+        val req = server.takeRequest()
+        assertEquals("DELETE", req.method)
+        assertTrue(req.path!!.endsWith("/api/settings/client/watched-history"))
     }
 }

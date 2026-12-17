@@ -52,6 +52,8 @@ import com.beeregg2001.komorebi.common.maskSpoilerTitle
 import com.beeregg2001.komorebi.data.model.AudioMode
 import com.beeregg2001.komorebi.data.model.CmSkipMode
 import com.beeregg2001.komorebi.data.model.Channel
+import com.beeregg2001.komorebi.data.model.decorateLiveProgramTitle
+import com.beeregg2001.komorebi.ui.components.PaidProgramBadge
 import com.beeregg2001.komorebi.data.model.RecordedProgram
 import kotlinx.coroutines.delay
 import com.beeregg2001.komorebi.data.model.StreamQuality
@@ -113,6 +115,7 @@ fun VideoTopSubMenuUI(
     onCloseMenu: () -> Unit,
     onPiPRequested: () -> Unit = {},
     onScreenOff: () -> Unit = {},
+    onCaptureClick: (() -> Unit)? = null,
     capabilities: PlaybackUiCapabilities = PlaybackUiCapabilities.Recorded,
 ) {
     val colors = KomorebiTheme.colors
@@ -458,6 +461,19 @@ fun VideoTopSubMenuUI(
                             colors.textPrimary
                         },
                         enabled = capabilities.hdr && isHdrRenderModeSupported,
+                    )
+                }
+                if (onCaptureClick != null) {
+                    VideoMenuTileItem(
+                        title = "キャプチャ",
+                        icon = Icons.Default.PhotoCamera,
+                        subtitle = "サーバー保存",
+                        onClick = {
+                            onCloseMenu()
+                            onCaptureClick()
+                        },
+                        modifier = Modifier.focusProperties { down = FocusRequester.Cancel },
+                        contentColor = colors.textPrimary,
                     )
                 }
                 VideoMenuTileItem(
@@ -846,20 +862,31 @@ private fun QuickChannelCard(
             Spacer(Modifier.width(12.dp))
             Column(verticalArrangement = Arrangement.Center, modifier = Modifier.weight(1f)) {
                 Text(
-                    text = channel.programPresent?.title ?: channel.name,
+                    text = channel.programPresent?.let {
+                        decorateLiveProgramTitle(it.title, it, channel.hasPaidProgram)
+                    } ?: channel.name,
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.Bold,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
                 Spacer(Modifier.height(4.dp))
-                Text(
-                    text = channel.name,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = colors.textSecondary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        text = channel.name,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colors.textSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
+                    )
+                    if (channel.hasPaidProgram) {
+                        PaidProgramBadge(compact = true)
+                    }
+                }
             }
         }
     }

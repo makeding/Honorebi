@@ -12,13 +12,20 @@ import androidx.paging.cachedIn
 import androidx.paging.filter
 import androidx.paging.map
 import com.beeregg2001.komorebi.data.SettingsRepository
+import com.beeregg2001.komorebi.common.UserFacingFailure
 import com.beeregg2001.komorebi.data.local.dao.RecordedProgramDao
+import com.beeregg2001.komorebi.data.mapper.KonomiDataMapper
 import com.beeregg2001.komorebi.data.mapper.RecordDataMapper
+import com.beeregg2001.komorebi.data.model.CaptureItem
+import com.beeregg2001.komorebi.data.model.CaptureProgramAlbumItem
+import com.beeregg2001.komorebi.data.model.CaptureProgramItem
 import com.beeregg2001.komorebi.data.model.Channel
+import com.beeregg2001.komorebi.data.model.MylistEntry
 import com.beeregg2001.komorebi.data.model.NHKExclusionState
 import com.beeregg2001.komorebi.data.model.RecordedProgram
 import com.beeregg2001.komorebi.data.paging.RecordedProgramPagingSource
 import com.beeregg2001.komorebi.data.repository.AppContentStore
+import com.beeregg2001.komorebi.data.repository.KonomiRepository
 import com.beeregg2001.komorebi.data.repository.LiveProvider
 import com.beeregg2001.komorebi.data.repository.NHKExclusionRepository
 import com.beeregg2001.komorebi.data.repository.RecordProvider
@@ -104,6 +111,7 @@ class RecordViewModel @Inject constructor(
     private val appContentStore: AppContentStore,
     private val nhkExclusionRepository: NHKExclusionRepository,
     private val smbWatchHistoryStore: com.beeregg2001.komorebi.data.repository.SmbWatchHistoryStore,
+    private val konomiRepository: KonomiRepository,
     @ApplicationContext private val context: Context
 ) : ViewModel() {
 
@@ -139,6 +147,29 @@ class RecordViewModel @Inject constructor(
 
     private val _selectedSeriesGenre = MutableStateFlow<String?>(null)
     val selectedSeriesGenre: StateFlow<String?> = _selectedSeriesGenre.asStateFlow()
+
+    // ★ マイリスト状態
+    val mylistEntries: StateFlow<List<MylistEntry>> = konomiRepository.mylistEntries
+    private val _mylistPrograms = MutableStateFlow<List<RecordedProgram>>(emptyList())
+    val mylistPrograms: StateFlow<List<RecordedProgram>> = _mylistPrograms.asStateFlow()
+    private val _isMylistLoading = MutableStateFlow(false)
+    val isMylistLoading: StateFlow<Boolean> = _isMylistLoading.asStateFlow()
+    private val _mylistError = MutableStateFlow<UserFacingFailure?>(null)
+    val mylistError: StateFlow<UserFacingFailure?> = _mylistError.asStateFlow()
+
+    // ★ キャプチャ状態
+    private val _captures = MutableStateFlow<List<CaptureItem>>(emptyList())
+    val captures: StateFlow<List<CaptureItem>> = _captures.asStateFlow()
+    private val _capturePrograms = MutableStateFlow<Map<Int, CaptureProgramItem>>(emptyMap())
+    val capturePrograms: StateFlow<Map<Int, CaptureProgramItem>> = _capturePrograms.asStateFlow()
+    private val _captureAlbums = MutableStateFlow<List<CaptureProgramAlbumItem>>(emptyList())
+    val captureAlbums: StateFlow<List<CaptureProgramAlbumItem>> = _captureAlbums.asStateFlow()
+    private val _selectedCaptureProgramId = MutableStateFlow<Int?>(null)
+    val selectedCaptureProgramId: StateFlow<Int?> = _selectedCaptureProgramId.asStateFlow()
+    private val _isCapturesLoading = MutableStateFlow(false)
+    val isCapturesLoading: StateFlow<Boolean> = _isCapturesLoading.asStateFlow()
+    private val _capturesError = MutableStateFlow<UserFacingFailure?>(null)
+    val capturesError: StateFlow<UserFacingFailure?> = _capturesError.asStateFlow()
 
     private val _manualListViewOverride = MutableStateFlow<Boolean?>(null)
 
@@ -493,6 +524,11 @@ class RecordViewModel @Inject constructor(
         when (category) {
             RecordCategory.CHANNEL -> ensureOnlineChannels()
             RecordCategory.GENRE, RecordCategory.SERIES -> loadOnlineFilterIndexes()
+            RecordCategory.MYLIST -> loadMylistPrograms()
+            RecordCategory.CAPTURES -> {
+                loadCaptures(_selectedCaptureProgramId.value)
+                loadCaptureAlbums()
+            }
             else -> Unit
         }
         if (category != RecordCategory.UNWATCHED) {
@@ -656,13 +692,22 @@ class RecordViewModel @Inject constructor(
         viewModelScope.launch { historyRepository.saveWatchHistory(program, positionSeconds) }
     }
 
-    fun clearWatchHistory() {
+    fun isHonomiLoggedIn(): Boolean = historyRepository.isHonomiLoggedIn()
+
+    fun clearWatchHistory(
+        includeCloud: Boolean = false,
+        onComplete: (Result<Unit>) -> Unit = {}
+    ) {
         viewModelScope.launch {
-            try {
-                historyRepository.clearWatchHistory()
+            val result = try {
+                val repoResult = historyRepository.clearWatchHistory(includeCloud = includeCloud)
                 smbWatchHistoryStore.clearAll()
+                repoResult
             } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                Result.failure(e)
             }
+            onComplete(result)
         }
     }
 
@@ -906,5 +951,112 @@ class RecordViewModel @Inject constructor(
         isEpisodic = true,
         channelIds = series.channelIds,
     )
+
+    // ==========================================
+    // マイリスト (稍后再看/收藏)
+    // ==========================================
+
+    fun loadMylistPrograms() {
+        viewModelScope.launch {
+            _isMylistLoading.value = true
+            _mylistError.value = null
+            try {
+                konomiRepository.refreshMylist()
+                val ids = konomiRepository.mylistEntries.value
+                    .filter { it.type == "RecordedProgram" }
+                    .sortedByDescending { it.createdAt }
+                    .map { it.id }
+                    .distinct()
+                if (ids.isEmpty()) {
+                    _mylistPrograms.value = emptyList()
+                    return@launch
+                }
+                val remote = konomiRepository.getMylistRecordedPrograms(ids)
+                if (remote.isSuccess) {
+                    _mylistPrograms.value = remote.getOrDefault(emptyList())
+                } else {
+                    val localList = ids.mapNotNull { id ->
+                        programDao.getById(id)?.let { entity ->
+                            RecordDataMapper.toDomainModel(entity)
+                        }
+                    }
+                    if (localList.isNotEmpty()) {
+                        _mylistPrograms.value = localList
+                    } else {
+                        _mylistError.value = com.beeregg2001.komorebi.common.userFacingFailure(
+                            remote.exceptionOrNull(),
+                            "MYLIST_LOAD",
+                        )
+                    }
+                }
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                _mylistError.value = com.beeregg2001.komorebi.common.userFacingFailure(e, "MYLIST_LOAD")
+            } finally {
+                _isMylistLoading.value = false
+            }
+        }
+    }
+
+    fun isInMylist(programId: Int): Boolean =
+        konomiRepository.mylistEntries.value.any { it.id == programId && it.type == "RecordedProgram" }
+
+    fun toggleMylist(program: RecordedProgram, onResult: (Result<Boolean>) -> Unit = {}) {
+        viewModelScope.launch {
+            val result = konomiRepository.toggleMylist(program.id, "RecordedProgram")
+            if (_selectedCategory.value == RecordCategory.MYLIST) {
+                loadMylistPrograms()
+            }
+            onResult(result)
+        }
+    }
+
+    // ==========================================
+    // キャプチャ (HonomiTV CapturesRouter)
+    // ==========================================
+
+    fun selectCaptureProgram(captureProgramId: Int?) {
+        _selectedCaptureProgramId.value = captureProgramId
+        loadCaptures(captureProgramId)
+    }
+
+    fun loadCaptures(captureProgramId: Int? = _selectedCaptureProgramId.value) {
+        viewModelScope.launch {
+            _isCapturesLoading.value = true
+            _capturesError.value = null
+            val result = konomiRepository.getCaptures(
+                order = "CapturedAtDesc",
+                limit = 80,
+                captureProgramId = captureProgramId,
+            )
+            result.onSuccess { resp ->
+                _captures.value = resp.captures
+                _capturePrograms.value = resp.programs.associateBy { it.id }
+            }.onFailure { err ->
+                _capturesError.value = com.beeregg2001.komorebi.common.userFacingFailure(err, "CAPTURE_LOAD")
+            }
+            _isCapturesLoading.value = false
+        }
+    }
+
+    fun loadCaptureAlbums() {
+        viewModelScope.launch {
+            konomiRepository.getCapturePrograms(order = "BroadcastAtDesc", limit = 40)
+                .onSuccess { resp -> _captureAlbums.value = resp.programs }
+        }
+    }
+
+    suspend fun getCaptureImageUrl(captureId: Int, fileHash: String): String =
+        konomiRepository.getCaptureImageUrl(captureId, fileHash)
+
+    fun uploadCaptureFrame(jpegBytes: ByteArray, onResult: (Result<CaptureItem>) -> Unit) {
+        viewModelScope.launch {
+            val result = konomiRepository.uploadCapture(jpegBytes)
+            if (result.isSuccess && _selectedCategory.value == RecordCategory.CAPTURES) {
+                loadCaptures(_selectedCaptureProgramId.value)
+            }
+            onResult(result)
+        }
+    }
 
 }

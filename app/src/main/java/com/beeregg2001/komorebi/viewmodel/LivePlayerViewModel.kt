@@ -111,7 +111,17 @@ class LivePlayerViewModel @Inject constructor(
     private val liveJikkyoManager: LiveJikkyoManager,
     private val nhkExclusionRepository: com.beeregg2001.komorebi.data.repository.NHKExclusionRepository,
     private val watchHistoryRepository: WatchHistoryRepository,
+    private val konomiRepository: com.beeregg2001.komorebi.data.repository.KonomiRepository,
 ) : ViewModel() {
+
+    fun uploadCapture(
+        jpegBytes: ByteArray,
+        onResult: (Result<com.beeregg2001.komorebi.data.model.CaptureItem>) -> Unit,
+    ) {
+        viewModelScope.launch {
+            onResult(konomiRepository.uploadCapture(jpegBytes))
+        }
+    }
 
     companion object {
         private const val TAG = "LivePlayerViewModel"

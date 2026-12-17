@@ -40,6 +40,7 @@ fun WatchHistoryActionDialog(
     history: KonomiHistoryProgram,
     onPlay: () -> Unit,
     onDelete: () -> Unit,
+    onClearAll: (() -> Unit)? = null,
     onDismiss: () -> Unit,
 ) {
     val closeFocusRequester = remember { FocusRequester() }
@@ -147,7 +148,25 @@ fun WatchHistoryActionDialog(
                         focusedBorder = Border(BorderStroke(TvCardFocusBorderWidth, colors.danger), shape = buttonShape),
                     ),
                 ) {
-                    Text("履歴から削除")
+                    Text("この履歴を削除")
+                }
+                if (onClearAll != null) {
+                    Button(
+                        onClick = onClearAll,
+                        shape = ButtonDefaults.shape(buttonShape),
+                        colors = ButtonDefaults.colors(
+                            containerColor = colors.surface1,
+                            focusedContainerColor = colors.danger.copy(alpha = 0.22f),
+                            contentColor = colors.danger,
+                            focusedContentColor = colors.textPrimary,
+                        ),
+                        border = ButtonDefaults.border(
+                            border = Border(BorderStroke(1.dp, colors.danger.copy(alpha = 0.35f)), shape = buttonShape),
+                            focusedBorder = Border(BorderStroke(TvCardFocusBorderWidth, colors.danger), shape = buttonShape),
+                        ),
+                    ) {
+                        Text("全履歴を削除")
+                    }
                 }
             }
         },

@@ -590,6 +590,15 @@ class VideoPlayerViewModel @Inject constructor(
         historyRepository.enqueueWatchHistorySave(program, positionSeconds, durationSeconds)
     }
 
+    fun uploadCapture(
+        jpegBytes: ByteArray,
+        onResult: (Result<com.beeregg2001.komorebi.data.model.CaptureItem>) -> Unit,
+    ) {
+        viewModelScope.launch {
+            onResult(konomiRepository.uploadCapture(jpegBytes))
+        }
+    }
+
     @UnstableApi
     fun startStreamMaintenance(
         program: RecordedProgram,

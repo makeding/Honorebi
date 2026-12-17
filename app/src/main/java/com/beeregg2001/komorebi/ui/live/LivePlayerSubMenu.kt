@@ -109,6 +109,7 @@ fun LiveTopSubMenuUI(
     availableQualities: List<StreamQuality> = StreamQuality.DEFAULT_QUALITIES,
     onTifSourceSelect: (() -> Unit)? = null,
     isTifSource: Boolean = false,
+    onCaptureClick: (() -> Unit)? = null,
 ) {
     val colors = KomorebiTheme.colors
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -503,6 +504,19 @@ fun LiveTopSubMenuUI(
                     )
                 }
 
+                if (onCaptureClick != null) {
+                    LiveMenuTileItem(
+                        title = "キャプチャ",
+                        icon = Icons.Default.PhotoCamera,
+                        subtitle = "サーバー保存",
+                        onClick = {
+                            onCloseMenu()
+                            onCaptureClick()
+                        },
+                        modifier = Modifier.focusProperties { down = FocusRequester.Cancel },
+                        contentColor = colors.textPrimary,
+                    )
+                }
                 LiveMenuTileItem(
                     title = "PiP",
                     icon = Icons.Default.PictureInPictureAlt,

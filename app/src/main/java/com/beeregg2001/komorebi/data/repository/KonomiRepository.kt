@@ -6,8 +6,13 @@ import androidx.annotation.OptIn
 import androidx.media3.common.util.UnstableApi
 import com.beeregg2001.komorebi.common.UrlBuilder
 import com.beeregg2001.komorebi.data.SettingsRepository
+import com.beeregg2001.komorebi.data.api.HistorySyncBackendTarget
 import com.beeregg2001.komorebi.data.api.KonomiApi
+import com.beeregg2001.komorebi.data.auth.HonomiSession
+import com.beeregg2001.komorebi.data.auth.HonomiSessionStore
 import com.beeregg2001.komorebi.data.model.*
+import com.google.gson.JsonArray
+import com.google.gson.JsonObject
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -16,6 +21,9 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.MultipartBody
+import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
 import javax.inject.Inject
@@ -32,6 +40,7 @@ class KonomiRepository @Inject constructor(
     private val apiService: KonomiApi,
     // ★ 追加: URL生成のためにIP/Portを取得する SettingsRepository を Inject
     private val settingsRepository: SettingsRepository,
+    private val sessionStore: HonomiSessionStore,
     @param:ApplicationContext private val context: Context
 ) : LiveProvider, RecordProvider, ReserveProvider, EpgProvider, OnAirProvider { // ★ インターフェースを実装
 
@@ -41,6 +50,42 @@ class KonomiRepository @Inject constructor(
     private val _currentUser = MutableStateFlow<KonomiUser?>(null)
     val currentUser: StateFlow<KonomiUser?> = _currentUser.asStateFlow()
     private var jikkyoChannelsCache: JSONArray? = null
+
+    private val mylistPrefs = context.getSharedPreferences("komorebi_mylist", Context.MODE_PRIVATE)
+    private val _mylistEntries = MutableStateFlow(loadLocalMylist())
+    val mylistEntries: StateFlow<List<MylistEntry>> = _mylistEntries.asStateFlow()
+
+    private fun target(session: HonomiSession): HistorySyncBackendTarget =
+        HistorySyncBackendTarget(
+            baseUrl = if (session.origin.endsWith("/")) session.origin else "${session.origin}/",
+            authorization = "Bearer ${session.token}",
+        )
+
+    private fun loadLocalMylist(): List<MylistEntry> = runCatching {
+        val raw = mylistPrefs.getString("entries", null) ?: return emptyList()
+        val arr = JSONArray(raw)
+        buildList {
+            for (i in 0 until arr.length()) {
+                val obj = arr.optJSONObject(i) ?: continue
+                val type = obj.optString("type", "RecordedProgram")
+                val id = obj.optInt("id", -1)
+                val createdAt = obj.optDouble("created_at", 0.0)
+                if (id > 0) add(MylistEntry(type = type, id = id, createdAt = createdAt))
+            }
+        }
+    }.getOrDefault(emptyList())
+
+    private fun saveLocalMylist(entries: List<MylistEntry>) {
+        val arr = JSONArray()
+        entries.forEach { entry ->
+            arr.put(JSONObject().apply {
+                put("type", entry.type)
+                put("id", entry.id)
+                put("created_at", entry.createdAt)
+            })
+        }
+        mylistPrefs.edit().putString("entries", arr.toString()).apply()
+    }
 
     /**
      * 現在ログインしているKonomiTVユーザーの情報を取得・更新します。
@@ -192,6 +237,179 @@ class KonomiRepository @Inject constructor(
     suspend fun getBookmarks(): Result<List<KonomiProgram>> =
         runCatching { apiService.getBookmarks() }
             .onFailure { if (it is CancellationException) throw it }
+
+    suspend fun refreshMylist(): Result<List<MylistEntry>> {
+        val session = sessionStore.current() ?: return Result.success(_mylistEntries.value)
+        return try {
+            val clientSettings = apiService.getClientSettings(target(session))
+            val parsed = parseMylistFromClientSettings(clientSettings)
+            _mylistEntries.value = parsed
+            saveLocalMylist(parsed)
+            Result.success(parsed)
+        } catch (e: Exception) {
+            if (e is CancellationException) throw e
+            Result.failure(e)
+        }
+    }
+
+    suspend fun toggleMylist(id: Int, type: String = "RecordedProgram"): Result<Boolean> {
+        val currentlyIn = _mylistEntries.value.any { it.id == id && it.type == type }
+        return if (currentlyIn) {
+            removeFromMylist(id, type).map { false }
+        } else {
+            addToMylist(id, type).map { true }
+        }
+    }
+
+    suspend fun addToMylist(id: Int, type: String = "RecordedProgram"): Result<Unit> {
+        val nowSec = System.currentTimeMillis() / 1000.0
+        val updatedLocal = (_mylistEntries.value.filterNot { it.id == id && it.type == type } +
+            MylistEntry(type = type, id = id, createdAt = nowSec))
+        _mylistEntries.value = updatedLocal
+        saveLocalMylist(updatedLocal)
+
+        val session = sessionStore.current() ?: return Result.success(Unit)
+        return syncMylistToServer(session) { list ->
+            list.filterNot { it.id == id && it.type == type } +
+                MylistEntry(type = type, id = id, createdAt = nowSec)
+        }
+    }
+
+    suspend fun removeFromMylist(id: Int, type: String = "RecordedProgram"): Result<Unit> {
+        val updatedLocal = _mylistEntries.value.filterNot { it.id == id && it.type == type }
+        _mylistEntries.value = updatedLocal
+        saveLocalMylist(updatedLocal)
+
+        val session = sessionStore.current() ?: return Result.success(Unit)
+        return syncMylistToServer(session) { list ->
+            list.filterNot { it.id == id && it.type == type }
+        }
+    }
+
+    private suspend fun syncMylistToServer(
+        session: HonomiSession,
+        transform: (List<MylistEntry>) -> List<MylistEntry>,
+    ): Result<Unit> {
+        return try {
+            val t = target(session)
+            val clientSettings = apiService.getClientSettings(t)
+            val currentList = parseMylistFromClientSettings(clientSettings)
+            val nextList = transform(currentList)
+            val jsonArray = JsonArray()
+            nextList.forEach { entry ->
+                jsonArray.add(JsonObject().apply {
+                    addProperty("type", entry.type)
+                    addProperty("id", entry.id)
+                    addProperty("created_at", entry.createdAt)
+                })
+            }
+            val serverSyncedAt = clientSettings.get("last_synced_at")?.asDouble ?: 0.0
+            val nextSyncedAt = maxOf(serverSyncedAt + 1.0, System.currentTimeMillis() / 1000.0)
+            clientSettings.add("mylist", jsonArray)
+            clientSettings.addProperty("last_synced_at", nextSyncedAt)
+            val response = apiService.updateClientSettings(clientSettings, t)
+            if (!response.isSuccessful) {
+                throw java.io.IOException("HTTP ${response.code()}")
+            }
+            _mylistEntries.value = nextList
+            saveLocalMylist(nextList)
+            Result.success(Unit)
+        } catch (e: Exception) {
+            if (e is CancellationException) throw e
+            Result.failure(e)
+        }
+    }
+
+    private fun parseMylistFromClientSettings(obj: JsonObject): List<MylistEntry> {
+        val arr = obj.getAsJsonArray("mylist") ?: return emptyList()
+        return buildList {
+            for (elem in arr) {
+                val item = elem.asJsonObject
+                val type = item.get("type")?.asString ?: "RecordedProgram"
+                val id = item.get("id")?.asInt ?: continue
+                val createdAt = item.get("created_at")?.asDouble ?: 0.0
+                add(MylistEntry(type = type, id = id, createdAt = createdAt))
+            }
+        }
+    }
+
+    suspend fun getMylistRecordedPrograms(ids: List<Int>): Result<List<RecordedProgram>> {
+        if (ids.isEmpty()) return Result.success(emptyList())
+        return try {
+            val response = apiService.getRecordedProgramsByIds(
+                order = "ids",
+                page = 1,
+                ids = ids,
+            ).withThumbnailUrls()
+            Result.success(response.recordedPrograms)
+        } catch (e: Exception) {
+            if (e is CancellationException) throw e
+            Result.failure(e)
+        }
+    }
+
+    // ==========================================
+    // キャプチャ (HonomiTV CapturesRouter)
+    // ==========================================
+
+    suspend fun getCaptures(
+        order: String = "CapturedAtDesc",
+        limit: Int = 60,
+        cursor: String? = null,
+        captureProgramId: Int? = null,
+        recordedProgramId: Int? = null,
+    ): Result<CapturesResponse> = try {
+        Result.success(
+            apiService.getCaptures(
+                order = order,
+                limit = limit,
+                cursor = cursor,
+                captureProgramId = captureProgramId,
+                recordedProgramId = recordedProgramId,
+            )
+        )
+    } catch (e: Exception) {
+        if (e is CancellationException) throw e
+        Result.failure(e)
+    }
+
+    suspend fun getCapturePrograms(
+        order: String = "BroadcastAtDesc",
+        limit: Int = 40,
+        cursor: String? = null,
+    ): Result<CaptureProgramsResponse> = try {
+        Result.success(apiService.getCapturePrograms(order = order, limit = limit, cursor = cursor))
+    } catch (e: Exception) {
+        if (e is CancellationException) throw e
+        Result.failure(e)
+    }
+
+    suspend fun uploadCapture(
+        imageBytes: ByteArray,
+        fileName: String = "capture_${System.currentTimeMillis()}.jpg",
+        mimeType: String = "image/jpeg",
+        fileModifiedAtMs: Long = System.currentTimeMillis(),
+    ): Result<CaptureItem> = try {
+        val imageBody = imageBytes.toRequestBody(mimeType.toMediaType())
+        val part = MultipartBody.Part.createFormData("image", fileName, imageBody)
+        val modifiedAtBody = fileModifiedAtMs.toString().toRequestBody("text/plain".toMediaType())
+        Result.success(apiService.uploadCapture(part, modifiedAtBody))
+    } catch (e: Exception) {
+        if (e is CancellationException) throw e
+        Result.failure(e)
+    }
+
+    suspend fun getCaptureImageUrl(captureId: Int, fileHash: String): String {
+        val sessionOrigin = sessionStore.current()?.origin?.trimEnd('/')
+        val base = if (!sessionOrigin.isNullOrBlank()) {
+            sessionOrigin
+        } else {
+            val ip = settingsRepository.konomiIp.first()
+            val port = settingsRepository.konomiPort.first()
+            UrlBuilder.formatBaseUrl(ip, port, "https").trimEnd('/')
+        }
+        return "$base/api/captures/$captureId/image?hash=$fileHash"
+    }
 
     suspend fun getWatchHistory(): Result<List<KonomiHistoryProgram>> =
         runCatching { apiService.getWatchHistory() }

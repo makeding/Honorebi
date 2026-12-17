@@ -159,6 +159,11 @@ sealed class SettingDialogState {
 
     data class ConfirmClear(val title: String, val message: String, val onConfirm: () -> Unit) :
         SettingDialogState()
+    data class ClearWatchHistory(
+        val isHonomiLoggedIn: Boolean,
+        val onClearLocalOnly: () -> Unit,
+        val onClearLocalAndCloud: () -> Unit,
+    ) : SettingDialogState()
 
     object Licenses : SettingDialogState()
     data class LinkQr(val title: String, val url: String) : SettingDialogState()

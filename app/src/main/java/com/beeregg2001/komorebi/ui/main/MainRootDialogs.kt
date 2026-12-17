@@ -501,9 +501,17 @@ fun MainRootDialogs(
                 homeViewModel.clearLastChannelHistory()
                 state.showToast(AppStrings.TOAST_CHANNEL_HISTORY_DELETED)
             },
-            onClearWatchHistory = {
-                recordViewModel.clearWatchHistory()
-                state.showToast(AppStrings.TOAST_WATCH_HISTORY_DELETED)
+            onClearWatchHistory = { includeCloud ->
+                recordViewModel.clearWatchHistory(includeCloud = includeCloud) { result ->
+                    if (result.isSuccess) {
+                        state.showToast(
+                            if (includeCloud) "ローカルおよびクラウドの視聴履歴を削除しました"
+                            else "ローカルの視聴履歴を削除しました"
+                        )
+                    } else {
+                        state.showToast("ローカル履歴は削除しましたが、クラウド履歴の削除に失敗しました")
+                    }
+                }
             }
         )
     }

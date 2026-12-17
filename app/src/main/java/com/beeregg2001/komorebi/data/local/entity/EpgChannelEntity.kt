@@ -17,5 +17,6 @@ data class EpgChannelEntity(
     val jikkyoForce: Int?,
     val isSubchannel: Boolean,
     val isRadiochannel: Boolean,
-    val isWatchable: Boolean
+    val isWatchable: Boolean,
+    val hasPaidProgram: Boolean = false
 )

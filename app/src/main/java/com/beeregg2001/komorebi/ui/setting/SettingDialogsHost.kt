@@ -130,6 +130,19 @@ internal fun BoxScope.SettingDialogsHost(
             { onCloseDialog() },
         )
 
+        is SettingDialogState.ClearWatchHistory -> com.beeregg2001.komorebi.ui.home.components.ClearAllWatchHistoryDialog(
+            isHonomiLoggedIn = state.isHonomiLoggedIn,
+            onClearLocalOnly = {
+                state.onClearLocalOnly()
+                onCloseDialog()
+            },
+            onClearLocalAndCloud = {
+                state.onClearLocalAndCloud()
+                onCloseDialog()
+            },
+            onDismiss = { onCloseDialog() },
+        )
+
         is SettingDialogState.Licenses -> OpenSourceLicensesScreen(onBack = { onCloseDialog() })
 
         is SettingDialogState.LinkQr -> LinkQrDialog(

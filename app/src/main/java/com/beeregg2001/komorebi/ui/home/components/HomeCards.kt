@@ -41,6 +41,7 @@ import com.beeregg2001.komorebi.common.ProgramTimeFormatter
 import com.beeregg2001.komorebi.common.maskSpoilerTitle
 import com.beeregg2001.komorebi.data.model.*
 import com.beeregg2001.komorebi.data.util.toDeviceTime
+import com.beeregg2001.komorebi.ui.components.PaidProgramBadge
 import com.beeregg2001.komorebi.ui.components.rememberChannelLogoImageLoader
 import com.beeregg2001.komorebi.ui.components.rememberChannelLogoUrl
 import com.beeregg2001.komorebi.ui.components.recordedThumbnailCacheKey
@@ -124,7 +125,9 @@ fun LastWatchedChannelCard(
             Spacer(Modifier.width(12.dp))
 
             Column(Modifier.weight(1f)) {
-                val programTitle = liveChannel?.programPresent?.title
+                val programTitle = liveChannel?.programPresent?.let {
+                    decorateLiveProgramTitle(it.title, it, liveChannel.hasPaidProgram)
+                }
                 if (!programTitle.isNullOrEmpty()) {
                     Text(
                         text = programTitle,
@@ -134,22 +137,40 @@ fun LastWatchedChannelCard(
                         overflow = TextOverflow.Ellipsis,
                         color = if (isFocused) colors.textPrimary else colors.textPrimary.copy(alpha = 0.9f)
                     )
-                    Text(
-                        text = channel.name,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = colors.textSecondary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            text = channel.name,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = colors.textSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false)
+                        )
+                        if (liveChannel?.hasPaidProgram == true) {
+                            PaidProgramBadge(compact = true)
+                        }
+                    }
                 } else {
-                    Text(
-                        text = channel.name,
-                        style = MaterialTheme.typography.titleSmall,
-                        maxLines = 2,
-                        fontWeight = FontWeight.Bold,
-                        overflow = TextOverflow.Ellipsis,
-                        color = if (isFocused) colors.textPrimary else colors.textPrimary.copy(alpha = 0.9f)
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            text = channel.name,
+                            style = MaterialTheme.typography.titleSmall,
+                            maxLines = 2,
+                            fontWeight = FontWeight.Bold,
+                            overflow = TextOverflow.Ellipsis,
+                            color = if (isFocused) colors.textPrimary else colors.textPrimary.copy(alpha = 0.9f),
+                            modifier = Modifier.weight(1f, fill = false)
+                        )
+                        if (liveChannel?.hasPaidProgram == true) {
+                            PaidProgramBadge(compact = true)
+                        }
+                    }
                     if (com.beeregg2001.komorebi.ui.player.liveChannelNumberLabel(channel) != null) {
                         Text(
                             text = "${typeLabels[channel.type] ?: channel.type} ${channel.channelNumber}",
@@ -239,15 +260,28 @@ fun HotChannelCard(
                     )
                 }
                 Spacer(Modifier.height(4.dp))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        text = uiState.name,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colors.textSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
+                    )
+                    if (uiState.hasPaidProgram || uiState.channel.hasPaidProgram) {
+                        PaidProgramBadge(compact = true)
+                    }
+                }
                 Text(
-                    text = uiState.name,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = colors.textSecondary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = uiState.programTitle,
+                    text = decorateLiveProgramTitle(
+                        uiState.programTitle,
+                        uiState.channel.programPresent,
+                        uiState.hasPaidProgram || uiState.channel.hasPaidProgram
+                    ),
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
                     maxLines = 2,

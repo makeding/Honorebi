@@ -188,6 +188,19 @@ fun RecordListScreen(
 
     val isSeriesLoading by viewModel.isSeriesLoading.collectAsState()
     val seriesError by viewModel.seriesError.collectAsState()
+    val mylistEntries by viewModel.mylistEntries.collectAsState()
+    val mylistProgramIds = remember(mylistEntries) {
+        mylistEntries.filter { it.type == "RecordedProgram" }.map { it.id }.toSet()
+    }
+    val mylistPrograms by viewModel.mylistPrograms.collectAsState()
+    val isMylistLoading by viewModel.isMylistLoading.collectAsState()
+    val mylistError by viewModel.mylistError.collectAsState()
+    val captures by viewModel.captures.collectAsState()
+    val capturePrograms by viewModel.capturePrograms.collectAsState()
+    val captureAlbums by viewModel.captureAlbums.collectAsState()
+    val selectedCaptureProgramId by viewModel.selectedCaptureProgramId.collectAsState()
+    val isCapturesLoading by viewModel.isCapturesLoading.collectAsState()
+    val capturesError by viewModel.capturesError.collectAsState()
     val retryRequester = remember { FocusRequester() }
     val activeSearchQuery by viewModel.activeSearchQuery.collectAsState()
     val searchQuery by viewModel.searchQuery.collectAsState()
@@ -246,6 +259,8 @@ fun RecordListScreen(
             when (selectedCategory) {
                 RecordCategory.ALL -> customTitle ?: "録画リスト"
                 RecordCategory.UNWATCHED -> "未視聴の録画リスト"
+                RecordCategory.MYLIST -> "マイリスト"
+                RecordCategory.CAPTURES -> "キャプチャ"
                 RecordCategory.SERIES -> if (!selectedSeriesGenre.isNullOrEmpty()) "${selectedSeriesGenre}のシリーズ一覧" else "シリーズ一覧"
                 RecordCategory.GENRE -> if (!selectedGenre.isNullOrEmpty()) "${selectedGenre}の録画リスト" else "ジャンル別の録画リスト"
                 RecordCategory.TIME -> if (!selectedDay.isNullOrEmpty()) "${selectedDay}の録画リスト" else "曜日別の録画リスト"
@@ -285,7 +300,14 @@ fun RecordListScreen(
     }
 
     val isCategoryImplemented = remember(selectedCategory) {
-        selectedCategory == RecordCategory.ALL || selectedCategory == RecordCategory.UNWATCHED || selectedCategory == RecordCategory.GENRE || selectedCategory == RecordCategory.SERIES || selectedCategory == RecordCategory.CHANNEL || selectedCategory == RecordCategory.TIME
+        selectedCategory == RecordCategory.ALL ||
+            selectedCategory == RecordCategory.UNWATCHED ||
+            selectedCategory == RecordCategory.MYLIST ||
+            selectedCategory == RecordCategory.CAPTURES ||
+            selectedCategory == RecordCategory.GENRE ||
+            selectedCategory == RecordCategory.SERIES ||
+            selectedCategory == RecordCategory.CHANNEL ||
+            selectedCategory == RecordCategory.TIME
     }
 
     val hasContent by remember(
@@ -293,6 +315,8 @@ fun RecordListScreen(
         pagedRecordings.itemCount,
         groupedSeries,
         selectedSeriesGenre,
+        mylistPrograms,
+        captures,
         isCategoryImplemented
     ) {
         derivedStateOf {
@@ -301,23 +325,38 @@ fun RecordListScreen(
                 when (selectedCategory) {
                     RecordCategory.SERIES -> (if (!selectedSeriesGenre.isNullOrEmpty()) groupedSeries[selectedSeriesGenre]
                         ?: emptyList() else groupedSeries.values.flatten()).isNotEmpty()
-
+                    RecordCategory.MYLIST -> mylistPrograms.isNotEmpty()
+                    RecordCategory.CAPTURES -> captures.isNotEmpty()
                     else -> pagedRecordings.itemCount > 0
                 }
             }
         }
     }
 
-    val isLoadingAny by remember(isRecLoading, isSeriesLoading, pagedRecordings.loadState.refresh) {
-        derivedStateOf { isRecLoading || isSeriesLoading || pagedRecordings.loadState.refresh is LoadState.Loading }
+    val isLoadingAny by remember(
+        isRecLoading, isSeriesLoading, isMylistLoading, isCapturesLoading, pagedRecordings.loadState.refresh
+    ) {
+        derivedStateOf {
+            isRecLoading || isSeriesLoading || isMylistLoading || isCapturesLoading ||
+                pagedRecordings.loadState.refresh is LoadState.Loading
+        }
     }
 
-    val loadFailure = if (selectedCategory == RecordCategory.SERIES) seriesError else {
-        ((pagedRecordings.loadState.refresh as? LoadState.Error)?.error
-            ?: (pagedRecordings.loadState.append as? LoadState.Error)?.error)?.let(::libraryFailureMessage)
+    val loadFailure = when (selectedCategory) {
+        RecordCategory.SERIES -> seriesError
+        RecordCategory.MYLIST -> mylistError?.message
+        RecordCategory.CAPTURES -> capturesError?.message
+        else -> {
+            ((pagedRecordings.loadState.refresh as? LoadState.Error)?.error
+                ?: (pagedRecordings.loadState.append as? LoadState.Error)?.error)?.let(::libraryFailureMessage)
+        }
     }
-    val feedbackLoading = if (selectedCategory == RecordCategory.SERIES) isSeriesLoading else
-        pagedRecordings.loadState.refresh is LoadState.Loading || pagedRecordings.loadState.append is LoadState.Loading
+    val feedbackLoading = when (selectedCategory) {
+        RecordCategory.SERIES -> isSeriesLoading
+        RecordCategory.MYLIST -> isMylistLoading
+        RecordCategory.CAPTURES -> isCapturesLoading
+        else -> pagedRecordings.loadState.refresh is LoadState.Loading || pagedRecordings.loadState.append is LoadState.Loading
+    }
 
     var listContentDownRequester by remember { mutableStateOf<FocusRequester>(focuses.firstItem) }
 
@@ -569,6 +608,41 @@ fun RecordListScreen(
                     key(stateKey, isListView) {
                         if (isListView) {
                             when (selectedCategory) {
+                                RecordCategory.MYLIST -> {
+                                    RecordMylistContent(
+                                        programs = mylistPrograms,
+                                        konomiIp = konomiIp,
+                                        konomiPort = konomiPort,
+                                        timeFormat = timeFormat,
+                                        gridState = gridState,
+                                        firstItemFocusRequester = focuses.firstItem,
+                                        backButtonFocusRequester = focuses.backButton,
+                                        onOpenNavPane = handleOpenNavPane,
+                                        onProgramClick = onProgramClick,
+                                        onRemoveFromMylist = { viewModel.toggleMylist(it) },
+                                        ticketManager = ticketManager,
+                                        onFocusedItemChanged = {
+                                            focusedProgram = it
+                                            if (it != null) lastKnownFocusedId = it.id
+                                        },
+                                    )
+                                }
+
+                                RecordCategory.CAPTURES -> {
+                                    RecordCapturesContent(
+                                        captures = captures,
+                                        capturePrograms = capturePrograms,
+                                        captureAlbums = captureAlbums,
+                                        selectedProgramId = selectedCaptureProgramId,
+                                        timeFormat = timeFormat,
+                                        gridState = gridState,
+                                        firstItemFocusRequester = focuses.firstItem,
+                                        resolveImageUrl = { cid, hash -> viewModel.getCaptureImageUrl(cid, hash) },
+                                        onSelectProgram = { viewModel.selectCaptureProgram(it) },
+                                        onOpenNavPane = handleOpenNavPane,
+                                    )
+                                }
+
                                 RecordCategory.SERIES -> {
                                     val list =
                                         if (!selectedSeriesGenre.isNullOrEmpty()) groupedSeries[selectedSeriesGenre]
@@ -648,12 +722,49 @@ fun RecordListScreen(
                                         },
                                         timeFormat = timeFormat,
                                         autoReserveKeywords = autoReserveKeywords,
-                                        onAutoReserveClick = onAutoReserveClick
+                                        onAutoReserveClick = onAutoReserveClick,
+                                        mylistProgramIds = mylistProgramIds,
+                                        onToggleMylist = { viewModel.toggleMylist(it) },
                                     )
                                 }
                             }
                         } else {
                             when (selectedCategory) {
+                                RecordCategory.MYLIST -> {
+                                    RecordMylistContent(
+                                        programs = mylistPrograms,
+                                        konomiIp = konomiIp,
+                                        konomiPort = konomiPort,
+                                        timeFormat = timeFormat,
+                                        gridState = gridState,
+                                        firstItemFocusRequester = focuses.firstItem,
+                                        backButtonFocusRequester = focuses.backButton,
+                                        onOpenNavPane = handleOpenNavPane,
+                                        onProgramClick = onProgramClick,
+                                        onRemoveFromMylist = { viewModel.toggleMylist(it) },
+                                        ticketManager = ticketManager,
+                                        onFocusedItemChanged = {
+                                            focusedProgram = it
+                                            if (it != null) lastKnownFocusedId = it.id
+                                        },
+                                    )
+                                }
+
+                                RecordCategory.CAPTURES -> {
+                                    RecordCapturesContent(
+                                        captures = captures,
+                                        capturePrograms = capturePrograms,
+                                        captureAlbums = captureAlbums,
+                                        selectedProgramId = selectedCaptureProgramId,
+                                        timeFormat = timeFormat,
+                                        gridState = gridState,
+                                        firstItemFocusRequester = focuses.firstItem,
+                                        resolveImageUrl = { cid, hash -> viewModel.getCaptureImageUrl(cid, hash) },
+                                        onSelectProgram = { viewModel.selectCaptureProgram(it) },
+                                        onOpenNavPane = handleOpenNavPane,
+                                    )
+                                }
+
                                 RecordCategory.SERIES -> {
                                     val list =
                                         if (!selectedSeriesGenre.isNullOrEmpty()) groupedSeries[selectedSeriesGenre]

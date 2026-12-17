@@ -60,6 +60,8 @@ import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.beeregg2001.komorebi.common.safeRequestFocusWithRetry
 import com.beeregg2001.komorebi.data.model.Channel
+import com.beeregg2001.komorebi.data.model.decorateLiveProgramTitle
+import com.beeregg2001.komorebi.ui.components.PaidProgramBadge
 import com.beeregg2001.komorebi.data.model.RecordedProgram
 import com.beeregg2001.komorebi.ui.components.RecordedCard
 import com.beeregg2001.komorebi.ui.components.rememberChannelLogoImageLoader
@@ -446,17 +448,28 @@ fun ChannelCardItem(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.Center
             ) {
-                Text(
-                    text = channel.name,
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = contentColor,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        text = channel.name,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = contentColor,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
+                    )
+                    if (channel.hasPaidProgram) {
+                        PaidProgramBadge(compact = true)
+                    }
+                }
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
-                    text = channel.programPresent?.title ?: "放送情報なし",
+                    text = channel.programPresent?.let {
+                        decorateLiveProgramTitle(it.title, it, channel.hasPaidProgram)
+                    } ?: "放送情報なし",
                     style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp),
                     color = contentColor.copy(alpha = 0.8f),
                     maxLines = 2,

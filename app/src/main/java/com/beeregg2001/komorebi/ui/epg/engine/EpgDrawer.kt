@@ -673,6 +673,27 @@ class EpgDrawer(
                                 6f + logoH + 2f
                             )
                         )
+                        if (wrapper.channel.has_paid_program) {
+                            val paidLayout = state.textLayoutCache.getOrPut("header:paid_badge") {
+                                textMeasurer.measure(
+                                    "有料",
+                                    config.styleChNum.copy(color = Color(0xFFFCD34D))
+                                )
+                            }
+                            val padX = 8f
+                            val padY = 3f
+                            val bw = paidLayout.size.width + padX * 2
+                            val bh = paidLayout.size.height + padY * 2
+                            val bx = x + config.cwPx - bw - 6f
+                            val by = 6f
+                            drawRoundRect(
+                                color = Color(0x40F59E0B),
+                                topLeft = Offset(bx, by),
+                                size = Size(bw, bh),
+                                cornerRadius = CornerRadius(6f, 6f)
+                            )
+                            drawText(paidLayout, topLeft = Offset(bx + padX, by + padY))
+                        }
                         drawLine(
                             config.colorGridLine,
                             Offset(x, 0f),

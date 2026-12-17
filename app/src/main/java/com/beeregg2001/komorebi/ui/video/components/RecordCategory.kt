@@ -7,6 +7,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 enum class RecordCategory(val label: String, val icon: ImageVector) {
     ALL("全ての録画", Icons.Default.AllInclusive),
     UNWATCHED("未視聴", Icons.Default.NewReleases),
+    MYLIST("マイリスト", Icons.Default.Bookmark),
+    CAPTURES("キャプチャ", Icons.Default.PhotoLibrary),
     SERIES("シリーズ別", Icons.Default.VideoLibrary),
     GENRE("ジャンル別", Icons.Default.Category),
     CHANNEL("チャンネル別", Icons.Default.Tv),

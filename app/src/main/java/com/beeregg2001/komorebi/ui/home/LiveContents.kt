@@ -45,7 +45,9 @@ import com.beeregg2001.komorebi.common.safeRequestFocusWithRetry
 import com.beeregg2001.komorebi.data.model.Channel
 import com.beeregg2001.komorebi.data.model.LiveRowState
 import com.beeregg2001.komorebi.data.model.UiChannelState
+import com.beeregg2001.komorebi.data.model.decorateLiveProgramTitle
 import com.beeregg2001.komorebi.data.util.toDeviceTime
+import com.beeregg2001.komorebi.ui.components.PaidProgramBadge
 import com.beeregg2001.komorebi.ui.components.ProvidePlatformBringIntoViewSpec
 import com.beeregg2001.komorebi.ui.components.ProvideVerticalFocusScrollSpec
 import com.beeregg2001.komorebi.ui.components.rememberChannelLogoImageLoader
@@ -770,6 +772,11 @@ private fun WideLiveChannelCard(
                     modifier = Modifier.weight(1f)
                 )
 
+                if (uiState.hasPaidProgram || uiState.channel.hasPaidProgram) {
+                    Spacer(modifier = Modifier.width(6.dp))
+                    PaidProgramBadge(compact = true)
+                }
+
                 if (showDanmakuHeat && force > 0) {
                     val heatColor = if (force > 500) HeatHighColor else HeatNormalColor
                     Spacer(modifier = Modifier.width(6.dp))
@@ -806,7 +813,11 @@ private fun WideLiveChannelCard(
 
             Text(
                 text = if (uiState.hasProgram && uiState.programTitle.isNotBlank()) {
-                    uiState.programTitle
+                    decorateLiveProgramTitle(
+                        uiState.programTitle,
+                        uiState.channel.programPresent,
+                        uiState.hasPaidProgram || uiState.channel.hasPaidProgram
+                    )
                 } else {
                     "番組情報なし"
                 },

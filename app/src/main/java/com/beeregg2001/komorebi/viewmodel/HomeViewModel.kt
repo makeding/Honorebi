@@ -494,6 +494,25 @@ class HomeViewModel @Inject constructor(
         appUpdater.resetState()
     }
 
+    fun isHonomiLoggedIn(): Boolean = watchHistoryRepository.isHonomiLoggedIn()
+
+    fun clearAllWatchHistory(
+        includeCloud: Boolean,
+        onComplete: (Result<Unit>) -> Unit = {}
+    ) {
+        viewModelScope.launch {
+            val result = try {
+                val repoResult = watchHistoryRepository.clearWatchHistory(includeCloud = includeCloud)
+                smbWatchHistoryStore.clearAll()
+                repoResult
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                Result.failure(e)
+            }
+            onComplete(result)
+        }
+    }
+
     fun deleteWatchHistoryItem(historyItem: KonomiHistoryProgram) {
         viewModelScope.launch {
             if (historyItem.smbPath != null) {

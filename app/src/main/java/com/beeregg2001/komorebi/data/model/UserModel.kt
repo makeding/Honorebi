@@ -89,3 +89,9 @@ data class HistoryUpdateRequest(
     val program_id: String,
     val playback_position: Double
 )
+
+data class MylistEntry(
+    val type: String, // "RecordedProgram" or "Series"
+    val id: Int,
+    @com.google.gson.annotations.SerializedName("created_at") val createdAt: Double,
+)

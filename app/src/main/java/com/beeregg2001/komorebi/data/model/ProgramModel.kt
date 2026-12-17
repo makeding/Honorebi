@@ -10,7 +10,8 @@ data class UiChannelState(
     val programTitle: String,
     val progress: Float,
     val hasProgram: Boolean,
-    val jikkyoForce: Int? = null // ★勢い情報を追加
+    val jikkyoForce: Int? = null, // ★勢い情報を追加
+    val hasPaidProgram: Boolean = false
 )
 
 data class LiveRowState(
@@ -31,6 +32,7 @@ data class EpgChannel(
     val type: String, val name: String, val jikkyo_force: Int? = null, val is_subchannel: Boolean = false,
     val is_radiochannel: Boolean = false, val is_watchable: Boolean = false,
     val source: String = "Broadcast", val capabilities: ChannelCapabilities = ChannelCapabilities(),
+    val has_paid_program: Boolean = false,
 )
 data class EpgProgram(
     val id: String, val channel_id: String, val network_id: Int? = null, val service_id: Int? = null,

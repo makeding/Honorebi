@@ -60,7 +60,7 @@ internal fun SettingsInitialFocusEffect(
 fun SettingsScreen(
     onBack: () -> Unit,
     onClearLastChannel: () -> Unit = {},
-    onClearWatchHistory: () -> Unit = {},
+    onClearWatchHistory: (Boolean) -> Unit = {},
     destination: SettingsDestination = SettingsDestination.Default,
     onOpenWhatsNew: () -> Unit = {},
     viewModel: SettingsViewModel = hiltViewModel(),
@@ -83,7 +83,7 @@ fun SettingsScreen(
 private fun SettingsMenuScreen(
     onBack: () -> Unit,
     onClearLastChannel: () -> Unit = {},
-    onClearWatchHistory: () -> Unit = {},
+    onClearWatchHistory: (Boolean) -> Unit = {},
     destination: SettingsDestination = SettingsDestination.Default,
     onOpenWhatsNew: () -> Unit = {},
     viewModel: SettingsViewModel,

@@ -533,7 +533,8 @@ class AppContentStore internal constructor(
                             programTitle = channel.programPresent?.title ?: "放送休止中",
                             progress = progress,
                             hasProgram = channel.programPresent != null,
-                            jikkyoForce = channel.jikkyoForce
+                            jikkyoForce = channel.jikkyoForce,
+                            hasPaidProgram = channel.hasPaidProgram
                         )
                     }
                 )

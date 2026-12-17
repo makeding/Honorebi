@@ -34,8 +34,10 @@ import androidx.tv.material3.*
 import com.beeregg2001.komorebi.common.AppStrings
 import com.beeregg2001.komorebi.common.safeRequestFocusWithRetry
 import com.beeregg2001.komorebi.data.model.Channel
+import com.beeregg2001.komorebi.data.model.decorateLiveProgramTitle
 import com.beeregg2001.komorebi.ui.components.DialogActionButton
 import com.beeregg2001.komorebi.ui.components.DialogActionRole
+import com.beeregg2001.komorebi.ui.components.PaidProgramBadge
 import com.beeregg2001.komorebi.ui.player.PlayerOverlayEdgePaddingHorizontal
 import com.beeregg2001.komorebi.ui.player.PlayerOverlayEdgePaddingVertical
 import com.beeregg2001.komorebi.ui.player.PlayerChannelStatus
@@ -187,6 +189,10 @@ fun StatusOverlay(
             modifier = Modifier.testTag("live-channel-status"),
             nameModifier = Modifier.testTag("live-channel-name"),
         )
+            if (channel.hasPaidProgram) {
+                Spacer(Modifier.height(6.dp))
+                PaidProgramBadge(compact = true)
+            }
             if (isRecording) {
                 Spacer(Modifier.height(8.dp))
                 RecordingIndicator()
@@ -271,15 +277,23 @@ fun LiveOverlayUI(
     }
 
     if (showDesc) {
+        val decoratedTitle = remember(programTitle, program, channel.hasPaidProgram) {
+            decorateLiveProgramTitle(programTitle, program, channel.hasPaidProgram)
+        }
         com.beeregg2001.komorebi.ui.player.PlayerProgramPanel(
             channelName = liveChannelTitle(channel),
-            logoUrl = logoUrl, shouldCropLogo = shouldCropLogo, title = programTitle,
+            logoUrl = logoUrl, shouldCropLogo = shouldCropLogo, title = decoratedTitle,
             description = program?.description, detail = program?.detail,
             metadata = listOf("放送日時" to (program?.let {
                 com.beeregg2001.komorebi.ui.video.player.formatBroadcastTime(it.startTime, it.endTime, timeFormatSetting)
             } ?: "番組情報なし")), scrollState = scrollState,
             feedbackHeight = 88.dp,
-            channelAdornment = { if (isRecording) RecordingIndicator() },
+            channelAdornment = {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (channel.hasPaidProgram) PaidProgramBadge()
+                    if (isRecording) RecordingIndicator()
+                }
+            },
             feedback = {
                 Column(Modifier.fillMaxWidth()) {
                     PlayerTimelineRow(positionMs, durationMs) {
@@ -318,8 +332,11 @@ fun LiveOverlayUI(
                     vertical = PlayerOverlayEdgePaddingVertical
                 )
         ) {
+            val decoratedTitle = remember(programTitle, program, channel.hasPaidProgram) {
+                decorateLiveProgramTitle(programTitle, program, channel.hasPaidProgram)
+            }
             PlayerTimelineTitle(
-                programTitle, Modifier.testTag("live-title"),
+                decoratedTitle, Modifier.testTag("live-title"),
             )
             Spacer(Modifier.height(8.dp))
             PlayerTimelineRow(

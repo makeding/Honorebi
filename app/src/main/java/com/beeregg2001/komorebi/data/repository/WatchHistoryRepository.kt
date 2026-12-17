@@ -298,24 +298,31 @@ class WatchHistoryRepository @Inject constructor(
         }
     }
 
-    // ★追加: 履歴の全削除
-    suspend fun clearWatchHistory() {
+    fun isHonomiLoggedIn(): Boolean = sessionStore.current() != null
+
+    // ★追加: 履歴の全削除 (localOnly vs local + cloud)
+    suspend fun clearWatchHistory(includeCloud: Boolean = true): Result<Unit> {
         pendingSaveJobs.values.toList().forEach { it.cancel() }
         pendingSaveJobs.clear()
         val clearedAtMs = System.currentTimeMillis()
         watchHistoryDao.clearAll()
-        val session = sessionStore.current() ?: return
+        if (!includeCloud) {
+            return Result.success(Unit)
+        }
+        val session = sessionStore.current() ?: return Result.success(Unit)
         val owner = sessionIdentity(session)
         markPendingClear(owner, clearedAtMs)
-        try {
+        return try {
             apiService.clearSyncedWatchHistory(target(session))
             if (sessionStore.isCurrent(session)) {
                 clearPendingClear(owner)
                 clearAllPendingDeletes(owner)
             }
+            Result.success(Unit)
         } catch (e: CancellationException) {
             throw e
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            Result.failure(e)
         }
     }
 

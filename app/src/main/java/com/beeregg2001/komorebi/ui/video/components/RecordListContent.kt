@@ -89,7 +89,9 @@ fun RecordListContent(
     timeFormat: String = "24H",
     // ★ 追加: 自動予約用のキーワードリストと、予約ボタン押下時のコールバック
     autoReserveKeywords: List<String> = emptyList(),
-    onAutoReserveClick: (RecordedProgram) -> Unit = {}
+    onAutoReserveClick: (RecordedProgram) -> Unit = {},
+    mylistProgramIds: Set<Int> = emptySet(),
+    onToggleMylist: ((RecordedProgram) -> Unit)? = null,
 ) {
     val colors = KomorebiTheme.colors
     val scope = rememberCoroutineScope()
@@ -409,6 +411,22 @@ fun RecordListContent(
                                         }
                                     })
                                 Spacer(Modifier.height(12.dp))
+                                // ★ 新規追加: マイリストボタン
+                                if (onToggleMylist != null && focusedProgram != null) {
+                                    val inMylist = focusedProgram!!.id in mylistProgramIds
+                                    SideMenuItem(
+                                        icon = if (inMylist) Icons.Default.Bookmark else Icons.Default.BookmarkBorder,
+                                        label = if (inMylist) "マイリストから削除" else "マイリストに追加",
+                                        isExpanded = true,
+                                        modifier = Modifier.focusProperties {
+                                            right = FocusRequester.Cancel
+                                        },
+                                        onClick = {
+                                            focusedProgram?.let { onToggleMylist(it) }
+                                        }
+                                    )
+                                    Spacer(Modifier.height(12.dp))
+                                }
                                 // ★ 新規追加: 自動予約ボタン
                                 SideMenuItem(
                                     icon = if (isAlreadyAutoReserved) Icons.Default.Check else Icons.Default.Schedule,

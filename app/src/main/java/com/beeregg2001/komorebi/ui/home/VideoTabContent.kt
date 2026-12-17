@@ -1106,6 +1106,8 @@ fun VideoTabContent(
         }
     }
 
+    var showClearAllHistoryDialog by remember { mutableStateOf(false) }
+
     actionMenuHistory?.let { target ->
         WatchHistoryActionDialog(
             history = target,
@@ -1130,10 +1132,36 @@ fun VideoTabContent(
                 showToast(AppStrings.TOAST_WATCH_HISTORY_DELETED)
                 pendingHistoryRestoreTick++
             },
+            onClearAll = {
+                actionMenuHistory = null
+                showClearAllHistoryDialog = true
+            },
             onDismiss = {
                 actionMenuHistory = null
                 pendingHistoryRestoreTick++
             },
+        )
+    }
+
+    if (showClearAllHistoryDialog) {
+        ClearAllWatchHistoryDialog(
+            isHonomiLoggedIn = homeViewModel.isHonomiLoggedIn(),
+            onClearLocalOnly = {
+                showClearAllHistoryDialog = false
+                homeViewModel.clearAllWatchHistory(includeCloud = false) {
+                    showToast("ローカルの視聴履歴を削除しました")
+                }
+            },
+            onClearLocalAndCloud = {
+                showClearAllHistoryDialog = false
+                homeViewModel.clearAllWatchHistory(includeCloud = true) { result ->
+                    showToast(
+                        if (result.isSuccess) "ローカルおよびクラウドの視聴履歴を削除しました"
+                        else "ローカル履歴は削除しましたが、クラウド履歴の削除に失敗しました"
+                    )
+                }
+            },
+            onDismiss = { showClearAllHistoryDialog = false },
         )
     }
 }

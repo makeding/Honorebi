@@ -54,6 +54,7 @@ data class Channel(
     val source: String = "Broadcast",
     val capabilities: ChannelCapabilities = ChannelCapabilities(),
     @SerializedName("viewer_count") val viewerCount: Int? = null,
+    @SerializedName("has_paid_program") val hasPaidProgram: Boolean = false,
 ) {
     // ★追加: どのバックエンドでも変わらない全国共通の識別子
     val uniqueId: String get() =
@@ -74,7 +75,19 @@ data class Program(
     val genres: List<Genre>?,
     @SerializedName("video_resolution") val videoResolution: String? = null,
     val source: String = "Broadcast",
+    @SerializedName("is_free") val isFree: Boolean = true,
 )
+
+private val FREE_PROGRAM_MARKER_REGEX = Regex("""\[(?:無|無料)]|🈚|無料""")
+
+/**
+ * Matches HonomiTV commit 5bdff37b: on channels that air paid programs,
+ * explicitly prefix free programs with `[無料] ` when not already marked.
+ */
+fun decorateLiveProgramTitle(title: String, program: Program?, hasPaidProgram: Boolean): String {
+    if (title.isBlank() || program == null || !hasPaidProgram || !program.isFree) return title
+    return if (FREE_PROGRAM_MARKER_REGEX.containsMatchIn(title)) title else "[無料] $title"
+}
 
 // ジャンル情報
 data class Genre(

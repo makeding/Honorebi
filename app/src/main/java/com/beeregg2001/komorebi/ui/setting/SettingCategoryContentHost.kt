@@ -97,7 +97,7 @@ internal fun ColumnScope.SettingCategoryContentHost(
     batchItemRs: List<FocusRequester>,
     smbItemRs: List<FocusRequester>,
     onClearLastChannel: () -> Unit,
-    onClearWatchHistory: () -> Unit,
+    onClearWatchHistory: (includeCloud: Boolean) -> Unit,
     onOpenWhatsNew: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
@@ -1140,10 +1140,12 @@ internal fun ColumnScope.SettingCategoryContentHost(
                 ) { onClearLastChannel() }
             },
             onClearWatchHistory = {
-                controller.activeDialog = SettingDialogState.ConfirmClear(
-                    AppStrings.DIALOG_CLEAR_HISTORY_TITLE,
-                    AppStrings.DIALOG_CLEAR_WATCH_HISTORY_MSG,
-                ) { onClearWatchHistory() }
+                val loggedIn = viewModel.honomiSession.value != null
+                controller.activeDialog = SettingDialogState.ClearWatchHistory(
+                    isHonomiLoggedIn = loggedIn,
+                    onClearLocalOnly = { onClearWatchHistory(false) },
+                    onClearLocalAndCloud = { onClearWatchHistory(true) },
+                )
             },
             allR = focusRequesters.itemRequesters(SettingsCategory.CACHE)[0],
             logoR = focusRequesters.itemRequesters(SettingsCategory.CACHE)[1],

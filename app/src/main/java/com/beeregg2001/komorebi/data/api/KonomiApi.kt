@@ -2,6 +2,9 @@ package com.beeregg2001.komorebi.data.api
 
 import com.beeregg2001.komorebi.data.model.*
 import com.beeregg2001.komorebi.data.model.ChannelApiResponse
+import com.google.gson.JsonObject
+import okhttp3.MultipartBody
+import okhttp3.RequestBody
 import retrofit2.Response
 import retrofit2.http.*
 
@@ -29,6 +32,17 @@ interface KonomiApi {
     suspend fun clearSyncedWatchHistory(
         @Tag target: HistorySyncBackendTarget,
     ): WatchedHistoryPayload
+
+    @GET("api/settings/client")
+    suspend fun getClientSettings(
+        @Tag target: HistorySyncBackendTarget,
+    ): JsonObject
+
+    @PUT("api/settings/client")
+    suspend fun updateClientSettings(
+        @Body request: JsonObject,
+        @Tag target: HistorySyncBackendTarget,
+    ): Response<Unit>
 
     // --- チャンネル ---
     @GET("api/channels")
@@ -92,6 +106,37 @@ interface KonomiApi {
     // --- マイリスト ---
     @GET("api/mylists")
     suspend fun getBookmarks(): List<KonomiProgram>
+
+    @GET("api/videos")
+    suspend fun getRecordedProgramsByIds(
+        @Query("order") order: String = "ids",
+        @Query("page") page: Int = 1,
+        @Query("ids") ids: List<Int>,
+    ): RecordedApiResponse
+
+    // --- キャプチャ ---
+    @GET("api/captures")
+    suspend fun getCaptures(
+        @Query("order") order: String = "CapturedAtDesc",
+        @Query("limit") limit: Int = 60,
+        @Query("cursor") cursor: String? = null,
+        @Query("capture_program_id") captureProgramId: Int? = null,
+        @Query("recorded_program_id") recordedProgramId: Int? = null,
+    ): CapturesResponse
+
+    @GET("api/captures/programs")
+    suspend fun getCapturePrograms(
+        @Query("order") order: String = "BroadcastAtDesc",
+        @Query("limit") limit: Int = 40,
+        @Query("cursor") cursor: String? = null,
+    ): CaptureProgramsResponse
+
+    @Multipart
+    @POST("api/captures")
+    suspend fun uploadCapture(
+        @Part image: MultipartBody.Part,
+        @Part("file_modified_at") fileModifiedAt: RequestBody? = null,
+    ): CaptureItem
 
     // --- 視聴履歴 ---
     @GET("api/histories")

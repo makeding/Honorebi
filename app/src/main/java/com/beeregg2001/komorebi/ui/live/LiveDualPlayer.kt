@@ -42,6 +42,8 @@ import androidx.tv.material3.Text
 import coil.compose.AsyncImage
 import com.beeregg2001.komorebi.common.AppStrings
 import com.beeregg2001.komorebi.data.model.Channel
+import com.beeregg2001.komorebi.data.model.decorateLiveProgramTitle
+import com.beeregg2001.komorebi.ui.components.PaidProgramBadge
 import com.beeregg2001.komorebi.data.model.StreamSource
 import com.beeregg2001.komorebi.ui.components.rememberChannelLogoImageLoader
 import com.beeregg2001.komorebi.ui.components.rememberChannelLogoUrl
@@ -485,12 +487,19 @@ fun DualChannelInfoOverlay(
                     fontWeight = FontWeight.Bold,
                     color = Color.White,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false)
                 )
+                if (channel.hasPaidProgram) {
+                    Spacer(modifier = Modifier.width(8.dp))
+                    PaidProgramBadge(compact = true)
+                }
             }
             Spacer(modifier = Modifier.height(4.dp))
             androidx.tv.material3.Text(
-                text = channel.programPresent?.title ?: AppStrings.PROGRAM_INFO_NONE,
+                text = channel.programPresent?.let {
+                    decorateLiveProgramTitle(it.title, it, channel.hasPaidProgram)
+                } ?: AppStrings.PROGRAM_INFO_NONE,
                 style = androidx.tv.material3.MaterialTheme.typography.bodyMedium,
                 color = Color.White.copy(alpha = 0.9f),
                 maxLines = 1,

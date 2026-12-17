@@ -572,6 +572,8 @@ fun HomeContents(
         )
     }
 
+    var showClearAllHistoryDialog by remember { mutableStateOf(false) }
+
     actionMenuHistory?.let { target ->
         WatchHistoryActionDialog(
             history = target,
@@ -598,11 +600,39 @@ fun HomeContents(
                     externalFocusRequester.safeRequestFocus("HomeHistoryDeletedFallback")
                 }
             },
+            onClearAll = {
+                actionMenuHistory = null
+                showClearAllHistoryDialog = true
+            },
             onDismiss = {
                 val targetId = target.program.id.toString()
                 actionMenuHistory = null
                 focusMemory.remember(tabIndex, "history", targetId)
             },
+        )
+    }
+
+    if (showClearAllHistoryDialog) {
+        ClearAllWatchHistoryDialog(
+            isHonomiLoggedIn = homeViewModel.isHonomiLoggedIn(),
+            onClearLocalOnly = {
+                showClearAllHistoryDialog = false
+                homeViewModel.clearAllWatchHistory(includeCloud = false) {
+                    showToast("ローカルの視聴履歴を削除しました")
+                    externalFocusRequester.safeRequestFocus("HomeHistoryClearedFallback")
+                }
+            },
+            onClearLocalAndCloud = {
+                showClearAllHistoryDialog = false
+                homeViewModel.clearAllWatchHistory(includeCloud = true) { result ->
+                    showToast(
+                        if (result.isSuccess) "ローカルおよびクラウドの視聴履歴を削除しました"
+                        else "ローカル履歴は削除しましたが、クラウド履歴の削除に失敗しました"
+                    )
+                    externalFocusRequester.safeRequestFocus("HomeHistoryClearedFallback")
+                }
+            },
+            onDismiss = { showClearAllHistoryDialog = false },
         )
     }
 }
