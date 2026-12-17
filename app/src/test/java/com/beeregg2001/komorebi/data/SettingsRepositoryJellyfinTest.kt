@@ -112,4 +112,42 @@ class SettingsRepositoryJellyfinTest {
         assertEquals("", repo.jellyfinAccessToken.first())
         assertEquals("", repo.jellyfinUserId.first())
     }
+
+    @Test
+    fun saveJellyfinUrlNormalizesAndClearsCredentialsOnlyWhenUrlChanges() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Application>()
+        val repo = SettingsRepository(context)
+        repo.saveJellyfinCredentials(
+            url = "https://jf1.example.test",
+            username = "alice",
+            userId = "u1",
+            accessToken = "tok1",
+        )
+
+        val same = repo.saveJellyfinUrl("https://jf1.example.test/")
+        assertTrue(same.isConfigured)
+        assertEquals("https://jf1.example.test", same.url)
+        assertEquals("tok1", same.accessToken)
+
+        val changed = repo.saveJellyfinUrl("192.168.1.10:8096/")
+        assertFalse(changed.enabled)
+        assertFalse(changed.isConfigured)
+        assertEquals("http://192.168.1.10:8096", changed.url)
+        assertEquals("", changed.accessToken)
+        assertEquals("", changed.userId)
+        assertEquals("", changed.username)
+
+        repo.saveJellyfinCredentials(
+            url = "http://192.168.1.10:8096",
+            username = "bob",
+            userId = "u2",
+            accessToken = "tok2",
+        )
+        repo.clearJellyfinCredentials(keepUrl = true)
+        val loggedOut = repo.jellyfinSettings.first()
+        assertFalse(loggedOut.enabled)
+        assertEquals("http://192.168.1.10:8096", loggedOut.url)
+        assertEquals("", loggedOut.accessToken)
+        assertEquals("", loggedOut.username)
+    }
 }

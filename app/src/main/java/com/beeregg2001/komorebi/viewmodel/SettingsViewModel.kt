@@ -1134,8 +1134,16 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
-    fun disconnectJellyfin() = viewModelScope.launch(Dispatchers.IO) {
-        settingsRepository.clearJellyfinCredentials()
+    fun updateJellyfinUrl(rawUrl: String) = viewModelScope.launch(Dispatchers.IO) {
+        val before = settingsRepository.jellyfinSettingsSnapshot()
+        val after = settingsRepository.saveJellyfinUrl(rawUrl)
+        if (before != after) {
+            _dataRefreshRevision.value++
+        }
+    }
+
+    fun disconnectJellyfin(keepUrl: Boolean = true) = viewModelScope.launch(Dispatchers.IO) {
+        settingsRepository.clearJellyfinCredentials(keepUrl = keepUrl)
         _dataRefreshRevision.value++
     }
 
@@ -1461,6 +1469,52 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
+    private suspend fun loginJellyfinFromSetup(
+        req: com.beeregg2001.komorebi.setup.JellyfinLoginRequest,
+    ): com.beeregg2001.komorebi.data.ConnectionJellyfinSettings = connectionUpdateMutex.withLock {
+        val outcome = try {
+            authenticateJellyfinCredentials(
+                serverUrl = req.url,
+                username = req.username,
+                password = req.password.orEmpty(),
+                apiToken = "",
+                submittedAccess = req.cloudflareAccess,
+            )
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (e: Exception) {
+            throw IllegalArgumentException(e.message ?: "Jellyfin への接続に失敗しました。")
+        }
+        val active = _connectionSetupState.value.session ?: throw SetupExpiredException()
+        if (!active.accepts(active.token) || _connectionSetupState.value.session !== active) {
+            throw SetupExpiredException()
+        }
+        settingsRepository.saveJellyfinCredentials(
+            url = outcome.url,
+            username = outcome.username,
+            userId = outcome.userId,
+            accessToken = outcome.accessToken,
+            enabled = true,
+        )
+        _dataRefreshRevision.value++
+        com.beeregg2001.komorebi.data.ConnectionJellyfinSettings(
+            enabled = true,
+            url = outcome.url,
+            username = outcome.username,
+            tokenConfigured = true,
+        )
+    }
+
+    private suspend fun logoutJellyfinFromSetup(): com.beeregg2001.komorebi.data.ConnectionJellyfinSettings = connectionUpdateMutex.withLock {
+        val active = _connectionSetupState.value.session ?: throw SetupExpiredException()
+        if (!active.accepts(active.token) || _connectionSetupState.value.session !== active) {
+            throw SetupExpiredException()
+        }
+        settingsRepository.clearJellyfinCredentials(keepUrl = true)
+        _dataRefreshRevision.value++
+        settingsRepository.connectionSettings().jellyfin
+    }
+
     private suspend fun saveWebConnectionSettings(snapshot: com.beeregg2001.komorebi.data.ConnectionSettingsSnapshot): com.beeregg2001.komorebi.data.ConnectionSettingsSnapshot = connectionUpdateMutex.withLock {
         val before = settingsRepository.connectionSettings()
         val beforeJellyfin = settingsRepository.jellyfinSettingsSnapshot()
@@ -1470,8 +1524,19 @@ class SettingsViewModel @Inject constructor(
         var preparedSnapshot = snapshot
         var resolvedJellyfinUserId: String? = null
         val submittedJellyfin = snapshot.jellyfin
-        if (submittedJellyfin.enabled) {
-            val normalizedUrl = ConnectionSourcePolicy.normalizeJellyfinUrl(submittedJellyfin.url)
+        val jellyfinRawUrl = submittedJellyfin.url.trim()
+        if (jellyfinRawUrl.isEmpty()) {
+            preparedSnapshot = snapshot.copy(
+                jellyfin = com.beeregg2001.komorebi.data.ConnectionJellyfinSettings(
+                    enabled = false,
+                    url = "",
+                    username = "",
+                    password = null,
+                    apiToken = "",
+                ),
+            )
+        } else {
+            val normalizedUrl = ConnectionSourcePolicy.normalizeJellyfinUrl(jellyfinRawUrl)
             require(normalizedUrl.isNotBlank()) {
                 "Jellyfin サーバーの URL を正しく入力してください（例: http://192.168.1.10:8096）。"
             }
@@ -1482,7 +1547,30 @@ class SettingsViewModel @Inject constructor(
             val existingMatches = beforeJellyfin.url == normalizedUrl &&
                 beforeJellyfin.accessToken.isNotBlank() &&
                 (submittedJellyfin.username.isBlank() || beforeJellyfin.username == submittedJellyfin.username.trim())
-            if (hasNewToken ||
+            if (!submittedJellyfin.enabled) {
+                if (existingMatches && beforeJellyfin.enabled) {
+                    resolvedJellyfinUserId = beforeJellyfin.userId
+                    preparedSnapshot = snapshot.copy(
+                        jellyfin = submittedJellyfin.copy(
+                            enabled = true,
+                            url = normalizedUrl,
+                            username = beforeJellyfin.username,
+                            password = null,
+                            apiToken = null,
+                        ),
+                    )
+                } else {
+                    preparedSnapshot = snapshot.copy(
+                        jellyfin = com.beeregg2001.komorebi.data.ConnectionJellyfinSettings(
+                            enabled = false,
+                            url = normalizedUrl,
+                            username = "",
+                            password = null,
+                            apiToken = "",
+                        ),
+                    )
+                }
+            } else if (hasNewToken ||
                 (hasNewPassword && (submittedPassword!!.isNotEmpty() || !existingMatches)) ||
                 (!existingMatches && submittedJellyfin.username.isNotBlank())
             ) {
@@ -1519,7 +1607,15 @@ class SettingsViewModel @Inject constructor(
                     ),
                 )
             } else {
-                throw IllegalArgumentException("Jellyfin に接続するにはパスワードまたは API トークンを入力してください。")
+                preparedSnapshot = snapshot.copy(
+                    jellyfin = com.beeregg2001.komorebi.data.ConnectionJellyfinSettings(
+                        enabled = false,
+                        url = normalizedUrl,
+                        username = "",
+                        password = null,
+                        apiToken = "",
+                    ),
+                )
             }
         }
         val active = _connectionSetupState.value.session ?: throw SetupExpiredException()
@@ -1561,6 +1657,8 @@ class SettingsViewModel @Inject constructor(
                                     )
                                 },
                                 testJellyfin = { req -> testJellyfinConnection(req) },
+                                loginJellyfin = { req -> loginJellyfinFromSetup(req) },
+                                logoutJellyfin = { logoutJellyfinFromSetup() },
                             )
                             screensaverSetupRoutes(
                                 session = { _connectionSetupState.value.session },

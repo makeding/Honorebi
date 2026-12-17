@@ -838,6 +838,7 @@ class SettingsRepository @Inject constructor(
                 it.remove(JELLYFIN_USER_ID)
                 it.remove(JELLYFIN_ACCESS_TOKEN)
             } else {
+                val previousUrl = ConnectionSourcePolicy.normalizeJellyfinUrl(it[JELLYFIN_URL].orEmpty())
                 it[JELLYFIN_ENABLED] = jellyfin.enabled
                 it[JELLYFIN_URL] = jellyfinNormalizedUrl
                 it[JELLYFIN_USERNAME] = jellyfin.username.trim()
@@ -849,6 +850,9 @@ class SettingsRepository @Inject constructor(
                         it.remove(JELLYFIN_ACCESS_TOKEN)
                         it.remove(JELLYFIN_USER_ID)
                     }
+                } else if (previousUrl != jellyfinNormalizedUrl) {
+                    it.remove(JELLYFIN_ACCESS_TOKEN)
+                    it.remove(JELLYFIN_USER_ID)
                 }
                 if (jellyfinUserId != null) {
                     it[JELLYFIN_USER_ID] = jellyfinUserId.trim()
@@ -940,16 +944,49 @@ class SettingsRepository @Inject constructor(
         snapshot
     }
 
+    suspend fun saveJellyfinUrl(rawUrl: String): JellyfinSettingsSnapshot = networkSettingsMutex.withLock {
+        val trimmed = rawUrl.trim()
+        lateinit var snapshot: JellyfinSettingsSnapshot
+        val saved = if (trimmed.isEmpty()) {
+            context.dataStore.edit { settings ->
+                settings[JELLYFIN_ENABLED] = false
+                settings.remove(JELLYFIN_URL)
+                settings.remove(JELLYFIN_USERNAME)
+                settings.remove(JELLYFIN_USER_ID)
+                settings.remove(JELLYFIN_ACCESS_TOKEN)
+                snapshot = settings.toJellyfinSettingsSnapshot()
+            }.toCloudflareAccessConfiguration()
+        } else {
+            val normalizedUrl = ConnectionSourcePolicy.normalizeJellyfinUrl(trimmed)
+            require(normalizedUrl.isNotBlank()) { "Jellyfin サーバーの URL を正しく入力してください（例: http://192.168.1.10:8096）。" }
+            context.dataStore.edit { settings ->
+                val previousUrl = ConnectionSourcePolicy.normalizeJellyfinUrl(settings[JELLYFIN_URL].orEmpty())
+                settings[JELLYFIN_URL] = normalizedUrl
+                if (previousUrl != normalizedUrl) {
+                    settings[JELLYFIN_ENABLED] = false
+                    settings.remove(JELLYFIN_USERNAME)
+                    settings.remove(JELLYFIN_USER_ID)
+                    settings.remove(JELLYFIN_ACCESS_TOKEN)
+                }
+                snapshot = settings.toJellyfinSettingsSnapshot()
+            }.toCloudflareAccessConfiguration()
+        }
+        cloudflareAccessConfiguration.first { it == saved }
+        snapshot
+    }
+
     suspend fun setJellyfinEnabled(enabled: Boolean) = networkSettingsMutex.withLock {
         context.dataStore.edit { settings ->
             settings[JELLYFIN_ENABLED] = enabled
         }
     }
 
-    suspend fun clearJellyfinCredentials() = networkSettingsMutex.withLock {
+    suspend fun clearJellyfinCredentials(keepUrl: Boolean = false) = networkSettingsMutex.withLock {
         val saved = context.dataStore.edit { settings ->
             settings[JELLYFIN_ENABLED] = false
-            settings.remove(JELLYFIN_URL)
+            if (!keepUrl) {
+                settings.remove(JELLYFIN_URL)
+            }
             settings.remove(JELLYFIN_USERNAME)
             settings.remove(JELLYFIN_USER_ID)
             settings.remove(JELLYFIN_ACCESS_TOKEN)

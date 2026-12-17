@@ -221,9 +221,9 @@ export function resolveMainSystem(
     ? selected
     : (available[0] ?? null);
 }
-export function isValidJellyfinUrl(rawUrl: string): boolean {
+export function normalizeJellyfinUrl(rawUrl: string): string {
   const trimmed = rawUrl.trim().replace(/\/+$/, "");
-  if (trimmed === "" || /\s/.test(trimmed)) return false;
+  if (trimmed === "" || /\s/.test(trimmed)) return "";
   const withScheme = /^https?:\/\//i.test(trimmed)
     ? trimmed
     : /^(\d{1,3}\.){3}\d{1,3}(:\d+)?(\/.*)?$/.test(trimmed) ||
@@ -233,13 +233,19 @@ export function isValidJellyfinUrl(rawUrl: string): boolean {
       : `https://${trimmed}`;
   try {
     const parsed = new URL(withScheme);
-    return (
-      (parsed.protocol === "http:" || parsed.protocol === "https:") &&
-      parsed.hostname !== ""
-    );
+    if (
+      (parsed.protocol !== "http:" && parsed.protocol !== "https:") ||
+      parsed.hostname === ""
+    ) {
+      return "";
+    }
+    return parsed.toString().replace(/\/+$/, "");
   } catch {
-    return false;
+    return "";
   }
+}
+export function isValidJellyfinUrl(rawUrl: string): boolean {
+  return normalizeJellyfinUrl(rawUrl) !== "";
 }
 export function canTestJellyfin(j: JellyfinSettings): boolean {
   return (
@@ -251,14 +257,25 @@ export function canTestJellyfin(j: JellyfinSettings): boolean {
 }
 export function validJellyfin(j: JellyfinSettings): boolean {
   const rawUrl = j.url.trim();
-  if (rawUrl !== "" && !isValidJellyfinUrl(rawUrl)) return false;
-  if (!j.enabled) return true;
-  if (!isValidJellyfinUrl(rawUrl)) return false;
-  return (
-    j.tokenConfigured ||
-    (j.apiToken !== null && j.apiToken.trim() !== "") ||
-    j.username.trim() !== ""
-  );
+  return rawUrl === "" || isValidJellyfinUrl(rawUrl);
+}
+export function jellyfinLoginBody(
+  url: string,
+  username: string,
+  password: string,
+  cloudflareAccess: CloudflareAccess,
+) {
+  return {
+    url: url.trim(),
+    username: username.trim(),
+    password,
+    cloudflareAccess: {
+      clientId: cloudflareAccess.clientId.trim(),
+      ...(cloudflareAccess.clientSecret !== null
+        ? { clientSecret: cloudflareAccess.clientSecret }
+        : {}),
+    },
+  };
 }
 export function jellyfinTestBody(j: JellyfinSettings) {
   return {
@@ -275,7 +292,9 @@ export function canSave(
 ): boolean {
   const hasMain = selected === "TIF" || sources.some(isConfigured);
   const jellyfinOk = jellyfin ? validJellyfin(jellyfin) : true;
-  const jellyfinOnly = Boolean(jellyfin?.enabled) && jellyfinOk;
+  const jellyfinOnly = Boolean(
+    jellyfin?.tokenConfigured && jellyfin.url.trim() !== "" && jellyfinOk,
+  );
   return (
     ((hasMain && resolveMainSystem(sources, selected) !== null) ||
       jellyfinOnly) &&

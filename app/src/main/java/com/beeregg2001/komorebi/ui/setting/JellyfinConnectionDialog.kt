@@ -38,7 +38,7 @@ fun JellyfinConnectionDialog(
     onDisconnect: () -> Unit,
 ) {
     val colors = KomorebiTheme.colors
-    var url by remember { mutableStateOf(initialUrl) }
+    val normalizedUrl = remember(initialUrl) { ConnectionSourcePolicy.normalizeJellyfinUrl(initialUrl) }
     var username by remember { mutableStateOf(initialUsername) }
     var password by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
@@ -47,23 +47,24 @@ fun JellyfinConnectionDialog(
 
     val scope = rememberCoroutineScope()
     val scrollState = rememberScrollState()
-    val urlFocus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { delay(150); urlFocus.safeRequestFocus() }
+    val usernameFocus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { delay(150); usernameFocus.safeRequestFocus() }
 
-    val normalizedPreview = ConnectionSourcePolicy.normalizeJellyfinUrl(url)
-    val canSubmit = normalizedPreview.isNotBlank() && username.isNotBlank()
+    val canSubmit = normalizedUrl.isNotBlank() && username.isNotBlank()
+    val hostLabel = remember(initialUrl) {
+        ConnectionSourcePolicy.jellyfinHostLabel(initialUrl).ifBlank { initialUrl }
+    }
     val connectedSummary = remember(initialUrl, initialUsername) {
-        val host = ConnectionSourcePolicy.jellyfinHostLabel(initialUrl)
-        if (initialUsername.isNotBlank() && host.isNotBlank()) "$initialUsername @ $host"
-        else host.ifBlank { "接続済み" }
+        if (initialUsername.isNotBlank() && hostLabel.isNotBlank()) "$initialUsername @ $hostLabel"
+        else hostLabel.ifBlank { "接続済み" }
     }
     val statusText = error ?: when {
         saving -> "Jellyfin サーバーへ接続確認中…"
-        url.isNotBlank() && normalizedPreview.isBlank() -> "URL の形式が正しくありません（例: http://192.168.1.10:8096）。"
+        normalizedUrl.isBlank() -> "サーバー URL が未設定または不正です。前の画面でサーバー URL を設定してください。"
         isConnected -> "現在の接続先: $connectedSummary"
-        else -> "サーバー URL とユーザー名・パスワードを入力してください。"
+        else -> "ユーザー名とパスワードを入力してください（パスワード未設定の場合は空欄可）。"
     }
-    val isWarningStatus = error != null || (url.isNotBlank() && normalizedPreview.isBlank())
+    val isWarningStatus = error != null || normalizedUrl.isBlank()
 
     Box(
         modifier = Modifier
@@ -82,13 +83,13 @@ fun JellyfinConnectionDialog(
         ThemedDialogSurface(width = 620.dp) {
             Column(modifier = Modifier.heightIn(max = 540.dp)) {
                 Text(
-                    "Jellyfin サーバー接続",
+                    "Jellyfin ログイン",
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold,
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    "HonomiTV/EDCB/Mirakurun と併用できる追加ソースとして Jellyfin を接続します。「スマホで設定」からも設定できます。",
+                    "サーバー URL: ${normalizedUrl.ifBlank { initialUrl }}",
                     style = MaterialTheme.typography.bodyMedium,
                     color = colors.textSecondary,
                 )
@@ -102,19 +103,6 @@ fun JellyfinConnectionDialog(
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(
-                            "サーバー URL (必須)",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = colors.textSecondary,
-                        )
-                        DialogTextField(
-                            value = url,
-                            onValueChange = { if (!saving) { url = it; error = null } },
-                            placeholder = "例: http://192.168.1.10:8096",
-                            focusRequester = urlFocus,
-                        )
-                    }
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(
                             "ユーザー名",
                             style = MaterialTheme.typography.labelMedium,
                             color = colors.textSecondary,
@@ -123,6 +111,7 @@ fun JellyfinConnectionDialog(
                             value = username,
                             onValueChange = { if (!saving) { username = it; error = null } },
                             placeholder = "ユーザー名",
+                            focusRequester = usernameFocus,
                         )
                     }
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -134,7 +123,7 @@ fun JellyfinConnectionDialog(
                         DialogTextField(
                             value = password,
                             onValueChange = { if (!saving) { password = it; error = null } },
-                            placeholder = "パスワード",
+                            placeholder = "パスワード（未設定の場合は空欄可）",
                             isPassword = true,
                         )
                     }
@@ -190,7 +179,7 @@ fun JellyfinConnectionDialog(
                             error = null
                             scope.launch {
                                 try {
-                                    onConnect(url, username, password, "")
+                                    onConnect(normalizedUrl, username, password, "")
                                         .onSuccess {
                                             isClosing = true
                                             onDismiss()
@@ -209,7 +198,7 @@ fun JellyfinConnectionDialog(
                         },
                         modifier = Modifier.weight(1f).testTag("jellyfin-connect"),
                         enabled = !saving && canSubmit,
-                    ) { Text(if (saving) "接続中…" else "接続して保存") }
+                    ) { Text(if (saving) "ログイン中…" else "接続してログイン") }
                 }
             }
         }

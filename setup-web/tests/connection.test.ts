@@ -2,13 +2,13 @@ import { describe, expect, it } from "vitest";
 import {
   blankSnapshot,
   canSave,
-  canTestJellyfin,
   canTestSmbServer,
   connectionPlaceholder,
   isConfigured,
   isHttpPort,
   isValidJellyfinUrl,
-  jellyfinTestBody,
+  jellyfinLoginBody,
+  normalizeJellyfinUrl,
   normalizeSnapshot,
   resolveMainSystem,
   saveBody,
@@ -141,10 +141,12 @@ describe("connection form behavior", () => {
       password: "",
     });
   });
-  it("validates Jellyfin settings, allows Jellyfin-only save, and omits null secrets", () => {
+  it("validates Jellyfin URL, allows Jellyfin-only save when logged in, and builds login body", () => {
     expect(isValidJellyfinUrl("http://192.168.1.10:8096")).toBe(true);
     expect(isValidJellyfinUrl("jf.example.com")).toBe(true);
     expect(isValidJellyfinUrl("http://bad host.local")).toBe(false);
+    expect(normalizeJellyfinUrl("192.168.1.10:8096/")).toBe("http://192.168.1.10:8096");
+    expect(normalizeJellyfinUrl("jf.example.com/")).toBe("https://jf.example.com");
 
     const normalized = normalizeSnapshot({
       jellyfin: {
@@ -163,32 +165,31 @@ describe("connection form behavior", () => {
       tokenConfigured: true,
     });
     expect(validJellyfin(normalized.jellyfin)).toBe(true);
-    expect(canTestJellyfin(normalized.jellyfin)).toBe(true);
     expect(canSave(normalized.sources, null, normalized.jellyfin)).toBe(true);
-    expect(jellyfinTestBody(normalized.jellyfin)).toEqual({
-      url: "https://jf.example.com",
-      username: "alice",
-    });
 
-    const unconfigured: JellyfinSettings = {
-      enabled: true,
+    const urlOnly: JellyfinSettings = {
+      enabled: false,
       url: "http://192.168.1.10:8096",
       username: "",
       password: null,
       apiToken: null,
       tokenConfigured: false,
     };
-    expect(validJellyfin(unconfigured)).toBe(false);
-    expect(validJellyfin({ ...unconfigured, username: "bob" })).toBe(true);
-    expect(validJellyfin({ ...unconfigured, username: "bob", password: "" })).toBe(true);
-    expect(canTestJellyfin({ ...unconfigured, username: "bob" })).toBe(true);
-    expect(validJellyfin({ ...unconfigured, username: "bob", password: "secret" })).toBe(true);
-    expect(validJellyfin({ ...unconfigured, username: "", apiToken: "tok" })).toBe(true);
-    expect(saveBody({ ...normalized, jellyfin: { ...unconfigured, username: "bob", password: "secret" } }).jellyfin).toEqual({
-      enabled: true,
-      url: "http://192.168.1.10:8096",
+    expect(validJellyfin(urlOnly)).toBe(true);
+    expect(validJellyfin({ ...urlOnly, url: "" })).toBe(true);
+    expect(validJellyfin({ ...urlOnly, url: "http://bad host.local" })).toBe(false);
+    expect(canSave(normalized.sources, null, urlOnly)).toBe(false);
+    expect(
+      jellyfinLoginBody("192.168.1.10:8096", "bob", "", {
+        clientId: "cid",
+        clientSecret: null,
+        secretConfigured: false,
+      }),
+    ).toEqual({
+      url: "192.168.1.10:8096",
       username: "bob",
-      password: "secret",
+      password: "",
+      cloudflareAccess: { clientId: "cid" },
     });
   });
 });

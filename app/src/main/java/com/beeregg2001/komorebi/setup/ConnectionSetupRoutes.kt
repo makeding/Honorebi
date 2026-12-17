@@ -92,6 +92,14 @@ data class JellyfinConnectionTestResult(
     val message: String,
 )
 
+@androidx.annotation.Keep
+data class JellyfinLoginRequest(
+    val url: String = "",
+    val username: String = "",
+    val password: String? = null,
+    val cloudflareAccess: com.beeregg2001.komorebi.data.ConnectionAccessSettings? = null,
+)
+
 fun Route.connectionSetupRoutes(
     session: () -> ConnectionSetupSession?,
     read: suspend () -> ConnectionSettingsSnapshot,
@@ -102,6 +110,12 @@ fun Route.connectionSetupRoutes(
     },
     testJellyfin: suspend (JellyfinConnectionTestRequest) -> JellyfinConnectionTestResult = {
         JellyfinConnectionTestResult(ok = false, code = "UNSUPPORTED", message = "Jellyfin 接続テストに対応していません。")
+    },
+    loginJellyfin: suspend (JellyfinLoginRequest) -> com.beeregg2001.komorebi.data.ConnectionJellyfinSettings = {
+        throw IllegalStateException("Jellyfin ログインに対応していません。")
+    },
+    logoutJellyfin: suspend () -> com.beeregg2001.komorebi.data.ConnectionJellyfinSettings = {
+        com.beeregg2001.komorebi.data.ConnectionJellyfinSettings()
     },
 ) {
     val gson = GsonBuilder().serializeNulls().create()
@@ -197,5 +211,40 @@ fun Route.connectionSetupRoutes(
             val result = testJellyfin(payload.copy(url = normalizedUrl))
             call.respondText(gson.toJson(result), ContentType.Application.Json)
         } catch (error: Exception) { call.setupFailure(error, code = "JELLYFIN_TEST_FAILED") }
+    }
+    post("/api/connections/jellyfin/login") {
+        val current = session()
+        call.response.headers.append("Cache-Control", "no-store")
+        if (current == null) { call.setupExpired(); return@post }
+        try {
+            val saved = current.authorized(call.request.headers["X-Setup-Token"]) {
+                val body = call.receiveText()
+                require(body.length <= 8192) { "入力内容が長すぎます。" }
+                val payload = requireNotNull(gson.fromJson(body, JellyfinLoginRequest::class.java)) {
+                    "入力内容を確認してください。"
+                }
+                val normalizedUrl = ConnectionSourcePolicy.normalizeJellyfinUrl(payload.url)
+                require(normalizedUrl.isNotBlank()) {
+                    "Jellyfin サーバーの URL を正しく入力してください（例: http://192.168.1.10:8096）。"
+                }
+                val username = payload.username.trim()
+                require(username.isNotBlank()) {
+                    "ユーザー名を入力してください。"
+                }
+                loginJellyfin(payload.copy(url = normalizedUrl, username = username))
+            }
+            call.respondText(gson.toJson(saved), ContentType.Application.Json)
+        } catch (error: Exception) { call.setupFailure(error, code = "JELLYFIN_LOGIN_FAILED") }
+    }
+    post("/api/connections/jellyfin/logout") {
+        val current = session()
+        call.response.headers.append("Cache-Control", "no-store")
+        if (current == null) { call.setupExpired(); return@post }
+        try {
+            val saved = current.authorized(call.request.headers["X-Setup-Token"]) {
+                logoutJellyfin()
+            }
+            call.respondText(gson.toJson(saved), ContentType.Application.Json)
+        } catch (error: Exception) { call.setupFailure(error, code = "JELLYFIN_LOGOUT_FAILED") }
     }
 }

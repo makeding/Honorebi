@@ -45,8 +45,11 @@ fun ConnectionSettingsContent(
     onClick: (FocusRequester) -> Unit,
     tifIntegrationEnabled: Boolean = true,
     onEditJellyfin: () -> Unit = {},
+    onWebSetupJellyfin: () -> Unit = { onWebSetup(null) },
+    onLogoutJellyfin: () -> Unit = {},
 ) {
     var source by remember { mutableStateOf<ConnectionSource?>(null) }
+    var jellyfinDetail by remember { mutableStateOf(false) }
     var origin by remember { mutableIntStateOf(0) }
     var navigating by remember { mutableStateOf(false) }
     val configured = ConnectionSourcePolicy.configured(
@@ -61,13 +64,14 @@ fun ConnectionSettingsContent(
     val tifFirst = remember { FocusRequester() }
     val tifLast = remember { FocusRequester() }
 
-    fun returnToSources() { source = null; navigating = true }
-    LaunchedEffect(source) {
+    fun returnToSources() { source = null; jellyfinDetail = false; navigating = true }
+    LaunchedEffect(source, jellyfinDetail) {
         if (navigating) {
             scrollState.scrollTo(0)
             withFrameNanos { }
             // Root and detail lists share requesters so sidebar entry always remains attached.
-            itemRs[if (source == null) origin else 1].safeRequestFocus("ConnectionSource_Navigate")
+            val isRoot = source == null && !jellyfinDetail
+            itemRs[if (isRoot) origin else 1].safeRequestFocus("ConnectionSource_Navigate")
             navigating = false
         }
     }
@@ -82,16 +86,47 @@ fun ConnectionSettingsContent(
     }
 
     Column(
-        modifier = Modifier.handleSettingBackKey(enabled = source != null && !isDialogOpen) {
+        modifier = Modifier.handleSettingBackKey(enabled = (source != null || jellyfinDetail) && !isDialogOpen) {
             returnToSources()
         },
         verticalArrangement = Arrangement.spacedBy(24.dp),
     ) {
-        Text(source?.let { "${it.label} 設定" } ?: AppStrings.SETTINGS_CATEGORY_CONNECTION,
+        Text(
+            when {
+                source != null -> "${source!!.label} 設定"
+                jellyfinDetail -> "Jellyfin 設定"
+                else -> AppStrings.SETTINGS_CATEGORY_CONNECTION
+            },
             style = MaterialTheme.typography.headlineMedium, color = colors.textPrimary,
             fontWeight = FontWeight.Bold)
         val detail = source
-        if (detail != null) {
+        if (jellyfinDetail) {
+            row(0, "接続設定に戻る", "", Icons.Default.ArrowBack,
+                FocusRequester.Cancel, itemRs[1]) { returnToSources() }
+            row(1, "スマホで設定", "", Icons.Default.QrCode,
+                itemRs[0], itemRs[2]) { onWebSetupJellyfin() }
+            SettingsSection("接続先") {
+                row(2, "サーバー URL", prefs.jellyfinUrl.ifBlank { AppStrings.SETTINGS_VALUE_UNSET }, Icons.Default.Link,
+                    itemRs[1], itemRs[3]) { onEdit("Jellyfin (サーバー URL)", prefs.jellyfinUrl) }
+            }
+            SettingsSection("Jellyfin アカウント") {
+                val jellyfinConnected = prefs.jellyfinEnabled &&
+                    prefs.jellyfinUrl.isNotBlank() &&
+                    prefs.jellyfinAccessToken.isNotBlank()
+                if (jellyfinConnected) {
+                    row(3, "ログアウト", prefs.jellyfinUsername.ifBlank { "接続済み" }, Icons.Default.AccountCircle,
+                        itemRs[2], FocusRequester.Cancel, action = onLogoutJellyfin)
+                } else {
+                    val loginSubtitle = if (prefs.jellyfinUrl.isBlank()) {
+                        "先にサーバー URL を設定してください"
+                    } else {
+                        "ユーザー名とパスワードでログイン"
+                    }
+                    row(3, "ログイン", loginSubtitle, Icons.Default.AccountCircle,
+                        itemRs[2], FocusRequester.Cancel, action = onEditJellyfin)
+                }
+            }
+        } else if (detail != null) {
             row(0, "接続設定に戻る", "", Icons.Default.ArrowBack,
                 FocusRequester.Cancel, itemRs[1]) { returnToSources() }
             row(1, "スマホで設定", "", Icons.Default.QrCode,
@@ -150,18 +185,22 @@ fun ConnectionSettingsContent(
                 val jellyfinConnected = prefs.jellyfinEnabled &&
                     prefs.jellyfinUrl.isNotBlank() &&
                     prefs.jellyfinAccessToken.isNotBlank()
-                val jellyfinStatus = if (jellyfinConnected) {
-                    val host = ConnectionSourcePolicy.jellyfinHostLabel(prefs.jellyfinUrl)
-                    if (prefs.jellyfinUsername.isNotBlank() && host.isNotBlank()) {
-                        "${prefs.jellyfinUsername} @ $host"
-                    } else {
-                        "接続済み"
+                val jellyfinStatus = when {
+                    jellyfinConnected -> {
+                        val host = ConnectionSourcePolicy.jellyfinHostLabel(prefs.jellyfinUrl)
+                        if (prefs.jellyfinUsername.isNotBlank() && host.isNotBlank()) {
+                            "${prefs.jellyfinUsername} @ $host"
+                        } else {
+                            "接続済み"
+                        }
                     }
-                } else {
-                    AppStrings.SETTINGS_VALUE_UNSET
+                    prefs.jellyfinUrl.isNotBlank() -> "未ログイン"
+                    else -> AppStrings.SETTINGS_VALUE_UNSET
                 }
                 row(4, "Jellyfin", jellyfinStatus,
-                    Icons.Default.LiveTv, itemRs[3], itemRs[5], action = onEditJellyfin)
+                    Icons.Default.LiveTv, itemRs[3], itemRs[5]) {
+                    origin = 4; jellyfinDetail = true; navigating = true
+                }
             }
             val selected = ConnectionSourcePolicy.resolve(prefs.backendType, selectable)
             SettingsSection("メインシステム") {

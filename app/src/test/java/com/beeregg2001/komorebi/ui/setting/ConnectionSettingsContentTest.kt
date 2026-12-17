@@ -173,6 +173,8 @@ class ConnectionSettingsContentTest {
             repository.saveString(SettingsRepository.SMB_SERVER_LIST, "[]")
         }
         var jellyfinClicks = 0
+        var jellyfinLogoutClicks = 0
+        var editedTitle = ""
         compose.setContent {
             KomorebiTheme(AppTheme.AUTUMN) {
                 val scroll = rememberScrollState()
@@ -181,18 +183,17 @@ class ConnectionSettingsContentTest {
                 Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
                     ConnectionSettingsContent(
                         preferences, "huggy", {}, {}, {}, emptyList(), {},
-                        { _, _ -> }, {}, {}, {}, {}, {}, requesters,
+                        { title, _ -> editedTitle = title }, {}, {}, {}, {}, {}, requesters,
                         remember { FocusRequester() }, scroll, false, {},
                         onEditJellyfin = { jellyfinClicks++ },
+                        onLogoutJellyfin = { jellyfinLogoutClicks++ },
                     )
                 }
             }
         }
         val jellyfinRow = compose.onNode(hasText("Jellyfin") and hasClickAction())
         jellyfinRow.performScrollTo().assertIsDisplayed()
-        jellyfinRow.requestFocus().performKeyInput { pressKey(Key.DirectionCenter) }
-        assertEquals(1, jellyfinClicks)
-        jellyfinRow.performKeyInput { pressKey(Key.DirectionDown) }
+        jellyfinRow.requestFocus().performKeyInput { pressKey(Key.DirectionDown) }
         compose.onNode(hasText("メインシステム") and hasClickAction()).assertIsFocused()
             .performKeyInput { pressKey(Key.DirectionUp) }
         jellyfinRow.assertIsFocused()
@@ -205,6 +206,29 @@ class ConnectionSettingsContentTest {
             .performKeyInput { pressKey(Key.DirectionUp) }
         compose.onNode(hasText("サービス トークン") and hasClickAction()).assertIsFocused()
 
+        // Enter Jellyfin detail sub-page
+        jellyfinRow.performScrollTo().requestFocus().performKeyInput { pressKey(Key.DirectionCenter) }
+        compose.onNodeWithText("Jellyfin 設定").assertIsDisplayed()
+        compose.onNode(hasText("スマホで設定") and hasClickAction()).assertIsFocused()
+            .performKeyInput { pressKey(Key.DirectionDown) }
+        compose.onNode(hasText("サーバー URL") and hasClickAction()).assertIsFocused()
+            .performKeyInput { pressKey(Key.DirectionCenter) }
+        assertEquals("Jellyfin (サーバー URL)", editedTitle)
+
+        compose.onNode(hasText("サーバー URL") and hasClickAction())
+            .performKeyInput { pressKey(Key.DirectionDown) }
+        compose.onNode(hasText("ログイン") and hasClickAction()).assertIsFocused()
+            .performKeyInput { pressKey(Key.DirectionCenter) }
+        assertEquals(1, jellyfinClicks)
+
+        // Saving URL only shows 未ログイン on root, and logging in shows alice @ jf.example.com + ログアウト
+        runBlocking {
+            repository.saveJellyfinUrl("https://jf.example.com")
+        }
+        compose.waitUntil {
+            compose.onAllNodesWithText("ユーザー名とパスワードでログイン").fetchSemanticsNodes().isNotEmpty()
+        }
+
         runBlocking {
             repository.saveJellyfinCredentials(
                 url = "https://jf.example.com",
@@ -213,6 +237,15 @@ class ConnectionSettingsContentTest {
                 accessToken = "tok-1",
             )
         }
+        compose.waitUntil {
+            compose.onAllNodesWithText("ログアウト").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNode(hasText("ログアウト") and hasClickAction()).requestFocus()
+            .performKeyInput { pressKey(Key.DirectionCenter) }
+        assertEquals(1, jellyfinLogoutClicks)
+
+        compose.onNode(hasText("接続設定に戻る") and hasClickAction()).requestFocus()
+            .performKeyInput { pressKey(Key.DirectionCenter) }
         compose.waitUntil {
             compose.onAllNodesWithText("alice @ jf.example.com").fetchSemanticsNodes().isNotEmpty()
         }

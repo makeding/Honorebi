@@ -274,6 +274,15 @@ internal fun ColumnScope.SettingCategoryContentHost(
                         "EDCB (IPアドレス)" -> viewModel.updateEdcbIp(input)
                         "EDCB (TCPポート)" -> viewModel.updateEdcbPort(input)
                         "Mirakurun (IPアドレス)" -> viewModel.updateMirakurunIp(input)
+                        "Jellyfin (サーバー URL)" -> {
+                            if (input.isNotBlank() &&
+                                com.beeregg2001.komorebi.data.ConnectionSourcePolicy.normalizeJellyfinUrl(input).isBlank()
+                            ) {
+                                showToast("Jellyfin サーバーの URL を正しく入力してください（例: http://192.168.1.10:8096）")
+                            } else {
+                                viewModel.updateJellyfinUrl(input)
+                            }
+                        }
                         else -> {
                             val key = when (title) {
                                 "EDCB (HTTP/HTTPSポート)" -> SettingsRepository.EDCB_HTTP_PORT
@@ -315,7 +324,18 @@ internal fun ColumnScope.SettingCategoryContentHost(
                 ) { id, secret -> repository.saveCloudflareAccessCredentials(id, secret) }
             },
             onEditJellyfin = {
-                controller.activeDialog = SettingDialogState.JellyfinConnection
+                if (prefs.jellyfinUrl.isBlank()) {
+                    showToast("先にサーバー URL を設定してください")
+                } else {
+                    controller.activeDialog = SettingDialogState.JellyfinConnection
+                }
+            },
+            onWebSetupJellyfin = {
+                controller.activeDialog = SettingDialogState.ConnectionSetup("JELLYFIN")
+            },
+            onLogoutJellyfin = {
+                viewModel.disconnectJellyfin(keepUrl = true)
+                showToast("Jellyfin からログアウトしました")
             },
             itemRs = focusRequesters.itemRequesters(SettingsCategory.CONNECTION),
             sidebarR = focusRequesters.categoryRequester(SettingsCategory.CONNECTION),

@@ -48,6 +48,7 @@ class JellyfinConnectionDialogTest {
         }
 
         compose.onNodeWithText("API トークン", substring = true, useUnmergedTree = true).assertDoesNotExist()
+        compose.onNodeWithText("サーバー URL: http://192.168.1.10:8096", useUnmergedTree = true).assertIsDisplayed()
         compose.onNodeWithText("現在の接続先: alice @ 192.168.1.10:8096", useUnmergedTree = true).assertIsDisplayed()
         compose.onNodeWithTag("jellyfin-status").assertIsDisplayed()
         compose.onNodeWithText("キャンセル").assertIsDisplayed()

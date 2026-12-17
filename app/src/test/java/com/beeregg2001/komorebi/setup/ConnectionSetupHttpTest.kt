@@ -344,4 +344,77 @@ class ConnectionSetupHttpTest {
             server.stop(0, 1000)
         }
     }
+
+    @Test fun jellyfinLoginAndLogoutRoutesValidateTokenPersistAndKeepUrlOnLogout() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Application>()
+        val repository = SettingsRepository(context)
+        val gson = GsonBuilder().serializeNulls().create()
+        val session = ConnectionSetupSession("jf-auth-token")
+        var lastLoginReq: JellyfinLoginRequest? = null
+        val server = embeddedServer(CIO, host = "127.0.0.1", port = 0) {
+            routing {
+                connectionSetupRoutes(
+                    session = { session },
+                    read = { repository.connectionSettings() },
+                    save = { repository.saveConnectionSettings(it) },
+                    readAsset = { path -> context.assets.open(path).use { it.readBytes() } },
+                    loginJellyfin = { req ->
+                        lastLoginReq = req
+                        repository.saveJellyfinCredentials(
+                            url = req.url,
+                            username = req.username,
+                            userId = "u-login",
+                            accessToken = "tok-login",
+                            enabled = true,
+                        )
+                        ConnectionJellyfinSettings(
+                            enabled = true,
+                            url = req.url,
+                            username = req.username,
+                            tokenConfigured = true,
+                        )
+                    },
+                    logoutJellyfin = {
+                        repository.clearJellyfinCredentials(keepUrl = true)
+                        repository.connectionSettings().jellyfin
+                    },
+                )
+            }
+        }.start(wait = false)
+        try {
+            val port = server.engine.resolvedConnectors().first().port
+            val client = OkHttpClient()
+            fun post(path: String, body: String, token: String = "jf-auth-token"): Pair<Int, String> {
+                val request = Request.Builder().url("http://127.0.0.1:$port$path")
+                    .header("X-Setup-Token", token)
+                    .post(body.toRequestBody("application/json".toMediaType())).build()
+                return client.newCall(request).execute().use { it.code to it.body!!.string() }
+            }
+
+            assertEquals(401, post("/api/connections/jellyfin/login", """{"url":"http://192.168.1.10:8096","username":"alice","password":""}""", token = "bad").first)
+            assertEquals(400, post("/api/connections/jellyfin/login", """{"url":"http://192.168.1.10:8096","username":"  ","password":""}""").first)
+
+            val loginRes = post("/api/connections/jellyfin/login", """{"url":"192.168.1.10:8096/","username":"alice","password":""}""")
+            assertEquals(loginRes.second, 200, loginRes.first)
+            assertEquals("http://192.168.1.10:8096", lastLoginReq?.url)
+            assertEquals("alice", lastLoginReq?.username)
+            assertEquals("", lastLoginReq?.password)
+            val loggedIn = gson.fromJson(loginRes.second, ConnectionJellyfinSettings::class.java)
+            assertTrue(loggedIn.enabled)
+            assertTrue(loggedIn.tokenConfigured)
+            assertEquals("alice", loggedIn.username)
+            assertNull(loggedIn.apiToken)
+
+            val logoutRes = post("/api/connections/jellyfin/logout", """{}""")
+            assertEquals(logoutRes.second, 200, logoutRes.first)
+            val loggedOut = gson.fromJson(logoutRes.second, ConnectionJellyfinSettings::class.java)
+            assertFalse(loggedOut.enabled)
+            assertFalse(loggedOut.tokenConfigured)
+            assertEquals("http://192.168.1.10:8096", loggedOut.url)
+            assertEquals("", loggedOut.username)
+        } finally {
+            session.revoke()
+            server.stop(0, 1000)
+        }
+    }
 }
