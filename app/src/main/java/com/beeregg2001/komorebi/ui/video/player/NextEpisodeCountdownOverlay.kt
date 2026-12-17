@@ -50,6 +50,25 @@ internal fun NextEpisodeCountdownOverlay(
     onPlayNow: () -> Unit,
     onCancel: () -> Unit
 ) {
+    NextEpisodeCountdownOverlay(
+        title = maskSpoilerTitle(
+            program.title,
+            enabled = LocalSpoilerBlurEnabled.current,
+            isWatched = program.playbackPosition > 5.0,
+        ),
+        progress = progress,
+        onPlayNow = onPlayNow,
+        onCancel = onCancel,
+    )
+}
+
+@Composable
+internal fun NextEpisodeCountdownOverlay(
+    title: String,
+    progress: Float,
+    onPlayNow: () -> Unit,
+    onCancel: () -> Unit
+) {
     val playNowRequester = remember { FocusRequester() }
     LaunchedEffect(Unit) {
         delay(50)
@@ -90,11 +109,7 @@ internal fun NextEpisodeCountdownOverlay(
                 overflow = TextOverflow.Ellipsis
             )
             Text(
-                text = maskSpoilerTitle(
-                    program.title,
-                    enabled = LocalSpoilerBlurEnabled.current,
-                    isWatched = program.playbackPosition > 5.0,
-                ),
+                text = title,
                 style = MaterialTheme.typography.bodyMedium,
                 color = Color.White.copy(alpha = 0.86f),
                 maxLines = 2,

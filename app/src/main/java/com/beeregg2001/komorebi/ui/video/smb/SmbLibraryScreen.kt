@@ -87,6 +87,13 @@ fun SmbLibraryScreen(
 
     val sortType by viewModel.sortType.collectAsState()
     val sortOrder by viewModel.sortOrder.collectAsState()
+    val displayFileList = remember(fileList, sortType, sortOrder) {
+        if (sortType == SmbSortType.NAME) {
+            SmbEpisodeResolver.sortByEpisode(fileList, ascending = sortOrder == SmbSortOrder.ASC)
+        } else {
+            fileList
+        }
+    }
 
     val pinnedFolders by viewModel.pinnedFolders.collectAsState()
     val noHistoryFolders by viewModel.noHistoryFolders.collectAsState()
@@ -273,7 +280,7 @@ fun SmbLibraryScreen(
                     Box(Modifier.fillMaxSize()) {
                         if (isListView) {
                             SmbListContent(
-                                items = fileList,
+                                items = displayFileList,
                                 historyByPath = smbHistoryByPath,
                                 onItemClick = { item ->
                                     if (item.isDirectory) {
@@ -295,7 +302,7 @@ fun SmbLibraryScreen(
                             )
                         } else {
                             SmbGridContent(
-                                items = fileList,
+                                items = displayFileList,
                                 historyByPath = smbHistoryByPath,
                                 onItemClick = { item ->
                                     if (item.isDirectory) {
@@ -320,7 +327,7 @@ fun SmbLibraryScreen(
                     }
                     key(currentPath, activeSearchQuery) {
                         LibraryFeedback(
-                            hasContent = fileList.isNotEmpty(),
+                            hasContent = displayFileList.isNotEmpty(),
                             loading = isLoading,
                             error = errorMessage,
                             failureTitle = if (activeSearchQuery.isNotEmpty()) "ファイルを検索できませんでした" else "フォルダーを読み込めませんでした",
@@ -328,7 +335,7 @@ fun SmbLibraryScreen(
                             retryRequester = retryRequester,
                             onRetry = viewModel::retryCurrentRequest,
                             onRecovery = {
-                                if (fileList.isNotEmpty()) ticketManager.issue(FocusTicket.LIST_TOP)
+                                if (displayFileList.isNotEmpty()) ticketManager.issue(FocusTicket.LIST_TOP)
                                 else focuses.backButton.safeRequestFocus("SmbEmptyRecovery")
                             },
                             modifier = Modifier.fillMaxSize(),
