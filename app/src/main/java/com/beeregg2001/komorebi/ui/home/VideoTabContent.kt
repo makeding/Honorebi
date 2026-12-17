@@ -43,6 +43,7 @@ import com.beeregg2001.komorebi.common.ProgramTimeFormatter
 import com.beeregg2001.komorebi.common.maskSpoilerTitle
 import com.beeregg2001.komorebi.common.safeRequestFocus
 import com.beeregg2001.komorebi.common.safeRequestFocusWithRetry
+import com.beeregg2001.komorebi.data.api.jellyfin.isReady
 import com.beeregg2001.komorebi.data.mapper.KonomiDataMapper
 import com.beeregg2001.komorebi.data.model.KonomiHistoryProgram
 import com.beeregg2001.komorebi.data.model.RecordedProgram
@@ -63,7 +64,7 @@ import java.time.OffsetDateTime
 
 private const val TAG = "VideoTabContent"
 
-internal enum class VideoBannerFocus { RECORDINGS, ON_AIR, SMB }
+internal enum class VideoBannerFocus { RECORDINGS, ON_AIR, SMB, JELLYFIN }
 private enum class PlayerReturnRestoreResult { WAITING, RESTORED, FAILED }
 
 @RequiresApi(Build.VERSION_CODES.O)
@@ -198,6 +199,7 @@ fun VideoTabContent(
     onContentReady: () -> Unit = {},
     contentTopRequestId: Long = 0L,
     onShowSmbLibrary: () -> Unit = {},
+    onShowJellyfinLibrary: () -> Unit = {},
     onSmbSelected: (com.beeregg2001.komorebi.ui.video.smb.SmbItem, Long) -> Unit = { _, _ -> },
     onShowOnAir: () -> Unit = {},
     topBarFocusRequester: FocusRequester? = null,
@@ -216,6 +218,8 @@ fun VideoTabContent(
 
     val programDetail by recordViewModel.programDetail.collectAsState()
     val backendType by settingViewModel.backendType.collectAsState()
+    val jellyfinSettings by settingViewModel.jellyfinSettings.collectAsState()
+    val showJellyfinBanner = jellyfinSettings.isReady
 
     val playbackReturnProgramId = lastPlayedProgramId
     val recentItems = remember(recentRecordings, playbackReturnProgramId) {
@@ -300,6 +304,7 @@ fun VideoTabContent(
     val recordingsRequester = contentFirstItemRequester
     val onAirRequester = remember { FocusRequester() }
     val smbRequester = remember { FocusRequester() }
+    val jellyfinRequester = remember { FocusRequester() }
     val cardFocusRequesters = remember { mutableStateMapOf<VideoCardFocus, FocusRequester>() }
 
     LaunchedEffect(recordViewModel) {
@@ -405,6 +410,7 @@ fun VideoTabContent(
                 VideoBannerFocus.RECORDINGS -> recordingsRequester
                 VideoBannerFocus.ON_AIR -> onAirRequester
                 VideoBannerFocus.SMB -> smbRequester
+                VideoBannerFocus.JELLYFIN -> if (showJellyfinBanner) jellyfinRequester else smbRequester
             }
         } else {
             onAirRequester
@@ -516,6 +522,7 @@ fun VideoTabContent(
                     VideoBannerFocus.RECORDINGS -> recordingsRequester
                     VideoBannerFocus.ON_AIR -> onAirRequester
                     VideoBannerFocus.SMB -> smbRequester
+                    VideoBannerFocus.JELLYFIN -> if (showJellyfinBanner) jellyfinRequester else smbRequester
                 }
                 coroutineScope.launch {
                     listState.scrollToItem(0)
@@ -687,7 +694,11 @@ fun VideoTabContent(
                             .then(upToTopBarModifier)
                             .focusProperties {
                                 left = onAirRequester
-                                right = if (hasGachaCandidate) gachaRequester else FocusRequester.Cancel
+                                right = when {
+                                    showJellyfinBanner -> jellyfinRequester
+                                    hasGachaCandidate -> gachaRequester
+                                    else -> FocusRequester.Cancel
+                                }
                                 up = upTarget
                             }
                             .bottomBoundaryDown(allContentRowsEmpty, onNextTab),
@@ -709,6 +720,40 @@ fun VideoTabContent(
                             )
                         },
                     )
+
+                    if (showJellyfinBanner) {
+                        JellyfinLibraryBannerButton(
+                            modifier = Modifier
+                                .weight(1f)
+                                .focusRequester(jellyfinRequester)
+                                .then(downToFirstRowModifier)
+                                .then(upToTopBarModifier)
+                                .focusProperties {
+                                    left = smbRequester
+                                    right = if (hasGachaCandidate) gachaRequester else FocusRequester.Cancel
+                                    up = upTarget
+                                }
+                                .bottomBoundaryDown(allContentRowsEmpty, onNextTab),
+                            onClick = {
+                                lastFocusedCard = null
+                                homeViewModel.lastVideoCardFocus = null
+                                lastFocusedBanner = VideoBannerFocus.JELLYFIN
+                                homeViewModel.lastVideoBannerFocus = VideoBannerFocus.JELLYFIN
+                                onShowJellyfinLibrary()
+                            },
+                            onFocus = {
+                                focusedProgramId = null
+                                lastFocusedCard = null
+                                homeViewModel.lastVideoCardFocus = null
+                                lastFocusedBanner = VideoBannerFocus.JELLYFIN
+                                homeViewModel.lastVideoBannerFocus = VideoBannerFocus.JELLYFIN
+                                focusedHeroPreview = VideoHeroPreview(
+                                    title = "Jellyfin",
+                                    metaLine = "映画・ドラマ・アニメライブラリ",
+                                )
+                            },
+                        )
+                    }
 
                     if (hasGachaCandidate) {
                         val colors = KomorebiTheme.colors
@@ -738,7 +783,7 @@ fun VideoTabContent(
                                 .then(downToFirstRowModifier)
                                 .then(upToTopBarModifier)
                                 .focusProperties {
-                                    left = smbRequester
+                                    left = if (showJellyfinBanner) jellyfinRequester else smbRequester
                                     right = FocusRequester.Cancel
                                     up = upTarget
                                 }

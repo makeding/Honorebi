@@ -10,6 +10,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.VideoLibrary
 import androidx.compose.material.icons.filled.FolderShared
 import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.LiveTv
@@ -728,6 +729,21 @@ fun SmbLibraryBannerButton(
     VideoQuickEntryPill(
         label = "ファイル",
         icon = Icons.Default.FolderShared,
+        onClick = onClick,
+        onFocus = onFocus,
+        modifier = modifier,
+    )
+}
+
+@Composable
+fun JellyfinLibraryBannerButton(
+    onClick: () -> Unit,
+    onFocus: () -> Unit = {},
+    modifier: Modifier = Modifier
+) {
+    VideoQuickEntryPill(
+        label = "Jellyfin",
+        icon = Icons.Default.VideoLibrary,
         onClick = onClick,
         onFocus = onFocus,
         modifier = modifier,

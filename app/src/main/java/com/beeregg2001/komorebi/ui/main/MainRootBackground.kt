@@ -128,6 +128,21 @@ fun MainRootBackground(
                     )
                 }
 
+                state.isJellyfinLibraryOpen -> {
+                    com.beeregg2001.komorebi.ui.video.jellyfin.JellyfinLibraryScreen(
+                        onBack = {
+                            state.isJellyfinLibraryOpen = false
+                            state.overlayReturnFocusTick++
+                        },
+                        onPlayItem = { item, episodes ->
+                            state.playbackState.enterJellyfin(item, episodes, item.playbackPositionMs)
+                        },
+                        isReturningFromPlayer = state.playbackState.isReturningFromPlayer,
+                        lastPlayedItemId = state.playbackState.lastPlayedJellyfinItemId,
+                        onReturnFocusConsumed = { state.playbackState.isReturningFromPlayer = false },
+                    )
+                }
+
                 state.isOnAirOpen -> {
                     com.beeregg2001.komorebi.ui.onair.OnAirScreen(
                         konomiIp = konomiIp,
@@ -236,6 +251,12 @@ fun MainRootBackground(
                                 badgeLabel = "再生中",
                                 isPlaying = true,
                             )
+                            is PlaybackTarget.Jellyfin -> InternalNowPlayingState(
+                                title = target.item.name,
+                                subtitle = target.item.seriesName?.takeIf { it.isNotBlank() } ?: "Jellyfin",
+                                badgeLabel = "再生中",
+                                isPlaying = true,
+                            )
                             PlaybackTarget.None -> null
                         }
                     } else {
@@ -313,6 +334,7 @@ fun MainRootBackground(
                         onShowAllRecordings = { state.isRecordListOpen = true },
                         onShowSeriesList = { state.isSeriesListOpen = true },
                         onShowSmbLibrary = { state.isSmbLibraryOpen = true },
+                        onShowJellyfinLibrary = { state.isJellyfinLibraryOpen = true },
                         onSmbSelected = { item, resumeMs ->
                             state.playbackState.enterSmb(item, resumeMs)
                         },

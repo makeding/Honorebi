@@ -50,6 +50,7 @@ class MainRootNavigationControllerTest {
         state.selectedReserve = reserve
         state.isEpgJumpMenuOpen = true
         state.isSmbLibraryOpen = true
+        state.isJellyfinLibraryOpen = true
         state.isOnAirOpen = true
         state.isRecordListOpen = true
         state.isSeriesListOpen = true
@@ -99,6 +100,9 @@ class MainRootNavigationControllerTest {
         // 13
         assertEquals(MainRootBackAction.CLOSE_SMB_LIBRARY, resolveMainRootBackAction(state))
         state.isSmbLibraryOpen = false
+        // 13b
+        assertEquals(MainRootBackAction.CLOSE_JELLYFIN_LIBRARY, resolveMainRootBackAction(state))
+        state.isJellyfinLibraryOpen = false
         // 14
         assertEquals(MainRootBackAction.CLOSE_ON_AIR, resolveMainRootBackAction(state))
         state.isOnAirOpen = false

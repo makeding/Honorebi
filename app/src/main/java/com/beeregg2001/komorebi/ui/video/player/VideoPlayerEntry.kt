@@ -6,6 +6,7 @@ import android.os.Build
 import androidx.annotation.RequiresApi
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
+import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinVodItem
 import com.beeregg2001.komorebi.data.model.Channel
 import com.beeregg2001.komorebi.data.model.RecordedProgram
 import com.beeregg2001.komorebi.ui.player.RecordedPlaybackToken
@@ -21,6 +22,8 @@ import com.beeregg2001.komorebi.viewmodel.VideoPlayerViewModel
 fun VideoPlayerScreen(
     program: RecordedProgram?, smbItem: SmbItem? = null,
     smbMetadata: SmbPlaybackMetadata? = smbItem?.let(SmbPlaybackMetadata::from),
+    jellyfinItem: JellyfinVodItem? = null,
+    jellyfinEpisodes: List<JellyfinVodItem> = emptyList(),
     initialPositionMs: Long = 0, initialQuality: String = "1080p-60fps", isNetworkAvailable: Boolean = true,
     showControls: Boolean, onShowControlsChange: (Boolean) -> Unit, isSubMenuOpen: Boolean,
     onSubMenuToggle: (Boolean) -> Unit, isSceneSearchOpen: Boolean, onSceneSearchToggle: (Boolean) -> Unit,
@@ -33,7 +36,24 @@ fun VideoPlayerScreen(
     onBackPressed: () -> Unit, onShowToast: (String) -> Unit, isPiPMode: Boolean = false, onPiPRequested: () -> Unit = {},
     videoPlayerViewModel: VideoPlayerViewModel, settingsViewModel: SettingsViewModel,
 ) {
-    if (program == null) {
+    if (jellyfinItem != null) {
+        key(jellyfinItem.id) {
+            JellyfinPlayerScreen(
+                item = jellyfinItem,
+                episodes = jellyfinEpisodes,
+                initialPositionMs = initialPositionMs,
+                showControls = showControls,
+                onShowControlsChange = onShowControlsChange,
+                isSubMenuOpen = isSubMenuOpen,
+                onSubMenuToggle = onSubMenuToggle,
+                onBackPressed = onBackPressed,
+                onShowToast = onShowToast,
+                isPiPMode = isPiPMode,
+                onPiPRequested = onPiPRequested,
+                settingsViewModel = settingsViewModel,
+            )
+        }
+    } else if (program == null) {
         val metadata = requireNotNull(smbMetadata)
         key(metadata.stableId) {
             SmbPlayerScreen(requireNotNull(smbItem), metadata, initialPositionMs, showControls, onShowControlsChange, isSubMenuOpen, onSubMenuToggle, onBackPressed, onShowToast, isPiPMode, onPiPRequested, settingsViewModel, saveHistory = shouldPersistWatchHistory())

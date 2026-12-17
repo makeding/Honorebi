@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinVodItem
 import com.beeregg2001.komorebi.data.model.Channel
 import com.beeregg2001.komorebi.data.model.RecordedProgram
 import com.beeregg2001.komorebi.data.remote.HonomiRemoteCommand
@@ -19,6 +20,10 @@ sealed interface PlaybackTarget {
     data class Live(val channel: Channel) : PlaybackTarget
     data class Recorded(val program: RecordedProgram) : PlaybackTarget
     data class Smb(val item: SmbItem, val saveHistory: Boolean = true) : PlaybackTarget
+    data class Jellyfin(
+        val item: JellyfinVodItem,
+        val episodes: List<JellyfinVodItem> = emptyList(),
+    ) : PlaybackTarget
 }
 
 /**
@@ -146,6 +151,9 @@ class PlaybackSessionState {
     var lastPlayedSmbPath by mutableStateOf<String?>(null)
     var smbLaunchSerial by mutableLongStateOf(0L)
         private set
+    var lastPlayedJellyfinItemId by mutableStateOf<String?>(null)
+    var jellyfinLaunchSerial by mutableLongStateOf(0L)
+        private set
 
     val isPlaybackActive: Boolean get() = playbackPhase !is PlaybackPhase.Idle
     /**
@@ -168,6 +176,7 @@ class PlaybackSessionState {
     val livePlayback: PlaybackTarget.Live? get() = playbackTarget as? PlaybackTarget.Live
     val recordedPlayback: PlaybackTarget.Recorded? get() = playbackTarget as? PlaybackTarget.Recorded
     val smbPlayback: PlaybackTarget.Smb? get() = playbackTarget as? PlaybackTarget.Smb
+    val jellyfinPlayback: PlaybackTarget.Jellyfin? get() = playbackTarget as? PlaybackTarget.Jellyfin
 
     fun enterLive(
         channel: Channel,
@@ -197,6 +206,20 @@ class PlaybackSessionState {
         smbLaunchSerial += 1L
         startPlayback(PlaybackTarget.Smb(item, saveHistory = saveHistory), initialPositionMs)
         lastPlayedSmbPath = item.path
+        showPlayerControls = true
+        isReturningFromPlayer = false
+        isMiniPlayerMode = false
+    }
+
+    fun enterJellyfin(
+        item: JellyfinVodItem,
+        episodes: List<JellyfinVodItem> = emptyList(),
+        initialPositionMs: Long = item.playbackPositionMs,
+    ) {
+        invalidatePlaybackOpenIntents()
+        jellyfinLaunchSerial += 1L
+        startPlayback(PlaybackTarget.Jellyfin(item = item, episodes = episodes), initialPositionMs)
+        lastPlayedJellyfinItemId = item.id
         showPlayerControls = true
         isReturningFromPlayer = false
         isMiniPlayerMode = false

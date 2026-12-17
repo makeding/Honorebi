@@ -104,6 +104,7 @@ class MainRootState {
     var isRecordListOpen by mutableStateOf(false)
     var isSeriesListOpen by mutableStateOf(false)
     var isSmbLibraryOpen by mutableStateOf(false)
+    var isJellyfinLibraryOpen by mutableStateOf(false)
     var isOnAirOpen by mutableStateOf(false)
 
     fun closeOnAir() {
@@ -163,6 +164,7 @@ class MainRootState {
         isRecordListOpen ||
             isSeriesListOpen ||
             isSmbLibraryOpen ||
+            isJellyfinLibraryOpen ||
             isOnAirOpen
 
     /** Reservation-specific detail/edit/delete modals (used by ReserveListScreen focus suspension & restore). */
@@ -242,6 +244,7 @@ class MainRootState {
         isRecordListOpen = false
         isSeriesListOpen = false
         isSmbLibraryOpen = false
+        isJellyfinLibraryOpen = false
         isOnAirOpen = false
         isEpgJumpMenuOpen = false
         showDeleteConfirmDialog = false

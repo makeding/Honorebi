@@ -251,7 +251,8 @@ fun MainRootScreen(
     val isOsPipEligible = state.playbackState.isPlaybackActive &&
         (renderTarget is PlaybackTarget.Live ||
             renderTarget is PlaybackTarget.Recorded ||
-            renderTarget is PlaybackTarget.Smb) &&
+            renderTarget is PlaybackTarget.Smb ||
+            renderTarget is PlaybackTarget.Jellyfin) &&
         !state.isSettingsOpen &&
         !screensaverHostState.isVisible
     val osPipAutoEnter = deepTv.backgroundPlaybackMode == BackgroundPlaybackMode.PIP
@@ -263,7 +264,8 @@ fun MainRootScreen(
             !isTifLiveTarget &&
             (renderTarget is PlaybackTarget.Live ||
                 renderTarget is PlaybackTarget.Recorded ||
-                renderTarget is PlaybackTarget.Smb)
+                renderTarget is PlaybackTarget.Smb ||
+                renderTarget is PlaybackTarget.Jellyfin)
 
     val defaultSystemChannel = remember(groupedChannels) {
         val channels = groupedChannels.values.flatten()
@@ -462,6 +464,7 @@ fun MainRootScreen(
                     }
                     state.playbackState.recordedPlayback != null -> "Recorded"
                     state.playbackState.renderPlaybackTarget is PlaybackTarget.Smb -> "Smb"
+                    state.playbackState.renderPlaybackTarget is PlaybackTarget.Jellyfin -> "Jellyfin"
                     else -> "Idle"
                 }
             }
@@ -489,7 +492,8 @@ fun MainRootScreen(
                             !currentIsTifLive &&
                             (currentRenderTarget is PlaybackTarget.Live ||
                                 currentRenderTarget is PlaybackTarget.Recorded ||
-                                currentRenderTarget is PlaybackTarget.Smb)
+                                currentRenderTarget is PlaybackTarget.Smb ||
+                                currentRenderTarget is PlaybackTarget.Jellyfin)
                     },
                     currentPlaybackEpochNow = { state.playbackState.playbackSessionEpoch },
                     currentContentTypeNow = resolveRemoteContentType,

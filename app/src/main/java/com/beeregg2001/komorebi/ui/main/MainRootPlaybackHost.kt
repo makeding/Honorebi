@@ -304,6 +304,33 @@ fun MainRootPlaybackHost(
                 }
             }
 
+            is PlaybackTarget.Jellyfin -> {
+                key(target.item.id, state.playbackState.jellyfinLaunchSerial) {
+                    VideoPlayerScreen(
+                        videoPlayerViewModel = hiltViewModel(),
+                        settingsViewModel = hiltViewModel(),
+                        program = null,
+                        jellyfinItem = target.item,
+                        jellyfinEpisodes = target.episodes,
+                        initialPositionMs = state.playbackState.initialPlaybackPositionMs,
+                        initialQuality = data.defaultVideoQuality,
+                        isNetworkAvailable = data.isNetworkAvailable,
+                        showControls = state.playbackState.showPlayerControls && !suppressChrome,
+                        onShowControlsChange = { state.playbackState.showPlayerControls = it },
+                        isSubMenuOpen = state.playbackState.isPlayerSubMenuOpen && !suppressChrome,
+                        onSubMenuToggle = { state.playbackState.isPlayerSubMenuOpen = it },
+                        isSceneSearchOpen = state.playbackState.isPlayerSceneSearchOpen && !suppressChrome,
+                        onSceneSearchToggle = { state.playbackState.isPlayerSceneSearchOpen = it },
+                        onBackPressed = { state.playbackState.leavePlayback() },
+                        onShowToast = state::showToast,
+                        isPiPMode = state.playbackState.isMiniPlayerMode,
+                        onPiPRequested = {
+                            state.playbackState.enterMiniPlayer()
+                        },
+                    )
+                }
+            }
+
             PlaybackTarget.None -> Unit
         }
     }
