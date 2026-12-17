@@ -32,6 +32,19 @@
     <init>(...);
     <fields>;
 }
+-keep class com.beeregg2001.komorebi.data.ConnectionJellyfinSettings {
+    <init>(...);
+    <fields>;
+}
+-keep class com.beeregg2001.komorebi.setup.JellyfinConnectionTestRequest {
+    <init>(...);
+    <fields>;
+}
+-keep class com.beeregg2001.komorebi.setup.JellyfinConnectionTestResult {
+    <init>(...);
+    <fields>;
+}
+-keep class com.beeregg2001.komorebi.data.api.jellyfin.** { *; }
 -keep class com.beeregg2001.komorebi.viewmodel.SmbServer {
     <init>(...);
     <fields>;

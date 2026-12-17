@@ -257,7 +257,7 @@ export function validJellyfin(j: JellyfinSettings): boolean {
   return (
     j.tokenConfigured ||
     (j.apiToken !== null && j.apiToken.trim() !== "") ||
-    (j.username.trim() !== "" && j.password !== null)
+    j.username.trim() !== ""
   );
 }
 export function jellyfinTestBody(j: JellyfinSettings) {

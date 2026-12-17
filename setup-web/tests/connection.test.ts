@@ -173,15 +173,18 @@ describe("connection form behavior", () => {
     const unconfigured: JellyfinSettings = {
       enabled: true,
       url: "http://192.168.1.10:8096",
-      username: "bob",
+      username: "",
       password: null,
       apiToken: null,
       tokenConfigured: false,
     };
     expect(validJellyfin(unconfigured)).toBe(false);
-    expect(validJellyfin({ ...unconfigured, password: "secret" })).toBe(true);
+    expect(validJellyfin({ ...unconfigured, username: "bob" })).toBe(true);
+    expect(validJellyfin({ ...unconfigured, username: "bob", password: "" })).toBe(true);
+    expect(canTestJellyfin({ ...unconfigured, username: "bob" })).toBe(true);
+    expect(validJellyfin({ ...unconfigured, username: "bob", password: "secret" })).toBe(true);
     expect(validJellyfin({ ...unconfigured, username: "", apiToken: "tok" })).toBe(true);
-    expect(saveBody({ ...normalized, jellyfin: { ...unconfigured, password: "secret" } }).jellyfin).toEqual({
+    expect(saveBody({ ...normalized, jellyfin: { ...unconfigured, username: "bob", password: "secret" } }).jellyfin).toEqual({
       enabled: true,
       url: "http://192.168.1.10:8096",
       username: "bob",

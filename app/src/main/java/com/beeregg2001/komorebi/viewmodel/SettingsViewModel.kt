@@ -15,9 +15,11 @@ import androidx.annotation.Keep
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import coil.imageLoader
+import com.beeregg2001.komorebi.data.ConnectionAccessSettings
 import com.beeregg2001.komorebi.data.ConnectionSourcePolicy
 import com.beeregg2001.komorebi.data.JellyfinSettingsSnapshot
 import com.beeregg2001.komorebi.data.SettingsRepository
+import com.beeregg2001.komorebi.data.api.interceptor.CloudflareAccessConfiguration
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -932,11 +934,42 @@ class SettingsViewModel @Inject constructor(
         val deviceId: String,
     )
 
+    private fun effectiveJellyfinAccessConfig(
+        normalizedUrl: String,
+        submittedAccess: ConnectionAccessSettings? = null,
+    ): CloudflareAccessConfiguration {
+        val base = settingsRepository.cloudflareAccessConfiguration.value
+        val jellyfinOrigin = CloudflareAccessConfiguration.origin(normalizedUrl, "443", "https")
+        val clientId = if (submittedAccess != null) {
+            submittedAccess.clientId.filterNot(Char::isWhitespace)
+        } else {
+            base.clientId
+        }
+        val clientSecret = if (submittedAccess != null) {
+            submittedAccess.clientSecret?.filterNot(Char::isWhitespace) ?: base.clientSecret
+        } else {
+            base.clientSecret
+        }
+        return base.copy(
+            clientId = clientId,
+            clientSecret = clientSecret,
+            allowedOrigins = if (jellyfinOrigin != null) base.allowedOrigins + jellyfinOrigin else base.allowedOrigins,
+        )
+    }
+
+    private fun ensureNotHtmlResponse(contentType: String, body: String, normalizedUrl: String) {
+        if (contentType.contains("text/html", ignoreCase = true) || body.trimStart().startsWith("<")) {
+            Log.w("SettingsViewModel", "Jellyfin returned HTML instead of JSON for $normalizedUrl (possible Cloudflare Access redirect)")
+            throw IllegalStateException("Jellyfin サーバーから HTML が返されました（Cloudflare Access などの認証画面にリダイレクトされた可能性があります）。")
+        }
+    }
+
     private suspend fun authenticateJellyfinCredentials(
         serverUrl: String,
         username: String,
         password: String,
         apiToken: String,
+        submittedAccess: ConnectionAccessSettings? = null,
     ): JellyfinAuthOutcome = withContext(Dispatchers.IO) {
         val normalizedUrl = ConnectionSourcePolicy.normalizeJellyfinUrl(serverUrl)
         require(normalizedUrl.isNotBlank()) {
@@ -948,9 +981,16 @@ class SettingsViewModel @Inject constructor(
             "ユーザー名または API トークンを入力してください。"
         }
         val deviceId = settingsRepository.getOrCreateJellyfinDeviceId()
+        val accessConfig = effectiveJellyfinAccessConfig(normalizedUrl, submittedAccess)
         try {
             if (cleanToken.isNotBlank()) {
-                val (resolvedUser, resolvedUserId) = verifyJellyfinApiToken(normalizedUrl, deviceId, cleanToken, cleanUser)
+                val (resolvedUser, resolvedUserId) = verifyJellyfinApiToken(
+                    normalizedUrl = normalizedUrl,
+                    deviceId = deviceId,
+                    token = cleanToken,
+                    fallbackUsername = cleanUser,
+                    accessConfig = accessConfig,
+                )
                 JellyfinAuthOutcome(
                     url = normalizedUrl,
                     username = resolvedUser,
@@ -962,12 +1002,14 @@ class SettingsViewModel @Inject constructor(
                 val payload = gson.toJson(mapOf("Username" to cleanUser, "Pw" to password))
                 val request = Request.Builder()
                     .url("$normalizedUrl/Users/AuthenticateByName")
+                    .tag(CloudflareAccessConfiguration::class.java, accessConfig)
                     .header("Authorization", buildJellyfinAuthHeader(deviceId))
                     .header("Accept", "application/json")
                     .post(payload.toRequestBody("application/json; charset=utf-8".toMediaType()))
                     .build()
                 accessOkHttpClient.newCall(request).execute().use { response ->
                     if (!response.isSuccessful) {
+                        Log.w("SettingsViewModel", "Jellyfin AuthenticateByName failed: HTTP ${response.code} for $normalizedUrl")
                         throw IllegalStateException(
                             when (response.code) {
                                 400, 401, 403 -> "ユーザー名またはパスワードが正しくありません。"
@@ -976,7 +1018,9 @@ class SettingsViewModel @Inject constructor(
                             }
                         )
                     }
+                    val contentType = response.header("Content-Type").orEmpty()
                     val body = response.body?.string().orEmpty()
+                    ensureNotHtmlResponse(contentType, body, normalizedUrl)
                     val mapType = object : TypeToken<Map<String, Any?>>() {}.type
                     val parsed = gson.fromJson<Map<String, Any?>>(body, mapType)
                         ?: throw IllegalStateException("Jellyfin からの応答を解析できませんでした。")
@@ -1003,9 +1047,14 @@ class SettingsViewModel @Inject constructor(
             throw e
         } catch (e: IllegalStateException) {
             throw e
-        } catch (_: java.io.IOException) {
+        } catch (e: com.google.gson.JsonSyntaxException) {
+            Log.w("SettingsViewModel", "Jellyfin response JSON parse failed for $normalizedUrl", e)
+            throw IllegalStateException("Jellyfin からの応答を解析できませんでした。")
+        } catch (e: java.io.IOException) {
+            Log.w("SettingsViewModel", "Jellyfin I/O error for $normalizedUrl", e)
             throw IllegalStateException("Jellyfin サーバーへ接続できませんでした。URL やネットワーク接続を確認してください。")
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            Log.w("SettingsViewModel", "Jellyfin unexpected auth error for $normalizedUrl", e)
             throw IllegalStateException("Jellyfin の接続に失敗しました。")
         }
     }
@@ -1034,16 +1083,20 @@ class SettingsViewModel @Inject constructor(
         deviceId: String,
         token: String,
         fallbackUsername: String,
+        accessConfig: CloudflareAccessConfiguration = effectiveJellyfinAccessConfig(normalizedUrl),
     ): Pair<String, String> {
         val meRequest = Request.Builder()
             .url("$normalizedUrl/Users/Me")
+            .tag(CloudflareAccessConfiguration::class.java, accessConfig)
             .header("Authorization", buildJellyfinAuthHeader(deviceId, token))
             .header("Accept", "application/json")
             .get()
             .build()
         accessOkHttpClient.newCall(meRequest).execute().use { response ->
             if (response.isSuccessful) {
+                val contentType = response.header("Content-Type").orEmpty()
                 val body = response.body?.string().orEmpty()
+                ensureNotHtmlResponse(contentType, body, normalizedUrl)
                 val mapType = object : TypeToken<Map<String, Any?>>() {}.type
                 val parsed = runCatching { gson.fromJson<Map<String, Any?>>(body, mapType) }.getOrNull()
                 val name = (parsed?.get("Name") as? String)?.takeIf { it.isNotBlank() }
@@ -1052,17 +1105,20 @@ class SettingsViewModel @Inject constructor(
                 return name to id
             }
             if (response.code == 401 || response.code == 403) {
+                Log.w("SettingsViewModel", "Jellyfin /Users/Me rejected token: HTTP ${response.code} for $normalizedUrl")
                 throw IllegalStateException("API トークンが無効です。")
             }
         }
         val infoRequest = Request.Builder()
             .url("$normalizedUrl/System/Info")
+            .tag(CloudflareAccessConfiguration::class.java, accessConfig)
             .header("Authorization", buildJellyfinAuthHeader(deviceId, token))
             .header("Accept", "application/json")
             .get()
             .build()
         accessOkHttpClient.newCall(infoRequest).execute().use { response ->
             if (!response.isSuccessful) {
+                Log.w("SettingsViewModel", "Jellyfin /System/Info failed: HTTP ${response.code} for $normalizedUrl")
                 throw IllegalStateException(
                     when (response.code) {
                         401, 403 -> "API トークンが無効です。"
@@ -1071,6 +1127,9 @@ class SettingsViewModel @Inject constructor(
                     }
                 )
             }
+            val contentType = response.header("Content-Type").orEmpty()
+            val body = response.body?.string().orEmpty()
+            ensureNotHtmlResponse(contentType, body, normalizedUrl)
             return fallbackUsername.ifBlank { "API Key" } to ""
         }
     }
@@ -1354,8 +1413,11 @@ class SettingsViewModel @Inject constructor(
             )
         }
         val hasNewSecret = !req.apiToken.isNullOrBlank() || req.password != null
+        val stored = settingsRepository.jellyfinSettingsSnapshot()
+        val existingMatches = stored.url == normalizedUrl && stored.accessToken.isNotBlank() &&
+            (req.username.isBlank() || stored.username == req.username.trim())
         return@withContext try {
-            if (hasNewSecret) {
+            if (hasNewSecret || (!existingMatches && req.username.isNotBlank())) {
                 val outcome = authenticateJellyfinCredentials(
                     serverUrl = normalizedUrl,
                     username = req.username,
@@ -1367,25 +1429,26 @@ class SettingsViewModel @Inject constructor(
                     username = outcome.username,
                     message = "接続に成功しました（${outcome.username}）。",
                 )
+            } else if (existingMatches) {
+                val deviceId = settingsRepository.getOrCreateJellyfinDeviceId()
+                val (resolvedUser, _) = verifyJellyfinApiToken(
+                    normalizedUrl = normalizedUrl,
+                    deviceId = deviceId,
+                    token = stored.accessToken,
+                    fallbackUsername = stored.username,
+                    accessConfig = effectiveJellyfinAccessConfig(normalizedUrl),
+                )
+                com.beeregg2001.komorebi.setup.JellyfinConnectionTestResult(
+                    ok = true,
+                    username = resolvedUser,
+                    message = "接続に成功しました（$resolvedUser）。",
+                )
             } else {
-                val stored = settingsRepository.jellyfinSettingsSnapshot()
-                if (stored.url == normalizedUrl && stored.accessToken.isNotBlank() &&
-                    (req.username.isBlank() || stored.username == req.username.trim())
-                ) {
-                    val deviceId = settingsRepository.getOrCreateJellyfinDeviceId()
-                    val (resolvedUser, _) = verifyJellyfinApiToken(normalizedUrl, deviceId, stored.accessToken, stored.username)
-                    com.beeregg2001.komorebi.setup.JellyfinConnectionTestResult(
-                        ok = true,
-                        username = resolvedUser,
-                        message = "接続に成功しました（$resolvedUser）。",
-                    )
-                } else {
-                    com.beeregg2001.komorebi.setup.JellyfinConnectionTestResult(
-                        ok = false,
-                        code = "CREDENTIALS_REQUIRED",
-                        message = "パスワードまたは API トークンを入力してください。",
-                    )
-                }
+                com.beeregg2001.komorebi.setup.JellyfinConnectionTestResult(
+                    ok = false,
+                    code = "CREDENTIALS_REQUIRED",
+                    message = "ユーザー名または API トークンを入力してください。",
+                )
             }
         } catch (cancelled: kotlinx.coroutines.CancellationException) {
             throw cancelled
@@ -1419,13 +1482,17 @@ class SettingsViewModel @Inject constructor(
             val existingMatches = beforeJellyfin.url == normalizedUrl &&
                 beforeJellyfin.accessToken.isNotBlank() &&
                 (submittedJellyfin.username.isBlank() || beforeJellyfin.username == submittedJellyfin.username.trim())
-            if (hasNewToken || (hasNewPassword && (submittedPassword!!.isNotEmpty() || !existingMatches))) {
+            if (hasNewToken ||
+                (hasNewPassword && (submittedPassword!!.isNotEmpty() || !existingMatches)) ||
+                (!existingMatches && submittedJellyfin.username.isNotBlank())
+            ) {
                 val outcome = try {
                     authenticateJellyfinCredentials(
                         serverUrl = normalizedUrl,
                         username = submittedJellyfin.username,
                         password = submittedPassword.orEmpty(),
                         apiToken = submittedToken.orEmpty(),
+                        submittedAccess = snapshot.cloudflareAccess,
                     )
                 } catch (cancelled: kotlinx.coroutines.CancellationException) {
                     throw cancelled
