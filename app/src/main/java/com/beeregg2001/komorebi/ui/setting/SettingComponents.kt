@@ -490,10 +490,10 @@ fun InputDialog(
         modifier = Modifier
             .fillMaxSize()
             .background(DialogBackdropScrim)
-            .focusGroup()
             .focusProperties {
                 exit = { if (isClosing) FocusRequester.Default else FocusRequester.Cancel }
             }
+            .focusGroup()
             .handleSettingBackKey { isClosing = true; onDismiss() },
         contentAlignment = Alignment.Center
     ) {
@@ -623,8 +623,8 @@ fun LinkQrDialog(
         modifier = Modifier
             .fillMaxSize()
             .background(DialogBackdropScrim)
-            .focusGroup()
             .focusProperties { exit = { FocusRequester.Cancel } }
+            .focusGroup()
             .handleSettingBackKey { onDismiss() },
         contentAlignment = Alignment.Center,
     ) {
@@ -694,9 +694,9 @@ fun DefaultHomeGuideDialog(
         modifier = Modifier
             .fillMaxSize()
             .background(DialogBackdropScrim)
-            .focusGroup()
             // ダイアログ外（背面の設定画面）へフォーカスが逃げないようにする。
             .focusProperties { exit = { FocusRequester.Cancel } }
+            .focusGroup()
             .handleSettingBackKey { onDismiss() },
         contentAlignment = Alignment.Center,
     ) {
@@ -1020,10 +1020,10 @@ fun BatchInputDialog(onDismiss: () -> Unit, onConfirm: (String, String) -> Unit)
         modifier = Modifier
             .fillMaxSize()
             .background(DialogBackdropScrim)
-            .focusGroup()
             .focusProperties {
                 exit = { if (isClosing) FocusRequester.Default else FocusRequester.Cancel }
             }
+            .focusGroup()
             .handleSettingBackKey { isClosing = true; onDismiss() },
         contentAlignment = Alignment.Center
     ) {
@@ -1105,10 +1105,10 @@ fun SmbManualInputDialog(
         modifier = Modifier
             .fillMaxSize()
             .background(DialogBackdropScrim)
-            .focusGroup()
             .focusProperties {
                 exit = { if (isClosing) FocusRequester.Default else FocusRequester.Cancel }
             }
+            .focusGroup()
             .handleSettingBackKey { isClosing = true; onDismiss() },
         contentAlignment = Alignment.Center
     ) {
@@ -1242,10 +1242,10 @@ fun SelectionDialog(
         modifier = Modifier
             .fillMaxSize()
             .background(DialogBackdropScrim)
-            .focusGroup()
             .focusProperties {
                 exit = { if (isClosing) FocusRequester.Default else FocusRequester.Cancel }
             }
+            .focusGroup()
             .handleSettingBackKey { isClosing = true; onDismiss() },
         contentAlignment = Alignment.Center
     ) {
@@ -1368,10 +1368,10 @@ fun MultiSelectionDialog(
         modifier = Modifier
             .fillMaxSize()
             .background(DialogBackdropScrim)
-            .focusGroup()
             .focusProperties {
                 exit = { if (isClosing) FocusRequester.Default else FocusRequester.Cancel }
             }
+            .focusGroup()
             .handleSettingBackKey { isClosing = true; onDismiss() },
         contentAlignment = Alignment.Center
     ) {
@@ -1495,8 +1495,8 @@ fun ConfirmClearDialog(
         modifier = Modifier
             .fillMaxSize()
             .background(DialogBackdropScrim)
-            .focusGroup()
             .focusProperties { exit = { FocusRequester.Cancel } }
+            .focusGroup()
             .handleSettingBackKey { onDismiss() }, contentAlignment = Alignment.Center
     ) {
         ThemedDialogSurface(width = 420.dp) {
@@ -1557,10 +1557,10 @@ fun GeminiSetupDialog(
         modifier = Modifier
             .fillMaxSize()
             .background(DialogBackdropScrim)
-            .focusGroup()
             .focusProperties {
                 exit = { if (isClosing) FocusRequester.Default else FocusRequester.Cancel }
             }
+            .focusGroup()
             .handleSettingBackKey { isClosing = true; onDismiss() }, contentAlignment = Alignment.Center
     ) {
         ThemedDialogSurface(width = 680.dp) {

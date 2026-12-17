@@ -55,10 +55,10 @@ fun CloudflareAccessDialog(
         Modifier
             .fillMaxSize()
             .background(DialogBackdropScrim)
-            .focusGroup()
             .focusProperties {
                 exit = { if (isClosing) FocusRequester.Default else FocusRequester.Cancel }
             }
+            .focusGroup()
             .handleSettingBackKey(enabled = !saving) {
                 isClosing = true
                 onDismiss()

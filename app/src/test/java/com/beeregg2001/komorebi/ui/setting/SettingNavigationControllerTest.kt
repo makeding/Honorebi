@@ -25,6 +25,9 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotFocused
+import androidx.compose.ui.test.isFocused
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.printToString
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -631,16 +634,14 @@ class SettingNavigationControllerTest {
             )
             controller.activeDialog = SettingDialogState.Input("テスト入力", "") {}
         }
-        compose.mainClock.advanceTimeBy(200)
+        compose.waitForIdle()
+        compose.mainClock.advanceTimeBy(250)
         compose.waitForIdle()
 
-        compose.onNodeWithText("キャンセル").performKeyInput {
+        compose.onNode(isFocused()).performKeyInput {
             keyDown(Key.Back)
-        }
-        compose.waitForIdle()
-        // Must still be open on KeyDown so KeyUp doesn't leak to outer BackHandler.
-        assertTrue(controller.isDialogOpen)
-        compose.onNodeWithText("キャンセル").performKeyInput {
+            advanceEventTime(50)
+            assertTrue(controller.isDialogOpen)
             keyUp(Key.Back)
         }
         compose.mainClock.advanceTimeBy(500)
@@ -649,10 +650,34 @@ class SettingNavigationControllerTest {
         assertEquals(0, settingsBackCalls)
         assertEquals(0, outerBackCalls)
 
-        // 2. Open SelectionDialog and press BackHandler directly -> closes dialog without leaking.
+        // 2. Open SelectionDialog and press Key.Back (KeyDown then KeyUp) -> closes only dialog.
         compose.runOnIdle {
             controller.activeDialog = SettingDialogState.Selection(
                 title = "テスト選択",
+                options = listOf("A" to "A"),
+                current = "A",
+                onSelect = {},
+            )
+        }
+        compose.waitForIdle()
+        compose.mainClock.advanceTimeBy(250)
+        compose.waitForIdle()
+        compose.onNode(isFocused()).performKeyInput {
+            keyDown(Key.Back)
+            advanceEventTime(50)
+            assertTrue(controller.isDialogOpen)
+            keyUp(Key.Back)
+        }
+        compose.mainClock.advanceTimeBy(500)
+        compose.waitForIdle()
+        assertFalse(controller.isDialogOpen)
+        assertEquals(0, settingsBackCalls)
+        assertEquals(0, outerBackCalls)
+
+        // 3. Open SelectionDialog and press BackHandler directly -> closes dialog without leaking.
+        compose.runOnIdle {
+            controller.activeDialog = SettingDialogState.Selection(
+                title = "テスト選択2",
                 options = listOf("A" to "A"),
                 current = "A",
                 onSelect = {},
