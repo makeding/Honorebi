@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -73,6 +74,12 @@ fun MainRootBackground(
 
     // ★ 修正: SMBアイテムが選択されている場合も背面を非表示（ホームレイヤー維持）にする
     val showHomeLayer = !state.playbackState.isPlaybackActive || state.playbackState.isMiniPlayerMode
+
+    LaunchedEffect(state.playbackState.isReturningFromPlayer, state.playbackState.lastPlayedJellyfinItemId) {
+        if (state.playbackState.isReturningFromPlayer && state.playbackState.lastPlayedJellyfinItemId != null) {
+            homeViewModel.refreshJellyfinHomeContent(force = true)
+        }
+    }
 
     if (showHomeLayer) {
         Box(
@@ -335,6 +342,9 @@ fun MainRootBackground(
                         onShowSeriesList = { state.isSeriesListOpen = true },
                         onShowSmbLibrary = { state.isSmbLibraryOpen = true },
                         onShowJellyfinLibrary = { state.isJellyfinLibraryOpen = true },
+                        onJellyfinSelected = { item ->
+                            state.playbackState.enterJellyfin(item, emptyList(), item.playbackPositionMs)
+                        },
                         onSmbSelected = { item, resumeMs ->
                             state.playbackState.enterSmb(item, resumeMs)
                         },

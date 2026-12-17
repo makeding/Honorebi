@@ -32,6 +32,20 @@ export interface SmbTestResult {
   code?: string | null;
   message: string;
 }
+export interface JellyfinSettings {
+  enabled: boolean;
+  url: string;
+  username: string;
+  password: string | null;
+  apiToken: string | null;
+  tokenConfigured: boolean;
+}
+export interface JellyfinTestResult {
+  ok: boolean;
+  username?: string | null;
+  code?: string | null;
+  message: string;
+}
 export interface ConnectionSnapshot {
   sources: ConnectionSource[];
   mainSystem: MainSystem | null;
@@ -39,11 +53,12 @@ export interface ConnectionSnapshot {
   edcbRecordPlayMethod: PlayMethod;
   cloudflareAccess: CloudflareAccess;
   smbServers: SmbServer[];
+  jellyfin: JellyfinSettings;
   account: { userName: string | null };
 }
 type ConnectionResponse = Omit<
   Partial<ConnectionSnapshot>,
-  "sources" | "smbServers" | "cloudflareAccess" | "account"
+  "sources" | "smbServers" | "cloudflareAccess" | "jellyfin" | "account"
 > & {
   sources?: Array<
     Omit<Partial<ConnectionSource>, "port" | "httpPort"> & {
@@ -55,6 +70,7 @@ type ConnectionResponse = Omit<
     Omit<Partial<SmbServer>, "port"> & { port?: string | number | null }
   >;
   cloudflareAccess?: Partial<CloudflareAccess>;
+  jellyfin?: Partial<JellyfinSettings>;
   account?: Partial<ConnectionSnapshot["account"]>;
 };
 export const defaults: Record<SourceId, Omit<ConnectionSource, "label">> = {
@@ -90,6 +106,14 @@ export function blankSnapshot(): ConnectionSnapshot {
       secretConfigured: false,
     },
     smbServers: [],
+    jellyfin: {
+      enabled: false,
+      url: "",
+      username: "",
+      password: null,
+      apiToken: null,
+      tokenConfigured: false,
+    },
     account: { userName: null },
   };
 }
@@ -167,6 +191,17 @@ export function normalizeSnapshot(
       password: null,
       passwordConfigured: s.passwordConfigured === true,
     })),
+    jellyfin: {
+      enabled: input.jellyfin?.enabled === true,
+      url: typeof input.jellyfin?.url === "string" ? input.jellyfin.url : "",
+      username:
+        typeof input.jellyfin?.username === "string"
+          ? input.jellyfin.username
+          : "",
+      password: null,
+      apiToken: null,
+      tokenConfigured: input.jellyfin?.tokenConfigured === true,
+    },
     account: {
       userName:
         typeof input.account?.userName === "string"
@@ -186,14 +221,66 @@ export function resolveMainSystem(
     ? selected
     : (available[0] ?? null);
 }
+export function isValidJellyfinUrl(rawUrl: string): boolean {
+  const trimmed = rawUrl.trim().replace(/\/+$/, "");
+  if (trimmed === "" || /\s/.test(trimmed)) return false;
+  const withScheme = /^https?:\/\//i.test(trimmed)
+    ? trimmed
+    : /^(\d{1,3}\.){3}\d{1,3}(:\d+)?(\/.*)?$/.test(trimmed) ||
+        /^localhost/i.test(trimmed) ||
+        trimmed.includes(":8096")
+      ? `http://${trimmed}`
+      : `https://${trimmed}`;
+  try {
+    const parsed = new URL(withScheme);
+    return (
+      (parsed.protocol === "http:" || parsed.protocol === "https:") &&
+      parsed.hostname !== ""
+    );
+  } catch {
+    return false;
+  }
+}
+export function canTestJellyfin(j: JellyfinSettings): boolean {
+  return (
+    isValidJellyfinUrl(j.url) &&
+    (j.tokenConfigured ||
+      (j.apiToken !== null && j.apiToken.trim() !== "") ||
+      j.username.trim() !== "")
+  );
+}
+export function validJellyfin(j: JellyfinSettings): boolean {
+  const rawUrl = j.url.trim();
+  if (rawUrl !== "" && !isValidJellyfinUrl(rawUrl)) return false;
+  if (!j.enabled) return true;
+  if (!isValidJellyfinUrl(rawUrl)) return false;
+  return (
+    j.tokenConfigured ||
+    (j.apiToken !== null && j.apiToken.trim() !== "") ||
+    (j.username.trim() !== "" && j.password !== null)
+  );
+}
+export function jellyfinTestBody(j: JellyfinSettings) {
+  return {
+    url: j.url.trim(),
+    username: j.username.trim(),
+    ...(j.password !== null ? { password: j.password } : {}),
+    ...(j.apiToken !== null ? { apiToken: j.apiToken } : {}),
+  };
+}
 export function canSave(
   sources: ConnectionSource[],
   selected: MainSystem | null,
+  jellyfin?: JellyfinSettings,
 ): boolean {
+  const hasMain = selected === "TIF" || sources.some(isConfigured);
+  const jellyfinOk = jellyfin ? validJellyfin(jellyfin) : true;
+  const jellyfinOnly = Boolean(jellyfin?.enabled) && jellyfinOk;
   return (
-    (selected === "TIF" || sources.some(isConfigured)) &&
-    resolveMainSystem(sources, selected) !== null &&
-    sources.every(validSource)
+    ((hasMain && resolveMainSystem(sources, selected) !== null) ||
+      jellyfinOnly) &&
+    sources.every(validSource) &&
+    jellyfinOk
   );
 }
 export function canTestSmbServer(s: SmbServer): boolean {
@@ -237,6 +324,13 @@ export function saveBody(s: ConnectionSnapshot) {
       user: user.trim(),
       ...(password !== null ? { password } : {}),
     })),
+    jellyfin: {
+      enabled: s.jellyfin.enabled,
+      url: s.jellyfin.url.trim(),
+      username: s.jellyfin.username.trim(),
+      ...(s.jellyfin.password !== null ? { password: s.jellyfin.password } : {}),
+      ...(s.jellyfin.apiToken !== null ? { apiToken: s.jellyfin.apiToken } : {}),
+    },
   };
 }
 

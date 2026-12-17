@@ -363,6 +363,10 @@ object AppStrings {
     // アプリ情報
     const val SETTINGS_ITEM_OSS_LICENSES = "オープンソースライセンス"
     const val SETTINGS_ITEM_PROJECT_GITHUB = "プロジェクトページ (GitHub)"
+    const val SETTINGS_ITEM_RESTART_APP = "アプリを再起動"
+    const val DIALOG_RESTART_APP_TITLE = "アプリを再起動"
+    const val DIALOG_RESTART_APP_MSG = "Honorebi を終了して再起動しますか？"
+    const val BUTTON_RESTART = "再起動"
     const val DIALOG_LINK_TITLE = "プロジェクトページ"
     const val DIALOG_LINK_HINT = "スマートフォンで QR コードを読み取ると、このアプリのリポジトリを開けます。"
     const val PROJECT_GITHUB_URL = "https://github.com/makeding/Honorebi"

@@ -28,6 +28,7 @@ import com.beeregg2001.komorebi.common.safeRequestFocus
 import com.beeregg2001.komorebi.common.safeRequestFocusWithRetry
 import com.beeregg2001.komorebi.data.HomeQuickShortcut
 import com.beeregg2001.komorebi.data.HomeQuickShortcuts
+import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinVodItem
 import com.beeregg2001.komorebi.data.model.*
 import com.beeregg2001.komorebi.data.watchnext.WatchProgressPolicy
 import com.beeregg2001.komorebi.ui.components.LocalShowToast
@@ -77,6 +78,8 @@ fun HomeContents(
     onShowAllRecordings: () -> Unit = {},
     onShowSeriesList: () -> Unit = {},
     onShowSmbLibrary: () -> Unit = {},
+    onShowJellyfinLibrary: () -> Unit = {},
+    onJellyfinClick: (JellyfinVodItem) -> Unit = {},
     onShowOnAir: () -> Unit = {},
     onOpenSettings: () -> Unit = {},
     onOpenAiConcierge: () -> Unit = {},
@@ -118,6 +121,13 @@ fun HomeContents(
     val continueWatchHistory = remember(watchHistory, recentRecordings) {
         WatchProgressPolicy.filterInProgressHistory(watchHistory, recentRecordings)
     }
+    val isJellyfinReady by homeViewModel.isJellyfinReady.collectAsState()
+    val jellyfinResumeItems by homeViewModel.jellyfinResumeItems.collectAsState()
+    val jellyfinLatestItems by homeViewModel.jellyfinLatestItems.collectAsState()
+    val jellyfinHomeItems = remember(isJellyfinReady, jellyfinResumeItems, jellyfinLatestItems) {
+        if (!isJellyfinReady) emptyList()
+        else (jellyfinResumeItems + jellyfinLatestItems).distinctBy { it.id }.take(20)
+    }
 
     val quickApps = remember(launcherApps) {
         launcherApps.filterNot { homeViewModel.isPinnedSystemApp(it) }.take(5)
@@ -126,10 +136,11 @@ fun HomeContents(
     val topBarTarget = topBarFocusRequester ?: tabFocusRequester
 
     val availableSections =
-        remember(continueWatchHistory, recentRecordings, lastWatchedChannels, hotChannels, genrePickup, upcomingReserves) {
+        remember(continueWatchHistory, recentRecordings, jellyfinHomeItems, lastWatchedChannels, hotChannels, genrePickup, upcomingReserves) {
             buildList {
                 if (continueWatchHistory.isNotEmpty()) add("history")
                 if (recentRecordings.isNotEmpty()) add("recentRecordings")
+                if (jellyfinHomeItems.isNotEmpty()) add("jellyfin")
                 if (lastWatchedChannels.isNotEmpty()) add("lastWatched")
                 if (hotChannels.isNotEmpty()) add("hot")
                 if (genrePickup.isNotEmpty()) add("pickup")
@@ -217,6 +228,11 @@ fun HomeContents(
                 homeViewModel.lastClickedSection = "shortcuts"
                 homeViewModel.lastClickedItemId = slotId
                 onShowSmbLibrary()
+            }
+            HomeQuickShortcut.JELLYFIN_LIBRARY -> {
+                homeViewModel.lastClickedSection = "shortcuts"
+                homeViewModel.lastClickedItemId = slotId
+                onShowJellyfinLibrary()
             }
             HomeQuickShortcut.APPS -> {
                 clearLastClickedSection()
@@ -465,6 +481,28 @@ fun HomeContents(
                     focusMemory = focusMemory,
                     isLastSection = lastSectionId == "recentRecordings",
                     timeFormat = timeFormat,
+                    onNextTab = onNextTab,
+                )
+            }
+        }
+
+        if (jellyfinHomeItems.isNotEmpty()) {
+            item(key = "section_jellyfin") {
+                JellyfinHomeSection(
+                    items = jellyfinHomeItems,
+                    getImageUrl = { item -> homeViewModel.getJellyfinImageUrl(item.id) },
+                    leftEdgeFocusRequester = tabFocusRequester,
+                    onItemClick = { item ->
+                        if (item.isSeries) {
+                            onShowJellyfinLibrary()
+                        } else {
+                            onJellyfinClick(item)
+                        }
+                    },
+                    homeViewModel = homeViewModel,
+                    sectionId = "jellyfin",
+                    focusMemory = focusMemory,
+                    isLastSection = lastSectionId == "jellyfin",
                     onNextTab = onNextTab,
                 )
             }

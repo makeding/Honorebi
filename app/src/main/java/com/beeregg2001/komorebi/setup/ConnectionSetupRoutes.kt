@@ -1,6 +1,7 @@
 package com.beeregg2001.komorebi.setup
 
 import com.beeregg2001.komorebi.data.ConnectionSettingsSnapshot
+import com.beeregg2001.komorebi.data.ConnectionSourcePolicy
 import com.beeregg2001.komorebi.util.SharedGson
 import com.google.gson.GsonBuilder
 import io.ktor.http.ContentType
@@ -75,6 +76,22 @@ data class SmbConnectionTestResult(
     val message: String,
 )
 
+@androidx.annotation.Keep
+data class JellyfinConnectionTestRequest(
+    val url: String = "",
+    val username: String = "",
+    val password: String? = null,
+    val apiToken: String? = null,
+)
+
+@androidx.annotation.Keep
+data class JellyfinConnectionTestResult(
+    val ok: Boolean,
+    val username: String? = null,
+    val code: String? = null,
+    val message: String,
+)
+
 fun Route.connectionSetupRoutes(
     session: () -> ConnectionSetupSession?,
     read: suspend () -> ConnectionSettingsSnapshot,
@@ -82,6 +99,9 @@ fun Route.connectionSetupRoutes(
     readAsset: (String) -> ByteArray,
     testSmb: suspend (SmbConnectionTestRequest) -> SmbConnectionTestResult = {
         SmbConnectionTestResult(ok = false, code = "UNSUPPORTED", message = "SMB 接続テストに対応していません。")
+    },
+    testJellyfin: suspend (JellyfinConnectionTestRequest) -> JellyfinConnectionTestResult = {
+        JellyfinConnectionTestResult(ok = false, code = "UNSUPPORTED", message = "Jellyfin 接続テストに対応していません。")
     },
 ) {
     val gson = GsonBuilder().serializeNulls().create()
@@ -158,5 +178,24 @@ fun Route.connectionSetupRoutes(
             val result = testSmb(payload.copy(ip = ip, port = port))
             call.respondText(gson.toJson(result), ContentType.Application.Json)
         } catch (error: Exception) { call.setupFailure(error, code = "SMB_TEST_FAILED") }
+    }
+    post("/api/connections/jellyfin/test") {
+        val current = session()
+        call.response.headers.append("Cache-Control", "no-store")
+        if (current == null) { call.setupExpired(); return@post }
+        try {
+            if (!current.accepts(call.request.headers["X-Setup-Token"])) throw SetupExpiredException()
+            val body = call.receiveText()
+            require(body.length <= 8192) { "入力内容が長すぎます。" }
+            val payload = requireNotNull(gson.fromJson(body, JellyfinConnectionTestRequest::class.java)) {
+                "入力内容を確認してください。"
+            }
+            val normalizedUrl = ConnectionSourcePolicy.normalizeJellyfinUrl(payload.url)
+            require(normalizedUrl.isNotBlank()) {
+                "Jellyfin サーバーの URL を正しく入力してください（例: http://192.168.1.10:8096）。"
+            }
+            val result = testJellyfin(payload.copy(url = normalizedUrl))
+            call.respondText(gson.toJson(result), ContentType.Application.Json)
+        } catch (error: Exception) { call.setupFailure(error, code = "JELLYFIN_TEST_FAILED") }
     }
 }

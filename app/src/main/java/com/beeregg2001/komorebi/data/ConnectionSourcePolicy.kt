@@ -86,6 +86,7 @@ data class ConnectionSettingsSnapshot(
     val edcbRecordPlayMethod: String = "DIRECT",
     val cloudflareAccess: ConnectionAccessSettings = ConnectionAccessSettings(),
     val smbServers: List<ConnectionSmbSettings> = emptyList(),
+    val jellyfin: ConnectionJellyfinSettings = ConnectionJellyfinSettings(),
     val account: ConnectionAccountSettings = ConnectionAccountSettings(),
 )
 
@@ -101,6 +102,15 @@ data class ConnectionAccessSettings(
 data class ConnectionSmbSettings(
     val id: String, val name: String, val ip: String, val port: String = "445", val user: String = "",
     val password: String? = null, val passwordConfigured: Boolean = false,
+)
+@androidx.annotation.Keep
+data class ConnectionJellyfinSettings(
+    val enabled: Boolean = false,
+    val url: String = "",
+    val username: String = "",
+    val password: String? = null,
+    val apiToken: String? = null,
+    val tokenConfigured: Boolean = false,
 )
 @androidx.annotation.Keep
 data class ConnectionAccountSettings(val userName: String? = null)
@@ -126,4 +136,10 @@ internal fun Preferences.connectionSettingsSnapshot(): ConnectionSettingsSnapsho
         secretConfigured = !this[SettingsRepository.CF_ACCESS_CLIENT_SECRET].isNullOrBlank()),
     smbServers = storedSmbServers().map { ConnectionSmbSettings(it.id, it.name, it.ip, it.port, it.user,
         passwordConfigured = it.password.isNotEmpty()) },
+    jellyfin = ConnectionJellyfinSettings(
+        enabled = this[SettingsRepository.JELLYFIN_ENABLED] ?: false,
+        url = ConnectionSourcePolicy.normalizeJellyfinUrl(this[SettingsRepository.JELLYFIN_URL].orEmpty()),
+        username = this[SettingsRepository.JELLYFIN_USERNAME].orEmpty(),
+        tokenConfigured = !this[SettingsRepository.JELLYFIN_ACCESS_TOKEN].isNullOrBlank(),
+    ),
 )

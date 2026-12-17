@@ -92,7 +92,8 @@ internal object AppInfoItemIndex {
     const val OSS_LICENSES = 4
     const val DEVICE_CAPABILITIES = 5
     const val WHATS_NEW = 6
-    const val COUNT = 7
+    const val RESTART_APP = 7
+    const val COUNT = 8
 }
 
 internal object DebugItemIndex {

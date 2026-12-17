@@ -148,6 +148,28 @@ class HomeQuickShortcutTest {
         assertFalse(HomeQuickShortcut.APPS in tifNoAppsNoInput)
         assertFalse(HomeQuickShortcut.TV_INPUTS in tifNoAppsNoInput)
         assertTrue(HomeQuickShortcut.EPG in tifNoAppsNoInput)
+        assertTrue(HomeQuickShortcut.JELLYFIN_LIBRARY in tifNoAppsNoInput)
         assertTrue(HomeQuickShortcut.SETTINGS in tifNoAppsNoInput)
+    }
+
+    @Test
+    fun jellyfinLibraryShortcut_roundTripsAndHasExpectedLabels() {
+        assertEquals("Jellyfin", HomeQuickShortcut.JELLYFIN_LIBRARY.title)
+        assertEquals("Jellyfin ビデオライブラリを開く", HomeQuickShortcut.JELLYFIN_LIBRARY.description)
+
+        val custom = listOf(
+            HomeQuickShortcut.LIVE,
+            HomeQuickShortcut.JELLYFIN_LIBRARY,
+            null,
+            HomeQuickShortcut.SETTINGS,
+        )
+        val json = HomeQuickShortcuts.serializeSlots(custom)
+        val resolved = HomeQuickShortcuts.resolveSlots(
+            rawJson = json,
+            isTif = true,
+            hideAppsTab = true,
+            showInputSource = false,
+        )
+        assertEquals(custom, resolved)
     }
 }

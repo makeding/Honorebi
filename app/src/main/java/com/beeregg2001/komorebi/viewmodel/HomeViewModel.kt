@@ -13,12 +13,19 @@ import com.beeregg2001.komorebi.data.util.toDeviceTime
 import com.beeregg2001.komorebi.data.local.entity.LastChannelEntity
 import com.beeregg2001.komorebi.data.mapper.KonomiDataMapper
 import com.beeregg2001.komorebi.data.model.*
+import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinServerConfig
+import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinVodItem
+import com.beeregg2001.komorebi.data.api.jellyfin.isReady
+import com.beeregg2001.komorebi.data.api.jellyfin.toServerConfig
+import com.beeregg2001.komorebi.data.repository.AppContentStore
 import com.beeregg2001.komorebi.data.repository.KonomiRepository
 import com.beeregg2001.komorebi.data.repository.EpgRepository
 import com.beeregg2001.komorebi.data.repository.LauncherAppRepository
 import com.beeregg2001.komorebi.data.repository.LastChannelRepository
 import com.beeregg2001.komorebi.data.repository.LiveProvider
 import com.beeregg2001.komorebi.data.repository.WatchHistoryRepository
+import com.beeregg2001.komorebi.data.repository.jellyfin.JellyfinClientRepository
+import com.beeregg2001.komorebi.data.repository.jellyfin.JellyfinVodMergePolicy
 import com.beeregg2001.komorebi.util.AppUpdater
 import com.beeregg2001.komorebi.util.SharedGson
 import com.beeregg2001.komorebi.util.UpdateState
@@ -27,7 +34,9 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel as CoroutineChannel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Job
@@ -56,6 +65,8 @@ class HomeViewModel @Inject constructor(
     private val nhkExclusionRepository: com.beeregg2001.komorebi.data.repository.NHKExclusionRepository,
     private val recordProvider: com.beeregg2001.komorebi.data.repository.RecordProvider,
     private val smbWatchHistoryStore: com.beeregg2001.komorebi.data.repository.SmbWatchHistoryStore,
+    private val jellyfinClientRepository: JellyfinClientRepository,
+    private val appContentStore: AppContentStore,
 ) : ViewModel() {
 
     private val _isLoading = MutableStateFlow(false)
@@ -66,6 +77,50 @@ class HomeViewModel @Inject constructor(
 
     val homeQuickShortcutsJson: StateFlow<String?> = settingsRepository.homeQuickShortcutsJson
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    private val jellyfinFeedLoader = JellyfinHomeFeedLoader(jellyfinClientRepository)
+
+    val jellyfinConfig: StateFlow<JellyfinServerConfig> = settingsRepository.jellyfinSettings
+        .map { it.toServerConfig() }
+        .distinctUntilChanged()
+        .stateIn(viewModelScope, SharingStarted.Eagerly, JellyfinServerConfig())
+
+    val isJellyfinReady: StateFlow<Boolean> = jellyfinConfig
+        .map { it.isReady }
+        .distinctUntilChanged()
+        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+    private val _rawJellyfinResumeItems = MutableStateFlow<List<JellyfinVodItem>>(emptyList())
+    private val _rawJellyfinLatestItems = MutableStateFlow<List<JellyfinVodItem>>(emptyList())
+
+    val jellyfinResumeItems: StateFlow<List<JellyfinVodItem>> = combine(
+        _rawJellyfinResumeItems,
+        appContentStore.recentRecordings,
+        isJellyfinReady,
+    ) { items, recorded, ready ->
+        if (!ready) emptyList() else JellyfinVodMergePolicy.filterDuplicateJellyfinItems(items, recorded)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val jellyfinLatestItems: StateFlow<List<JellyfinVodItem>> = combine(
+        _rawJellyfinLatestItems,
+        appContentStore.recentRecordings,
+        isJellyfinReady,
+    ) { items, recorded, ready ->
+        if (!ready) emptyList() else JellyfinVodMergePolicy.filterDuplicateJellyfinItems(items, recorded)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    fun getJellyfinImageUrl(
+        itemId: String,
+        imageType: String = "Primary",
+        maxWidth: Int = 480,
+        maxHeight: Int = 270,
+    ): String = jellyfinClientRepository.getItemImageUrl(
+        config = jellyfinConfig.value,
+        itemId = itemId,
+        imageType = imageType,
+        maxWidth = maxWidth,
+        maxHeight = maxHeight,
+    )
 
     var lastClickedSection: String? = null
     var lastClickedItemId: String? = null
@@ -318,6 +373,7 @@ class HomeViewModel @Inject constructor(
     private var isRefreshingHomeData = false
     private var lastBackendHealthCheckMillis = 0L
     private var genrePickupJob: Job? = null
+    private var jellyfinRefreshJob: Job? = null
 
     fun getHotChannels(liveRows: List<LiveRowState>): List<UiChannelState> {
         return liveRows.flatMap { it.channels }
@@ -476,6 +532,39 @@ class HomeViewModel @Inject constructor(
             delay(1500)
             performBackendHealthCheck()
         }
+
+        viewModelScope.launch {
+            jellyfinConfig.collectLatest { config ->
+                if (!config.isReady) {
+                    jellyfinRefreshJob?.cancel()
+                    _rawJellyfinResumeItems.value = emptyList()
+                    _rawJellyfinLatestItems.value = emptyList()
+                } else {
+                    refreshJellyfinHomeContent(force = true)
+                }
+            }
+        }
+    }
+
+    fun refreshJellyfinHomeContent(force: Boolean = false) {
+        if (!force && jellyfinRefreshJob?.isActive == true) return
+        if (force) jellyfinRefreshJob?.cancel()
+        jellyfinRefreshJob = viewModelScope.launch {
+            val config = settingsRepository.jellyfinSettingsSnapshot().toServerConfig()
+            if (!config.isReady) {
+                _rawJellyfinResumeItems.value = emptyList()
+                _rawJellyfinLatestItems.value = emptyList()
+                return@launch
+            }
+            try {
+                val raw = jellyfinFeedLoader.fetchRawFeed(config)
+                _rawJellyfinResumeItems.value = raw.resumeItems
+                _rawJellyfinLatestItems.value = raw.latestItems
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                Log.w("HomeViewModel", "Failed to refresh Jellyfin home content", e)
+            }
+        }
     }
 
     fun startUpdateDownload(apkUrl: String) {
@@ -574,6 +663,7 @@ class HomeViewModel @Inject constructor(
                 }
 
                 fetchAllTypeGenrePickup()
+                refreshJellyfinHomeContent(force = false)
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
                 Log.e("HomeViewModel", "Error refreshing home data", e)
@@ -606,6 +696,52 @@ class HomeViewModel @Inject constructor(
                 if (e is CancellationException) throw e
                 Log.e("HomeViewModel", "Failed to clear last channels", e)
             }
+        }
+    }
+}
+
+internal class JellyfinHomeFeedLoader(
+    private val repository: JellyfinClientRepository,
+) {
+    data class RawFeed(
+        val resumeItems: List<JellyfinVodItem>,
+        val latestItems: List<JellyfinVodItem>,
+    )
+
+    suspend fun fetchRawFeed(
+        config: JellyfinServerConfig,
+        limit: Int = 20,
+    ): RawFeed = coroutineScope {
+        if (!config.isReady) {
+            return@coroutineScope RawFeed(emptyList(), emptyList())
+        }
+        val resumeDeferred = async {
+            repository.getResumeItems(config, limit = limit).getOrDefault(emptyList())
+        }
+        val latestDeferred = async {
+            repository.getLatestItems(config, limit = limit).getOrDefault(emptyList())
+        }
+        RawFeed(
+            resumeItems = resumeDeferred.await(),
+            latestItems = latestDeferred.await(),
+        )
+    }
+
+    companion object {
+        fun mergeAndDeduplicate(
+            raw: RawFeed,
+            recordedPrograms: List<RecordedProgram>,
+            limit: Int = 20,
+        ): List<JellyfinVodItem> {
+            val dedupResume = JellyfinVodMergePolicy.filterDuplicateJellyfinItems(
+                raw.resumeItems,
+                recordedPrograms,
+            )
+            val dedupLatest = JellyfinVodMergePolicy.filterDuplicateJellyfinItems(
+                raw.latestItems,
+                recordedPrograms,
+            )
+            return (dedupResume + dedupLatest).distinctBy { it.id }.take(limit)
         }
     }
 }

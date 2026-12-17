@@ -43,6 +43,7 @@ import com.beeregg2001.komorebi.common.ProgramTimeFormatter
 import com.beeregg2001.komorebi.common.maskSpoilerTitle
 import com.beeregg2001.komorebi.common.safeRequestFocus
 import com.beeregg2001.komorebi.common.safeRequestFocusWithRetry
+import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinVodItem
 import com.beeregg2001.komorebi.data.api.jellyfin.isReady
 import com.beeregg2001.komorebi.data.mapper.KonomiDataMapper
 import com.beeregg2001.komorebi.data.model.KonomiHistoryProgram
@@ -168,6 +169,43 @@ private fun buildHistoryHeroPreview(
     )
 }
 
+internal fun buildJellyfinHeroPreview(item: JellyfinVodItem): VideoHeroPreview {
+    val title = if (item.isEpisode && !item.seriesName.isNullOrBlank()) {
+        "${item.seriesName} ${item.name}".trim()
+    } else {
+        item.name
+    }
+    val episodeLabel = when {
+        item.isEpisode && item.parentIndexNumber != null && item.indexNumber != null ->
+            "S${item.parentIndexNumber}E${item.indexNumber}"
+        item.isEpisode && item.indexNumber != null ->
+            "第${item.indexNumber}話"
+        else -> null
+    }
+    val durationText = if (item.durationMs > 0L) {
+        formatDurationBadge(item.durationMs / 1000.0)
+    } else ""
+    val metaLine = listOfNotNull(
+        episodeLabel,
+        item.productionYear?.toString(),
+        durationText.takeIf { it.isNotBlank() },
+        "Jellyfin",
+    ).joinToString(" · ")
+    val resumeLabel = when {
+        item.played -> "視聴済み"
+        item.playbackPositionMs > 5_000L ->
+            "続きから ${formatDurationBadge(item.playbackPositionMs / 1000.0)}"
+        else -> null
+    }
+    return VideoHeroPreview(
+        title = title,
+        metaLine = metaLine,
+        description = item.overview,
+        progress = item.progressFraction?.takeIf { it > 0f },
+        resumeLabel = resumeLabel,
+    )
+}
+
 @RequiresApi(Build.VERSION_CODES.O)
 @Composable
 fun VideoTabContent(
@@ -200,6 +238,7 @@ fun VideoTabContent(
     contentTopRequestId: Long = 0L,
     onShowSmbLibrary: () -> Unit = {},
     onShowJellyfinLibrary: () -> Unit = {},
+    onJellyfinSelected: (JellyfinVodItem) -> Unit = {},
     onSmbSelected: (com.beeregg2001.komorebi.ui.video.smb.SmbItem, Long) -> Unit = { _, _ -> },
     onShowOnAir: () -> Unit = {},
     topBarFocusRequester: FocusRequester? = null,
@@ -240,6 +279,14 @@ fun VideoTabContent(
     }
     val recentProgramIds = remember(recentItems) { recentItems.map { it.id.toString() } }
     val historyProgramIds = remember(historyItems) { historyItems.map { it.program.id.toString() } }
+    val isJellyfinReady by homeViewModel.isJellyfinReady.collectAsState()
+    val jellyfinResumeItems by homeViewModel.jellyfinResumeItems.collectAsState()
+    val jellyfinLatestItems by homeViewModel.jellyfinLatestItems.collectAsState()
+    val jellyfinItems = remember(isJellyfinReady, jellyfinResumeItems, jellyfinLatestItems) {
+        if (!isJellyfinReady) emptyList()
+        else (jellyfinResumeItems + jellyfinLatestItems).distinctBy { it.id }.take(20)
+    }
+    val jellyfinItemIds = remember(jellyfinItems) { jellyfinItems.map { it.id } }
 
     var lastFocusedCard by remember { mutableStateOf(homeViewModel.lastVideoCardFocus) }
     var lastFocusedBanner by remember {
@@ -251,12 +298,14 @@ fun VideoTabContent(
         lastFocusedCard,
         recentProgramIds,
         historyProgramIds,
+        jellyfinItemIds,
     ) {
         if (isReturningFromPlayer) {
             VideoFocusPolicy.playerReturnTarget(
                 playedProgramId = lastPlayedProgramId,
                 recentProgramIds = recentProgramIds,
                 historyProgramIds = historyProgramIds,
+                jellyfinItemIds = jellyfinItemIds,
             )
         } else {
             VideoFocusPolicy.restoreTarget(
@@ -264,23 +313,34 @@ fun VideoTabContent(
                 priorTarget = lastFocusedCard,
                 recentProgramIds = recentProgramIds,
                 historyProgramIds = historyProgramIds,
+                jellyfinItemIds = jellyfinItemIds,
             )
         }
     }
-    val initialColumnIndex = remember(initialRestoreTarget, recentItems) {
+    val initialColumnIndex = remember(initialRestoreTarget, recentItems, historyItems) {
         initialRestoreTarget?.let {
-            VideoFocusPolicy.columnItemIndex(it, recentItems.isNotEmpty())
+            VideoFocusPolicy.columnItemIndex(
+                target = it,
+                hasRecent = recentItems.isNotEmpty(),
+                hasHistory = historyItems.isNotEmpty(),
+            )
         } ?: 0
     }
     val initialRecentRowIndex = remember(initialRestoreTarget, recentProgramIds) {
         if (initialRestoreTarget?.row == VideoFocusRow.RECENT) {
-            val idx = VideoFocusPolicy.rowItemIndex(initialRestoreTarget, recentProgramIds, historyProgramIds)
+            val idx = VideoFocusPolicy.rowItemIndex(initialRestoreTarget, recentProgramIds, historyProgramIds, jellyfinItemIds)
             if (idx >= 0) maxOf(0, idx - 1) else 0
         } else 0
     }
     val initialHistoryRowIndex = remember(initialRestoreTarget, historyProgramIds) {
         if (initialRestoreTarget?.row == VideoFocusRow.HISTORY) {
-            val idx = VideoFocusPolicy.rowItemIndex(initialRestoreTarget, recentProgramIds, historyProgramIds)
+            val idx = VideoFocusPolicy.rowItemIndex(initialRestoreTarget, recentProgramIds, historyProgramIds, jellyfinItemIds)
+            if (idx >= 0) maxOf(0, idx - 1) else 0
+        } else 0
+    }
+    val initialJellyfinRowIndex = remember(initialRestoreTarget, jellyfinItemIds) {
+        if (initialRestoreTarget?.row == VideoFocusRow.JELLYFIN) {
+            val idx = VideoFocusPolicy.rowItemIndex(initialRestoreTarget, recentProgramIds, historyProgramIds, jellyfinItemIds)
             if (idx >= 0) maxOf(0, idx - 1) else 0
         } else 0
     }
@@ -299,6 +359,7 @@ fun VideoTabContent(
     LaunchedEffect(isScrolled) { onScrolledChanged(isScrolled) }
     val recentRowState = rememberLazyListState(initialFirstVisibleItemIndex = initialRecentRowIndex)
     val historyRowState = rememberLazyListState(initialFirstVisibleItemIndex = initialHistoryRowIndex)
+    val jellyfinRowState = rememberLazyListState(initialFirstVisibleItemIndex = initialJellyfinRowIndex)
     val genreRowState = rememberLazyListState()
     val seriesRowState = rememberLazyListState()
     val recordingsRequester = contentFirstItemRequester
@@ -333,6 +394,7 @@ fun VideoTabContent(
     }
     val recentFocus = rememberVideoRowFocus(recentProgramIds, recentRowState)
     val historyFocus = rememberVideoRowFocus(historyProgramIds, historyRowState)
+    val jellyfinFocus = rememberVideoRowFocus(jellyfinItemIds, jellyfinRowState)
     val genreFocus = rememberVideoRowFocus(genreList.map { it ?: "All" }, genreRowState)
     val seriesFocus = rememberVideoRowFocus(seriesPreviewItems.map { it.displayTitle }, seriesRowState)
 
@@ -376,12 +438,13 @@ fun VideoTabContent(
     }
 
     suspend fun scrollAndFocusVideoTarget(target: VideoCardFocus, logPrefix: String): Boolean {
-        val rowIndex = VideoFocusPolicy.rowItemIndex(target, recentProgramIds, historyProgramIds)
+        val rowIndex = VideoFocusPolicy.rowItemIndex(target, recentProgramIds, historyProgramIds, jellyfinItemIds)
         if (rowIndex < 0) return false
-        val colIndex = VideoFocusPolicy.columnItemIndex(target, recentItems.isNotEmpty())
+        val colIndex = VideoFocusPolicy.columnItemIndex(target, recentItems.isNotEmpty(), historyItems.isNotEmpty())
         val rowState = when (target.row) {
             VideoFocusRow.RECENT -> recentRowState
             VideoFocusRow.HISTORY -> historyRowState
+            VideoFocusRow.JELLYFIN -> jellyfinRowState
         }
         val requester = cardFocusRequesters.getOrPut(target) { FocusRequester() }
         val colVisible = listState.layoutInfo.visibleItemsInfo.any { it.index == colIndex }
@@ -400,6 +463,7 @@ fun VideoTabContent(
             priorTarget = lastFocusedCard,
             recentProgramIds = recentProgramIds,
             historyProgramIds = historyProgramIds,
+            jellyfinItemIds = jellyfinItemIds,
         )
         if (target != null && scrollAndFocusVideoTarget(target, "VideoTabRestore")) {
             return true
@@ -435,6 +499,7 @@ fun VideoTabContent(
                 historyProgramIds = historyProgramIds,
                 recentLoading = recentRecordingsLoading,
                 historyReady = watchHistoryReady,
+                jellyfinItemIds = jellyfinItemIds,
             )
         ) return PlayerReturnRestoreResult.WAITING
 
@@ -442,6 +507,7 @@ fun VideoTabContent(
             playedProgramId = playedProgramId,
             recentProgramIds = recentProgramIds,
             historyProgramIds = historyProgramIds,
+            jellyfinItemIds = jellyfinItemIds,
         )
         if (fallbackTarget != null && focusPlayerReturnTarget(fallbackTarget)) {
             return PlayerReturnRestoreResult.RESTORED
@@ -466,6 +532,7 @@ fun VideoTabContent(
         lastPlayedProgramId,
         recentProgramIds,
         historyProgramIds,
+        jellyfinItemIds,
         recentRecordingsLoading,
         watchHistoryReady,
     ) {
@@ -509,6 +576,7 @@ fun VideoTabContent(
         if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionDown) {
             recentFocus.requestEntryFocus() ||
                 historyFocus.requestEntryFocus() ||
+                jellyfinFocus.requestEntryFocus() ||
                 genreFocus.requestEntryFocus()
         } else {
             false
@@ -538,7 +606,7 @@ fun VideoTabContent(
         }
     }
     val allContentRowsEmpty =
-        recentItems.isEmpty() && historyItems.isEmpty() && groupedSeries.isEmpty()
+        recentItems.isEmpty() && historyItems.isEmpty() && jellyfinItems.isEmpty() && groupedSeries.isEmpty()
 
     val heroState = if (isTopNavFocused) {
         railHeroPreview
@@ -890,7 +958,7 @@ fun VideoTabContent(
                                                 FocusRequester.Cancel
                                         }
                                         .bottomBoundaryDown(
-                                            isBottom = historyItems.isEmpty() && groupedSeries.isEmpty(),
+                                            isBottom = historyItems.isEmpty() && jellyfinItems.isEmpty() && groupedSeries.isEmpty(),
                                             onNextTab = onNextTab,
                                         ),
                                     backendType = backendType,
@@ -983,13 +1051,89 @@ fun VideoTabContent(
                                                 FocusRequester.Cancel
                                         }
                                         .bottomBoundaryDown(
-                                            isBottom = groupedSeries.isEmpty(),
+                                            isBottom = jellyfinItems.isEmpty() && groupedSeries.isEmpty(),
                                             onNextTab = onNextTab,
                                         ),
                                     allowNetworkImages = isNetworkAvailable,
                                     backendType = backendType,
                                 )
                             }
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (jellyfinItems.isNotEmpty()) {
+                item {
+                    Column {
+                        SectionHeader(
+                            title = "Jellyfin",
+                            icon = Icons.Default.VideoLibrary,
+                            modifier = Modifier.padding(
+                                start = TvContentPaddingStart,
+                                end = TvContentPaddingEnd,
+                            ),
+                        )
+                        ProvidePlatformBringIntoViewSpec {
+                            LazyRow(
+                                state = jellyfinRowState,
+                                modifier = jellyfinFocus.groupModifier(),
+                                contentPadding = PaddingValues(
+                                    start = TvContentPaddingStart,
+                                    end = TvContentPaddingEnd,
+                                    top = 10.dp,
+                                    bottom = 10.dp,
+                                ),
+                                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                            ) {
+                                itemsIndexed(
+                                    jellyfinItems,
+                                    key = { _, it -> "jf_${it.id}" },
+                                ) { index, item ->
+                                    val focusTarget = remember(item.id) {
+                                        VideoCardFocus(VideoFocusRow.JELLYFIN, item.id)
+                                    }
+                                    val focusRequester = remember(focusTarget) {
+                                        cardFocusRequesters.getOrPut(focusTarget) { FocusRequester() }
+                                    }
+                                    JellyfinVodRowCard(
+                                        item = item,
+                                        imageUrl = homeViewModel.getJellyfinImageUrl(item.id),
+                                        focusRequester = focusRequester,
+                                        allowNetworkImages = isNetworkAvailable,
+                                        onClick = {
+                                            homeViewModel.lastVideoCardFocus = focusTarget
+                                            if (item.isSeries) {
+                                                onShowJellyfinLibrary()
+                                            } else {
+                                                onJellyfinSelected(item)
+                                            }
+                                        },
+                                        onFocus = {
+                                            lastFocusedCard = focusTarget
+                                            focusedProgramId = null
+                                            focusedHeroPreview = buildJellyfinHeroPreview(item)
+                                        },
+                                        modifier = Modifier
+                                            .then(jellyfinFocus.itemModifier(item.id))
+                                            .then(
+                                                if (recentItems.isEmpty() && historyItems.isEmpty()) {
+                                                    upToBannerIfDetachedModifier
+                                                } else {
+                                                    Modifier
+                                                }
+                                            )
+                                            .focusProperties {
+                                                if (index == 0) left = tabFocusRequester
+                                                if (index == jellyfinItems.lastIndex) right = FocusRequester.Cancel
+                                            }
+                                            .bottomBoundaryDown(
+                                                isBottom = groupedSeries.isEmpty(),
+                                                onNextTab = onNextTab,
+                                            ),
+                                    )
+                                }
                             }
                         }
                     }
@@ -1031,7 +1175,7 @@ fun VideoTabContent(
                                     modifier = Modifier
                                         .then(genreFocus.itemModifier(genre ?: "All"))
                                         .then(
-                                            if (recentItems.isEmpty() && historyItems.isEmpty()) {
+                                            if (recentItems.isEmpty() && historyItems.isEmpty() && jellyfinItems.isEmpty()) {
                                                 upToBannerIfDetachedModifier
                                             } else {
                                                 Modifier

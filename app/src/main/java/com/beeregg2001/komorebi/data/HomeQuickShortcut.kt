@@ -46,6 +46,10 @@ enum class HomeQuickShortcut(
         title = "ファイル",
         description = "SMB 共有フォルダを開く",
     ),
+    JELLYFIN_LIBRARY(
+        title = "Jellyfin",
+        description = "Jellyfin ビデオライブラリを開く",
+    ),
     APPS(
         title = "アプリ",
         description = "アプリランチャーを開く",

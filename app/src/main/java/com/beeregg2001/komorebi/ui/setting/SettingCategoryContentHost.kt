@@ -16,6 +16,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.platform.LocalContext
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import com.beeregg2001.komorebi.common.AppStrings
 import com.beeregg2001.komorebi.data.DataBroadcastingPrefectures
@@ -27,8 +28,10 @@ import com.beeregg2001.komorebi.data.StartupFocusTarget
 import com.beeregg2001.komorebi.data.model.Channel
 import com.beeregg2001.komorebi.data.model.NHKExclusionMode
 import com.beeregg2001.komorebi.data.model.StreamQuality
+import com.beeregg2001.komorebi.ui.components.DialogActionRole
 import com.beeregg2001.komorebi.ui.components.LocalShowToast
 import com.beeregg2001.komorebi.ui.player.DanmakuEngineMode
+import com.beeregg2001.komorebi.util.AppRestart
 import com.beeregg2001.komorebi.viewmodel.ChannelViewModel
 import com.beeregg2001.komorebi.viewmodel.SettingsViewModel
 import kotlinx.coroutines.launch
@@ -101,6 +104,7 @@ internal fun ColumnScope.SettingCategoryContentHost(
     onOpenWhatsNew: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
     val showToast = LocalShowToast.current
     val focusRequesters = controller.focusRequesters
     val themeSeason = resolveSettingThemeSeason(prefs.currentThemeName)
@@ -1183,6 +1187,16 @@ internal fun ColumnScope.SettingCategoryContentHost(
             onShowLicenses = { controller.activeDialog = SettingDialogState.Licenses },
             onCapabilities = { controller.activeDialog = SettingDialogState.DeviceCapabilities },
             onOpenWhatsNew = onOpenWhatsNew,
+            onRestartApp = {
+                controller.activeDialog = SettingDialogState.ConfirmClear(
+                    title = AppStrings.DIALOG_RESTART_APP_TITLE,
+                    message = AppStrings.DIALOG_RESTART_APP_MSG,
+                    confirmButtonText = AppStrings.BUTTON_RESTART,
+                    confirmRole = DialogActionRole.Primary,
+                ) {
+                    AppRestart.restart(context)
+                }
+            },
             capabilityR = focusRequesters.itemRequesters(SettingsCategory.APP_INFO)[AppInfoItemIndex.DEVICE_CAPABILITIES],
             versionR = focusRequesters.itemRequesters(SettingsCategory.APP_INFO)[AppInfoItemIndex.VERSION],
             whatsNewR = focusRequesters.itemRequesters(SettingsCategory.APP_INFO)[AppInfoItemIndex.WHATS_NEW],
@@ -1190,6 +1204,7 @@ internal fun ColumnScope.SettingCategoryContentHost(
             checkR = focusRequesters.itemRequesters(SettingsCategory.APP_INFO)[AppInfoItemIndex.CHECK_UPDATES],
             projectR = focusRequesters.itemRequesters(SettingsCategory.APP_INFO)[AppInfoItemIndex.PROJECT_GITHUB],
             licR = focusRequesters.itemRequesters(SettingsCategory.APP_INFO)[AppInfoItemIndex.OSS_LICENSES],
+            restartR = focusRequesters.itemRequesters(SettingsCategory.APP_INFO)[AppInfoItemIndex.RESTART_APP],
             sidebarR = focusRequesters.categoryRequester(SettingsCategory.APP_INFO),
         ) { controller.recordRestoreTarget(it, SettingsCategory.APP_INFO) }
 

@@ -12,6 +12,7 @@ import okhttp3.OkHttpClient
 import com.beeregg2001.komorebi.data.previewchannels.PreviewChannelSyncCoordinator
 import com.beeregg2001.komorebi.data.watchnext.WatchNextSyncCoordinator
 import com.beeregg2001.komorebi.data.worker.RecordSyncWorker
+import com.beeregg2001.komorebi.util.AppRestart
 import dagger.hilt.android.HiltAndroidApp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -92,6 +93,7 @@ class MainApplication : Application(), Configuration.Provider, ImageLoaderFactor
 
     override fun onCreate() {
         super.onCreate()
+        if (AppRestart.isRestartProcess(this)) return
 
         appScope.launch {
             runCatching {

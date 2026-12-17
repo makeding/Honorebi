@@ -250,6 +250,7 @@ data class JellyfinVodItemDto(
     @SerializedName("ParentIndexNumber") val parentIndexNumber: Int? = null,
     @SerializedName("ProductionYear") val productionYear: Int? = null,
     @SerializedName("CommunityRating") val communityRating: Float? = null,
+    @SerializedName("Path") val path: String? = null,
     @SerializedName("MediaSources") val mediaSources: List<JellyfinMediaSourceDto>? = null,
 )
 
@@ -273,6 +274,7 @@ data class JellyfinVodItem(
     val productionYear: Int? = null,
     val communityRating: Float? = null,
     val unplayedItemCount: Int? = null,
+    val path: String? = null,
 ) {
     val durationMs: Long
         get() = ((runTimeTicks ?: 0L) / TICKS_PER_MS).coerceAtLeast(0L)

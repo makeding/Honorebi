@@ -3,9 +3,11 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue"
 import {
   blankSnapshot,
   canSave as canSaveConnection,
+  canTestJellyfin,
   canTestSmbServer,
   connectionPlaceholder,
   isConfigured,
+  jellyfinTestBody,
   normalizeSnapshot,
   preferredSourceIds,
   resolveMainSystem,
@@ -13,10 +15,12 @@ import {
   setupTokenFromHash,
   smbTestBody,
   sourceIds,
-  validSmbServer,
   validAccess,
+  validJellyfin,
+  validSmbServer,
   validSource,
   type ConnectionSnapshot,
+  type JellyfinTestResult,
   type SmbServer,
   type SmbTestResult,
   type SourceId,
@@ -72,7 +76,11 @@ const invalidSmb = computed(
 );
 const canSave = computed(
   () =>
-    canSaveConnection(snapshot.value.sources, mainSystem.value) &&
+    canSaveConnection(
+      snapshot.value.sources,
+      mainSystem.value,
+      snapshot.value.jellyfin,
+    ) &&
     !invalidSmb.value &&
     validAccess(snapshot.value.cloudflareAccess) &&
     !controlsLocked.value,
@@ -281,6 +289,56 @@ function smbTestState(id: string): SmbTestState {
 }
 function clearSmbTest(id: string) {
   if (smbTests.value[id]) delete smbTests.value[id];
+}
+const jellyfinTest = ref<SmbTestState>({ status: "idle", message: "" });
+function clearJellyfinTest() {
+  jellyfinTest.value = { status: "idle", message: "" };
+}
+function clearJellyfinSettings() {
+  snapshot.value.jellyfin = {
+    enabled: false,
+    url: "",
+    username: "",
+    password: null,
+    apiToken: "",
+    tokenConfigured: false,
+  };
+  clearJellyfinTest();
+}
+async function testJellyfin() {
+  if (controlsLocked.value || !canTestJellyfin(snapshot.value.jellyfin)) return;
+  if (jellyfinTest.value.status === "testing") return;
+  jellyfinTest.value = {
+    status: "testing",
+    message: "Jellyfin サーバーへの接続を確認しています…",
+  };
+  try {
+    const result = (await request(
+      "/api/connections/jellyfin/test",
+      "POST",
+      jellyfinTestBody(snapshot.value.jellyfin),
+    )) as JellyfinTestResult;
+    if (result.ok) {
+      jellyfinTest.value = {
+        status: "success",
+        message: result.message || "接続に成功しました。",
+      };
+    } else {
+      const suffix = result.code ? ` (${result.code})` : "";
+      jellyfinTest.value = {
+        status: "failure",
+        message: `${result.message || "接続に失敗しました。"}${suffix}`,
+      };
+    }
+  } catch (cause) {
+    jellyfinTest.value = {
+      status: "failure",
+      message:
+        cause instanceof Error
+          ? cause.message
+          : "接続テストを実行できませんでした。",
+    };
+  }
 }
 function clearSmbPassword(server: SmbServer) {
   server.password = "";
@@ -816,6 +874,128 @@ onBeforeUnmount(stopPolling);
           <p v-if="snapshot.smbServers.length === 0" class="empty-note">
             SMB サーバーは未登録です。
           </p>
+        </section>
+        <section class="settings-block">
+          <h2>Jellyfin</h2>
+          <p>
+            HonomiTV/EDCB/Mirakurun と併用できる追加ソースとして Jellyfin サーバーを接続します。
+          </p>
+          <label class="radio-option">
+            <input
+              v-model="snapshot.jellyfin.enabled"
+              type="checkbox"
+              :disabled="controlsLocked"
+            />
+            <span>Jellyfin を有効にする</span>
+          </label>
+          <label>
+            サーバー URL
+            <input
+              v-model="snapshot.jellyfin.url"
+              :disabled="controlsLocked"
+              inputmode="url"
+              placeholder="例: http://192.168.1.10:8096"
+              @input="clearJellyfinTest"
+            />
+          </label>
+          <label>
+            ユーザー名
+            <input
+              v-model="snapshot.jellyfin.username"
+              :disabled="controlsLocked"
+              autocomplete="username"
+              placeholder="ユーザー名（API トークン接続時は省略可）"
+              @input="clearJellyfinTest"
+            />
+          </label>
+          <label>
+            パスワード
+            <input
+              v-model="snapshot.jellyfin.password"
+              :disabled="controlsLocked"
+              type="password"
+              :placeholder="
+                snapshot.jellyfin.tokenConfigured
+                  ? '設定済み（再認証する場合のみ入力）'
+                  : 'パスワード'
+              "
+              autocomplete="new-password"
+              @input="clearJellyfinTest"
+            />
+          </label>
+          <label>
+            API トークン（任意）
+            <input
+              v-model="snapshot.jellyfin.apiToken"
+              :disabled="controlsLocked"
+              type="password"
+              :placeholder="
+                snapshot.jellyfin.tokenConfigured
+                  ? '設定済み（変更する場合のみ入力）'
+                  : 'API トークンを直接入力する場合'
+              "
+              autocomplete="off"
+              @input="clearJellyfinTest"
+            />
+          </label>
+          <div class="smb-actions">
+            <button
+              class="secondary"
+              type="button"
+              :disabled="
+                controlsLocked ||
+                !canTestJellyfin(snapshot.jellyfin) ||
+                jellyfinTest.status === 'testing'
+              "
+              @click="testJellyfin"
+            >
+              {{
+                jellyfinTest.status === "testing"
+                  ? "接続テスト中…"
+                  : "接続テスト"
+              }}
+            </button>
+            <button
+              v-if="
+                snapshot.jellyfin.enabled ||
+                snapshot.jellyfin.url ||
+                snapshot.jellyfin.tokenConfigured
+              "
+              class="secondary"
+              type="button"
+              :disabled="controlsLocked"
+              @click="clearJellyfinSettings"
+            >
+              設定を消去
+            </button>
+          </div>
+          <div class="smb-feedback" aria-live="polite">
+            <p v-if="!validJellyfin(snapshot.jellyfin)" class="field-error">
+              サーバー URL と、パスワードまたは API トークン（設定済みでない場合）を確認してください。
+            </p>
+            <p
+              v-else-if="jellyfinTest.status === 'testing'"
+              class="smb-test-pending"
+              role="status"
+            >
+              <span class="spinner spinner-sm" />
+              {{ jellyfinTest.message }}
+            </p>
+            <p
+              v-else-if="jellyfinTest.status === 'success'"
+              class="success"
+              role="status"
+            >
+              {{ jellyfinTest.message }}
+            </p>
+            <p
+              v-else-if="jellyfinTest.status === 'failure'"
+              class="save-error"
+              role="alert"
+            >
+              {{ jellyfinTest.message }}
+            </p>
+          </div>
         </section>
         <div v-if="restoredDraft" class="draft-notice">
           未保存の設定を復元しました。<button

@@ -219,6 +219,8 @@ class PlaybackSessionState {
         invalidatePlaybackOpenIntents()
         jellyfinLaunchSerial += 1L
         startPlayback(PlaybackTarget.Jellyfin(item = item, episodes = episodes), initialPositionMs)
+        lastSelectedProgramId = item.id
+        lastSelectedChannelId = null
         lastPlayedJellyfinItemId = item.id
         showPlayerControls = true
         isReturningFromPlayer = false

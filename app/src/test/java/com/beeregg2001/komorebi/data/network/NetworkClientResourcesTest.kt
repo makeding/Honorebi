@@ -43,15 +43,16 @@ class NetworkClientResourcesTest {
     @Test
     fun accessAndImageClientsKeepTheirExistingCloudflareInterceptorPlacement() {
         val context = ApplicationProvider.getApplicationContext<Application>()
-        val cloudflareAccess = CloudflareAccessInterceptor(SettingsRepository(context))
+        val settingsRepository = SettingsRepository(context)
+        val cloudflareAccess = CloudflareAccessInterceptor(settingsRepository)
         val pool = ConnectionPool()
 
         val access = NetworkModule.provideAccessOkHttpClient(cloudflareAccess, pool)
-        val image = NetworkModule.provideImageOkHttpClient(cloudflareAccess, pool)
+        val image = NetworkModule.provideImageOkHttpClient(settingsRepository, cloudflareAccess, pool)
 
         assertEquals(listOf(cloudflareAccess), access.interceptors)
         assertEquals(listOf(cloudflareAccess), access.networkInterceptors)
-        assertEquals(emptyList<Interceptor>(), image.interceptors)
+        assertEquals(1, image.interceptors.size)
         assertEquals(listOf(cloudflareAccess), image.networkInterceptors)
         assertSame(pool, access.connectionPool)
         assertSame(pool, image.connectionPool)

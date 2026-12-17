@@ -30,6 +30,7 @@ import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.*
@@ -40,6 +41,7 @@ import com.beeregg2001.komorebi.common.LocalSpoilerBlurEnabled
 import com.beeregg2001.komorebi.common.ProgramTimeFormatter
 import com.beeregg2001.komorebi.common.UrlBuilder
 import com.beeregg2001.komorebi.common.maskSpoilerTitle
+import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinVodItem
 import com.beeregg2001.komorebi.data.model.KonomiHistoryProgram
 import com.beeregg2001.komorebi.data.model.RecordedProgram
 import com.beeregg2001.komorebi.data.util.toDeviceTime
@@ -748,4 +750,210 @@ fun JellyfinLibraryBannerButton(
         onFocus = onFocus,
         modifier = modifier,
     )
+}
+
+@Composable
+fun JellyfinVodRowCard(
+    item: JellyfinVodItem,
+    imageUrl: String,
+    onClick: () -> Unit,
+    onFocus: () -> Unit = {},
+    modifier: Modifier = Modifier,
+    focusRequester: FocusRequester? = null,
+    allowNetworkImages: Boolean = true,
+    cardWidth: Dp = VideoCardWidth,
+    thumbHeight: Dp = VideoCardThumbHeight,
+) {
+    val colors = KomorebiTheme.colors
+    val focusSpec = tvCardFocus(TvCardFamily.GRID)
+    var isFocused by remember { mutableStateOf(false) }
+
+    val displayTitle = remember(item) {
+        if (item.isEpisode && !item.seriesName.isNullOrBlank()) {
+            item.seriesName
+        } else {
+            item.name
+        }
+    }
+    val metaLine = remember(item) {
+        when {
+            item.isEpisode -> listOfNotNull(
+                item.indexNumber?.let { "第${it}話" },
+                item.name.takeIf { it.isNotBlank() && !item.seriesName.isNullOrBlank() },
+            ).joinToString(" · ").ifBlank { "Jellyfin" }
+            item.isSeries -> listOfNotNull(
+                item.productionYear?.toString(),
+                item.unplayedItemCount?.takeIf { it > 0 }?.let { "未視聴 ${it}話" },
+                "シリーズ",
+            ).joinToString(" · ")
+            else -> listOfNotNull(
+                item.productionYear?.toString(),
+                "Jellyfin",
+            ).joinToString(" · ")
+        }
+    }
+    val durationBadge = remember(item.durationMs) {
+        if (item.durationMs > 0L) formatDurationBadge(item.durationMs / 1000.0) else ""
+    }
+    val progress = item.progressFraction?.takeIf { it > 0f }
+    val statusBadge = when {
+        item.isSeries && (item.unplayedItemCount ?: 0) > 0 -> "${item.unplayedItemCount}"
+        item.played -> "視聴済"
+        else -> null
+    }
+
+    val context = LocalContext.current
+    val imageRequest = remember(imageUrl, allowNetworkImages) {
+        if (imageUrl.isBlank()) {
+            null
+        } else {
+            ImageRequest.Builder(context)
+                .data(imageUrl)
+                .placeholder(com.beeregg2001.komorebi.R.drawable.dark_image)
+                .error(com.beeregg2001.komorebi.R.drawable.dark_image)
+                .fallback(com.beeregg2001.komorebi.R.drawable.dark_image)
+                .crossfade(false)
+                .memoryCachePolicy(CachePolicy.ENABLED)
+                .diskCachePolicy(CachePolicy.ENABLED)
+                .networkCachePolicy(if (allowNetworkImages) CachePolicy.ENABLED else CachePolicy.DISABLED)
+                .build()
+        }
+    }
+
+    val thumbShape = RoundedCornerShape(TvCardRadiusGrid)
+
+    Surface(
+        onClick = onClick,
+        modifier = modifier
+            .width(cardWidth)
+            .height(thumbHeight + VideoCardMetaHeight)
+            .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
+            .onFocusChanged {
+                isFocused = it.isFocused || it.hasFocus
+                if (isFocused) onFocus()
+            },
+        scale = ClickableSurfaceDefaults.scale(focusedScale = focusSpec.focusedScale),
+        colors = ClickableSurfaceDefaults.colors(
+            containerColor = Color.Transparent,
+            focusedContainerColor = Color.Transparent,
+            contentColor = colors.textPrimary,
+            focusedContentColor = colors.textPrimary,
+        ),
+        shape = ClickableSurfaceDefaults.shape(RectangleShape),
+        border = ClickableSurfaceDefaults.border(
+            border = Border.None,
+            focusedBorder = Border.None,
+        ),
+    ) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(thumbHeight)
+                    .clip(thumbShape)
+                    .background(colors.surface1)
+                    .border(
+                        width = if (isFocused) TvCardFocusBorderWidthCard else 1.dp,
+                        color = if (isFocused) colors.accent else colors.borderSubtle,
+                        shape = thumbShape,
+                    ),
+            ) {
+                if (imageRequest != null) {
+                    AsyncImage(
+                        model = imageRequest,
+                        contentDescription = displayTitle,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                } else {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Default.VideoLibrary,
+                            contentDescription = null,
+                            tint = colors.textSecondary,
+                            modifier = Modifier.size(32.dp),
+                        )
+                    }
+                }
+
+                if (statusBadge != null) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(6.dp)
+                            .clip(RoundedCornerShape(4.dp))
+                            .background(CornerBadgeBg)
+                            .padding(horizontal = 6.dp, vertical = 2.dp),
+                    ) {
+                        Text(
+                            text = statusBadge,
+                            style = MaterialTheme.typography.labelSmall.tnum,
+                            color = Color.White,
+                            maxLines = 1,
+                        )
+                    }
+                }
+
+                if (durationBadge.isNotBlank()) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .padding(end = 6.dp, bottom = if (progress != null) 7.dp else 6.dp)
+                            .clip(RoundedCornerShape(4.dp))
+                            .background(CornerBadgeBg)
+                            .padding(horizontal = 6.dp, vertical = 2.dp),
+                    ) {
+                        Text(
+                            text = durationBadge,
+                            style = MaterialTheme.typography.labelSmall.tnum,
+                            color = Color.White,
+                            maxLines = 1,
+                        )
+                    }
+                }
+
+                if (progress != null) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .fillMaxWidth()
+                            .height(3.dp)
+                            .background(Color.White.copy(alpha = 0.22f)),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth(progress)
+                                .fillMaxHeight()
+                                .background(colors.accent),
+                        )
+                    }
+                }
+            }
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(VideoCardMetaHeight)
+                    .padding(top = 6.dp, start = 2.dp, end = 2.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                Text(
+                    text = displayTitle,
+                    style = MaterialTheme.typography.titleSmall.copy(lineHeight = 19.sp),
+                    fontWeight = FontWeight.Bold,
+                    color = if (isFocused) colors.textPrimary else colors.textPrimary.copy(alpha = 0.88f),
+                    minLines = 2,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = metaLine,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = colors.textSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
 }

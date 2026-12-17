@@ -139,11 +139,12 @@ internal fun BoxScope.SettingDialogsHost(
         )
 
         is SettingDialogState.ConfirmClear -> ConfirmClearDialog(
-            state.title,
-            state.message,
-            if (state.title.contains("警告")) "有効にする" else "削除",
-            { state.onConfirm(); onCloseDialog() },
-            { onCloseDialog() },
+            title = state.title,
+            message = state.message,
+            confirmButtonText = if (state.title.contains("警告")) "有効にする" else state.confirmButtonText,
+            confirmRole = state.confirmRole,
+            onConfirm = { state.onConfirm(); onCloseDialog() },
+            onDismiss = { onCloseDialog() },
         )
 
         is SettingDialogState.ClearWatchHistory -> com.beeregg2001.komorebi.ui.home.components.ClearAllWatchHistoryDialog(

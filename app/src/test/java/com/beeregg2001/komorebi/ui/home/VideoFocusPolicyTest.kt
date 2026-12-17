@@ -115,4 +115,38 @@ class VideoFocusPolicyTest {
             VideoFocusPolicy.restoreTarget(null, VideoCardFocus(VideoFocusRow.RECENT, "4"), emptyList(), emptyList()),
         )
     }
+
+    @Test
+    fun jellyfinRow_supportsPlayerReturnColumnIndexAndRestore() {
+        val target = VideoFocusPolicy.playerReturnTarget(
+            playedProgramId = "jf-42",
+            recentProgramIds = listOf("rec-1"),
+            historyProgramIds = listOf("hist-1"),
+            jellyfinItemIds = listOf("jf-10", "jf-42"),
+        )
+        assertEquals(VideoCardFocus(VideoFocusRow.JELLYFIN, "jf-42"), target)
+        assertEquals(
+            1,
+            VideoFocusPolicy.rowItemIndex(
+                target!!,
+                recentProgramIds = listOf("rec-1"),
+                historyProgramIds = listOf("hist-1"),
+                jellyfinItemIds = listOf("jf-10", "jf-42"),
+            ),
+        )
+        assertEquals(3, VideoFocusPolicy.columnItemIndex(target, hasRecent = true, hasHistory = true))
+        assertEquals(2, VideoFocusPolicy.columnItemIndex(target, hasRecent = true, hasHistory = false))
+        assertEquals(1, VideoFocusPolicy.columnItemIndex(target, hasRecent = false, hasHistory = false))
+        assertEquals(
+            false,
+            VideoFocusPolicy.shouldWaitForPlayerReturn(
+                playedProgramId = "jf-42",
+                recentProgramIds = listOf("rec-1"),
+                historyProgramIds = emptyList(),
+                recentLoading = true,
+                historyReady = false,
+                jellyfinItemIds = listOf("jf-10", "jf-42"),
+            ),
+        )
+    }
 }

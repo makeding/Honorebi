@@ -8,6 +8,10 @@ import com.beeregg2001.komorebi.common.UrlBuilder
 import com.beeregg2001.komorebi.data.api.KonomiApi
 import com.beeregg2001.komorebi.data.api.HistorySyncBackendTarget
 import com.beeregg2001.komorebi.data.api.epgstation.EpgStationApi
+import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinAuthHeader
+import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinServerConfig
+import com.beeregg2001.komorebi.data.api.jellyfin.isReady
+import com.beeregg2001.komorebi.data.api.jellyfin.toServerConfig
 import com.beeregg2001.komorebi.data.auth.HonomiSessionStore
 import com.beeregg2001.komorebi.data.api.interceptor.CloudflareAccessConfiguration
 import com.beeregg2001.komorebi.data.api.interceptor.CloudflareAccessInterceptor
@@ -18,8 +22,13 @@ import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import java.util.concurrent.atomic.AtomicReference
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.Interceptor
 import okhttp3.ConnectionPool
@@ -103,11 +112,45 @@ object NetworkModule {
     @Singleton
     @Named("image")
     fun provideImageOkHttpClient(
+        settingsRepository: SettingsRepository,
         cloudflareAccessInterceptor: CloudflareAccessInterceptor,
         @Named("sharedConnectionPool") connectionPool: ConnectionPool,
-    ): OkHttpClient = purposeScopedHttpClient(connectionPool) {
-        // Preserve the existing image policy: Access is evaluated for the actual network URL.
-        addNetworkInterceptor(cloudflareAccessInterceptor)
+    ): OkHttpClient {
+        val jellyfinConfigRef = AtomicReference<JellyfinServerConfig?>(null)
+        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+            settingsRepository.jellyfinSettings.collect { snapshot ->
+                jellyfinConfigRef.set(snapshot.toServerConfig())
+            }
+        }
+        return purposeScopedHttpClient(connectionPool) {
+            addInterceptor(Interceptor { chain ->
+                val request = chain.request()
+                val config = jellyfinConfigRef.get() ?: runBlocking {
+                    settingsRepository.jellyfinSettingsSnapshot().toServerConfig()
+                }.also { jellyfinConfigRef.compareAndSet(null, it) }
+                val baseUrl = config.normalizedUrl.toHttpUrlOrNull()
+                val authenticated = if (
+                    config.isReady &&
+                    baseUrl != null &&
+                    request.header(JellyfinAuthHeader.HEADER_NAME) == null
+                ) {
+                    val jellyfinOrigin = "${baseUrl.scheme}://${baseUrl.host}:${baseUrl.port}"
+                    val requestOrigin = "${request.url.scheme}://${request.url.host}:${request.url.port}"
+                    if (requestOrigin == jellyfinOrigin) {
+                        request.newBuilder()
+                            .header(JellyfinAuthHeader.HEADER_NAME, JellyfinAuthHeader.build(config))
+                            .build()
+                    } else {
+                        request
+                    }
+                } else {
+                    request
+                }
+                chain.proceed(authenticated)
+            })
+            // Preserve the existing image policy: Access is evaluated for the actual network URL.
+            addNetworkInterceptor(cloudflareAccessInterceptor)
+        }
     }
 
     @Provides

@@ -41,6 +41,7 @@ import coil.compose.AsyncImage
 import coil.request.CachePolicy
 import coil.request.ImageRequest
 import com.beeregg2001.komorebi.common.safeRequestFocusWithRetry
+import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinVodItem
 import com.beeregg2001.komorebi.data.model.*
 import com.beeregg2001.komorebi.ui.components.ProvidePlatformBringIntoViewSpec
 import com.beeregg2001.komorebi.ui.home.FocusMemory
@@ -1159,4 +1160,86 @@ fun LauncherAppManagementDialog(
             }
         }
     )
+}
+
+@OptIn(ExperimentalComposeUiApi::class)
+@Composable
+fun JellyfinHomeSection(
+    items: List<JellyfinVodItem>,
+    getImageUrl: (JellyfinVodItem) -> String,
+    modifier: Modifier = Modifier,
+    contentFirstItemRequester: FocusRequester? = null,
+    leftEdgeFocusRequester: FocusRequester = FocusRequester.Cancel,
+    onItemClick: (JellyfinVodItem) -> Unit,
+    homeViewModel: HomeViewModel,
+    sectionId: String,
+    focusMemory: FocusMemory,
+    isLastSection: Boolean = false,
+    onNextTab: (() -> Unit)? = null,
+) {
+    val itemIds = items.map { it.id }
+    val rowState = rememberRestoredRowState(itemIds, focusMemory, sectionId)
+    val restoreRequest = restoredRowRequest(itemIds, rowState, focusMemory, sectionId)
+
+    Column(modifier = Modifier.animateContentSize()) {
+        SectionHeader(
+            title = "Jellyfin",
+            icon = Icons.Default.VideoLibrary,
+            modifier = Modifier.padding(start = TvContentPaddingStart, end = TvContentPaddingEnd),
+        )
+        ProvidePlatformBringIntoViewSpec {
+            LazyRow(
+                state = rowState,
+                modifier = modifier,
+                contentPadding = PaddingValues(
+                    start = TvContentPaddingStart,
+                    end = TvContentPaddingEnd,
+                    top = 12.dp,
+                    bottom = 12.dp,
+                ),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                itemsIndexed(items, key = { _, it -> "jf_${it.id}" }) { index, item ->
+                    val specificRequester = remember { FocusRequester() }
+                    LaunchedEffect(restoreRequest?.id) {
+                        if (restoreRequest?.section == sectionId &&
+                            restoreRequest.itemId == item.id
+                        ) {
+                            if (specificRequester.safeRequestFocusWithRetry("HomeRestore_Jellyfin")) {
+                                focusMemory.consume(restoreRequest.id)
+                            }
+                        }
+                    }
+
+                    JellyfinVodRowCard(
+                        item = item,
+                        imageUrl = getImageUrl(item),
+                        onClick = { onItemClick(item) },
+                        cardWidth = 220.dp,
+                        thumbHeight = 124.dp,
+                        modifier = Modifier
+                            .focusRequester(specificRequester)
+                            .then(
+                                if (index == 0 && contentFirstItemRequester != null) {
+                                    Modifier.focusRequester(contentFirstItemRequester)
+                                } else {
+                                    Modifier
+                                }
+                            )
+                            .focusProperties {
+                                if (index == 0) left = leftEdgeFocusRequester
+                                if (index == items.lastIndex) right = FocusRequester.Cancel
+                            }
+                            .bottomBoundaryDown(isLastSection, onNextTab)
+                            .onFocusChanged {
+                                if (it.isFocused || it.hasFocus) {
+                                    homeViewModel.lastClickedSection = sectionId
+                                    homeViewModel.lastClickedItemId = item.id
+                                }
+                            },
+                    )
+                }
+            }
+        }
+    }
 }

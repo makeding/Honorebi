@@ -157,8 +157,13 @@ sealed class SettingDialogState {
         val onConfirm: (Set<String>) -> Unit
     ) : SettingDialogState()
 
-    data class ConfirmClear(val title: String, val message: String, val onConfirm: () -> Unit) :
-        SettingDialogState()
+    data class ConfirmClear(
+        val title: String,
+        val message: String,
+        val confirmButtonText: String = AppStrings.BUTTON_DELETE,
+        val confirmRole: DialogActionRole = DialogActionRole.Destructive,
+        val onConfirm: () -> Unit,
+    ) : SettingDialogState()
     data class ClearWatchHistory(
         val isHonomiLoggedIn: Boolean,
         val onClearLocalOnly: () -> Unit,
@@ -1490,6 +1495,7 @@ fun ConfirmClearDialog(
     title: String,
     message: String,
     confirmButtonText: String = AppStrings.BUTTON_DELETE,
+    confirmRole: DialogActionRole = DialogActionRole.Destructive,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -1526,7 +1532,7 @@ fun ConfirmClearDialog(
                 ) {
                     DialogActionButton(DialogActionRole.Secondary, onDismiss, Modifier.weight(1f)) { Text(AppStrings.BUTTON_CANCEL) }
                     DialogActionButton(
-                        DialogActionRole.Destructive,
+                        confirmRole,
                         onConfirm,
                         Modifier.weight(1f).focusRequester(focusRequester),
                     ) { Text(confirmButtonText) }

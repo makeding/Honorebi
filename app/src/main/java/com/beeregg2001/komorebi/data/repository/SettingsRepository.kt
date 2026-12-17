@@ -755,7 +755,11 @@ class SettingsRepository @Inject constructor(
         else context.dataStore.data.first().storedSmbServers().firstOrNull { it.id == serverId }?.password.orEmpty()
 
     /** All source fields and the main system become visible in one DataStore transaction. */
-    suspend fun saveConnectionSettings(snapshot: ConnectionSettingsSnapshot, beforeCommit: () -> Unit = {}): ConnectionSettingsSnapshot = networkSettingsMutex.withLock {
+    suspend fun saveConnectionSettings(
+        snapshot: ConnectionSettingsSnapshot,
+        jellyfinUserId: String? = null,
+        beforeCommit: () -> Unit = {},
+    ): ConnectionSettingsSnapshot = networkSettingsMutex.withLock {
         val sources = requireNotNull(snapshot.sources) { "接続先を入力してください。" }
         val networkSources = ConnectionSource.entries.filter { it != ConnectionSource.TIF }
         require(sources.size == networkSources.size &&
@@ -780,8 +784,19 @@ class SettingsRepository @Inject constructor(
         val e = normalized.getValue("EDCB")
         val m = normalized.getValue("MIRAKURUN_ONLY")
         val configured = ConnectionSourcePolicy.configured(k.host, k.port, e.host, e.port, m.host, m.port)
-        require(configured.isNotEmpty() || snapshot.mainSystem == "TIF") { "少なくとも1つの接続先を入力してください。" }
-        require(snapshot.mainSystem == "TIF" || configured.size == 1 || configured.any { it.backend == snapshot.mainSystem }) {
+        val jellyfin = snapshot.jellyfin
+        val jellyfinRawUrl = jellyfin.url.trim()
+        val jellyfinNormalizedUrl = ConnectionSourcePolicy.normalizeJellyfinUrl(jellyfinRawUrl)
+        if (jellyfin.enabled || jellyfinRawUrl.isNotEmpty()) {
+            require(jellyfinNormalizedUrl.isNotBlank()) { "Jellyfin サーバーの URL を正しく入力してください（例: http://192.168.1.10:8096）。" }
+        }
+        require(configured.isNotEmpty() || snapshot.mainSystem == "TIF" || jellyfin.enabled) { "少なくとも1つの接続先を入力してください。" }
+        require(
+            snapshot.mainSystem == "TIF" ||
+                configured.size == 1 ||
+                configured.any { it.backend == snapshot.mainSystem } ||
+                (configured.isEmpty() && jellyfin.enabled),
+        ) {
             "設定済みの接続先からメインシステムを選んでください。"
         }
         require(snapshot.preferredSource in listOf("KONOMITV", "EDCB", "MIRAKURUN")) { "ライブ視聴の優先ソースを確認してください。" }
@@ -816,6 +831,32 @@ class SettingsRepository @Inject constructor(
             it[EDCB_RECORD_PLAY_METHOD] = snapshot.edcbRecordPlayMethod
             it[CF_ACCESS_CLIENT_ID] = id; it[CF_ACCESS_CLIENT_SECRET] = secret
             it[SMB_SERVER_LIST] = SharedGson.instance.toJson(smb)
+            if (!jellyfin.enabled && jellyfinRawUrl.isEmpty()) {
+                it[JELLYFIN_ENABLED] = false
+                it.remove(JELLYFIN_URL)
+                it.remove(JELLYFIN_USERNAME)
+                it.remove(JELLYFIN_USER_ID)
+                it.remove(JELLYFIN_ACCESS_TOKEN)
+            } else {
+                it[JELLYFIN_ENABLED] = jellyfin.enabled
+                it[JELLYFIN_URL] = jellyfinNormalizedUrl
+                it[JELLYFIN_USERNAME] = jellyfin.username.trim()
+                val submittedToken = jellyfin.apiToken?.trim()
+                if (submittedToken != null) {
+                    if (submittedToken.isNotEmpty()) {
+                        it[JELLYFIN_ACCESS_TOKEN] = submittedToken
+                    } else {
+                        it.remove(JELLYFIN_ACCESS_TOKEN)
+                        it.remove(JELLYFIN_USER_ID)
+                    }
+                }
+                if (jellyfinUserId != null) {
+                    it[JELLYFIN_USER_ID] = jellyfinUserId.trim()
+                }
+                if (jellyfin.enabled && it[JELLYFIN_DEVICE_ID].isNullOrBlank()) {
+                    it[JELLYFIN_DEVICE_ID] = java.util.UUID.randomUUID().toString()
+                }
+            }
             it.syncAccount(KomorebiAccount(context))
         }
         cloudflareAccessConfiguration.first { it == saved.toCloudflareAccessConfiguration() }

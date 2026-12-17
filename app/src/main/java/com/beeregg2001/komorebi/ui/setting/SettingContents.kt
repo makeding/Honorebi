@@ -1478,6 +1478,7 @@ fun AppInfoContent(
     onShowLicenses: () -> Unit,
     onCapabilities: () -> Unit,
     onOpenWhatsNew: () -> Unit = {},
+    onRestartApp: () -> Unit = {},
     capabilityR: FocusRequester,
     versionR: FocusRequester,
     whatsNewR: FocusRequester = remember { FocusRequester() },
@@ -1485,6 +1486,7 @@ fun AppInfoContent(
     checkR: FocusRequester,
     projectR: FocusRequester,
     licR: FocusRequester,
+    restartR: FocusRequester = remember { FocusRequester() },
     sidebarR: FocusRequester,
     onClick: (FocusRequester) -> Unit
 ) {
@@ -1693,9 +1695,25 @@ fun AppInfoContent(
                 .focusProperties {
                     left = sidebarR
                     up = projectR
-                    down = FocusRequester.Cancel
+                    down = restartR
                 },
             onClick = { onClick(licR); onShowLicenses() })
+
+        Spacer(Modifier.height(24.dp))
+
+        SettingItem(
+            title = AppStrings.SETTINGS_ITEM_RESTART_APP,
+            value = "",
+            icon = Icons.Default.RestartAlt,
+            modifier = Modifier
+                .width(420.dp)
+                .focusRequester(restartR).onFocusChanged { if (it.isFocused) lastFocusedRow = restartR }
+                .focusProperties {
+                    left = sidebarR
+                    up = licR
+                    down = FocusRequester.Cancel
+                },
+            onClick = { onClick(restartR); onRestartApp() })
     }
 }
 

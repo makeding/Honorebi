@@ -32,6 +32,13 @@ export function editableSettings(snapshot: ConnectionSnapshot) {
         password,
       }),
     ),
+    jellyfin: {
+      enabled: snapshot.jellyfin.enabled,
+      url: snapshot.jellyfin.url,
+      username: snapshot.jellyfin.username,
+      password: snapshot.jellyfin.password,
+      apiToken: snapshot.jellyfin.apiToken,
+    },
   };
 }
 
@@ -137,6 +144,26 @@ export function applyDraft(
       ) {
         if (key === "password") server.password = next;
         else if (typeof next === "string") server[key] = next;
+      }
+    }
+  }
+  if (current.jellyfin) {
+    if (
+      typeof current.jellyfin.enabled === "boolean" &&
+      changed(current.jellyfin.enabled, base?.jellyfin?.enabled)
+    ) {
+      result.jellyfin.enabled = current.jellyfin.enabled;
+    }
+    for (const key of ["url", "username", "password", "apiToken"] as const) {
+      const next = current.jellyfin[key];
+      if (
+        (typeof next === "string" ||
+          ((key === "password" || key === "apiToken") && next === null)) &&
+        changed(next, base?.jellyfin?.[key])
+      ) {
+        if (key === "password") result.jellyfin.password = next;
+        else if (key === "apiToken") result.jellyfin.apiToken = next;
+        else if (typeof next === "string") result.jellyfin[key] = next;
       }
     }
   }

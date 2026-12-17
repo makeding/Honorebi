@@ -129,6 +129,7 @@ class ConnectionSettingsContentTest {
         row("メインシステム").assertIsEnabled()
         val mainBounds = row("メインシステム").getUnclippedBoundsInRoot()
         row("Mirakurun").requestFocus().performKeyInput { pressKey(Key.DirectionDown) }
+        row("Jellyfin").assertIsFocused().performKeyInput { pressKey(Key.DirectionDown) }
         row("メインシステム").assertIsFocused().performKeyInput { pressKey(Key.DirectionDown) }
         row("優先ソース").assertIsFocused()
         row("KonomiTV").requestFocus().performKeyInput { pressKey(Key.DirectionCenter) }
@@ -187,16 +188,21 @@ class ConnectionSettingsContentTest {
                 }
             }
         }
-        val jellyfinRow = compose.onNode(hasText("Jellyfin サーバー") and hasClickAction())
+        val jellyfinRow = compose.onNode(hasText("Jellyfin") and hasClickAction())
         jellyfinRow.performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("Jellyfin サーバー").assertExists()
         jellyfinRow.requestFocus().performKeyInput { pressKey(Key.DirectionCenter) }
         assertEquals(1, jellyfinClicks)
         jellyfinRow.performKeyInput { pressKey(Key.DirectionDown) }
-        compose.onNode(hasText("新しいSMBサーバーを追加") and hasClickAction()).assertIsFocused()
+        compose.onNode(hasText("メインシステム") and hasClickAction()).assertIsFocused()
             .performKeyInput { pressKey(Key.DirectionUp) }
         jellyfinRow.assertIsFocused()
         jellyfinRow.performKeyInput { pressKey(Key.DirectionUp) }
+        compose.onNode(hasText("Mirakurun") and hasClickAction()).assertIsFocused()
+
+        compose.onNode(hasText("サービス トークン") and hasClickAction()).performScrollTo().requestFocus()
+            .performKeyInput { pressKey(Key.DirectionDown) }
+        compose.onNode(hasText("新しいSMBサーバーを追加") and hasClickAction()).assertIsFocused()
+            .performKeyInput { pressKey(Key.DirectionUp) }
         compose.onNode(hasText("サービス トークン") and hasClickAction()).assertIsFocused()
 
         runBlocking {

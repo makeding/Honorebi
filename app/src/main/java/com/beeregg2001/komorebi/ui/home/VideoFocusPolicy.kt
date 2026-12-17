@@ -4,7 +4,7 @@ package com.beeregg2001.komorebi.ui.home
  * Keeps the Video tab's restore decision independent from Compose attachment.
  * The caller scrolls the owning row before requesting the keyed card.
  */
-internal enum class VideoFocusRow { RECENT, HISTORY }
+internal enum class VideoFocusRow { RECENT, HISTORY, JELLYFIN }
 
 internal data class VideoCardFocus(
     val row: VideoFocusRow,
@@ -22,6 +22,7 @@ internal object VideoFocusPolicy {
         playedProgramId: String?,
         recentProgramIds: List<String>,
         historyProgramIds: List<String>,
+        jellyfinItemIds: List<String> = emptyList(),
     ): VideoCardFocus? {
         if (playedProgramId != null && playedProgramId in recentProgramIds) {
             return VideoCardFocus(VideoFocusRow.RECENT, playedProgramId)
@@ -29,8 +30,12 @@ internal object VideoFocusPolicy {
         if (playedProgramId != null && playedProgramId in historyProgramIds) {
             return VideoCardFocus(VideoFocusRow.HISTORY, playedProgramId)
         }
+        if (playedProgramId != null && playedProgramId in jellyfinItemIds) {
+            return VideoCardFocus(VideoFocusRow.JELLYFIN, playedProgramId)
+        }
         return historyProgramIds.firstOrNull()?.let { VideoCardFocus(VideoFocusRow.HISTORY, it) }
             ?: recentProgramIds.firstOrNull()?.let { VideoCardFocus(VideoFocusRow.RECENT, it) }
+            ?: jellyfinItemIds.firstOrNull()?.let { VideoCardFocus(VideoFocusRow.JELLYFIN, it) }
     }
 
     fun shouldWaitForPlayerReturn(
@@ -39,8 +44,10 @@ internal object VideoFocusPolicy {
         historyProgramIds: List<String>,
         recentLoading: Boolean,
         historyReady: Boolean,
+        jellyfinItemIds: List<String> = emptyList(),
     ): Boolean {
         if (playedProgramId != null && playedProgramId in recentProgramIds) return false
+        if (playedProgramId != null && playedProgramId in jellyfinItemIds) return false
         // Recent has priority even when History already contains the program.
         if (recentLoading) return true
         if (playedProgramId != null && playedProgramId in historyProgramIds) return false
@@ -52,13 +59,14 @@ internal object VideoFocusPolicy {
         priorTarget: VideoCardFocus?,
         recentProgramIds: List<String>,
         historyProgramIds: List<String>,
+        jellyfinItemIds: List<String> = emptyList(),
     ): VideoCardFocus? {
         if (requestedProgramId == null) return priorTarget?.takeIf {
-            contains(it, recentProgramIds, historyProgramIds)
+            contains(it, recentProgramIds, historyProgramIds, jellyfinItemIds)
         }
 
         priorTarget?.takeIf {
-            it.programId == requestedProgramId && contains(it, recentProgramIds, historyProgramIds)
+            it.programId == requestedProgramId && contains(it, recentProgramIds, historyProgramIds, jellyfinItemIds)
         }?.let { return it }
 
         if (requestedProgramId in recentProgramIds) {
@@ -67,23 +75,41 @@ internal object VideoFocusPolicy {
         if (requestedProgramId in historyProgramIds) {
             return VideoCardFocus(VideoFocusRow.HISTORY, requestedProgramId)
         }
+        if (requestedProgramId in jellyfinItemIds) {
+            return VideoCardFocus(VideoFocusRow.JELLYFIN, requestedProgramId)
+        }
         return null
     }
 
-    fun rowItemIndex(target: VideoCardFocus, recentProgramIds: List<String>, historyProgramIds: List<String>): Int =
-        when (target.row) {
-            VideoFocusRow.RECENT -> recentProgramIds.indexOf(target.programId)
-            VideoFocusRow.HISTORY -> historyProgramIds.indexOf(target.programId)
-        }
-
-    fun columnItemIndex(target: VideoCardFocus, hasRecent: Boolean): Int = when (target.row) {
-        VideoFocusRow.RECENT -> 1
-        VideoFocusRow.HISTORY -> if (hasRecent) 2 else 1
+    fun rowItemIndex(
+        target: VideoCardFocus,
+        recentProgramIds: List<String>,
+        historyProgramIds: List<String>,
+        jellyfinItemIds: List<String> = emptyList(),
+    ): Int = when (target.row) {
+        VideoFocusRow.RECENT -> recentProgramIds.indexOf(target.programId)
+        VideoFocusRow.HISTORY -> historyProgramIds.indexOf(target.programId)
+        VideoFocusRow.JELLYFIN -> jellyfinItemIds.indexOf(target.programId)
     }
 
-    private fun contains(target: VideoCardFocus, recentProgramIds: List<String>, historyProgramIds: List<String>) =
-        when (target.row) {
-            VideoFocusRow.RECENT -> target.programId in recentProgramIds
-            VideoFocusRow.HISTORY -> target.programId in historyProgramIds
-        }
+    fun columnItemIndex(
+        target: VideoCardFocus,
+        hasRecent: Boolean,
+        hasHistory: Boolean = true,
+    ): Int = when (target.row) {
+        VideoFocusRow.RECENT -> 1
+        VideoFocusRow.HISTORY -> if (hasRecent) 2 else 1
+        VideoFocusRow.JELLYFIN -> 1 + (if (hasRecent) 1 else 0) + (if (hasHistory) 1 else 0)
+    }
+
+    private fun contains(
+        target: VideoCardFocus,
+        recentProgramIds: List<String>,
+        historyProgramIds: List<String>,
+        jellyfinItemIds: List<String>,
+    ) = when (target.row) {
+        VideoFocusRow.RECENT -> target.programId in recentProgramIds
+        VideoFocusRow.HISTORY -> target.programId in historyProgramIds
+        VideoFocusRow.JELLYFIN -> target.programId in jellyfinItemIds
+    }
 }

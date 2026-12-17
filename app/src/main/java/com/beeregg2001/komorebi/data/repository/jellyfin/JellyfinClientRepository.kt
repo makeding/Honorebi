@@ -887,6 +887,8 @@ class JellyfinClientRepository @Inject constructor(
             productionYear = dto.productionYear,
             communityRating = dto.communityRating,
             unplayedItemCount = dto.userData?.unplayedItemCount,
+            path = dto.path?.takeIf { it.isNotBlank() }
+                ?: dto.mediaSources?.firstOrNull()?.path?.takeIf { it.isNotBlank() },
         )
     }
 
@@ -925,7 +927,7 @@ class JellyfinClientRepository @Inject constructor(
         const val CHANNEL_SOURCE_JELLYFIN = "Jellyfin"
         private const val PROGRAM_PAGE_LIMIT = 1000
         private const val VOD_ITEM_FIELDS =
-            "Overview,PrimaryImageAspectRatio,MediaSources,RunTimeTicks,UserData,SeriesName,SeasonName,IndexNumber,ParentIndexNumber"
+            "Overview,PrimaryImageAspectRatio,MediaSources,Path,RunTimeTicks,UserData,SeriesName,SeasonName,IndexNumber,ParentIndexNumber"
         private val EXTERNAL_SUBTITLE_CODECS = setOf("vtt", "webvtt", "srt", "subrip", "ass", "ssa")
         private val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
         private val CCTV_PATTERN = Regex("""^CCTV-(\d+)(\+)?""")

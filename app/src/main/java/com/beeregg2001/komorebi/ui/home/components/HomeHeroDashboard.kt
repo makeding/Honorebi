@@ -411,6 +411,7 @@ internal fun homeShortcutIcon(shortcut: HomeQuickShortcut): ImageVector = when (
     HomeQuickShortcut.SERIES -> Icons.Default.List
     HomeQuickShortcut.VIDEO -> Icons.Default.PlayCircle
     HomeQuickShortcut.SMB_LIBRARY -> Icons.Default.FolderShared
+    HomeQuickShortcut.JELLYFIN_LIBRARY -> Icons.Default.VideoLibrary
     HomeQuickShortcut.APPS -> Icons.Default.Apps
     HomeQuickShortcut.AI_CONCIERGE -> Icons.Default.AutoAwesome
     HomeQuickShortcut.TV_INPUTS -> Icons.Default.SettingsInputHdmi

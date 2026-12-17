@@ -42,6 +42,7 @@ import com.beeregg2001.komorebi.common.UiSoundEffect
 import com.beeregg2001.komorebi.common.rememberUiSoundPlayer
 import com.beeregg2001.komorebi.ui.theme.KomorebiTheme
 import com.beeregg2001.komorebi.data.StartupFocusTarget
+import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinVodItem
 import com.beeregg2001.komorebi.data.mapper.KonomiDataMapper
 import com.beeregg2001.komorebi.data.model.*
 import com.beeregg2001.komorebi.notification.InternalNowPlayingState
@@ -122,6 +123,7 @@ fun HomeLauncherScreen(
     onShowSeriesList: () -> Unit = {},
     onShowSmbLibrary: () -> Unit = {},
     onShowJellyfinLibrary: () -> Unit = {},
+    onJellyfinSelected: (JellyfinVodItem) -> Unit = {},
     onSmbSelected: (com.beeregg2001.komorebi.ui.video.smb.SmbItem, Long) -> Unit = { _, _ -> },
     onShowOnAir: () -> Unit = {},
     isReturningFromPlayer: Boolean = false,
@@ -739,6 +741,8 @@ fun HomeLauncherScreen(
                                 onShowAllRecordings = onShowAllRecordings,
                                 onShowSeriesList = onShowSeriesList,
                                 onShowSmbLibrary = onShowSmbLibrary,
+                                onShowJellyfinLibrary = onShowJellyfinLibrary,
+                                onJellyfinClick = onJellyfinSelected,
                                 onShowOnAir = openOnAirTab,
                                 onOpenSettings = { onSettingsToggle(true) },
                                 onOpenAiConcierge = onOpenAiConcierge,
@@ -808,11 +812,13 @@ fun HomeLauncherScreen(
 
                             LauncherTab.VIDEO -> VideoTabContent(
                                 recordViewModel = recordViewModel,
+                                homeViewModel = homeViewModel,
                                 onProgramClick = { onProgramSelected(it) },
                                 onShowAllRecordings = onShowAllRecordings,
                                 onShowSeriesList = onShowSeriesList,
                                 onShowSmbLibrary = onShowSmbLibrary,
                                 onShowJellyfinLibrary = onShowJellyfinLibrary,
+                                onJellyfinSelected = onJellyfinSelected,
                                 onSmbSelected = onSmbSelected,
                                 onShowOnAir = openOnAirTab,
                                 topBarFocusRequester = topBarEntryRequester,

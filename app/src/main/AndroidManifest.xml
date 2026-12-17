@@ -119,6 +119,14 @@
             </intent-filter>
         </activity>
 
+        <activity
+            android:name=".util.AppRestartActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:process=":restart"
+            android:theme="@style/Theme_Komorebi_Starting" />
+
         <service
             android:name=".media.BackgroundPlaybackService"
             android:exported="false"

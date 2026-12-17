@@ -16,6 +16,8 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.tv.material3.Button
 import androidx.tv.material3.Text
+import com.beeregg2001.komorebi.common.AppStrings
+import com.beeregg2001.komorebi.ui.components.DialogActionRole
 import com.beeregg2001.komorebi.ui.components.GlobalToast
 import com.beeregg2001.komorebi.ui.components.LocalShowToast
 import com.beeregg2001.komorebi.ui.home.LocalUpgradeTourActive
@@ -231,5 +233,84 @@ class AppInfoUpdateFocusTest {
         assertEquals(0, closeSettingsCalls)
         assertEquals("このバージョンの新機能ガイドはありません", rootState.toastMessage)
         compose.onNodeWithText("このバージョンの新機能ガイドはありません").assertExists()
+    }
+
+    @Test fun restartAppRowIsReachableFromLicensesAndTriggersConfirmationDialog() {
+        var restartConfirmed = 0
+        compose.setContent {
+            KomorebiTheme {
+                val rows = remember { List(9) { FocusRequester() } }
+                var showConfirm by remember { mutableStateOf(false) }
+                Box {
+                    AppInfoContent(
+                        receiveBetaUpdates = true,
+                        updateState = UpdateState.Idle,
+                        onToggleBetaUpdates = {},
+                        onCheckUpdates = {},
+                        onScrollToTop = {},
+                        onShowProject = {},
+                        onShowLicenses = {},
+                        onCapabilities = {},
+                        onRestartApp = { showConfirm = true },
+                        versionR = rows[0],
+                        betaR = rows[1],
+                        checkR = rows[2],
+                        capabilityR = rows[3],
+                        projectR = rows[4],
+                        licR = rows[5],
+                        sidebarR = rows[6],
+                        whatsNewR = rows[7],
+                        restartR = rows[8],
+                        onClick = {},
+                    )
+                    if (showConfirm) {
+                        ConfirmClearDialog(
+                            title = AppStrings.DIALOG_RESTART_APP_TITLE,
+                            message = AppStrings.DIALOG_RESTART_APP_MSG,
+                            confirmButtonText = AppStrings.BUTTON_RESTART,
+                            confirmRole = DialogActionRole.Primary,
+                            onConfirm = {
+                                restartConfirmed++
+                                showConfirm = false
+                            },
+                            onDismiss = { showConfirm = false },
+                        )
+                    }
+                }
+            }
+        }
+
+        val licenses = compose.onNodeWithText(AppStrings.SETTINGS_ITEM_OSS_LICENSES)
+        val restart = compose.onNodeWithText(AppStrings.SETTINGS_ITEM_RESTART_APP)
+
+        licenses.requestFocus().assertIsFocused()
+        licenses.performKeyInput {
+            keyDown(Key.DirectionDown)
+            keyUp(Key.DirectionDown)
+        }
+        restart.assertIsFocused()
+        restart.performKeyInput {
+            keyDown(Key.DirectionUp)
+            keyUp(Key.DirectionUp)
+        }
+        licenses.assertIsFocused()
+        licenses.performKeyInput {
+            keyDown(Key.DirectionDown)
+            keyUp(Key.DirectionDown)
+        }
+        restart.assertIsFocused()
+        restart.performKeyInput {
+            keyDown(Key.DirectionCenter)
+            keyUp(Key.DirectionCenter)
+        }
+        compose.mainClock.advanceTimeBy(200)
+        compose.onNodeWithText(AppStrings.DIALOG_RESTART_APP_MSG).assertExists()
+        compose.onNodeWithText(AppStrings.BUTTON_RESTART).assertIsFocused().performKeyInput {
+            keyDown(Key.DirectionCenter)
+            keyUp(Key.DirectionCenter)
+        }
+        compose.runOnIdle {
+            assertEquals(1, restartConfirmed)
+        }
     }
 }

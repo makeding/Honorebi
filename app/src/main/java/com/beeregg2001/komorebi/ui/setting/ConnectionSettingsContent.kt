@@ -143,47 +143,10 @@ fun ConnectionSettingsContent(
                     row(index + 1, entry.label, if (entry in configured) "設定済み" else AppStrings.SETTINGS_VALUE_UNSET,
                         Icons.Default.Dns,
                         itemRs[index],
-                        if (index == 2 && !canSelectMain) itemRs[5] else itemRs[index + 2]) {
+                        itemRs[index + 2]) {
                         origin = index + 1; source = entry; navigating = true
                     }
                 }
-            }
-            val selected = ConnectionSourcePolicy.resolve(prefs.backendType, selectable)
-            SettingsSection("メインシステム") {
-                row(4, "メインシステム",
-                    selectable.firstOrNull { it.backend == selected }?.label ?: AppStrings.SETTINGS_VALUE_UNSET,
-                    Icons.Default.CheckCircle, itemRs[3],
-                    if (selected == ConnectionSource.TIF.backend) tifFirst else itemRs[5], enabled = canSelectMain) {
-                    onSelectBackend(selectable)
-                }
-                if (selected == ConnectionSource.TIF.backend) {
-                    TifInputSettings(onRefresh = onRefreshTif, first = tifFirst, last = tifLast,
-                        before = itemRs[4], after = itemRs[5], sidebar = sidebarR)
-                }
-            }
-            SettingsSection("ライブ視聴") {
-                row(5, "優先ソース", when (prefs.preferredSource) {
-                    "MIRAKURUN" -> "Mirakurun を優先"
-                    "EDCB" -> "EDCB (ダイレクトストリーミング)"
-                    else -> "メインシステムに従う（トランスコード）"
-                }, Icons.Default.PriorityHigh,
-                    when {
-                        selected == ConnectionSource.TIF.backend -> tifLast
-                        !canSelectMain -> itemRs[3]
-                        else -> itemRs[4]
-                    },
-                    itemRs[6],
-                    action = onSelectSrc)
-            }
-            SettingsSection("Cloudflare Access") {
-                row(6, "サービス トークン",
-                    if (prefs.cfAccessClientId.isNotBlank() && prefs.cfAccessClientSecret.isNotBlank()) "設定済み" else "未設定",
-                    Icons.Default.Cloud, itemRs[5], itemRs[7], action = onEditCloudflareAccess)
-                Text("HTTPS の設定済みバックエンドだけにサービス トークンを送信します。",
-                    modifier = Modifier.padding(horizontal = 24.dp), color = colors.textSecondary,
-                    style = MaterialTheme.typography.bodyMedium)
-            }
-            SettingsSection("Jellyfin") {
                 val jellyfinConnected = prefs.jellyfinEnabled &&
                     prefs.jellyfinUrl.isNotBlank() &&
                     prefs.jellyfinAccessToken.isNotBlank()
@@ -197,9 +160,37 @@ fun ConnectionSettingsContent(
                 } else {
                     AppStrings.SETTINGS_VALUE_UNSET
                 }
-                row(7, "Jellyfin サーバー", jellyfinStatus,
-                    Icons.Default.LiveTv, itemRs[6], itemRs[8], action = onEditJellyfin)
-                Text("HonomiTV/EDCB/Mirakurun と併用できる追加の IPTV・VOD ソースとして接続します。",
+                row(4, "Jellyfin", jellyfinStatus,
+                    Icons.Default.LiveTv, itemRs[3], itemRs[5], action = onEditJellyfin)
+            }
+            val selected = ConnectionSourcePolicy.resolve(prefs.backendType, selectable)
+            SettingsSection("メインシステム") {
+                row(5, "メインシステム",
+                    selectable.firstOrNull { it.backend == selected }?.label ?: AppStrings.SETTINGS_VALUE_UNSET,
+                    Icons.Default.CheckCircle, itemRs[4],
+                    if (selected == ConnectionSource.TIF.backend) tifFirst else itemRs[6], enabled = canSelectMain) {
+                    onSelectBackend(selectable)
+                }
+                if (selected == ConnectionSource.TIF.backend) {
+                    TifInputSettings(onRefresh = onRefreshTif, first = tifFirst, last = tifLast,
+                        before = itemRs[5], after = itemRs[6], sidebar = sidebarR)
+                }
+            }
+            SettingsSection("ライブ視聴") {
+                row(6, "優先ソース", when (prefs.preferredSource) {
+                    "MIRAKURUN" -> "Mirakurun を優先"
+                    "EDCB" -> "EDCB (ダイレクトストリーミング)"
+                    else -> "メインシステムに従う（トランスコード）"
+                }, Icons.Default.PriorityHigh,
+                    if (selected == ConnectionSource.TIF.backend) tifLast else itemRs[5],
+                    itemRs[7],
+                    action = onSelectSrc)
+            }
+            SettingsSection("Cloudflare Access") {
+                row(7, "サービス トークン",
+                    if (prefs.cfAccessClientId.isNotBlank() && prefs.cfAccessClientSecret.isNotBlank()) "設定済み" else "未設定",
+                    Icons.Default.Cloud, itemRs[6], itemRs[8], action = onEditCloudflareAccess)
+                Text("HTTPS の設定済みバックエンドだけにサービス トークンを送信します。",
                     modifier = Modifier.padding(horizontal = 24.dp), color = colors.textSecondary,
                     style = MaterialTheme.typography.bodyMedium)
             }

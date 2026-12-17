@@ -278,4 +278,70 @@ class ConnectionSetupHttpTest {
             server.stop(0, 1000)
         }
     }
+
+    @Test fun jellyfinConnectionTestRouteAndSnapshotRoundTripRedactSecrets() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Application>()
+        val repository = SettingsRepository(context)
+        val gson = GsonBuilder().serializeNulls().create()
+        val session = ConnectionSetupSession("jf-token")
+        var lastRequest: JellyfinConnectionTestRequest? = null
+        val server = embeddedServer(CIO, host = "127.0.0.1", port = 0) {
+            routing {
+                connectionSetupRoutes(
+                    session = { session },
+                    read = { repository.connectionSettings() },
+                    save = { repository.saveConnectionSettings(it) },
+                    readAsset = { path -> context.assets.open(path).use { it.readBytes() } },
+                    testJellyfin = { req ->
+                        lastRequest = req
+                        JellyfinConnectionTestResult(ok = true, username = req.username.ifBlank { "alice" }, message = "接続に成功しました。")
+                    },
+                )
+            }
+        }.start(wait = false)
+        try {
+            val port = server.engine.resolvedConnectors().first().port
+            val client = OkHttpClient()
+            fun post(path: String, body: String, token: String = "jf-token"): Pair<Int, String> {
+                val request = Request.Builder().url("http://127.0.0.1:$port$path")
+                    .header("X-Setup-Token", token)
+                    .post(body.toRequestBody("application/json".toMediaType())).build()
+                return client.newCall(request).execute().use { it.code to it.body!!.string() }
+            }
+
+            assertEquals(401, post("/api/connections/jellyfin/test", """{"url":"http://192.168.1.10:8096"}""", token = "wrong").first)
+            assertEquals(400, post("/api/connections/jellyfin/test", """{"url":"   "}""").first)
+            val testRes = post("/api/connections/jellyfin/test", """{"url":"192.168.1.10:8096/","username":"alice","password":"pw"}""")
+            assertEquals(testRes.second, 200, testRes.first)
+            assertEquals("http://192.168.1.10:8096", lastRequest?.url)
+            assertTrue(gson.fromJson(testRes.second, JellyfinConnectionTestResult::class.java).ok)
+
+            val initial = repository.connectionSettings()
+            val savedRes = post(
+                "/api/connections",
+                gson.toJson(
+                    initial.copy(
+                        jellyfin = ConnectionJellyfinSettings(
+                            enabled = true,
+                            url = "192.168.1.10:8096/",
+                            username = "alice",
+                            apiToken = "jf-secret-token",
+                        ),
+                    ),
+                ),
+            )
+            assertEquals(savedRes.second, 200, savedRes.first)
+            assertFalse(savedRes.second.contains("jf-secret-token"))
+            val parsed = gson.fromJson(savedRes.second, ConnectionSettingsSnapshot::class.java)
+            assertTrue(parsed.jellyfin.enabled)
+            assertEquals("http://192.168.1.10:8096", parsed.jellyfin.url)
+            assertEquals("alice", parsed.jellyfin.username)
+            assertTrue(parsed.jellyfin.tokenConfigured)
+            assertNull(parsed.jellyfin.apiToken)
+            assertNull(parsed.jellyfin.password)
+        } finally {
+            session.revoke()
+            server.stop(0, 1000)
+        }
+    }
 }
