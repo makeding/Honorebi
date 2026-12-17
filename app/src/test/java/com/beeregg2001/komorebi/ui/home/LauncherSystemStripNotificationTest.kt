@@ -5,6 +5,7 @@ import android.media.session.PlaybackState
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsEnabled
@@ -12,7 +13,10 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performScrollToKey
+import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.test.requestFocus
 import com.beeregg2001.komorebi.notification.ERROR_CODE_NOTIFICATION_ACCESS_REQUIRED
 import com.beeregg2001.komorebi.notification.ExternalMediaSessionState
 import com.beeregg2001.komorebi.notification.InternalNowPlayingState
@@ -266,5 +270,87 @@ class LauncherSystemStripNotificationTest {
         compose.onNodeWithTag(notificationRowDismissTestTag("k2")).assertDoesNotExist()
         compose.onNodeWithTag(FOOTER_CLEAR_ALL_TEST_TAG).assertExists()
         compose.onNodeWithTag(FOOTER_CLOSE_TEST_TAG).assertExists()
+    }
+
+    @Test
+    fun drawerAllowsCollapsingAndExpandingOngoingNotifications() {
+        val clearableItem = SystemNotificationItem(
+            key = "k1",
+            packageName = "com.example.app",
+            appLabel = "Example",
+            title = "更新完了",
+            text = "アプリの更新が完了しました",
+            postTimeMs = 1_700_000_000_000L,
+            isClearable = true,
+        )
+        val ongoingItem = SystemNotificationItem(
+            key = "k2",
+            packageName = "com.example.vpn",
+            appLabel = "VPN",
+            title = "接続中",
+            text = "VPN に接続されています",
+            postTimeMs = 1_700_000_000_000L,
+            isClearable = false,
+        )
+        val collapsedState = mutableStateOf(false)
+        val notificationsState = mutableStateOf(listOf(clearableItem, ongoingItem))
+
+        compose.setContent {
+            KomorebiTheme {
+                NotificationMediaDrawer(
+                    uiState = NotificationCenterUiState(
+                        accessStatus = NotificationAccessStatus.GRANTED,
+                        isAccessGranted = true,
+                        notifications = notificationsState.value,
+                        externalMediaSessions = emptyList(),
+                        isOngoingCollapsed = collapsedState.value,
+                    ),
+                    internalNowPlaying = null,
+                    openReason = NotificationDrawerOpenReason.BELL,
+                    timeFormat = "24H",
+                    onReturnToInternalPlayer = {},
+                    onSendMediaAction = { _, _ -> },
+                    onOpenMediaApp = {},
+                    onOpenNotification = {},
+                    onDismissNotification = {},
+                    onClearAllNotifications = {},
+                    onOpenNotificationSettings = { NotificationSettingsOpenResult.OPENED_LISTENER_SETTINGS },
+                    onRefreshAccessStatus = {},
+                    onDismiss = {},
+                    onToggleOngoingCollapsed = { collapsedState.value = !collapsedState.value },
+                )
+            }
+        }
+
+        compose.waitForIdle()
+        compose.onNodeWithTag(ONGOING_NOTIFICATIONS_TOGGLE_TEST_TAG).assertIsDisplayed()
+        compose.onNodeWithText("常駐通知 (1)").assertIsDisplayed()
+        compose.onNodeWithText("折りたたむ").assertIsDisplayed()
+        compose.onNodeWithTag(notificationRowCardTestTag("k1")).assertIsDisplayed()
+        compose.onNodeWithTag(notificationRowCardTestTag("k2")).assertIsDisplayed()
+
+        // Collapse ongoing notifications inside the app
+        compose.onNodeWithTag(ONGOING_NOTIFICATIONS_TOGGLE_TEST_TAG)
+            .requestFocus()
+            .performKeyInput { pressKey(Key.DirectionCenter) }
+        compose.waitForIdle()
+        compose.onNodeWithText("表示").assertIsDisplayed()
+        compose.onNodeWithTag(notificationRowCardTestTag("k1")).assertIsDisplayed()
+        compose.onNodeWithTag(notificationRowCardTestTag("k2")).assertDoesNotExist()
+
+        // When only collapsed ongoing notifications exist, empty message appears alongside the collapsed bar
+        compose.runOnIdle { notificationsState.value = listOf(ongoingItem) }
+        compose.waitForIdle()
+        compose.onNodeWithTag(EMPTY_NOTIFICATIONS_TEST_TAG).assertExists()
+        compose.onNodeWithTag(ONGOING_NOTIFICATIONS_TOGGLE_TEST_TAG).assertIsDisplayed()
+        compose.onNodeWithTag(notificationRowCardTestTag("k2")).assertDoesNotExist()
+
+        // Expand again
+        compose.onNodeWithTag(ONGOING_NOTIFICATIONS_TOGGLE_TEST_TAG)
+            .requestFocus()
+            .performKeyInput { pressKey(Key.DirectionCenter) }
+        compose.waitForIdle()
+        compose.onNodeWithText("折りたたむ").assertIsDisplayed()
+        compose.onNodeWithTag(notificationRowCardTestTag("k2")).assertIsDisplayed()
     }
 }

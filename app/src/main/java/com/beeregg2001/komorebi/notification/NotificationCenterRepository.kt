@@ -49,6 +49,7 @@ internal data class RawNotificationRecord(
     val text: String,
     val postTimeMs: Long,
     val isClearable: Boolean,
+    val isOngoing: Boolean = !isClearable,
     val contentIntent: PendingIntent? = null,
     val appIcon: Bitmap? = null,
 )
@@ -603,6 +604,7 @@ class NotificationCenterRepository @Inject constructor(
                 text = record.text,
                 postTimeMs = record.postTimeMs,
                 isClearable = record.isClearable,
+                isOngoing = record.isOngoing,
                 contentIntent = record.contentIntent,
                 appIcon = record.appIcon,
             )
@@ -640,6 +642,7 @@ class NotificationCenterRepository @Inject constructor(
             text = text,
             postTimeMs = sbn.postTime,
             isClearable = sbn.isClearable,
+            isOngoing = sbn.isOngoing || !sbn.isClearable,
             contentIntent = notification.contentIntent,
             appIcon = loadAppIconBitmap(sbn.packageName),
         )

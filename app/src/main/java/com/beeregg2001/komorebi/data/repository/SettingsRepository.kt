@@ -4,6 +4,7 @@ import android.content.Context
 import android.util.Log
 import com.beeregg2001.komorebi.common.UrlBuilder
 import com.beeregg2001.komorebi.util.SharedGson
+import com.google.gson.reflect.TypeToken
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -99,6 +100,19 @@ private val LEGACY_FAVORITE_BASEBALL_TEAMS = stringPreferencesKey("favorite_base
 private val RECORD_CACHE_OWNER = stringPreferencesKey("record_cache_owner")
 private const val LEGACY_BASEBALL_STARTUP_TAB = "プロ野球"
 private const val DEFAULT_STARTUP_TAB = "ホーム"
+private val STRING_MAP_TYPE = object : TypeToken<Map<String, String>>() {}.type
+
+internal fun parseSeenOngoingSignaturesJson(rawJson: String?): Map<String, String> {
+    if (rawJson.isNullOrBlank()) return emptyMap()
+    return runCatching {
+        SharedGson.instance.fromJson<Map<String, String?>>(rawJson, STRING_MAP_TYPE)
+            ?.mapNotNull { (key, value) ->
+                if (key.isNullOrBlank() || value == null) null else key to value
+            }
+            ?.toMap()
+            ?: emptyMap()
+    }.getOrDefault(emptyMap())
+}
 
 internal fun normalizeStartupTab(value: String?): String =
     if (value == LEGACY_BASEBALL_STARTUP_TAB) DEFAULT_STARTUP_TAB else value ?: DEFAULT_STARTUP_TAB
@@ -295,6 +309,11 @@ class SettingsRepository @Inject constructor(
         // デバッグ設定
         val DEBUG_MENU_ENABLED = booleanPreferencesKey("debug_menu_enabled")
         val PLAYER_DRM_ENABLED = booleanPreferencesKey("player_drm_enabled")
+
+        // 通知センター
+        val NOTIFICATION_ONGOING_COLLAPSED = booleanPreferencesKey("notification_ongoing_collapsed")
+        val NOTIFICATION_SEEN_ONGOING_SIGNATURES =
+            stringPreferencesKey("notification_seen_ongoing_signatures")
 
         // Jellyfin (独立した追加ソース)
         val JELLYFIN_ENABLED = booleanPreferencesKey("jellyfin_enabled")
@@ -670,6 +689,21 @@ class SettingsRepository @Inject constructor(
     val cfAccessClientSecret: Flow<String> = context.dataStore.data.map { it[CF_ACCESS_CLIENT_SECRET] ?: "" }
     val debugMenuEnabled: Flow<Boolean> = context.dataStore.data.map { it[DEBUG_MENU_ENABLED] ?: false }
     val playerDrmEnabled: Flow<Boolean> = context.dataStore.data.map { it[PLAYER_DRM_ENABLED] ?: true }
+
+    val notificationOngoingCollapsed: Flow<Boolean> =
+        context.dataStore.data.map { it[NOTIFICATION_ONGOING_COLLAPSED] ?: false }
+    val notificationSeenOngoingSignatures: Flow<Map<String, String>> =
+        context.dataStore.data.map { parseSeenOngoingSignaturesJson(it[NOTIFICATION_SEEN_ONGOING_SIGNATURES]) }
+
+    suspend fun setNotificationOngoingCollapsed(collapsed: Boolean) {
+        saveBoolean(NOTIFICATION_ONGOING_COLLAPSED, collapsed)
+    }
+
+    suspend fun saveNotificationSeenOngoingSignatures(signatures: Map<String, String>) {
+        context.dataStore.edit { settings ->
+            settings[NOTIFICATION_SEEN_ONGOING_SIGNATURES] = SharedGson.instance.toJson(signatures)
+        }
+    }
 
     val jellyfinEnabled: Flow<Boolean> = context.dataStore.data.map { it[JELLYFIN_ENABLED] ?: false }
     val jellyfinUrl: Flow<String> = context.dataStore.data.map {

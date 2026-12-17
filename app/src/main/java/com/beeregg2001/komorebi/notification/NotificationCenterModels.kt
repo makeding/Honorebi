@@ -39,6 +39,7 @@ data class SystemNotificationItem(
     val text: String,
     val postTimeMs: Long,
     val isClearable: Boolean,
+    val isOngoing: Boolean = !isClearable,
     val contentIntent: PendingIntent? = null,
     val appIcon: Bitmap? = null,
 )
@@ -114,9 +115,32 @@ data class NotificationCenterUiState(
     val notifications: List<SystemNotificationItem> = emptyList(),
     val externalMediaSessions: List<ExternalMediaSessionState> = emptyList(),
     val adbGrantCommand: String = "",
+    val seenOngoingSignatures: Map<String, String> = emptyMap(),
+    val isOngoingCollapsed: Boolean = false,
+    val isOngoingStateLoaded: Boolean = true,
 ) {
     val notificationCount: Int
         get() = notifications.size
+
+    val regularNotifications: List<SystemNotificationItem>
+        get() = notifications.filterNot { it.isOngoing }
+
+    val ongoingNotifications: List<SystemNotificationItem>
+        get() = notifications.filter { it.isOngoing }
+
+    val unseenOngoingCount: Int
+        get() = if (!isOngoingStateLoaded) {
+            0
+        } else {
+            notifications.count { isOngoingNotificationUnseen(it, seenOngoingSignatures) }
+        }
+
+    val badgeNotificationCount: Int
+        get() = resolveNotificationBadgeCount(
+            notifications = notifications,
+            seenOngoingSignatures = seenOngoingSignatures,
+            ongoingSeenStateLoaded = isOngoingStateLoaded,
+        )
 
     val clearableCount: Int
         get() = notifications.count { it.isClearable }
@@ -126,6 +150,58 @@ data class NotificationCenterUiState(
 
     fun resolveMediaPillState(internalNowPlaying: InternalNowPlayingState?): LauncherMediaPillState =
         resolveLauncherMediaPillState(internalNowPlaying, externalMediaSessions)
+}
+
+internal fun ongoingNotificationSignature(item: SystemNotificationItem): String =
+    "${item.packageName}\u0000${item.title}\u0000${item.text}"
+
+internal fun isOngoingNotificationUnseen(
+    item: SystemNotificationItem,
+    seenOngoingSignatures: Map<String, String>,
+): Boolean {
+    if (!item.isOngoing) return false
+    return seenOngoingSignatures[item.key] != ongoingNotificationSignature(item)
+}
+
+internal fun resolveNotificationBadgeCount(
+    notifications: List<SystemNotificationItem>,
+    seenOngoingSignatures: Map<String, String>,
+    ongoingSeenStateLoaded: Boolean = true,
+): Int {
+    val regularCount = notifications.count { !it.isOngoing }
+    val ongoingBadgeCount = if (!ongoingSeenStateLoaded) {
+        0
+    } else {
+        notifications.count { isOngoingNotificationUnseen(it, seenOngoingSignatures) }
+    }
+    return regularCount + ongoingBadgeCount
+}
+
+internal fun mergeSeenOngoingSignatures(
+    existing: Map<String, String>,
+    notifications: List<SystemNotificationItem>,
+    maxEntries: Int = 64,
+): Map<String, String> {
+    val ongoingItems = notifications.filter { it.isOngoing }
+    if (ongoingItems.isEmpty()) return existing
+    val updated = LinkedHashMap<String, String>(existing.size + ongoingItems.size)
+    updated.putAll(existing)
+    var changed = false
+    for (item in ongoingItems) {
+        val signature = ongoingNotificationSignature(item)
+        if (updated[item.key] != signature) {
+            changed = true
+        }
+        // Re-insert so most recently seen entries stay at the tail for bounded pruning.
+        updated.remove(item.key)
+        updated[item.key] = signature
+    }
+    if (!changed) return existing
+    while (updated.size > maxEntries) {
+        val oldestKey = updated.keys.firstOrNull() ?: break
+        updated.remove(oldestKey)
+    }
+    return updated
 }
 
 fun resolveLauncherMediaPillState(

@@ -210,6 +210,122 @@ class NotificationCenterLogicTest {
         assertEquals(LauncherMediaPillState.None, pausedOnly)
     }
 
+    @Test
+    fun resolveNotificationBadgeCount_showsOngoingOnlyBeforeSeenAndWhenContentChanges() {
+        val ongoingInitial = SystemNotificationItem(
+            key = "0|com.example.vpn|1|null|1000",
+            packageName = "com.example.vpn",
+            appLabel = "VPN",
+            title = "VPN",
+            text = "Connected to Tokyo",
+            postTimeMs = 1_000L,
+            isClearable = false,
+            isOngoing = true,
+        )
+        val regularItem = SystemNotificationItem(
+            key = "0|com.example.mail|2|null|1001",
+            packageName = "com.example.mail",
+            appLabel = "Mail",
+            title = "New message",
+            text = "Hello",
+            postTimeMs = 2_000L,
+            isClearable = true,
+            isOngoing = false,
+        )
+
+        // Before first open: ongoing + regular both count toward badge
+        assertEquals(
+            1,
+            resolveNotificationBadgeCount(
+                notifications = listOf(ongoingInitial),
+                seenOngoingSignatures = emptyMap(),
+            ),
+        )
+        assertEquals(
+            2,
+            resolveNotificationBadgeCount(
+                notifications = listOf(ongoingInitial, regularItem),
+                seenOngoingSignatures = emptyMap(),
+            ),
+        )
+
+        // Before preferences finish loading, ongoing notifications do not flash a badge
+        assertEquals(
+            0,
+            resolveNotificationBadgeCount(
+                notifications = listOf(ongoingInitial),
+                seenOngoingSignatures = emptyMap(),
+                ongoingSeenStateLoaded = false,
+            ),
+        )
+
+        // After opening once, same content (even with newer postTimeMs) does not show badge
+        val seenSignatures = mergeSeenOngoingSignatures(emptyMap(), listOf(ongoingInitial))
+        val ongoingSameContentNewTimestamp = ongoingInitial.copy(postTimeMs = 9_999L)
+        assertEquals(
+            0,
+            resolveNotificationBadgeCount(
+                notifications = listOf(ongoingSameContentNewTimestamp),
+                seenOngoingSignatures = seenSignatures,
+            ),
+        )
+        assertEquals(
+            1,
+            resolveNotificationBadgeCount(
+                notifications = listOf(ongoingSameContentNewTimestamp, regularItem),
+                seenOngoingSignatures = seenSignatures,
+            ),
+        )
+
+        // When ongoing content changes, badge returns
+        val ongoingChangedText = ongoingInitial.copy(text = "Disconnected")
+        assertEquals(
+            1,
+            resolveNotificationBadgeCount(
+                notifications = listOf(ongoingChangedText),
+                seenOngoingSignatures = seenSignatures,
+            ),
+        )
+        val ongoingChangedTitle = ongoingInitial.copy(title = "VPN Warning")
+        assertEquals(
+            1,
+            resolveNotificationBadgeCount(
+                notifications = listOf(ongoingChangedTitle),
+                seenOngoingSignatures = seenSignatures,
+            ),
+        )
+    }
+
+    @Test
+    fun mergeSeenOngoingSignatures_ignoresRegularNotificationsAndCapsMaxEntries() {
+        val regular = SystemNotificationItem(
+            key = "regular-1",
+            packageName = "com.example.app",
+            appLabel = "App",
+            title = "Title",
+            text = "Body",
+            postTimeMs = 1L,
+            isClearable = true,
+            isOngoing = false,
+        )
+        assertEquals(emptyMap<String, String>(), mergeSeenOngoingSignatures(emptyMap(), listOf(regular)))
+
+        val ongoingList = (1..5).map { idx ->
+            SystemNotificationItem(
+                key = "ongoing-$idx",
+                packageName = "com.example.svc$idx",
+                appLabel = "Svc $idx",
+                title = "Svc $idx",
+                text = "Running",
+                postTimeMs = idx.toLong(),
+                isClearable = false,
+                isOngoing = true,
+            )
+        }
+        val merged = mergeSeenOngoingSignatures(emptyMap(), ongoingList, maxEntries = 3)
+        assertEquals(listOf("ongoing-3", "ongoing-4", "ongoing-5"), merged.keys.toList())
+    }
+
     private fun rawRecord(
         key: String,
         packageName: String,

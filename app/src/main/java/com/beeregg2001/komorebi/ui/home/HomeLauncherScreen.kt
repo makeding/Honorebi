@@ -166,6 +166,18 @@ fun HomeLauncherScreen(
     var isRestoringStripFocus by remember { mutableStateOf(false) }
 
     val notificationUiState by notificationCenterViewModel.uiState.collectAsState()
+    LaunchedEffect(
+        showNotificationCenter,
+        notificationUiState.ongoingNotifications,
+        notificationUiState.isOngoingStateLoaded,
+    ) {
+        if (showNotificationCenter &&
+            notificationUiState.isOngoingStateLoaded &&
+            notificationUiState.unseenOngoingCount > 0
+        ) {
+            notificationCenterViewModel.markOngoingNotificationsSeen()
+        }
+    }
     val effectiveInternalNowPlaying = remember(hasActivePlayer, internalNowPlaying) {
         when {
             !hasActivePlayer -> null
@@ -967,7 +979,7 @@ fun HomeLauncherScreen(
                         ui.topNavHasFocus = railHasFocus || hasFocus
                     },
                     onBack = { scope.launch { handleLauncherBack() } },
-                    notificationCount = notificationUiState.notificationCount,
+                    notificationCount = notificationUiState.badgeNotificationCount,
                     bellFocusRequester = bellFocusRequester,
                     onBellClick = {
                         notificationDrawerOpenReason = NotificationDrawerOpenReason.BELL
@@ -1189,6 +1201,9 @@ fun HomeLauncherScreen(
                 },
                 onRefreshAccessStatus = {
                     notificationCenterViewModel.refreshAccessStatus()
+                },
+                onToggleOngoingCollapsed = {
+                    notificationCenterViewModel.toggleOngoingNotificationsCollapsed()
                 },
                 onDismiss = {
                     val returnToShortcut = notificationOpenedFromShortcut

@@ -32,6 +32,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.ClearAll
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.LiveTv
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Notifications
@@ -110,6 +112,7 @@ internal const val PERMISSION_CARD_TEST_TAG = "notification-permission-card"
 internal const val PERMISSION_SETTINGS_BUTTON_TEST_TAG = "notification-permission-settings-button"
 internal const val INTERNAL_NOW_PLAYING_CARD_TEST_TAG = "internal-now-playing-card"
 internal const val EMPTY_NOTIFICATIONS_TEST_TAG = "notification-empty-state"
+internal const val ONGOING_NOTIFICATIONS_TOGGLE_TEST_TAG = "notification-ongoing-toggle"
 internal const val FOOTER_CLEAR_ALL_TEST_TAG = "notification-footer-clear-all"
 internal const val FOOTER_CLOSE_TEST_TAG = "notification-footer-close"
 
@@ -133,6 +136,7 @@ fun NotificationMediaDrawer(
     onOpenNotificationSettings: () -> NotificationSettingsOpenResult,
     onRefreshAccessStatus: () -> Unit,
     onDismiss: () -> Unit,
+    onToggleOngoingCollapsed: () -> Unit = {},
 ) {
     val colors = KomorebiTheme.colors
     val scope = rememberCoroutineScope()
@@ -144,8 +148,12 @@ fun NotificationMediaDrawer(
     val permissionSettingsFocus = remember { FocusRequester() }
     val internalNowPlayingFocus = remember { FocusRequester() }
     val firstMediaPrimaryFocus = remember { FocusRequester() }
+    val ongoingToggleFocus = remember { FocusRequester() }
     val clearAllFocus = remember { FocusRequester() }
     val closeFocus = remember { FocusRequester() }
+
+    val regularNotifications = remember(uiState.notifications) { uiState.regularNotifications }
+    val ongoingNotifications = remember(uiState.notifications) { uiState.ongoingNotifications }
 
     val notificationCardRequesters = remember { mutableMapOf<String, FocusRequester>() }
     val notificationDismissRequesters = remember { mutableMapOf<String, FocusRequester>() }
@@ -182,7 +190,7 @@ fun NotificationMediaDrawer(
         if (!hasRequestedInitialFocus) {
             hasRequestedInitialFocus = true
             delay(60)
-            val firstNotificationRequester = uiState.notifications.firstOrNull()?.let { item ->
+            val firstRegularRequester = regularNotifications.firstOrNull()?.let { item ->
                 notificationCardRequesters.getOrPut(item.key) { FocusRequester() }
             }
             val preferred = when {
@@ -196,13 +204,47 @@ fun NotificationMediaDrawer(
                     internalNowPlayingFocus
                 uiState.externalMediaSessions.isNotEmpty() ->
                     firstMediaPrimaryFocus
-                firstNotificationRequester != null ->
-                    firstNotificationRequester
+                firstRegularRequester != null ->
+                    firstRegularRequester
+                ongoingNotifications.isNotEmpty() ->
+                    ongoingToggleFocus
                 else ->
                     closeFocus
             }
             if (!preferred.safeRequestFocusWithRetry("NotificationMediaDrawer_Entry")) {
                 closeFocus.safeRequestFocusWithRetry("NotificationMediaDrawer_CloseFallback")
+            }
+        }
+    }
+
+    fun handoffFocusAfterDismiss(
+        list: List<SystemNotificationItem>,
+        index: Int,
+        emptyFallback: FocusRequester,
+    ) {
+        val nextItem = list.getOrNull(index + 1)
+        val prevItem = list.getOrNull(index - 1)
+        val remainingClearable = (uiState.clearableCount - 1).coerceAtLeast(0)
+        val fallbackTarget = when {
+            nextItem != null ->
+                notificationCardRequesters.getOrPut(nextItem.key) { FocusRequester() }
+            prevItem != null ->
+                notificationCardRequesters.getOrPut(prevItem.key) { FocusRequester() }
+            emptyFallback !== closeFocus ->
+                emptyFallback
+            remainingClearable > 0 ->
+                clearAllFocus
+            uiState.externalMediaSessions.isNotEmpty() ->
+                firstMediaPrimaryFocus
+            internalNowPlaying != null ->
+                internalNowPlayingFocus
+            else ->
+                closeFocus
+        }
+        scope.launch {
+            withFrameNanos { }
+            if (!fallbackTarget.safeRequestFocus("NotificationDismiss_Handoff")) {
+                closeFocus.safeRequestFocus("NotificationDismiss_CloseFallback")
             }
         }
     }
@@ -329,15 +371,15 @@ fun NotificationMediaDrawer(
 
                             // 3. Notifications section
                             item(key = "notifications_section_header") {
-                                val headerText = if (uiState.notificationCount > 0) {
-                                    "通知 (${uiState.notificationCount})"
+                                val headerText = if (regularNotifications.isNotEmpty()) {
+                                    "通知 (${regularNotifications.size})"
                                 } else {
                                     "通知"
                                 }
                                 NotificationDrawerSectionLabel(headerText)
                             }
 
-                            if (uiState.notifications.isEmpty()) {
+                            if (regularNotifications.isEmpty() && (ongoingNotifications.isEmpty() || uiState.isOngoingCollapsed)) {
                                 item(key = "notifications_empty") {
                                     Box(
                                         modifier = Modifier
@@ -352,9 +394,11 @@ fun NotificationMediaDrawer(
                                         )
                                     }
                                 }
-                            } else {
+                            }
+
+                            if (regularNotifications.isNotEmpty()) {
                                 itemsIndexed(
-                                    items = uiState.notifications,
+                                    items = regularNotifications,
                                     key = { _, item -> "notif_${item.key}" },
                                 ) { index, item ->
                                     val cardRequester = notificationCardRequesters.getOrPut(item.key) { FocusRequester() }
@@ -367,32 +411,50 @@ fun NotificationMediaDrawer(
                                         dismissFocusRequester = dismissRequester,
                                         onOpen = { onOpenNotification(item) },
                                         onDismiss = {
-                                            val nextItem = uiState.notifications.getOrNull(index + 1)
-                                            val prevItem = uiState.notifications.getOrNull(index - 1)
-                                            val remainingClearable = (uiState.clearableCount - 1).coerceAtLeast(0)
-                                            val fallbackTarget = when {
-                                                nextItem != null ->
-                                                    notificationCardRequesters.getOrPut(nextItem.key) { FocusRequester() }
-                                                prevItem != null ->
-                                                    notificationCardRequesters.getOrPut(prevItem.key) { FocusRequester() }
-                                                remainingClearable > 0 ->
-                                                    clearAllFocus
-                                                uiState.externalMediaSessions.isNotEmpty() ->
-                                                    firstMediaPrimaryFocus
-                                                internalNowPlaying != null ->
-                                                    internalNowPlayingFocus
-                                                else ->
-                                                    closeFocus
+                                            val emptyFallback = if (ongoingNotifications.isNotEmpty()) {
+                                                ongoingToggleFocus
+                                            } else {
+                                                closeFocus
                                             }
                                             onDismissNotification(item.key)
-                                            scope.launch {
-                                                withFrameNanos { }
-                                                if (!fallbackTarget.safeRequestFocus("NotificationDismiss_Handoff")) {
-                                                    closeFocus.safeRequestFocus("NotificationDismiss_CloseFallback")
-                                                }
-                                            }
+                                            handoffFocusAfterDismiss(regularNotifications, index, emptyFallback)
                                         },
                                     )
+                                }
+                            }
+
+                            if (ongoingNotifications.isNotEmpty()) {
+                                item(key = "ongoing_notifications_toggle") {
+                                    OngoingNotificationsToggleRow(
+                                        ongoingCount = ongoingNotifications.size,
+                                        isCollapsed = uiState.isOngoingCollapsed,
+                                        focusRequester = ongoingToggleFocus,
+                                        onToggle = onToggleOngoingCollapsed,
+                                    )
+                                }
+                                if (!uiState.isOngoingCollapsed) {
+                                    itemsIndexed(
+                                        items = ongoingNotifications,
+                                        key = { _, item -> "notif_${item.key}" },
+                                    ) { index, item ->
+                                        val cardRequester = notificationCardRequesters.getOrPut(item.key) { FocusRequester() }
+                                        val dismissRequester = notificationDismissRequesters.getOrPut(item.key) { FocusRequester() }
+
+                                        NotificationRowItem(
+                                            item = item,
+                                            timeFormat = timeFormat,
+                                            cardFocusRequester = cardRequester,
+                                            dismissFocusRequester = dismissRequester,
+                                            onOpen = { onOpenNotification(item) },
+                                            onDismiss = {
+                                                val emptyFallback = regularNotifications.lastOrNull()?.let {
+                                                    notificationCardRequesters.getOrPut(it.key) { FocusRequester() }
+                                                } ?: closeFocus
+                                                onDismissNotification(item.key)
+                                                handoffFocusAfterDismiss(ongoingNotifications, index, emptyFallback)
+                                            },
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -452,6 +514,84 @@ private fun NotificationDrawerSectionLabel(text: String) {
         color = KomorebiTheme.colors.textSecondary,
         modifier = Modifier.padding(start = 4.dp, top = 4.dp, bottom = 2.dp),
     )
+}
+
+@Composable
+private fun OngoingNotificationsToggleRow(
+    ongoingCount: Int,
+    isCollapsed: Boolean,
+    focusRequester: FocusRequester,
+    onToggle: () -> Unit,
+) {
+    val colors = KomorebiTheme.colors
+    val interactionSource = remember { MutableInteractionSource() }
+    val isFocused by interactionSource.collectIsFocusedAsState()
+    val shape = RoundedCornerShape(10.dp)
+    val actionLabel = if (isCollapsed) "表示" else "折りたたむ"
+    val actionIcon = if (isCollapsed) Icons.Default.ExpandMore else Icons.Default.ExpandLess
+
+    Surface(
+        onClick = onToggle,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 2.dp)
+            .testTag(ONGOING_NOTIFICATIONS_TOGGLE_TEST_TAG)
+            .focusRequester(focusRequester)
+            .focusProperties {
+                left = FocusRequester.Cancel
+                right = FocusRequester.Cancel
+            },
+        interactionSource = interactionSource,
+        shape = ClickableSurfaceDefaults.shape(shape),
+        colors = ClickableSurfaceDefaults.colors(
+            containerColor = colors.surface2,
+            focusedContainerColor = colors.accentSoft,
+            pressedContainerColor = colors.accentSoft,
+            contentColor = colors.textSecondary,
+            focusedContentColor = colors.textPrimary,
+            pressedContentColor = colors.textPrimary,
+        ),
+        border = ClickableSurfaceDefaults.border(
+            border = Border(BorderStroke(1.dp, colors.borderSubtle), shape = shape),
+            focusedBorder = Border(BorderStroke(2.dp, colors.accent), shape = shape),
+            pressedBorder = Border(BorderStroke(2.dp, colors.accent), shape = shape),
+        ),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.0f),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 9.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text(
+                text = "常駐通知 ($ongoingCount)",
+                style = MaterialTheme.typography.labelLarge.tnum,
+                fontWeight = FontWeight.SemiBold,
+                color = if (isFocused) colors.textPrimary else colors.textSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Text(
+                    text = actionLabel,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = if (isFocused) colors.accent else colors.textMuted,
+                    maxLines = 1,
+                )
+                Icon(
+                    imageVector = actionIcon,
+                    contentDescription = actionLabel,
+                    tint = if (isFocused) colors.accent else colors.textSecondary,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+        }
+    }
 }
 
 @Composable
