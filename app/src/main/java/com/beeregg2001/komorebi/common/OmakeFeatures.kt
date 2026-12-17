@@ -31,6 +31,13 @@ fun lateNightWatchMessage(now: ZonedDateTime): String? = when (now.hour) {
 
 private val QUOTED_SUBTITLE_REGEX = Regex("「[^」]{2,}」")
 private val EPISODE_TRAILER_REGEX = Regex("""((?:第\s*[0-9０-９一二三四五六七八九十百]+\s*話|#[0-9０-９]+|EP\.?\s*[0-9０-９]+))\s+(.+)$""", RegexOption.IGNORE_CASE)
+private const val BROADCAST_MARK_TOKENS =
+    """新|終|再|交|映|手|声|多|副|字|文|CC|OP|二|S|B|SS|無|無料|C|S1|S2|S3|MV|双|デ|D|N|W|P|H|HV|SD|天|解|料|前|後|初|生|販|吹|PPV|演|移|他|収|・|英|韓|中|字/日|字/日英|3D|2ndScr|2K|4K|8K|5\.1|7\.1|22\.2|60P|120P|d|HC|HDR|Hi-Res|Lossless|SHV|UHD|VOD|配|完|HD|R-?15\+?|R-?18\+?|PG-?12"""
+private val BROADCAST_MARK_REGEX = Regex(
+    """\[(?:$BROADCAST_MARK_TOKENS)\]|[（(](?:$BROADCAST_MARK_TOKENS)[)）]|【(?:新|終|再|字|二|無|無料|吹|解|生|初|完)】|[<＜](?:新|終|再|字|二|無|無料|吹|解|生|初|AT-X|\+Ultra)[>＞]|[\x{1F130}-\x{1F1FF}\x{1F200}-\x{1F251}]""",
+    RegexOption.IGNORE_CASE,
+)
+private val TRAILING_BROADCAST_MARKS_REGEX = Regex("""^(.*?)((?:\s*(?:${BROADCAST_MARK_REGEX.pattern}))+)\s*$""", RegexOption.IGNORE_CASE)
 
 /**
  * 未視聴の録画タイトルからネタバレになりやすいサブタイトル部分を伏せ字にする。
@@ -48,8 +55,14 @@ fun maskSpoilerTitle(title: String, enabled: Boolean, isWatched: Boolean): Strin
     if (!changed) {
         val epMatch = EPISODE_TRAILER_REGEX.find(masked)
         if (epMatch != null) {
-            masked = masked.substring(0, epMatch.range.first) +
-                "${epMatch.groupValues[1]}（ネタバレ防止中）"
+            val trailer = epMatch.groupValues[2]
+            if (BROADCAST_MARK_REGEX.replace(trailer, "").isNotBlank()) {
+                val trailingMarks = TRAILING_BROADCAST_MARKS_REGEX.find(trailer)
+                    ?.groupValues?.get(2)?.trim()?.takeIf { it.isNotEmpty() }
+                val suffix = if (trailingMarks != null) " $trailingMarks" else ""
+                masked = masked.substring(0, epMatch.range.first) +
+                    "${epMatch.groupValues[1]}（ネタバレ防止中）$suffix"
+            }
         }
     }
     return masked
@@ -66,6 +79,7 @@ fun maskSpoilerSubtitle(
 ): String? {
     val raw = subtitle?.takeIf { it.isNotBlank() } ?: return null
     if (!enabled || isWatched) return raw
+    if (BROADCAST_MARK_REGEX.replace(raw, "").isBlank()) return raw
     val maskedTitle = maskSpoilerTitle(raw, enabled = true, isWatched = false)
     if (maskedTitle != raw) return maskedTitle
     return episodeNumber?.takeIf { it.isNotBlank() }?.let { "第${it}話（ネタバレ防止中）" }

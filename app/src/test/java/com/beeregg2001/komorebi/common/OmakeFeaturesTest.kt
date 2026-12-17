@@ -53,6 +53,26 @@ class OmakeFeaturesTest {
             maskSpoilerTitle("作品名 第12話 衝撃の最終回", enabled = true, isWatched = false),
         )
         assertEquals(
+            "作品名 第12話（ネタバレ防止中） [終]",
+            maskSpoilerTitle("作品名 第12話 衝撃の最終回 [終]", enabled = true, isWatched = false),
+        )
+        assertEquals(
+            "FX戦士くるみちゃん #12 [終]",
+            maskSpoilerTitle("FX戦士くるみちゃん #12 [終]", enabled = true, isWatched = false),
+        )
+        assertEquals(
+            "FX戦士くるみちゃん #12 [終][無]",
+            maskSpoilerTitle("FX戦士くるみちゃん #12 [終][無]", enabled = true, isWatched = false),
+        )
+        assertEquals(
+            "FX戦士くるみちゃん #12 (再)",
+            maskSpoilerTitle("FX戦士くるみちゃん #12 (再)", enabled = true, isWatched = false),
+        )
+        assertEquals(
+            "FX戦士くるみちゃん #12 🈡",
+            maskSpoilerTitle("FX戦士くるみちゃん #12 🈡", enabled = true, isWatched = false),
+        )
+        assertEquals(
             "作品名 第12話「主人公死す！」",
             maskSpoilerTitle("作品名 第12話「主人公死す！」", enabled = true, isWatched = true),
         )
@@ -74,6 +94,10 @@ class OmakeFeaturesTest {
         )
         assertNull(
             maskSpoilerSubtitle(" ", episodeNumber = "12", enabled = true, isWatched = false),
+        )
+        assertEquals(
+            "[終]",
+            maskSpoilerSubtitle("[終]", episodeNumber = "12", enabled = true, isWatched = false),
         )
     }
 
