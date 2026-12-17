@@ -55,10 +55,6 @@ enum class HomeQuickShortcut(
         description = "アプリランチャーを開く",
         requiresAppsTab = true,
     ),
-    AI_CONCIERGE(
-        title = "AI コンシェルジュ",
-        description = "AI に番組を探してもらう",
-    ),
     TV_INPUTS(
         title = "入力切替",
         description = "HDMI・外部入力へ切り替える",

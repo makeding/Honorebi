@@ -44,7 +44,7 @@ class HomeQuickShortcutTest {
             HomeQuickShortcut.EPG,
             null,
             HomeQuickShortcut.SETTINGS,
-            HomeQuickShortcut.AI_CONCIERGE,
+            HomeQuickShortcut.NOTIFICATIONS,
         )
         val json = HomeQuickShortcuts.serializeSlots(custom)
         val resolved = HomeQuickShortcuts.resolveSlots(
@@ -171,5 +171,40 @@ class HomeQuickShortcutTest {
             showInputSource = false,
         )
         assertEquals(custom, resolved)
+    }
+
+    @Test
+    fun resolveSlots_fallsBackToSlotDefaultWhenSavedKeyIsRemoved() {
+        val resolvedFromSlot3 = HomeQuickShortcuts.resolveSlots(
+            rawJson = "[\"LIVE\",\"ON_AIR\",\"RECORDINGS\",\"AI_CONCIERGE\"]",
+            isTif = false,
+            hideAppsTab = false,
+            showInputSource = false,
+        )
+        assertEquals(
+            listOf(
+                HomeQuickShortcut.LIVE,
+                HomeQuickShortcut.ON_AIR,
+                HomeQuickShortcut.RECORDINGS,
+                null,
+            ),
+            resolvedFromSlot3,
+        )
+
+        val resolvedFromSlot0 = HomeQuickShortcuts.resolveSlots(
+            rawJson = "[\"AI_CONCIERGE\",\"ON_AIR\",\"RECORDINGS\",null]",
+            isTif = false,
+            hideAppsTab = false,
+            showInputSource = false,
+        )
+        assertEquals(
+            listOf(
+                HomeQuickShortcut.LIVE,
+                HomeQuickShortcut.ON_AIR,
+                HomeQuickShortcut.RECORDINGS,
+                null,
+            ),
+            resolvedFromSlot0,
+        )
     }
 }

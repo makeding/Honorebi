@@ -138,7 +138,6 @@ fun HomeLauncherScreen(
     onReturnToPlayerClick: () -> Unit = {},
     onInternalActivityLaunch: () -> Unit = {},
     onClockClick: () -> Unit = {},
-    onOpenAiConcierge: () -> Unit = {},
     aiFocusReturnTick: Int = 0,
     onAiReturnConsumed: () -> Unit = {},
     overlayReturnFocusTick: Int = 0,
@@ -745,7 +744,6 @@ fun HomeLauncherScreen(
                                 onJellyfinClick = onJellyfinSelected,
                                 onShowOnAir = openOnAirTab,
                                 onOpenSettings = { onSettingsToggle(true) },
-                                onOpenAiConcierge = onOpenAiConcierge,
                                 showInputSource = showInputSource,
                                 onOpenInputSource = {
                                     if (useTifPicker) {

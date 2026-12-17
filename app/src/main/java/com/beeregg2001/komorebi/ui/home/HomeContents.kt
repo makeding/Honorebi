@@ -82,7 +82,6 @@ fun HomeContents(
     onJellyfinClick: (JellyfinVodItem) -> Unit = {},
     onShowOnAir: () -> Unit = {},
     onOpenSettings: () -> Unit = {},
-    onOpenAiConcierge: () -> Unit = {},
     showInputSource: Boolean = false,
     onOpenInputSource: () -> Unit = {},
     onOpenNotifications: () -> Unit = {},
@@ -237,11 +236,6 @@ fun HomeContents(
             HomeQuickShortcut.APPS -> {
                 clearLastClickedSection()
                 onNavigateToTab("アプリ")
-            }
-            HomeQuickShortcut.AI_CONCIERGE -> {
-                homeViewModel.lastClickedSection = "shortcuts"
-                homeViewModel.lastClickedItemId = slotId
-                onOpenAiConcierge()
             }
             HomeQuickShortcut.TV_INPUTS -> {
                 homeViewModel.lastClickedSection = "shortcuts"

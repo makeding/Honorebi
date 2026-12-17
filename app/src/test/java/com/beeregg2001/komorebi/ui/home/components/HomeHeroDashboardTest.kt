@@ -19,6 +19,7 @@ import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -33,6 +34,7 @@ import androidx.tv.material3.ExperimentalTvMaterial3Api
 import com.beeregg2001.komorebi.data.HomeQuickShortcut
 import com.beeregg2001.komorebi.data.HomeQuickShortcuts
 import com.beeregg2001.komorebi.ui.theme.KomorebiTheme
+import kotlin.math.abs
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -81,6 +83,14 @@ class HomeHeroDashboardTest {
         compose.onNodeWithText("放送中").assertIsDisplayed()
         compose.onNodeWithText("録画リスト").assertIsDisplayed()
         compose.onNodeWithText("追加").assertIsDisplayed()
+
+        // Add tile (slot 3) should be left-aligned identically to the tile directly above it (slot 1)
+        val onAirLeft = compose.onNodeWithText("放送中").getBoundsInRoot().left.value
+        val addLeft = compose.onNodeWithText("追加").getBoundsInRoot().left.value
+        assertTrue(
+            "Expected Add tile label left ($addLeft) to align with OnAir tile label left ($onAirLeft)",
+            abs(addLeft - onAirLeft) < 1f,
+        )
 
         // Short click on tile 0 triggers click action, not edit
         compose.onNodeWithTag("home_shortcut_tile_0").performSemanticsAction(SemanticsActions.OnClick)

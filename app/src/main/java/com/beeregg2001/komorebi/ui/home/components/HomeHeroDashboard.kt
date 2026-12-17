@@ -14,7 +14,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Apps
-import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.FiberSmartRecord
 import androidx.compose.material.icons.filled.FolderShared
@@ -413,7 +412,6 @@ internal fun homeShortcutIcon(shortcut: HomeQuickShortcut): ImageVector = when (
     HomeQuickShortcut.SMB_LIBRARY -> Icons.Default.FolderShared
     HomeQuickShortcut.JELLYFIN_LIBRARY -> Icons.Default.VideoLibrary
     HomeQuickShortcut.APPS -> Icons.Default.Apps
-    HomeQuickShortcut.AI_CONCIERGE -> Icons.Default.AutoAwesome
     HomeQuickShortcut.TV_INPUTS -> Icons.Default.SettingsInputHdmi
     HomeQuickShortcut.NOTIFICATIONS -> Icons.Default.Notifications
     HomeQuickShortcut.SCREENSAVER -> Icons.Default.Wallpaper
@@ -590,13 +588,13 @@ private fun QuickAddShortcutTile(
                 .fillMaxSize()
                 .padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center,
+            horizontalArrangement = Arrangement.Start,
         ) {
             Icon(
                 imageVector = Icons.Default.Add,
                 contentDescription = "ショートカットを追加",
                 tint = if (isFocused) colors.accent else colors.textSecondary,
-                modifier = Modifier.size(18.dp),
+                modifier = Modifier.size(16.dp),
             )
             Spacer(Modifier.width(6.dp))
             Text(
