@@ -7,8 +7,10 @@ import com.beeregg2001.komorebi.data.repository.jellyfin.JellyfinClientRepositor
 import com.beeregg2001.komorebi.util.SharedGson
 import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
+import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
+import okhttp3.mockwebserver.RecordedRequest
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -37,52 +39,56 @@ class HomeViewModelJellyfinTest {
 
     @Test
     fun fetchRawFeed_andMergeAndDeduplicate_fetchesResumeAndLatestAndFiltersRecordedDuplicates() = runBlocking {
-        server.enqueue(
-            MockResponse().setBody(
-                """
-                {
-                  "Items": [
-                    {
-                      "Id": "jf-dup",
-                      "Name": "ニュース7",
-                      "Type": "Video",
-                      "Path": "/recordings/news7.ts",
-                      "RunTimeTicks": 18000000000,
-                      "UserData": { "PlaybackPositionTicks": 3000000000, "PlayedPercentage": 16.6 }
-                    },
-                    {
-                      "Id": "jf-resume-keep",
-                      "Name": "Movie Alpha",
-                      "Type": "Movie",
-                      "RunTimeTicks": 54000000000,
-                      "UserData": { "PlaybackPositionTicks": 9000000000, "PlayedPercentage": 16.6 }
-                    }
-                  ],
-                  "TotalRecordCount": 2
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                val path = request.path.orEmpty()
+                return when {
+                    path.contains("/Items/Resume") -> MockResponse().setBody(
+                        """
+                        {
+                          "Items": [
+                            {
+                              "Id": "jf-dup",
+                              "Name": "ニュース7",
+                              "Type": "Video",
+                              "Path": "/recordings/news7.ts",
+                              "RunTimeTicks": 18000000000,
+                              "UserData": { "PlaybackPositionTicks": 3000000000, "PlayedPercentage": 16.6 }
+                            },
+                            {
+                              "Id": "jf-resume-keep",
+                              "Name": "Movie Alpha",
+                              "Type": "Movie",
+                              "RunTimeTicks": 54000000000,
+                              "UserData": { "PlaybackPositionTicks": 9000000000, "PlayedPercentage": 16.6 }
+                            }
+                          ],
+                          "TotalRecordCount": 2
+                        }
+                        """.trimIndent(),
+                    )
+                    path.contains("/Items/Latest") -> MockResponse().setBody(
+                        """
+                        [
+                          {
+                            "Id": "jf-resume-keep",
+                            "Name": "Movie Alpha",
+                            "Type": "Movie",
+                            "RunTimeTicks": 54000000000
+                          },
+                          {
+                            "Id": "jf-latest-keep",
+                            "Name": "Movie Beta",
+                            "Type": "Movie",
+                            "RunTimeTicks": 60000000000
+                          }
+                        ]
+                        """.trimIndent(),
+                    )
+                    else -> MockResponse().setResponseCode(404)
                 }
-                """.trimIndent(),
-            ),
-        )
-        server.enqueue(
-            MockResponse().setBody(
-                """
-                [
-                  {
-                    "Id": "jf-resume-keep",
-                    "Name": "Movie Alpha",
-                    "Type": "Movie",
-                    "RunTimeTicks": 54000000000
-                  },
-                  {
-                    "Id": "jf-latest-keep",
-                    "Name": "Movie Beta",
-                    "Type": "Movie",
-                    "RunTimeTicks": 60000000000
-                  }
-                ]
-                """.trimIndent(),
-            ),
-        )
+            }
+        }
 
         val config = JellyfinServerConfig(
             enabled = true,
