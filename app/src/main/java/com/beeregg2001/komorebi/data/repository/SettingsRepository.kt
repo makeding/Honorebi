@@ -24,6 +24,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import com.beeregg2001.komorebi.data.model.CmSkipMode
 import com.beeregg2001.komorebi.data.api.interceptor.CloudflareAccessConfiguration
+import com.beeregg2001.komorebi.data.api.jellyfin.isReady
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
@@ -51,10 +52,19 @@ private fun Preferences.accountSettings(): Map<String, String> = accountKeys.map
     this[stringPreferencesKey(key)]?.let { key to it }
 }.toMap()
 
+internal fun Preferences.isPrimaryBackendConfigured(): Boolean {
+    val backend = resolvedBackendType()
+    return when (backend) {
+        "TIF" -> true
+        "EPGSTATION" -> !this[SettingsRepository.EPGSTATION_IP].isNullOrBlank()
+        else -> configuredConnectionSources().any { it.backend == backend }
+    }
+}
+
 private fun Preferences.hasConfiguredSettings(): Boolean =
-    configuredConnectionSources().isNotEmpty() ||
-        this[SettingsRepository.BACKEND_TYPE] == "TIF" ||
-        !this[SettingsRepository.EPGSTATION_IP].isNullOrBlank()
+    isPrimaryBackendConfigured() ||
+        configuredConnectionSources().isNotEmpty() ||
+        toJellyfinSettingsSnapshot().isReady
 
 private fun androidx.datastore.preferences.core.MutablePreferences.syncAccount(account: KomorebiAccount) {
     val values = accountSettings()
@@ -297,11 +307,11 @@ class SettingsRepository @Inject constructor(
 
     val isInitialized: Flow<Boolean> = context.dataStore.data
         .map { preferences ->
-            val backend = preferences.resolvedBackendType()
-            if (backend == "TIF") true
-            else if (backend == "EPGSTATION") !preferences[EPGSTATION_IP].isNullOrBlank()
-            else preferences.configuredConnectionSources().any { it.backend == backend }
+            preferences.isPrimaryBackendConfigured() || preferences.toJellyfinSettingsSnapshot().isReady
         }
+
+    suspend fun isPrimaryBackendConfigured(): Boolean =
+        context.dataStore.data.first().isPrimaryBackendConfigured()
 
     val isPendingAccountRecovery: Flow<Boolean> = context.dataStore.data
         .map { it[PENDING_ACCOUNT_RECOVERY] == true }

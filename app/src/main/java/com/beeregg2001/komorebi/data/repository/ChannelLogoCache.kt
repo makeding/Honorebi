@@ -9,7 +9,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.util.concurrent.ConcurrentHashMap
@@ -36,6 +38,15 @@ class ChannelLogoCache @Inject constructor(
             settingsRepository.backendType.distinctUntilChanged().collect {
                 clear()
             }
+        }
+        scope.launch {
+            settingsRepository.jellyfinSettings
+                .map { listOf(it.enabled, it.url, it.userId, it.accessToken) }
+                .distinctUntilChanged()
+                .drop(1)
+                .collect {
+                    clear()
+                }
         }
     }
 
@@ -133,10 +144,13 @@ class ChannelLogoCache @Inject constructor(
         listOf(id, displayChannelId).filter { it.isNotBlank() }.distinct()
 
     private fun channelLogoCandidateIds(channel: Channel, backend: String): List<String> {
+        val preferId = backend == "MIRAKURUN_ONLY" ||
+            channel.isJellyfin ||
+            channel.id.startsWith("jellyfin-", ignoreCase = true)
         val primary =
-            if (backend == "MIRAKURUN_ONLY") channel.id else channel.displayChannelId
+            if (preferId) channel.id else channel.displayChannelId
         val secondary =
-            if (backend == "MIRAKURUN_ONLY") channel.displayChannelId else channel.id
+            if (preferId) channel.displayChannelId else channel.id
         return listOf(primary, secondary).filter { it.isNotBlank() }.distinct()
     }
 

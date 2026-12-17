@@ -56,6 +56,7 @@ class EpgRepositoryTest {
             edcbReserveRepository = dagger.Lazy { error("unused") },
             edcbEpgRepository = dagger.Lazy { error("unused") },
             tifRepository = dagger.Lazy { error("unused") },
+            jellyfinClientRepository = dagger.Lazy { error("unused") },
         )
         return EpgRepository(context, proxy, settings, dao, Gson()) to context.cacheDir
     }

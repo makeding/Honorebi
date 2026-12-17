@@ -31,6 +31,8 @@ import com.beeregg2001.komorebi.data.api.interceptor.BackendRetryGate
 import com.beeregg2001.komorebi.data.api.interceptor.backendApiFailure
 import com.beeregg2001.komorebi.common.userFacingFailure
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.SharingStarted
@@ -175,6 +177,16 @@ class AppContentStore internal constructor(
                 refreshChannels()
                 if (isRecordingPollingEnabled) refreshRecentRecordings()
             }
+        }
+        scope.launch {
+            settingsRepository.jellyfinSettings
+                .map { listOf(it.enabled, it.url, it.userId, it.accessToken) }
+                .distinctUntilChanged()
+                .drop(1)
+                .collect {
+                    channelRetry.reset()
+                    refreshChannels()
+                }
         }
     }
 

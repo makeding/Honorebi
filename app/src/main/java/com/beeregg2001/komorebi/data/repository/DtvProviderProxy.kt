@@ -3,7 +3,12 @@ package com.beeregg2001.komorebi.data.repository
 import android.util.Log
 import androidx.media3.common.util.UnstableApi
 import com.beeregg2001.komorebi.data.SettingsRepository
+import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinServerConfig
+import com.beeregg2001.komorebi.data.api.jellyfin.toServerConfig
 import com.beeregg2001.komorebi.data.model.*
+import com.beeregg2001.komorebi.data.repository.jellyfin.JellyfinChannelMergePolicy
+import com.beeregg2001.komorebi.data.repository.jellyfin.JellyfinChannelOwnership
+import com.beeregg2001.komorebi.data.repository.jellyfin.JellyfinClientRepository
 // ★ 追加: 分割された新しいEDCBリポジトリ群をインポート
 import com.beeregg2001.komorebi.data.repository.edcb.EdcbLiveRepository
 import com.beeregg2001.komorebi.data.repository.edcb.EdcbRecordRepository
@@ -11,7 +16,11 @@ import com.beeregg2001.komorebi.data.repository.edcb.EdcbReserveRepository
 import com.beeregg2001.komorebi.data.repository.edcb.EdcbEpgRepository
 import com.beeregg2001.komorebi.data.repository.tif.TifRepository
 import com.beeregg2001.komorebi.data.repository.mirakurun.MirakurunEpgRepository
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
+import java.time.OffsetDateTime
+import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -31,8 +40,24 @@ class DtvProviderProxy @Inject constructor(
     private val edcbRecordRepository: dagger.Lazy<EdcbRecordRepository>,
     private val edcbReserveRepository: dagger.Lazy<EdcbReserveRepository>,
     private val edcbEpgRepository: dagger.Lazy<EdcbEpgRepository>,
-    private val tifRepository: dagger.Lazy<TifRepository>
+    private val tifRepository: dagger.Lazy<TifRepository>,
+    private val jellyfinClientRepository: dagger.Lazy<JellyfinClientRepository>,
 ) : LiveProvider, RecordProvider, ReserveProvider, EpgProvider, OnAirProvider {
+
+    private val channelOwnership = ConcurrentHashMap<String, JellyfinChannelOwnership>()
+
+    internal fun ownershipFor(channelId: String): JellyfinChannelOwnership? = channelOwnership[channelId]
+
+    private fun shouldRouteToDirectJellyfin(
+        channelId: String,
+        jellyfinConfig: JellyfinServerConfig,
+    ): Boolean {
+        if (!jellyfinConfig.isReady) return false
+        val ownership = channelOwnership[channelId]
+        if (ownership == JellyfinChannelOwnership.DIRECT_JELLYFIN) return true
+        if (ownership == JellyfinChannelOwnership.HONOMITV_PROXY) return false
+        return channelId.startsWith(JellyfinClientRepository.JELLYFIN_ID_PREFIX, ignoreCase = true)
+    }
 
     // --- ルーティングロジック（インターフェースごとに特化） ---
 
@@ -89,13 +114,40 @@ class DtvProviderProxy @Inject constructor(
     // LiveProvider (ライブ視聴関連)
     // ========================================================================
 
-    override suspend fun getChannels(): ChannelApiResponse {
+    private suspend fun fetchPrimaryChannels(): ChannelApiResponse {
         return try {
             getLiveProvider().getChannels()
         } catch (e: NotImplementedError) {
             Log.w("DtvProviderProxy", "getChannels is not implemented in active backend. Skipping.")
             ChannelApiResponse()
         }
+    }
+
+    override suspend fun getChannels(): ChannelApiResponse {
+        val jellyfinConfig = settingsRepository.jellyfinSettingsSnapshot().toServerConfig()
+        if (!jellyfinConfig.isReady) {
+            val honomiResponse = fetchPrimaryChannels()
+            val merged = JellyfinChannelMergePolicy.merge(honomiResponse, directJellyfinResult = null)
+            channelOwnership.clear()
+            channelOwnership.putAll(merged.ownershipByChannelId)
+            return merged.response
+        }
+
+        val primaryConfigured = settingsRepository.isPrimaryBackendConfigured()
+        val (honomiResponse, directResult) = coroutineScope {
+            val primaryDeferred = async {
+                if (primaryConfigured) fetchPrimaryChannels() else ChannelApiResponse()
+            }
+            val directDeferred = async {
+                jellyfinClientRepository.get().getChannels(jellyfinConfig)
+            }
+            primaryDeferred.await() to directDeferred.await()
+        }
+
+        val merged = JellyfinChannelMergePolicy.merge(honomiResponse, directResult)
+        channelOwnership.clear()
+        channelOwnership.putAll(merged.ownershipByChannelId)
+        return merged.response
     }
 
     override suspend fun getLiveStreamUrl(
@@ -112,13 +164,23 @@ class DtvProviderProxy @Inject constructor(
         return getLiveProvider().getLiveStreamUrl(channelId, quality, streamNumber)
     }
 
-    // ネットテレビのセッションは、放送の直接視聴先に関係なく HonomiTV が所有する。
-    override suspend fun createLiveStreamSession(channelId: String, config: BackendConfig): LiveStreamSessionLease =
-        konomiRepository.get().createLiveStreamSession(channelId, config)
+    // ネットテレビのセッションは Direct Jellyfin が優先、未該当は HonomiTV が所有する。
+    override suspend fun createLiveStreamSession(channelId: String, config: BackendConfig): LiveStreamSessionLease {
+        val jellyfinConfig = settingsRepository.jellyfinSettingsSnapshot().toServerConfig()
+        if (shouldRouteToDirectJellyfin(channelId, jellyfinConfig)) {
+            return jellyfinClientRepository.get().openLiveStream(jellyfinConfig, channelId)
+        }
+        return konomiRepository.get().createLiveStreamSession(channelId, config)
+    }
 
     override suspend fun getChannelLogoUrl(channelId: String): String {
         return try {
-            getLiveProvider().getChannelLogoUrl(channelId)
+            val jellyfinConfig = settingsRepository.jellyfinSettingsSnapshot().toServerConfig()
+            if (shouldRouteToDirectJellyfin(channelId, jellyfinConfig)) {
+                jellyfinClientRepository.get().getChannelLogoUrl(jellyfinConfig, channelId)
+            } else {
+                getLiveProvider().getChannelLogoUrl(channelId)
+            }
         } catch (e: Exception) {
             Log.w("DtvProviderProxy", "getChannelLogoUrl failed or not implemented. Skipping.")
             ""
@@ -219,8 +281,75 @@ class DtvProviderProxy @Inject constructor(
         startTime: String?,
         endTime: String?,
         channelType: String?
-    ) =
-        getEpgProvider().getEpgPrograms(startTime, endTime, channelType)
+    ): List<EpgChannelWrapper> {
+        val jellyfinConfig = settingsRepository.jellyfinSettingsSnapshot().toServerConfig()
+        val includeDirectJellyfin = jellyfinConfig.isReady &&
+            (channelType == null || channelType.equals(JellyfinClientRepository.CHANNEL_TYPE_IPTV, ignoreCase = true))
+        if (!includeDirectJellyfin) {
+            return getEpgProvider().getEpgPrograms(startTime, endTime, channelType)
+        }
+
+        val primaryConfigured = settingsRepository.isPrimaryBackendConfigured()
+        val resolvedStartTime = startTime?.takeIf { it.isNotBlank() } ?: OffsetDateTime.now().toString()
+        val (primaryWrappers, directResult) = coroutineScope {
+            val primaryDeferred = async {
+                if (primaryConfigured) getEpgProvider().getEpgPrograms(startTime, endTime, channelType)
+                else emptyList()
+            }
+            val directDeferred = async {
+                jellyfinClientRepository.get().getPrograms(
+                    config = jellyfinConfig,
+                    startTime = resolvedStartTime,
+                    endTime = endTime,
+                )
+            }
+            primaryDeferred.await() to directDeferred.await()
+        }
+
+        val directWrappers = if (directResult.isSuccess) {
+            directResult.getOrThrow()
+        } else {
+            if (!primaryConfigured) {
+                throw directResult.exceptionOrNull()!!
+            }
+            Log.w("DtvProviderProxy", "Direct Jellyfin EPG fetch failed; keeping primary EPG.", directResult.exceptionOrNull())
+            return primaryWrappers
+        }
+
+        return mergeEpgPrograms(primaryWrappers, directWrappers)
+    }
+
+    internal fun mergeEpgPrograms(
+        primaryWrappers: List<EpgChannelWrapper>,
+        directWrappers: List<EpgChannelWrapper>,
+    ): List<EpgChannelWrapper> {
+        if (directWrappers.isEmpty()) return primaryWrappers
+        val directById = directWrappers.associateBy { JellyfinChannelMergePolicy.normalizePrimaryKey(it.channel.id) }
+        val consumedDirectKeys = mutableSetOf<String>()
+        val merged = mutableListOf<EpgChannelWrapper>()
+
+        for (primary in primaryWrappers) {
+            val key = JellyfinChannelMergePolicy.normalizePrimaryKey(primary.channel.id)
+            val direct = directById[key]
+            if (direct != null && consumedDirectKeys.add(key)) {
+                val enrichedChannel = direct.channel.copy(
+                    name = direct.channel.name.ifBlank { primary.channel.name },
+                    channel_number = direct.channel.channel_number.ifBlank { primary.channel.channel_number },
+                )
+                merged.add(direct.copy(channel = enrichedChannel))
+            } else {
+                merged.add(primary)
+            }
+        }
+
+        for (direct in directWrappers) {
+            val key = JellyfinChannelMergePolicy.normalizePrimaryKey(direct.channel.id)
+            if (consumedDirectKeys.add(key)) {
+                merged.add(direct)
+            }
+        }
+        return merged
+    }
 
     override suspend fun getPinnedEpgPrograms(pinnedChannelIds: String) =
         getEpgProvider().getPinnedEpgPrograms(pinnedChannelIds)

@@ -18,12 +18,15 @@ import androidx.media3.extractor.ExtractorsFactory
 import androidx.media3.extractor.ts.TsExtractor
 import com.beeregg2001.komorebi.common.UrlBuilder
 import com.beeregg2001.komorebi.data.SettingsRepository
+import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinAuthHeader
+import com.beeregg2001.komorebi.data.api.jellyfin.toServerConfig
 import com.beeregg2001.komorebi.data.model.BackendConfig
 import com.beeregg2001.komorebi.data.model.Channel
 import com.beeregg2001.komorebi.data.model.StreamQuality
 import com.beeregg2001.komorebi.data.model.StreamSource
 import com.beeregg2001.komorebi.data.repository.LiveProvider
 import com.beeregg2001.komorebi.data.repository.LiveStreamSessionLease
+import com.beeregg2001.komorebi.data.repository.jellyfin.JellyfinClientRepository
 import com.beeregg2001.komorebi.ui.player.PlayerRuntime
 import com.beeregg2001.komorebi.util.TsReadExDataSourceFactory
 import com.beeregg2001.komorebi.util.mmts.B60DataBroadcastingCallback
@@ -55,6 +58,7 @@ class LivePlaybackSourceResolver @Inject constructor(
         val config: BackendConfig,
         val upstreamSession: LiveStreamSessionLease? = null,
         val streamType: String? = null,
+        val requestHeaders: Map<String, String> = emptyMap(),
     ) {
         val apiQuality: String
             get() = if (quality.isRawMmts) StreamQuality.RAW_MMTS_PRIMARY_VALUE else quality.value
@@ -70,15 +74,36 @@ class LivePlaybackSourceResolver @Inject constructor(
     ): Request {
         if (channel.supportsLiveStreamSession()) {
             val config = settingsRepository.getBackendConfig(StreamSource.KONOMITV)
-            if (!config.isValid) throw IOException("ネットテレビの接続設定が不完全です")
+            val jellyfinConfig = settingsRepository.jellyfinSettingsSnapshot().toServerConfig()
+            val isJellyfinChannel = channel.isJellyfin ||
+                channel.id.startsWith(JellyfinClientRepository.JELLYFIN_ID_PREFIX, ignoreCase = true) ||
+                channel.source.equals(JellyfinClientRepository.CHANNEL_SOURCE_JELLYFIN, ignoreCase = true)
+            val canUseDirectJellyfin = jellyfinConfig.isReady && isJellyfinChannel
+            if (!config.isValid && !canUseDirectJellyfin) {
+                throw IOException("ネットテレビの接続設定が不完全です")
+            }
             val lease = liveProvider.createLiveStreamSession(channel.id, config)
             try {
                 val session = lease.response
-                val baseUrl = UrlBuilder.formatBaseUrl(config.ip, config.port, "https")
+                val baseUrl = if (config.isValid) {
+                    UrlBuilder.formatBaseUrl(config.ip, config.port, "https")
+                } else {
+                    jellyfinConfig.normalizedUrl
+                }
                 val streamUrl = if (session.streamUrl.startsWith("http://") || session.streamUrl.startsWith("https://")) {
                     session.streamUrl
                 } else {
                     baseUrl + "/" + session.streamUrl.removePrefix("/")
+                }
+                val isDirectJellyfinSession = jellyfinConfig.isReady && (
+                    !config.isValid ||
+                        streamUrl.startsWith(jellyfinConfig.normalizedUrl, ignoreCase = true) ||
+                        channel.source.equals(JellyfinClientRepository.CHANNEL_SOURCE_JELLYFIN, ignoreCase = true)
+                    )
+                val requestHeaders = if (isDirectJellyfinSession) {
+                    mapOf(JellyfinAuthHeader.HEADER_NAME to JellyfinAuthHeader.build(jellyfinConfig))
+                } else {
+                    emptyMap()
                 }
                 return Request(
                     url = streamUrl,
@@ -88,6 +113,7 @@ class LivePlaybackSourceResolver @Inject constructor(
                     config = config,
                     upstreamSession = lease,
                     streamType = session.streamType.lowercase(),
+                    requestHeaders = requestHeaders,
                 )
             } catch (error: Exception) {
                 withContext(NonCancellable) {
@@ -177,14 +203,26 @@ class LivePlaybackSourceResolver @Inject constructor(
     ): MediaSource {
         val mediaItem = MediaItem.fromUri(request.url)
         return when {
-            request.streamType == "hls" -> HlsMediaSource.Factory(playbackHttpDataSourceFactory(context))
-                .setAllowChunklessPreparation(false)
-                .createMediaSource(mediaItem)
+            request.streamType == "hls" -> {
+                val httpDataSourceFactory = playbackHttpDataSourceFactory(context)
+                if (request.requestHeaders.isNotEmpty()) {
+                    httpDataSourceFactory.setDefaultRequestProperties(request.requestHeaders)
+                }
+                HlsMediaSource.Factory(httpDataSourceFactory)
+                    .setAllowChunklessPreparation(false)
+                    .createMediaSource(mediaItem)
+            }
 
-            request.streamType == "mpegts" -> ProgressiveMediaSource.Factory(
-                playbackHttpDataSourceFactory(context),
-                ExtractorsFactory { arrayOf(TsExtractor()) },
-            ).createMediaSource(mediaItem)
+            request.streamType == "mpegts" -> {
+                val httpDataSourceFactory = playbackHttpDataSourceFactory(context)
+                if (request.requestHeaders.isNotEmpty()) {
+                    httpDataSourceFactory.setDefaultRequestProperties(request.requestHeaders)
+                }
+                ProgressiveMediaSource.Factory(
+                    httpDataSourceFactory,
+                    ExtractorsFactory { arrayOf(TsExtractor()) },
+                ).createMediaSource(mediaItem)
+            }
 
             request.quality.isRawMmts -> {
                 rawMmtsLayerController?.reset()
