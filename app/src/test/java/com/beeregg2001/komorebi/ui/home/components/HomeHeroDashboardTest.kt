@@ -14,6 +14,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -22,9 +23,11 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performKeyPress
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import com.beeregg2001.komorebi.data.HomeQuickShortcut
@@ -166,13 +169,14 @@ class HomeHeroDashboardTest {
         var slots by mutableStateOf(HomeQuickShortcuts.defaultSlots(isTif = false))
         var editingSlot by mutableStateOf<Int?>(null)
         lateinit var tile0Requester: FocusRequester
+        lateinit var tile3Requester: FocusRequester
 
         compose.setContent {
             KomorebiTheme {
                 tile0Requester = remember { FocusRequester() }
                 val r1 = remember { FocusRequester() }
                 val r2 = remember { FocusRequester() }
-                val r3 = remember { FocusRequester() }
+                tile3Requester = remember { FocusRequester() }
                 LaunchedEffect(Unit) { tile0Requester.requestFocus() }
 
                 Box(modifier = Modifier.width(520.dp).height(168.dp)) {
@@ -187,7 +191,7 @@ class HomeHeroDashboardTest {
                         tile0Requester = tile0Requester,
                         tile1Requester = r1,
                         tile2Requester = r2,
-                        tile3Requester = r3,
+                        tile3Requester = tile3Requester,
                         onSlotClick = { _, _ -> },
                         onSlotEdit = { editingSlot = it },
                     )
@@ -258,6 +262,8 @@ class HomeHeroDashboardTest {
         assertEquals(HomeQuickShortcut.SETTINGS, slots[3])
 
         // Re-open slot 3 and clear it back to Add button
+        compose.runOnIdle { tile3Requester.requestFocus() }
+        compose.waitForIdle()
         compose.onNodeWithTag("home_shortcut_tile_3").performKeyPress(
             KeyEvent(AndroidKeyEvent(0L, 0L, AndroidKeyEvent.ACTION_DOWN, AndroidKeyEvent.KEYCODE_MENU, 0)),
         )
@@ -265,11 +271,19 @@ class HomeHeroDashboardTest {
             KeyEvent(AndroidKeyEvent(0L, 10L, AndroidKeyEvent.ACTION_UP, AndroidKeyEvent.KEYCODE_MENU, 0)),
         )
         compose.waitForIdle()
-        compose.onNodeWithTag("shortcut_edit_clear").performSemanticsAction(SemanticsActions.OnClick) { it() }
+        assertEquals(3, editingSlot)
+        compose.onNodeWithTag("shortcut_edit_clear")
+            .requestFocus()
+            .performKeyInput {
+                keyDown(Key.DirectionCenter)
+                keyUp(Key.DirectionCenter)
+            }
         compose.waitForIdle()
         assertNull(slots[3])
 
         // Re-open slot 0 and reset to defaults
+        compose.runOnIdle { tile0Requester.requestFocus() }
+        compose.waitForIdle()
         compose.onNodeWithTag("home_shortcut_tile_0").performKeyPress(
             KeyEvent(AndroidKeyEvent(0L, 0L, AndroidKeyEvent.ACTION_DOWN, AndroidKeyEvent.KEYCODE_MENU, 0)),
         )
@@ -277,7 +291,13 @@ class HomeHeroDashboardTest {
             KeyEvent(AndroidKeyEvent(0L, 10L, AndroidKeyEvent.ACTION_UP, AndroidKeyEvent.KEYCODE_MENU, 0)),
         )
         compose.waitForIdle()
-        compose.onNodeWithTag("shortcut_edit_reset").performSemanticsAction(SemanticsActions.OnClick) { it() }
+        assertEquals(0, editingSlot)
+        compose.onNodeWithTag("shortcut_edit_reset")
+            .requestFocus()
+            .performKeyInput {
+                keyDown(Key.DirectionCenter)
+                keyUp(Key.DirectionCenter)
+            }
         compose.waitForIdle()
         assertEquals(HomeQuickShortcuts.defaultSlots(isTif = false), slots)
     }
