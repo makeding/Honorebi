@@ -42,7 +42,6 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Sort
 import androidx.compose.material.icons.filled.VideoLibrary
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -61,15 +60,17 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -85,6 +86,7 @@ import androidx.tv.material3.IconButton
 import androidx.tv.material3.IconButtonDefaults
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
+import androidx.tv.material3.SurfaceDefaults
 import androidx.tv.material3.Text
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
@@ -95,7 +97,9 @@ import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinServerConfig
 import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinVodItem
 import com.beeregg2001.komorebi.ui.theme.KomorebiTheme
 import com.beeregg2001.komorebi.ui.theme.TvCardFocusBorderWidth
+import com.beeregg2001.komorebi.ui.theme.TvCardFocusScaleGrid
 import com.beeregg2001.komorebi.ui.theme.TvCardFocusScaleListRow
+import com.beeregg2001.komorebi.ui.theme.tnum
 import com.beeregg2001.komorebi.viewmodel.JellyfinLibraryBackAction
 import com.beeregg2001.komorebi.viewmodel.JellyfinLibraryFilter
 import com.beeregg2001.komorebi.viewmodel.JellyfinLibraryViewModel
@@ -105,6 +109,16 @@ import com.beeregg2001.komorebi.viewmodel.resolveJellyfinLibraryBackAction
 import kotlinx.coroutines.launch
 
 private const val TAG = "JellyfinLibraryScreen"
+
+private val ScreenHorizontalPadding = 28.dp
+private val ContentVisualInset = 8.dp
+private val TopBarControlHeight = 38.dp
+private val FocusedMetaBarHeight = 36.dp
+private val PosterMinWidth = 98.dp
+private val PillLineHeightStyle = LineHeightStyle(
+    alignment = LineHeightStyle.Alignment.Center,
+    trim = LineHeightStyle.Trim.Both,
+)
 
 @Composable
 fun JellyfinLibraryScreen(
@@ -258,7 +272,7 @@ fun JellyfinLibraryScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 40.dp, vertical = 24.dp),
+                .padding(top = 18.dp, start = ScreenHorizontalPadding, end = ScreenHorizontalPadding),
         ) {
             JellyfinTopBar(
                 selectedSeries = selectedSeries,
@@ -296,16 +310,27 @@ fun JellyfinLibraryScreen(
                 },
                 onClearSearch = viewModel::clearSearch,
                 onOpenSort = { isSortMenuOpen = true },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = ContentVisualInset),
             )
 
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(8.dp))
 
-            // Focused item metadata header strip
-            val headerItem = focusedItem ?: selectedSeries
-            if (headerItem != null) {
-                JellyfinFocusedMetadataBar(item = headerItem)
-                Spacer(modifier = Modifier.height(12.dp))
+            // Fixed-height single-line focused item strip (always reserved to prevent jitter)
+            val headerItem = if (selectedSeries != null) {
+                focusedItem?.takeIf { it.isEpisode } ?: selectedSeries
+            } else {
+                focusedItem
             }
+            JellyfinFocusedMetadataBar(
+                item = headerItem,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = ContentVisualInset),
+            )
+
+            Spacer(modifier = Modifier.height(8.dp))
 
             if (selectedSeries != null) {
                 JellyfinSeriesDetailContent(
@@ -366,12 +391,19 @@ fun JellyfinLibraryScreen(
                         }
                         else -> {
                             LazyVerticalGrid(
-                                columns = GridCells.Adaptive(minSize = 156.dp),
+                                columns = GridCells.Adaptive(minSize = PosterMinWidth),
                                 state = gridState,
-                                contentPadding = PaddingValues(top = 6.dp, bottom = 28.dp),
-                                horizontalArrangement = Arrangement.spacedBy(16.dp),
-                                verticalArrangement = Arrangement.spacedBy(18.dp),
-                                modifier = Modifier.fillMaxSize(),
+                                contentPadding = PaddingValues(
+                                    start = ContentVisualInset,
+                                    top = 6.dp,
+                                    end = ContentVisualInset,
+                                    bottom = 24.dp,
+                                ),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(14.dp),
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .graphicsLayer { clip = false },
                             ) {
                                 itemsIndexed(
                                     items = items,
@@ -452,6 +484,7 @@ private fun JellyfinTopBar(
     onExecuteSearch: (String) -> Unit,
     onClearSearch: () -> Unit,
     onOpenSort: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val colors = KomorebiTheme.colors
     val keyboardController = LocalSoftwareKeyboardController.current
@@ -463,17 +496,26 @@ private fun JellyfinTopBar(
         focusedContainerColor = colors.textPrimary,
         focusedContentColor = if (colors.isDark) Color.Black else Color.White,
     )
+    val centeredLabelMedium = MaterialTheme.typography.labelMedium.copy(
+        platformStyle = PlatformTextStyle(includeFontPadding = false),
+        lineHeightStyle = PillLineHeightStyle,
+    )
+    val centeredLabelLarge = MaterialTheme.typography.labelLarge.copy(
+        platformStyle = PlatformTextStyle(includeFontPadding = false),
+        lineHeightStyle = PillLineHeightStyle,
+    )
 
-    Column(modifier = Modifier.fillMaxWidth()) {
+    Column(modifier = modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(52.dp),
+                .height(48.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             IconButton(
                 onClick = onBack,
                 modifier = Modifier
+                    .size(TopBarControlHeight)
                     .focusRequester(backButtonRequester)
                     .focusProperties {
                         up = FocusRequester.Cancel
@@ -481,15 +523,22 @@ private fun JellyfinTopBar(
                     },
                 colors = iconButtonColors,
             ) {
-                Icon(Icons.Default.ArrowBack, contentDescription = "戻る")
+                Icon(
+                    Icons.Default.ArrowBack,
+                    contentDescription = "戻る",
+                    modifier = Modifier.size(20.dp),
+                )
             }
 
-            Spacer(Modifier.width(14.dp))
+            Spacer(Modifier.width(12.dp))
 
             if (selectedSeries != null) {
                 Text(
                     text = selectedSeries.name,
-                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                    style = MaterialTheme.typography.titleLarge.copy(
+                        fontWeight = FontWeight.Bold,
+                        platformStyle = PlatformTextStyle(includeFontPadding = false),
+                    ),
                     color = colors.textPrimary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -503,7 +552,7 @@ private fun JellyfinTopBar(
                     },
                     modifier = Modifier
                         .weight(1f)
-                        .height(44.dp)
+                        .height(TopBarControlHeight)
                         .focusRequester(searchInputRequester)
                         .focusProperties {
                             up = FocusRequester.Cancel
@@ -532,7 +581,7 @@ private fun JellyfinTopBar(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .focusRequester(innerFieldRequester),
-                            textStyle = TextStyle(color = colors.textPrimary, fontSize = 16.sp),
+                            textStyle = TextStyle(color = colors.textPrimary, fontSize = 15.sp),
                             cursorBrush = SolidColor(colors.textPrimary),
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
@@ -547,7 +596,7 @@ private fun JellyfinTopBar(
                                     Text(
                                         text = "タイトルで検索...",
                                         color = colors.textSecondary.copy(alpha = 0.65f),
-                                        fontSize = 15.sp,
+                                        fontSize = 14.sp,
                                     )
                                 }
                                 inner()
@@ -558,9 +607,15 @@ private fun JellyfinTopBar(
                 Spacer(Modifier.width(10.dp))
                 IconButton(
                     onClick = { onExecuteSearch(searchQuery) },
+                    modifier = Modifier
+                        .size(TopBarControlHeight)
+                        .focusProperties {
+                            up = FocusRequester.Cancel
+                            down = downTargetRequester
+                        },
                     colors = iconButtonColors,
                 ) {
-                    Icon(Icons.Default.Search, contentDescription = "検索")
+                    Icon(Icons.Default.Search, contentDescription = "検索", modifier = Modifier.size(18.dp))
                 }
                 if (searchQuery.isNotEmpty() || activeSearchQuery.isNotEmpty()) {
                     Spacer(Modifier.width(8.dp))
@@ -569,14 +624,24 @@ private fun JellyfinTopBar(
                             onClearSearch()
                             onToggleSearch()
                         },
+                        modifier = Modifier
+                            .size(TopBarControlHeight)
+                            .focusProperties {
+                                up = FocusRequester.Cancel
+                                down = downTargetRequester
+                            },
                         colors = iconButtonColors,
                     ) {
-                        Icon(Icons.Default.Close, contentDescription = "クリア")
+                        Icon(Icons.Default.Close, contentDescription = "クリア", modifier = Modifier.size(18.dp))
                     }
                 }
             } else {
                 LazyRow(
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(46.dp)
+                        .graphicsLayer { clip = false },
+                    contentPadding = PaddingValues(horizontal = 2.dp, vertical = 4.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -585,7 +650,7 @@ private fun JellyfinTopBar(
                         Surface(
                             onClick = { onSelectFilter(filter.id) },
                             modifier = Modifier
-                                .height(38.dp)
+                                .height(TopBarControlHeight)
                                 .focusProperties {
                                     up = FocusRequester.Cancel
                                     down = downTargetRequester
@@ -609,12 +674,14 @@ private fun JellyfinTopBar(
                             scale = ClickableSurfaceDefaults.scale(focusedScale = TvCardFocusScaleListRow),
                         ) {
                             Box(
-                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+                                modifier = Modifier
+                                    .fillMaxHeight()
+                                    .padding(horizontal = 15.dp),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Text(
                                     text = filter.label,
-                                    style = MaterialTheme.typography.labelLarge.copy(
+                                    style = centeredLabelLarge.copy(
                                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                                     ),
                                     maxLines = 1,
@@ -624,13 +691,18 @@ private fun JellyfinTopBar(
                     }
                 }
 
-                Spacer(Modifier.width(12.dp))
+                Spacer(Modifier.width(10.dp))
 
                 if (activeSearchQuery.isNotBlank()) {
                     Surface(
                         onClick = onClearSearch,
-                        modifier = Modifier.height(36.dp),
-                        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(18.dp)),
+                        modifier = Modifier
+                            .height(TopBarControlHeight)
+                            .focusProperties {
+                                up = FocusRequester.Cancel
+                                down = downTargetRequester
+                            },
+                        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(19.dp)),
                         colors = ClickableSurfaceDefaults.colors(
                             containerColor = colors.accent.copy(alpha = 0.2f),
                             contentColor = colors.accent,
@@ -639,12 +711,14 @@ private fun JellyfinTopBar(
                         ),
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                            modifier = Modifier
+                                .fillMaxHeight()
+                                .padding(horizontal = 12.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(
                                 text = "検索: $activeSearchQuery",
-                                style = MaterialTheme.typography.labelMedium,
+                                style = centeredLabelMedium,
                                 maxLines = 1,
                             )
                             Spacer(Modifier.width(6.dp))
@@ -657,6 +731,7 @@ private fun JellyfinTopBar(
                 IconButton(
                     onClick = onToggleSearch,
                     modifier = Modifier
+                        .size(TopBarControlHeight)
                         .focusRequester(searchOpenRequester)
                         .focusProperties {
                             up = FocusRequester.Cancel
@@ -664,7 +739,7 @@ private fun JellyfinTopBar(
                         },
                     colors = iconButtonColors,
                 ) {
-                    Icon(Icons.Default.Search, contentDescription = "検索")
+                    Icon(Icons.Default.Search, contentDescription = "検索", modifier = Modifier.size(18.dp))
                 }
 
                 Spacer(Modifier.width(8.dp))
@@ -672,13 +747,13 @@ private fun JellyfinTopBar(
                 Surface(
                     onClick = onOpenSort,
                     modifier = Modifier
-                        .height(40.dp)
+                        .height(TopBarControlHeight)
                         .focusRequester(sortButtonRequester)
                         .focusProperties {
                             up = FocusRequester.Cancel
                             down = downTargetRequester
                         },
-                    shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(20.dp)),
+                    shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(19.dp)),
                     colors = ClickableSurfaceDefaults.colors(
                         containerColor = colors.surface.copy(alpha = 0.6f),
                         contentColor = colors.textPrimary,
@@ -691,14 +766,16 @@ private fun JellyfinTopBar(
                     ),
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        modifier = Modifier
+                            .fillMaxHeight()
+                            .padding(horizontal = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Icon(Icons.Default.Sort, contentDescription = "並び替え", modifier = Modifier.size(18.dp))
+                        Icon(Icons.Default.Sort, contentDescription = "並び替え", modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(6.dp))
                         Text(
                             text = "${sortBy.label} (${if (sortOrder == JellyfinVodSortOrder.ASC) "↑" else "↓"})",
-                            style = MaterialTheme.typography.labelMedium,
+                            style = centeredLabelMedium,
                             maxLines = 1,
                         )
                     }
@@ -709,61 +786,92 @@ private fun JellyfinTopBar(
 }
 
 @Composable
-private fun JellyfinFocusedMetadataBar(item: JellyfinVodItem) {
+private fun JellyfinFocusedMetadataBar(
+    item: JellyfinVodItem?,
+    modifier: Modifier = Modifier,
+) {
     val colors = KomorebiTheme.colors
-    val metaParts = buildList {
-        item.seriesName?.takeIf { it.isNotBlank() && it != item.name }?.let { add(it) }
-        if (item.isEpisode && item.indexNumber != null) {
-            val seasonPrefix = item.parentIndexNumber?.let { "S${it} " } ?: ""
-            add("${seasonPrefix}第${item.indexNumber}話")
-        }
-        item.productionYear?.let { add(it.toString()) }
-        val durationMin = (item.durationMs / 60_000L).toInt()
-        if (durationMin > 0) add("${durationMin}分")
-        if (item.playbackPositionMs > 5_000L) {
-            val posMin = (item.playbackPositionMs / 60_000L).toInt()
-            add("続きから ${posMin}分")
+    val metaParts = remember(item) {
+        if (item == null) {
+            emptyList()
+        } else {
+            buildList {
+                item.seriesName?.takeIf { it.isNotBlank() && it != item.name }?.let { add(it) }
+                if (item.isEpisode && item.indexNumber != null) {
+                    val seasonPrefix = item.parentIndexNumber?.let { "S${it} " } ?: ""
+                    add("${seasonPrefix}第${item.indexNumber}話")
+                }
+                item.productionYear?.let { add(it.toString()) }
+                val durationMin = (item.durationMs / 60_000L).toInt()
+                if (durationMin > 0) add("${durationMin}分")
+                if (item.isSeries && (item.unplayedItemCount ?: 0) > 0) {
+                    add("未視聴 ${item.unplayedItemCount}話")
+                }
+                if (item.playbackPositionMs > 5_000L) {
+                    val posMin = (item.playbackPositionMs / 60_000L).toInt()
+                    add("続きから ${posMin}分")
+                } else if (item.played && !item.isSeries) {
+                    add("視聴済")
+                }
+            }
         }
     }
 
-    Column(
-        modifier = Modifier
+    Row(
+        modifier = modifier
             .fillMaxWidth()
-            .background(colors.surface.copy(alpha = 0.45f), RoundedCornerShape(10.dp))
-            .padding(horizontal = 16.dp, vertical = 10.dp),
+            .height(FocusedMetaBarHeight)
+            .background(colors.surface.copy(alpha = 0.45f), RoundedCornerShape(8.dp))
+            .padding(horizontal = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
+        if (item != null) {
             Text(
                 text = item.name,
-                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                style = MaterialTheme.typography.titleSmall.copy(
+                    fontWeight = FontWeight.Bold,
+                    platformStyle = PlatformTextStyle(includeFontPadding = false),
+                    lineHeightStyle = PillLineHeightStyle,
+                ),
                 color = colors.textPrimary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f, fill = false),
+                modifier = Modifier.weight(1f),
             )
             if (metaParts.isNotEmpty()) {
                 Text(
                     text = metaParts.joinToString(" · "),
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.labelMedium.tnum.copy(
+                        platformStyle = PlatformTextStyle(includeFontPadding = false),
+                        lineHeightStyle = PillLineHeightStyle,
+                    ),
                     color = colors.accent,
                     maxLines = 1,
                 )
             }
         }
-        if (item.overview.isNotBlank()) {
-            Spacer(Modifier.height(4.dp))
-            Text(
-                text = item.overview,
-                style = MaterialTheme.typography.bodySmall,
-                color = colors.textSecondary,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
+    }
+}
+
+@Composable
+private fun JellyfinProgressBar(
+    progress: Float,
+    accentColor: Color,
+    modifier: Modifier = Modifier,
+) {
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(3.dp)
+            .background(Color.Black.copy(alpha = 0.55f)),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth(progress.coerceIn(0f, 1f))
+                .fillMaxHeight()
+                .background(accentColor),
+        )
     }
 }
 
@@ -792,7 +900,7 @@ private fun JellyfinPosterCard(
     Surface(
         onClick = onClick,
         modifier = modifier.fillMaxWidth(),
-        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(10.dp)),
+        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(8.dp)),
         colors = ClickableSurfaceDefaults.colors(
             containerColor = colors.surface.copy(alpha = 0.72f),
             contentColor = colors.textPrimary,
@@ -803,7 +911,7 @@ private fun JellyfinPosterCard(
             border = Border(BorderStroke(1.dp, colors.borderSubtle)),
             focusedBorder = Border(BorderStroke(TvCardFocusBorderWidth, colors.accent)),
         ),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.04f),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = TvCardFocusScaleGrid),
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             Box(
@@ -825,12 +933,11 @@ private fun JellyfinPosterCard(
                             imageVector = Icons.Default.Movie,
                             contentDescription = null,
                             tint = colors.textSecondary,
-                            modifier = Modifier.size(36.dp),
+                            modifier = Modifier.size(28.dp),
                         )
                     }
                 }
 
-                // Type or unplayed badge
                 val badgeText = when {
                     item.isSeries && (item.unplayedItemCount ?: 0) > 0 -> "${item.unplayedItemCount}"
                     item.played -> "視聴済"
@@ -840,28 +947,31 @@ private fun JellyfinPosterCard(
                     Box(
                         modifier = Modifier
                             .align(Alignment.TopEnd)
-                            .padding(8.dp)
-                            .background(Color.Black.copy(alpha = 0.75f), RoundedCornerShape(6.dp))
-                            .padding(horizontal = 6.dp, vertical = 2.dp),
+                            .padding(6.dp)
+                            .background(Color.Black.copy(alpha = 0.76f), RoundedCornerShape(4.dp))
+                            .padding(horizontal = 5.dp, vertical = 2.dp),
+                        contentAlignment = Alignment.Center,
                     ) {
                         Text(
                             text = badgeText,
-                            style = MaterialTheme.typography.labelSmall,
+                            style = MaterialTheme.typography.labelSmall.tnum.copy(
+                                fontSize = 10.sp,
+                                lineHeight = 12.sp,
+                                platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                lineHeightStyle = PillLineHeightStyle,
+                            ),
                             color = Color.White,
+                            maxLines = 1,
                         )
                     }
                 }
 
                 val progress = item.progressFraction
                 if (progress != null && progress > 0f) {
-                    LinearProgressIndicator(
-                        progress = { progress },
-                        modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            .fillMaxWidth()
-                            .height(4.dp),
-                        color = colors.accent,
-                        trackColor = Color.Black.copy(alpha = 0.6f),
+                    JellyfinProgressBar(
+                        progress = progress,
+                        accentColor = colors.accent,
+                        modifier = Modifier.align(Alignment.BottomCenter),
                     )
                 }
             }
@@ -869,30 +979,38 @@ private fun JellyfinPosterCard(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                    .padding(horizontal = 8.dp, vertical = 5.dp),
             ) {
                 Text(
                     text = item.name,
-                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                    style = MaterialTheme.typography.labelMedium.copy(
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 12.sp,
+                        lineHeight = 15.sp,
+                        platformStyle = PlatformTextStyle(includeFontPadding = false),
+                    ),
                     color = colors.textPrimary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+                Spacer(Modifier.height(2.dp))
                 val sub = when {
                     item.isEpisode && item.seriesName != null -> item.seriesName
                     item.productionYear != null -> item.productionYear.toString()
                     item.isSeries -> "シリーズ"
                     else -> ""
                 }
-                if (sub.isNotBlank()) {
-                    Text(
-                        text = sub,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = colors.textSecondary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
+                Text(
+                    text = sub.ifBlank { " " },
+                    style = MaterialTheme.typography.labelSmall.tnum.copy(
+                        fontSize = 11.sp,
+                        lineHeight = 13.sp,
+                        platformStyle = PlatformTextStyle(includeFontPadding = false),
+                    ),
+                    color = colors.textSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
         }
     }
@@ -925,8 +1043,13 @@ private fun JellyfinSeriesDetailContent(
     Column(modifier = modifier.fillMaxWidth()) {
         if (seasons.isNotEmpty()) {
             LazyRow(
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                modifier = Modifier.fillMaxWidth(),
+                contentPadding = PaddingValues(horizontal = ContentVisualInset, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(46.dp)
+                    .graphicsLayer { clip = false },
             ) {
                 itemsIndexed(seasons, key = { _, it -> it.id }) { index, season ->
                     val isSelected = season.id == selectedSeasonId
@@ -934,7 +1057,7 @@ private fun JellyfinSeriesDetailContent(
                     Surface(
                         onClick = { onSelectSeason(season.id) },
                         modifier = Modifier
-                            .height(38.dp)
+                            .height(TopBarControlHeight)
                             .focusRequester(req)
                             .focusProperties { down = firstEpisodeRequester },
                         shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(19.dp)),
@@ -948,15 +1071,20 @@ private fun JellyfinSeriesDetailContent(
                             border = Border(BorderStroke(1.dp, if (isSelected) colors.accent else colors.borderSubtle)),
                             focusedBorder = Border(BorderStroke(2.dp, colors.accent)),
                         ),
+                        scale = ClickableSurfaceDefaults.scale(focusedScale = TvCardFocusScaleListRow),
                     ) {
                         Box(
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+                            modifier = Modifier
+                                .fillMaxHeight()
+                                .padding(horizontal = 16.dp),
                             contentAlignment = Alignment.Center,
                         ) {
                             Text(
                                 text = season.name,
                                 style = MaterialTheme.typography.labelLarge.copy(
                                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                    platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                    lineHeightStyle = PillLineHeightStyle,
                                 ),
                                 maxLines = 1,
                             )
@@ -964,7 +1092,7 @@ private fun JellyfinSeriesDetailContent(
                     }
                 }
             }
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(10.dp))
         }
 
         Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
@@ -994,8 +1122,15 @@ private fun JellyfinSeriesDetailContent(
                     LazyColumn(
                         state = episodeListState,
                         verticalArrangement = Arrangement.spacedBy(12.dp),
-                        contentPadding = PaddingValues(bottom = 24.dp),
-                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(
+                            start = ContentVisualInset,
+                            top = 6.dp,
+                            end = ContentVisualInset,
+                            bottom = 24.dp,
+                        ),
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .graphicsLayer { clip = false },
                     ) {
                         itemsIndexed(episodes, key = { _, it -> it.id }) { index, ep ->
                             val epRequester = if (index == 0) {
@@ -1029,10 +1164,12 @@ private fun JellyfinSeriesDetailContent(
                                     border = Border(BorderStroke(1.dp, colors.borderSubtle)),
                                     focusedBorder = Border(BorderStroke(TvCardFocusBorderWidth, colors.accent)),
                                 ),
-                                scale = ClickableSurfaceDefaults.scale(focusedScale = 1.015f),
+                                scale = ClickableSurfaceDefaults.scale(focusedScale = 1.012f),
                             ) {
                                 Row(
-                                    modifier = Modifier.fillMaxSize().padding(10.dp),
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .padding(horizontal = 12.dp, vertical = 10.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
                                     Box(
@@ -1050,14 +1187,10 @@ private fun JellyfinSeriesDetailContent(
                                         )
                                         val progress = ep.progressFraction
                                         if (progress != null && progress > 0f) {
-                                            LinearProgressIndicator(
-                                                progress = { progress },
-                                                modifier = Modifier
-                                                    .align(Alignment.BottomCenter)
-                                                    .fillMaxWidth()
-                                                    .height(4.dp),
-                                                color = colors.accent,
-                                                trackColor = Color.Black.copy(alpha = 0.6f),
+                                            JellyfinProgressBar(
+                                                progress = progress,
+                                                accentColor = colors.accent,
+                                                modifier = Modifier.align(Alignment.BottomCenter),
                                             )
                                         }
                                     }
@@ -1087,11 +1220,11 @@ private fun JellyfinSeriesDetailContent(
                                     if (durationMin > 0) {
                                         Text(
                                             text = "${durationMin}分",
-                                            style = MaterialTheme.typography.labelMedium,
+                                            style = MaterialTheme.typography.labelMedium.tnum,
                                             color = colors.textSecondary,
                                         )
                                     }
-                                    Spacer(Modifier.width(8.dp))
+                                    Spacer(Modifier.width(10.dp))
                                     Icon(
                                         imageVector = Icons.Default.PlayArrow,
                                         contentDescription = "再生",
@@ -1162,16 +1295,13 @@ private fun JellyfinSortDialog(
         contentAlignment = Alignment.Center,
     ) {
         Surface(
-            onClick = {},
             modifier = Modifier.width(380.dp),
-            shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(14.dp)),
-            colors = ClickableSurfaceDefaults.colors(
+            shape = RoundedCornerShape(14.dp),
+            colors = SurfaceDefaults.colors(
                 containerColor = colors.surface,
                 contentColor = colors.textPrimary,
             ),
-            border = ClickableSurfaceDefaults.border(
-                border = Border(BorderStroke(1.dp, colors.borderSubtle)),
-            ),
+            border = Border(BorderStroke(1.dp, colors.borderSubtle)),
         ) {
             Column(modifier = Modifier.padding(20.dp)) {
                 Text(
@@ -1227,6 +1357,12 @@ private fun JellyfinSortDialog(
                 Button(
                     onClick = onDismiss,
                     modifier = Modifier.align(Alignment.End),
+                    colors = ButtonDefaults.colors(
+                        containerColor = colors.surface,
+                        contentColor = colors.textPrimary,
+                        focusedContainerColor = colors.textPrimary,
+                        focusedContentColor = if (colors.isDark) Color.Black else Color.White,
+                    ),
                 ) {
                     Text("閉じる")
                 }
