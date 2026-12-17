@@ -356,7 +356,14 @@ internal fun MainRootRemotePlaybackEffects(
                 HonomiRemoteCommand.SkipCM,
                 HonomiRemoteCommand.VolumeUp,
                 HonomiRemoteCommand.VolumeDown,
-                HonomiRemoteCommand.VolumeMute -> Unit
+                HonomiRemoteCommand.VolumeMute,
+                HonomiRemoteCommand.CycleAudioTrack,
+                HonomiRemoteCommand.ToggleSubtitle,
+                HonomiRemoteCommand.CycleSubtitleLanguage,
+                is HonomiRemoteCommand.SetPlaybackSpeed,
+                HonomiRemoteCommand.CyclePlaybackSpeed,
+                HonomiRemoteCommand.ToggleLCrop,
+                is HonomiRemoteCommand.DataBroadcastKey -> Unit
             }
         }
     }

@@ -29,12 +29,19 @@ internal fun shouldDispatchRemoteTransport(
     HonomiRemoteCommand.Stop -> true
     HonomiRemoteCommand.Play,
     HonomiRemoteCommand.Pause -> !isPlaybackSwitching && remoteContentType != "Input"
-    // シーク系は録画再生画面 (追いかけ再生を含む) だけが受け付ける。
+    // シーク系は録画・SMB 再生画面 (追いかけ再生を含む) だけが受け付ける。
     // 純ライブはシークがストリーム URL の再解決を伴い再生が一度途切れるため、ここでは対象外にしている。
     is HonomiRemoteCommand.SeekRelative,
-    is HonomiRemoteCommand.SeekTo,
+    is HonomiRemoteCommand.SeekTo -> !isPlaybackSwitching && (remoteContentType == "Recorded" || remoteContentType == "Smb")
     is HonomiRemoteCommand.SkipChapter,
     HonomiRemoteCommand.SkipCM -> !isPlaybackSwitching && remoteContentType == "Recorded"
+    HonomiRemoteCommand.CycleAudioTrack,
+    HonomiRemoteCommand.ToggleSubtitle,
+    HonomiRemoteCommand.CycleSubtitleLanguage,
+    HonomiRemoteCommand.ToggleLCrop -> !isPlaybackSwitching && (remoteContentType == "Live" || remoteContentType == "Recorded" || remoteContentType == "Smb")
+    is HonomiRemoteCommand.SetPlaybackSpeed,
+    HonomiRemoteCommand.CyclePlaybackSpeed -> !isPlaybackSwitching && (remoteContentType == "Recorded" || remoteContentType == "Smb")
+    is HonomiRemoteCommand.DataBroadcastKey -> !isPlaybackSwitching && (remoteContentType == "Live" || remoteContentType == "Recorded")
     HonomiRemoteCommand.VolumeUp,
     HonomiRemoteCommand.VolumeDown,
     HonomiRemoteCommand.VolumeMute -> true
@@ -115,12 +122,20 @@ fun RootSystemMediaSessionHost(
             isBuffering = livePlaybackSwitching || state?.isBuffering == true,
             positionSeconds = state?.positionSeconds,
             durationSeconds = state?.durationSeconds,
-            canSeek = !livePlaybackSwitching && liveContentType == "Recorded" && state?.canSeek == true,
+            canSeek = canSeek,
             playbackRate = state?.playbackRate,
             isChasePlayback = state?.isChasePlayback == true,
             chapters = state?.chapters ?: emptyList(),
             cmSkipMode = state?.cmSkipMode,
             seriesId = if (state == null || liveContentType != "Recorded") null else liveSeriesId,
+            audioMode = state?.audioMode,
+            isSubtitleEnabled = state?.isSubtitleEnabled,
+            subtitleLanguageId = state?.subtitleLanguageId,
+            subtitleLanguages = state?.subtitleLanguages ?: emptyList(),
+            canChangeSpeed = state?.canChangeSpeed == true,
+            isLCropEnabled = state?.isLCropEnabled == true,
+            isDataBroadcastingAvailable = state?.isDataBroadcastingAvailable == true,
+            isDataBroadcastingActive = state?.isDataBroadcastingActive == true,
         )
     }
 
@@ -176,6 +191,13 @@ fun RootSystemMediaSessionHost(
                 is HonomiRemoteCommand.SeekTo -> controller.seekTo((command.positionSeconds * 1_000).toLong())
                 is HonomiRemoteCommand.SkipChapter -> controller.skipChapter(command.direction)
                 HonomiRemoteCommand.SkipCM -> controller.skipCM()
+                HonomiRemoteCommand.CycleAudioTrack -> controller.cycleAudioTrack()
+                HonomiRemoteCommand.ToggleSubtitle -> controller.toggleSubtitle()
+                HonomiRemoteCommand.CycleSubtitleLanguage -> controller.cycleSubtitleLanguage()
+                is HonomiRemoteCommand.SetPlaybackSpeed -> controller.setPlaybackSpeed(command.speed)
+                HonomiRemoteCommand.CyclePlaybackSpeed -> controller.cyclePlaybackSpeed()
+                HonomiRemoteCommand.ToggleLCrop -> controller.toggleLCrop()
+                is HonomiRemoteCommand.DataBroadcastKey -> controller.dispatchDataBroadcastKey(command.key)
                 HonomiRemoteCommand.VolumeUp -> audioManager.adjustStreamVolume(
                     AudioManager.STREAM_MUSIC,
                     AudioManager.ADJUST_RAISE,

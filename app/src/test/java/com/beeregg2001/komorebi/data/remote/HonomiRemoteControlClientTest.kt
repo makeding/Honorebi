@@ -148,4 +148,41 @@ class HonomiRemoteControlClientTest {
         )
         assertNull(parseHonomiRemoteServerEvent(gson, """{"type":"Unknown"}"""))
     }
+
+    @Test
+    fun parsesPlaybackOptionsAndDataBroadcastCommands() {
+        assertEquals(
+            HonomiRemoteCommand.CycleAudioTrack,
+            parseHonomiRemoteCommand(gson, """{"type":"Command","command":{"type":"CycleAudioTrack"}}"""),
+        )
+        assertEquals(
+            HonomiRemoteCommand.ToggleSubtitle,
+            parseHonomiRemoteCommand(gson, """{"type":"Command","command":{"type":"ToggleSubtitle"}}"""),
+        )
+        assertEquals(
+            HonomiRemoteCommand.CycleSubtitleLanguage,
+            parseHonomiRemoteCommand(gson, """{"type":"Command","command":{"type":"CycleSubtitleLanguage"}}"""),
+        )
+        assertEquals(
+            HonomiRemoteCommand.SetPlaybackSpeed(1.5f),
+            parseHonomiRemoteCommand(gson, """{"type":"Command","command":{"type":"SetPlaybackSpeed","speed":1.5}}"""),
+        )
+        assertNull(parseHonomiRemoteCommand(gson, """{"type":"Command","command":{"type":"SetPlaybackSpeed","speed":0}}"""))
+        assertNull(parseHonomiRemoteCommand(gson, """{"type":"Command","command":{"type":"SetPlaybackSpeed","speed":5.0}}"""))
+        assertEquals(
+            HonomiRemoteCommand.CyclePlaybackSpeed,
+            parseHonomiRemoteCommand(gson, """{"type":"Command","command":{"type":"CyclePlaybackSpeed"}}"""),
+        )
+        assertEquals(
+            HonomiRemoteCommand.ToggleLCrop,
+            parseHonomiRemoteCommand(gson, """{"type":"Command","command":{"type":"ToggleLCrop"}}"""),
+        )
+        listOf("data", "red", "green", "yellow", "blue", "up", "down", "left", "right", "enter", "back").forEach { key ->
+            assertEquals(
+                HonomiRemoteCommand.DataBroadcastKey(key),
+                parseHonomiRemoteCommand(gson, """{"type":"Command","command":{"type":"DataBroadcastKey","key":"$key"}}"""),
+            )
+        }
+        assertNull(parseHonomiRemoteCommand(gson, """{"type":"Command","command":{"type":"DataBroadcastKey","key":"invalid"}}"""))
+    }
 }

@@ -68,6 +68,7 @@ import com.beeregg2001.komorebi.media.RemotePlaybackCapabilities
 import com.beeregg2001.komorebi.media.SystemMediaSession
 import com.beeregg2001.komorebi.data.remote.HonomiRemoteChapter
 import com.beeregg2001.komorebi.data.remote.HonomiRemoteSkipDirection
+import com.beeregg2001.komorebi.data.remote.HonomiRemoteSubtitleLanguage
 import com.beeregg2001.komorebi.ui.player.HdrToneMapping
 import com.beeregg2001.komorebi.ui.subtitle.NativeCaptionCue
 import com.beeregg2001.komorebi.ui.subtitle.NativeCaptionLanguage
@@ -1038,6 +1039,20 @@ internal fun RecordedSystemMediaSession(
     isChasePlayback: Boolean,
     onSkipNextChapter: () -> Unit,
     onSkipPreviousChapter: () -> Unit,
+    onCycleAudioTrack: (() -> Unit)? = null,
+    onToggleSubtitle: (() -> Unit)? = null,
+    onCycleSubtitleLanguage: (() -> Unit)? = null,
+    onSetPlaybackSpeed: ((Float) -> Unit)? = null,
+    onCyclePlaybackSpeed: (() -> Unit)? = null,
+    onToggleLCrop: (() -> Unit)? = null,
+    onDispatchDataBroadcastKey: ((String) -> Unit)? = null,
+    audioMode: String? = null,
+    isSubtitleEnabled: Boolean? = null,
+    subtitleLanguageId: Int? = null,
+    subtitleLanguages: List<NativeCaptionLanguage> = emptyList(),
+    isLCropEnabled: Boolean = false,
+    isDataBroadcastingAvailable: Boolean = false,
+    isDataBroadcastingActive: Boolean = false,
 ) {
     // HonomiTV の進捗バーへ渡すチャプター表現。UI 用の ChapterInfo をミリ秒から秒へ直すだけの写像。
     val remoteChapters = remember(chapters) {
@@ -1049,6 +1064,9 @@ internal fun RecordedSystemMediaSession(
                 label = chapter.label,
             )
         }
+    }
+    val remoteSubtitleLanguages = remember(subtitleLanguages) {
+        subtitleLanguages.map { HonomiRemoteSubtitleLanguage(id = it.id, displayName = it.displayName) }
     }
     SystemMediaSession(
         player = player,
@@ -1083,10 +1101,25 @@ internal fun RecordedSystemMediaSession(
                 chapters.firstOrNull { it.isCm && positionMs >= it.startTimeMs && positionMs < it.endTimeMs }
                     ?.let { performSeek(it.endTimeMs) }
             },
+            cycleAudioTrack = onCycleAudioTrack,
+            toggleSubtitle = onToggleSubtitle,
+            cycleSubtitleLanguage = onCycleSubtitleLanguage,
+            setPlaybackSpeed = onSetPlaybackSpeed,
+            cyclePlaybackSpeed = onCyclePlaybackSpeed,
+            toggleLCrop = onToggleLCrop,
+            dispatchDataBroadcastKey = onDispatchDataBroadcastKey,
             durationOverrideMs = totalDurationMs,
             isChasePlayback = isChasePlayback,
             chapters = remoteChapters,
             cmSkipMode = cmSkipMode,
+            audioMode = audioMode,
+            isSubtitleEnabled = isSubtitleEnabled,
+            subtitleLanguageId = subtitleLanguageId,
+            subtitleLanguages = remoteSubtitleLanguages,
+            canChangeSpeed = true,
+            isLCropEnabled = isLCropEnabled,
+            isDataBroadcastingAvailable = isDataBroadcastingAvailable,
+            isDataBroadcastingActive = isDataBroadcastingActive,
         ),
     )
 }

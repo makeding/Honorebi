@@ -13,6 +13,7 @@ import com.beeregg2001.komorebi.MainActivity
 import com.beeregg2001.komorebi.data.model.CmSkipMode
 import com.beeregg2001.komorebi.data.remote.HonomiRemoteChapter
 import com.beeregg2001.komorebi.data.remote.HonomiRemoteSkipDirection
+import com.beeregg2001.komorebi.data.remote.HonomiRemoteSubtitleLanguage
 import java.util.UUID
 
 /**
@@ -225,6 +226,48 @@ internal class SystemMediaSessionController(context: Context) {
         remoteCapabilities()?.skipCM?.invoke()
     }
 
+    fun cycleAudioTrack() {
+        requireMainLooper()
+        remoteCapabilities()?.cycleAudioTrack?.invoke()
+        playbackStateChangedListener?.invoke()
+    }
+
+    fun toggleSubtitle() {
+        requireMainLooper()
+        remoteCapabilities()?.toggleSubtitle?.invoke()
+        playbackStateChangedListener?.invoke()
+    }
+
+    fun cycleSubtitleLanguage() {
+        requireMainLooper()
+        remoteCapabilities()?.cycleSubtitleLanguage?.invoke()
+        playbackStateChangedListener?.invoke()
+    }
+
+    fun setPlaybackSpeed(speed: Float) {
+        requireMainLooper()
+        remoteCapabilities()?.setPlaybackSpeed?.invoke(speed)
+        playbackStateChangedListener?.invoke()
+    }
+
+    fun cyclePlaybackSpeed() {
+        requireMainLooper()
+        remoteCapabilities()?.cyclePlaybackSpeed?.invoke()
+        playbackStateChangedListener?.invoke()
+    }
+
+    fun toggleLCrop() {
+        requireMainLooper()
+        remoteCapabilities()?.toggleLCrop?.invoke()
+        playbackStateChangedListener?.invoke()
+    }
+
+    fun dispatchDataBroadcastKey(key: String) {
+        requireMainLooper()
+        remoteCapabilities()?.dispatchDataBroadcastKey?.invoke(key)
+        playbackStateChangedListener?.invoke()
+    }
+
     fun playbackState(): RemotePlaybackState? {
         requireMainLooper()
         val player = session?.player ?: return null
@@ -246,6 +289,14 @@ internal class SystemMediaSessionController(context: Context) {
             isChasePlayback = capabilities?.isChasePlayback == true,
             chapters = capabilities?.chapters ?: emptyList(),
             cmSkipMode = capabilities?.cmSkipMode,
+            audioMode = capabilities?.audioMode,
+            isSubtitleEnabled = capabilities?.isSubtitleEnabled,
+            subtitleLanguageId = capabilities?.subtitleLanguageId,
+            subtitleLanguages = capabilities?.subtitleLanguages ?: emptyList(),
+            canChangeSpeed = capabilities?.canChangeSpeed == true,
+            isLCropEnabled = capabilities?.isLCropEnabled == true,
+            isDataBroadcastingAvailable = capabilities?.isDataBroadcastingAvailable == true,
+            isDataBroadcastingActive = capabilities?.isDataBroadcastingActive == true,
         )
     }
 
@@ -289,11 +340,26 @@ data class RemotePlaybackCapabilities(
     val seekTo: ((Long) -> Unit)? = null,
     val skipChapter: ((HonomiRemoteSkipDirection) -> Unit)? = null,
     val skipCM: (() -> Unit)? = null,
+    val cycleAudioTrack: (() -> Unit)? = null,
+    val toggleSubtitle: (() -> Unit)? = null,
+    val cycleSubtitleLanguage: (() -> Unit)? = null,
+    val setPlaybackSpeed: ((Float) -> Unit)? = null,
+    val cyclePlaybackSpeed: (() -> Unit)? = null,
+    val toggleLCrop: (() -> Unit)? = null,
+    val dispatchDataBroadcastKey: ((String) -> Unit)? = null,
     // 追いかけ再生では ExoPlayer の duration が使えないため、再生画面が算出した長さを渡す
     val durationOverrideMs: Long? = null,
     val isChasePlayback: Boolean = false,
     val chapters: List<HonomiRemoteChapter> = emptyList(),
     val cmSkipMode: CmSkipMode? = null,
+    val audioMode: String? = null,
+    val isSubtitleEnabled: Boolean? = null,
+    val subtitleLanguageId: Int? = null,
+    val subtitleLanguages: List<HonomiRemoteSubtitleLanguage> = emptyList(),
+    val canChangeSpeed: Boolean = false,
+    val isLCropEnabled: Boolean = false,
+    val isDataBroadcastingAvailable: Boolean = false,
+    val isDataBroadcastingActive: Boolean = false,
 )
 
 internal data class RemotePlaybackState(
@@ -309,4 +375,12 @@ internal data class RemotePlaybackState(
     val isChasePlayback: Boolean,
     val chapters: List<HonomiRemoteChapter>,
     val cmSkipMode: CmSkipMode?,
+    val audioMode: String? = null,
+    val isSubtitleEnabled: Boolean? = null,
+    val subtitleLanguageId: Int? = null,
+    val subtitleLanguages: List<HonomiRemoteSubtitleLanguage> = emptyList(),
+    val canChangeSpeed: Boolean = false,
+    val isLCropEnabled: Boolean = false,
+    val isDataBroadcastingAvailable: Boolean = false,
+    val isDataBroadcastingActive: Boolean = false,
 )

@@ -53,6 +53,11 @@ data class HonomiRemoteChapter(
     val label: String,
 )
 
+data class HonomiRemoteSubtitleLanguage(
+    val id: Int,
+    val displayName: String,
+)
+
 sealed interface HonomiRemoteCommand {
     data class SelectSource(val sourceId: String, val commandId: String) : HonomiRemoteCommand
     data class OpenLive(val displayChannelId: String) : HonomiRemoteCommand
@@ -69,7 +74,18 @@ sealed interface HonomiRemoteCommand {
     data object VolumeUp : HonomiRemoteCommand
     data object VolumeDown : HonomiRemoteCommand
     data object VolumeMute : HonomiRemoteCommand
+    data object CycleAudioTrack : HonomiRemoteCommand
+    data object ToggleSubtitle : HonomiRemoteCommand
+    data object CycleSubtitleLanguage : HonomiRemoteCommand
+    data class SetPlaybackSpeed(val speed: Float) : HonomiRemoteCommand
+    data object CyclePlaybackSpeed : HonomiRemoteCommand
+    data object ToggleLCrop : HonomiRemoteCommand
+    data class DataBroadcastKey(val key: String) : HonomiRemoteCommand
 }
+
+private val VALID_DATA_BROADCAST_KEYS = setOf(
+    "data", "red", "green", "yellow", "blue", "up", "down", "left", "right", "enter", "back"
+)
 
 internal sealed interface HonomiRemoteServerEvent {
     data object RequestState : HonomiRemoteServerEvent
@@ -121,6 +137,23 @@ internal fun parseHonomiRemoteCommand(gson: Gson, text: String): HonomiRemoteCom
         "VolumeUp" -> HonomiRemoteCommand.VolumeUp
         "VolumeDown" -> HonomiRemoteCommand.VolumeDown
         "VolumeMute" -> HonomiRemoteCommand.VolumeMute
+        "CycleAudioTrack" -> HonomiRemoteCommand.CycleAudioTrack
+        "ToggleSubtitle" -> HonomiRemoteCommand.ToggleSubtitle
+        "CycleSubtitleLanguage" -> HonomiRemoteCommand.CycleSubtitleLanguage
+        "SetPlaybackSpeed" -> {
+            val speed = command.get("speed")?.asFloat
+            if (speed != null && speed.isFinite() && speed > 0f && speed <= 4.0f) {
+                HonomiRemoteCommand.SetPlaybackSpeed(speed)
+            } else null
+        }
+        "CyclePlaybackSpeed" -> HonomiRemoteCommand.CyclePlaybackSpeed
+        "ToggleLCrop" -> HonomiRemoteCommand.ToggleLCrop
+        "DataBroadcastKey" -> {
+            val key = command.get("key")?.asString
+            if (key != null && key in VALID_DATA_BROADCAST_KEYS) {
+                HonomiRemoteCommand.DataBroadcastKey(key)
+            } else null
+        }
         else -> null
     }
 }.getOrNull()
@@ -268,6 +301,14 @@ class HonomiRemoteControlClient @Inject constructor(
         chapters: List<HonomiRemoteChapter> = emptyList(),
         cmSkipMode: CmSkipMode? = null,
         seriesId: Int? = null,
+        audioMode: String? = null,
+        isSubtitleEnabled: Boolean? = null,
+        subtitleLanguageId: Int? = null,
+        subtitleLanguages: List<HonomiRemoteSubtitleLanguage> = emptyList(),
+        canChangeSpeed: Boolean = false,
+        isLCropEnabled: Boolean = false,
+        isDataBroadcastingAvailable: Boolean = false,
+        isDataBroadcastingActive: Boolean = false,
     ) {
         synchronized(stateLock) {
             val state = JsonObject().apply {
@@ -276,7 +317,14 @@ class HonomiRemoteControlClient @Inject constructor(
                 add("capabilities", JsonObject().apply {
                     addProperty("protocol_version", 1)
                     add("commands", JsonArray().apply {
-                        listOf("OpenLive", "OpenRecording", "Play", "Pause", "Stop", "SeekRelative", "SeekTo", "SkipChapter", "SkipCM", "SetCMSkipMode", "EnableTemporaryNHKHide", "VolumeUp", "VolumeDown", "VolumeMute", "SelectSource").forEach { add(it) }
+                        listOf(
+                            "OpenLive", "OpenRecording", "Play", "Pause", "Stop",
+                            "SeekRelative", "SeekTo", "SkipChapter", "SkipCM", "SetCMSkipMode",
+                            "EnableTemporaryNHKHide", "VolumeUp", "VolumeDown", "VolumeMute",
+                            "SelectSource", "CycleAudioTrack", "ToggleSubtitle",
+                            "CycleSubtitleLanguage", "SetPlaybackSpeed", "CyclePlaybackSpeed",
+                            "ToggleLCrop", "DataBroadcastKey",
+                        ).forEach { add(it) }
                     })
                 })
                 inputSources?.let { add("input_sources", it) }
@@ -299,6 +347,23 @@ class HonomiRemoteControlClient @Inject constructor(
                 addProperty("is_chase_playback", isChasePlayback)
                 cmSkipMode?.let { addProperty("cm_skip_mode", it.toRemoteValue()) }
                 seriesId?.let { addProperty("series_id", it) }
+                audioMode?.let { addProperty("audio_mode", it) }
+                isSubtitleEnabled?.let { addProperty("is_subtitle_enabled", it) }
+                subtitleLanguageId?.let { addProperty("subtitle_language_id", it) }
+                if (subtitleLanguages.isNotEmpty()) {
+                    add("subtitle_languages", JsonArray().apply {
+                        subtitleLanguages.forEach { lang ->
+                            add(JsonObject().apply {
+                                addProperty("id", lang.id)
+                                addProperty("display_name", lang.displayName)
+                            })
+                        }
+                    })
+                }
+                addProperty("can_change_speed", canChangeSpeed)
+                addProperty("is_l_crop_enabled", isLCropEnabled)
+                addProperty("is_data_broadcasting_available", isDataBroadcastingAvailable)
+                addProperty("is_data_broadcasting_active", isDataBroadcastingActive)
                 // チャプターが空の録画 (CM 判定なし) では、進捗バー側で「チャプターあり」と誤認しないよう配列ごと省く。
                 if (chapters.isNotEmpty()) {
                     add("chapters", JsonArray().apply {

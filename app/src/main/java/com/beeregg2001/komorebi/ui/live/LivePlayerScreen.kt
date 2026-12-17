@@ -39,6 +39,8 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.media3.common.*
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.AspectRatioFrameLayout
+import com.beeregg2001.komorebi.data.remote.HonomiRemoteSubtitleLanguage
+import com.beeregg2001.komorebi.media.RemotePlaybackCapabilities
 import com.beeregg2001.komorebi.media.SystemMediaSession
 import androidx.tv.material3.*
 import com.beeregg2001.komorebi.common.AppStrings
@@ -546,6 +548,74 @@ fun LivePlayerScreen(
 
     LaunchedEffect(isMainPlaying) { ps.isPlayerPlaying = isMainPlaying }
 
+    val toggleLiveAudio: () -> Unit = {
+        val nextAudioMode =
+            if (ps.currentAudioMode == AudioMode.MAIN) AudioMode.SUB else AudioMode.MAIN
+        val switched = if (ps.currentQuality.isRawMmts) {
+            livePlayerViewModel.switchMainRawMmtsAudio(
+                mainAudio = nextAudioMode == AudioMode.MAIN
+            )
+        } else {
+            mainPlayer?.let { player ->
+                val tracks = player.currentTracks.groups
+                    .filter { it.type == C.TRACK_TYPE_AUDIO }
+                if (tracks.size >= 2) {
+                    player.trackSelectionParameters =
+                        player.trackSelectionParameters.buildUpon()
+                            .clearOverridesOfType(C.TRACK_TYPE_AUDIO)
+                            .addOverride(
+                                TrackSelectionOverride(
+                                    tracks[if (nextAudioMode == AudioMode.SUB) 1 else 0].mediaTrackGroup,
+                                    0
+                                )
+                            )
+                            .build()
+                }
+            }
+            true
+        }
+        if (switched) {
+            ps.currentAudioMode = nextAudioMode
+            onShowToast(
+                "音声: ${if (nextAudioMode == AudioMode.MAIN) "主音声" else "副音声"}"
+            )
+        } else {
+            onShowToast("選択した音声トラックはこの放送では利用できません")
+        }
+    }
+    val toggleLiveSubtitle: () -> Unit = {
+        subtitleEnabledState.value = !subtitleEnabledState.value
+        onShowToast(
+            String.format(
+                AppStrings.TOAST_SUBTITLE_CHANGED,
+                if (subtitleEnabledState.value) AppStrings.STATE_SHOW else AppStrings.STATE_HIDE
+            )
+        )
+    }
+    val toggleLiveSubtitleLanguage: () -> Unit = {
+        val nextLanguageId = if (currentSubtitleLanguageId == 1) 2 else 1
+        livePlayerViewModel.setSubtitleLanguage(nextLanguageId)
+        val selectedLanguage = activeSubtitleLanguages.firstOrNull { it.id == nextLanguageId }
+        onShowToast(
+            "字幕言語: 第${nextLanguageId}言語" +
+                (selectedLanguage?.let { "・${it.displayName}" } ?: "")
+        )
+    }
+    val toggleLiveLCrop: () -> Unit = {
+        ps.crop.isEnabled = !ps.crop.isEnabled
+        if (ps.crop.isEnabled) {
+            ps.crop.mode = PlayerCropMode.MENU
+            onSubMenuToggle(false)
+        } else {
+            ps.crop.mode = PlayerCropMode.HIDDEN
+            ps.crop.zoomPercent = 100f; ps.crop.xPercent = 0f; ps.crop.yPercent = 0f
+            ps.crop.origin = PlayerZoomOrigin.TopRight
+        }
+    }
+    val remoteSubtitleLanguages = remember(activeSubtitleLanguages) {
+        activeSubtitleLanguages.map { HonomiRemoteSubtitleLanguage(id = it.id, displayName = it.displayName) }
+    }
+
     SystemMediaSession(
         player = mainPlayer,
         title = currentChannelItem.programPresent?.title ?: currentChannelItem.name,
@@ -560,7 +630,39 @@ fun LivePlayerScreen(
         ),
         onPrevious = previousChannel?.let { target -> { onChannelSelect(target) } },
         onNext = nextChannel?.let { target -> { onChannelSelect(target) } },
-        onStop = onBackPressed
+        onStop = onBackPressed,
+        remoteCapabilities = RemotePlaybackCapabilities(
+            cycleAudioTrack = toggleLiveAudio,
+            toggleSubtitle = toggleLiveSubtitle,
+            cycleSubtitleLanguage = toggleLiveSubtitleLanguage,
+            toggleLCrop = toggleLiveLCrop,
+            dispatchDataBroadcastKey = { key ->
+                dataBroadcastingInput.reset()
+                if (key == "data") {
+                    if (!isDataBroadcastingSupported) {
+                        onShowToast("このチャンネルではデータ放送を利用できません")
+                    } else if (!isDataBroadcastingActive && !isDataBroadcastingMode && !ps.isDualDisplayMode) {
+                        openLocalDataBroadcasting()
+                    } else if (isDataBroadcastingActive) {
+                        dispatchDataBroadcastingRemoteKey("data")
+                    }
+                } else if (isDataBroadcastingActive) {
+                    if (key == "back") {
+                        dispatchDataBroadcastingBack()
+                    } else if (!isDataBroadcastingBlank) {
+                        dispatchDataBroadcastingRemoteKey(key)
+                    }
+                }
+            },
+            audioMode = ps.currentAudioMode.name,
+            isSubtitleEnabled = isSubtitleEnabled,
+            subtitleLanguageId = currentSubtitleLanguageId,
+            subtitleLanguages = remoteSubtitleLanguages,
+            canChangeSpeed = false,
+            isLCropEnabled = ps.crop.isEnabled,
+            isDataBroadcastingAvailable = isDataBroadcastingSupported && !ps.isDualDisplayMode,
+            isDataBroadcastingActive = isDataBroadcastingActive,
+        ),
     )
 
     DisposableEffect(Unit) {
@@ -1559,65 +1661,32 @@ fun LivePlayerScreen(
                 shouldCropLogo = shouldCropLogo,
                 onTifSourceSelect = if (hasTifSource) ({ isTifChannel = true; onSubMenuToggle(false) }) else null,
                 isTifSource = isTifChannel,
+                onCaptureClick = {
+                    val rootView = (uiContext as? android.app.Activity)?.window?.decorView
+                    val surfaceView = com.beeregg2001.komorebi.util.CaptureFrameHelper.findVideoSurfaceView(rootView)
+                    scope.launch {
+                        val bytes = com.beeregg2001.komorebi.util.CaptureFrameHelper.captureJpeg(surfaceView, rootView)
+                        if (bytes == null) {
+                            onShowToast("キャプチャの取得に失敗しました")
+                        } else {
+                            livePlayerViewModel.uploadCapture(bytes) { result ->
+                                onShowToast(
+                                    if (result.isSuccess) "キャプチャをサーバーに保存しました"
+                                    else "キャプチャの保存に失敗しました"
+                                )
+                            }
+                        }
+                    }
+                },
                 onSourceSelect = { source, isDirect ->
                     isTifChannel = false
                     ps.currentStreamSource = source
                     ps.isEdcbDirect = isDirect
                     onSubMenuToggle(false)
                 },
-                onAudioToggle = {
-                    val nextAudioMode =
-                        if (ps.currentAudioMode == AudioMode.MAIN) AudioMode.SUB else AudioMode.MAIN
-                    val switched = if (ps.currentQuality.isRawMmts) {
-                        livePlayerViewModel.switchMainRawMmtsAudio(
-                            mainAudio = nextAudioMode == AudioMode.MAIN
-                        )
-                    } else {
-                        mainPlayer?.let { player ->
-                            val tracks = player.currentTracks.groups
-                                .filter { it.type == C.TRACK_TYPE_AUDIO }
-                            if (tracks.size >= 2) {
-                                player.trackSelectionParameters =
-                                    player.trackSelectionParameters.buildUpon()
-                                        .clearOverridesOfType(C.TRACK_TYPE_AUDIO)
-                                        .addOverride(
-                                            TrackSelectionOverride(
-                                                tracks[if (nextAudioMode == AudioMode.SUB) 1 else 0].mediaTrackGroup,
-                                                0
-                                            )
-                                        )
-                                        .build()
-                            }
-                        }
-                        true
-                    }
-                    if (switched) {
-                        ps.currentAudioMode = nextAudioMode
-                        onShowToast(
-                            "音声: ${if (nextAudioMode == AudioMode.MAIN) "主音声" else "副音声"}"
-                        )
-                    } else {
-                        onShowToast("選択した音声トラックはこの放送では利用できません")
-                    }
-                },
-                onSubtitleToggle = {
-                    subtitleEnabledState.value = !subtitleEnabledState.value
-                    onShowToast(
-                        String.format(
-                            AppStrings.TOAST_SUBTITLE_CHANGED,
-                            if (subtitleEnabledState.value) AppStrings.STATE_SHOW else AppStrings.STATE_HIDE
-                        )
-                    )
-                },
-                onSubtitleLanguageToggle = {
-                    val nextLanguageId = if (currentSubtitleLanguageId == 1) 2 else 1
-                    livePlayerViewModel.setSubtitleLanguage(nextLanguageId)
-                    val selectedLanguage = activeSubtitleLanguages.firstOrNull { it.id == nextLanguageId }
-                    onShowToast(
-                        "字幕言語: 第${nextLanguageId}言語" +
-                            (selectedLanguage?.let { "・${it.displayName}" } ?: "")
-                    )
-                },
+                onAudioToggle = toggleLiveAudio,
+                onSubtitleToggle = toggleLiveSubtitle,
+                onSubtitleLanguageToggle = toggleLiveSubtitleLanguage,
                 onQualitySelect = {
                     val switchingFromTif = isTifChannel
                     if (switchingFromTif) {
@@ -1655,17 +1724,7 @@ fun LivePlayerScreen(
                         )
                     )
                 },
-                onLCropToggle = {
-                    ps.crop.isEnabled = !ps.crop.isEnabled
-                    if (ps.crop.isEnabled) {
-                        ps.crop.mode = PlayerCropMode.MENU
-                        onSubMenuToggle(false)
-                    } else {
-                        ps.crop.mode = PlayerCropMode.HIDDEN
-                        ps.crop.zoomPercent = 100f; ps.crop.xPercent = 0f; ps.crop.yPercent = 0f
-                        ps.crop.origin = PlayerZoomOrigin.TopRight
-                    }
-                },
+                onLCropToggle = toggleLiveLCrop,
                 onCloseMenu = {
                     onSubMenuToggle(false)
                 },

@@ -85,7 +85,14 @@ internal fun shouldDismissPlayerOverlaysForRemoteCommand(command: HonomiRemoteCo
     HonomiRemoteCommand.VolumeDown,
     HonomiRemoteCommand.VolumeMute,
     is HonomiRemoteCommand.SetCMSkipMode,
-    is HonomiRemoteCommand.EnableTemporaryNHKHide -> false
+    is HonomiRemoteCommand.EnableTemporaryNHKHide,
+    HonomiRemoteCommand.CycleAudioTrack,
+    HonomiRemoteCommand.ToggleSubtitle,
+    HonomiRemoteCommand.CycleSubtitleLanguage,
+    is HonomiRemoteCommand.SetPlaybackSpeed,
+    HonomiRemoteCommand.CyclePlaybackSpeed,
+    HonomiRemoteCommand.ToggleLCrop,
+    is HonomiRemoteCommand.DataBroadcastKey -> false
 }
 
 enum class PlaybackBackResult { Ignored, Handled, RestoredFullscreen }

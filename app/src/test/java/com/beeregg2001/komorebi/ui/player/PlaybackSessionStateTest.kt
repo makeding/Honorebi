@@ -386,6 +386,13 @@ class PlaybackSessionStateTest {
             HonomiRemoteCommand.VolumeDown,
             HonomiRemoteCommand.VolumeMute,
             HonomiRemoteCommand.SetCMSkipMode(CmSkipMode.AUTO),
+            HonomiRemoteCommand.CycleAudioTrack,
+            HonomiRemoteCommand.ToggleSubtitle,
+            HonomiRemoteCommand.CycleSubtitleLanguage,
+            HonomiRemoteCommand.SetPlaybackSpeed(1.5f),
+            HonomiRemoteCommand.CyclePlaybackSpeed,
+            HonomiRemoteCommand.ToggleLCrop,
+            HonomiRemoteCommand.DataBroadcastKey("data"),
         )
         preserving.forEach { assertFalse(it.toString(), shouldDismissPlayerOverlaysForRemoteCommand(it)) }
     }

@@ -20,6 +20,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -45,6 +46,8 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import com.beeregg2001.komorebi.common.UserFacingFailure
 import com.beeregg2001.komorebi.common.safeRequestFocusWithRetry
+import com.beeregg2001.komorebi.data.remote.HonomiRemoteSubtitleLanguage
+import com.beeregg2001.komorebi.media.RemotePlaybackCapabilities
 import com.beeregg2001.komorebi.media.SystemMediaSession
 import com.beeregg2001.komorebi.ui.player.PlaybackSourceFeedback
 import com.beeregg2001.komorebi.ui.player.PlaybackSourceRequest
@@ -61,6 +64,7 @@ import com.beeregg2001.komorebi.ui.subtitle.NativeCaptionOverlay
 import com.beeregg2001.komorebi.ui.subtitle.UpdateRecordedCaptionState
 import com.beeregg2001.komorebi.ui.subtitle.rememberRecordedCaptionState
 import com.beeregg2001.komorebi.ui.video.smb.SmbDirectoryReader
+import com.beeregg2001.komorebi.ui.video.smb.SmbEpisodeResolver
 import com.beeregg2001.komorebi.ui.video.smb.SmbItem
 import com.beeregg2001.komorebi.ui.video.smb.SmbPlaybackMetadata
 import com.beeregg2001.komorebi.ui.video.smb.SmbThumbnailCapturer
@@ -74,6 +78,7 @@ import com.beeregg2001.komorebi.ui.video.smb.subtitle.SmbSubtitleShiftHud
 import com.beeregg2001.komorebi.ui.video.smb.subtitle.SmbSubtitleSourceType
 import com.beeregg2001.komorebi.ui.video.smb.subtitle.SmbSubtitleTrack
 import com.beeregg2001.komorebi.ui.video.smb.subtitle.formatSubtitleShift
+import com.beeregg2001.komorebi.ui.video.player.policy.NEXT_EPISODE_COUNTDOWN_WINDOW_MS
 import com.beeregg2001.komorebi.ui.video.player.policy.SmbPlaybackRecoveryDecision
 import com.beeregg2001.komorebi.ui.video.player.policy.SmbPlaybackRecoveryPolicy
 import com.beeregg2001.komorebi.viewmodel.SettingsViewModel
@@ -94,6 +99,51 @@ internal fun SmbPlayerScreen(
     onPiPRequested: () -> Unit,
     settingsViewModel: SettingsViewModel,
     saveHistory: Boolean = true,
+) {
+    var activeItem by remember(item.path) { mutableStateOf(item) }
+    var activeInitialPositionMs by remember(item.path) { mutableLongStateOf(initialPositionMs) }
+    val activeMetadata = remember(activeItem, metadata, item.path) {
+        if (activeItem.path == item.path) metadata else SmbPlaybackMetadata.from(activeItem)
+    }
+    key(activeItem.path) {
+        SmbPlayerContent(
+            item = activeItem,
+            metadata = activeMetadata,
+            initialPositionMs = activeInitialPositionMs,
+            showControls = showControls,
+            onShowControlsChange = onShowControlsChange,
+            isSubMenuOpen = isSubMenuOpen,
+            onSubMenuToggle = onSubMenuToggle,
+            onBackPressed = onBackPressed,
+            onShowToast = onShowToast,
+            isPiPMode = isPiPMode,
+            onPiPRequested = onPiPRequested,
+            settingsViewModel = settingsViewModel,
+            saveHistory = saveHistory,
+            onPlayNextEpisode = { nextItem ->
+                activeItem = nextItem
+                activeInitialPositionMs = 0L
+            },
+        )
+    }
+}
+
+@Composable
+private fun SmbPlayerContent(
+    item: SmbItem,
+    metadata: SmbPlaybackMetadata,
+    initialPositionMs: Long,
+    showControls: Boolean,
+    onShowControlsChange: (Boolean) -> Unit,
+    isSubMenuOpen: Boolean,
+    onSubMenuToggle: (Boolean) -> Unit,
+    onBackPressed: () -> Unit,
+    onShowToast: (String) -> Unit,
+    isPiPMode: Boolean,
+    onPiPRequested: () -> Unit,
+    settingsViewModel: SettingsViewModel,
+    saveHistory: Boolean = true,
+    onPlayNextEpisode: (SmbItem) -> Unit,
 ) {
     val state = rememberVideoPlayerState()
     var isScreenOff by remember { mutableStateOf(false) }
@@ -144,6 +194,11 @@ internal fun SmbPlayerScreen(
         }
     }
     val anySubtitleOverlayOpen = isSubtitlePanelOpen || isSubtitlePickerOpen || isSubtitleShiftHudOpen
+    val isSubOverlayOpen = isSubMenuOpen || isModernSettingsOpen || isProgramInfoOpen || anySubtitleOverlayOpen
+    var nextEpisodeItem by remember(metadata.stableId) { mutableStateOf<SmbItem?>(null) }
+    var hasAutoStartedNextEpisode by remember(metadata.stableId) { mutableStateOf(false) }
+    var isNextEpisodeCountdownCancelled by remember(metadata.stableId) { mutableStateOf(false) }
+    var livePlaybackPositionMs by remember(metadata.stableId) { mutableLongStateOf(initialPositionMs.coerceAtLeast(0L)) }
     val smbServers by settingsViewModel.smbServerList.collectAsState()
     val isHistoryDisabled = remember(item.path) { settingsViewModel.isSmbHistoryDisabled(item.path) }
     val shouldSaveHistory = saveHistory && !isHistoryDisabled
@@ -180,6 +235,9 @@ internal fun SmbPlayerScreen(
     val displayMetadata = remember(metadata, item.name, smbTitleModeStr) {
         metadata.copy(title = SmbTitleFormatter.formatTitle(item.name, SmbTitleMode.fromKey(smbTitleModeStr)))
     }
+    val nextEpisodeTitle = remember(nextEpisodeItem, smbTitleModeStr) {
+        nextEpisodeItem?.let { SmbTitleFormatter.formatTitle(it.name, SmbTitleMode.fromKey(smbTitleModeStr)) }
+    }
     val isModern = playerUiMode == "MODERN"
     var subtitleAvoidanceObstacles by remember { mutableStateOf(emptyList<Rect>()) }
     val subtitleAvoidanceProgress by animateFloatAsState(
@@ -194,17 +252,38 @@ internal fun SmbPlayerScreen(
     val subMenuFocusRequester = remember { FocusRequester() }
     val controlsFocusRequester = remember { FocusRequester() }
     val programInfoCloseFocusRequester = remember { FocusRequester() }
+    val nextEpisodeCountdownStartMs = remember(durationMs) {
+        (durationMs - NEXT_EPISODE_COUNTDOWN_WINDOW_MS).coerceAtLeast(0L)
+    }
+    val nextEpisodeCountdownEndMs = durationMs.coerceAtLeast(nextEpisodeCountdownStartMs)
+    val nextEpisodeCountdownRemainingMs =
+        (nextEpisodeCountdownEndMs - livePlaybackPositionMs).coerceAtLeast(0L)
+    val showNextEpisodeCountdown =
+        nextEpisodeItem != null &&
+            !isPiPMode &&
+            !hasAutoStartedNextEpisode &&
+            !isNextEpisodeCountdownCancelled &&
+            !state.directionalSeek.isHolding &&
+            sourceRequest == PlaybackSourceRequest.Ready &&
+            durationMs > NEXT_EPISODE_COUNTDOWN_WINDOW_MS &&
+            livePlaybackPositionMs >= nextEpisodeCountdownStartMs
+    val nextEpisodeCountdownProgress = recordedCountdownProgress(
+        nextEpisodeCountdownStartMs,
+        nextEpisodeCountdownEndMs,
+        nextEpisodeCountdownRemainingMs,
+    )
     LaunchedEffect(
         showControls,
         isSubMenuOpen,
         isModernSettingsOpen,
         isProgramInfoOpen,
         anySubtitleOverlayOpen,
+        showNextEpisodeCountdown,
         sourceRequest,
         state.crop.mode,
         isPiPMode,
     ) {
-        if (isPiPMode || state.crop.mode != PlayerCropMode.HIDDEN || anySubtitleOverlayOpen) return@LaunchedEffect
+        if (isPiPMode || state.crop.mode != PlayerCropMode.HIDDEN || anySubtitleOverlayOpen || showNextEpisodeCountdown) return@LaunchedEffect
         withFrameNanos { }
         when {
             isProgramInfoOpen -> programInfoCloseFocusRequester.safeRequestFocusWithRetry(
@@ -220,6 +299,7 @@ internal fun SmbPlayerScreen(
                     tag = "SmbPlayerScreen",
                     isCurrent = {
                         !isModernSettingsOpen && !isSubMenuOpen && !isProgramInfoOpen && !anySubtitleOverlayOpen &&
+                            !showNextEpisodeCountdown &&
                             sourceRequest == PlaybackSourceRequest.Ready && showControls &&
                             state.crop.mode == PlayerCropMode.HIDDEN
                     },
@@ -230,6 +310,7 @@ internal fun SmbPlayerScreen(
                     tag = "SmbPlayerScreen",
                     isCurrent = {
                         !isModernSettingsOpen && !isSubMenuOpen && !isProgramInfoOpen && !anySubtitleOverlayOpen &&
+                            !showNextEpisodeCountdown &&
                             sourceRequest == PlaybackSourceRequest.Ready && !showControls &&
                             state.crop.mode == PlayerCropMode.HIDDEN
                     },
@@ -258,7 +339,16 @@ internal fun SmbPlayerScreen(
                 recoveryPolicy.onReady()
             }
         },
-        onPlaybackEnded = { onShowControlsChange(true) },
+        onPlaybackEnded = {
+            val nextEpisode = nextEpisodeItem
+            if (nextEpisode != null && !hasAutoStartedNextEpisode && !isNextEpisodeCountdownCancelled) {
+                hasAutoStartedNextEpisode = true
+                onShowControlsChange(false)
+                onPlayNextEpisode(nextEpisode)
+            } else {
+                onShowControlsChange(true)
+            }
+        },
         onPlayerErrorRecovery = { failedPlayer, error ->
             positionMs = currentPositionMs(failedPlayer, positionMs)
             val failure = smbPlaybackFailure(error)
@@ -346,6 +436,81 @@ internal fun SmbPlayerScreen(
                 return@LaunchedEffect
             }
         }
+    }
+    LaunchedEffect(item.path, smbServers) {
+        val parentDir = item.path.substringBeforeLast('/', "")
+        val folderItems = if (parentDir.isNotEmpty() && smbServers.isNotEmpty()) {
+            runCatching {
+                SmbDirectoryReader().read("$parentDir/", smbServers)
+            }.getOrDefault(emptyList())
+        } else {
+            emptyList()
+        }
+        nextEpisodeItem = SmbEpisodeResolver.findNextEpisode(item, folderItems)
+    }
+    LaunchedEffect(
+        player,
+        sourceRequest,
+        durationMs,
+        nextEpisodeItem?.path,
+        state.isPlayerPlaying,
+        hasAutoStartedNextEpisode,
+        isNextEpisodeCountdownCancelled,
+    ) {
+        livePlaybackPositionMs = currentPositionMs(player, positionMs)
+        if (
+            sourceRequest != PlaybackSourceRequest.Ready ||
+            nextEpisodeItem == null ||
+            durationMs <= NEXT_EPISODE_COUNTDOWN_WINDOW_MS ||
+            hasAutoStartedNextEpisode ||
+            isNextEpisodeCountdownCancelled
+        ) {
+            return@LaunchedEffect
+        }
+        while (true) {
+            val currentPos = currentPositionMs(player, positionMs)
+            livePlaybackPositionMs = currentPos
+            val delayMs = when {
+                currentPos >= nextEpisodeCountdownStartMs -> 100L
+                state.isPlayerPlaying -> 500L
+                else -> 1_000L
+            }
+            kotlinx.coroutines.delay(delayMs)
+        }
+    }
+    LaunchedEffect(
+        showNextEpisodeCountdown,
+        nextEpisodeCountdownRemainingMs,
+        nextEpisodeItem?.path,
+        isSubOverlayOpen,
+    ) {
+        val nextEpisode = nextEpisodeItem
+        if (
+            showNextEpisodeCountdown &&
+            !isSubOverlayOpen &&
+            nextEpisodeCountdownRemainingMs <= 500L &&
+            !hasAutoStartedNextEpisode &&
+            !isNextEpisodeCountdownCancelled &&
+            nextEpisode != null
+        ) {
+            hasAutoStartedNextEpisode = true
+            onShowControlsChange(false)
+            onPlayNextEpisode(nextEpisode)
+        }
+    }
+    val playNextEpisodeNow: () -> Unit = {
+        val nextEpisode = nextEpisodeItem
+        if (nextEpisode != null && !hasAutoStartedNextEpisode) {
+            hasAutoStartedNextEpisode = true
+            onShowControlsChange(false)
+            onPlayNextEpisode(nextEpisode)
+        }
+    }
+    val cancelNextEpisodeCountdown: () -> Unit = {
+        isNextEpisodeCountdownCancelled = true
+    }
+    BackHandler(enabled = showNextEpisodeCountdown && !isSubOverlayOpen) {
+        cancelNextEpisodeCountdown()
     }
     LaunchedEffect(item.path, smbServers) {
         val discovered = SmbSubtitleLoader.discoverCompanionTracks(
@@ -443,6 +608,9 @@ internal fun SmbPlayerScreen(
     LaunchedEffect(isModern) {
         if (isModern) onSubMenuToggle(false) else isModernSettingsOpen = false
     }
+    val remoteSubtitleLanguages = remember(subtitleLanguages) {
+        subtitleLanguages.map { HonomiRemoteSubtitleLanguage(id = it.id, displayName = it.displayName) }
+    }
     SystemMediaSession(
         player = player,
         title = metadata.title,
@@ -452,6 +620,43 @@ internal fun SmbPlayerScreen(
         isLoading = buffering,
         onSeekRelative = { delta -> player.seekTo((currentPositionMs(player, positionMs) + delta).coerceAtLeast(0L)) },
         onStop = onBackPressed,
+        remoteCapabilities = RemotePlaybackCapabilities(
+            seekTo = { targetMs -> player.seekTo(targetMs.coerceAtLeast(0L)) },
+            cycleAudioTrack = { toggleRecordedAudio(state, onShowToast) },
+            toggleSubtitle = {
+                toggleRecordedSubtitle(state, onShowToast)
+                settingsViewModel.updateSmbSubtitleEnabled(state.isSubtitleEnabled)
+            },
+            cycleSubtitleLanguage = {
+                val (id, message) = nextRecordedSubtitleLanguage(subtitleLanguageId.toInt(), subtitleLanguages)
+                subtitleLanguageId = id.toLong()
+                onShowToast(message)
+            },
+            setPlaybackSpeed = { speed ->
+                val clamped = PLAYBACK_SPEEDS.minByOrNull { kotlin.math.abs(it - speed) } ?: 1.0f
+                state.currentSpeed = clamped
+                player.setPlaybackSpeed(clamped)
+                onShowToast("速度: ${clamped}x")
+                settingsViewModel.updateVideoPlaybackSpeed(clamped)
+            },
+            cyclePlaybackSpeed = {
+                cycleRecordedPlaybackSpeed(state, player, onShowToast)
+                settingsViewModel.updateVideoPlaybackSpeed(state.currentSpeed)
+            },
+            toggleLCrop = {
+                toggleRecordedLCrop(state) {
+                    isModernSettingsOpen = false
+                    onSubMenuToggle(false)
+                    onShowControlsChange(false)
+                }
+            },
+            audioMode = state.currentAudioMode.name,
+            isSubtitleEnabled = state.isSubtitleEnabled,
+            subtitleLanguageId = subtitleLanguageId.toInt(),
+            subtitleLanguages = remoteSubtitleLanguages,
+            canChangeSpeed = true,
+            isLCropEnabled = state.crop.isEnabled,
+        ),
     )
     UpdateRecordedCaptionState(captions, state.isSubtitleEnabled, subtitleLanguageId.toInt(), player) {
         currentPositionMs(player, positionMs)
@@ -459,7 +664,7 @@ internal fun SmbPlayerScreen(
     RunRecordedDirectionalSeek(
         state = state,
         playbackIdentity = player,
-        enabled = !isPiPMode && !isSubMenuOpen && !isModernSettingsOpen && !isProgramInfoOpen && !anySubtitleOverlayOpen &&
+        enabled = !isPiPMode && !isSubOverlayOpen && !showNextEpisodeCountdown &&
             sourceRequest == PlaybackSourceRequest.Ready &&
             state.crop.mode == com.beeregg2001.komorebi.ui.player.PlayerCropMode.HIDDEN,
         durationMs = durationMs,
@@ -505,7 +710,7 @@ internal fun SmbPlayerScreen(
                     isPiPMode = isPiPMode,
                     isModern = isModern,
                     showControls = showControls,
-                    isSubOverlayOpen = isSubMenuOpen || isModernSettingsOpen || isProgramInfoOpen || anySubtitleOverlayOpen ||
+                    isSubOverlayOpen = isSubOverlayOpen || showNextEpisodeCountdown ||
                         sourceRequest != PlaybackSourceRequest.Ready ||
                         state.crop.mode != com.beeregg2001.komorebi.ui.player.PlayerCropMode.HIDDEN,
                     chapters = emptyList(),
@@ -875,6 +1080,21 @@ internal fun SmbPlayerScreen(
                 },
                 onBack = onBackPressed,
             )
+        }
+        if (nextEpisodeTitle != null) {
+            AnimatedVisibility(
+                visible = showNextEpisodeCountdown && !isSubOverlayOpen,
+                enter = fadeIn(),
+                exit = fadeOut(),
+                modifier = Modifier.align(Alignment.BottomEnd),
+            ) {
+                NextEpisodeCountdownOverlay(
+                    title = nextEpisodeTitle,
+                    progress = nextEpisodeCountdownProgress,
+                    onPlayNow = playNextEpisodeNow,
+                    onCancel = cancelNextEpisodeCountdown,
+                )
+            }
         }
         if (isScreenOff && !isPiPMode) {
             com.beeregg2001.komorebi.ui.player.PlayerScreenOffOverlay(

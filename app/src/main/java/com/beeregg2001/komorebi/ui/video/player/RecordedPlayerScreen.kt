@@ -1607,6 +1607,39 @@ internal fun RecordedPlayerScreen(
     val previousSeriesProgram = remember(currentProgram.id, quickMenuSeriesPrograms) {
         previousRecordedSeriesProgram(currentProgram.id, quickMenuSeriesPrograms)
     }
+    val toggleAudio: () -> Unit = {
+        toggleRecordedAudio(vs, onShowToast)
+    }
+    val setPlaybackSpeed: (Float) -> Unit = { speed ->
+        val clamped = PLAYBACK_SPEEDS.minByOrNull { kotlin.math.abs(it - speed) } ?: 1.0f
+        vs.currentSpeed = clamped
+        exoPlayer.setPlaybackSpeed(clamped)
+        onShowToast("速度: ${clamped}x")
+        settingsViewModel.updateVideoPlaybackSpeed(clamped)
+    }
+    val toggleSpeed: () -> Unit = {
+        cycleRecordedPlaybackSpeed(vs, exoPlayer, onShowToast)
+        settingsViewModel.updateVideoPlaybackSpeed(vs.currentSpeed)
+    }
+    val toggleSubtitle: () -> Unit = {
+        toggleRecordedSubtitle(vs, onShowToast)
+        if (!vs.isSubtitleEnabled) recordedCaptions.clear(NativeCaptionCue.TYPE_CAPTION)
+    }
+    val toggleSubtitleLanguage: () -> Unit = {
+        val (languageId, message) = nextRecordedSubtitleLanguage(
+            currentSubtitleLanguageId,
+            subtitleLanguages
+        )
+        currentSubtitleLanguageId = languageId
+        onShowToast(message)
+    }
+    val toggleLCrop: () -> Unit = {
+        toggleRecordedLCrop(vs) {
+            ui.isModernSettingsOpen = false
+            onSubMenuToggle(false)
+            onShowControlsChange(false)
+        }
+    }
     RecordedSystemMediaSession(
         player = exoPlayer,
         program = currentProgram,
@@ -1624,6 +1657,33 @@ internal fun RecordedPlayerScreen(
         isChasePlayback = isRecordingChasePlayback,
         onSkipNextChapter = { skipToNextChapter() },
         onSkipPreviousChapter = { skipToPreviousChapter() },
+        onCycleAudioTrack = toggleAudio,
+        onToggleSubtitle = toggleSubtitle,
+        onCycleSubtitleLanguage = toggleSubtitleLanguage,
+        onSetPlaybackSpeed = setPlaybackSpeed,
+        onCyclePlaybackSpeed = toggleSpeed,
+        onToggleLCrop = toggleLCrop,
+        onDispatchDataBroadcastKey = { key ->
+            dataBroadcastingInput.reset()
+            if (key == "data") {
+                if (!isDataBroadcastingAvailable) {
+                    onShowToast("録画データ放送は Raw MMT/TLV の BS4K/BS8K で利用できます")
+                } else if (!isDataBroadcastingActive) {
+                    openDataBroadcasting()
+                } else {
+                    dispatchDataBroadcastingRemoteKey("data")
+                }
+            } else if (isDataBroadcastingActive && !isDataBroadcastingBlank) {
+                dispatchDataBroadcastingRemoteKey(key)
+            }
+        },
+        audioMode = vs.currentAudioMode.name,
+        isSubtitleEnabled = vs.isSubtitleEnabled,
+        subtitleLanguageId = currentSubtitleLanguageId,
+        subtitleLanguages = subtitleLanguages,
+        isLCropEnabled = vs.crop.isEnabled,
+        isDataBroadcastingAvailable = isDataBroadcastingAvailable,
+        isDataBroadcastingActive = isDataBroadcastingActive,
     )
     LaunchedEffect(nextSeriesProgram?.id) {
         nextEpisodeProgramForEnd = nextSeriesProgram
@@ -1751,13 +1811,6 @@ internal fun RecordedPlayerScreen(
         }
     }
 
-    val toggleAudio: () -> Unit = {
-        toggleRecordedAudio(vs, onShowToast)
-    }
-    val toggleSpeed: () -> Unit = {
-        cycleRecordedPlaybackSpeed(vs, exoPlayer, onShowToast)
-        settingsViewModel.updateVideoPlaybackSpeed(vs.currentSpeed)
-    }
     val speedUp: () -> Unit = {
         val idx = PLAYBACK_SPEEDS.indexOf(vs.currentSpeed).coerceAtLeast(0)
         val next = PLAYBACK_SPEEDS[(idx + 1).coerceAtMost(PLAYBACK_SPEEDS.lastIndex)]
@@ -1773,18 +1826,6 @@ internal fun RecordedPlayerScreen(
         exoPlayer.setPlaybackSpeed(next)
         onShowToast("速度: ${next}x")
         settingsViewModel.updateVideoPlaybackSpeed(next)
-    }
-    val toggleSubtitle: () -> Unit = {
-        toggleRecordedSubtitle(vs, onShowToast)
-        if (!vs.isSubtitleEnabled) recordedCaptions.clear(NativeCaptionCue.TYPE_CAPTION)
-    }
-    val toggleSubtitleLanguage: () -> Unit = {
-        val (languageId, message) = nextRecordedSubtitleLanguage(
-            currentSubtitleLanguageId,
-            subtitleLanguages
-        )
-        currentSubtitleLanguageId = languageId
-        onShowToast(message)
     }
     val selectQuality: (StreamQuality) -> Unit = selectQuality@ { quality ->
         if (vs.currentQuality != quality) {
@@ -1808,13 +1849,6 @@ internal fun RecordedPlayerScreen(
     }
     val toggleComment: () -> Unit = {
         toggleRecordedComment(vs, onShowToast)
-    }
-    val toggleLCrop: () -> Unit = {
-        toggleRecordedLCrop(vs) {
-            ui.isModernSettingsOpen = false
-            onSubMenuToggle(false)
-            onShowControlsChange(false)
-        }
     }
     val toggleCmSkipMode: () -> Unit = {
         val nextMode = cmSkipMode.next()
