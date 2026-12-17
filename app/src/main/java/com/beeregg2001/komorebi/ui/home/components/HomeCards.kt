@@ -35,8 +35,10 @@ import androidx.tv.material3.*
 import coil.compose.AsyncImage
 import coil.request.CachePolicy
 import coil.request.ImageRequest
+import com.beeregg2001.komorebi.common.LocalSpoilerBlurEnabled
 import com.beeregg2001.komorebi.common.UrlBuilder
 import com.beeregg2001.komorebi.common.ProgramTimeFormatter
+import com.beeregg2001.komorebi.common.maskSpoilerTitle
 import com.beeregg2001.komorebi.data.model.*
 import com.beeregg2001.komorebi.data.util.toDeviceTime
 import com.beeregg2001.komorebi.ui.components.rememberChannelLogoImageLoader
@@ -439,7 +441,11 @@ fun WatchHistoryCard(
                 verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
                 Text(
-                    text = program.title,
+                    text = maskSpoilerTitle(
+                        program.title,
+                        enabled = LocalSpoilerBlurEnabled.current,
+                        isWatched = history.playback_position > 5.0,
+                    ),
                     style = MaterialTheme.typography.titleSmall.copy(lineHeight = 19.sp),
                     fontWeight = FontWeight.Bold,
                     color = if (isFocused) colors.textPrimary else colors.textPrimary.copy(alpha = 0.88f),

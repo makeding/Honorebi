@@ -27,8 +27,10 @@ import androidx.tv.material3.*
 import coil.compose.AsyncImage
 import coil.request.CachePolicy
 import coil.request.ImageRequest
+import com.beeregg2001.komorebi.common.LocalSpoilerBlurEnabled
 import com.beeregg2001.komorebi.common.UrlBuilder
 import com.beeregg2001.komorebi.common.ProgramTimeFormatter
+import com.beeregg2001.komorebi.common.maskSpoilerTitle
 import com.beeregg2001.komorebi.data.model.RecordedProgram
 import com.beeregg2001.komorebi.ui.components.recordedThumbnailCacheKey
 import com.beeregg2001.komorebi.ui.components.recordedThumbnailModel
@@ -147,7 +149,11 @@ fun RecordDetailPanel(
             }
 
             Text(
-                text = program.title,
+                text = maskSpoilerTitle(
+                    program.title,
+                    enabled = LocalSpoilerBlurEnabled.current,
+                    isWatched = program.playbackPosition > 5.0,
+                ),
                 style = MaterialTheme.typography.titleLarge,
                 color = colors.textPrimary,
                 fontWeight = FontWeight.Bold,

@@ -5,6 +5,7 @@ import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.beeregg2001.komorebi.data.SettingsRepository
+import com.beeregg2001.komorebi.data.repository.SmbWatchHistoryItem
 import com.beeregg2001.komorebi.data.repository.SmbWatchHistoryStore
 import com.beeregg2001.komorebi.ui.video.player.ChapterInfo
 import com.beeregg2001.komorebi.ui.video.smb.player.SmbContextBuilder
@@ -26,6 +27,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -121,6 +123,9 @@ class SmbViewModel @Inject constructor(
     val pinnedFolders: StateFlow<List<SmbItem>> = _pinnedFolders
 
     val noHistoryFolders: StateFlow<Set<String>> = smbWatchHistoryStore.noHistoryFoldersFlow
+    val smbHistoryByPath: StateFlow<Map<String, SmbWatchHistoryItem>> = smbWatchHistoryStore.historyFlow
+        .map { items -> items.associateBy { it.path } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
 
     private val prefs = context.getSharedPreferences("smb_prefs", Context.MODE_PRIVATE)
 
@@ -468,5 +473,9 @@ class SmbViewModel @Inject constructor(
 
     fun toggleNoHistoryFolder(item: SmbItem): Boolean {
         return smbWatchHistoryStore.toggleNoHistoryFolder(item.path)
+    }
+
+    fun resumePositionMs(path: String): Long {
+        return smbWatchHistoryStore.resumePositionMs(path)
     }
 }

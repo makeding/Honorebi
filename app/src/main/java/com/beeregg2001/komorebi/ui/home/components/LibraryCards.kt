@@ -35,8 +35,10 @@ import androidx.tv.material3.*
 import coil.compose.AsyncImage
 import coil.request.CachePolicy
 import coil.request.ImageRequest
+import com.beeregg2001.komorebi.common.LocalSpoilerBlurEnabled
 import com.beeregg2001.komorebi.common.ProgramTimeFormatter
 import com.beeregg2001.komorebi.common.UrlBuilder
+import com.beeregg2001.komorebi.common.maskSpoilerTitle
 import com.beeregg2001.komorebi.data.model.KonomiHistoryProgram
 import com.beeregg2001.komorebi.data.model.RecordedProgram
 import com.beeregg2001.komorebi.data.util.toDeviceTime
@@ -378,8 +380,13 @@ fun VideoRecentRecordCard(
                     )
                 }
             }
+            val watchedPos = history?.playback_position ?: program.playbackPosition
             BelowCardMetadata(
-                title = program.title,
+                title = maskSpoilerTitle(
+                    program.title,
+                    enabled = LocalSpoilerBlurEnabled.current,
+                    isWatched = watchedPos > 5.0,
+                ),
                 subtitle = metaLine,
                 isFocused = isFocused,
                 logoUrl = logoUrl,
@@ -536,7 +543,11 @@ fun VideoWatchHistoryCard(
                 }
             }
             BelowCardMetadata(
-                title = historyItem.program.title,
+                title = maskSpoilerTitle(
+                    historyItem.program.title,
+                    enabled = LocalSpoilerBlurEnabled.current,
+                    isWatched = historyItem.playback_position > 5.0,
+                ),
                 subtitle = metaLine,
                 isFocused = isFocused,
                 logoUrl = logoUrl,

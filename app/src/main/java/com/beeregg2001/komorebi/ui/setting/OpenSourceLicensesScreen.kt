@@ -730,6 +730,7 @@ fun OpenSourceLicensesScreen(onBack: () -> Unit) {
             .background(colors.background)
             .background(backgroundBrush)
             .padding(48.dp)
+            .handleSettingBackKey { onBack() }
     ) {
         // 左ペイン：ライブラリ一覧
         Column(modifier = Modifier
@@ -760,14 +761,6 @@ fun OpenSourceLicensesScreen(onBack: () -> Unit) {
                                     selectedLib = lib
                                     selectedIndex = index
                                 }
-                            }
-                            .onKeyEvent { event ->
-                                if (event.type == KeyEventType.KeyDown &&
-                                    (event.key == Key.Back || event.key == Key.Escape)
-                                ) {
-                                    onBack()
-                                    true
-                                } else false
                             }
                             .focusRequester(itemFocusRequesters[index]),
                         // ★修正: 録画カードと同様の「反転カラー」を適用して視認性を向上
@@ -842,11 +835,6 @@ fun OpenSourceLicensesScreen(onBack: () -> Unit) {
                                             runCatching { target.requestFocus() }
                                         }
                                     }
-                                    true
-                                }
-
-                                Key.Back, Key.Escape -> {
-                                    onBack()
                                     true
                                 }
 

@@ -417,6 +417,27 @@ class PlaybackSessionStateTest {
         assertEquals(0L, state.initialPlaybackPositionMs)
     }
 
+    @Test
+    fun enterSmbTracksSaveHistoryFlagAndIncrementsLaunchSerial() {
+        val state = PlaybackSessionState()
+        val item = com.beeregg2001.komorebi.ui.video.smb.SmbItem(
+            name = "movie.mp4",
+            path = "smb://nas/share/movie.mp4",
+            isDirectory = false,
+            size = 1024L,
+            lastModified = 100L,
+        )
+        state.enterSmb(item, initialPositionMs = 42_000L, saveHistory = true)
+        val firstSerial = state.smbLaunchSerial
+        assertEquals(PlaybackTarget.Smb(item, saveHistory = true), state.playbackTarget)
+        assertEquals(42_000L, state.initialPlaybackPositionMs)
+
+        state.enterSmb(item, initialPositionMs = 0L, saveHistory = false)
+        assertEquals(PlaybackTarget.Smb(item, saveHistory = false), state.playbackTarget)
+        assertEquals(0L, state.initialPlaybackPositionMs)
+        assertEquals(firstSerial + 1L, state.smbLaunchSerial)
+    }
+
     private fun channel(id: String = "gr-test") = Channel(
         id = id,
         displayChannelId = "gr011",

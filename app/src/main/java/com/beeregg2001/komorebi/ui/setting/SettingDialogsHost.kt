@@ -15,11 +15,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onKeyEvent
-import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -328,15 +323,10 @@ internal fun BoxScope.SettingDialogsHost(
             Box(
                 Modifier
                     .fillMaxSize()
-                    .onKeyEvent { event ->
-                        if (event.type == KeyEventType.KeyDown && event.key == Key.Back) {
-                            controller.screensaverPreview = false
-                            controller.screensaverPlayerPreview = false
-                            onCloseDialog()
-                            true
-                        } else {
-                            false
-                        }
+                    .handleSettingBackKey {
+                        controller.screensaverPreview = false
+                        controller.screensaverPlayerPreview = false
+                        onCloseDialog()
                     }
                     .clickable {
                         controller.screensaverPreview = false

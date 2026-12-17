@@ -126,6 +126,7 @@ internal fun TifNoSignalStylePreviewOverlay(
                 left = FocusRequester.Cancel
                 right = FocusRequester.Cancel
             }
+            .handleSettingBackKey(usePreview = true) { onDismiss() }
             .onPreviewKeyEvent { event ->
                 if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
                 when (event.key) {
@@ -144,11 +145,6 @@ internal fun TifNoSignalStylePreviewOverlay(
                             onSelectAccentColor?.invoke(previewAccentColor)
                         }
                         onSelect(previewStyle)
-                        true
-                    }
-                    Key.Back,
-                    Key.Escape -> {
-                        onDismiss()
                         true
                     }
                     Key.DirectionUp -> {

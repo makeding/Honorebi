@@ -38,7 +38,9 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.tv.material3.*
 import com.beeregg2001.komorebi.common.AppStrings
+import com.beeregg2001.komorebi.common.LocalSpoilerBlurEnabled
 import com.beeregg2001.komorebi.common.ProgramTimeFormatter
+import com.beeregg2001.komorebi.common.maskSpoilerTitle
 import com.beeregg2001.komorebi.common.safeRequestFocus
 import com.beeregg2001.komorebi.common.safeRequestFocusWithRetry
 import com.beeregg2001.komorebi.data.mapper.KonomiDataMapper
@@ -68,6 +70,7 @@ private fun buildRecordedHeroPreview(
     history: KonomiHistoryProgram?,
     timeFormat: String,
     isNetworkAvailable: Boolean,
+    spoilerBlurEnabled: Boolean = false,
 ): VideoHeroPreview {
     val startFormat = try {
         ProgramTimeFormatter.formatDateTime(
@@ -101,7 +104,11 @@ private fun buildRecordedHeroPreview(
     }
 
     return VideoHeroPreview(
-        title = program.title,
+        title = maskSpoilerTitle(
+            program.title,
+            enabled = spoilerBlurEnabled,
+            isWatched = playbackPos > 5.0,
+        ),
         metaLine = metaLine,
         description = program.description.ifBlank {
             if (isNetworkAvailable) "" else "キャッシュ済みの番組情報"
@@ -117,6 +124,7 @@ private fun buildHistoryHeroPreview(
     historyItem: KonomiHistoryProgram,
     matchedProgram: RecordedProgram?,
     timeFormat: String,
+    spoilerBlurEnabled: Boolean = false,
 ): VideoHeroPreview {
     val startTime = matchedProgram?.startTime ?: historyItem.program.start_time
     val startFormat = runCatching {
@@ -144,7 +152,11 @@ private fun buildHistoryHeroPreview(
         .ifBlank { "00:00" }
 
     return VideoHeroPreview(
-        title = historyItem.program.title,
+        title = maskSpoilerTitle(
+            historyItem.program.title,
+            enabled = spoilerBlurEnabled,
+            isWatched = historyItem.playback_position > 5.0,
+        ),
         metaLine = metaLine,
         description = matchedProgram?.description?.takeIf { it.isNotBlank() }
             ?: historyItem.program.description,
@@ -295,6 +307,7 @@ fun VideoTabContent(
     }
 
     val showToast = LocalShowToast.current
+    val spoilerBlurEnabled = LocalSpoilerBlurEnabled.current
     var actionMenuHistory by remember { mutableStateOf<KonomiHistoryProgram?>(null) }
     var pendingHistoryRestoreTick by remember { mutableIntStateOf(0) }
     var focusedProgramId by remember { mutableStateOf<Int?>(null) }
@@ -349,7 +362,7 @@ fun VideoTabContent(
         if (detail != null && detail.id == focusedProgramId) {
             val newDesc = detail.description
             val current = focusedHeroPreview
-            if (current != null && current.title == detail.title) {
+            if (current != null) {
                 focusedHeroPreview = current.copy(description = newDesc)
             }
         }
@@ -807,6 +820,7 @@ fun VideoTabContent(
                                             history = matchedHistory,
                                             timeFormat = timeFormat,
                                             isNetworkAvailable = isNetworkAvailable,
+                                            spoilerBlurEnabled = spoilerBlurEnabled,
                                         )
                                     },
                                     isCurrentlyRecording = isCurrentlyRecording,
@@ -896,6 +910,7 @@ fun VideoTabContent(
                                             historyItem = historyItem,
                                             matchedProgram = matchedProgram,
                                             timeFormat = timeFormat,
+                                            spoilerBlurEnabled = spoilerBlurEnabled,
                                         )
                                     },
                                     modifier = Modifier

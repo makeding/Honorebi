@@ -40,7 +40,11 @@ import androidx.compose.material.icons.filled.SettingsInputHdmi
 import androidx.compose.material.icons.filled.VideoSettings
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
@@ -248,16 +252,27 @@ internal fun SettingScaffold(
         mainScrollState = mainScrollState,
     )
 
-    // ダイアログ表示中の戻るキーは「ダイアログを閉じる」に割り当てる。
-    // ここで消費しないと MainRoot 側の BackHandler が動いてホームへ戻ってしまう。
-    // 個別ダイアログ側が自前で処理する場合はそちらが優先される。
-    BackHandler(enabled = controller.isDialogOpen) {
-        onCloseDialog()
+    // 設定画面表示中の戻るキーはここで受け止め、MainRoot 側の BackHandler でホームへ戻らないようにする。
+    // ダイアログ表示中はダイアログを閉じ、フォーカス復元中は連打による誤終了を防ぐ。
+    BackHandler(enabled = true) {
+        when {
+            controller.isDialogOpen -> onCloseDialog()
+            controller.isRestoringFocus -> Unit
+            else -> when (controller.resolveBackKeyDisposition()) {
+                SettingBackDisposition.RETURN_TO_SIDEBAR -> {
+                    controller.focusRequesters
+                        .categoryRequester(controller.selectedCategory)
+                        .safeRequestFocus("Back_To_Sidebar")
+                }
+                SettingBackDisposition.EXIT_SETTINGS -> onBack()
+            }
+        }
     }
 
     val onCommitCategory: (SettingsCategory) -> Unit = { category ->
         controller.commitCategory(category)?.safeRequestFocus("CategoryItem_Click")
     }
+    var sawBackKeyDown by remember { mutableStateOf(false) }
 
     Box(modifier = Modifier.fillMaxSize()) {
         Row(
@@ -266,21 +281,37 @@ internal fun SettingScaffold(
                 .background(colors.background)
                 .focusProperties { canFocus = !controller.isDialogOpen }
                 .onKeyEvent {
-                    if (it.type == KeyEventType.KeyDown &&
-                        (it.nativeKeyEvent.keyCode == NativeKeyEvent.KEYCODE_BACK ||
-                            it.nativeKeyEvent.keyCode == NativeKeyEvent.KEYCODE_ESCAPE)
-                    ) {
-                        when (controller.resolveBackKeyDisposition()) {
-                            SettingBackDisposition.RETURN_TO_SIDEBAR -> {
-                                controller.focusRequesters
-                                    .categoryRequester(controller.selectedCategory)
-                                    .safeRequestFocus("Back_To_Sidebar")
-                            }
-                            SettingBackDisposition.EXIT_SETTINGS -> onBack()
-                        }
+                    val code = it.nativeKeyEvent.keyCode
+                    val isBackOrEscape = code == NativeKeyEvent.KEYCODE_BACK ||
+                        code == NativeKeyEvent.KEYCODE_ESCAPE
+                    if (!isBackOrEscape) {
+                        false
+                    } else if (controller.isDialogOpen || controller.isRestoringFocus) {
                         true
                     } else {
-                        false
+                        when (it.type) {
+                            KeyEventType.KeyDown -> {
+                                if (it.nativeKeyEvent.repeatCount == 0) {
+                                    sawBackKeyDown = true
+                                }
+                                true
+                            }
+                            KeyEventType.KeyUp -> {
+                                if (sawBackKeyDown) {
+                                    sawBackKeyDown = false
+                                    when (controller.resolveBackKeyDisposition()) {
+                                        SettingBackDisposition.RETURN_TO_SIDEBAR -> {
+                                            controller.focusRequesters
+                                                .categoryRequester(controller.selectedCategory)
+                                                .safeRequestFocus("Back_To_Sidebar")
+                                        }
+                                        SettingBackDisposition.EXIT_SETTINGS -> onBack()
+                                    }
+                                }
+                                true
+                            }
+                            else -> false
+                        }
                     }
                 },
         ) {

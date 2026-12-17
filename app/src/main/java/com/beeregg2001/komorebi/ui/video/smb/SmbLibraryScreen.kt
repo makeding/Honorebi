@@ -71,7 +71,7 @@ private val smbLastModifiedFormat = DateTimeFormatter.ofPattern("yyyy/MM/dd HH:m
 @Composable
 fun SmbLibraryScreen(
     onBack: () -> Unit,
-    onFileClick: (SmbItem) -> Unit,
+    onFileClick: (SmbItem, Long, Boolean) -> Unit,
     viewModel: SmbViewModel = hiltViewModel(),
     isReturningFromPlayer: Boolean = false,
     lastPlayedPath: String? = null,
@@ -90,6 +90,7 @@ fun SmbLibraryScreen(
 
     val pinnedFolders by viewModel.pinnedFolders.collectAsState()
     val noHistoryFolders by viewModel.noHistoryFolders.collectAsState()
+    val smbHistoryByPath by viewModel.smbHistoryByPath.collectAsState()
     val drives by viewModel.drives.collectAsState()
     val currentPath by viewModel.currentPath.collectAsState()
     val isLoading by viewModel.isLoading.collectAsState()
@@ -273,12 +274,15 @@ fun SmbLibraryScreen(
                         if (isListView) {
                             SmbListContent(
                                 items = fileList,
+                                historyByPath = smbHistoryByPath,
                                 onItemClick = { item ->
                                     if (item.isDirectory) {
                                         focuses.loadingSafeHouse.safeRequestFocus("DirClick")
                                         viewModel.loadDirectory(item.path)
                                         ticketManager.issue(FocusTicket.LIST_TOP)
-                                    } else onFileClick(item)
+                                    } else {
+                                        onFileClick(item, viewModel.resumePositionMs(item.path), true)
+                                    }
                                 },
                                 focuses = focuses,
                                 ticketManager = ticketManager,
@@ -292,12 +296,15 @@ fun SmbLibraryScreen(
                         } else {
                             SmbGridContent(
                                 items = fileList,
+                                historyByPath = smbHistoryByPath,
                                 onItemClick = { item ->
                                     if (item.isDirectory) {
                                         focuses.loadingSafeHouse.safeRequestFocus("GridDirClick")
                                         viewModel.loadDirectory(item.path)
                                         ticketManager.issue(FocusTicket.LIST_TOP)
-                                    } else onFileClick(item)
+                                    } else {
+                                        onFileClick(item, viewModel.resumePositionMs(item.path), true)
+                                    }
                                 },
                                 focuses = focuses,
                                 ticketManager = ticketManager,
@@ -384,19 +391,30 @@ fun SmbLibraryScreen(
             selectedItemForMenu?.takeIf { it.isDirectory }
                 ?.let { viewModel.isHistoryDisabledForPath(it.path) } ?: false
         }
+        val selectedResumePositionMs = remember(selectedItemForMenu, smbHistoryByPath) {
+            selectedItemForMenu
+                ?.takeUnless { it.isDirectory }
+                ?.let { item ->
+                    val sec = smbHistoryByPath[item.path]?.playbackPositionSec ?: 0.0
+                    if (sec > 5.0) (sec * 1000.0).toLong().coerceAtLeast(0L) else 0L
+                } ?: 0L
+        }
         SmbRightMenuOverlay(
             isOpen = isRightMenuOpen,
             item = selectedItemForMenu,
             isPinned = selectedItemForMenu?.let { viewModel.isPinned(it.path) } ?: false,
+            resumePositionMs = selectedResumePositionMs,
             isNoHistoryDirect = selectedNoHistoryDirect,
             isNoHistoryEffective = selectedNoHistoryEffective,
             onClose = { handleBackPress() },
-            onPlayClick = { item ->
+            onPlayClick = { item, initialPositionMs, saveHistory ->
                 isRightMenuOpen = false
                 if (item.isDirectory) {
                     viewModel.loadDirectory(item.path)
                     ticketManager.issue(FocusTicket.LIST_TOP)
-                } else onFileClick(item)
+                } else {
+                    onFileClick(item, initialPositionMs, saveHistory)
+                }
             },
             onDetailClick = { isRightMenuOpen = false; isDetailOpen = true },
             onPinToggle = { item ->
@@ -927,10 +945,11 @@ fun BoxScope.SmbRightMenuOverlay(
     isOpen: Boolean,
     item: SmbItem?,
     isPinned: Boolean,
+    resumePositionMs: Long = 0L,
     isNoHistoryDirect: Boolean = false,
     isNoHistoryEffective: Boolean = false,
     onClose: () -> Unit,
-    onPlayClick: (SmbItem) -> Unit,
+    onPlayClick: (SmbItem, Long, Boolean) -> Unit,
     onDetailClick: () -> Unit,
     onPinToggle: (SmbItem) -> Unit,
     onNoHistoryToggle: (SmbItem) -> Unit = {},
@@ -997,15 +1016,38 @@ fun BoxScope.SmbRightMenuOverlay(
                     Column(
                         modifier = Modifier
                             .fillMaxSize()
+                            .verticalScroll(rememberScrollState())
                             .padding(horizontal = 12.dp),
                         verticalArrangement = Arrangement.Center
                     ) {
+                        val isDirectory = item?.isDirectory == true
+                        val hasResume = !isDirectory && resumePositionMs > 0L
                         SmbSideMenuItem(
-                            icon = if (item?.isDirectory == true) Icons.Default.FolderOpen else Icons.Default.PlayArrow,
-                            label = if (item?.isDirectory == true) "開く" else "再生する",
-                            onClick = { item?.let { onPlayClick(it) } },
+                            icon = if (isDirectory) Icons.Default.FolderOpen else Icons.Default.PlayArrow,
+                            label = when {
+                                isDirectory -> "開く"
+                                hasResume -> "続きから再生"
+                                else -> "再生する"
+                            },
+                            onClick = {
+                                item?.let { onPlayClick(it, if (hasResume) resumePositionMs else 0L, true) }
+                            },
                             modifier = Modifier.focusRequester(focusRequester)
                         )
+                        if (item != null && !item.isDirectory) {
+                            Spacer(Modifier.height(12.dp))
+                            SmbSideMenuItem(
+                                icon = Icons.Default.Replay,
+                                label = "最初から再生",
+                                onClick = { onPlayClick(item, 0L, true) },
+                            )
+                            Spacer(Modifier.height(12.dp))
+                            SmbSideMenuItem(
+                                icon = Icons.Default.VisibilityOff,
+                                label = "履歴を保存せず再生",
+                                onClick = { onPlayClick(item, 0L, false) },
+                            )
+                        }
                         Spacer(Modifier.height(12.dp))
                         SmbSideMenuItem(
                             icon = Icons.Default.Info,

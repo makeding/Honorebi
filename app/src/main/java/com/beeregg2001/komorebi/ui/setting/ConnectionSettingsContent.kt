@@ -2,7 +2,6 @@
 
 package com.beeregg2001.komorebi.ui.setting
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
@@ -13,9 +12,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.onKeyEvent
-import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.MaterialTheme
@@ -65,7 +61,6 @@ fun ConnectionSettingsContent(
     val tifLast = remember { FocusRequester() }
 
     fun returnToSources() { source = null; navigating = true }
-    BackHandler(enabled = source != null && !isDialogOpen) { returnToSources() }
     LaunchedEffect(source) {
         if (navigating) {
             scrollState.scrollTo(0)
@@ -86,15 +81,8 @@ fun ConnectionSettingsContent(
     }
 
     Column(
-        modifier = Modifier.onKeyEvent {
-            if (source != null && !isDialogOpen &&
-                it.type == KeyEventType.KeyDown &&
-                (it.nativeKeyEvent.keyCode == android.view.KeyEvent.KEYCODE_BACK ||
-                    it.nativeKeyEvent.keyCode == android.view.KeyEvent.KEYCODE_ESCAPE)
-            ) {
-                returnToSources()
-                true
-            } else false
+        modifier = Modifier.handleSettingBackKey(enabled = source != null && !isDialogOpen) {
+            returnToSources()
         },
         verticalArrangement = Arrangement.spacedBy(24.dp),
     ) {

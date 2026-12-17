@@ -24,8 +24,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
+import com.beeregg2001.komorebi.common.LocalSpoilerBlurEnabled
 import com.beeregg2001.komorebi.common.UrlBuilder
 import com.beeregg2001.komorebi.common.ProgramTimeFormatter
+import com.beeregg2001.komorebi.common.maskSpoilerSubtitle
+import com.beeregg2001.komorebi.common.maskSpoilerTitle
 import com.beeregg2001.komorebi.data.model.RecordedProgram
 import com.beeregg2001.komorebi.ui.theme.KomorebiTheme
 import java.time.OffsetDateTime
@@ -88,7 +91,7 @@ internal fun EpisodeCellContent(
             )
         }
         Text(
-            episodeCaption(program, timeFormat),
+            episodeCaption(program, timeFormat, LocalSpoilerBlurEnabled.current),
             style = TextStyle(shadow = Shadow(Color.Black.copy(alpha = .85f), Offset(0f, 1f), 3f)),
             color = Color.White,
             fontSize = 12.sp,
@@ -104,8 +107,19 @@ internal fun EpisodeCellContent(
 }
 
 /** HonomiTV と同じくサブタイトルを優先し、無ければ開始日時を表記する。 */
-internal fun episodeCaption(program: RecordedProgram, timeFormat: String = "24H"): String =
-    program.subtitle?.takeIf(String::isNotBlank) ?: runCatching {
+internal fun episodeCaption(
+    program: RecordedProgram,
+    timeFormat: String = "24H",
+    spoilerBlurEnabled: Boolean = false,
+): String {
+    val isWatched = program.playbackPosition > 5.0
+    return maskSpoilerSubtitle(
+        subtitle = program.subtitle,
+        episodeNumber = program.episodeNumber,
+        enabled = spoilerBlurEnabled,
+        isWatched = isWatched,
+    ) ?: runCatching {
         val start = OffsetDateTime.parse(program.startTime).toZonedDateTime()
         ProgramTimeFormatter.formatDateTime(start, timeFormat, "yyyy/M/d (E)")
-    }.getOrDefault(program.title)
+    }.getOrDefault(maskSpoilerTitle(program.title, enabled = spoilerBlurEnabled, isWatched = isWatched))
+}

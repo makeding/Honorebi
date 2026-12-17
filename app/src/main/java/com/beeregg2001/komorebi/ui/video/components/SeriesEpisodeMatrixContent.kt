@@ -27,7 +27,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.*
 import coil.compose.AsyncImage
+import com.beeregg2001.komorebi.common.LocalSpoilerBlurEnabled
 import com.beeregg2001.komorebi.common.UrlBuilder
+import com.beeregg2001.komorebi.common.maskSpoilerSubtitle
+import com.beeregg2001.komorebi.common.maskSpoilerTitle
 import com.beeregg2001.komorebi.data.model.RecordedProgram
 import com.beeregg2001.komorebi.ui.components.rememberChannelLogoImageLoader
 import com.beeregg2001.komorebi.ui.theme.KomorebiTheme
@@ -313,10 +316,17 @@ private fun EpisodeCell(
                     Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.9f))),
                 ),
             )
+            val spoilerBlurEnabled = LocalSpoilerBlurEnabled.current
+            val isWatched = program.playbackPosition > 5.0
+            val caption = maskSpoilerSubtitle(
+                subtitle = program.subtitle,
+                episodeNumber = program.episodeNumber,
+                enabled = spoilerBlurEnabled,
+                isWatched = isWatched,
+            ) ?: program.episodeNumber?.let { "第${it}話" }
+                ?: maskSpoilerTitle(program.title, enabled = spoilerBlurEnabled, isWatched = isWatched)
             Text(
-                text = program.subtitle?.takeIf(String::isNotBlank)
-                    ?: program.episodeNumber?.let { "第${it}話" }
-                    ?: program.title,
+                text = caption,
                 modifier = Modifier.align(Alignment.BottomStart).padding(8.dp),
                 color = Color.White,
                 fontSize = 11.sp,

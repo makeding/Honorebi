@@ -25,6 +25,8 @@ import androidx.tv.material3.ButtonDefaults
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
+import com.beeregg2001.komorebi.common.LocalSpoilerBlurEnabled
+import com.beeregg2001.komorebi.common.maskSpoilerTitle
 import com.beeregg2001.komorebi.common.safeRequestFocusWithRetry
 import com.beeregg2001.komorebi.data.model.KonomiHistoryProgram
 import com.beeregg2001.komorebi.ui.components.ignoreUnpairedConfirmKeyUp
@@ -72,7 +74,11 @@ fun WatchHistoryActionDialog(
         title = {
             Column {
                 Text(
-                    text = history.program.title,
+                    text = maskSpoilerTitle(
+                        history.program.title,
+                        enabled = LocalSpoilerBlurEnabled.current,
+                        isWatched = history.playback_position > 5.0,
+                    ),
                     style = MaterialTheme.typography.titleLarge,
                     color = colors.textPrimary,
                     maxLines = 2,

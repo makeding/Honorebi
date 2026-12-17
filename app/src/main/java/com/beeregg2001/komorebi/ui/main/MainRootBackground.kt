@@ -118,8 +118,8 @@ fun MainRootBackground(
                 state.isSmbLibraryOpen -> {
                     com.beeregg2001.komorebi.ui.video.smb.SmbLibraryScreen(
                         onBack = { state.isSmbLibraryOpen = false },
-                        onFileClick = { item ->
-                            state.playbackState.enterSmb(item, settingsViewModel.smbResumePositionMs(item.path))
+                        onFileClick = { item, initialPositionMs, saveHistory ->
+                            state.playbackState.enterSmb(item, initialPositionMs, saveHistory)
                         },
                         // ★ 追加: 再生画面から戻ってきた際のフォーカス復帰用パラメータ
                         isReturningFromPlayer = state.playbackState.isReturningFromPlayer,

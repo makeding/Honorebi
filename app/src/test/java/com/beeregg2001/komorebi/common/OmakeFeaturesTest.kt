@@ -60,6 +60,21 @@ class OmakeFeaturesTest {
             "作品名 第12話「主人公死す！」",
             maskSpoilerTitle("作品名 第12話「主人公死す！」", enabled = false, isWatched = false),
         )
+        assertEquals(
+            "第12話（ネタバレ防止中）",
+            maskSpoilerSubtitle("衝撃の最終回", episodeNumber = 12, enabled = true, isWatched = false),
+        )
+        assertEquals(
+            "（ネタバレ防止中）",
+            maskSpoilerSubtitle("衝撃の最終回", episodeNumber = null, enabled = true, isWatched = false),
+        )
+        assertEquals(
+            "衝撃の最終回",
+            maskSpoilerSubtitle("衝撃の最終回", episodeNumber = 12, enabled = true, isWatched = true),
+        )
+        assertNull(
+            maskSpoilerSubtitle(" ", episodeNumber = 12, enabled = true, isWatched = false),
+        )
     }
 
     @Test

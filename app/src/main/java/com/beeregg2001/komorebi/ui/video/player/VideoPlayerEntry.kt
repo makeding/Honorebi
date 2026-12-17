@@ -36,7 +36,7 @@ fun VideoPlayerScreen(
     if (program == null) {
         val metadata = requireNotNull(smbMetadata)
         key(metadata.stableId) {
-            SmbPlayerScreen(requireNotNull(smbItem), metadata, initialPositionMs, showControls, onShowControlsChange, isSubMenuOpen, onSubMenuToggle, onBackPressed, onShowToast, isPiPMode, onPiPRequested, settingsViewModel)
+            SmbPlayerScreen(requireNotNull(smbItem), metadata, initialPositionMs, showControls, onShowControlsChange, isSubMenuOpen, onSubMenuToggle, onBackPressed, onShowToast, isPiPMode, onPiPRequested, settingsViewModel, saveHistory = shouldPersistWatchHistory())
         }
     } else RecordedPlayerScreen(program, initialPositionMs, initialQuality, isNetworkAvailable, showControls, onShowControlsChange, isSubMenuOpen, onSubMenuToggle, isSceneSearchOpen, onSceneSearchToggle, recentRecordings, animeChannels, onProgramSelect, recordedPlaybackToken, isCurrentRecordedPlayback, isRecordedSwitching, onProgramReady, onRecordedSwitchTerminalFailure, shouldPersistWatchHistory, onChannelSelect, onPlaybackEnded, onBackPressed, onShowToast, isPiPMode, onPiPRequested, videoPlayerViewModel, settingsViewModel)
 }

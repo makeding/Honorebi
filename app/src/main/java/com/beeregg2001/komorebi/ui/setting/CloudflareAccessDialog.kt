@@ -59,11 +59,9 @@ fun CloudflareAccessDialog(
             .focusProperties {
                 exit = { if (isClosing) FocusRequester.Default else FocusRequester.Cancel }
             }
-            .onKeyEvent {
-                if (it.nativeKeyEvent.keyCode == NativeKeyEvent.KEYCODE_BACK || it.nativeKeyEvent.keyCode == NativeKeyEvent.KEYCODE_ESCAPE) {
-                    if (!saving && it.type == KeyEventType.KeyUp) { isClosing = true; onDismiss() }
-                    true
-                } else false
+            .handleSettingBackKey(enabled = !saving) {
+                isClosing = true
+                onDismiss()
             },
         contentAlignment = Alignment.Center,
     ) {

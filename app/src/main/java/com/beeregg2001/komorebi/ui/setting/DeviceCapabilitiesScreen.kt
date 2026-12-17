@@ -59,6 +59,7 @@ fun DeviceCapabilitiesScreen(onBack: () -> Unit) {
             .background(colors.background)
             .background(backgroundBrush)
             .padding(horizontal = 56.dp, vertical = 38.dp)
+            .handleSettingBackKey(usePreview = true) { onBack() }
             .onPreviewKeyEvent {
                 if (it.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
                 when (it.key) {
@@ -80,10 +81,6 @@ fun DeviceCapabilitiesScreen(onBack: () -> Unit) {
                                 )
                             }
                         }
-                        true
-                    }
-                    Key.Back, Key.Escape -> {
-                        onBack()
                         true
                     }
                     else -> false

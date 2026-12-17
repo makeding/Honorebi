@@ -37,6 +37,8 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.beeregg2001.komorebi.common.LocalSpoilerBlurEnabled
+import com.beeregg2001.komorebi.common.maskSpoilerTitle
 import com.beeregg2001.komorebi.common.safeRequestFocusWithRetry
 import com.beeregg2001.komorebi.data.model.RecordedProgram
 import kotlinx.coroutines.delay
@@ -88,7 +90,11 @@ internal fun NextEpisodeCountdownOverlay(
                 overflow = TextOverflow.Ellipsis
             )
             Text(
-                text = program.title,
+                text = maskSpoilerTitle(
+                    program.title,
+                    enabled = LocalSpoilerBlurEnabled.current,
+                    isWatched = program.playbackPosition > 5.0,
+                ),
                 style = MaterialTheme.typography.bodyMedium,
                 color = Color.White.copy(alpha = 0.86f),
                 maxLines = 2,

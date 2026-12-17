@@ -35,8 +35,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.onPreviewKeyEvent
@@ -82,10 +84,21 @@ fun SmbSubtitlePanel(
         initialFocusRequester.safeRequestFocusWithRetry(tag = "SmbSubtitlePanel")
     }
 
+    val panelShape = RoundedCornerShape(topStart = 18.dp, bottomStart = 18.dp)
+    val panelBrush = remember {
+        Brush.horizontalGradient(
+            colors = listOf(
+                Color.Black.copy(alpha = 0.36f),
+                Color.Black.copy(alpha = 0.58f),
+            ),
+        )
+    }
+    val selectedTint = if (colors.isDark) colors.accent else Color.White
+
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color.Black.copy(alpha = 0.4f))
+            .background(Color.Black.copy(alpha = 0.10f))
             .onPreviewKeyEvent {
                 val code = it.nativeKeyEvent.keyCode
                 if (code == KeyEvent.KEYCODE_BACK || code == KeyEvent.KEYCODE_ESCAPE) {
@@ -99,18 +112,19 @@ fun SmbSubtitlePanel(
             modifier = Modifier
                 .fillMaxHeight()
                 .width(380.dp)
-                .background(colors.surface.copy(alpha = 0.95f))
-                .border(1.dp, colors.textPrimary.copy(alpha = 0.1f))
+                .clip(panelShape)
+                .background(panelBrush, panelShape)
+                .border(1.dp, Color.White.copy(alpha = 0.16f), panelShape)
                 .padding(horizontal = 24.dp, vertical = 28.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Default.Subtitles, contentDescription = null, tint = colors.textPrimary)
+                Icon(Icons.Default.Subtitles, contentDescription = null, tint = Color.White)
                 Spacer(Modifier.width(12.dp))
                 Text(
                     text = "字幕設定 (SMB)",
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
-                    color = colors.textPrimary,
+                    color = Color.White,
                 )
             }
             Spacer(Modifier.height(18.dp))
@@ -124,7 +138,7 @@ fun SmbSubtitlePanel(
                 Text(
                     text = "字幕トラック",
                     style = MaterialTheme.typography.labelLarge,
-                    color = colors.textSecondary,
+                    color = Color.White.copy(alpha = 0.72f),
                 )
 
                 val isOff = !isSubtitleEnabled || activeTrack == null
@@ -132,6 +146,7 @@ fun SmbSubtitlePanel(
                     title = "オフ (OFF)",
                     badge = "",
                     selected = isOff,
+                    selectedTint = selectedTint,
                     onClick = onSelectOff,
                     modifier = if (isOff) Modifier.focusRequester(initialFocusRequester) else Modifier,
                 )
@@ -142,6 +157,7 @@ fun SmbSubtitlePanel(
                         title = "Sub ${index + 1} · ${track.label}",
                         badge = track.sourceType.badge,
                         selected = isSelected,
+                        selectedTint = selectedTint,
                         onClick = { onSelectTrack(track) },
                         modifier = if (isSelected) Modifier.focusRequester(initialFocusRequester) else Modifier,
                     )
@@ -151,7 +167,7 @@ fun SmbSubtitlePanel(
                 Text(
                     text = "外部字幕を読み込む",
                     style = MaterialTheme.typography.labelLarge,
-                    color = colors.textSecondary,
+                    color = Color.White.copy(alpha = 0.72f),
                 )
                 PanelActionRow(
                     title = "SMB フォルダから .ass / .srt を選択…",
@@ -165,7 +181,7 @@ fun SmbSubtitlePanel(
                 Text(
                     text = "タイミング調整 (Shift)",
                     style = MaterialTheme.typography.labelLarge,
-                    color = colors.textSecondary,
+                    color = Color.White.copy(alpha = 0.72f),
                 )
                 PanelActionRow(
                     title = "タイミングを調整（現在: ${formatSubtitleShift(shiftMs)}）",
@@ -183,7 +199,7 @@ fun SmbSubtitlePanel(
                 Text(
                     text = "スタイル設定",
                     style = MaterialTheme.typography.labelLarge,
-                    color = colors.textSecondary,
+                    color = Color.White.copy(alpha = 0.72f),
                 )
                 PanelActionRow(
                     title = "表示スタイル: ${subtitleStyle.label}",
@@ -206,9 +222,9 @@ fun SmbSubtitlePanel(
                     modifier = Modifier.fillMaxWidth(),
                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
                     colors = ButtonDefaults.colors(
-                        containerColor = colors.textPrimary.copy(alpha = 0.08f),
-                        contentColor = colors.textPrimary,
-                        focusedContainerColor = colors.textPrimary,
+                        containerColor = Color.White.copy(alpha = 0.12f),
+                        contentColor = Color.White,
+                        focusedContainerColor = Color.White,
                         focusedContentColor = Color.Black,
                     ),
                     shape = ButtonDefaults.shape(shape = RoundedCornerShape(10.dp)),
@@ -232,6 +248,7 @@ private fun SubtitleTrackRow(
     title: String,
     badge: String,
     selected: Boolean,
+    selectedTint: Color,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -241,9 +258,9 @@ private fun SubtitleTrackRow(
         modifier = modifier.fillMaxWidth(),
         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
         colors = ButtonDefaults.colors(
-            containerColor = if (selected) colors.accent.copy(alpha = 0.16f) else colors.textPrimary.copy(alpha = 0.06f),
-            contentColor = if (selected) colors.accent else colors.textPrimary,
-            focusedContainerColor = colors.textPrimary,
+            containerColor = if (selected) colors.accent.copy(alpha = 0.28f) else Color.White.copy(alpha = 0.10f),
+            contentColor = if (selected) selectedTint else Color.White,
+            focusedContainerColor = Color.White,
             focusedContentColor = Color.Black,
         ),
         shape = ButtonDefaults.shape(shape = RoundedCornerShape(10.dp)),
@@ -275,7 +292,7 @@ private fun SubtitleTrackRow(
                 Text(
                     text = badge,
                     style = MaterialTheme.typography.labelSmall,
-                    color = if (selected) colors.accent else colors.textSecondary,
+                    color = if (selected) selectedTint else Color.White.copy(alpha = 0.72f),
                 )
             }
         }
@@ -290,19 +307,18 @@ private fun PanelActionRow(
     enabled: Boolean,
     onClick: () -> Unit,
 ) {
-    val colors = KomorebiTheme.colors
     Button(
         onClick = onClick,
         enabled = enabled,
         modifier = Modifier.fillMaxWidth(),
         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
         colors = ButtonDefaults.colors(
-            containerColor = colors.textPrimary.copy(alpha = 0.06f),
-            contentColor = colors.textPrimary,
-            focusedContainerColor = colors.textPrimary,
+            containerColor = Color.White.copy(alpha = 0.10f),
+            contentColor = Color.White,
+            focusedContainerColor = Color.White,
             focusedContentColor = Color.Black,
-            disabledContainerColor = colors.textPrimary.copy(alpha = 0.03f),
-            disabledContentColor = colors.textSecondary.copy(alpha = 0.45f),
+            disabledContainerColor = Color.White.copy(alpha = 0.05f),
+            disabledContentColor = Color.White.copy(alpha = 0.42f),
         ),
         shape = ButtonDefaults.shape(shape = RoundedCornerShape(10.dp)),
     ) {
@@ -322,7 +338,7 @@ private fun PanelActionRow(
                     Text(
                         text = subtitle,
                         style = MaterialTheme.typography.bodySmall,
-                        color = colors.textSecondary,
+                        color = LocalContentColor.current.copy(alpha = 0.72f),
                     )
                 }
             }

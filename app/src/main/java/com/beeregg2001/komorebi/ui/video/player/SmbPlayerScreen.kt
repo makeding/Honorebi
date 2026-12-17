@@ -93,6 +93,7 @@ internal fun SmbPlayerScreen(
     isPiPMode: Boolean,
     onPiPRequested: () -> Unit,
     settingsViewModel: SettingsViewModel,
+    saveHistory: Boolean = true,
 ) {
     val state = rememberVideoPlayerState()
     var isScreenOff by remember { mutableStateOf(false) }
@@ -145,11 +146,12 @@ internal fun SmbPlayerScreen(
     val anySubtitleOverlayOpen = isSubtitlePanelOpen || isSubtitlePickerOpen || isSubtitleShiftHudOpen
     val smbServers by settingsViewModel.smbServerList.collectAsState()
     val isHistoryDisabled = remember(item.path) { settingsViewModel.isSmbHistoryDisabled(item.path) }
+    val shouldSaveHistory = saveHistory && !isHistoryDisabled
     val rootView = androidx.compose.ui.platform.LocalView.current
     val appContext = androidx.compose.ui.platform.LocalContext.current.applicationContext
-    var capturedThumbPath by remember(metadata.stableId, isHistoryDisabled) {
+    var capturedThumbPath by remember(metadata.stableId, shouldSaveHistory) {
         mutableStateOf(
-            if (isHistoryDisabled) {
+            if (!shouldSaveHistory) {
                 null
             } else {
                 SmbThumbnailCapturer.validCachedFileFor(appContext, item.path)?.absolutePath
@@ -277,9 +279,17 @@ internal fun SmbPlayerScreen(
             }
         },
         onStopOrDispose = { stoppedPlayer ->
-            val currentPos = currentPositionMs(stoppedPlayer, positionMs)
+            val currentPos = if (
+                stoppedPlayer.playbackState == Player.STATE_READY ||
+                stoppedPlayer.playbackState == Player.STATE_ENDED ||
+                sourceRequest == PlaybackSourceRequest.Ready
+            ) {
+                currentPositionMs(stoppedPlayer, positionMs)
+            } else {
+                positionMs
+            }
             positionMs = currentPos
-            if (!isHistoryDisabled) {
+            if (shouldSaveHistory) {
                 settingsViewModel.saveSmbWatchProgress(item, currentPos, durationMs, capturedThumbPath)
             }
         },
@@ -308,8 +318,8 @@ internal fun SmbPlayerScreen(
     LaunchedEffect(smbSubtitleEnabledStr) {
         state.isSubtitleEnabled = smbSubtitleEnabledStr == "ON"
     }
-    LaunchedEffect(player, state.isPlayerPlaying, metadata.stableId, isHistoryDisabled) {
-        if (isHistoryDisabled) return@LaunchedEffect
+    LaunchedEffect(player, state.isPlayerPlaying, metadata.stableId, shouldSaveHistory) {
+        if (!shouldSaveHistory) return@LaunchedEffect
         if (!state.isPlayerPlaying) {
             val pos = currentPositionMs(player, positionMs)
             if (pos > 0L) {
@@ -323,8 +333,8 @@ internal fun SmbPlayerScreen(
             kotlinx.coroutines.delay(10_000L)
         }
     }
-    LaunchedEffect(sourceRequest, state.isPlayerPlaying, metadata.stableId, isHistoryDisabled) {
-        if (isHistoryDisabled || sourceRequest != PlaybackSourceRequest.Ready || !state.isPlayerPlaying || capturedThumbPath != null) {
+    LaunchedEffect(sourceRequest, state.isPlayerPlaying, metadata.stableId, shouldSaveHistory) {
+        if (!shouldSaveHistory || sourceRequest != PlaybackSourceRequest.Ready || !state.isPlayerPlaying || capturedThumbPath != null) {
             return@LaunchedEffect
         }
         repeat(3) { attempt ->

@@ -18,7 +18,7 @@ sealed interface PlaybackTarget {
     data object None : PlaybackTarget
     data class Live(val channel: Channel) : PlaybackTarget
     data class Recorded(val program: RecordedProgram) : PlaybackTarget
-    data class Smb(val item: SmbItem) : PlaybackTarget
+    data class Smb(val item: SmbItem, val saveHistory: Boolean = true) : PlaybackTarget
 }
 
 /**
@@ -137,6 +137,8 @@ class PlaybackSessionState {
     var isReturningFromPlayer by mutableStateOf(false)
     var lastPlayedRecordingId by mutableStateOf<Int?>(null)
     var lastPlayedSmbPath by mutableStateOf<String?>(null)
+    var smbLaunchSerial by mutableLongStateOf(0L)
+        private set
 
     val isPlaybackActive: Boolean get() = playbackPhase !is PlaybackPhase.Idle
     /**
@@ -183,9 +185,10 @@ class PlaybackSessionState {
         isMiniPlayerMode = false
     }
 
-    fun enterSmb(item: SmbItem, initialPositionMs: Long = 0L) {
+    fun enterSmb(item: SmbItem, initialPositionMs: Long = 0L, saveHistory: Boolean = true) {
         invalidatePlaybackOpenIntents()
-        startPlayback(PlaybackTarget.Smb(item), initialPositionMs)
+        smbLaunchSerial += 1L
+        startPlayback(PlaybackTarget.Smb(item, saveHistory = saveHistory), initialPositionMs)
         lastPlayedSmbPath = item.path
         showPlayerControls = true
         isReturningFromPlayer = false

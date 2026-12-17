@@ -56,6 +56,22 @@ fun maskSpoilerTitle(title: String, enabled: Boolean, isWatched: Boolean): Strin
 }
 
 /**
+ * 未視聴エピソードの単独サブタイトル（話数セル等）を伏せ字にする。
+ */
+fun maskSpoilerSubtitle(
+    subtitle: String?,
+    episodeNumber: Int?,
+    enabled: Boolean,
+    isWatched: Boolean,
+): String? {
+    val raw = subtitle?.takeIf { it.isNotBlank() } ?: return null
+    if (!enabled || isWatched) return raw
+    val maskedTitle = maskSpoilerTitle(raw, enabled = true, isWatched = false)
+    if (maskedTitle != raw) return maskedTitle
+    return episodeNumber?.let { "第${it}話（ネタバレ防止中）" } ?: "（ネタバレ防止中）"
+}
+
+/**
  * CM緊急退避用：現在のチャンネル以外で最も実況勢いが高い視聴可能チャンネルを選ぶ。
  */
 fun pickCmEscapeChannel(

@@ -277,7 +277,7 @@ fun MainRootPlaybackHost(
             }
 
             is PlaybackTarget.Smb -> {
-                key(target.item.path) {
+                key(target.item.path, state.playbackState.smbLaunchSerial) {
                     VideoPlayerScreen(
                         videoPlayerViewModel = hiltViewModel(),
                         settingsViewModel = hiltViewModel(),
@@ -293,6 +293,7 @@ fun MainRootPlaybackHost(
                         onSubMenuToggle = { state.playbackState.isPlayerSubMenuOpen = it },
                         isSceneSearchOpen = state.playbackState.isPlayerSceneSearchOpen && !suppressChrome,
                         onSceneSearchToggle = { state.playbackState.isPlayerSceneSearchOpen = it },
+                        shouldPersistWatchHistory = { target.saveHistory },
                         onBackPressed = { state.playbackState.leavePlayback() },
                         onShowToast = state::showToast,
                         isPiPMode = state.playbackState.isMiniPlayerMode,

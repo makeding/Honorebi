@@ -3,6 +3,7 @@
 package com.beeregg2001.komorebi.ui.setting
 
 import android.graphics.Bitmap
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -27,6 +28,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
@@ -79,6 +81,56 @@ import com.google.zxing.qrcode.QRCodeWriter
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
+
+internal fun Modifier.handleSettingBackKey(
+    enabled: Boolean = true,
+    usePreview: Boolean = false,
+    onBack: () -> Unit,
+): Modifier = composed {
+    val currentEnabled by rememberUpdatedState(enabled)
+    val currentOnBack by rememberUpdatedState(onBack)
+    var sawBackKeyDown by remember { mutableStateOf(false) }
+
+    BackHandler(enabled = currentEnabled) {
+        currentOnBack()
+    }
+
+    val handler: (androidx.compose.ui.input.key.KeyEvent) -> Boolean = { event ->
+        val code = event.nativeKeyEvent.keyCode
+        val isBackOrEscape = code == NativeKeyEvent.KEYCODE_BACK ||
+            code == NativeKeyEvent.KEYCODE_ESCAPE
+        if (!isBackOrEscape || !currentEnabled) {
+            false
+        } else {
+            when (event.type) {
+                KeyEventType.KeyDown -> {
+                    if (event.nativeKeyEvent.repeatCount == 0) {
+                        sawBackKeyDown = true
+                    }
+                    true
+                }
+                KeyEventType.KeyUp -> {
+                    if (sawBackKeyDown) {
+                        sawBackKeyDown = false
+                        currentOnBack()
+                    }
+                    true
+                }
+                else -> false
+            }
+        }
+    }
+
+    this
+        .onFocusChanged {
+            if (!it.hasFocus) {
+                sawBackKeyDown = false
+            }
+        }
+        .let { base ->
+            if (usePreview) base.onPreviewKeyEvent(handler) else base.onKeyEvent(handler)
+        }
+}
 
 sealed class SettingDialogState {
     object None : SettingDialogState()
@@ -442,11 +494,7 @@ fun InputDialog(
             .focusProperties {
                 exit = { if (isClosing) FocusRequester.Default else FocusRequester.Cancel }
             }
-            .onKeyEvent {
-                if (it.type == KeyEventType.KeyDown && it.nativeKeyEvent.keyCode == NativeKeyEvent.KEYCODE_BACK) {
-                    isClosing = true; onDismiss(); true
-                } else false
-            },
+            .handleSettingBackKey { isClosing = true; onDismiss() },
         contentAlignment = Alignment.Center
     ) {
         ThemedDialogSurface(width = 540.dp) {
@@ -500,11 +548,7 @@ fun HonomiLoginDialog(
 
     Box(
         modifier = Modifier.fillMaxSize().background(DialogBackdropScrim).focusGroup()
-            .onKeyEvent {
-                if (it.type == KeyEventType.KeyDown && it.nativeKeyEvent.keyCode == NativeKeyEvent.KEYCODE_BACK && !isLoading) {
-                    onDismiss(); true
-                } else false
-            },
+            .handleSettingBackKey(enabled = !isLoading) { onDismiss() },
         contentAlignment = Alignment.Center,
     ) {
         ThemedDialogSurface(width = 640.dp) {
@@ -581,11 +625,7 @@ fun LinkQrDialog(
             .background(DialogBackdropScrim)
             .focusGroup()
             .focusProperties { exit = { FocusRequester.Cancel } }
-            .onKeyEvent {
-                if (it.type == KeyEventType.KeyDown && it.nativeKeyEvent.keyCode == NativeKeyEvent.KEYCODE_BACK) {
-                    onDismiss(); true
-                } else false
-            },
+            .handleSettingBackKey { onDismiss() },
         contentAlignment = Alignment.Center,
     ) {
         ThemedDialogSurface(width = 520.dp) {
@@ -657,11 +697,7 @@ fun DefaultHomeGuideDialog(
             .focusGroup()
             // ダイアログ外（背面の設定画面）へフォーカスが逃げないようにする。
             .focusProperties { exit = { FocusRequester.Cancel } }
-            .onKeyEvent {
-                if (it.type == KeyEventType.KeyDown && it.nativeKeyEvent.keyCode == NativeKeyEvent.KEYCODE_BACK) {
-                    onDismiss(); true
-                } else false
-            },
+            .handleSettingBackKey { onDismiss() },
         contentAlignment = Alignment.Center,
     ) {
         // 1080p の Android TV は概ね 540dp 高。横並びレイアウトで画面内に収める。
@@ -988,11 +1024,7 @@ fun BatchInputDialog(onDismiss: () -> Unit, onConfirm: (String, String) -> Unit)
             .focusProperties {
                 exit = { if (isClosing) FocusRequester.Default else FocusRequester.Cancel }
             }
-            .onKeyEvent {
-                if (it.type == KeyEventType.KeyDown && it.nativeKeyEvent.keyCode == NativeKeyEvent.KEYCODE_BACK) {
-                    isClosing = true; onDismiss(); true
-                } else false
-            },
+            .handleSettingBackKey { isClosing = true; onDismiss() },
         contentAlignment = Alignment.Center
     ) {
         ThemedDialogSurface(width = 540.dp) {
@@ -1077,11 +1109,7 @@ fun SmbManualInputDialog(
             .focusProperties {
                 exit = { if (isClosing) FocusRequester.Default else FocusRequester.Cancel }
             }
-            .onKeyEvent {
-                if (it.type == KeyEventType.KeyDown && it.nativeKeyEvent.keyCode == NativeKeyEvent.KEYCODE_BACK) {
-                    isClosing = true; onDismiss(); true
-                } else false
-            },
+            .handleSettingBackKey { isClosing = true; onDismiss() },
         contentAlignment = Alignment.Center
     ) {
         ThemedDialogSurface(width = 540.dp) {
@@ -1218,11 +1246,7 @@ fun SelectionDialog(
             .focusProperties {
                 exit = { if (isClosing) FocusRequester.Default else FocusRequester.Cancel }
             }
-            .onKeyEvent {
-                if (it.nativeKeyEvent.keyCode == android.view.KeyEvent.KEYCODE_BACK && it.type == KeyEventType.KeyUp) {
-                    isClosing = true; onDismiss(); return@onKeyEvent true
-                }; false
-            },
+            .handleSettingBackKey { isClosing = true; onDismiss() },
         contentAlignment = Alignment.Center
     ) {
         ThemedDialogSurface(width = 420.dp) {
@@ -1348,11 +1372,7 @@ fun MultiSelectionDialog(
             .focusProperties {
                 exit = { if (isClosing) FocusRequester.Default else FocusRequester.Cancel }
             }
-            .onKeyEvent {
-                if (it.nativeKeyEvent.keyCode == android.view.KeyEvent.KEYCODE_BACK && it.type == KeyEventType.KeyUp) {
-                    isClosing = true; onDismiss(); return@onKeyEvent true
-                }; false
-            },
+            .handleSettingBackKey { isClosing = true; onDismiss() },
         contentAlignment = Alignment.Center
     ) {
         ThemedDialogSurface(width = 460.dp) {
@@ -1477,11 +1497,7 @@ fun ConfirmClearDialog(
             .background(DialogBackdropScrim)
             .focusGroup()
             .focusProperties { exit = { FocusRequester.Cancel } }
-            .onKeyEvent {
-                if (it.type == KeyEventType.KeyDown && it.nativeKeyEvent.keyCode == NativeKeyEvent.KEYCODE_BACK) {
-                    onDismiss(); true
-                } else false
-            }, contentAlignment = Alignment.Center
+            .handleSettingBackKey { onDismiss() }, contentAlignment = Alignment.Center
     ) {
         ThemedDialogSurface(width = 420.dp) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -1545,11 +1561,7 @@ fun GeminiSetupDialog(
             .focusProperties {
                 exit = { if (isClosing) FocusRequester.Default else FocusRequester.Cancel }
             }
-            .onKeyEvent {
-                if (it.nativeKeyEvent.keyCode == android.view.KeyEvent.KEYCODE_BACK && it.type == KeyEventType.KeyUp) {
-                    isClosing = true; onDismiss(); return@onKeyEvent true
-                }; false
-            }, contentAlignment = Alignment.Center
+            .handleSettingBackKey { isClosing = true; onDismiss() }, contentAlignment = Alignment.Center
     ) {
         ThemedDialogSurface(width = 680.dp) {
             Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {

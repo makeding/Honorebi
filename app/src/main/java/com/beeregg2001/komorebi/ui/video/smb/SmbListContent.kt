@@ -33,6 +33,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.*
+import com.beeregg2001.komorebi.data.repository.SmbWatchHistoryItem
 import com.beeregg2001.komorebi.ui.theme.KomorebiTheme
 import com.beeregg2001.komorebi.ui.theme.TvCardFamily
 import com.beeregg2001.komorebi.ui.theme.TvCardRadiusGrid
@@ -58,6 +59,7 @@ fun SmbListContent(
     onLeftKey: () -> Unit,
     onFocusedItemChanged: (SmbItem) -> Unit,
     isMenuOpen: Boolean,
+    historyByPath: Map<String, SmbWatchHistoryItem> = emptyMap(),
     targetPathToFocus: String? = null,
     onTargetFocusConsumed: () -> Unit = {},
     onBackPress: () -> Unit = {},
@@ -206,6 +208,17 @@ fun SmbListContent(
                         overflow = TextOverflow.Ellipsis
                     )
                     if (!item.isDirectory) {
+                        val historyItem = historyByPath[item.path]
+                        val resumeSec = historyItem?.playbackPositionSec ?: 0.0
+                        if (resumeSec > 5.0) {
+                            Text(
+                                text = "続き ${formatResumeTime(resumeSec)}",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (isFocused) (if (colors.isDark) Color.Black else Color.White) else colors.accent,
+                                modifier = Modifier.padding(end = 12.dp),
+                            )
+                        }
                         Text(
                             text = formatFileSize(item.size),
                             style = MaterialTheme.typography.bodySmall,
@@ -239,6 +252,7 @@ fun SmbGridContent(
     onLeftKey: () -> Unit,
     onFocusedItemChanged: (SmbItem) -> Unit,
     isMenuOpen: Boolean,
+    historyByPath: Map<String, SmbWatchHistoryItem> = emptyMap(),
     targetPathToFocus: String? = null,
     onTargetFocusConsumed: () -> Unit = {},
     onBackPress: () -> Unit = {},
@@ -413,12 +427,17 @@ fun SmbGridContent(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier.fillMaxWidth()
                         ) {
+                            val historyItem = if (item.isDirectory) null else historyByPath[item.path]
+                            val resumeSec = historyItem?.playbackPositionSec ?: 0.0
                             Text(
-                                text = if (item.isDirectory) "フォルダ" else "ファイル",
+                                text = when {
+                                    item.isDirectory -> "フォルダ"
+                                    resumeSec > 5.0 -> "続き ${formatResumeTime(resumeSec)}"
+                                    else -> "ファイル"
+                                },
                                 style = MaterialTheme.typography.labelSmall,
                                 fontSize = 9.sp,
-                                // ★ 修正: サブテキストの色も colors.textPrimary.copy(alpha = 0.8f) に固定
-                                color = colors.textPrimary.copy(alpha = 0.8f),
+                                color = if (resumeSec > 5.0) colors.accent else colors.textPrimary.copy(alpha = 0.8f),
                                 maxLines = 1,
                                 modifier = Modifier.weight(1f)
                             )
@@ -433,11 +452,39 @@ fun SmbGridContent(
                                 )
                             }
                         }
+                        val gridHistory = if (item.isDirectory) null else historyByPath[item.path]
+                        if (gridHistory != null && gridHistory.playbackPositionSec > 5.0 && gridHistory.durationSec > 0.0) {
+                            val progress = (gridHistory.playbackPositionSec / gridHistory.durationSec)
+                                .toFloat()
+                                .coerceIn(0f, 1f)
+                            Spacer(modifier = Modifier.height(3.dp))
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(2.dp)
+                                    .background(colors.textPrimary.copy(alpha = 0.18f))
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth(progress)
+                                        .fillMaxHeight()
+                                        .background(colors.accent)
+                                )
+                            }
+                        }
                     }
                 }
             }
         }
     }
+}
+
+private fun formatResumeTime(seconds: Double): String {
+    val total = seconds.toLong().coerceAtLeast(0L)
+    val h = total / 3600L
+    val m = (total % 3600L) / 60L
+    val s = total % 60L
+    return if (h > 0L) "%d:%02d:%02d".format(h, m, s) else "%02d:%02d".format(m, s)
 }
 
 private fun formatFileSize(size: Long): String {

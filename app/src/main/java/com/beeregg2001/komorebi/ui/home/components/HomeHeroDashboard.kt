@@ -49,7 +49,9 @@ import coil.request.CachePolicy
 import coil.request.ImageRequest
 import coil.size.Scale
 import com.beeregg2001.komorebi.R
+import com.beeregg2001.komorebi.common.LocalSpoilerBlurEnabled
 import com.beeregg2001.komorebi.common.ProgramTimeFormatter
+import com.beeregg2001.komorebi.common.maskSpoilerTitle
 import com.beeregg2001.komorebi.data.model.Channel
 import com.beeregg2001.komorebi.data.model.KonomiHistoryProgram
 import com.beeregg2001.komorebi.data.model.RecordedProgram
@@ -329,8 +331,13 @@ fun QuickResumeHeroCard(
 
             // Middle: 2-line titleLarge + 1-line bodyMedium
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                val spoilerBlurEnabled = LocalSpoilerBlurEnabled.current
                 val mainTitle = when (target) {
-                    is QuickResumeTarget.Recorded -> target.history.program.title
+                    is QuickResumeTarget.Recorded -> maskSpoilerTitle(
+                        target.history.program.title,
+                        enabled = spoilerBlurEnabled,
+                        isWatched = target.history.playback_position > 5.0,
+                    )
                     is QuickResumeTarget.Live -> target.programTitle
                     QuickResumeTarget.Empty -> "視聴履歴がありません"
                 }

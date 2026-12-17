@@ -2,6 +2,7 @@ package com.beeregg2001.komorebi.ui.setting
 
 import android.app.Application
 import androidx.activity.OnBackPressedDispatcher
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Box
@@ -559,5 +560,111 @@ class SettingNavigationControllerTest {
                 destination = SettingsDestination.DeviceCapabilities,
             ),
         )
+    }
+
+    @Test
+    fun modalBackKeyDownAndUpDismissesOnlyDialogAndNeverTriggersOuterBackHandler() {
+        var outerBackCalls = 0
+        var settingsBackCalls = 0
+        lateinit var controller: SettingNavigationController
+        lateinit var backDispatcher: OnBackPressedDispatcher
+
+        compose.setContent {
+            KomorebiTheme {
+                BackHandler(enabled = true) { outerBackCalls++ }
+                val destination = SettingsDestination.Default
+                controller = rememberSettingNavigationController(destination)
+                val sidebarRows = remember { buildSettingSidebarRows() }
+                val mainScrollState = rememberScrollState()
+                val sidebarScrollState = rememberScrollState()
+                val scope = rememberCoroutineScope()
+                backDispatcher = LocalOnBackPressedDispatcherOwner.current!!.onBackPressedDispatcher
+
+                SettingScaffold(
+                    controller = controller,
+                    destination = destination,
+                    sidebarRows = sidebarRows,
+                    mainScrollState = mainScrollState,
+                    sidebarScrollState = sidebarScrollState,
+                    onCloseDialog = { controller.closeDialog(scope) },
+                    onBack = { settingsBackCalls++ },
+                    categoryContent = { category ->
+                        Button(
+                            onClick = {},
+                            modifier = Modifier
+                                .testTag("content-${category.name}-0")
+                                .focusRequester(controller.focusRequesters.itemRequesters(category)[0]),
+                        ) {
+                            Text(category.name)
+                        }
+                    },
+                    dialogsContent = {
+                        when (val dialog = controller.activeDialog) {
+                            is SettingDialogState.Input -> InputDialog(
+                                title = dialog.title,
+                                initialValue = dialog.initialValue,
+                                onDismiss = { controller.closeDialog(scope) },
+                                onConfirm = { controller.closeDialog(scope) },
+                            )
+                            is SettingDialogState.Selection -> SelectionDialog(
+                                title = dialog.title,
+                                options = dialog.options,
+                                current = dialog.current,
+                                onDismiss = { controller.closeDialog(scope) },
+                                onSelect = { controller.closeDialog(scope) },
+                            )
+                            else -> Unit
+                        }
+                    },
+                )
+            }
+        }
+
+        compose.mainClock.advanceTimeBy(500)
+        compose.waitForIdle()
+
+        // 1. Open InputDialog, press Key.Back -> closes only on KeyUp, never escapes to settings/home.
+        compose.runOnIdle {
+            controller.recordRestoreTarget(
+                controller.focusRequesters.itemRequesters(SettingsCategory.GENERAL)[0],
+                SettingsCategory.GENERAL,
+            )
+            controller.activeDialog = SettingDialogState.Input("テスト入力", "") {}
+        }
+        compose.mainClock.advanceTimeBy(200)
+        compose.waitForIdle()
+
+        compose.onNodeWithText("キャンセル").performKeyInput {
+            keyDown(Key.Back)
+        }
+        compose.waitForIdle()
+        // Must still be open on KeyDown so KeyUp doesn't leak to outer BackHandler.
+        assertTrue(controller.isDialogOpen)
+        compose.onNodeWithText("キャンセル").performKeyInput {
+            keyUp(Key.Back)
+        }
+        compose.mainClock.advanceTimeBy(500)
+        compose.waitForIdle()
+        assertFalse(controller.isDialogOpen)
+        assertEquals(0, settingsBackCalls)
+        assertEquals(0, outerBackCalls)
+
+        // 2. Open SelectionDialog and press BackHandler directly -> closes dialog without leaking.
+        compose.runOnIdle {
+            controller.activeDialog = SettingDialogState.Selection(
+                title = "テスト選択",
+                options = listOf("A" to "A"),
+                current = "A",
+                onSelect = {},
+            )
+        }
+        compose.mainClock.advanceTimeBy(200)
+        compose.waitForIdle()
+        compose.runOnIdle { backDispatcher.onBackPressed() }
+        compose.mainClock.advanceTimeBy(500)
+        compose.waitForIdle()
+        assertFalse(controller.isDialogOpen)
+        assertEquals(0, settingsBackCalls)
+        assertEquals(0, outerBackCalls)
     }
 }
