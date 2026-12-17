@@ -92,6 +92,7 @@ class ConnectionSettingsContentTest {
         val repository = SettingsRepository(ApplicationProvider.getApplicationContext())
         runBlocking {
             repository.saveString(SettingsRepository.SMB_SERVER_LIST, "[]")
+            repository.saveString(SettingsRepository.BACKEND_TYPE, "")
             repository.saveString(SettingsRepository.KONOMI_IP, "")
             repository.saveString(SettingsRepository.MIRAKURUN_IP, "")
             repository.saveString(SettingsRepository.EDCB_IP, "192.168.1.20")
