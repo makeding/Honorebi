@@ -48,6 +48,8 @@ import com.beeregg2001.komorebi.data.model.KonomiHistoryProgram
 import com.beeregg2001.komorebi.data.model.RecordedProgram
 import com.beeregg2001.komorebi.data.util.toDeviceTime
 import com.beeregg2001.komorebi.ui.components.LocalShowToast
+import com.beeregg2001.komorebi.ui.components.ProvidePlatformBringIntoViewSpec
+import com.beeregg2001.komorebi.ui.components.ProvideVerticalFocusScrollSpec
 import com.beeregg2001.komorebi.ui.home.components.*
 import com.beeregg2001.komorebi.ui.theme.KomorebiTheme
 import com.beeregg2001.komorebi.ui.theme.TvCardFocusBorderWidth
@@ -583,14 +585,22 @@ fun VideoTabContent(
             ),
         )
 
-        LazyColumn(
-            state = listState,
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f),
-            contentPadding = PaddingValues(top = 8.dp, bottom = 56.dp),
-            verticalArrangement = Arrangement.spacedBy(20.dp),
+        ProvideVerticalFocusScrollSpec(
+            isAtTop = {
+                listState.firstVisibleItemIndex == 0 &&
+                    listState.firstVisibleItemScrollOffset == 0
+            },
+            topSafeInset = 8.dp,
+            bottomSafeInset = 64.dp,
         ) {
+            LazyColumn(
+                state = listState,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
+                contentPadding = PaddingValues(top = 8.dp, bottom = 56.dp),
+                verticalArrangement = Arrangement.spacedBy(20.dp),
+            ) {
             // Item 0: Compact Quick Entry Pills (index 0 keeps VideoFocusPolicy.columnItemIndex intact)
             item {
                 Row(
@@ -772,17 +782,18 @@ fun VideoTabContent(
                                 end = TvContentPaddingEnd,
                             ),
                         )
-                        LazyRow(
-                            state = recentRowState,
-                            modifier = recentFocus.groupModifier(),
-                            contentPadding = PaddingValues(
-                                start = TvContentPaddingStart,
-                                end = TvContentPaddingEnd,
-                                top = 10.dp,
-                                bottom = 10.dp,
-                            ),
-                            horizontalArrangement = Arrangement.spacedBy(16.dp),
-                        ) {
+                        ProvidePlatformBringIntoViewSpec {
+                            LazyRow(
+                                state = recentRowState,
+                                modifier = recentFocus.groupModifier(),
+                                contentPadding = PaddingValues(
+                                    start = TvContentPaddingStart,
+                                    end = TvContentPaddingEnd,
+                                    top = 10.dp,
+                                    bottom = 10.dp,
+                                ),
+                                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                            ) {
                             itemsIndexed(
                                 recentItems,
                                 key = { _, it -> "rec_${it.id}" },
@@ -840,6 +851,7 @@ fun VideoTabContent(
                                     backendType = backendType,
                                 )
                             }
+                            }
                         }
                     }
                 }
@@ -856,17 +868,18 @@ fun VideoTabContent(
                                 end = TvContentPaddingEnd,
                             ),
                         )
-                        LazyRow(
-                            state = historyRowState,
-                            modifier = historyFocus.groupModifier(),
-                            contentPadding = PaddingValues(
-                                start = TvContentPaddingStart,
-                                end = TvContentPaddingEnd,
-                                top = 10.dp,
-                                bottom = 10.dp,
-                            ),
-                            horizontalArrangement = Arrangement.spacedBy(16.dp),
-                        ) {
+                        ProvidePlatformBringIntoViewSpec {
+                            LazyRow(
+                                state = historyRowState,
+                                modifier = historyFocus.groupModifier(),
+                                contentPadding = PaddingValues(
+                                    start = TvContentPaddingStart,
+                                    end = TvContentPaddingEnd,
+                                    top = 10.dp,
+                                    bottom = 10.dp,
+                                ),
+                                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                            ) {
                             itemsIndexed(
                                 historyItems,
                                 key = { _, it -> "hist_${it.program.id}" },
@@ -932,6 +945,7 @@ fun VideoTabContent(
                                     backendType = backendType,
                                 )
                             }
+                            }
                         }
                     }
                 }
@@ -948,17 +962,18 @@ fun VideoTabContent(
                                 end = TvContentPaddingEnd,
                             ),
                         )
-                        LazyRow(
-                            state = genreRowState,
-                            modifier = genreFocus.groupModifier().graphicsLayer { clip = false },
-                            contentPadding = PaddingValues(
-                                start = TvContentPaddingStart,
-                                end = TvContentPaddingEnd,
-                                top = 10.dp,
-                                bottom = 10.dp,
-                            ),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
+                        ProvidePlatformBringIntoViewSpec {
+                            LazyRow(
+                                state = genreRowState,
+                                modifier = genreFocus.groupModifier().graphicsLayer { clip = false },
+                                contentPadding = PaddingValues(
+                                    start = TvContentPaddingStart,
+                                    end = TvContentPaddingEnd,
+                                    top = 10.dp,
+                                    bottom = 10.dp,
+                                ),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
                             itemsIndexed(
                                 genreList,
                                 key = { _, it -> it ?: "All" },
@@ -1035,19 +1050,21 @@ fun VideoTabContent(
                                     }
                                 }
                             }
+                            }
                         }
                         Spacer(Modifier.height(8.dp))
-                        LazyRow(
-                            state = seriesRowState,
-                            modifier = seriesFocus.groupModifier(),
-                            contentPadding = PaddingValues(
-                                start = TvContentPaddingStart,
-                                end = TvContentPaddingEnd,
-                                top = 10.dp,
-                                bottom = 10.dp,
-                            ),
-                            horizontalArrangement = Arrangement.spacedBy(16.dp),
-                        ) {
+                        ProvidePlatformBringIntoViewSpec {
+                            LazyRow(
+                                state = seriesRowState,
+                                modifier = seriesFocus.groupModifier(),
+                                contentPadding = PaddingValues(
+                                    start = TvContentPaddingStart,
+                                    end = TvContentPaddingEnd,
+                                    top = 10.dp,
+                                    bottom = 10.dp,
+                                ),
+                                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                            ) {
                             itemsIndexed(
                                 seriesPreviewItems,
                                 key = { _, it -> it.displayTitle },
@@ -1080,9 +1097,11 @@ fun VideoTabContent(
                                     backendType = backendType,
                                 )
                             }
+                            }
                         }
                     }
                 }
+            }
             }
         }
     }

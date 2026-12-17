@@ -74,6 +74,8 @@ class SettingPreferences(
     val launcherAppColumns: String,
     val uiSoundEffectsMode: com.beeregg2001.komorebi.common.UiSoundEffectMode =
         com.beeregg2001.komorebi.common.UiSoundEffectMode.OFF,
+    val focusScrollMode: com.beeregg2001.komorebi.data.FocusScrollMode =
+        com.beeregg2001.komorebi.data.FocusScrollMode.SAFE_MARGIN,
     val edcbRecordPlayMethod: String,
     val smbServerList: List<SmbServer>,
 // ★ 追加: 番組表設定
@@ -174,6 +176,9 @@ fun rememberSettingPreferences(repository: SettingsRepository): SettingPreferenc
         launcherAppColumns = repository.launcherAppColumns.collectAsState(initial = "AUTO").value,
         uiSoundEffectsMode = repository.uiSoundEffectsMode.collectAsState(
             initial = com.beeregg2001.komorebi.common.UiSoundEffectMode.OFF,
+        ).value,
+        focusScrollMode = repository.focusScrollMode.collectAsState(
+            initial = com.beeregg2001.komorebi.data.FocusScrollMode.SAFE_MARGIN,
         ).value,
         edcbRecordPlayMethod = repository.edcbRecordPlayMethod.collectAsState(initial = "DIRECT").value,
         smbServerList = smbList,

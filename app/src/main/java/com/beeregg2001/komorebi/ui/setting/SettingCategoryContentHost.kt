@@ -776,6 +776,7 @@ internal fun ColumnScope.SettingCategoryContentHost(
             appColumns = prefs.launcherAppColumns,
             showAppLabels = !prefs.hideLauncherAppLabels,
             uiSoundEffectsMode = prefs.uiSoundEffectsMode,
+            focusScrollMode = prefs.focusScrollMode,
             environment = homeEnvironment,
             isDefaultHome = isDefaultHome,
             itemRs = focusRequesters.itemRequesters(SettingsCategory.LAUNCHER),
@@ -813,6 +814,19 @@ internal fun ColumnScope.SettingCategoryContentHost(
                 ) { selected ->
                     viewModel.updateUiSoundEffectsMode(
                         com.beeregg2001.komorebi.common.UiSoundEffectMode.fromPreference(selected)
+                    )
+                }
+            },
+            onEditFocusScrollMode = {
+                controller.activeDialog = SettingDialogState.Selection(
+                    "フォーカス移動時のスクロール",
+                    com.beeregg2001.komorebi.data.FocusScrollMode.entries.map {
+                        it.label to it.name
+                    },
+                    prefs.focusScrollMode.name,
+                ) { selected ->
+                    viewModel.updateFocusScrollMode(
+                        com.beeregg2001.komorebi.data.FocusScrollMode.fromPreference(selected)
                     )
                 }
             },

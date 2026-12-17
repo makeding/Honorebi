@@ -699,6 +699,7 @@ fun LauncherSettingsContent(
     appColumns: String,
     showAppLabels: Boolean,
     uiSoundEffectsMode: com.beeregg2001.komorebi.common.UiSoundEffectMode,
+    focusScrollMode: com.beeregg2001.komorebi.data.FocusScrollMode,
     environment: HomeEnvironment,
     isDefaultHome: Boolean,
     itemRs: List<FocusRequester>,
@@ -707,6 +708,7 @@ fun LauncherSettingsContent(
     onEditColumns: () -> Unit,
     onToggleAppLabels: () -> Unit,
     onEditUiSoundEffectsMode: () -> Unit,
+    onEditFocusScrollMode: () -> Unit,
     onOpenDefaultHomeGuide: () -> Unit,
     onClick: (FocusRequester) -> Unit
 ) {
@@ -795,9 +797,22 @@ fun LauncherSettingsContent(
                     .focusProperties {
                         left = sidebarR
                         up = itemRs[3]
-                        down = FocusRequester.Cancel
+                        down = itemRs[5]
                     },
                 onClick = { onClick(itemRs[4]); onEditUiSoundEffectsMode() }
+            )
+            SettingItem(
+                title = "フォーカス移動時のスクロール",
+                value = focusScrollMode.label,
+                icon = Icons.Default.SwapVert,
+                modifier = Modifier
+                    .focusRequester(itemRs[5])
+                    .focusProperties {
+                        left = sidebarR
+                        up = itemRs[4]
+                        down = FocusRequester.Cancel
+                    },
+                onClick = { onClick(itemRs[5]); onEditFocusScrollMode() }
             )
         }
     }

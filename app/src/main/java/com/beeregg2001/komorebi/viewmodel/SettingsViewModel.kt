@@ -654,6 +654,12 @@ class SettingsViewModel @Inject constructor(
             SharingStarted.WhileSubscribed(5000),
             com.beeregg2001.komorebi.common.UiSoundEffectMode.OFF,
         )
+    val focusScrollMode: StateFlow<com.beeregg2001.komorebi.data.FocusScrollMode> =
+        settingsRepository.focusScrollMode.stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(5000),
+            com.beeregg2001.komorebi.data.FocusScrollMode.SAFE_MARGIN,
+        )
     val tabBoundaryHintSeenCount: StateFlow<Int> = settingsRepository.tabBoundaryHintSeenCount.stateIn(
         viewModelScope,
         SharingStarted.WhileSubscribed(5000),
@@ -664,6 +670,15 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch {
             settingsRepository.saveString(
                 SettingsRepository.UI_SOUND_EFFECTS_MODE,
+                mode.name,
+            )
+        }
+    }
+
+    fun updateFocusScrollMode(mode: com.beeregg2001.komorebi.data.FocusScrollMode) {
+        viewModelScope.launch {
+            settingsRepository.saveString(
+                SettingsRepository.FOCUS_SCROLL_MODE,
                 mode.name,
             )
         }

@@ -46,6 +46,8 @@ import com.beeregg2001.komorebi.data.model.Channel
 import com.beeregg2001.komorebi.data.model.LiveRowState
 import com.beeregg2001.komorebi.data.model.UiChannelState
 import com.beeregg2001.komorebi.data.util.toDeviceTime
+import com.beeregg2001.komorebi.ui.components.ProvidePlatformBringIntoViewSpec
+import com.beeregg2001.komorebi.ui.components.ProvideVerticalFocusScrollSpec
 import com.beeregg2001.komorebi.ui.components.rememberChannelLogoImageLoader
 import com.beeregg2001.komorebi.ui.live.logoUrlFor
 import com.beeregg2001.komorebi.ui.theme.KomorebiTheme
@@ -276,13 +278,21 @@ fun LiveContent(
             }
         } else {
             Box(modifier = Modifier.fillMaxSize()) {
-                LazyColumn(
-                    state = listState,
-                    modifier = Modifier
-                        .fillMaxSize(),
-                    contentPadding = PaddingValues(top = if (showGenreChips) 17.dp else 68.dp, bottom = 64.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ProvideVerticalFocusScrollSpec(
+                    isAtTop = {
+                        listState.firstVisibleItemIndex == 0 &&
+                            listState.firstVisibleItemScrollOffset == 0
+                    },
+                    topSafeInset = if (showGenreChips) 17.dp else 68.dp,
+                    bottomSafeInset = 64.dp,
                 ) {
+                    LazyColumn(
+                        state = listState,
+                        modifier = Modifier
+                            .fillMaxSize(),
+                        contentPadding = PaddingValues(top = if (showGenreChips) 17.dp else 68.dp, bottom = 64.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
                 if (showGenreChips) {
                     item(key = "genre-strip") {
                         LiveGenreFilterStrip(
@@ -476,6 +486,7 @@ fun LiveContent(
                             }
                         }
                     }
+                    }
                 }
 
                 LiveNextProgramBar(
@@ -542,45 +553,47 @@ private fun LiveGenreFilterStrip(
         chips.associate { (genreId, _) -> genreId to FocusRequester() }
     }
 
-    LazyRow(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        contentPadding = PaddingValues(
-            start = TvContentPaddingStart,
-            end = TvContentPaddingEnd,
-            top = 6.dp,
-            bottom = 6.dp
-        ),
-        modifier = modifier
-            .fillMaxWidth()
-            .graphicsLayer { clip = false }
-    ) {
-        itemsIndexed(
-            items = chips,
-            key = { _, (genreId, _) -> genreId ?: "all" }
-        ) { index, (genreId, label) ->
-            val isSelected = selectedGenreId == genreId
-            val isLast = index == chips.lastIndex
-            val chipRequester = chipRequesters.getValue(genreId)
-            LiveGenreChip(
-                label = label,
-                isSelected = isSelected,
-                onClick = { onSelectGenre(genreId) },
-                onFocused = { onChipFocused(chipRequester) },
-                modifier = Modifier
-                    .focusRequester(chipRequester)
-                    .then(
-                        if (isSelected) {
-                            Modifier.focusRequester(activeChipFocusRequester)
-                        } else Modifier
-                    )
-                    .focusProperties {
-                        up = upEdgeRequester
-                        if (downEdgeRequester != null) down = downEdgeRequester
-                        if (index == 0) left = leftEdgeRequester
-                        if (isLast) right = FocusRequester.Cancel
-                    }
-            )
+    ProvidePlatformBringIntoViewSpec {
+        LazyRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            contentPadding = PaddingValues(
+                start = TvContentPaddingStart,
+                end = TvContentPaddingEnd,
+                top = 6.dp,
+                bottom = 6.dp
+            ),
+            modifier = modifier
+                .fillMaxWidth()
+                .graphicsLayer { clip = false }
+        ) {
+            itemsIndexed(
+                items = chips,
+                key = { _, (genreId, _) -> genreId ?: "all" }
+            ) { index, (genreId, label) ->
+                val isSelected = selectedGenreId == genreId
+                val isLast = index == chips.lastIndex
+                val chipRequester = chipRequesters.getValue(genreId)
+                LiveGenreChip(
+                    label = label,
+                    isSelected = isSelected,
+                    onClick = { onSelectGenre(genreId) },
+                    onFocused = { onChipFocused(chipRequester) },
+                    modifier = Modifier
+                        .focusRequester(chipRequester)
+                        .then(
+                            if (isSelected) {
+                                Modifier.focusRequester(activeChipFocusRequester)
+                            } else Modifier
+                        )
+                        .focusProperties {
+                            up = upEdgeRequester
+                            if (downEdgeRequester != null) down = downEdgeRequester
+                            if (index == 0) left = leftEdgeRequester
+                            if (isLast) right = FocusRequester.Cancel
+                        }
+                )
+            }
         }
     }
 }

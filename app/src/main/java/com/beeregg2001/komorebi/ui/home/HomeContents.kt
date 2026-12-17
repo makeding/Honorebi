@@ -29,6 +29,7 @@ import com.beeregg2001.komorebi.common.safeRequestFocusWithRetry
 import com.beeregg2001.komorebi.data.model.*
 import com.beeregg2001.komorebi.data.watchnext.WatchProgressPolicy
 import com.beeregg2001.komorebi.ui.components.LocalShowToast
+import com.beeregg2001.komorebi.ui.components.ProvideVerticalFocusScrollSpec
 import com.beeregg2001.komorebi.ui.home.components.*
 import com.beeregg2001.komorebi.ui.theme.KomorebiTheme
 import com.beeregg2001.komorebi.ui.theme.TvContentPaddingEnd
@@ -195,17 +196,25 @@ fun HomeContents(
         }
     }
 
-    LazyColumn(
-        state = lazyListState,
-        modifier = modifier
-            .fillMaxSize()
-            .simpleListVerticalScrollbar(
-                state = lazyListState,
-                color = colors.textPrimary,
-            ),
-        contentPadding = PaddingValues(top = 76.dp, bottom = 56.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ProvideVerticalFocusScrollSpec(
+        isAtTop = {
+            lazyListState.firstVisibleItemIndex == 0 &&
+                lazyListState.firstVisibleItemScrollOffset == 0
+        },
+        topSafeInset = 76.dp,
+        bottomSafeInset = 64.dp,
     ) {
+        LazyColumn(
+            state = lazyListState,
+            modifier = modifier
+                .fillMaxSize()
+                .simpleListVerticalScrollbar(
+                    state = lazyListState,
+                    color = colors.textPrimary,
+                ),
+            contentPadding = PaddingValues(top = 76.dp, bottom = 56.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
         // Zone 1: Quick Resume Hero (58%) + 2x2 Quick Shortcuts Grid (42%)
         item(key = "dashboard_header") {
             Row(
@@ -425,6 +434,7 @@ fun HomeContents(
                     onNextTab = onNextTab,
                 )
             }
+        }
         }
     }
 

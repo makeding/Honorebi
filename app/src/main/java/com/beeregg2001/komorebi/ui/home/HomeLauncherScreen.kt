@@ -47,6 +47,7 @@ import com.beeregg2001.komorebi.data.model.*
 import com.beeregg2001.komorebi.notification.InternalNowPlayingState
 import com.beeregg2001.komorebi.notification.LauncherMediaPillState
 import com.beeregg2001.komorebi.notification.NotificationCenterViewModel
+import com.beeregg2001.komorebi.ui.components.LocalFocusScrollMode
 import com.beeregg2001.komorebi.ui.epg.EpgNavigationContainer
 import com.beeregg2001.komorebi.ui.main.NetworkConnectionStatus
 import com.beeregg2001.komorebi.ui.reserve.ReserveListScreen
@@ -189,6 +190,7 @@ fun HomeLauncherScreen(
     val hideAppsTab by settingsViewModel.hideAppsTab.collectAsState()
     val currentStartupFocusTarget by settingsViewModel.startupFocusTarget.collectAsState()
     val uiSoundEffectsMode by settingsViewModel.uiSoundEffectsMode.collectAsState()
+    val focusScrollMode by settingsViewModel.focusScrollMode.collectAsState()
     val tabBoundaryHintSeenCount by settingsViewModel.tabBoundaryHintSeenCount.collectAsState()
     val tifHideEmptyInputs by settingsViewModel.tifHideEmptyInputs.collectAsState()
     val tifShowTunerInputs by settingsViewModel.tifShowTunerInputs.collectAsState()
@@ -579,7 +581,8 @@ fun HomeLauncherScreen(
                 { focused: Boolean -> isBottomRowFocused = focused }
             }
             CompositionLocalProvider(
-                LocalBottomBoundaryFocusObserver provides onBottomFocusChanged
+                LocalBottomBoundaryFocusObserver provides onBottomFocusChanged,
+                LocalFocusScrollMode provides focusScrollMode,
             ) {
                 AnimatedContent(
                     targetState = tabController.activeSnapshot,

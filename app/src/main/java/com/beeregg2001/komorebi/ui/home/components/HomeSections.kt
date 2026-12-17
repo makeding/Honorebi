@@ -42,6 +42,7 @@ import coil.request.CachePolicy
 import coil.request.ImageRequest
 import com.beeregg2001.komorebi.common.safeRequestFocusWithRetry
 import com.beeregg2001.komorebi.data.model.*
+import com.beeregg2001.komorebi.ui.components.ProvidePlatformBringIntoViewSpec
 import com.beeregg2001.komorebi.ui.home.FocusMemory
 import com.beeregg2001.komorebi.ui.theme.KomorebiTheme
 import com.beeregg2001.komorebi.ui.theme.TvCardFocusBorderWidth
@@ -370,17 +371,18 @@ fun LastWatchedSection(
             Icons.Default.History,
             Modifier.padding(start = TvContentPaddingStart, end = TvContentPaddingEnd)
         )
-        LazyRow(
-            state = rowState,
-            modifier = modifier,
-            contentPadding = PaddingValues(
-                start = TvContentPaddingStart,
-                end = TvContentPaddingEnd,
-                top = 12.dp,
-                bottom = 12.dp
-            ),
-            horizontalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
+        ProvidePlatformBringIntoViewSpec {
+            LazyRow(
+                state = rowState,
+                modifier = modifier,
+                contentPadding = PaddingValues(
+                    start = TvContentPaddingStart,
+                    end = TvContentPaddingEnd,
+                    top = 12.dp,
+                    bottom = 12.dp
+                ),
+                horizontalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
             itemsIndexed(channels, key = { _, it -> "ch_${it.id}" }) { index, channel ->
                 val liveChannel = remember(groupedChannels, channel.id) {
                     groupedChannels.values.flatten().find { it.id == channel.id }
@@ -435,6 +437,7 @@ fun LastWatchedSection(
                         }
                 )
             }
+            }
         }
     }
 }
@@ -467,17 +470,18 @@ fun HotChannelSection(
             Icons.Default.TrendingUp,
             Modifier.padding(start = TvContentPaddingStart, end = TvContentPaddingEnd)
         )
-        LazyRow(
-            state = rowState,
-            modifier = modifier,
-            contentPadding = PaddingValues(
-                start = TvContentPaddingStart,
-                end = TvContentPaddingEnd,
-                top = 12.dp,
-                bottom = 12.dp
-            ),
-            horizontalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
+        ProvidePlatformBringIntoViewSpec {
+            LazyRow(
+                state = rowState,
+                modifier = modifier,
+                contentPadding = PaddingValues(
+                    start = TvContentPaddingStart,
+                    end = TvContentPaddingEnd,
+                    top = 12.dp,
+                    bottom = 12.dp
+                ),
+                horizontalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
             itemsIndexed(hotChannels, key = { _, it -> "hot_${it.channel.id}" }) { index, uiState ->
                 val specificRequester = remember { FocusRequester() }
                 LaunchedEffect(restoreRequest?.id) {
@@ -527,6 +531,7 @@ fun HotChannelSection(
                         }
                 )
             }
+            }
         }
     }
 }
@@ -563,17 +568,18 @@ fun WatchHistorySection(
             Icons.Default.PlayCircle,
             Modifier.padding(start = TvContentPaddingStart, end = TvContentPaddingEnd, bottom = 4.dp)
         )
-        LazyRow(
-            state = rowState,
-            modifier = modifier,
-            contentPadding = PaddingValues(
-                start = TvContentPaddingStart,
-                end = TvContentPaddingEnd,
-                top = 12.dp,
-                bottom = 12.dp
-            ),
-            horizontalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
+        ProvidePlatformBringIntoViewSpec {
+            LazyRow(
+                state = rowState,
+                modifier = modifier,
+                contentPadding = PaddingValues(
+                    start = TvContentPaddingStart,
+                    end = TvContentPaddingEnd,
+                    top = 12.dp,
+                    bottom = 12.dp
+                ),
+                horizontalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
             itemsIndexed(
                 watchHistory,
                 key = { _, it -> "hist_${it.program.id}" }) { index, history ->
@@ -634,6 +640,7 @@ fun WatchHistorySection(
                         }
                 )
             }
+            }
         }
     }
 }
@@ -672,17 +679,18 @@ fun RecentRecordingsSection(
             Icons.Default.VideoLibrary,
             Modifier.padding(start = TvContentPaddingStart, end = TvContentPaddingEnd, bottom = 4.dp)
         )
-        LazyRow(
-            state = rowState,
-            modifier = modifier,
-            contentPadding = PaddingValues(
-                start = TvContentPaddingStart,
-                end = TvContentPaddingEnd,
-                top = 12.dp,
-                bottom = 12.dp
-            ),
-            horizontalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
+        ProvidePlatformBringIntoViewSpec {
+            LazyRow(
+                state = rowState,
+                modifier = modifier,
+                contentPadding = PaddingValues(
+                    start = TvContentPaddingStart,
+                    end = TvContentPaddingEnd,
+                    top = 12.dp,
+                    bottom = 12.dp
+                ),
+                horizontalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
             itemsIndexed(
                 displayItems,
                 key = { _, it -> "home_rec_${it.id}" }
@@ -726,6 +734,7 @@ fun RecentRecordingsSection(
                         }
                 )
             }
+            }
         }
     }
 }
@@ -760,17 +769,18 @@ fun UpcomingReserveSection(
             Icons.Default.RadioButtonChecked,
             Modifier.padding(start = TvContentPaddingStart, end = TvContentPaddingEnd)
         )
-        LazyRow(
-            state = rowState,
-            modifier = modifier,
-            contentPadding = PaddingValues(
-                start = TvContentPaddingStart,
-                end = TvContentPaddingEnd,
-                top = 12.dp,
-                bottom = 12.dp
-            ),
-            horizontalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
+        ProvidePlatformBringIntoViewSpec {
+            LazyRow(
+                state = rowState,
+                modifier = modifier,
+                contentPadding = PaddingValues(
+                    start = TvContentPaddingStart,
+                    end = TvContentPaddingEnd,
+                    top = 12.dp,
+                    bottom = 12.dp
+                ),
+                horizontalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
             itemsIndexed(upcomingReserves, key = { _, it -> "res_${it.id}" }) { index, reserve ->
                 val specificRequester = remember { FocusRequester() }
                 LaunchedEffect(restoreRequest?.id) {
@@ -817,6 +827,7 @@ fun UpcomingReserveSection(
                         },
                     timeFormat = timeFormat
                 )
+            }
             }
         }
         NavigationLinkButton(
@@ -865,17 +876,18 @@ fun GenrePickupSection(
             Icons.Default.Star,
             Modifier.padding(start = TvContentPaddingStart, end = TvContentPaddingEnd)
         )
-        LazyRow(
-            state = rowState,
-            modifier = modifier,
-            contentPadding = PaddingValues(
-                start = TvContentPaddingStart,
-                end = TvContentPaddingEnd,
-                top = 12.dp,
-                bottom = 12.dp
-            ),
-            horizontalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
+        ProvidePlatformBringIntoViewSpec {
+            LazyRow(
+                state = rowState,
+                modifier = modifier,
+                contentPadding = PaddingValues(
+                    start = TvContentPaddingStart,
+                    end = TvContentPaddingEnd,
+                    top = 12.dp,
+                    bottom = 12.dp
+                ),
+                horizontalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
             itemsIndexed(
                 genrePickup,
                 key = { _, it -> "pick_${it.first.id}" }) { index, (program, channelName) ->
@@ -927,6 +939,7 @@ fun GenrePickupSection(
                     timeFormat = timeFormat
                 )
             }
+            }
         }
         NavigationLinkButton(
             label = "番組表を開く",
@@ -963,17 +976,18 @@ fun LauncherAppSection(
             Icons.Default.Apps,
             Modifier.padding(start = TvContentPaddingStart, end = TvContentPaddingEnd)
         )
-        LazyRow(
-            state = rowState,
-            modifier = modifier,
-            contentPadding = PaddingValues(
-                start = TvContentPaddingStart,
-                end = TvContentPaddingEnd,
-                top = 12.dp,
-                bottom = 12.dp
-            ),
-            horizontalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
+        ProvidePlatformBringIntoViewSpec {
+            LazyRow(
+                state = rowState,
+                modifier = modifier,
+                contentPadding = PaddingValues(
+                    start = TvContentPaddingStart,
+                    end = TvContentPaddingEnd,
+                    top = 12.dp,
+                    bottom = 12.dp
+                ),
+                horizontalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
             itemsIndexed(apps, key = { _, it -> "app_${it.stableId}" }) { index, app ->
                 val specificRequester = remember { FocusRequester() }
                 LaunchedEffect(restoreRequest?.id) {
@@ -1018,6 +1032,7 @@ fun LauncherAppSection(
                             }
                         }
                 )
+            }
             }
         }
     }

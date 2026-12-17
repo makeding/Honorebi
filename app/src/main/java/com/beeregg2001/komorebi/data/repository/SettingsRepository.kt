@@ -223,6 +223,7 @@ class SettingsRepository @Inject constructor(
         val HIDE_APPS_TAB = booleanPreferencesKey("hide_apps_tab")
         val LAUNCHER_APP_COLUMNS = stringPreferencesKey("launcher_app_columns")
         val UI_SOUND_EFFECTS_MODE = stringPreferencesKey("ui_sound_effects_mode")
+        val FOCUS_SCROLL_MODE = stringPreferencesKey("focus_scroll_mode")
         val TAB_BOUNDARY_HINT_SEEN_COUNT = intPreferencesKey("tab_boundary_hint_seen_count")
 
         val RECEIVE_BETA_UPDATES = booleanPreferencesKey("receive_beta_updates")
@@ -465,6 +466,10 @@ class SettingsRepository @Inject constructor(
     val uiSoundEffectsMode: Flow<com.beeregg2001.komorebi.common.UiSoundEffectMode> =
         context.dataStore.data.map {
             com.beeregg2001.komorebi.common.UiSoundEffectMode.fromPreference(it[UI_SOUND_EFFECTS_MODE])
+        }
+    val focusScrollMode: Flow<com.beeregg2001.komorebi.data.FocusScrollMode> =
+        context.dataStore.data.map {
+            com.beeregg2001.komorebi.data.FocusScrollMode.fromPreference(it[FOCUS_SCROLL_MODE])
         }
     val tabBoundaryHintSeenCount: Flow<Int> =
         context.dataStore.data.map { it[TAB_BOUNDARY_HINT_SEEN_COUNT] ?: 0 }

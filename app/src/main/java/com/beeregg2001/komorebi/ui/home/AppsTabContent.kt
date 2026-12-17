@@ -42,6 +42,7 @@ import androidx.tv.material3.*
 import com.beeregg2001.komorebi.common.safeRequestFocus
 import com.beeregg2001.komorebi.common.safeRequestFocusWithRetry
 import com.beeregg2001.komorebi.data.model.LauncherApp
+import com.beeregg2001.komorebi.ui.components.ProvideVerticalFocusScrollSpec
 import com.beeregg2001.komorebi.ui.home.components.LauncherAppCard
 import com.beeregg2001.komorebi.ui.theme.KomorebiTheme
 import com.beeregg2001.komorebi.ui.theme.TvCardFocusBorderWidth
@@ -344,19 +345,27 @@ fun AppsTabContent(
                     )
                 }
             } else {
-                LazyVerticalGrid(
-                    state = gridState,
-                    columns = GridCells.Fixed(columnCount),
-                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(AppsTabLayout.horizontalSpacing),
-                    verticalArrangement = Arrangement.spacedBy(AppsTabLayout.verticalSpacing),
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .simpleGridVerticalScrollbar(
-                            state = gridState,
-                            color = KomorebiTheme.colors.textPrimary,
-                        ),
+                ProvideVerticalFocusScrollSpec(
+                    isAtTop = {
+                        gridState.firstVisibleItemIndex == 0 &&
+                            gridState.firstVisibleItemScrollOffset == 0
+                    },
+                    topSafeInset = 4.dp,
+                    bottomSafeInset = 4.dp,
                 ) {
+                    LazyVerticalGrid(
+                        state = gridState,
+                        columns = GridCells.Fixed(columnCount),
+                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(AppsTabLayout.horizontalSpacing),
+                        verticalArrangement = Arrangement.spacedBy(AppsTabLayout.verticalSpacing),
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .simpleGridVerticalScrollbar(
+                                state = gridState,
+                                color = KomorebiTheme.colors.textPrimary,
+                            ),
+                    ) {
                     itemsIndexed(
                         items = catalogApps,
                         key = { _, app -> "app_${app.stableId}" },
@@ -483,6 +492,7 @@ fun AppsTabContent(
                                     }
                                 }
                         )
+                    }
                     }
                 }
             }
