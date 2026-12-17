@@ -60,7 +60,7 @@ fun maskSpoilerTitle(title: String, enabled: Boolean, isWatched: Boolean): Strin
  */
 fun maskSpoilerSubtitle(
     subtitle: String?,
-    episodeNumber: Int?,
+    episodeNumber: String?,
     enabled: Boolean,
     isWatched: Boolean,
 ): String? {
@@ -68,7 +68,8 @@ fun maskSpoilerSubtitle(
     if (!enabled || isWatched) return raw
     val maskedTitle = maskSpoilerTitle(raw, enabled = true, isWatched = false)
     if (maskedTitle != raw) return maskedTitle
-    return episodeNumber?.let { "第${it}話（ネタバレ防止中）" } ?: "（ネタバレ防止中）"
+    return episodeNumber?.takeIf { it.isNotBlank() }?.let { "第${it}話（ネタバレ防止中）" }
+        ?: "（ネタバレ防止中）"
 }
 
 /**

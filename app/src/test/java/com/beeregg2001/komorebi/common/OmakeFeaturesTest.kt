@@ -62,7 +62,7 @@ class OmakeFeaturesTest {
         )
         assertEquals(
             "第12話（ネタバレ防止中）",
-            maskSpoilerSubtitle("衝撃の最終回", episodeNumber = 12, enabled = true, isWatched = false),
+            maskSpoilerSubtitle("衝撃の最終回", episodeNumber = "12", enabled = true, isWatched = false),
         )
         assertEquals(
             "（ネタバレ防止中）",
@@ -70,10 +70,10 @@ class OmakeFeaturesTest {
         )
         assertEquals(
             "衝撃の最終回",
-            maskSpoilerSubtitle("衝撃の最終回", episodeNumber = 12, enabled = true, isWatched = true),
+            maskSpoilerSubtitle("衝撃の最終回", episodeNumber = "12", enabled = true, isWatched = true),
         )
         assertNull(
-            maskSpoilerSubtitle(" ", episodeNumber = 12, enabled = true, isWatched = false),
+            maskSpoilerSubtitle(" ", episodeNumber = "12", enabled = true, isWatched = false),
         )
     }
 
