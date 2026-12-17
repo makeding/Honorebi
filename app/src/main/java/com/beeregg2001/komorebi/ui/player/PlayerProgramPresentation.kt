@@ -1,5 +1,7 @@
 package com.beeregg2001.komorebi.ui.player
 
+import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinVodItem
+import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinVodPlaybackInfo
 import com.beeregg2001.komorebi.ui.video.smb.SmbPlaybackMetadata
 import java.time.Instant
 import java.time.ZoneId
@@ -37,6 +39,33 @@ data class PlayerProgramPresentation(
                     "サイズ" to "%,d bytes".format(Locale.JAPAN, metadata.sizeBytes.coerceAtLeast(0L)),
                     "更新日時" to modified,
                 ),
+            )
+        }
+
+        fun jellyfin(
+            item: JellyfinVodItem,
+            displayTitle: String,
+            playbackInfo: JellyfinVodPlaybackInfo? = null,
+        ): PlayerProgramPresentation {
+            val durationMin = (item.durationMs / 60_000L).toInt()
+            val metadata = buildList {
+                item.seriesName?.takeIf { it.isNotBlank() && it != displayTitle }?.let {
+                    add("シリーズ" to it)
+                }
+                if (item.isEpisode && item.indexNumber != null) {
+                    val seasonPrefix = item.parentIndexNumber?.let { "シーズン$it " } ?: ""
+                    add("エピソード" to "${seasonPrefix}第${item.indexNumber}話")
+                }
+                item.productionYear?.let { add("公開年" to "${it}年") }
+                if (durationMin > 0) add("再生時間" to "${durationMin}分")
+                playbackInfo?.let { add("再生方式" to it.playMethod.apiValue) }
+                item.path?.takeIf { it.isNotBlank() }?.let { add("パス" to it) }
+            }
+            return PlayerProgramPresentation(
+                channelName = item.seriesName?.takeIf { it.isNotBlank() && it != displayTitle } ?: "Jellyfin",
+                title = displayTitle,
+                description = item.overview.takeIf { it.isNotBlank() } ?: "概要情報はありません。",
+                metadata = metadata,
             )
         }
     }

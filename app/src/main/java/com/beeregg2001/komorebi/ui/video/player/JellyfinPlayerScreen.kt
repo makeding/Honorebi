@@ -4,19 +4,22 @@ package com.beeregg2001.komorebi.ui.video.player
 
 import android.net.Uri
 import android.os.Build
+import android.view.KeyEvent
 import androidx.activity.compose.BackHandler
 import androidx.annotation.RequiresApi
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -27,21 +30,20 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Audiotrack
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.ClosedCaption
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.RadioButtonUnchecked
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
-import androidx.compose.material.icons.filled.Speed
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material.icons.filled.Subtitles
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -49,10 +51,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -68,32 +76,43 @@ import androidx.media3.common.Player
 import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.Tracks
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
-import androidx.tv.material3.Border
 import androidx.tv.material3.Button
-import androidx.tv.material3.ClickableSurfaceDefaults
+import androidx.tv.material3.ButtonDefaults
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.Icon
+import androidx.tv.material3.LocalContentColor
 import androidx.tv.material3.MaterialTheme
-import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
-import com.beeregg2001.komorebi.common.safeRequestFocus
+import com.beeregg2001.komorebi.common.safeRequestFocusWithRetry
 import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinAuthHeader
 import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinVodItem
 import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinVodPlaybackInfo
+import com.beeregg2001.komorebi.data.model.CmSkipMode
+import com.beeregg2001.komorebi.media.LocalDeviceInteractive
+import com.beeregg2001.komorebi.media.RemotePlaybackCapabilities
 import com.beeregg2001.komorebi.media.SystemMediaSession
+import com.beeregg2001.komorebi.ui.player.PlaybackLoadingNotice
 import com.beeregg2001.komorebi.ui.player.PlaybackMediaInfo
 import com.beeregg2001.komorebi.ui.player.PlaybackUiCapabilities
 import com.beeregg2001.komorebi.ui.player.PlayerBufferProfile
 import com.beeregg2001.komorebi.ui.player.PlayerCropMode
 import com.beeregg2001.komorebi.ui.player.PlayerProfile
+import com.beeregg2001.komorebi.ui.player.PlayerProgramPanel
+import com.beeregg2001.komorebi.ui.player.PlayerProgramPresentation
 import com.beeregg2001.komorebi.ui.player.PlayerRuntime
+import com.beeregg2001.komorebi.ui.player.PlayerScreenOffOverlay
 import com.beeregg2001.komorebi.ui.player.PlayerSurface
+import com.beeregg2001.komorebi.ui.player.PlayerWallClock
+import com.beeregg2001.komorebi.ui.player.PlayerZoomOrigin
+import com.beeregg2001.komorebi.ui.screensaver.TrackPlayerIdle
 import com.beeregg2001.komorebi.ui.theme.KomorebiTheme
+import com.beeregg2001.komorebi.ui.video.player.policy.NEXT_EPISODE_COUNTDOWN_WINDOW_MS
 import com.beeregg2001.komorebi.util.playbackHttpDataSourceFactory
 import com.beeregg2001.komorebi.viewmodel.JellyfinPlayerViewModel
 import com.beeregg2001.komorebi.viewmodel.SettingsViewModel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
+import java.time.ZonedDateTime
 
 private const val TAG = "JellyfinPlayerScreen"
 
@@ -133,9 +152,9 @@ fun JellyfinPlayerScreen(
             initialPositionMs = activeInitialPositionMs,
             prevEpisode = prevEpisode,
             nextEpisode = nextEpisode,
-            onSwitchEpisode = { target ->
+            onSwitchEpisode = { target, startFromZero ->
                 activeItem = target
-                activeInitialPositionMs = target.playbackPositionMs
+                activeInitialPositionMs = if (startFromZero) 0L else target.playbackPositionMs
             },
             showControls = showControls,
             onShowControlsChange = onShowControlsChange,
@@ -158,7 +177,7 @@ private fun JellyfinPlayerContent(
     initialPositionMs: Long,
     prevEpisode: JellyfinVodItem?,
     nextEpisode: JellyfinVodItem?,
-    onSwitchEpisode: (JellyfinVodItem) -> Unit,
+    onSwitchEpisode: (JellyfinVodItem, Boolean) -> Unit,
     showControls: Boolean,
     onShowControlsChange: (Boolean) -> Unit,
     isSubMenuOpen: Boolean,
@@ -173,10 +192,18 @@ private fun JellyfinPlayerContent(
     val context = LocalContext.current
     val colors = KomorebiTheme.colors
     val state = rememberVideoPlayerState()
+
     val timeFormat by settingsViewModel.timeFormat.collectAsState()
+    val playerClockMode by settingsViewModel.playerClockMode.collectAsState()
     val playerUiMode by settingsViewModel.playerUiMode.collectAsState()
     val videoPlaybackSpeedStr by settingsViewModel.videoPlaybackSpeed.collectAsState()
     val isModern = playerUiMode == "MODERN"
+
+    var isScreenOff by remember { mutableStateOf(false) }
+    val isDeviceInteractive = LocalDeviceInteractive.current
+    LaunchedEffect(isDeviceInteractive, isPiPMode) {
+        if (!isDeviceInteractive || isPiPMode) isScreenOff = false
+    }
 
     val playbackInfo by jellyfinPlayerViewModel.playbackInfo.collectAsState()
     val serverConfig by jellyfinPlayerViewModel.serverConfig.collectAsState()
@@ -189,12 +216,23 @@ private fun JellyfinPlayerContent(
     var hasReportedStart by remember(item.id) { mutableStateOf(false) }
     var durationMs by remember(item.id) { mutableLongStateOf(item.durationMs) }
     var positionMs by remember(item.id) { mutableLongStateOf(initialPositionMs.coerceAtLeast(0L)) }
+    var livePlaybackPositionMs by remember(item.id) { mutableLongStateOf(initialPositionMs.coerceAtLeast(0L)) }
     var currentTracks by remember(item.id) { mutableStateOf(Tracks.EMPTY) }
-    var isInfoOpen by remember(item.id) { mutableStateOf(false) }
-    var isTrackMenuOpen by remember(item.id) { mutableStateOf(false) }
 
-    val rootFocusRequester = remember { FocusRequester() }
+    var isProgramInfoOpen by remember(item.id) { mutableStateOf(false) }
+    var isModernSettingsOpen by remember(item.id) { mutableStateOf(false) }
+    var isTrackPanelOpen by remember(item.id) { mutableStateOf(false) }
+    var hasAutoStartedNextEpisode by remember(item.id) { mutableStateOf(false) }
+    var isNextEpisodeCountdownCancelled by remember(item.id) { mutableStateOf(false) }
+
+    val mainFocusRequester = remember { FocusRequester() }
+    val subMenuFocusRequester = remember { FocusRequester() }
     val controlsFocusRequester = remember { FocusRequester() }
+    val programInfoCloseFocusRequester = remember { FocusRequester() }
+    val errorRetryFocusRequester = remember { FocusRequester() }
+
+    val isSubOverlayOpen = isSubMenuOpen || isModernSettingsOpen || isProgramInfoOpen || isTrackPanelOpen
+    val activeError = resolveError ?: playerError
 
     LaunchedEffect(item.id, initialPositionMs) {
         jellyfinPlayerViewModel.resolvePlayback(item, initialPositionMs)
@@ -224,6 +262,43 @@ private fun JellyfinPlayerContent(
     }
     val player = playerRuntime.player
 
+    val audioGroups = remember(currentTracks) {
+        currentTracks.groups.filter { it.type == C.TRACK_TYPE_AUDIO }
+    }
+    val textGroups = remember(currentTracks) {
+        currentTracks.groups.filter { it.type == C.TRACK_TYPE_TEXT }
+    }
+    val subtitleSummary = remember(state.isSubtitleEnabled, textGroups) {
+        val selectedIdx = textGroups.indexOfFirst { it.isSelected }
+        if (!state.isSubtitleEnabled || selectedIdx < 0) "OFF" else "Sub ${selectedIdx + 1}"
+    }
+
+    val toggleSubtitleTrack: () -> Unit = {
+        val nextEnabled = !state.isSubtitleEnabled
+        state.isSubtitleEnabled = nextEnabled
+        player.trackSelectionParameters = player.trackSelectionParameters
+            .buildUpon()
+            .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, !nextEnabled)
+            .build()
+        onShowToast(if (nextEnabled) "字幕: ON" else "字幕: OFF")
+    }
+
+    val cycleAudioTrack: () -> Unit = {
+        if (audioGroups.size > 1) {
+            val currentIdx = audioGroups.indexOfFirst { it.isSelected }.coerceAtLeast(0)
+            val nextIdx = (currentIdx + 1) % audioGroups.size
+            val nextGroup = audioGroups[nextIdx]
+            player.trackSelectionParameters = player.trackSelectionParameters
+                .buildUpon()
+                .setOverrideForType(TrackSelectionOverride(nextGroup.mediaTrackGroup, 0))
+                .build()
+            val label = resolveAudioLabel(nextGroup, nextIdx, playbackInfo)
+            onShowToast("音声: $label")
+        } else {
+            toggleRecordedAudio(state, onShowToast)
+        }
+    }
+
     DisposableEffect(playerRuntime, item.id) {
         val removeListener = playerRuntime.addListener(object : Player.Listener {
             override fun onPlaybackStateChanged(playbackState: Int) {
@@ -233,8 +308,11 @@ private fun JellyfinPlayerContent(
                     if (player.duration > 0L) durationMs = player.duration
                 }
                 if (playbackState == Player.STATE_ENDED) {
-                    if (nextEpisode != null) {
-                        onSwitchEpisode(nextEpisode)
+                    val target = nextEpisode
+                    if (target != null && !hasAutoStartedNextEpisode && !isNextEpisodeCountdownCancelled) {
+                        hasAutoStartedNextEpisode = true
+                        onShowControlsChange(false)
+                        onSwitchEpisode(target, true)
                     } else {
                         onShowControlsChange(true)
                     }
@@ -245,7 +323,7 @@ private fun JellyfinPlayerContent(
                 state.isPlayerPlaying = isPlaying
                 val info = playbackInfo
                 if (hasReportedStart && info != null) {
-                    val pos = player.currentPosition.coerceAtLeast(0L)
+                    val pos = currentPositionMs(player, positionMs)
                     positionMs = pos
                     jellyfinPlayerViewModel.reportPlaybackProgress(
                         config = serverConfig,
@@ -258,16 +336,23 @@ private fun JellyfinPlayerContent(
 
             override fun onTracksChanged(tracks: Tracks) {
                 currentTracks = tracks
+                val textDisabled = player.trackSelectionParameters.disabledTrackTypes.contains(C.TRACK_TYPE_TEXT)
+                val hasSelectedText = tracks.groups.any { it.type == C.TRACK_TYPE_TEXT && it.isSelected }
+                state.isSubtitleEnabled = !textDisabled && hasSelectedText
             }
 
             override fun onPlayerError(error: PlaybackException) {
                 isBuffering = false
                 playerError = error.localizedMessage ?: "再生中にエラーが発生しました (${error.errorCodeName})"
+                isProgramInfoOpen = false
+                isModernSettingsOpen = false
+                isTrackPanelOpen = false
+                onSubMenuToggle(false)
                 onShowControlsChange(true)
             }
         })
         onDispose {
-            val pos = runCatching { player.currentPosition.coerceAtLeast(0L) }.getOrDefault(positionMs)
+            val pos = currentPositionMs(player, positionMs)
             val info = playbackInfo
             if (info != null) {
                 jellyfinPlayerViewModel.reportPlaybackStopped(serverConfig, info, pos)
@@ -299,11 +384,21 @@ private fun JellyfinPlayerContent(
         playerRuntime.load(mediaItem, initialPositionMs.coerceAtLeast(0L), playWhenReady = true)
     }
 
-    // Saved playback speed
     LaunchedEffect(playerRuntime, videoPlaybackSpeedStr) {
         val saved = videoPlaybackSpeedStr.toFloatOrNull()?.takeIf { it in PLAYBACK_SPEEDS } ?: 1.0f
         state.currentSpeed = saved
         player.setPlaybackSpeed(saved)
+    }
+
+    LaunchedEffect(isModern) {
+        if (isModern) onSubMenuToggle(false) else isModernSettingsOpen = false
+    }
+
+    LaunchedEffect(player, isScreenOff) {
+        player.trackSelectionParameters = player.trackSelectionParameters
+            .buildUpon()
+            .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, isScreenOff)
+            .build()
     }
 
     // Report Sessions/Playing once ready, and Progress every 10s
@@ -312,7 +407,7 @@ private fun JellyfinPlayerContent(
         if (!isReady) return@LaunchedEffect
         if (!hasReportedStart) {
             hasReportedStart = true
-            val startPos = player.currentPosition.coerceAtLeast(initialPositionMs)
+            val startPos = currentPositionMs(player, initialPositionMs)
             jellyfinPlayerViewModel.reportPlaybackStarted(
                 config = serverConfig,
                 info = info,
@@ -327,7 +422,7 @@ private fun JellyfinPlayerContent(
         if (!isReady || !state.isPlayerPlaying) return@LaunchedEffect
         while (isActive) {
             delay(10_000L)
-            val pos = player.currentPosition.coerceAtLeast(0L)
+            val pos = currentPositionMs(player, positionMs)
             positionMs = pos
             jellyfinPlayerViewModel.reportPlaybackProgress(
                 config = serverConfig,
@@ -338,23 +433,127 @@ private fun JellyfinPlayerContent(
         }
     }
 
-    // Auto-hide controls while playing
-    LaunchedEffect(showControls, state.isPlayerPlaying, state.lastInteractionTime, isTrackMenuOpen, isInfoOpen, isPiPMode) {
-        if (isPiPMode || isTrackMenuOpen || isInfoOpen) return@LaunchedEffect
-        if (showControls && state.isPlayerPlaying) {
-            delay(4_500L)
+    // Next-episode countdown tracking (mirrors SmbPlayerScreen)
+    val nextEpisodeCountdownStartMs = remember(durationMs) {
+        (durationMs - NEXT_EPISODE_COUNTDOWN_WINDOW_MS).coerceAtLeast(0L)
+    }
+    val nextEpisodeCountdownEndMs = durationMs.coerceAtLeast(nextEpisodeCountdownStartMs)
+    val nextEpisodeCountdownRemainingMs =
+        (nextEpisodeCountdownEndMs - livePlaybackPositionMs).coerceAtLeast(0L)
+    val showNextEpisodeCountdown =
+        nextEpisode != null &&
+            !isPiPMode &&
+            !hasAutoStartedNextEpisode &&
+            !isNextEpisodeCountdownCancelled &&
+            !state.directionalSeek.isHolding &&
+            isReady &&
+            activeError == null &&
+            durationMs > NEXT_EPISODE_COUNTDOWN_WINDOW_MS &&
+            livePlaybackPositionMs >= nextEpisodeCountdownStartMs
+    val nextEpisodeCountdownProgress = recordedCountdownProgress(
+        nextEpisodeCountdownStartMs,
+        nextEpisodeCountdownEndMs,
+        nextEpisodeCountdownRemainingMs,
+    )
+
+    LaunchedEffect(
+        player,
+        isReady,
+        activeError,
+        durationMs,
+        nextEpisode?.id,
+        state.isPlayerPlaying,
+        hasAutoStartedNextEpisode,
+        isNextEpisodeCountdownCancelled,
+    ) {
+        livePlaybackPositionMs = currentPositionMs(player, positionMs)
+        if (
+            !isReady ||
+            activeError != null ||
+            nextEpisode == null ||
+            durationMs <= NEXT_EPISODE_COUNTDOWN_WINDOW_MS ||
+            hasAutoStartedNextEpisode ||
+            isNextEpisodeCountdownCancelled
+        ) {
+            return@LaunchedEffect
+        }
+        while (isActive) {
+            val currentPos = currentPositionMs(player, positionMs)
+            livePlaybackPositionMs = currentPos
+            val delayMs = when {
+                currentPos >= nextEpisodeCountdownStartMs -> 100L
+                state.isPlayerPlaying -> 500L
+                else -> 1_000L
+            }
+            delay(delayMs)
+        }
+    }
+
+    LaunchedEffect(
+        showNextEpisodeCountdown,
+        nextEpisodeCountdownRemainingMs,
+        nextEpisode?.id,
+        isSubOverlayOpen,
+    ) {
+        val target = nextEpisode
+        if (
+            showNextEpisodeCountdown &&
+            !isSubOverlayOpen &&
+            nextEpisodeCountdownRemainingMs <= 500L &&
+            !hasAutoStartedNextEpisode &&
+            !isNextEpisodeCountdownCancelled &&
+            target != null
+        ) {
+            hasAutoStartedNextEpisode = true
+            onShowControlsChange(false)
+            onSwitchEpisode(target, true)
+        }
+    }
+
+    val playNextEpisodeNow: () -> Unit = {
+        val target = nextEpisode
+        if (target != null && !hasAutoStartedNextEpisode) {
+            hasAutoStartedNextEpisode = true
+            onShowControlsChange(false)
+            onSwitchEpisode(target, true)
+        }
+    }
+    val cancelNextEpisodeCountdown: () -> Unit = {
+        isNextEpisodeCountdownCancelled = true
+    }
+
+    // Directional seek acceleration & auto-hide controls (mirrors SmbPlayerScreen)
+    RunRecordedDirectionalSeek(
+        state = state,
+        playbackIdentity = player,
+        enabled = !isPiPMode && !isSubOverlayOpen && !showNextEpisodeCountdown &&
+            isReady && activeError == null && state.crop.mode == PlayerCropMode.HIDDEN,
+        durationMs = durationMs,
+    )
+    LaunchedEffect(showControls) { if (!showControls) state.directionalSeek.cancel() }
+    LaunchedEffect(
+        showControls,
+        isSubMenuOpen,
+        isModernSettingsOpen,
+        isProgramInfoOpen,
+        isTrackPanelOpen,
+        state.crop.mode,
+        state.lastInteractionTime,
+        state.isSeekBarFocused,
+        state.directionalSeek.isHolding,
+        state.isPlayerPlaying,
+        isPiPMode,
+    ) {
+        if (!isPiPMode && showControls && state.isPlayerPlaying && !isSubMenuOpen &&
+            !isModernSettingsOpen && !isProgramInfoOpen && !isTrackPanelOpen &&
+            !state.isSeekBarFocused && !state.directionalSeek.isHolding &&
+            state.crop.mode == PlayerCropMode.HIDDEN
+        ) {
+            delay(5_000L)
             onShowControlsChange(false)
         }
     }
 
-    // Keep system media session synced for PiP & remote transport
-    SystemMediaSession(
-        player = player,
-        title = item.name,
-        subtitle = item.seriesName ?: "Jellyfin",
-    )
-
-    val isAnySubOverlayOpen = isSubMenuOpen || isTrackMenuOpen || isInfoOpen
     val displayTitle = remember(item) {
         buildString {
             if (!item.seriesName.isNullOrBlank() && item.seriesName != item.name) {
@@ -367,26 +566,117 @@ private fun JellyfinPlayerContent(
         }
     }
     val mediaInfo = remember(item.id, displayTitle) {
-        PlaybackMediaInfo(
-            stableId = "jellyfin:${item.id}",
-            title = displayTitle,
-        )
+        PlaybackMediaInfo.jellyfin(item = item, displayTitle = displayTitle)
+    }
+    val nextEpisodeTitle = remember(nextEpisode) {
+        nextEpisode?.let { ep ->
+            val epPrefix = ep.indexNumber?.let { "第${it}話 " } ?: ""
+            "$epPrefix${ep.name}"
+        }
+    }
+
+    TrackPlayerIdle(player, displayTitle, item.seriesName ?: "Jellyfin")
+
+    SystemMediaSession(
+        player = player,
+        title = displayTitle,
+        subtitle = item.seriesName ?: "Jellyfin",
+        mediaType = MediaMetadata.MEDIA_TYPE_VIDEO,
+        isLoading = isResolving || isBuffering,
+        onSeekRelative = { delta ->
+            val target = (currentPositionMs(player, positionMs) + delta).coerceAtLeast(0L)
+            player.seekTo(if (durationMs > 0L) target.coerceAtMost(durationMs) else target)
+        },
+        onStop = onBackPressed,
+        remoteCapabilities = RemotePlaybackCapabilities(
+            seekTo = { targetMs -> player.seekTo(targetMs.coerceAtLeast(0L)) },
+            cycleAudioTrack = cycleAudioTrack,
+            toggleSubtitle = toggleSubtitleTrack,
+            setPlaybackSpeed = { speed ->
+                val clamped = PLAYBACK_SPEEDS.minByOrNull { kotlin.math.abs(it - speed) } ?: 1.0f
+                state.currentSpeed = clamped
+                player.setPlaybackSpeed(clamped)
+                onShowToast("速度: ${clamped}x")
+                settingsViewModel.updateVideoPlaybackSpeed(clamped)
+            },
+            cyclePlaybackSpeed = {
+                cycleRecordedPlaybackSpeed(state, player, onShowToast)
+                settingsViewModel.updateVideoPlaybackSpeed(state.currentSpeed)
+            },
+            toggleLCrop = {
+                toggleRecordedLCrop(state) {
+                    isModernSettingsOpen = false
+                    onSubMenuToggle(false)
+                    onShowControlsChange(false)
+                }
+            },
+            audioMode = state.currentAudioMode.name,
+            isSubtitleEnabled = state.isSubtitleEnabled,
+            canChangeSpeed = true,
+            isLCropEnabled = state.crop.isEnabled,
+        ),
+    )
+
+    LaunchedEffect(
+        showControls,
+        isSubMenuOpen,
+        isModernSettingsOpen,
+        isProgramInfoOpen,
+        isTrackPanelOpen,
+        showNextEpisodeCountdown,
+        isReady,
+        activeError,
+        state.crop.mode,
+        isPiPMode,
+    ) {
+        if (isPiPMode || state.crop.mode != PlayerCropMode.HIDDEN || showNextEpisodeCountdown) return@LaunchedEffect
+        withFrameNanos { }
+        when {
+            activeError != null -> errorRetryFocusRequester.safeRequestFocusWithRetry(
+                tag = TAG,
+                isCurrent = { activeError != null && !isPiPMode },
+            )
+            isProgramInfoOpen -> programInfoCloseFocusRequester.safeRequestFocusWithRetry(
+                tag = TAG,
+                isCurrent = { isProgramInfoOpen && !isPiPMode },
+            )
+            isSubMenuOpen -> subMenuFocusRequester.safeRequestFocusWithRetry(
+                tag = TAG,
+                isCurrent = { isSubMenuOpen && !isPiPMode },
+            )
+            !isModernSettingsOpen && !isTrackPanelOpen && isReady && showControls -> {
+                controlsFocusRequester.safeRequestFocusWithRetry(
+                    tag = TAG,
+                    isCurrent = {
+                        !isModernSettingsOpen && !isSubMenuOpen && !isProgramInfoOpen && !isTrackPanelOpen &&
+                            !showNextEpisodeCountdown && isReady && activeError == null &&
+                            showControls && state.crop.mode == PlayerCropMode.HIDDEN
+                    },
+                )
+            }
+            !isModernSettingsOpen && !isTrackPanelOpen && isReady -> {
+                mainFocusRequester.safeRequestFocusWithRetry(
+                    tag = TAG,
+                    isCurrent = {
+                        !isModernSettingsOpen && !isSubMenuOpen && !isProgramInfoOpen && !isTrackPanelOpen &&
+                            !showNextEpisodeCountdown && isReady && activeError == null &&
+                            !showControls && state.crop.mode == PlayerCropMode.HIDDEN
+                    },
+                )
+            }
+        }
     }
 
     BackHandler(enabled = !isPiPMode) {
         when {
-            isTrackMenuOpen -> isTrackMenuOpen = false
-            isInfoOpen -> isInfoOpen = false
+            state.crop.mode != PlayerCropMode.HIDDEN -> closeRecordedLCrop(state)
+            isTrackPanelOpen -> isTrackPanelOpen = false
+            isProgramInfoOpen -> isProgramInfoOpen = false
+            isModernSettingsOpen -> isModernSettingsOpen = false
             isSubMenuOpen -> onSubMenuToggle(false)
+            showNextEpisodeCountdown -> cancelNextEpisodeCountdown()
             showControls -> onShowControlsChange(false)
             else -> onBackPressed()
-        }
-    }
-
-    LaunchedEffect(isPiPMode, isAnySubOverlayOpen) {
-        if (!isPiPMode && !isAnySubOverlayOpen) {
-            withFrameNanos { }
-            rootFocusRequester.safeRequestFocus(TAG)
         }
     }
 
@@ -394,21 +684,20 @@ private fun JellyfinPlayerContent(
         modifier = Modifier
             .fillMaxSize()
             .background(Color.Black)
-            .focusRequester(rootFocusRequester)
-            .focusable()
             .onPreviewKeyEvent { event ->
                 state.handleKeyEvent(
                     keyEvent = event,
                     isPiPMode = isPiPMode,
                     isModern = isModern,
                     showControls = showControls,
-                    isSubOverlayOpen = isAnySubOverlayOpen || !isReady || state.crop.mode != PlayerCropMode.HIDDEN,
+                    isSubOverlayOpen = isSubOverlayOpen || showNextEpisodeCountdown ||
+                        !isReady || activeError != null || state.crop.mode != PlayerCropMode.HIDDEN,
                     chapters = emptyList(),
                     canOpenSceneSearch = false,
                     totalDurationMs = durationMs,
-                    getCurrentPositionMs = { player.currentPosition.coerceAtLeast(positionMs) },
+                    getCurrentPositionMs = { currentPositionMs(player, positionMs) },
                     performSeek = { target ->
-                        val clamped = target.coerceIn(0L, durationMs.coerceAtLeast(target))
+                        val clamped = if (durationMs > 0L) target.coerceIn(0L, durationMs) else target.coerceAtLeast(0L)
                         positionMs = clamped
                         player.seekTo(clamped)
                     },
@@ -417,17 +706,17 @@ private fun JellyfinPlayerContent(
                     onPiPRequested = onPiPRequested,
                     onBackPressed = onBackPressed,
                     onSceneSearchToggle = {},
-                    onSettingsMenuToggle = { isTrackMenuOpen = true },
+                    onSettingsMenuToggle = { isModernSettingsOpen = true },
                     onChapterListToggle = {},
                     onSubMenuToggle = onSubMenuToggle,
                     exoPlayerIsPlaying = player.isPlaying,
                     onPause = player::pause,
                     onPlay = player::play,
                     onSkipPreviousChapter = {
-                        prevEpisode?.let(onSwitchEpisode)
+                        prevEpisode?.let { onSwitchEpisode(it, false) }
                     },
                     onSkipNextChapter = {
-                        nextEpisode?.let(onSwitchEpisode)
+                        nextEpisode?.let { onSwitchEpisode(it, false) }
                     },
                     onSpeedUp = {
                         val idx = PLAYBACK_SPEEDS.indexOf(state.currentSpeed).coerceAtLeast(0)
@@ -450,16 +739,309 @@ private fun JellyfinPlayerContent(
     ) {
         PlayerSurface(
             player = player,
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    if (state.crop.isEnabled) {
+                        scaleX = state.crop.zoomPercent / 100f
+                        scaleY = state.crop.zoomPercent / 100f
+                        translationX = size.width * state.crop.xPercent / 100f
+                        translationY = size.height * state.crop.yPercent / 100f
+                        transformOrigin = when (state.crop.origin) {
+                            PlayerZoomOrigin.TopLeft -> TransformOrigin(0f, 0f)
+                            PlayerZoomOrigin.TopRight -> TransformOrigin(1f, 0f)
+                            PlayerZoomOrigin.BottomLeft -> TransformOrigin(0f, 1f)
+                            PlayerZoomOrigin.BottomRight -> TransformOrigin(1f, 1f)
+                        }
+                    }
+                }
+                .focusRequester(mainFocusRequester)
+                .focusable(
+                    !isPiPMode && !isSubOverlayOpen && isReady && activeError == null &&
+                        state.crop.mode == PlayerCropMode.HIDDEN,
+                ),
         )
 
-        if (!isPiPMode && (isResolving || isBuffering) && resolveError == null && playerError == null) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(color = colors.accent)
+        if (!isPiPMode && (isResolving || isBuffering) && activeError == null && !isSubOverlayOpen) {
+            PlaybackLoadingNotice()
+        }
+
+        if (showControls && !isSubOverlayOpen && state.crop.mode == PlayerCropMode.HIDDEN && !isPiPMode && activeError == null) {
+            val endTime = remember(timeFormat, player, positionMs, durationMs, state.currentSpeed) {
+                { current: ZonedDateTime ->
+                    recordedEndTimeLabel(
+                        current,
+                        timeFormat,
+                        currentPositionMs(player, positionMs),
+                        durationMs,
+                        state.currentSpeed,
+                    )
+                }
+            }
+            PlayerWallClock(
+                timeFormat = timeFormat,
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .padding(24.dp),
+                showCurrentTime = playerClockMode.showsCurrentTime(null),
+                secondaryText = endTime,
+            )
+        }
+
+        if (!isPiPMode && activeError == null) {
+            PlayerControls(
+                mediaInfo = mediaInfo,
+                capabilities = PlaybackUiCapabilities.Smb,
+                timeFormat = timeFormat,
+                allComments = emptyList(),
+                tiledThumbnailUrl = null,
+                isVisible = showControls && !isTrackPanelOpen && state.crop.mode == PlayerCropMode.HIDDEN,
+                isSeekingPreviewVisible = false,
+                isModernUi = isModern,
+                isPlaying = state.isPlayerPlaying,
+                playbackSpeed = state.currentSpeed,
+                hasChapters = prevEpisode != null || nextEpisode != null,
+                initialPositionMs = positionMs,
+                totalDurationMs = durationMs,
+                initialBufferedPositionMs = player.bufferedPosition.coerceAtLeast(positionMs),
+                displayPositionMsProvider = { currentPositionMs(player, positionMs) },
+                seekPreviewPositionMs = { state.directionalSeek.previewPositionMs },
+                displayBufferedPositionMsProvider = { player.bufferedPosition.coerceAtLeast(currentPositionMs(player, positionMs)) },
+                controlsFocusRequester = controlsFocusRequester,
+                onSeekBarFocusChanged = { state.isSeekBarFocused = it },
+                onPlayPauseToggle = {
+                    if (player.isPlaying) player.pause() else player.play()
+                    state.lastInteractionTime = System.currentTimeMillis()
+                },
+                onSeekBack = {
+                    val target = (currentPositionMs(player, positionMs) - 10_000L).coerceAtLeast(0L)
+                    positionMs = target
+                    player.seekTo(target)
+                    state.lastInteractionTime = System.currentTimeMillis()
+                },
+                onSeekForward = {
+                    val target = (currentPositionMs(player, positionMs) + 30_000L).let {
+                        if (durationMs > 0L) it.coerceAtMost(durationMs) else it.coerceAtLeast(0L)
+                    }
+                    positionMs = target
+                    player.seekTo(target)
+                    state.lastInteractionTime = System.currentTimeMillis()
+                },
+                onSkipPreviousChapter = { prevEpisode?.let { onSwitchEpisode(it, false) } },
+                onSkipNextChapter = { nextEpisode?.let { onSwitchEpisode(it, false) } },
+                onChapterListToggle = {},
+                onInfoToggle = {
+                    isProgramInfoOpen = true
+                    onSubMenuToggle(false)
+                },
+                onSettingsToggle = {
+                    if (isModern) isModernSettingsOpen = true else onSubMenuToggle(true)
+                },
+            )
+        }
+
+        VideoTopSubMenuUI(
+            mediaInfo = mediaInfo,
+            currentProgram = null,
+            seriesPrograms = emptyList(),
+            quickPrograms = emptyList(),
+            backendType = "",
+            konomiIp = "",
+            konomiPort = "",
+            currentAudioMode = state.currentAudioMode,
+            currentSpeed = state.currentSpeed,
+            isSubtitleEnabled = state.isSubtitleEnabled,
+            subtitleLanguages = emptyList(),
+            currentSubtitleLanguageId = 1,
+            currentQuality = state.currentQuality,
+            isCommentEnabled = false,
+            isLCropEnabled = state.crop.isEnabled,
+            cmSkipMode = CmSkipMode.OFF,
+            hdrRenderMode = "",
+            isHdrRenderModeSupported = false,
+            isDataBroadcastingAvailable = false,
+            isDataBroadcastingActive = false,
+            availableQualities = emptyList(),
+            focusRequester = subMenuFocusRequester,
+            onAudioToggle = cycleAudioTrack,
+            onSpeedToggle = {
+                cycleRecordedPlaybackSpeed(state, player, onShowToast)
+                settingsViewModel.updateVideoPlaybackSpeed(state.currentSpeed)
+            },
+            onProgramInfo = {
+                isProgramInfoOpen = true
+                onSubMenuToggle(false)
+            },
+            onSubtitleToggle = toggleSubtitleTrack,
+            subtitleSummary = subtitleSummary,
+            onSubtitleSettingsClick = {
+                onSubMenuToggle(false)
+                isTrackPanelOpen = true
+            },
+            onSubtitleLanguageToggle = {},
+            onQualitySelect = {},
+            onCommentToggle = {},
+            onLCropToggle = {
+                toggleRecordedLCrop(state) {
+                    onSubMenuToggle(false)
+                    onShowControlsChange(false)
+                }
+            },
+            onCmSkipModeToggle = {},
+            onHdrRenderModeToggle = {},
+            onDataBroadcastingToggle = {},
+            onVideoSelect = {},
+            isVisible = isSubMenuOpen && !isPiPMode,
+            onCloseMenu = { onSubMenuToggle(false) },
+            onPiPRequested = onPiPRequested,
+            onScreenOff = {
+                onSubMenuToggle(false)
+                isScreenOff = true
+            },
+            capabilities = PlaybackUiCapabilities.Smb,
+        )
+
+        AnimatedVisibility(
+            visible = isModernSettingsOpen && !isPiPMode,
+            enter = fadeIn(),
+            exit = fadeOut(),
+        ) {
+            ModernVideoSettingsOverlay(
+                currentAudioMode = state.currentAudioMode,
+                currentSpeed = state.currentSpeed,
+                isSubtitleEnabled = state.isSubtitleEnabled,
+                currentQuality = state.currentQuality,
+                isCommentEnabled = false,
+                isLCropEnabled = state.crop.isEnabled,
+                cmSkipMode = CmSkipMode.OFF,
+                availableQualities = emptyList(),
+                onAudioToggle = cycleAudioTrack,
+                onSpeedToggle = {
+                    cycleRecordedPlaybackSpeed(state, player, onShowToast)
+                    settingsViewModel.updateVideoPlaybackSpeed(state.currentSpeed)
+                },
+                onSubtitleToggle = toggleSubtitleTrack,
+                subtitleSummary = subtitleSummary,
+                onSubtitleSettingsClick = {
+                    isModernSettingsOpen = false
+                    isTrackPanelOpen = true
+                },
+                onQualitySelect = {},
+                onCommentToggle = {},
+                onLCropToggle = {
+                    toggleRecordedLCrop(state) {
+                        isModernSettingsOpen = false
+                        onShowControlsChange(false)
+                    }
+                },
+                onCmSkipModeToggle = {},
+                capabilities = PlaybackUiCapabilities.Smb,
+                onClose = { isModernSettingsOpen = false },
+            )
+        }
+
+        if (isTrackPanelOpen && !isPiPMode) {
+            JellyfinTrackPanel(
+                player = player,
+                audioGroups = audioGroups,
+                textGroups = textGroups,
+                playbackInfo = playbackInfo,
+                isSubtitleEnabled = state.isSubtitleEnabled,
+                prevEpisode = prevEpisode,
+                nextEpisode = nextEpisode,
+                onSelectSubtitleOff = {
+                    state.isSubtitleEnabled = false
+                    player.trackSelectionParameters = player.trackSelectionParameters
+                        .buildUpon()
+                        .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
+                        .build()
+                    onShowToast("字幕: OFF")
+                },
+                onSelectSubtitleTrack = { group ->
+                    state.isSubtitleEnabled = true
+                    player.trackSelectionParameters = player.trackSelectionParameters
+                        .buildUpon()
+                        .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
+                        .setOverrideForType(TrackSelectionOverride(group.mediaTrackGroup, 0))
+                        .build()
+                },
+                onSelectAudioTrack = { group ->
+                    player.trackSelectionParameters = player.trackSelectionParameters
+                        .buildUpon()
+                        .setOverrideForType(TrackSelectionOverride(group.mediaTrackGroup, 0))
+                        .build()
+                },
+                onSwitchEpisode = { target ->
+                    isTrackPanelOpen = false
+                    onSwitchEpisode(target, false)
+                },
+                onClose = { isTrackPanelOpen = false },
+            )
+        }
+
+        AnimatedVisibility(
+            visible = !isPiPMode && state.crop.mode != PlayerCropMode.HIDDEN,
+            enter = fadeIn(),
+            exit = fadeOut(),
+            modifier = Modifier.zIndex(5f),
+        ) {
+            VideoLCropOverlay(
+                state = state,
+                onClose = { closeRecordedLCrop(state) },
+            )
+        }
+
+        if (isProgramInfoOpen && !isPiPMode) {
+            val presentation = remember(item, displayTitle, playbackInfo) {
+                PlayerProgramPresentation.jellyfin(
+                    item = item,
+                    displayTitle = displayTitle,
+                    playbackInfo = playbackInfo,
+                )
+            }
+            BackHandler { isProgramInfoOpen = false }
+            PlayerProgramPanel(
+                channelName = presentation.channelName,
+                logoUrl = presentation.logoUrl,
+                shouldCropLogo = presentation.shouldCropLogo,
+                title = presentation.title,
+                description = presentation.description,
+                detail = presentation.detail,
+                metadata = presentation.metadata,
+                scrollState = rememberScrollState(),
+                feedback = {
+                    Button(
+                        onClick = { isProgramInfoOpen = false },
+                        modifier = Modifier
+                            .width(120.dp)
+                            .focusRequester(programInfoCloseFocusRequester),
+                    ) { Text("閉じる") }
+                },
+            )
+        }
+
+        if (nextEpisodeTitle != null) {
+            AnimatedVisibility(
+                visible = showNextEpisodeCountdown && !isSubOverlayOpen,
+                enter = fadeIn(),
+                exit = fadeOut(),
+                modifier = Modifier.align(Alignment.BottomEnd),
+            ) {
+                NextEpisodeCountdownOverlay(
+                    title = nextEpisodeTitle,
+                    progress = nextEpisodeCountdownProgress,
+                    onPlayNow = playNextEpisodeNow,
+                    onCancel = cancelNextEpisodeCountdown,
+                )
             }
         }
 
-        val activeError = resolveError ?: playerError
+        if (isScreenOff && !isPiPMode) {
+            PlayerScreenOffOverlay(
+                onDismiss = { isScreenOff = false },
+            )
+        }
+
         if (!isPiPMode && activeError != null) {
             Box(
                 modifier = Modifier
@@ -475,139 +1057,33 @@ private fun JellyfinPlayerContent(
                     )
                     Spacer(Modifier.height(16.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Button(onClick = {
-                            playerError = null
-                            jellyfinPlayerViewModel.resolvePlayback(item, positionMs)
-                        }) {
+                        Button(
+                            onClick = {
+                                playerError = null
+                                jellyfinPlayerViewModel.resolvePlayback(item, positionMs)
+                            },
+                            modifier = Modifier.focusRequester(errorRetryFocusRequester),
+                            colors = ButtonDefaults.colors(
+                                containerColor = colors.surface,
+                                contentColor = colors.textPrimary,
+                                focusedContainerColor = colors.textPrimary,
+                                focusedContentColor = if (colors.isDark) Color.Black else Color.White,
+                            ),
+                        ) {
                             Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(6.dp))
                             Text("再試行")
                         }
-                        Button(onClick = onBackPressed) {
-                            Text("戻る")
-                        }
-                    }
-                }
-            }
-        }
-
-        if (!isPiPMode && activeError == null) {
-            PlayerControls(
-                mediaInfo = mediaInfo,
-                capabilities = PlaybackUiCapabilities.Smb,
-                timeFormat = timeFormat,
-                allComments = emptyList(),
-                tiledThumbnailUrl = null,
-                isVisible = showControls && !isTrackMenuOpen && !isInfoOpen,
-                isSeekingPreviewVisible = false,
-                isModernUi = isModern,
-                isPlaying = state.isPlayerPlaying,
-                playbackSpeed = state.currentSpeed,
-                hasChapters = prevEpisode != null || nextEpisode != null,
-                initialPositionMs = positionMs,
-                totalDurationMs = durationMs,
-                initialBufferedPositionMs = player.bufferedPosition.coerceAtLeast(0L),
-                displayPositionMsProvider = { player.currentPosition.coerceAtLeast(0L) },
-                displayBufferedPositionMsProvider = { player.bufferedPosition.coerceAtLeast(0L) },
-                controlsFocusRequester = controlsFocusRequester,
-                onSeekBarFocusChanged = { state.isSeekBarFocused = it },
-                onPlayPauseToggle = {
-                    if (player.isPlaying) player.pause() else player.play()
-                    state.lastInteractionTime = System.currentTimeMillis()
-                },
-                onSeekBack = {
-                    val target = (player.currentPosition - 10_000L).coerceAtLeast(0L)
-                    player.seekTo(target)
-                    state.lastInteractionTime = System.currentTimeMillis()
-                },
-                onSeekForward = {
-                    val target = (player.currentPosition + 30_000L).coerceAtMost(durationMs.coerceAtLeast(0L))
-                    player.seekTo(target)
-                    state.lastInteractionTime = System.currentTimeMillis()
-                },
-                onSkipPreviousChapter = { prevEpisode?.let(onSwitchEpisode) },
-                onSkipNextChapter = { nextEpisode?.let(onSwitchEpisode) },
-                onChapterListToggle = {},
-                onInfoToggle = { isInfoOpen = !isInfoOpen },
-                onSettingsToggle = { isTrackMenuOpen = true },
-            )
-        }
-
-        AnimatedVisibility(
-            visible = !isPiPMode && isTrackMenuOpen,
-            enter = fadeIn(),
-            exit = fadeOut(),
-            modifier = Modifier.zIndex(20f),
-        ) {
-            JellyfinTrackAndEpisodeMenu(
-                player = player,
-                tracks = currentTracks,
-                playbackInfo = playbackInfo,
-                currentSpeed = state.currentSpeed,
-                prevEpisode = prevEpisode,
-                nextEpisode = nextEpisode,
-                onSelectSpeed = { speed ->
-                    state.currentSpeed = speed
-                    player.setPlaybackSpeed(speed)
-                    settingsViewModel.updateVideoPlaybackSpeed(speed)
-                },
-                onSwitchEpisode = { target ->
-                    isTrackMenuOpen = false
-                    onSwitchEpisode(target)
-                },
-                onDismiss = { isTrackMenuOpen = false },
-            )
-        }
-
-        AnimatedVisibility(
-            visible = !isPiPMode && isInfoOpen,
-            enter = fadeIn(),
-            exit = fadeOut(),
-            modifier = Modifier.zIndex(20f),
-        ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(Color.Black.copy(alpha = 0.7f)),
-                contentAlignment = Alignment.Center,
-            ) {
-                Surface(
-                    onClick = { isInfoOpen = false },
-                    modifier = Modifier.width(520.dp),
-                    shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(14.dp)),
-                    colors = ClickableSurfaceDefaults.colors(
-                        containerColor = colors.surface,
-                        contentColor = colors.textPrimary,
-                    ),
-                ) {
-                    Column(modifier = Modifier.padding(24.dp)) {
-                        Text(
-                            text = displayTitle,
-                            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                            color = colors.textPrimary,
-                        )
-                        Spacer(Modifier.height(10.dp))
-                        playbackInfo?.let { info ->
-                            Text(
-                                text = "再生方式: ${info.playMethod.apiValue}",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = colors.accent,
-                            )
-                            Spacer(Modifier.height(8.dp))
-                        }
-                        if (item.overview.isNotBlank()) {
-                            Text(
-                                text = item.overview,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = colors.textSecondary,
-                            )
-                            Spacer(Modifier.height(16.dp))
-                        }
                         Button(
-                            onClick = { isInfoOpen = false },
-                            modifier = Modifier.align(Alignment.End),
+                            onClick = onBackPressed,
+                            colors = ButtonDefaults.colors(
+                                containerColor = colors.surface,
+                                contentColor = colors.textPrimary,
+                                focusedContainerColor = colors.textPrimary,
+                                focusedContentColor = if (colors.isDark) Color.Black else Color.White,
+                            ),
                         ) {
-                            Text("閉じる")
+                            Text("戻る")
                         }
                     }
                 }
@@ -617,76 +1093,160 @@ private fun JellyfinPlayerContent(
 }
 
 @Composable
-private fun JellyfinTrackAndEpisodeMenu(
+private fun JellyfinTrackPanel(
     player: Player,
-    tracks: Tracks,
+    audioGroups: List<Tracks.Group>,
+    textGroups: List<Tracks.Group>,
     playbackInfo: JellyfinVodPlaybackInfo?,
-    currentSpeed: Float,
+    isSubtitleEnabled: Boolean,
     prevEpisode: JellyfinVodItem?,
     nextEpisode: JellyfinVodItem?,
-    onSelectSpeed: (Float) -> Unit,
+    onSelectSubtitleOff: () -> Unit,
+    onSelectSubtitleTrack: (Tracks.Group) -> Unit,
+    onSelectAudioTrack: (Tracks.Group) -> Unit,
     onSwitchEpisode: (JellyfinVodItem) -> Unit,
-    onDismiss: () -> Unit,
+    onClose: () -> Unit,
 ) {
     val colors = KomorebiTheme.colors
-    val firstItemRequester = remember { FocusRequester() }
+    val initialFocusRequester = remember { FocusRequester() }
+    val isTextDisabled = player.trackSelectionParameters.disabledTrackTypes.contains(C.TRACK_TYPE_TEXT)
+    val isSubtitleOff = !isSubtitleEnabled || isTextDisabled || textGroups.none { it.isSelected }
+
+    BackHandler { onClose() }
+
     LaunchedEffect(Unit) {
         withFrameNanos { }
-        firstItemRequester.safeRequestFocus(TAG)
+        initialFocusRequester.safeRequestFocusWithRetry(tag = TAG)
     }
 
-    val audioGroups = remember(tracks) {
-        tracks.groups.filter { it.type == C.TRACK_TYPE_AUDIO }
+    val panelShape = RoundedCornerShape(topStart = 18.dp, bottomStart = 18.dp)
+    val panelBrush = remember {
+        Brush.horizontalGradient(
+            colors = listOf(
+                Color.Black.copy(alpha = 0.36f),
+                Color.Black.copy(alpha = 0.58f),
+            ),
+        )
     }
-    val textGroups = remember(tracks) {
-        tracks.groups.filter { it.type == C.TRACK_TYPE_TEXT }
-    }
-    val isTextDisabled = player.trackSelectionParameters.disabledTrackTypes.contains(C.TRACK_TYPE_TEXT)
+    val selectedTint = if (colors.isDark) colors.accent else Color.White
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color.Black.copy(alpha = 0.65f)),
+            .background(Color.Black.copy(alpha = 0.10f))
+            .zIndex(20f)
+            .onPreviewKeyEvent {
+                val code = it.nativeKeyEvent.keyCode
+                if (code == KeyEvent.KEYCODE_BACK || code == KeyEvent.KEYCODE_ESCAPE) {
+                    if (it.type == KeyEventType.KeyDown) onClose()
+                    true
+                } else false
+            },
         contentAlignment = Alignment.CenterEnd,
     ) {
-        Surface(
-            onClick = {},
+        Column(
             modifier = Modifier
-                .width(420.dp)
-                .fillMaxSize()
-                .padding(16.dp),
-            shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(16.dp)),
-            colors = ClickableSurfaceDefaults.colors(
-                containerColor = colors.surface,
-                contentColor = colors.textPrimary,
-            ),
-            border = ClickableSurfaceDefaults.border(
-                border = Border(BorderStroke(1.dp, colors.borderSubtle)),
-            ),
+                .fillMaxHeight()
+                .width(380.dp)
+                .clip(panelShape)
+                .background(panelBrush, panelShape)
+                .border(1.dp, Color.White.copy(alpha = 0.16f), panelShape)
+                .padding(horizontal = 24.dp, vertical = 28.dp),
         ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Default.Subtitles, contentDescription = null, tint = Color.White)
+                Spacer(Modifier.width(12.dp))
+                Text(
+                    text = "字幕・トラック設定",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White,
+                )
+            }
+            Spacer(Modifier.height(18.dp))
+
             Column(
                 modifier = Modifier
-                    .fillMaxSize()
                     .verticalScroll(rememberScrollState())
-                    .padding(20.dp),
+                    .weight(1f),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Text(
-                    text = "再生設定",
-                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                    text = "字幕トラック",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = Color.White.copy(alpha = 0.72f),
                 )
+                TrackPanelRow(
+                    title = "オフ (OFF)",
+                    selected = isSubtitleOff,
+                    selectedTint = selectedTint,
+                    onClick = onSelectSubtitleOff,
+                    modifier = if (isSubtitleOff) Modifier.focusRequester(initialFocusRequester) else Modifier,
+                )
+                textGroups.forEachIndexed { idx, group ->
+                    val format = group.getTrackFormat(0)
+                    val label = format.label?.takeIf { it.isNotBlank() }
+                        ?: playbackInfo?.subtitleStreams?.getOrNull(idx)?.displayTitle
+                        ?: format.language?.let { "字幕 ($it)" }
+                        ?: "字幕 ${idx + 1}"
+                    val selected = !isSubtitleOff && group.isSelected
+                    TrackPanelRow(
+                        title = "Sub ${idx + 1} · $label",
+                        selected = selected,
+                        selectedTint = selectedTint,
+                        onClick = { onSelectSubtitleTrack(group) },
+                        modifier = if (selected) Modifier.focusRequester(initialFocusRequester) else Modifier,
+                    )
+                }
+
+                if (audioGroups.isNotEmpty()) {
+                    Spacer(Modifier.height(8.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            Icons.Default.Audiotrack,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                            tint = Color.White.copy(alpha = 0.72f),
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            text = "音声トラック",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = Color.White.copy(alpha = 0.72f),
+                        )
+                    }
+                    audioGroups.forEachIndexed { idx, group ->
+                        val label = resolveAudioLabel(group, idx, playbackInfo)
+                        TrackPanelRow(
+                            title = label,
+                            selected = group.isSelected,
+                            selectedTint = selectedTint,
+                            onClick = { onSelectAudioTrack(group) },
+                        )
+                    }
+                }
 
                 if (prevEpisode != null || nextEpisode != null) {
+                    Spacer(Modifier.height(8.dp))
                     Text(
                         text = "エピソード切替",
                         style = MaterialTheme.typography.labelLarge,
-                        color = colors.accent,
+                        color = Color.White.copy(alpha = 0.72f),
                     )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
                         if (prevEpisode != null) {
                             Button(
                                 onClick = { onSwitchEpisode(prevEpisode) },
-                                modifier = Modifier.weight(1f).focusRequester(firstItemRequester),
+                                modifier = Modifier.weight(1f),
+                                colors = ButtonDefaults.colors(
+                                    containerColor = Color.White.copy(alpha = 0.14f),
+                                    contentColor = Color.White,
+                                    focusedContainerColor = Color.White,
+                                    focusedContentColor = Color.Black,
+                                ),
                             ) {
                                 Icon(Icons.Default.SkipPrevious, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(Modifier.width(4.dp))
@@ -696,9 +1256,13 @@ private fun JellyfinTrackAndEpisodeMenu(
                         if (nextEpisode != null) {
                             Button(
                                 onClick = { onSwitchEpisode(nextEpisode) },
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .then(if (prevEpisode == null) Modifier.focusRequester(firstItemRequester) else Modifier),
+                                modifier = Modifier.weight(1f),
+                                colors = ButtonDefaults.colors(
+                                    containerColor = Color.White.copy(alpha = 0.14f),
+                                    contentColor = Color.White,
+                                    focusedContainerColor = Color.White,
+                                    focusedContentColor = Color.Black,
+                                ),
                             ) {
                                 Text("次の話", maxLines = 1)
                                 Spacer(Modifier.width(4.dp))
@@ -707,160 +1271,77 @@ private fun JellyfinTrackAndEpisodeMenu(
                         }
                     }
                 }
+            }
 
-                // Audio tracks
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.Audiotrack, contentDescription = null, modifier = Modifier.size(18.dp), tint = colors.accent)
-                    Spacer(Modifier.width(6.dp))
-                    Text("音声トラック", style = MaterialTheme.typography.labelLarge, color = colors.accent)
-                }
-                if (audioGroups.isEmpty()) {
-                    Text("利用可能な音声トラックがありません", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
-                } else {
-                    audioGroups.forEachIndexed { gIdx, group ->
-                        val format = group.getTrackFormat(0)
-                        val label = format.label?.takeIf { it.isNotBlank() }
-                            ?: playbackInfo?.audioStreams?.getOrNull(gIdx)?.displayTitle
-                            ?: format.language?.let { "音声 ($it)" }
-                            ?: "音声 ${gIdx + 1}"
-                        val selected = group.isSelected
-                        val reqMod = if (prevEpisode == null && nextEpisode == null && gIdx == 0) {
-                            Modifier.focusRequester(firstItemRequester)
-                        } else {
-                            Modifier
-                        }
-                        TrackOptionRow(
-                            label = label,
-                            selected = selected,
-                            modifier = reqMod,
-                            onClick = {
-                                player.trackSelectionParameters = player.trackSelectionParameters
-                                    .buildUpon()
-                                    .setOverrideForType(TrackSelectionOverride(group.mediaTrackGroup, 0))
-                                    .build()
-                            },
-                        )
-                    }
-                }
-
-                // Subtitle tracks
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.ClosedCaption, contentDescription = null, modifier = Modifier.size(18.dp), tint = colors.accent)
-                    Spacer(Modifier.width(6.dp))
-                    Text("字幕トラック", style = MaterialTheme.typography.labelLarge, color = colors.accent)
-                }
-                TrackOptionRow(
-                    label = "字幕オフ",
-                    selected = isTextDisabled || textGroups.none { it.isSelected },
-                    onClick = {
-                        player.trackSelectionParameters = player.trackSelectionParameters
-                            .buildUpon()
-                            .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
-                            .build()
-                    },
-                )
-                textGroups.forEachIndexed { tIdx, group ->
-                    val format = group.getTrackFormat(0)
-                    val label = format.label?.takeIf { it.isNotBlank() }
-                        ?: playbackInfo?.subtitleStreams?.getOrNull(tIdx)?.displayTitle
-                        ?: format.language?.let { "字幕 ($it)" }
-                        ?: "字幕 ${tIdx + 1}"
-                    val selected = !isTextDisabled && group.isSelected
-                    TrackOptionRow(
-                        label = label,
-                        selected = selected,
-                        onClick = {
-                            player.trackSelectionParameters = player.trackSelectionParameters
-                                .buildUpon()
-                                .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
-                                .setOverrideForType(TrackSelectionOverride(group.mediaTrackGroup, 0))
-                                .build()
-                        },
-                    )
-                }
-
-                // Playback speed
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.Speed, contentDescription = null, modifier = Modifier.size(18.dp), tint = colors.accent)
-                    Spacer(Modifier.width(6.dp))
-                    Text("再生速度", style = MaterialTheme.typography.labelLarge, color = colors.accent)
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    listOf(1.0f, 1.25f, 1.5f, 2.0f).forEach { spd ->
-                        val isSel = kotlin.math.abs(currentSpeed - spd) < 0.01f
-                        Surface(
-                            onClick = { onSelectSpeed(spd) },
-                            modifier = Modifier.weight(1f),
-                            shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(8.dp)),
-                            colors = ClickableSurfaceDefaults.colors(
-                                containerColor = if (isSel) colors.accent.copy(alpha = 0.25f) else colors.background.copy(alpha = 0.5f),
-                                contentColor = colors.textPrimary,
-                                focusedContainerColor = colors.textPrimary,
-                                focusedContentColor = if (colors.isDark) Color.Black else Color.White,
-                            ),
-                        ) {
-                            Box(
-                                modifier = Modifier.padding(vertical = 8.dp),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Text("${spd}x", style = MaterialTheme.typography.labelMedium)
-                            }
-                        }
-                    }
-                }
-
-                Spacer(Modifier.height(8.dp))
-                Button(
-                    onClick = onDismiss,
-                    modifier = Modifier.align(Alignment.End),
-                ) {
-                    Text("閉じる")
-                }
+            Spacer(Modifier.height(14.dp))
+            Button(
+                onClick = onClose,
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.colors(
+                    containerColor = Color.White.copy(alpha = 0.14f),
+                    contentColor = Color.White,
+                    focusedContainerColor = Color.White,
+                    focusedContentColor = Color.Black,
+                ),
+            ) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("閉じる")
             }
         }
     }
 }
 
 @Composable
-private fun TrackOptionRow(
-    label: String,
+private fun TrackPanelRow(
+    title: String,
     selected: Boolean,
+    selectedTint: Color,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val colors = KomorebiTheme.colors
-    Surface(
+    Button(
         onClick = onClick,
         modifier = modifier.fillMaxWidth(),
-        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(8.dp)),
-        colors = ClickableSurfaceDefaults.colors(
-            containerColor = if (selected) colors.accent.copy(alpha = 0.2f) else colors.background.copy(alpha = 0.45f),
-            contentColor = colors.textPrimary,
-            focusedContainerColor = colors.textPrimary,
-            focusedContentColor = if (colors.isDark) Color.Black else Color.White,
+        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
+        colors = ButtonDefaults.colors(
+            containerColor = if (selected) Color.White.copy(alpha = 0.20f) else Color.White.copy(alpha = 0.08f),
+            contentColor = Color.White,
+            focusedContainerColor = Color.White,
+            focusedContentColor = Color.Black,
         ),
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.bodyMedium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
-            if (selected) {
-                Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp))
-            }
-        }
+        Icon(
+            imageVector = if (selected) Icons.Default.CheckCircle else Icons.Default.RadioButtonUnchecked,
+            contentDescription = null,
+            tint = if (selected && LocalContentColor.current == Color.White) selectedTint else LocalContentColor.current,
+            modifier = Modifier.size(18.dp),
+        )
+        Spacer(Modifier.width(10.dp))
+        Text(
+            text = title,
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
     }
+}
+
+private fun currentPositionMs(player: Player, fallback: Long): Long =
+    player.currentPosition.takeUnless { it == C.TIME_UNSET || it < 0L } ?: fallback
+
+private fun resolveAudioLabel(
+    group: Tracks.Group,
+    index: Int,
+    playbackInfo: JellyfinVodPlaybackInfo?,
+): String {
+    val format = group.getTrackFormat(0)
+    return format.label?.takeIf { it.isNotBlank() }
+        ?: playbackInfo?.audioStreams?.getOrNull(index)?.displayTitle
+        ?: format.language?.let { "音声 ($it)" }
+        ?: "音声 ${index + 1}"
 }
 
 private fun subtitleMimeType(codec: String?, url: String?): String {

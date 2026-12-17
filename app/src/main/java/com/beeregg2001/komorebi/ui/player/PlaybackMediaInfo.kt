@@ -1,5 +1,6 @@
 package com.beeregg2001.komorebi.ui.player
 
+import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinVodItem
 import com.beeregg2001.komorebi.data.model.CmSection
 import com.beeregg2001.komorebi.data.model.RecordedProgram
 import com.beeregg2001.komorebi.data.model.ThumbnailInfo
@@ -26,6 +27,16 @@ data class PlaybackMediaInfo(
             stableId = metadata.stableId,
             title = metadata.title,
             thumbnailUrl = metadata.thumbnailUrl,
+        )
+
+        fun jellyfin(
+            item: JellyfinVodItem,
+            displayTitle: String = item.name,
+            thumbnailUrl: String? = null,
+        ) = PlaybackMediaInfo(
+            stableId = "jellyfin:${item.id}",
+            title = displayTitle,
+            thumbnailUrl = thumbnailUrl,
         )
     }
 }
