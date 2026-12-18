@@ -1222,34 +1222,46 @@ fun JellyfinHomeSection(
                         }
                     }
 
-                    JellyfinVodRowCard(
-                        item = item,
-                        imageUrl = getImageUrl(item),
-                        onClick = { onItemClick(item) },
-                        onLongClick = onItemLongClick?.let { cb -> { cb(item) } },
-                        cardWidth = 220.dp,
-                        thumbHeight = 124.dp,
-                        modifier = Modifier
-                            .focusRequester(specificRequester)
-                            .then(
-                                if (index == 0 && contentFirstItemRequester != null) {
-                                    Modifier.focusRequester(contentFirstItemRequester)
-                                } else {
-                                    Modifier
-                                }
-                            )
-                            .focusProperties {
-                                if (index == 0) left = leftEdgeFocusRequester
-                                if (index == items.lastIndex) right = FocusRequester.Cancel
+                    val itemModifier = Modifier
+                        .focusRequester(specificRequester)
+                        .then(
+                            if (index == 0 && contentFirstItemRequester != null) {
+                                Modifier.focusRequester(contentFirstItemRequester)
+                            } else {
+                                Modifier
                             }
-                            .bottomBoundaryDown(isLastSection, onNextTab)
-                            .onFocusChanged {
-                                if (it.isFocused || it.hasFocus) {
-                                    homeViewModel.lastClickedSection = sectionId
-                                    homeViewModel.lastClickedItemId = item.id
-                                }
-                            },
-                    )
+                        )
+                        .focusProperties {
+                            if (index == 0) left = leftEdgeFocusRequester
+                            if (index == items.lastIndex) right = FocusRequester.Cancel
+                        }
+                        .bottomBoundaryDown(isLastSection, onNextTab)
+                        .onFocusChanged {
+                            if (it.isFocused || it.hasFocus) {
+                                homeViewModel.lastClickedSection = sectionId
+                                homeViewModel.lastClickedItemId = item.id
+                            }
+                        }
+
+                    if (item.isAudio) {
+                        JellyfinContinueAudioCard(
+                            item = item,
+                            imageUrl = getImageUrl(item),
+                            onClick = { onItemClick(item) },
+                            onLongClick = onItemLongClick?.let { cb -> { cb(item) } },
+                            modifier = itemModifier,
+                        )
+                    } else {
+                        JellyfinVodRowCard(
+                            item = item,
+                            imageUrl = getImageUrl(item),
+                            onClick = { onItemClick(item) },
+                            onLongClick = onItemLongClick?.let { cb -> { cb(item) } },
+                            cardWidth = 220.dp,
+                            thumbHeight = 124.dp,
+                            modifier = itemModifier,
+                        )
+                    }
                 }
             }
         }
@@ -1306,13 +1318,11 @@ fun JellyfinRecentAudioSection(
                         }
                     }
 
-                    JellyfinVodRowCard(
+                    JellyfinContinueAudioCard(
                         item = item,
                         imageUrl = getImageUrl(item),
                         onClick = { onItemClick(item, index) },
                         onLongClick = onItemLongClick?.let { cb -> { cb(item) } },
-                        cardWidth = 136.dp,
-                        thumbHeight = 136.dp,
                         modifier = Modifier
                             .focusRequester(specificRequester)
                             .then(

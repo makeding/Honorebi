@@ -1118,48 +1118,68 @@ fun VideoTabContent(
                                     val focusRequester = remember(focusTarget) {
                                         cardFocusRequesters.getOrPut(focusTarget) { FocusRequester() }
                                     }
-                                    val isSquareMusic = item.isAudio || item.isMusicAlbum || item.isMusicArtist || item.isPlaylist
-                                    JellyfinVodRowCard(
-                                        item = item,
-                                        imageUrl = homeViewModel.getJellyfinImageUrl(
-                                            itemId = item.effectiveArtworkItemId,
-                                            maxWidth = 480,
-                                            maxHeight = if (isSquareMusic) 480 else 270,
-                                        ),
-                                        focusRequester = focusRequester,
-                                        allowNetworkImages = isNetworkAvailable,
-                                        onClick = {
-                                            homeViewModel.lastVideoCardFocus = focusTarget
-                                            when {
-                                                item.isSeries -> onShowJellyfinLibrary()
-                                                item.isAudio -> onPlayAudioQueue(listOf(item), 0, false, "VIDEO_TAB")
-                                                item.isMusicAlbum || item.isMusicArtist || item.isPlaylist -> onShowJellyfinLibrary()
-                                                else -> onJellyfinSelected(item)
+                                    val itemModifier = Modifier
+                                        .then(jellyfinFocus.itemModifier(item.id))
+                                        .then(
+                                            if (recentItems.isEmpty() && historyItems.isEmpty()) {
+                                                upToBannerIfDetachedModifier
+                                            } else {
+                                                Modifier
                                             }
-                                        },
-                                        onFocus = {
-                                            lastFocusedCard = focusTarget
-                                            focusedProgramId = null
-                                            focusedHeroPreview = buildJellyfinHeroPreview(item)
-                                        },
-                                        modifier = Modifier
-                                            .then(jellyfinFocus.itemModifier(item.id))
-                                            .then(
-                                                if (recentItems.isEmpty() && historyItems.isEmpty()) {
-                                                    upToBannerIfDetachedModifier
-                                                } else {
-                                                    Modifier
-                                                }
-                                            )
-                                            .focusProperties {
-                                                if (index == 0) left = tabFocusRequester
-                                                if (index == jellyfinItems.lastIndex) right = FocusRequester.Cancel
-                                            }
-                                            .bottomBoundaryDown(
-                                                isBottom = groupedSeries.isEmpty(),
-                                                onNextTab = onNextTab,
+                                        )
+                                        .focusProperties {
+                                            if (index == 0) left = tabFocusRequester
+                                            if (index == jellyfinItems.lastIndex) right = FocusRequester.Cancel
+                                        }
+                                        .bottomBoundaryDown(
+                                            isBottom = groupedSeries.isEmpty(),
+                                            onNextTab = onNextTab,
+                                        )
+                                    val onItemFocus = {
+                                        lastFocusedCard = focusTarget
+                                        focusedProgramId = null
+                                        focusedHeroPreview = buildJellyfinHeroPreview(item)
+                                    }
+                                    if (item.isAudio) {
+                                        JellyfinContinueAudioCard(
+                                            item = item,
+                                            imageUrl = homeViewModel.getJellyfinImageUrl(
+                                                itemId = item.effectiveArtworkItemId,
+                                                maxWidth = 480,
+                                                maxHeight = 480,
                                             ),
-                                    )
+                                            focusRequester = focusRequester,
+                                            allowNetworkImages = isNetworkAvailable,
+                                            onClick = {
+                                                homeViewModel.lastVideoCardFocus = focusTarget
+                                                onPlayAudioQueue(listOf(item), 0, false, "VIDEO_TAB")
+                                            },
+                                            onFocus = onItemFocus,
+                                            modifier = itemModifier,
+                                        )
+                                    } else {
+                                        val isSquareMusic = item.isMusicAlbum || item.isMusicArtist || item.isPlaylist
+                                        JellyfinVodRowCard(
+                                            item = item,
+                                            imageUrl = homeViewModel.getJellyfinImageUrl(
+                                                itemId = item.effectiveArtworkItemId,
+                                                maxWidth = 480,
+                                                maxHeight = if (isSquareMusic) 480 else 270,
+                                            ),
+                                            focusRequester = focusRequester,
+                                            allowNetworkImages = isNetworkAvailable,
+                                            onClick = {
+                                                homeViewModel.lastVideoCardFocus = focusTarget
+                                                when {
+                                                    item.isSeries -> onShowJellyfinLibrary()
+                                                    item.isMusicAlbum || item.isMusicArtist || item.isPlaylist -> onShowJellyfinLibrary()
+                                                    else -> onJellyfinSelected(item)
+                                                }
+                                            },
+                                            onFocus = onItemFocus,
+                                            modifier = itemModifier,
+                                        )
+                                    }
                                 }
                             }
                         }

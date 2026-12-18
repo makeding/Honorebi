@@ -26,9 +26,11 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Album
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PlayArrow
@@ -78,6 +80,7 @@ import coil.request.ImageRequest
 import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinAuthHeader
 import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinServerConfig
 import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinVodItem
+import com.beeregg2001.komorebi.ui.home.components.JellyfinContinueAudioCard
 import com.beeregg2001.komorebi.ui.theme.KomorebiTheme
 import com.beeregg2001.komorebi.ui.theme.TvCardFamily
 import com.beeregg2001.komorebi.ui.theme.TvCardFocusBorderWidth
@@ -88,7 +91,7 @@ import com.beeregg2001.komorebi.ui.theme.TvCardRadiusListRow
 import com.beeregg2001.komorebi.ui.theme.tnum
 import com.beeregg2001.komorebi.ui.theme.tvCardFocus
 import com.beeregg2001.komorebi.ui.theme.tvCardMarquee
-import com.beeregg2001.komorebi.viewmodel.JellyfinMusicSubTab
+import com.beeregg2001.komorebi.viewmodel.JellyfinMusicCategory
 import java.util.Locale
 
 private val MusicPillLineHeightStyle = LineHeightStyle(
@@ -147,71 +150,686 @@ private fun rememberJellyfinAuthImageRequest(
 }
 
 @Composable
-internal fun JellyfinMusicSubTabBar(
-    selectedTab: JellyfinMusicSubTab,
-    subTabRequesters: Map<JellyfinMusicSubTab, FocusRequester>,
-    upTargetRequester: FocusRequester,
-    downTargetRequester: FocusRequester,
-    onSelectTab: (JellyfinMusicSubTab) -> Unit,
+internal fun JellyfinMusicHubContent(
+    recentTracks: List<JellyfinVodItem>,
+    albums: List<JellyfinVodItem>,
+    playlists: List<JellyfinVodItem>,
+    artists: List<JellyfinVodItem>,
+    albumsTotal: Int,
+    artistsTotal: Int,
+    playlistsTotal: Int,
+    tracksTotal: Int,
+    serverConfig: JellyfinServerConfig,
+    getImageUrl: (String, String, Int, Int) -> String,
+    hubListState: LazyListState,
+    recentRowState: LazyListState,
+    albumsRowState: LazyListState,
+    playlistsRowState: LazyListState,
+    artistsRowState: LazyListState,
+    heroRequester: FocusRequester,
+    topBarRequester: FocusRequester,
+    categoryTileRequesters: Map<JellyfinMusicCategory, FocusRequester>,
+    recentRequesters: MutableMap<String, FocusRequester>,
+    albumRequesters: MutableMap<String, FocusRequester>,
+    playlistRequesters: MutableMap<String, FocusRequester>,
+    artistRequesters: MutableMap<String, FocusRequester>,
+    firstRecentRequester: FocusRequester,
+    firstAlbumRequester: FocusRequester,
+    firstPlaylistRequester: FocusRequester,
+    firstArtistRequester: FocusRequester,
+    onPlayRecent: (startIndex: Int, fromHero: Boolean) -> Unit,
+    onOpenCategory: (JellyfinMusicCategory) -> Unit,
+    onAlbumClick: (JellyfinVodItem) -> Unit,
+    onPlaylistClick: (JellyfinVodItem) -> Unit,
+    onArtistClick: (JellyfinVodItem) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val firstLowerZoneRequester = when {
+        recentTracks.isNotEmpty() -> firstRecentRequester
+        albums.isNotEmpty() -> firstAlbumRequester
+        playlists.isNotEmpty() -> firstPlaylistRequester
+        artists.isNotEmpty() -> firstArtistRequester
+        else -> null
+    }
+    val tile0Requester = categoryTileRequesters[JellyfinMusicCategory.ALBUMS] ?: remember { FocusRequester() }
+    val tile1Requester = categoryTileRequesters[JellyfinMusicCategory.ARTISTS] ?: remember { FocusRequester() }
+    val tile2Requester = categoryTileRequesters[JellyfinMusicCategory.PLAYLISTS] ?: remember { FocusRequester() }
+    val tile3Requester = categoryTileRequesters[JellyfinMusicCategory.TRACKS] ?: remember { FocusRequester() }
+
+    LazyColumn(
+        state = hubListState,
+        contentPadding = PaddingValues(start = 8.dp, top = 4.dp, end = 8.dp, bottom = 28.dp),
+        verticalArrangement = Arrangement.spacedBy(18.dp),
+        modifier = modifier
+            .fillMaxSize()
+            .graphicsLayer { clip = false },
+    ) {
+        // Zone 1: Resume Hero (58%) + 2x2 Category Shortcuts Grid (42%)
+        item(key = "music_hub_zone1") {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(168.dp)
+                    .graphicsLayer { clip = false },
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                JellyfinMusicResumeHeroCard(
+                    recentTrack = recentTracks.firstOrNull(),
+                    serverConfig = serverConfig,
+                    getImageUrl = getImageUrl,
+                    onClick = {
+                        if (recentTracks.isNotEmpty()) {
+                            onPlayRecent(0, true)
+                        } else {
+                            onOpenCategory(JellyfinMusicCategory.ALBUMS)
+                        }
+                    },
+                    modifier = Modifier
+                        .weight(0.58f)
+                        .fillMaxHeight()
+                        .focusRequester(heroRequester)
+                        .focusProperties {
+                            up = topBarRequester
+                            right = tile0Requester
+                            if (firstLowerZoneRequester != null) down = firstLowerZoneRequester
+                        },
+                )
+
+                JellyfinMusicCategoryGrid(
+                    albumsTotal = albumsTotal,
+                    artistsTotal = artistsTotal,
+                    playlistsTotal = playlistsTotal,
+                    tracksTotal = tracksTotal,
+                    heroRequester = heroRequester,
+                    topBarRequester = topBarRequester,
+                    tile0Requester = tile0Requester,
+                    tile1Requester = tile1Requester,
+                    tile2Requester = tile2Requester,
+                    tile3Requester = tile3Requester,
+                    downTargetRequester = firstLowerZoneRequester,
+                    onOpenCategory = onOpenCategory,
+                    modifier = Modifier.weight(0.42f),
+                )
+            }
+        }
+
+        // Zone 2: Continue Listening / Recently Played
+        if (recentTracks.isNotEmpty()) {
+            item(key = "music_hub_recent") {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    MusicHubSectionHeader(
+                        title = "続きから聴く · 最近再生",
+                        icon = Icons.Default.History,
+                    )
+                    LazyRow(
+                        state = recentRowState,
+                        contentPadding = PaddingValues(horizontal = 2.dp, vertical = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .graphicsLayer { clip = false },
+                    ) {
+                        itemsIndexed(recentTracks, key = { _, track -> "hub_rec_${track.id}" }) { index, track ->
+                            val req = recentRequesters.getOrPut(track.id) { FocusRequester() }
+                            JellyfinContinueAudioCard(
+                                item = track,
+                                imageUrl = getImageUrl(track.effectiveArtworkItemId, "Primary", 360, 360),
+                                serverConfig = serverConfig,
+                                focusRequester = req,
+                                onClick = { onPlayRecent(index, false) },
+                                modifier = Modifier
+                                    .then(if (index == 0) Modifier.focusRequester(firstRecentRequester) else Modifier)
+                                    .focusProperties {
+                                        if (index == recentTracks.lastIndex) right = FocusRequester.Cancel
+                                    },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // Zone 3: Recent Albums
+        if (albums.isNotEmpty()) {
+            item(key = "music_hub_albums") {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    MusicHubSectionHeader(
+                        title = "最近のアルバム",
+                        icon = Icons.Default.Album,
+                        onSeeAll = { onOpenCategory(JellyfinMusicCategory.ALBUMS) },
+                    )
+                    LazyRow(
+                        state = albumsRowState,
+                        contentPadding = PaddingValues(horizontal = 2.dp, vertical = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .graphicsLayer { clip = false },
+                    ) {
+                        itemsIndexed(albums, key = { _, album -> "hub_alb_${album.id}" }) { index, album ->
+                            val req = albumRequesters.getOrPut(album.id) { FocusRequester() }
+                            JellyfinMusicSquareCard(
+                                item = album,
+                                imageUrl = getImageUrl(album.effectiveArtworkItemId, "Primary", 480, 480),
+                                serverConfig = serverConfig,
+                                onClick = { onAlbumClick(album) },
+                                modifier = Modifier
+                                    .width(148.dp)
+                                    .focusRequester(req)
+                                    .then(if (index == 0) Modifier.focusRequester(firstAlbumRequester) else Modifier)
+                                    .focusProperties {
+                                        if (index == albums.lastIndex) right = FocusRequester.Cancel
+                                    },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // Zone 4: Playlists
+        if (playlists.isNotEmpty()) {
+            item(key = "music_hub_playlists") {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    MusicHubSectionHeader(
+                        title = "プレイリスト",
+                        icon = Icons.Default.QueueMusic,
+                        onSeeAll = { onOpenCategory(JellyfinMusicCategory.PLAYLISTS) },
+                    )
+                    LazyRow(
+                        state = playlistsRowState,
+                        contentPadding = PaddingValues(horizontal = 2.dp, vertical = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .graphicsLayer { clip = false },
+                    ) {
+                        itemsIndexed(playlists, key = { _, pl -> "hub_pl_${pl.id}" }) { index, playlist ->
+                            val req = playlistRequesters.getOrPut(playlist.id) { FocusRequester() }
+                            JellyfinMusicSquareCard(
+                                item = playlist,
+                                imageUrl = getImageUrl(playlist.effectiveArtworkItemId, "Primary", 480, 480),
+                                serverConfig = serverConfig,
+                                fallbackIcon = Icons.Default.QueueMusic,
+                                onClick = { onPlaylistClick(playlist) },
+                                modifier = Modifier
+                                    .width(148.dp)
+                                    .focusRequester(req)
+                                    .then(if (index == 0) Modifier.focusRequester(firstPlaylistRequester) else Modifier)
+                                    .focusProperties {
+                                        if (index == playlists.lastIndex) right = FocusRequester.Cancel
+                                    },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // Zone 5: Artists
+        if (artists.isNotEmpty()) {
+            item(key = "music_hub_artists") {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    MusicHubSectionHeader(
+                        title = "アーティスト",
+                        icon = Icons.Default.Person,
+                        onSeeAll = { onOpenCategory(JellyfinMusicCategory.ARTISTS) },
+                    )
+                    LazyRow(
+                        state = artistsRowState,
+                        contentPadding = PaddingValues(horizontal = 2.dp, vertical = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .graphicsLayer { clip = false },
+                    ) {
+                        itemsIndexed(artists, key = { _, artist -> "hub_art_${artist.id}" }) { index, artist ->
+                            val req = artistRequesters.getOrPut(artist.id) { FocusRequester() }
+                            JellyfinMusicArtistCard(
+                                item = artist,
+                                imageUrl = getImageUrl(artist.effectiveArtworkItemId, "Primary", 480, 480),
+                                serverConfig = serverConfig,
+                                onClick = { onArtistClick(artist) },
+                                modifier = Modifier
+                                    .width(140.dp)
+                                    .focusRequester(req)
+                                    .then(if (index == 0) Modifier.focusRequester(firstArtistRequester) else Modifier)
+                                    .focusProperties {
+                                        if (index == artists.lastIndex) right = FocusRequester.Cancel
+                                    },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun JellyfinMusicResumeHeroCard(
+    recentTrack: JellyfinVodItem?,
+    serverConfig: JellyfinServerConfig,
+    getImageUrl: (String, String, Int, Int) -> String,
+    onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = KomorebiTheme.colors
-    val labelStyle = MaterialTheme.typography.labelMedium.copy(
-        platformStyle = PlatformTextStyle(includeFontPadding = false),
-        lineHeightStyle = MusicPillLineHeightStyle,
-    )
+    val shape = RoundedCornerShape(14.dp)
+    val artShape = RoundedCornerShape(12.dp)
+    val artUrl = recentTrack?.let { getImageUrl(it.effectiveArtworkItemId, "Primary", 360, 360) }.orEmpty()
+    val artRequest = rememberJellyfinAuthImageRequest(artUrl, serverConfig)
 
-    LazyRow(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(40.dp)
-            .graphicsLayer { clip = false },
-        contentPadding = PaddingValues(horizontal = 2.dp, vertical = 2.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
+    val specBadge = remember(recentTrack) {
+        recentTrack?.let { formatAudioSpecBadge(it, includeSampleRate = false) }
+    }
+    val timeLabel = remember(recentTrack?.playbackPositionMs, recentTrack?.durationMs) {
+        val total = recentTrack?.durationMs?.takeIf { it > 0L }?.let(::formatTrackDuration).orEmpty()
+        val pos = recentTrack?.playbackPositionMs?.takeIf { it > 1_000L }?.let(::formatTrackDuration).orEmpty()
+        when {
+            pos.isNotBlank() && total.isNotBlank() -> "$pos / $total"
+            total.isNotBlank() -> total
+            else -> ""
+        }
+    }
+    val rightMeta = remember(specBadge, timeLabel) {
+        listOfNotNull(
+            specBadge?.takeIf { it.isNotBlank() },
+            timeLabel.takeIf { it.isNotBlank() },
+        ).joinToString(" · ")
+    }
+    val subtitle = remember(recentTrack) {
+        if (recentTrack == null) {
+            "カテゴリやアルバムから再生を始めましょう"
+        } else {
+            listOfNotNull(
+                recentTrack.displayArtist.takeIf { it.isNotBlank() },
+                recentTrack.albumName?.takeIf { it.isNotBlank() },
+            ).joinToString(" · ")
+        }
+    }
+    val rawProgress = recentTrack?.progressFraction?.takeIf { it > 0f }
+    val barProgress = (rawProgress ?: 0.08f).coerceIn(0f, 1f)
+
+    Surface(
+        onClick = onClick,
+        modifier = modifier,
+        shape = ClickableSurfaceDefaults.shape(shape),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = TvCardFocusScaleListRow),
+        colors = ClickableSurfaceDefaults.colors(
+            containerColor = colors.surface1,
+            focusedContainerColor = colors.surface2,
+            contentColor = colors.textPrimary,
+            focusedContentColor = colors.textPrimary,
+        ),
+        border = ClickableSurfaceDefaults.border(
+            border = Border(BorderStroke(1.dp, colors.borderSubtle), shape = shape),
+            focusedBorder = Border(BorderStroke(TvCardFocusBorderWidthCard, colors.accent), shape = shape),
+        ),
     ) {
-        itemsIndexed(JellyfinMusicSubTab.entries, key = { _, it -> it.name }) { _, tab ->
-            val isSelected = tab == selectedTab
-            val requester = subTabRequesters[tab] ?: remember { FocusRequester() }
-            Surface(
-                onClick = { onSelectTab(tab) },
-                modifier = Modifier
-                    .height(34.dp)
-                    .focusRequester(requester)
-                    .focusProperties {
-                        up = upTargetRequester
-                        down = downTargetRequester
-                    },
-                shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(17.dp)),
-                colors = ClickableSurfaceDefaults.colors(
-                    containerColor = if (isSelected) colors.accent.copy(alpha = 0.24f) else colors.surface.copy(alpha = 0.55f),
-                    contentColor = if (isSelected) colors.accent else colors.textSecondary,
-                    focusedContainerColor = colors.textPrimary,
-                    focusedContentColor = if (colors.isDark) Color.Black else Color.White,
-                ),
-                border = ClickableSurfaceDefaults.border(
-                    border = Border(
-                        BorderStroke(
-                            width = 1.dp,
-                            color = if (isSelected) colors.accent else colors.borderSubtle,
-                        ),
-                    ),
-                    focusedBorder = Border(BorderStroke(2.dp, colors.accent)),
-                ),
-                scale = ClickableSurfaceDefaults.scale(focusedScale = TvCardFocusScaleListRow),
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 18.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.SpaceBetween,
+        ) {
+            // Top row: accentSoft pill + right codec/time
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(colors.accentSoft)
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.PlayArrow,
+                        contentDescription = null,
+                        tint = colors.accent,
+                        modifier = Modifier.size(14.dp),
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    Text(
+                        text = if (recentTrack != null) "続きから聴く" else "音楽ライブラリ",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colors.accent,
+                        maxLines = 1,
+                    )
+                }
+
+                if (rightMeta.isNotBlank()) {
+                    Text(
+                        text = rightMeta,
+                        style = MaterialTheme.typography.labelMedium.tnum,
+                        color = colors.textSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+
+            // Middle: 88dp rounded-xl art + bold titleLarge + artist · album
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 Box(
                     modifier = Modifier
-                        .fillMaxHeight()
-                        .padding(horizontal = 14.dp),
+                        .size(88.dp)
+                        .clip(artShape)
+                        .background(colors.background)
+                        .border(1.dp, colors.borderSubtle, artShape),
                     contentAlignment = Alignment.Center,
                 ) {
+                    if (artRequest != null) {
+                        AsyncImage(
+                            model = artRequest,
+                            contentDescription = recentTrack?.name,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    } else {
+                        Icon(
+                            imageVector = Icons.Default.MusicNote,
+                            contentDescription = null,
+                            tint = colors.textSecondary,
+                            modifier = Modifier.size(34.dp),
+                        )
+                    }
+                }
+
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
                     Text(
-                        text = tab.label,
-                        style = labelStyle.copy(
-                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                        text = recentTrack?.name ?: "最近再生した曲はありません",
+                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                        color = colors.textPrimary,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    if (subtitle.isNotBlank()) {
+                        Text(
+                            text = subtitle,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = colors.textSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            }
+
+            // Bottom: 4dp accent progress bar
+            if (recentTrack != null) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(4.dp)
+                        .clip(RoundedCornerShape(2.dp))
+                        .background(colors.textPrimary.copy(alpha = 0.14f)),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(barProgress)
+                            .fillMaxHeight()
+                            .background(if (rawProgress != null) colors.accent else colors.accent.copy(alpha = 0.55f)),
+                    )
+                }
+            } else {
+                Spacer(Modifier.height(4.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun JellyfinMusicCategoryGrid(
+    albumsTotal: Int,
+    artistsTotal: Int,
+    playlistsTotal: Int,
+    tracksTotal: Int,
+    heroRequester: FocusRequester,
+    topBarRequester: FocusRequester,
+    tile0Requester: FocusRequester,
+    tile1Requester: FocusRequester,
+    tile2Requester: FocusRequester,
+    tile3Requester: FocusRequester,
+    downTargetRequester: FocusRequester?,
+    onOpenCategory: (JellyfinMusicCategory) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier
+            .fillMaxHeight()
+            .graphicsLayer { clip = false },
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            JellyfinMusicCategoryTile(
+                title = JellyfinMusicCategory.ALBUMS.label,
+                subtitle = if (albumsTotal > 0) "${albumsTotal} アルバム" else null,
+                icon = Icons.Default.Album,
+                onClick = { onOpenCategory(JellyfinMusicCategory.ALBUMS) },
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .focusRequester(tile0Requester)
+                    .focusProperties {
+                        up = topBarRequester
+                        left = heroRequester
+                        right = tile1Requester
+                        down = tile2Requester
+                    },
+            )
+            JellyfinMusicCategoryTile(
+                title = JellyfinMusicCategory.ARTISTS.label,
+                subtitle = if (artistsTotal > 0) "${artistsTotal} アーティスト" else null,
+                icon = Icons.Default.Person,
+                onClick = { onOpenCategory(JellyfinMusicCategory.ARTISTS) },
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .focusRequester(tile1Requester)
+                    .focusProperties {
+                        up = topBarRequester
+                        left = tile0Requester
+                        right = FocusRequester.Cancel
+                        down = tile3Requester
+                    },
+            )
+        }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            JellyfinMusicCategoryTile(
+                title = JellyfinMusicCategory.PLAYLISTS.label,
+                subtitle = if (playlistsTotal > 0) "${playlistsTotal} プレイリスト" else null,
+                icon = Icons.Default.QueueMusic,
+                onClick = { onOpenCategory(JellyfinMusicCategory.PLAYLISTS) },
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .focusRequester(tile2Requester)
+                    .focusProperties {
+                        up = tile0Requester
+                        left = heroRequester
+                        right = tile3Requester
+                        if (downTargetRequester != null) down = downTargetRequester
+                    },
+            )
+            JellyfinMusicCategoryTile(
+                title = JellyfinMusicCategory.TRACKS.label,
+                subtitle = if (tracksTotal > 0) "${tracksTotal} 曲" else null,
+                icon = Icons.Default.MusicNote,
+                onClick = { onOpenCategory(JellyfinMusicCategory.TRACKS) },
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .focusRequester(tile3Requester)
+                    .focusProperties {
+                        up = tile1Requester
+                        left = tile2Requester
+                        right = FocusRequester.Cancel
+                        if (downTargetRequester != null) down = downTargetRequester
+                    },
+            )
+        }
+    }
+}
+
+@Composable
+private fun JellyfinMusicCategoryTile(
+    title: String,
+    subtitle: String?,
+    icon: ImageVector,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = KomorebiTheme.colors
+    var isFocused by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(TvCardRadiusGrid)
+    val hasSubtitle = !subtitle.isNullOrBlank()
+
+    Surface(
+        onClick = onClick,
+        modifier = modifier.onFocusChanged { isFocused = it.isFocused || it.hasFocus },
+        shape = ClickableSurfaceDefaults.shape(shape),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = TvCardFocusScaleListRow),
+        colors = ClickableSurfaceDefaults.colors(
+            containerColor = colors.surface1,
+            focusedContainerColor = colors.surface2,
+            contentColor = colors.textPrimary,
+            focusedContentColor = colors.textPrimary,
+        ),
+        border = ClickableSurfaceDefaults.border(
+            border = Border(BorderStroke(1.dp, colors.borderSubtle), shape = shape),
+            focusedBorder = Border(BorderStroke(TvCardFocusBorderWidth, colors.accent), shape = shape),
+        ),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalArrangement = if (hasSubtitle) Arrangement.SpaceBetween else Arrangement.Center,
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = if (isFocused) colors.accent else colors.textSecondary,
+                    modifier = Modifier.size(16.dp),
+                )
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = colors.textPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            if (hasSubtitle) {
+                Text(
+                    text = subtitle.orEmpty(),
+                    style = MaterialTheme.typography.labelMedium.tnum,
+                    color = colors.textSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun MusicHubSectionHeader(
+    title: String,
+    icon: ImageVector,
+    onSeeAll: (() -> Unit)? = null,
+) {
+    val colors = KomorebiTheme.colors
+    var seeAllFocused by remember { mutableStateOf(false) }
+
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = colors.textSecondary,
+                modifier = Modifier.size(18.dp),
+            )
+            Spacer(Modifier.width(8.dp))
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                color = colors.textPrimary,
+            )
+        }
+
+        if (onSeeAll != null) {
+            val pillShape = RoundedCornerShape(14.dp)
+            Surface(
+                onClick = onSeeAll,
+                modifier = Modifier
+                    .height(28.dp)
+                    .onFocusChanged { seeAllFocused = it.isFocused || it.hasFocus },
+                shape = ClickableSurfaceDefaults.shape(pillShape),
+                scale = ClickableSurfaceDefaults.scale(focusedScale = TvCardFocusScaleListRow),
+                colors = ClickableSurfaceDefaults.colors(
+                    containerColor = colors.surface1,
+                    focusedContainerColor = colors.surface2,
+                    contentColor = colors.textSecondary,
+                    focusedContentColor = colors.accent,
+                ),
+                border = ClickableSurfaceDefaults.border(
+                    border = Border(BorderStroke(1.dp, colors.borderSubtle), shape = pillShape),
+                    focusedBorder = Border(BorderStroke(TvCardFocusBorderWidth, colors.accent), shape = pillShape),
+                ),
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxHeight()
+                        .padding(horizontal = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = "すべて見る",
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontWeight = FontWeight.SemiBold,
+                            platformStyle = PlatformTextStyle(includeFontPadding = false),
+                            lineHeightStyle = MusicPillLineHeightStyle,
                         ),
+                        color = if (seeAllFocused) colors.accent else colors.textSecondary,
                         maxLines = 1,
+                    )
+                    Spacer(Modifier.width(3.dp))
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                        contentDescription = null,
+                        tint = if (seeAllFocused) colors.accent else colors.textSecondary,
+                        modifier = Modifier.size(12.dp),
                     )
                 }
             }

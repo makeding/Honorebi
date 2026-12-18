@@ -17,6 +17,7 @@ import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.LiveTv
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.QueueMusic
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -45,6 +46,8 @@ import com.beeregg2001.komorebi.common.LocalSpoilerBlurEnabled
 import com.beeregg2001.komorebi.common.ProgramTimeFormatter
 import com.beeregg2001.komorebi.common.UrlBuilder
 import com.beeregg2001.komorebi.common.maskSpoilerTitle
+import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinAuthHeader
+import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinServerConfig
 import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinVodItem
 import com.beeregg2001.komorebi.data.model.KonomiHistoryProgram
 import com.beeregg2001.komorebi.data.model.RecordedProgram
@@ -60,6 +63,7 @@ import com.beeregg2001.komorebi.ui.theme.TvCardRadiusGrid
 import com.beeregg2001.komorebi.ui.theme.TvCardRadiusListRow
 import com.beeregg2001.komorebi.ui.theme.tnum
 import com.beeregg2001.komorebi.ui.theme.tvCardFocus
+import com.beeregg2001.komorebi.ui.theme.tvCardMarquee
 import com.beeregg2001.komorebi.ui.video.components.SeriesThumbnailCollage
 import com.beeregg2001.komorebi.viewmodel.SeriesInfo
 import java.time.OffsetDateTime
@@ -982,6 +986,236 @@ fun JellyfinVodRowCard(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+            }
+        }
+    }
+}
+
+private val ContinueAudioCardWidth = 264.dp
+private val ContinueAudioCardHeight = 104.dp
+private val ContinueAudioArtSize = 76.dp
+
+@Composable
+fun JellyfinContinueAudioCard(
+    item: JellyfinVodItem,
+    imageUrl: String,
+    onClick: () -> Unit,
+    onFocus: () -> Unit = {},
+    modifier: Modifier = Modifier,
+    focusRequester: FocusRequester? = null,
+    serverConfig: JellyfinServerConfig? = null,
+    allowNetworkImages: Boolean = true,
+    onLongClick: (() -> Unit)? = null,
+) {
+    val colors = KomorebiTheme.colors
+    val focusSpec = tvCardFocus(TvCardFamily.WIDE_CARD)
+    var isFocused by remember { mutableStateOf(false) }
+
+    val subtitle = remember(item) {
+        listOfNotNull(
+            item.displayArtist.takeIf { it.isNotBlank() },
+            item.albumName?.takeIf { it.isNotBlank() },
+        ).joinToString(" · ").ifBlank { "音楽" }
+    }
+    val durationText = remember(item.durationMs) {
+        if (item.durationMs > 0L) formatDurationBadge(item.durationMs / 1000.0) else ""
+    }
+    val artBadgeText = remember(item.playbackPositionMs, durationText) {
+        if (item.playbackPositionMs > 1_000L) {
+            formatDurationBadge(item.playbackPositionMs / 1000.0).ifBlank { durationText }
+        } else {
+            durationText
+        }
+    }
+    val rawProgress = item.progressFraction?.takeIf { it > 0f }
+    val barProgress = (rawProgress ?: 0.08f).coerceIn(0f, 1f)
+
+    val context = LocalContext.current
+    val imageRequest = remember(imageUrl, serverConfig, allowNetworkImages) {
+        if (imageUrl.isBlank()) {
+            null
+        } else {
+            ImageRequest.Builder(context)
+                .data(imageUrl)
+                .apply {
+                    if (serverConfig != null && serverConfig.isReady) {
+                        addHeader(JellyfinAuthHeader.HEADER_NAME, JellyfinAuthHeader.build(serverConfig))
+                    }
+                }
+                .placeholder(com.beeregg2001.komorebi.R.drawable.dark_image)
+                .error(com.beeregg2001.komorebi.R.drawable.dark_image)
+                .fallback(com.beeregg2001.komorebi.R.drawable.dark_image)
+                .crossfade(false)
+                .memoryCachePolicy(CachePolicy.ENABLED)
+                .diskCachePolicy(CachePolicy.ENABLED)
+                .networkCachePolicy(if (allowNetworkImages) CachePolicy.ENABLED else CachePolicy.DISABLED)
+                .build()
+        }
+    }
+
+    val cardShape = RoundedCornerShape(12.dp)
+    val artShape = RoundedCornerShape(8.dp)
+
+    Surface(
+        onClick = onClick,
+        modifier = modifier
+            .width(ContinueAudioCardWidth)
+            .height(ContinueAudioCardHeight)
+            .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
+            .tvConfirmOrMenuAction(onClick = onClick, onMenuAction = onLongClick)
+            .onFocusChanged {
+                isFocused = it.isFocused || it.hasFocus
+                if (isFocused) onFocus()
+            },
+        scale = ClickableSurfaceDefaults.scale(focusedScale = focusSpec.focusedScale),
+        shape = ClickableSurfaceDefaults.shape(cardShape),
+        colors = ClickableSurfaceDefaults.colors(
+            containerColor = colors.surface1,
+            focusedContainerColor = colors.surface2,
+            contentColor = colors.textPrimary,
+            focusedContentColor = colors.textPrimary,
+        ),
+        border = ClickableSurfaceDefaults.border(
+            border = Border(BorderStroke(1.dp, colors.borderSubtle), shape = cardShape),
+            focusedBorder = Border(BorderStroke(TvCardFocusBorderWidthCard, colors.accent), shape = cardShape),
+        ),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(ContinueAudioArtSize)
+                    .clip(artShape)
+                    .background(colors.background)
+                    .border(1.dp, colors.borderSubtle, artShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (imageRequest != null) {
+                    AsyncImage(
+                        model = imageRequest,
+                        contentDescription = item.name,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                } else {
+                    Icon(
+                        imageVector = Icons.Default.MusicNote,
+                        contentDescription = null,
+                        tint = colors.textSecondary,
+                        modifier = Modifier.size(28.dp),
+                    )
+                }
+                if (artBadgeText.isNotBlank()) {
+                    CornerDurationBadge(
+                        text = artBadgeText,
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .padding(4.dp),
+                    )
+                }
+            }
+
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight(),
+                verticalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(5.dp))
+                            .background(colors.accentSoft)
+                            .padding(horizontal = 6.dp, vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.PlayArrow,
+                            contentDescription = null,
+                            tint = colors.accent,
+                            modifier = Modifier.size(11.dp),
+                        )
+                        Spacer(Modifier.width(3.dp))
+                        Text(
+                            text = "続きから",
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontSize = 10.sp,
+                                lineHeight = 12.sp,
+                                platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                lineHeightStyle = LineHeightStyle(
+                                    alignment = LineHeightStyle.Alignment.Center,
+                                    trim = LineHeightStyle.Trim.Both,
+                                ),
+                            ),
+                            color = colors.accent,
+                            maxLines = 1,
+                        )
+                    }
+                    if (durationText.isNotBlank()) {
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            text = durationText,
+                            style = MaterialTheme.typography.labelSmall.tnum.copy(
+                                fontSize = 11.sp,
+                                lineHeight = 13.sp,
+                                platformStyle = PlatformTextStyle(includeFontPadding = false),
+                            ),
+                            color = colors.textSecondary,
+                            maxLines = 1,
+                        )
+                    }
+                }
+
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = item.name,
+                        style = MaterialTheme.typography.titleSmall.copy(
+                            fontSize = 13.sp,
+                            lineHeight = 16.sp,
+                            fontWeight = FontWeight.Bold,
+                            platformStyle = PlatformTextStyle(includeFontPadding = false),
+                        ),
+                        color = colors.textPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.tvCardMarquee(isFocused),
+                    )
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontSize = 11.sp,
+                            lineHeight = 13.sp,
+                            platformStyle = PlatformTextStyle(includeFontPadding = false),
+                        ),
+                        color = if (isFocused) colors.textSecondary else colors.textMuted,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(4.dp)
+                        .clip(RoundedCornerShape(2.dp))
+                        .background(colors.textPrimary.copy(alpha = 0.14f)),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(barProgress)
+                            .fillMaxHeight()
+                            .background(if (rawProgress != null) colors.accent else colors.accent.copy(alpha = 0.55f)),
+                    )
+                }
             }
         }
     }

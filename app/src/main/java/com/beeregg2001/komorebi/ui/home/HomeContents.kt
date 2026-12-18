@@ -124,6 +124,7 @@ fun HomeContents(
     var actionMenuHistoryFromHero by remember { mutableStateOf(false) }
     var actionMenuRecording by remember { mutableStateOf<RecordedProgram?>(null) }
     var actionMenuJellyfin by remember { mutableStateOf<JellyfinVodItem?>(null) }
+    var actionMenuJellyfinSection by remember { mutableStateOf("jellyfin") }
     var actionMenuLastWatchedChannel by remember { mutableStateOf<Channel?>(null) }
     var actionMenuLastWatchedFromHero by remember { mutableStateOf(false) }
     var actionMenuHotChannel by remember { mutableStateOf<UiChannelState?>(null) }
@@ -586,7 +587,10 @@ fun HomeContents(
                             else -> onJellyfinClick(item)
                         }
                     },
-                    onItemLongClick = { actionMenuJellyfin = it },
+                    onItemLongClick = {
+                        actionMenuJellyfinSection = "jellyfin"
+                        actionMenuJellyfin = it
+                    },
                     homeViewModel = homeViewModel,
                     sectionId = "jellyfin",
                     focusMemory = focusMemory,
@@ -611,7 +615,10 @@ fun HomeContents(
                     onItemClick = { _, index ->
                         onPlayAudioQueue(jellyfinAudioHomeItems, index, false, "HOME_RECENT_AUDIO")
                     },
-                    onItemLongClick = { actionMenuJellyfin = it },
+                    onItemLongClick = {
+                        actionMenuJellyfinSection = "jellyfinAudio"
+                        actionMenuJellyfin = it
+                    },
                     homeViewModel = homeViewModel,
                     sectionId = "jellyfinAudio",
                     focusMemory = focusMemory,
@@ -1022,7 +1029,7 @@ fun HomeContents(
             actions = actions,
             onDismiss = {
                 actionMenuJellyfin = null
-                focusMemory.remember(tabIndex, "jellyfin", item.id)
+                focusMemory.remember(tabIndex, actionMenuJellyfinSection, item.id)
             },
         )
     }

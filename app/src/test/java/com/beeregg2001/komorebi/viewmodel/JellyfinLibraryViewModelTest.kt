@@ -4,6 +4,8 @@ import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinCollectionType
 import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinUserViewDto
 import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinVodItem
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class JellyfinLibraryViewModelTest {
@@ -56,18 +58,34 @@ class JellyfinLibraryViewModelTest {
     }
 
     @Test
+    fun isMusicOrPlaylistsFilter_matchesMusicPlaylistsCollectionTypeAndPlaylistsLabel() {
+        assertTrue(JellyfinLibraryFilter.View("m1", "Music", JellyfinCollectionType.MUSIC).isMusicOrPlaylistsFilter())
+        assertTrue(JellyfinLibraryFilter.View("p1", "プレイリスト", JellyfinCollectionType.PLAYLISTS).isMusicOrPlaylistsFilter())
+        assertTrue(JellyfinLibraryFilter.View("p2", "Playlists", null).isMusicOrPlaylistsFilter())
+        assertFalse(JellyfinLibraryFilter.View("v1", "映画", JellyfinCollectionType.MOVIES).isMusicOrPlaylistsFilter())
+        assertFalse(JellyfinLibraryFilter.All.isMusicOrPlaylistsFilter())
+    }
+
+    @Test
     fun resolveMusicParentId_routesParentCorrectlyAcrossMusicAndPlaylistsViews() {
         val musicView = JellyfinLibraryFilter.View("m1", "Music", JellyfinCollectionType.MUSIC)
         val playlistsView = JellyfinLibraryFilter.View("p1", "Playlists", JellyfinCollectionType.PLAYLISTS)
+        val labelPlaylistsView = JellyfinLibraryFilter.View("p2", "Playlists", null)
 
-        assertEquals("m1", resolveMusicParentId(musicView, JellyfinMusicSubTab.ALBUMS))
-        assertEquals("m1", resolveMusicParentId(musicView, JellyfinMusicSubTab.ARTISTS))
-        assertEquals("m1", resolveMusicParentId(musicView, JellyfinMusicSubTab.TRACKS))
-        assertEquals("m1", resolveMusicParentId(musicView, JellyfinMusicSubTab.RECENT))
-        assertEquals(null, resolveMusicParentId(musicView, JellyfinMusicSubTab.PLAYLISTS))
+        assertEquals("m1", resolveMusicParentId(musicView, JellyfinMusicCategory.ALBUMS))
+        assertEquals("m1", resolveMusicParentId(musicView, JellyfinMusicCategory.ARTISTS))
+        assertEquals("m1", resolveMusicParentId(musicView, JellyfinMusicCategory.TRACKS))
+        assertEquals("m1", resolveMusicParentId(musicView, null))
+        assertEquals(null, resolveMusicParentId(musicView, JellyfinMusicCategory.PLAYLISTS))
 
-        assertEquals("p1", resolveMusicParentId(playlistsView, JellyfinMusicSubTab.PLAYLISTS))
-        assertEquals(null, resolveMusicParentId(playlistsView, JellyfinMusicSubTab.ALBUMS))
+        assertEquals("p1", resolveMusicParentId(playlistsView, JellyfinMusicCategory.PLAYLISTS))
+        assertEquals(null, resolveMusicParentId(playlistsView, JellyfinMusicCategory.ALBUMS))
+        assertEquals(null, resolveMusicParentId(playlistsView, JellyfinMusicCategory.ARTISTS))
+        assertEquals(null, resolveMusicParentId(playlistsView, JellyfinMusicCategory.TRACKS))
+        assertEquals(null, resolveMusicParentId(playlistsView, null))
+
+        assertEquals("p2", resolveMusicParentId(labelPlaylistsView, JellyfinMusicCategory.PLAYLISTS))
+        assertEquals(null, resolveMusicParentId(labelPlaylistsView, JellyfinMusicCategory.ALBUMS))
     }
 
     @Test
@@ -82,6 +100,7 @@ class JellyfinLibraryViewModelTest {
                 hasSelectedAlbum = true,
                 hasSelectedArtist = true,
                 hasSelectedPlaylist = true,
+                hasActiveMusicCategory = true,
             ),
         )
         assertEquals(
@@ -94,6 +113,7 @@ class JellyfinLibraryViewModelTest {
                 hasSelectedAlbum = true,
                 hasSelectedArtist = true,
                 hasSelectedPlaylist = true,
+                hasActiveMusicCategory = true,
             ),
         )
         assertEquals(
@@ -106,6 +126,7 @@ class JellyfinLibraryViewModelTest {
                 hasSelectedAlbum = true,
                 hasSelectedArtist = true,
                 hasSelectedPlaylist = true,
+                hasActiveMusicCategory = true,
             ),
         )
         assertEquals(
@@ -118,6 +139,7 @@ class JellyfinLibraryViewModelTest {
                 hasSelectedAlbum = true,
                 hasSelectedArtist = true,
                 hasSelectedPlaylist = true,
+                hasActiveMusicCategory = true,
             ),
         )
         assertEquals(
@@ -130,6 +152,7 @@ class JellyfinLibraryViewModelTest {
                 hasSelectedAlbum = false,
                 hasSelectedArtist = true,
                 hasSelectedPlaylist = true,
+                hasActiveMusicCategory = true,
             ),
         )
         assertEquals(
@@ -142,6 +165,20 @@ class JellyfinLibraryViewModelTest {
                 hasSelectedAlbum = false,
                 hasSelectedArtist = false,
                 hasSelectedPlaylist = true,
+                hasActiveMusicCategory = true,
+            ),
+        )
+        assertEquals(
+            JellyfinLibraryBackAction.EXIT_MUSIC_CATEGORY,
+            resolveJellyfinLibraryBackAction(
+                isSortMenuOpen = false,
+                isSearchBarVisible = false,
+                activeSearchQuery = "",
+                hasSelectedSeries = true,
+                hasSelectedAlbum = false,
+                hasSelectedArtist = false,
+                hasSelectedPlaylist = false,
+                hasActiveMusicCategory = true,
             ),
         )
         assertEquals(
@@ -151,6 +188,7 @@ class JellyfinLibraryViewModelTest {
                 isSearchBarVisible = false,
                 activeSearchQuery = "",
                 hasSelectedSeries = true,
+                hasActiveMusicCategory = false,
             ),
         )
         assertEquals(
@@ -160,6 +198,7 @@ class JellyfinLibraryViewModelTest {
                 isSearchBarVisible = false,
                 activeSearchQuery = "",
                 hasSelectedSeries = false,
+                hasActiveMusicCategory = false,
             ),
         )
     }

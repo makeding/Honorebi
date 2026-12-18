@@ -41,6 +41,7 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.QueueMusic
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.Sort
 import androidx.compose.material.icons.filled.VideoLibrary
 import androidx.compose.material3.CircularProgressIndicator
@@ -65,6 +66,11 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -106,7 +112,7 @@ import com.beeregg2001.komorebi.ui.theme.tnum
 import com.beeregg2001.komorebi.viewmodel.JellyfinLibraryBackAction
 import com.beeregg2001.komorebi.viewmodel.JellyfinLibraryFilter
 import com.beeregg2001.komorebi.viewmodel.JellyfinLibraryViewModel
-import com.beeregg2001.komorebi.viewmodel.JellyfinMusicSubTab
+import com.beeregg2001.komorebi.viewmodel.JellyfinMusicCategory
 import com.beeregg2001.komorebi.viewmodel.JellyfinVodSortBy
 import com.beeregg2001.komorebi.viewmodel.JellyfinVodSortOrder
 import com.beeregg2001.komorebi.viewmodel.resolveJellyfinLibraryBackAction
@@ -141,7 +147,15 @@ fun JellyfinLibraryScreen(
     val filters by viewModel.filters.collectAsState()
     val selectedFilterId by viewModel.selectedFilterId.collectAsState()
     val isMusicViewSelected by viewModel.isMusicViewSelected.collectAsState()
-    val musicSubTab by viewModel.musicSubTab.collectAsState()
+    val activeMusicCategory by viewModel.activeMusicCategory.collectAsState()
+    val hubRecentTracks by viewModel.hubRecentTracks.collectAsState()
+    val hubAlbums by viewModel.hubAlbums.collectAsState()
+    val hubPlaylists by viewModel.hubPlaylists.collectAsState()
+    val hubArtists by viewModel.hubArtists.collectAsState()
+    val hubAlbumsTotal by viewModel.hubAlbumsTotal.collectAsState()
+    val hubArtistsTotal by viewModel.hubArtistsTotal.collectAsState()
+    val hubPlaylistsTotal by viewModel.hubPlaylistsTotal.collectAsState()
+    val hubTracksTotal by viewModel.hubTracksTotal.collectAsState()
     val items by viewModel.items.collectAsState()
     val totalCount by viewModel.totalCount.collectAsState()
     val isLoading by viewModel.isLoading.collectAsState()
@@ -179,6 +193,9 @@ fun JellyfinLibraryScreen(
     var isSearchBarVisible by remember { mutableStateOf(false) }
     var isSortMenuOpen by remember { mutableStateOf(false) }
     var focusedItem by remember { mutableStateOf<JellyfinVodItem?>(null) }
+    var lastLaunchedFromMusicHero by remember { mutableStateOf(false) }
+    var pendingBackFocusId by remember { mutableStateOf<String?>(null) }
+    var pendingBackMusicCategory by remember { mutableStateOf<JellyfinMusicCategory?>(null) }
 
     val backButtonRequester = remember { FocusRequester() }
     val searchOpenRequester = remember { FocusRequester() }
@@ -196,10 +213,19 @@ fun JellyfinLibraryScreen(
     val firstArtistTrackRequester = remember { FocusRequester() }
     val playlistPlayRequester = remember { FocusRequester() }
     val firstPlaylistTrackRequester = remember { FocusRequester() }
+    val musicHeroRequester = remember { FocusRequester() }
+    val firstHubRecentRequester = remember { FocusRequester() }
+    val firstHubAlbumRequester = remember { FocusRequester() }
+    val firstHubPlaylistRequester = remember { FocusRequester() }
+    val firstHubArtistRequester = remember { FocusRequester() }
 
-    val musicSubTabRequesters = remember {
-        JellyfinMusicSubTab.entries.associateWith { FocusRequester() }
+    val musicCategoryTileRequesters = remember {
+        JellyfinMusicCategory.entries.associateWith { FocusRequester() }
     }
+    val hubRecentRequesters = remember { mutableStateMapOf<String, FocusRequester>() }
+    val hubAlbumRequesters = remember { mutableStateMapOf<String, FocusRequester>() }
+    val hubPlaylistRequesters = remember { mutableStateMapOf<String, FocusRequester>() }
+    val hubArtistRequesters = remember { mutableStateMapOf<String, FocusRequester>() }
     val gridItemRequesters = remember { mutableStateMapOf<String, FocusRequester>() }
     val musicTrackRequesters = remember { mutableStateMapOf<String, FocusRequester>() }
     val episodeRequesters = remember { mutableStateMapOf<String, FocusRequester>() }
@@ -209,6 +235,11 @@ fun JellyfinLibraryScreen(
     val playlistTrackRequesters = remember { mutableStateMapOf<String, FocusRequester>() }
 
     val gridState = rememberLazyGridState()
+    val hubListState = rememberLazyListState()
+    val hubRecentRowState = rememberLazyListState()
+    val hubAlbumsRowState = rememberLazyListState()
+    val hubPlaylistsRowState = rememberLazyListState()
+    val hubArtistsRowState = rememberLazyListState()
     val musicTrackListState = rememberLazyListState()
     val episodeListState = rememberLazyListState()
     val albumTrackListState = rememberLazyListState()
@@ -225,8 +256,24 @@ fun JellyfinLibraryScreen(
         }
     }
 
-    val isTrackListMode = isMusicViewSelected &&
-        (musicSubTab == JellyfinMusicSubTab.RECENT || musicSubTab == JellyfinMusicSubTab.TRACKS)
+    val activeDetailTitle = selectedAlbum?.name
+        ?: selectedArtist?.name
+        ?: selectedPlaylist?.name
+        ?: selectedSeries?.name
+    val isMusicHub = isMusicViewSelected &&
+        activeMusicCategory == null &&
+        activeDetailTitle == null &&
+        activeSearchQuery.isBlank()
+    val displayMusicCategory = if (isMusicViewSelected && activeDetailTitle == null) {
+        activeMusicCategory ?: if (activeSearchQuery.isNotBlank()) JellyfinMusicCategory.TRACKS else null
+    } else {
+        null
+    }
+    val isTrackListMode = displayMusicCategory == JellyfinMusicCategory.TRACKS
+    val hasHubContent = hubRecentTracks.isNotEmpty() ||
+        hubAlbums.isNotEmpty() ||
+        hubPlaylists.isNotEmpty() ||
+        hubArtists.isNotEmpty()
 
     // Restore focus on initial load, drill-down entry, or return from player
     LaunchedEffect(
@@ -235,7 +282,9 @@ fun JellyfinLibraryScreen(
         isLoading,
         items.size,
         selectedFilterId,
-        musicSubTab,
+        activeMusicCategory,
+        activeSearchQuery,
+        hasHubContent,
         selectedSeries?.id,
         isSeriesLoading,
         episodes.size,
@@ -334,6 +383,87 @@ fun JellyfinLibraryScreen(
                     }
                 }
             }
+            isMusicHub -> {
+                if (!isLoading || hasHubContent) {
+                    if (isReturningFromPlayer && lastPlayedItemId != null) {
+                        if (lastLaunchedFromMusicHero) {
+                            lastLaunchedFromMusicHero = false
+                            hubListState.scrollToItem(0)
+                            withFrameNanos { }
+                            musicHeroRequester.safeRequestFocusWithRetry("JellyfinHubHeroReturn")
+                        } else {
+                            val recentIdx = hubRecentTracks.indexOfFirst { it.id == lastPlayedItemId }
+                            if (recentIdx >= 0) {
+                                hubListState.scrollToItem(1)
+                                hubRecentRowState.scrollToItem(maxOf(0, recentIdx - 1))
+                                withFrameNanos { }
+                                (hubRecentRequesters[lastPlayedItemId] ?: musicHeroRequester)
+                                    .safeRequestFocusWithRetry("JellyfinHubRecentReturn")
+                            } else {
+                                withFrameNanos { }
+                                musicHeroRequester.safeRequestFocusWithRetry("JellyfinHubHeroReturnFallback")
+                            }
+                        }
+                        onReturnFocusConsumed()
+                        return@LaunchedEffect
+                    }
+                    if (isReturningFromPlayer) {
+                        onReturnFocusConsumed()
+                    }
+                    val backCat = pendingBackMusicCategory
+                    if (backCat != null) {
+                        pendingBackMusicCategory = null
+                        hubListState.scrollToItem(0)
+                        withFrameNanos { }
+                        (musicCategoryTileRequesters[backCat] ?: musicHeroRequester)
+                            .safeRequestFocusWithRetry("JellyfinExitCategory")
+                        return@LaunchedEffect
+                    }
+                    val backId = pendingBackFocusId
+                    if (backId != null) {
+                        pendingBackFocusId = null
+                        val albumIdx = hubAlbums.indexOfFirst { it.id == backId }
+                        val playlistIdx = hubPlaylists.indexOfFirst { it.id == backId }
+                        val artistIdx = hubArtists.indexOfFirst { it.id == backId }
+                        val recentOffset = if (hubRecentTracks.isNotEmpty()) 1 else 0
+                        val albumsOffset = if (hubAlbums.isNotEmpty()) 1 else 0
+                        val playlistsOffset = if (hubPlaylists.isNotEmpty()) 1 else 0
+                        when {
+                            albumIdx >= 0 -> {
+                                hubListState.scrollToItem(1 + recentOffset)
+                                hubAlbumsRowState.scrollToItem(maxOf(0, albumIdx - 1))
+                                withFrameNanos { }
+                                (hubAlbumRequesters[backId] ?: musicHeroRequester)
+                                    .safeRequestFocusWithRetry("JellyfinHubAlbumBack")
+                            }
+                            playlistIdx >= 0 -> {
+                                hubListState.scrollToItem(1 + recentOffset + albumsOffset)
+                                hubPlaylistsRowState.scrollToItem(maxOf(0, playlistIdx - 1))
+                                withFrameNanos { }
+                                (hubPlaylistRequesters[backId] ?: musicHeroRequester)
+                                    .safeRequestFocusWithRetry("JellyfinHubPlaylistBack")
+                            }
+                            artistIdx >= 0 -> {
+                                hubListState.scrollToItem(1 + recentOffset + albumsOffset + playlistsOffset)
+                                hubArtistsRowState.scrollToItem(maxOf(0, artistIdx - 1))
+                                withFrameNanos { }
+                                (hubArtistRequesters[backId] ?: musicHeroRequester)
+                                    .safeRequestFocusWithRetry("JellyfinHubArtistBack")
+                            }
+                            else -> {
+                                withFrameNanos { }
+                                musicHeroRequester.safeRequestFocusWithRetry("JellyfinHubBackFallback")
+                            }
+                        }
+                        return@LaunchedEffect
+                    }
+                    withFrameNanos { }
+                    musicHeroRequester.safeRequestFocusWithRetry("JellyfinMusicHubHero")
+                } else if (errorMessage != null) {
+                    withFrameNanos { }
+                    retryRequester.safeRequestFocusWithRetry("JellyfinHubRetry")
+                }
+            }
             !isLoading -> {
                 if (isReturningFromPlayer && lastPlayedItemId != null) {
                     val idx = items.indexOfFirst { it.id == lastPlayedItemId }
@@ -352,6 +482,18 @@ fun JellyfinLibraryScreen(
                     }
                     onReturnFocusConsumed()
                 }
+                val backId = pendingBackFocusId
+                if (backId != null) {
+                    pendingBackFocusId = null
+                    val idx = items.indexOfFirst { it.id == backId }
+                    if (idx >= 0) {
+                        gridState.scrollToItem(idx)
+                        withFrameNanos { }
+                        (gridItemRequesters[backId] ?: firstGridItemRequester)
+                            .safeRequestFocusWithRetry("JellyfinGridBack")
+                        return@LaunchedEffect
+                    }
+                }
                 if (items.isNotEmpty()) {
                     withFrameNanos { }
                     if (isTrackListMode) {
@@ -362,10 +504,6 @@ fun JellyfinLibraryScreen(
                 } else if (errorMessage != null) {
                     withFrameNanos { }
                     retryRequester.safeRequestFocusWithRetry("JellyfinRetry")
-                } else if (isMusicViewSelected) {
-                    withFrameNanos { }
-                    (musicSubTabRequesters[musicSubTab] ?: backButtonRequester)
-                        .safeRequestFocusWithRetry("JellyfinEmptyMusicTab")
                 } else {
                     withFrameNanos { }
                     backButtonRequester.safeRequestFocusWithRetry("JellyfinEmptyBack")
@@ -384,6 +522,7 @@ fun JellyfinLibraryScreen(
                 hasSelectedAlbum = selectedAlbum != null,
                 hasSelectedArtist = selectedArtist != null,
                 hasSelectedPlaylist = selectedPlaylist != null,
+                hasActiveMusicCategory = activeMusicCategory != null,
             )
         ) {
             JellyfinLibraryBackAction.CLOSE_SORT_MENU -> {
@@ -400,43 +539,33 @@ fun JellyfinLibraryScreen(
             JellyfinLibraryBackAction.EXIT_ALBUM_DETAIL -> {
                 val albumId = selectedAlbum?.id
                 val returningToArtist = selectedArtist != null
+                if (!returningToArtist) {
+                    pendingBackFocusId = albumId
+                }
                 viewModel.exitAlbumDetail()
-                scope.launch {
-                    withFrameNanos { }
-                    val target = if (returningToArtist) {
-                        albumId?.let { artistAlbumRequesters[it] } ?: artistPlayRequester
-                    } else {
-                        albumId?.let { gridItemRequesters[it] } ?: firstGridItemRequester
+                if (returningToArtist) {
+                    scope.launch {
+                        withFrameNanos { }
+                        val target = albumId?.let { artistAlbumRequesters[it] } ?: artistPlayRequester
+                        target.safeRequestFocusWithRetry("JellyfinExitAlbum")
                     }
-                    target.safeRequestFocusWithRetry("JellyfinExitAlbum")
                 }
             }
             JellyfinLibraryBackAction.EXIT_ARTIST_DETAIL -> {
-                val artistId = selectedArtist?.id
+                pendingBackFocusId = selectedArtist?.id
                 viewModel.exitArtistDetail()
-                scope.launch {
-                    withFrameNanos { }
-                    val target = artistId?.let { gridItemRequesters[it] } ?: firstGridItemRequester
-                    target.safeRequestFocusWithRetry("JellyfinExitArtist")
-                }
             }
             JellyfinLibraryBackAction.EXIT_PLAYLIST_DETAIL -> {
-                val playlistId = selectedPlaylist?.id
+                pendingBackFocusId = selectedPlaylist?.id
                 viewModel.exitPlaylistDetail()
-                scope.launch {
-                    withFrameNanos { }
-                    val target = playlistId?.let { gridItemRequesters[it] } ?: firstGridItemRequester
-                    target.safeRequestFocusWithRetry("JellyfinExitPlaylist")
-                }
+            }
+            JellyfinLibraryBackAction.EXIT_MUSIC_CATEGORY -> {
+                pendingBackMusicCategory = activeMusicCategory
+                viewModel.exitMusicCategory()
             }
             JellyfinLibraryBackAction.EXIT_SERIES_DETAIL -> {
-                val seriesId = selectedSeries?.id
+                pendingBackFocusId = selectedSeries?.id
                 viewModel.exitSeriesDetail()
-                scope.launch {
-                    withFrameNanos { }
-                    val target = seriesId?.let { gridItemRequesters[it] } ?: firstGridItemRequester
-                    target.safeRequestFocusWithRetry("JellyfinExitSeries")
-                }
             }
             JellyfinLibraryBackAction.CLOSE_LIBRARY -> onBack()
         }
@@ -444,30 +573,37 @@ fun JellyfinLibraryScreen(
 
     BackHandler(enabled = true) { handleBack() }
 
-    val activeDetailTitle = selectedAlbum?.name
-        ?: selectedArtist?.name
-        ?: selectedPlaylist?.name
-        ?: selectedSeries?.name
-
     val contentFirstRequester = when {
         selectedAlbum != null -> albumPlayRequester
         selectedArtist != null -> artistPlayRequester
         selectedPlaylist != null -> playlistPlayRequester
         selectedSeries != null -> if (seasons.isNotEmpty()) firstSeasonRequester else firstEpisodeRequester
+        isMusicHub -> musicHeroRequester
         isTrackListMode -> firstMusicTrackRequester
         else -> firstGridItemRequester
     }
-    val showMusicSubTabs = isMusicViewSelected && activeDetailTitle == null
-    val topBarDownRequester = if (showMusicSubTabs) {
-        musicSubTabRequesters[musicSubTab] ?: contentFirstRequester
+    val musicCategoryTitle = if (displayMusicCategory != null) {
+        "音楽 · ${displayMusicCategory.label}"
     } else {
-        contentFirstRequester
+        null
     }
+    val showShuffleAction = isTrackListMode && activeDetailTitle == null && items.isNotEmpty()
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(colors.background),
+            .background(colors.background)
+            .onPreviewKeyEvent { event ->
+                if (event.type == KeyEventType.KeyDown &&
+                    event.nativeKeyEvent.repeatCount == 0 &&
+                    (event.key == Key.Escape || event.nativeKeyEvent.keyCode == android.view.KeyEvent.KEYCODE_ESCAPE)
+                ) {
+                    handleBack()
+                    true
+                } else {
+                    false
+                }
+            },
     ) {
         Column(
             modifier = Modifier
@@ -476,6 +612,9 @@ fun JellyfinLibraryScreen(
         ) {
             JellyfinTopBar(
                 detailTitle = activeDetailTitle,
+                musicCategoryTitle = musicCategoryTitle,
+                showShuffleAction = showShuffleAction,
+                showSortButton = !isMusicHub,
                 filters = filters,
                 selectedFilterId = selectedFilterId,
                 isSearchBarVisible = isSearchBarVisible,
@@ -487,8 +626,9 @@ fun JellyfinLibraryScreen(
                 searchOpenRequester = searchOpenRequester,
                 searchInputRequester = searchInputRequester,
                 sortButtonRequester = sortButtonRequester,
-                downTargetRequester = topBarDownRequester,
+                downTargetRequester = contentFirstRequester,
                 onBack = handleBack,
+                onShufflePlay = { onPlayAudioQueue(items, 0, true, "LIBRARY_TRACKS") },
                 onSelectFilter = { viewModel.selectFilter(it) },
                 onToggleSearch = {
                     isSearchBarVisible = !isSearchBarVisible
@@ -511,38 +651,26 @@ fun JellyfinLibraryScreen(
                     .padding(horizontal = ContentVisualInset),
             )
 
-            if (showMusicSubTabs) {
-                Spacer(modifier = Modifier.height(6.dp))
-                JellyfinMusicSubTabBar(
-                    selectedTab = musicSubTab,
-                    subTabRequesters = musicSubTabRequesters,
-                    upTargetRequester = backButtonRequester,
-                    downTargetRequester = contentFirstRequester,
-                    onSelectTab = viewModel::selectMusicSubTab,
+            if (!isMusicHub) {
+                Spacer(modifier = Modifier.height(8.dp))
+
+                // Fixed-height single-line focused item strip (always reserved to prevent jitter)
+                val headerItem = when {
+                    selectedAlbum != null -> focusedItem?.takeIf { it.isAudio } ?: selectedAlbum
+                    selectedArtist != null -> focusedItem?.takeIf { it.isMusicAlbum || it.isAudio } ?: selectedArtist
+                    selectedPlaylist != null -> focusedItem?.takeIf { it.isAudio } ?: selectedPlaylist
+                    selectedSeries != null -> focusedItem?.takeIf { it.isEpisode } ?: selectedSeries
+                    else -> focusedItem
+                }
+                JellyfinFocusedMetadataBar(
+                    item = headerItem,
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = ContentVisualInset),
                 )
             }
 
-            Spacer(modifier = Modifier.height(8.dp))
-
-            // Fixed-height single-line focused item strip (always reserved to prevent jitter)
-            val headerItem = when {
-                selectedAlbum != null -> focusedItem?.takeIf { it.isAudio } ?: selectedAlbum
-                selectedArtist != null -> focusedItem?.takeIf { it.isMusicAlbum || it.isAudio } ?: selectedArtist
-                selectedPlaylist != null -> focusedItem?.takeIf { it.isAudio } ?: selectedPlaylist
-                selectedSeries != null -> focusedItem?.takeIf { it.isEpisode } ?: selectedSeries
-                else -> focusedItem
-            }
-            JellyfinFocusedMetadataBar(
-                item = headerItem,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = ContentVisualInset),
-            )
-
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(if (isMusicHub) 10.dp else 8.dp))
 
             when {
                 selectedAlbum != null -> {
@@ -637,6 +765,61 @@ fun JellyfinLibraryScreen(
                 else -> {
                     Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                         when {
+                            isMusicHub -> {
+                                when {
+                                    isLoading && !hasHubContent -> {
+                                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                            CircularProgressIndicator(color = colors.accent)
+                                        }
+                                    }
+                                    errorMessage != null && !hasHubContent -> {
+                                        JellyfinErrorState(
+                                            message = errorMessage!!,
+                                            retryRequester = retryRequester,
+                                            onRetry = { viewModel.refresh() },
+                                        )
+                                    }
+                                    else -> {
+                                        JellyfinMusicHubContent(
+                                            recentTracks = hubRecentTracks,
+                                            albums = hubAlbums,
+                                            playlists = hubPlaylists,
+                                            artists = hubArtists,
+                                            albumsTotal = hubAlbumsTotal,
+                                            artistsTotal = hubArtistsTotal,
+                                            playlistsTotal = hubPlaylistsTotal,
+                                            tracksTotal = hubTracksTotal,
+                                            serverConfig = serverConfig,
+                                            getImageUrl = viewModel::getImageUrl,
+                                            hubListState = hubListState,
+                                            recentRowState = hubRecentRowState,
+                                            albumsRowState = hubAlbumsRowState,
+                                            playlistsRowState = hubPlaylistsRowState,
+                                            artistsRowState = hubArtistsRowState,
+                                            heroRequester = musicHeroRequester,
+                                            topBarRequester = backButtonRequester,
+                                            categoryTileRequesters = musicCategoryTileRequesters,
+                                            recentRequesters = hubRecentRequesters,
+                                            albumRequesters = hubAlbumRequesters,
+                                            playlistRequesters = hubPlaylistRequesters,
+                                            artistRequesters = hubArtistRequesters,
+                                            firstRecentRequester = firstHubRecentRequester,
+                                            firstAlbumRequester = firstHubAlbumRequester,
+                                            firstPlaylistRequester = firstHubPlaylistRequester,
+                                            firstArtistRequester = firstHubArtistRequester,
+                                            onPlayRecent = { startIndex, fromHero ->
+                                                lastLaunchedFromMusicHero = fromHero
+                                                onPlayAudioQueue(hubRecentTracks, startIndex, false, "LIBRARY_RECENT")
+                                            },
+                                            onOpenCategory = viewModel::openMusicCategory,
+                                            onAlbumClick = viewModel::openAlbum,
+                                            onPlaylistClick = viewModel::openPlaylist,
+                                            onArtistClick = viewModel::openArtist,
+                                            modifier = Modifier.fillMaxSize(),
+                                        )
+                                    }
+                                }
+                            }
                             isLoading && items.isEmpty() -> {
                                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                                     CircularProgressIndicator(color = colors.accent)
@@ -691,8 +874,7 @@ fun JellyfinLibraryScreen(
                                     ) { index, item ->
                                         val trackRequester = musicTrackRequesters.getOrPut(item.id) { FocusRequester() }
                                         LaunchedEffect(index, items.size, totalCount) {
-                                            if (musicSubTab == JellyfinMusicSubTab.TRACKS &&
-                                                index >= items.size - 12 &&
+                                            if (index >= items.size - 12 &&
                                                 items.size < totalCount &&
                                                 !isLoadingMore
                                             ) {
@@ -706,10 +888,9 @@ fun JellyfinLibraryScreen(
                                             serverConfig = serverConfig,
                                             rowRequester = trackRequester,
                                             secondaryRowRequester = if (index == 0) firstMusicTrackRequester else null,
-                                            upRequester = if (index == 0) musicSubTabRequesters[musicSubTab] else null,
+                                            upRequester = if (index == 0) backButtonRequester else null,
                                             onClick = {
-                                                val origin = if (musicSubTab == JellyfinMusicSubTab.RECENT) "LIBRARY_RECENT" else "LIBRARY_TRACKS"
-                                                onPlayAudioQueue(items, index, false, origin)
+                                                onPlayAudioQueue(items, index, false, "LIBRARY_TRACKS")
                                             },
                                             onToggleFavorite = { viewModel.toggleFavorite(item) },
                                             onFocus = { focusedItem = item },
@@ -718,7 +899,7 @@ fun JellyfinLibraryScreen(
                                 }
                             }
                             isMusicViewSelected -> {
-                                val minCardWidth = if (musicSubTab == JellyfinMusicSubTab.ARTISTS) 140.dp else 148.dp
+                                val minCardWidth = if (displayMusicCategory == JellyfinMusicCategory.ARTISTS) 140.dp else 148.dp
                                 LazyVerticalGrid(
                                     columns = GridCells.Adaptive(minSize = minCardWidth),
                                     state = gridState,
@@ -751,8 +932,8 @@ fun JellyfinLibraryScreen(
                                                 if (it.isFocused || it.hasFocus) focusedItem = item
                                             }
 
-                                        when (musicSubTab) {
-                                            JellyfinMusicSubTab.ARTISTS -> {
+                                        when (displayMusicCategory) {
+                                            JellyfinMusicCategory.ARTISTS -> {
                                                 JellyfinMusicArtistCard(
                                                     item = item,
                                                     imageUrl = viewModel.getImageUrl(item.effectiveArtworkItemId, "Primary", 480, 480),
@@ -761,7 +942,7 @@ fun JellyfinLibraryScreen(
                                                     onClick = { viewModel.openArtist(item) },
                                                 )
                                             }
-                                            JellyfinMusicSubTab.PLAYLISTS -> {
+                                            JellyfinMusicCategory.PLAYLISTS -> {
                                                 JellyfinMusicSquareCard(
                                                     item = item,
                                                     imageUrl = viewModel.getImageUrl(item.effectiveArtworkItemId, "Primary", 480, 480),
@@ -861,6 +1042,9 @@ fun JellyfinLibraryScreen(
 @Composable
 private fun JellyfinTopBar(
     detailTitle: String?,
+    musicCategoryTitle: String?,
+    showShuffleAction: Boolean,
+    showSortButton: Boolean,
     filters: List<JellyfinLibraryFilter>,
     selectedFilterId: String,
     isSearchBarVisible: Boolean,
@@ -874,6 +1058,7 @@ private fun JellyfinTopBar(
     sortButtonRequester: FocusRequester,
     downTargetRequester: FocusRequester,
     onBack: () -> Unit,
+    onShufflePlay: () -> Unit,
     onSelectFilter: (String) -> Unit,
     onToggleSearch: () -> Unit,
     onSearchQueryChange: (String) -> Unit,
@@ -1032,62 +1217,116 @@ private fun JellyfinTopBar(
                     }
                 }
             } else {
-                LazyRow(
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(46.dp)
-                        .graphicsLayer { clip = false },
-                    contentPadding = PaddingValues(horizontal = 2.dp, vertical = 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    itemsIndexed(filters, key = { _, it -> it.id }) { _, filter ->
-                        val isSelected = filter.id == selectedFilterId
-                        Surface(
-                            onClick = { onSelectFilter(filter.id) },
-                            modifier = Modifier
-                                .height(TopBarControlHeight)
-                                .focusProperties {
-                                    up = FocusRequester.Cancel
-                                    down = downTargetRequester
-                                },
-                            shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(19.dp)),
-                            colors = ClickableSurfaceDefaults.colors(
-                                containerColor = if (isSelected) colors.accent.copy(alpha = 0.25f) else colors.surface.copy(alpha = 0.55f),
-                                contentColor = if (isSelected) colors.accent else colors.textPrimary,
-                                focusedContainerColor = colors.textPrimary,
-                                focusedContentColor = if (colors.isDark) Color.Black else Color.White,
-                            ),
-                            border = ClickableSurfaceDefaults.border(
-                                border = Border(
-                                    BorderStroke(
-                                        width = 1.dp,
-                                        color = if (isSelected) colors.accent else colors.borderSubtle,
-                                    ),
-                                ),
-                                focusedBorder = Border(BorderStroke(2.dp, colors.accent)),
-                            ),
-                            scale = ClickableSurfaceDefaults.scale(focusedScale = TvCardFocusScaleListRow),
-                        ) {
-                            Box(
+                if (musicCategoryTitle != null) {
+                    Text(
+                        text = musicCategoryTitle,
+                        style = MaterialTheme.typography.titleLarge.copy(
+                            fontWeight = FontWeight.Bold,
+                            platformStyle = PlatformTextStyle(includeFontPadding = false),
+                        ),
+                        color = colors.textPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                } else {
+                    LazyRow(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(46.dp)
+                            .graphicsLayer { clip = false },
+                        contentPadding = PaddingValues(horizontal = 2.dp, vertical = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        itemsIndexed(filters, key = { _, it -> it.id }) { _, filter ->
+                            val isSelected = filter.id == selectedFilterId
+                            Surface(
+                                onClick = { onSelectFilter(filter.id) },
                                 modifier = Modifier
-                                    .fillMaxHeight()
-                                    .padding(horizontal = 15.dp),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Text(
-                                    text = filter.label,
-                                    style = centeredLabelLarge.copy(
-                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                    .height(TopBarControlHeight)
+                                    .focusProperties {
+                                        up = FocusRequester.Cancel
+                                        down = downTargetRequester
+                                    },
+                                shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(19.dp)),
+                                colors = ClickableSurfaceDefaults.colors(
+                                    containerColor = if (isSelected) colors.accent.copy(alpha = 0.25f) else colors.surface.copy(alpha = 0.55f),
+                                    contentColor = if (isSelected) colors.accent else colors.textPrimary,
+                                    focusedContainerColor = colors.textPrimary,
+                                    focusedContentColor = if (colors.isDark) Color.Black else Color.White,
+                                ),
+                                border = ClickableSurfaceDefaults.border(
+                                    border = Border(
+                                        BorderStroke(
+                                            width = 1.dp,
+                                            color = if (isSelected) colors.accent else colors.borderSubtle,
+                                        ),
                                     ),
-                                    maxLines = 1,
-                                )
+                                    focusedBorder = Border(BorderStroke(2.dp, colors.accent)),
+                                ),
+                                scale = ClickableSurfaceDefaults.scale(focusedScale = TvCardFocusScaleListRow),
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxHeight()
+                                        .padding(horizontal = 15.dp),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text(
+                                        text = filter.label,
+                                        style = centeredLabelLarge.copy(
+                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                        ),
+                                        maxLines = 1,
+                                    )
+                                }
                             }
                         }
                     }
                 }
 
                 Spacer(Modifier.width(10.dp))
+
+                if (showShuffleAction) {
+                    Surface(
+                        onClick = onShufflePlay,
+                        modifier = Modifier
+                            .height(TopBarControlHeight)
+                            .focusProperties {
+                                up = FocusRequester.Cancel
+                                down = downTargetRequester
+                            },
+                        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(19.dp)),
+                        colors = ClickableSurfaceDefaults.colors(
+                            containerColor = colors.accentSoft,
+                            contentColor = colors.accent,
+                            focusedContainerColor = colors.textPrimary,
+                            focusedContentColor = if (colors.isDark) Color.Black else Color.White,
+                        ),
+                        border = ClickableSurfaceDefaults.border(
+                            border = Border(BorderStroke(1.dp, colors.accent.copy(alpha = 0.45f))),
+                            focusedBorder = Border(BorderStroke(2.dp, colors.accent)),
+                        ),
+                        scale = ClickableSurfaceDefaults.scale(focusedScale = TvCardFocusScaleListRow),
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxHeight()
+                                .padding(horizontal = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(Icons.Default.Shuffle, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                text = "シャッフル再生",
+                                style = centeredLabelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                maxLines = 1,
+                            )
+                        }
+                    }
+                    Spacer(Modifier.width(8.dp))
+                }
 
                 if (activeSearchQuery.isNotBlank()) {
                     Surface(
@@ -1138,42 +1377,44 @@ private fun JellyfinTopBar(
                     Icon(Icons.Default.Search, contentDescription = "検索", modifier = Modifier.size(18.dp))
                 }
 
-                Spacer(Modifier.width(8.dp))
+                if (showSortButton) {
+                    Spacer(Modifier.width(8.dp))
 
-                Surface(
-                    onClick = onOpenSort,
-                    modifier = Modifier
-                        .height(TopBarControlHeight)
-                        .focusRequester(sortButtonRequester)
-                        .focusProperties {
-                            up = FocusRequester.Cancel
-                            down = downTargetRequester
-                        },
-                    shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(19.dp)),
-                    colors = ClickableSurfaceDefaults.colors(
-                        containerColor = colors.surface.copy(alpha = 0.6f),
-                        contentColor = colors.textPrimary,
-                        focusedContainerColor = colors.textPrimary,
-                        focusedContentColor = if (colors.isDark) Color.Black else Color.White,
-                    ),
-                    border = ClickableSurfaceDefaults.border(
-                        border = Border(BorderStroke(1.dp, colors.borderSubtle)),
-                        focusedBorder = Border(BorderStroke(2.dp, colors.accent)),
-                    ),
-                ) {
-                    Row(
+                    Surface(
+                        onClick = onOpenSort,
                         modifier = Modifier
-                            .fillMaxHeight()
-                            .padding(horizontal = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
+                            .height(TopBarControlHeight)
+                            .focusRequester(sortButtonRequester)
+                            .focusProperties {
+                                up = FocusRequester.Cancel
+                                down = downTargetRequester
+                            },
+                        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(19.dp)),
+                        colors = ClickableSurfaceDefaults.colors(
+                            containerColor = colors.surface.copy(alpha = 0.6f),
+                            contentColor = colors.textPrimary,
+                            focusedContainerColor = colors.textPrimary,
+                            focusedContentColor = if (colors.isDark) Color.Black else Color.White,
+                        ),
+                        border = ClickableSurfaceDefaults.border(
+                            border = Border(BorderStroke(1.dp, colors.borderSubtle)),
+                            focusedBorder = Border(BorderStroke(2.dp, colors.accent)),
+                        ),
                     ) {
-                        Icon(Icons.Default.Sort, contentDescription = "並び替え", modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text(
-                            text = "${sortBy.label} (${if (sortOrder == JellyfinVodSortOrder.ASC) "↑" else "↓"})",
-                            style = centeredLabelMedium,
-                            maxLines = 1,
-                        )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxHeight()
+                                .padding(horizontal = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(Icons.Default.Sort, contentDescription = "並び替え", modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                text = "${sortBy.label} (${if (sortOrder == JellyfinVodSortOrder.ASC) "↑" else "↓"})",
+                                style = centeredLabelMedium,
+                                maxLines = 1,
+                            )
+                        }
                     }
                 }
             }
