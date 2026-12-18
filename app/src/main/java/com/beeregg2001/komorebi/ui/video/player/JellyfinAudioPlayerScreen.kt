@@ -1,0 +1,1757 @@
+@file:OptIn(
+    androidx.media3.common.util.UnstableApi::class,
+    androidx.tv.material3.ExperimentalTvMaterial3Api::class,
+    androidx.compose.ui.ExperimentalComposeUiApi::class,
+)
+
+package com.beeregg2001.komorebi.ui.video.player
+
+import android.os.Build
+import androidx.activity.compose.BackHandler
+import androidx.annotation.RequiresApi
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.QueueMusic
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.Lyrics
+import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PictureInPictureAlt
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.PowerSettingsNew
+import androidx.compose.material.icons.filled.Repeat
+import androidx.compose.material.icons.filled.RepeatOne
+import androidx.compose.material.icons.filled.Shuffle
+import androidx.compose.material.icons.filled.SkipNext
+import androidx.compose.material.icons.filled.SkipPrevious
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.tv.material3.Border
+import androidx.tv.material3.Button
+import androidx.tv.material3.ButtonDefaults
+import androidx.tv.material3.ClickableSurfaceDefaults
+import androidx.tv.material3.ExperimentalTvMaterial3Api
+import androidx.tv.material3.Icon
+import androidx.tv.material3.MaterialTheme
+import androidx.tv.material3.Surface
+import androidx.tv.material3.Text
+import coil.compose.AsyncImage
+import coil.request.ImageRequest
+import com.beeregg2001.komorebi.common.safeRequestFocusWithRetry
+import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinAuthHeader
+import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinLyricLine
+import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinServerConfig
+import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinVodItem
+import com.beeregg2001.komorebi.media.LocalDeviceInteractive
+import com.beeregg2001.komorebi.media.RemotePlaybackCapabilities
+import com.beeregg2001.komorebi.media.SystemMediaSession
+import com.beeregg2001.komorebi.ui.player.PlayerBufferProfile
+import com.beeregg2001.komorebi.ui.player.PlayerProfile
+import com.beeregg2001.komorebi.ui.player.PlayerRuntime
+import com.beeregg2001.komorebi.ui.player.PlayerScreenOffOverlay
+import com.beeregg2001.komorebi.ui.player.formatPlayerDurationMillis
+import com.beeregg2001.komorebi.ui.screensaver.TrackPlayerIdle
+import com.beeregg2001.komorebi.ui.theme.KomorebiTheme
+import com.beeregg2001.komorebi.ui.theme.TvCardFocusBorderWidth
+import com.beeregg2001.komorebi.ui.theme.TvCardFocusScaleListRow
+import com.beeregg2001.komorebi.ui.theme.TvCardRadiusListRow
+import com.beeregg2001.komorebi.ui.theme.tvCardMarquee
+import com.beeregg2001.komorebi.ui.theme.tnum
+import com.beeregg2001.komorebi.util.playbackHttpDataSourceFactory
+import com.beeregg2001.komorebi.viewmodel.JellyfinAudioPlayerViewModel
+import com.beeregg2001.komorebi.viewmodel.formatAudioSpecBadge
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+
+private const val AUDIO_PREVIOUS_RESTART_THRESHOLD_MS = 3_000L
+
+enum class JellyfinAudioRepeatMode {
+    OFF,
+    ALL,
+    ONE;
+
+    companion object {
+        fun fromName(name: String): JellyfinAudioRepeatMode =
+            entries.firstOrNull { it.name.equals(name.trim(), ignoreCase = true) } ?: OFF
+    }
+}
+
+private enum class AudioSidePanelTab {
+    LYRICS,
+    QUEUE,
+}
+
+@RequiresApi(Build.VERSION_CODES.O)
+@Composable
+fun JellyfinAudioPlayerScreen(
+    queue: List<JellyfinVodItem>,
+    currentIndex: Int,
+    isShuffled: Boolean = false,
+    repeatModeName: String = "OFF",
+    initialPositionMs: Long = 0L,
+    isMiniPlayerMode: Boolean = false,
+    onEnterMiniPlayer: () -> Unit = {},
+    onSelectTrackIndex: (Int) -> Unit = {},
+    onNextTrack: () -> Unit = {},
+    onPreviousTrack: () -> Unit = {},
+    onToggleShuffle: () -> Unit = {},
+    onCycleRepeat: () -> Unit = {},
+    onTrackEnded: () -> Unit = {},
+    onBackPressed: () -> Unit,
+    onShowToast: (String) -> Unit = {},
+    onRegisterAudioTransportActions: ((togglePlayPause: () -> Unit, previous: () -> Unit, next: () -> Unit) -> Unit)? = null,
+    viewModel: JellyfinAudioPlayerViewModel = hiltViewModel(),
+) {
+    val context = LocalContext.current
+    val colors = KomorebiTheme.colors
+    val repeatMode = remember(repeatModeName) { JellyfinAudioRepeatMode.fromName(repeatModeName) }
+    val safeIndex = if (queue.isEmpty()) -1 else currentIndex.coerceIn(0, queue.lastIndex)
+    val currentTrack = queue.getOrNull(safeIndex)
+
+    if (currentTrack == null) {
+        BackHandler(enabled = !isMiniPlayerMode) { onBackPressed() }
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color(0xFF0A0C12))
+                .focusProperties { canFocus = !isMiniPlayerMode },
+            contentAlignment = Alignment.Center,
+        ) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(
+                    text = "再生できる楽曲がありません",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = Color.White,
+                )
+                Spacer(Modifier.height(16.dp))
+                Button(
+                    onClick = onBackPressed,
+                    enabled = !isMiniPlayerMode,
+                    colors = ButtonDefaults.colors(
+                        containerColor = Color.White.copy(alpha = 0.14f),
+                        contentColor = Color.White,
+                        focusedContainerColor = Color.White,
+                        focusedContentColor = Color.Black,
+                    ),
+                ) {
+                    Text("戻る")
+                }
+            }
+        }
+        return
+    }
+
+    val playbackInfo by viewModel.playbackInfo.collectAsState()
+    val serverConfig by viewModel.serverConfig.collectAsState()
+    val isResolving by viewModel.isResolving.collectAsState()
+    val resolveError by viewModel.errorMessage.collectAsState()
+    val lyrics by viewModel.lyrics.collectAsState()
+    val isLyricsLoading by viewModel.isLyricsLoading.collectAsState()
+    val favoriteOverrides by viewModel.favoriteOverrides.collectAsState()
+
+    val isCurrentFavorite = favoriteOverrides[currentTrack.id] ?: currentTrack.isFavorite
+
+    var isKaraokeMode by remember { mutableStateOf(false) }
+    var isScreenOff by remember { mutableStateOf(false) }
+    var activeTab by remember { mutableStateOf(AudioSidePanelTab.LYRICS) }
+
+    var playerError by remember(currentTrack.id) { mutableStateOf<String?>(null) }
+    var isBuffering by remember(currentTrack.id) { mutableStateOf(true) }
+    var isReady by remember(currentTrack.id) { mutableStateOf(false) }
+    var isPlaying by remember { mutableStateOf(false) }
+    var hasReportedStart by remember(currentTrack.id) { mutableStateOf(false) }
+    var hasHandledEndForTrack by remember(currentTrack.id) { mutableStateOf(false) }
+    var durationMs by remember(currentTrack.id) { mutableLongStateOf(currentTrack.durationMs) }
+    var positionMs by remember(currentTrack.id) { mutableLongStateOf(initialPositionMs.coerceAtLeast(0L)) }
+
+    val isDeviceInteractive = LocalDeviceInteractive.current
+    LaunchedEffect(isDeviceInteractive, isMiniPlayerMode) {
+        if (!isDeviceInteractive || isMiniPlayerMode) {
+            isScreenOff = false
+        }
+    }
+
+    val activeError = resolveError ?: playerError
+
+    // Single owned PlayerRuntime reused across all track switches in the session.
+    val httpFactory = remember { playbackHttpDataSourceFactory(context) }
+    val playerRuntime = remember {
+        val mediaSourceFactory = DefaultMediaSourceFactory(httpFactory)
+        PlayerRuntime(
+            context = context,
+            profile = PlayerProfile(
+                buffer = PlayerBufferProfile(
+                    minBufferMs = 15_000,
+                    maxBufferMs = 50_000,
+                    bufferForPlaybackMs = 1_000,
+                    bufferForPlaybackAfterRebufferMs = 2_000,
+                ),
+            ),
+            mediaSourceFactory = mediaSourceFactory,
+        ).also { runtime ->
+            runtime.player.setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
+                    .setUsage(C.USAGE_MEDIA)
+                    .build(),
+                true,
+            )
+        }
+    }
+    val player = playerRuntime.player
+    EnforcePlaybackLifecycle(player)
+
+    val latestTrack by rememberUpdatedState(currentTrack)
+    val latestPlaybackInfo by rememberUpdatedState(playbackInfo)
+    val latestServerConfig by rememberUpdatedState(serverConfig)
+    val latestRepeatMode by rememberUpdatedState(repeatMode)
+    val latestOnTrackEnded by rememberUpdatedState(onTrackEnded)
+    val latestOnNextTrack by rememberUpdatedState(onNextTrack)
+    val latestOnPreviousTrack by rememberUpdatedState(onPreviousTrack)
+    val latestHasReportedStart by rememberUpdatedState(hasReportedStart)
+
+    val seekToMs: (Long) -> Unit = { targetMs ->
+        val clamped = if (durationMs > 0L) targetMs.coerceIn(0L, durationMs) else targetMs.coerceAtLeast(0L)
+        positionMs = clamped
+        player.seekTo(clamped)
+    }
+
+    val seekRelativeMs: (Long) -> Unit = { deltaMs ->
+        val base = currentAudioPositionMs(player, positionMs)
+        seekToMs(base + deltaMs)
+    }
+
+    val togglePlayPause: () -> Unit = {
+        if (player.isPlaying) {
+            player.pause()
+        } else {
+            if (player.playbackState == Player.STATE_ENDED) {
+                player.seekTo(0L)
+            }
+            player.play()
+        }
+    }
+
+    val handlePreviousTrack: () -> Unit = {
+        val currentPos = currentAudioPositionMs(player, positionMs)
+        if (currentPos > AUDIO_PREVIOUS_RESTART_THRESHOLD_MS) {
+            seekToMs(0L)
+        } else {
+            latestOnPreviousTrack()
+        }
+    }
+
+    val handleNextTrack: () -> Unit = {
+        latestOnNextTrack()
+    }
+
+    LaunchedEffect(playerRuntime, onRegisterAudioTransportActions) {
+        onRegisterAudioTransportActions?.invoke(
+            togglePlayPause,
+            handlePreviousTrack,
+            handleNextTrack,
+        )
+    }
+
+    // Load stream + lyrics whenever track changes
+    LaunchedEffect(currentTrack.id, initialPositionMs) {
+        playerError = null
+        isBuffering = true
+        isReady = false
+        hasReportedStart = false
+        hasHandledEndForTrack = false
+        durationMs = currentTrack.durationMs
+        positionMs = initialPositionMs.coerceAtLeast(0L)
+        viewModel.loadTrack(currentTrack, initialPositionMs)
+    }
+
+    // Report stopped for the outgoing track when switching tracks or disposing
+    DisposableEffect(currentTrack.id) {
+        val trackId = currentTrack.id
+        onDispose {
+            val info = latestPlaybackInfo
+            if (latestHasReportedStart && info != null && info.itemId == trackId) {
+                val pos = currentAudioPositionMs(player, positionMs)
+                viewModel.reportPlaybackStopped(latestServerConfig, info, pos)
+            }
+        }
+    }
+
+    // Attach Player.Listener once and release PlayerRuntime only on screen exit
+    DisposableEffect(playerRuntime) {
+        val removeListener = playerRuntime.addListener(object : Player.Listener {
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                isBuffering = playbackState == Player.STATE_BUFFERING
+                if (playbackState == Player.STATE_READY) {
+                    isReady = true
+                    if (player.duration > 0L) {
+                        durationMs = player.duration
+                    }
+                }
+                if (playbackState == Player.STATE_ENDED && isReady) {
+                    if (latestRepeatMode == JellyfinAudioRepeatMode.ONE) {
+                        positionMs = 0L
+                        player.seekTo(0L)
+                        player.play()
+                    } else if (!hasHandledEndForTrack) {
+                        hasHandledEndForTrack = true
+                        latestOnTrackEnded()
+                    }
+                }
+            }
+
+            override fun onIsPlayingChanged(nowPlaying: Boolean) {
+                isPlaying = nowPlaying
+                val info = latestPlaybackInfo
+                if (latestHasReportedStart && info != null && info.itemId == latestTrack.id) {
+                    val pos = currentAudioPositionMs(player, positionMs)
+                    positionMs = pos
+                    viewModel.reportPlaybackProgress(
+                        config = latestServerConfig,
+                        info = info,
+                        positionMs = pos,
+                        isPaused = !nowPlaying,
+                    )
+                }
+            }
+
+            override fun onPlayerError(error: PlaybackException) {
+                isBuffering = false
+                playerError = error.localizedMessage ?: "再生中にエラーが発生しました (${error.errorCodeName})"
+            }
+        })
+        onDispose {
+            removeListener()
+            playerRuntime.release()
+        }
+    }
+
+    // Prepare ExoPlayer media item once resolved for current track
+    LaunchedEffect(playbackInfo?.streamUrl, playbackInfo?.itemId, currentTrack.id) {
+        val info = playbackInfo ?: return@LaunchedEffect
+        if (info.itemId != currentTrack.id) return@LaunchedEffect
+        playerError = null
+        if (serverConfig.isReady) {
+            httpFactory.setDefaultRequestProperties(
+                mapOf(JellyfinAuthHeader.HEADER_NAME to JellyfinAuthHeader.build(serverConfig)),
+            )
+        }
+        val metadata = MediaMetadata.Builder()
+            .setTitle(currentTrack.name)
+            .setArtist(currentTrack.displayArtist.takeIf { it.isNotBlank() })
+            .setAlbumTitle(currentTrack.albumName?.takeIf { it.isNotBlank() })
+            .setMediaType(MediaMetadata.MEDIA_TYPE_MUSIC)
+            .build()
+        val mediaItem = MediaItem.Builder()
+            .setUri(info.streamUrl)
+            .setMediaMetadata(metadata)
+            .build()
+        playerRuntime.load(mediaItem, initialPositionMs.coerceAtLeast(0L), playWhenReady = true)
+    }
+
+    // Report Jellyfin playback start
+    LaunchedEffect(isReady, playbackInfo?.playSessionId, currentTrack.id) {
+        val info = playbackInfo ?: return@LaunchedEffect
+        if (!isReady || info.itemId != currentTrack.id || hasReportedStart) return@LaunchedEffect
+        hasReportedStart = true
+        val startPos = currentAudioPositionMs(player, initialPositionMs)
+        viewModel.reportPlaybackStarted(
+            config = serverConfig,
+            info = info,
+            positionMs = startPos,
+            isPaused = !player.isPlaying,
+        )
+    }
+
+    // Report Jellyfin progress every 10s while playing
+    LaunchedEffect(isReady, isPlaying, playbackInfo?.playSessionId, currentTrack.id) {
+        val info = playbackInfo ?: return@LaunchedEffect
+        if (!isReady || !isPlaying || info.itemId != currentTrack.id) return@LaunchedEffect
+        while (isActive) {
+            delay(10_000L)
+            val pos = currentAudioPositionMs(player, positionMs)
+            positionMs = pos
+            viewModel.reportPlaybackProgress(
+                config = serverConfig,
+                info = info,
+                positionMs = pos,
+                isPaused = false,
+            )
+        }
+    }
+
+    // Position ticker (50ms in Karaoke mode while playing for smooth sweep fill; 250ms in standard split mode)
+    LaunchedEffect(playerRuntime, isPlaying, isKaraokeMode, isMiniPlayerMode, currentTrack.id) {
+        while (isActive) {
+            positionMs = currentAudioPositionMs(player, positionMs)
+            if (player.duration > 0L) {
+                durationMs = player.duration
+            }
+            val intervalMs = when {
+                isMiniPlayerMode -> 500L
+                isKaraokeMode && isPlaying -> 50L
+                isPlaying -> 250L
+                else -> 500L
+            }
+            delay(intervalMs)
+        }
+    }
+
+    val artworkUrl = remember(currentTrack.effectiveArtworkItemId, serverConfig.normalizedUrl) {
+        viewModel.getArtworkUrl(currentTrack, maxWidth = 720, maxHeight = 720)
+    }
+    val trackSubtitle = remember(currentTrack.displayArtist, currentTrack.albumName) {
+        listOfNotNull(
+            currentTrack.displayArtist.takeIf { it.isNotBlank() },
+            currentTrack.albumName?.takeIf { it.isNotBlank() },
+        ).joinToString(" · ").ifBlank { "Jellyfin Music" }
+    }
+
+    TrackPlayerIdle(player, currentTrack.name, trackSubtitle)
+
+    SystemMediaSession(
+        player = player,
+        title = currentTrack.name,
+        subtitle = trackSubtitle,
+        artworkUrl = artworkUrl.takeIf { it.isNotBlank() },
+        mediaType = MediaMetadata.MEDIA_TYPE_MUSIC,
+        isLoading = isResolving || isBuffering,
+        onPrevious = handlePreviousTrack,
+        onNext = handleNextTrack,
+        onSeekRelative = seekRelativeMs,
+        onStop = onBackPressed,
+        remoteCapabilities = RemotePlaybackCapabilities(
+            seekTo = seekToMs,
+            canChangeSpeed = false,
+        ),
+    )
+
+    BackHandler(enabled = !isMiniPlayerMode) {
+        when {
+            isScreenOff -> isScreenOff = false
+            isKaraokeMode -> isKaraokeMode = false
+            else -> onBackPressed()
+        }
+    }
+
+    val backdropRequest = remember(artworkUrl, serverConfig) {
+        if (artworkUrl.isBlank()) {
+            null
+        } else {
+            ImageRequest.Builder(context)
+                .data(artworkUrl)
+                .addHeader(JellyfinAuthHeader.HEADER_NAME, JellyfinAuthHeader.build(serverConfig))
+                .size(480, 480)
+                .crossfade(true)
+                .build()
+        }
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color(0xFF0A0C12))
+            .focusProperties { canFocus = !isMiniPlayerMode }
+            .onPreviewKeyEvent { event ->
+                if (isMiniPlayerMode || isScreenOff) return@onPreviewKeyEvent false
+                if (event.type == KeyEventType.KeyDown) {
+                    when (event.key) {
+                        Key.MediaPlayPause -> {
+                            togglePlayPause()
+                            true
+                        }
+                        Key.MediaPlay -> {
+                            player.play()
+                            true
+                        }
+                        Key.MediaPause -> {
+                            player.pause()
+                            true
+                        }
+                        Key.MediaNext -> {
+                            handleNextTrack()
+                            true
+                        }
+                        Key.MediaPrevious -> {
+                            handlePreviousTrack()
+                            true
+                        }
+                        Key.MediaFastForward -> {
+                            seekRelativeMs(10_000L)
+                            true
+                        }
+                        Key.MediaRewind -> {
+                            seekRelativeMs(-10_000L)
+                            true
+                        }
+                        Key.MediaStop -> {
+                            onBackPressed()
+                            true
+                        }
+                        else -> false
+                    }
+                } else {
+                    false
+                }
+            },
+    ) {
+        // Ambient darkened blurred artwork backdrop with radial + vertical scrim
+        if (backdropRequest != null) {
+            AsyncImage(
+                model = backdropRequest,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .blur(48.dp),
+            )
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.radialGradient(
+                        colors = listOf(
+                            Color(0xFF0B0E16).copy(alpha = 0.68f),
+                            Color(0xFF07090F).copy(alpha = 0.90f),
+                        ),
+                    ),
+                ),
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        colors = listOf(
+                            Color(0xFF07090F).copy(alpha = 0.55f),
+                            Color.Transparent,
+                            Color(0xFF06080D).copy(alpha = 0.85f),
+                        ),
+                    ),
+                ),
+        )
+
+        if (isKaraokeMode) {
+            JellyfinAudioKaraokeStage(
+                track = currentTrack,
+                artworkUrl = artworkUrl,
+                serverConfig = serverConfig,
+                lyrics = lyrics,
+                isLyricsLoading = isLyricsLoading,
+                isPlaying = isPlaying,
+                positionMsProvider = { positionMs },
+                durationMs = durationMs,
+                isMiniPlayerMode = isMiniPlayerMode,
+                onExitKaraoke = { isKaraokeMode = false },
+                onScreenOff = { isScreenOff = true },
+                onPlayPauseToggle = togglePlayPause,
+                onPreviousTrack = handlePreviousTrack,
+                onNextTrack = handleNextTrack,
+                onSeekToMs = seekToMs,
+                onSeekRelativeMs = seekRelativeMs,
+            )
+        } else {
+            StandardAudioSplitContent(
+                track = currentTrack,
+                queue = queue,
+                currentIndex = safeIndex,
+                artworkUrl = artworkUrl,
+                serverConfig = serverConfig,
+                specBadge = remember(currentTrack, playbackInfo) {
+                    formatAudioSpecBadge(currentTrack, playbackInfo)
+                },
+                isFavorite = isCurrentFavorite,
+                isShuffled = isShuffled,
+                repeatMode = repeatMode,
+                isPlaying = isPlaying,
+                isBuffering = isResolving || isBuffering,
+                positionMs = positionMs,
+                durationMs = durationMs,
+                lyrics = lyrics,
+                isLyricsLoading = isLyricsLoading,
+                activeTab = activeTab,
+                isMiniPlayerMode = isMiniPlayerMode,
+                onTabChange = { activeTab = it },
+                onBackPressed = onBackPressed,
+                onEnterMiniPlayer = onEnterMiniPlayer,
+                onEnterKaraoke = { isKaraokeMode = true },
+                onScreenOff = { isScreenOff = true },
+                onToggleFavorite = { viewModel.toggleFavorite(currentTrack, onShowToast) },
+                onToggleShuffle = onToggleShuffle,
+                onPreviousTrack = handlePreviousTrack,
+                onPlayPauseToggle = togglePlayPause,
+                onNextTrack = handleNextTrack,
+                onCycleRepeat = onCycleRepeat,
+                onSeekToMs = seekToMs,
+                onSeekRelativeMs = seekRelativeMs,
+                onSelectTrackIndex = onSelectTrackIndex,
+                getTrackArtworkUrl = { item -> viewModel.getArtworkUrl(item, maxWidth = 140, maxHeight = 140) },
+            )
+        }
+
+        if (activeError != null && !isMiniPlayerMode) {
+            AudioErrorOverlay(
+                errorMessage = activeError,
+                onRetry = {
+                    playerError = null
+                    viewModel.loadTrack(currentTrack, positionMs)
+                },
+                onBack = onBackPressed,
+            )
+        }
+
+        if (isScreenOff && !isMiniPlayerMode) {
+            PlayerScreenOffOverlay(
+                onDismiss = { isScreenOff = false },
+            )
+        }
+    }
+}
+
+@Composable
+private fun StandardAudioSplitContent(
+    track: JellyfinVodItem,
+    queue: List<JellyfinVodItem>,
+    currentIndex: Int,
+    artworkUrl: String,
+    serverConfig: JellyfinServerConfig,
+    specBadge: String,
+    isFavorite: Boolean,
+    isShuffled: Boolean,
+    repeatMode: JellyfinAudioRepeatMode,
+    isPlaying: Boolean,
+    isBuffering: Boolean,
+    positionMs: Long,
+    durationMs: Long,
+    lyrics: List<JellyfinLyricLine>,
+    isLyricsLoading: Boolean,
+    activeTab: AudioSidePanelTab,
+    isMiniPlayerMode: Boolean,
+    onTabChange: (AudioSidePanelTab) -> Unit,
+    onBackPressed: () -> Unit,
+    onEnterMiniPlayer: () -> Unit,
+    onEnterKaraoke: () -> Unit,
+    onScreenOff: () -> Unit,
+    onToggleFavorite: () -> Unit,
+    onToggleShuffle: () -> Unit,
+    onPreviousTrack: () -> Unit,
+    onPlayPauseToggle: () -> Unit,
+    onNextTrack: () -> Unit,
+    onCycleRepeat: () -> Unit,
+    onSeekToMs: (Long) -> Unit,
+    onSeekRelativeMs: (Long) -> Unit,
+    onSelectTrackIndex: (Int) -> Unit,
+    getTrackArtworkUrl: (JellyfinVodItem) -> String,
+) {
+    val colors = KomorebiTheme.colors
+    val context = LocalContext.current
+
+    val backBtnRequester = remember { FocusRequester() }
+    val miniPlayerBtnRequester = remember { FocusRequester() }
+    val karaokeBtnRequester = remember { FocusRequester() }
+    val screenOffBtnRequester = remember { FocusRequester() }
+    val favoriteRequester = remember { FocusRequester() }
+    val seekBarRequester = remember { FocusRequester() }
+    val shuffleRequester = remember { FocusRequester() }
+    val prevRequester = remember { FocusRequester() }
+    val playPauseRequester = remember { FocusRequester() }
+    val nextRequester = remember { FocusRequester() }
+    val repeatRequester = remember { FocusRequester() }
+    val lyricsTabRequester = remember { FocusRequester() }
+    val queueTabRequester = remember { FocusRequester() }
+
+    LaunchedEffect(isMiniPlayerMode) {
+        if (!isMiniPlayerMode) {
+            playPauseRequester.safeRequestFocusWithRetry(
+                tag = "AudioPlayerInitialFocus",
+                isCurrent = { !isMiniPlayerMode },
+            )
+        }
+    }
+
+    val coverRequest = remember(artworkUrl, serverConfig) {
+        if (artworkUrl.isBlank()) {
+            null
+        } else {
+            ImageRequest.Builder(context)
+                .data(artworkUrl)
+                .addHeader(JellyfinAuthHeader.HEADER_NAME, JellyfinAuthHeader.build(serverConfig))
+                .size(640, 640)
+                .crossfade(true)
+                .build()
+        }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = 36.dp, vertical = 20.dp),
+    ) {
+        // Top Utility Bar
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .focusGroup(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                TopBarActionButton(
+                    icon = Icons.AutoMirrored.Filled.ArrowBack,
+                    label = "戻る",
+                    enabled = !isMiniPlayerMode,
+                    onClick = onBackPressed,
+                    modifier = Modifier
+                        .focusRequester(backBtnRequester)
+                        .focusProperties {
+                            right = miniPlayerBtnRequester
+                            down = favoriteRequester
+                        },
+                )
+                TopBarActionButton(
+                    icon = Icons.Default.PictureInPictureAlt,
+                    label = "ミニプレイヤー",
+                    enabled = !isMiniPlayerMode,
+                    onClick = onEnterMiniPlayer,
+                    modifier = Modifier
+                        .focusRequester(miniPlayerBtnRequester)
+                        .focusProperties {
+                            left = backBtnRequester
+                            right = karaokeBtnRequester
+                            down = playPauseRequester
+                        },
+                )
+            }
+
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                TopBarActionButton(
+                    icon = Icons.Default.Mic,
+                    label = "カラオケ (全画面歌詞)",
+                    isHighlighted = false,
+                    enabled = !isMiniPlayerMode,
+                    onClick = onEnterKaraoke,
+                    modifier = Modifier
+                        .focusRequester(karaokeBtnRequester)
+                        .focusProperties {
+                            left = miniPlayerBtnRequester
+                            right = screenOffBtnRequester
+                            down = lyricsTabRequester
+                        },
+                )
+                TopBarActionButton(
+                    icon = Icons.Default.PowerSettingsNew,
+                    label = "画面オフ",
+                    enabled = !isMiniPlayerMode,
+                    onClick = onScreenOff,
+                    modifier = Modifier
+                        .focusRequester(screenOffBtnRequester)
+                        .focusProperties {
+                            left = karaokeBtnRequester
+                            down = queueTabRequester
+                        },
+                )
+            }
+        }
+
+        Spacer(Modifier.height(14.dp))
+
+        // Main Split Row: Left 42% Artwork + Metadata + Controls | Right 58% Lyrics / Queue
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f),
+            horizontalArrangement = Arrangement.spacedBy(28.dp),
+        ) {
+            // Left Column (~42%)
+            Column(
+                modifier = Modifier
+                    .weight(0.42f)
+                    .fillMaxHeight(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.SpaceBetween,
+            ) {
+                // Album Cover + Audio Spec Badge
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f, fill = false),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .weight(1f, fill = false)
+                            .heightIn(max = 216.dp)
+                            .aspectRatio(1f)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(Color.White.copy(alpha = 0.08f))
+                            .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(12.dp)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (coverRequest != null) {
+                            AsyncImage(
+                                model = coverRequest,
+                                contentDescription = track.albumName ?: track.name,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                        } else {
+                            Icon(
+                                imageVector = Icons.Default.MusicNote,
+                                contentDescription = null,
+                                tint = Color.White.copy(alpha = 0.45f),
+                                modifier = Modifier.size(64.dp),
+                            )
+                        }
+
+                        if (isBuffering) {
+                            Box(
+                                modifier = Modifier
+                                    .align(Alignment.BottomEnd)
+                                    .padding(10.dp)
+                                    .size(28.dp)
+                                    .clip(CircleShape)
+                                    .background(Color.Black.copy(alpha = 0.65f)),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                CircularProgressIndicator(
+                                    color = colors.accent,
+                                    modifier = Modifier.size(16.dp),
+                                    strokeWidth = 2.dp,
+                                )
+                            }
+                        }
+                    }
+
+                    if (specBadge.isNotBlank()) {
+                        Spacer(Modifier.height(10.dp))
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(Color.White.copy(alpha = 0.10f))
+                                .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(999.dp))
+                                .padding(horizontal = 12.dp, vertical = 4.dp),
+                        ) {
+                            Text(
+                                text = specBadge,
+                                style = MaterialTheme.typography.labelSmall.tnum,
+                                color = Color.White.copy(alpha = 0.88f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                }
+
+                Spacer(Modifier.height(10.dp))
+
+                // Track Metadata + Favorite Heart
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = track.name,
+                            style = MaterialTheme.typography.titleLarge,
+                            fontSize = 21.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.tvCardMarquee(true),
+                        )
+                        val artistAlbum = listOfNotNull(
+                            track.displayArtist.takeIf { it.isNotBlank() },
+                            track.albumName?.takeIf { it.isNotBlank() },
+                        ).joinToString(" · ")
+                        Text(
+                            text = artistAlbum.ifBlank { "アーティスト不明" },
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = Color.White.copy(alpha = 0.72f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+
+                    AudioTransportIconButton(
+                        icon = if (isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                        label = if (isFavorite) "お気に入り解除" else "お気に入り登録",
+                        isActive = isFavorite,
+                        activeTint = Color(0xFFFF5C8A),
+                        enabled = !isMiniPlayerMode,
+                        buttonSize = 42.dp,
+                        iconSize = 20.dp,
+                        onClick = onToggleFavorite,
+                        modifier = Modifier
+                            .focusRequester(favoriteRequester)
+                            .focusProperties {
+                                up = backBtnRequester
+                                down = seekBarRequester
+                                right = lyricsTabRequester
+                            },
+                    )
+                }
+
+                Spacer(Modifier.height(10.dp))
+
+                // Interactive Progress Seekbar
+                AudioInteractiveSeekBar(
+                    positionMs = positionMs,
+                    durationMs = durationMs,
+                    isMiniPlayerMode = isMiniPlayerMode,
+                    seekBarRequester = seekBarRequester,
+                    upTarget = favoriteRequester,
+                    downTarget = playPauseRequester,
+                    onSeekRelativeMs = onSeekRelativeMs,
+                    onPlayPauseToggle = onPlayPauseToggle,
+                )
+
+                Spacer(Modifier.height(12.dp))
+
+                // Transport Control Row: [Shuffle] [Prev] [Play/Pause] [Next] [Repeat]
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .focusGroup(),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    AudioTransportIconButton(
+                        icon = Icons.Default.Shuffle,
+                        label = if (isShuffled) "シャッフル: ON" else "シャッフル: OFF",
+                        isActive = isShuffled,
+                        enabled = !isMiniPlayerMode,
+                        buttonSize = 42.dp,
+                        iconSize = 20.dp,
+                        onClick = onToggleShuffle,
+                        modifier = Modifier
+                            .focusRequester(shuffleRequester)
+                            .focusProperties {
+                                up = seekBarRequester
+                                right = prevRequester
+                            },
+                    )
+
+                    AudioTransportIconButton(
+                        icon = Icons.Default.SkipPrevious,
+                        label = "前の曲",
+                        enabled = !isMiniPlayerMode,
+                        buttonSize = 44.dp,
+                        iconSize = 22.dp,
+                        onClick = onPreviousTrack,
+                        modifier = Modifier
+                            .focusRequester(prevRequester)
+                            .focusProperties {
+                                up = seekBarRequester
+                                left = shuffleRequester
+                                right = playPauseRequester
+                            },
+                    )
+
+                    AudioTransportIconButton(
+                        icon = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                        label = if (isPlaying) "一時停止" else "再生",
+                        isPrimary = true,
+                        enabled = !isMiniPlayerMode,
+                        buttonSize = 54.dp,
+                        iconSize = 28.dp,
+                        onClick = onPlayPauseToggle,
+                        modifier = Modifier
+                            .focusRequester(playPauseRequester)
+                            .focusProperties {
+                                up = seekBarRequester
+                                left = prevRequester
+                                right = nextRequester
+                            },
+                    )
+
+                    AudioTransportIconButton(
+                        icon = Icons.Default.SkipNext,
+                        label = "次の曲",
+                        enabled = !isMiniPlayerMode,
+                        buttonSize = 44.dp,
+                        iconSize = 22.dp,
+                        onClick = onNextTrack,
+                        modifier = Modifier
+                            .focusRequester(nextRequester)
+                            .focusProperties {
+                                up = seekBarRequester
+                                left = playPauseRequester
+                                right = repeatRequester
+                            },
+                    )
+
+                    AudioTransportIconButton(
+                        icon = if (repeatMode == JellyfinAudioRepeatMode.ONE) {
+                            Icons.Default.RepeatOne
+                        } else {
+                            Icons.Default.Repeat
+                        },
+                        label = when (repeatMode) {
+                            JellyfinAudioRepeatMode.OFF -> "リピート: OFF"
+                            JellyfinAudioRepeatMode.ALL -> "リピート: 全曲"
+                            JellyfinAudioRepeatMode.ONE -> "リピート: 1曲"
+                        },
+                        isActive = repeatMode != JellyfinAudioRepeatMode.OFF,
+                        badgeText = when (repeatMode) {
+                            JellyfinAudioRepeatMode.ONE -> "1"
+                            JellyfinAudioRepeatMode.ALL -> "ALL"
+                            JellyfinAudioRepeatMode.OFF -> null
+                        },
+                        enabled = !isMiniPlayerMode,
+                        buttonSize = 42.dp,
+                        iconSize = 20.dp,
+                        onClick = onCycleRepeat,
+                        modifier = Modifier
+                            .focusRequester(repeatRequester)
+                            .focusProperties {
+                                up = seekBarRequester
+                                left = nextRequester
+                            },
+                    )
+                }
+            }
+
+            // Right Panel (~58%): [歌詞 | 再生キュー]
+            Column(
+                modifier = Modifier
+                    .weight(0.58f)
+                    .fillMaxHeight(),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    SidePanelTabButton(
+                        icon = Icons.Default.Lyrics,
+                        label = "歌詞",
+                        selected = activeTab == AudioSidePanelTab.LYRICS,
+                        enabled = !isMiniPlayerMode,
+                        onClick = { onTabChange(AudioSidePanelTab.LYRICS) },
+                        modifier = Modifier
+                            .focusRequester(lyricsTabRequester)
+                            .focusProperties {
+                                up = karaokeBtnRequester
+                                left = favoriteRequester
+                                right = queueTabRequester
+                            },
+                    )
+                    SidePanelTabButton(
+                        icon = Icons.AutoMirrored.Filled.QueueMusic,
+                        label = "再生キュー (${queue.size})",
+                        selected = activeTab == AudioSidePanelTab.QUEUE,
+                        enabled = !isMiniPlayerMode,
+                        onClick = { onTabChange(AudioSidePanelTab.QUEUE) },
+                        modifier = Modifier
+                            .focusRequester(queueTabRequester)
+                            .focusProperties {
+                                up = screenOffBtnRequester
+                                left = lyricsTabRequester
+                            },
+                    )
+                }
+
+                Spacer(Modifier.height(10.dp))
+
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(Color.Black.copy(alpha = 0.38f))
+                        .border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(14.dp))
+                        .focusGroup(),
+                ) {
+                    when (activeTab) {
+                        AudioSidePanelTab.LYRICS -> {
+                            val dummySideRequester = remember { FocusRequester() }
+                            SplitModeLyricsPanel(
+                                lyrics = lyrics,
+                                isLoading = isLyricsLoading,
+                                positionMsProvider = { positionMs },
+                                isMiniPlayerMode = isMiniPlayerMode,
+                                onSeekToMs = onSeekToMs,
+                                firstItemFocusRequester = dummySideRequester,
+                                topFocusTarget = lyricsTabRequester,
+                                leftFocusTarget = repeatRequester,
+                            )
+                        }
+
+                        AudioSidePanelTab.QUEUE -> {
+                            val dummySideRequester = remember { FocusRequester() }
+                            AudioQueuePanel(
+                                queue = queue,
+                                currentIndex = currentIndex,
+                                isPlaying = isPlaying,
+                                serverConfig = serverConfig,
+                                isMiniPlayerMode = isMiniPlayerMode,
+                                onSelectTrackIndex = onSelectTrackIndex,
+                                firstItemFocusRequester = dummySideRequester,
+                                topFocusTarget = queueTabRequester,
+                                leftFocusTarget = repeatRequester,
+                                getTrackArtworkUrl = getTrackArtworkUrl,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AudioInteractiveSeekBar(
+    positionMs: Long,
+    durationMs: Long,
+    isMiniPlayerMode: Boolean,
+    seekBarRequester: FocusRequester,
+    upTarget: FocusRequester,
+    downTarget: FocusRequester,
+    onSeekRelativeMs: (Long) -> Unit,
+    onPlayPauseToggle: () -> Unit,
+) {
+    val colors = KomorebiTheme.colors
+    var isFocused by remember { mutableStateOf(false) }
+    val trackHeight by animateDpAsState(if (isFocused) 8.dp else 5.dp, label = "audioSeekTrackHeight")
+    val thumbSize by animateDpAsState(if (isFocused) 15.dp else 10.dp, label = "audioSeekThumbSize")
+    val fraction = if (durationMs > 0L) (positionMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f) else 0f
+
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(22.dp)
+                .focusRequester(seekBarRequester)
+                .focusProperties {
+                    canFocus = !isMiniPlayerMode
+                    up = upTarget
+                    down = downTarget
+                }
+                .onFocusChanged { isFocused = it.isFocused }
+                .focusable(!isMiniPlayerMode)
+                .onPreviewKeyEvent { event ->
+                    if (!isFocused || isMiniPlayerMode) return@onPreviewKeyEvent false
+                    when (event.key) {
+                        Key.DirectionLeft -> {
+                            if (event.type == KeyEventType.KeyDown) {
+                                val step = if (event.nativeKeyEvent.repeatCount >= 4) 30_000L else 10_000L
+                                onSeekRelativeMs(-step)
+                            }
+                            true
+                        }
+                        Key.DirectionRight -> {
+                            if (event.type == KeyEventType.KeyDown) {
+                                val step = if (event.nativeKeyEvent.repeatCount >= 4) 30_000L else 10_000L
+                                onSeekRelativeMs(step)
+                            }
+                            true
+                        }
+                        Key.DirectionCenter, Key.Enter -> {
+                            if (event.type == KeyEventType.KeyDown && event.nativeKeyEvent.repeatCount == 0) {
+                                onPlayPauseToggle()
+                            }
+                            true
+                        }
+                        else -> false
+                    }
+                },
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(trackHeight)
+                    .clip(RoundedCornerShape(4.dp))
+                    .background(Color.White.copy(alpha = 0.24f)),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(fraction)
+                        .fillMaxHeight()
+                        .background(if (isFocused) colors.accent else Color.White.copy(alpha = 0.9f)),
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth(fraction)
+                    .fillMaxHeight(),
+                contentAlignment = Alignment.CenterEnd,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .offset(x = thumbSize / 2)
+                        .size(thumbSize)
+                        .clip(CircleShape)
+                        .background(if (isFocused) colors.accent else Color.White)
+                        .then(
+                            if (isFocused) {
+                                Modifier.border(2.dp, Color.White, CircleShape)
+                            } else {
+                                Modifier
+                            },
+                        ),
+                )
+            }
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = formatPlayerDurationMillis(positionMs),
+                style = MaterialTheme.typography.labelMedium.tnum,
+                color = Color.White.copy(alpha = 0.84f),
+            )
+            if (isFocused) {
+                Text(
+                    text = "◀ / ▶ ±10秒",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = colors.accent,
+                )
+            }
+            Text(
+                text = formatPlayerDurationMillis(durationMs),
+                style = MaterialTheme.typography.labelMedium.tnum,
+                color = Color.White.copy(alpha = 0.84f),
+            )
+        }
+    }
+}
+
+@Composable
+private fun AudioQueuePanel(
+    queue: List<JellyfinVodItem>,
+    currentIndex: Int,
+    isPlaying: Boolean,
+    serverConfig: JellyfinServerConfig,
+    isMiniPlayerMode: Boolean,
+    onSelectTrackIndex: (Int) -> Unit,
+    firstItemFocusRequester: FocusRequester,
+    topFocusTarget: FocusRequester,
+    leftFocusTarget: FocusRequester,
+    getTrackArtworkUrl: (JellyfinVodItem) -> String,
+) {
+    val colors = KomorebiTheme.colors
+    val context = LocalContext.current
+    val listState = rememberLazyListState()
+
+    LaunchedEffect(currentIndex) {
+        if (currentIndex in queue.indices) {
+            listState.animateScrollToItem((currentIndex - 2).coerceAtLeast(0))
+        }
+    }
+
+    if (queue.isEmpty()) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Text(
+                text = "再生キューが空です",
+                style = MaterialTheme.typography.bodyLarge,
+                color = Color.White.copy(alpha = 0.65f),
+            )
+        }
+        return
+    }
+
+    LazyColumn(
+        state = listState,
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(12.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        itemsIndexed(
+            items = queue,
+            key = { idx, item -> "${idx}_${item.id}" },
+        ) { index, item ->
+            val isCurrent = index == currentIndex
+            val artUrl = remember(item.effectiveArtworkItemId, serverConfig.normalizedUrl) {
+                getTrackArtworkUrl(item)
+            }
+            val artRequest = remember(artUrl, serverConfig) {
+                if (artUrl.isBlank()) {
+                    null
+                } else {
+                    ImageRequest.Builder(context)
+                        .data(artUrl)
+                        .addHeader(JellyfinAuthHeader.HEADER_NAME, JellyfinAuthHeader.build(serverConfig))
+                        .size(120, 120)
+                        .crossfade(true)
+                        .build()
+                }
+            }
+
+            Surface(
+                onClick = { onSelectTrackIndex(index) },
+                enabled = !isMiniPlayerMode,
+                shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(TvCardRadiusListRow)),
+                scale = ClickableSurfaceDefaults.scale(focusedScale = TvCardFocusScaleListRow),
+                colors = ClickableSurfaceDefaults.colors(
+                    containerColor = if (isCurrent) {
+                        colors.accent.copy(alpha = 0.16f)
+                    } else {
+                        Color.White.copy(alpha = 0.04f)
+                    },
+                    focusedContainerColor = Color.White.copy(alpha = 0.16f),
+                    contentColor = Color.White,
+                    focusedContentColor = Color.White,
+                ),
+                border = ClickableSurfaceDefaults.border(
+                    border = if (isCurrent) {
+                        Border(
+                            border = BorderStroke(1.dp, colors.accent.copy(alpha = 0.5f)),
+                            shape = RoundedCornerShape(TvCardRadiusListRow),
+                        )
+                    } else {
+                        Border.None
+                    },
+                    focusedBorder = Border(
+                        border = BorderStroke(TvCardFocusBorderWidth, colors.accent),
+                        shape = RoundedCornerShape(TvCardRadiusListRow),
+                    ),
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .then(if (index == 0) Modifier.focusRequester(firstItemFocusRequester) else Modifier)
+                    .focusProperties {
+                        canFocus = !isMiniPlayerMode
+                        left = leftFocusTarget
+                        if (index == 0) up = topFocusTarget
+                    },
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 9.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Box(
+                        modifier = Modifier.width(28.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (isCurrent) {
+                            AnimatedEqualizerIndicator(
+                                isPlaying = isPlaying,
+                                barColor = colors.accent,
+                            )
+                        } else {
+                            Text(
+                                text = "${index + 1}",
+                                style = MaterialTheme.typography.labelMedium.tnum,
+                                color = Color.White.copy(alpha = 0.55f),
+                            )
+                        }
+                    }
+
+                    Box(
+                        modifier = Modifier
+                            .size(42.dp)
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(Color.White.copy(alpha = 0.08f)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (artRequest != null) {
+                            AsyncImage(
+                                model = artRequest,
+                                contentDescription = item.name,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                        } else {
+                            Icon(
+                                imageVector = Icons.Default.MusicNote,
+                                contentDescription = null,
+                                tint = Color.White.copy(alpha = 0.45f),
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                    }
+
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = item.name,
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Medium,
+                            color = if (isCurrent) Color.White else Color.White.copy(alpha = 0.9f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        val artist = item.displayArtist
+                        if (artist.isNotBlank()) {
+                            Text(
+                                text = artist,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = Color.White.copy(alpha = 0.62f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+
+                    if (item.durationMs > 0L) {
+                        Text(
+                            text = formatPlayerDurationMillis(item.durationMs),
+                            style = MaterialTheme.typography.labelSmall.tnum,
+                            color = Color.White.copy(alpha = 0.62f),
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AnimatedEqualizerIndicator(
+    isPlaying: Boolean,
+    barColor: Color,
+    modifier: Modifier = Modifier,
+) {
+    val infiniteTransition = rememberInfiniteTransition(label = "queueEq")
+    val bar1 by infiniteTransition.animateFloat(
+        initialValue = 0.35f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(420, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "eq1",
+    )
+    val bar2 by infiniteTransition.animateFloat(
+        initialValue = 0.85f,
+        targetValue = 0.25f,
+        animationSpec = infiniteRepeatable(tween(520, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "eq2",
+    )
+    val bar3 by infiniteTransition.animateFloat(
+        initialValue = 0.45f,
+        targetValue = 0.95f,
+        animationSpec = infiniteRepeatable(tween(360, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "eq3",
+    )
+
+    val heights = if (isPlaying) {
+        listOf(bar1, bar2, bar3)
+    } else {
+        listOf(0.45f, 0.7f, 0.35f)
+    }
+
+    Row(
+        modifier = modifier.height(16.dp),
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+        verticalAlignment = Alignment.Bottom,
+    ) {
+        heights.forEach { ratio ->
+            Box(
+                modifier = Modifier
+                    .width(3.dp)
+                    .fillMaxHeight(ratio)
+                    .clip(RoundedCornerShape(1.5.dp))
+                    .background(barColor),
+            )
+        }
+    }
+}
+
+@Composable
+private fun TopBarActionButton(
+    icon: ImageVector,
+    label: String,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    isHighlighted: Boolean = false,
+) {
+    val colors = KomorebiTheme.colors
+    Button(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = modifier,
+        colors = ButtonDefaults.colors(
+            containerColor = if (isHighlighted) colors.accent else Color.White.copy(alpha = 0.12f),
+            contentColor = if (isHighlighted) colors.onAccent else Color.White,
+            focusedContainerColor = Color.White,
+            focusedContentColor = Color.Black,
+        ),
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            modifier = Modifier.size(16.dp),
+        )
+        Spacer(Modifier.width(6.dp))
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelLarge,
+            maxLines = 1,
+        )
+    }
+}
+
+@Composable
+private fun SidePanelTabButton(
+    icon: ImageVector,
+    label: String,
+    selected: Boolean,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = KomorebiTheme.colors
+    Surface(
+        onClick = onClick,
+        enabled = enabled,
+        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(999.dp)),
+        colors = ClickableSurfaceDefaults.colors(
+            containerColor = if (selected) colors.accent else Color.White.copy(alpha = 0.10f),
+            contentColor = if (selected) colors.onAccent else Color.White.copy(alpha = 0.86f),
+            focusedContainerColor = Color.White,
+            focusedContentColor = Color.Black,
+        ),
+        border = ClickableSurfaceDefaults.border(
+            focusedBorder = Border(
+                BorderStroke(TvCardFocusBorderWidth, colors.accent),
+                shape = RoundedCornerShape(999.dp),
+            ),
+        ),
+        modifier = modifier,
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                modifier = Modifier.size(16.dp),
+            )
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                maxLines = 1,
+            )
+        }
+    }
+}
+
+@Composable
+internal fun AudioTransportIconButton(
+    icon: ImageVector,
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    buttonSize: Dp = 44.dp,
+    iconSize: Dp = 22.dp,
+    isPrimary: Boolean = false,
+    isActive: Boolean = false,
+    activeTint: Color? = null,
+    badgeText: String? = null,
+    enabled: Boolean = true,
+) {
+    val colors = KomorebiTheme.colors
+    val shape = CircleShape
+    val resolvedActiveTint = activeTint ?: colors.accent
+
+    Surface(
+        onClick = onClick,
+        enabled = enabled,
+        shape = ClickableSurfaceDefaults.shape(shape),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.12f),
+        colors = ClickableSurfaceDefaults.colors(
+            containerColor = when {
+                isPrimary -> colors.accent
+                isActive -> resolvedActiveTint.copy(alpha = 0.22f)
+                else -> Color.White.copy(alpha = 0.12f)
+            },
+            focusedContainerColor = if (isPrimary) Color.White else Color(0xFF2E3244),
+            contentColor = when {
+                !enabled -> Color.White.copy(alpha = 0.35f)
+                isPrimary -> colors.onAccent
+                isActive -> resolvedActiveTint
+                else -> Color.White
+            },
+            focusedContentColor = if (isPrimary) Color.Black else Color.White,
+        ),
+        border = ClickableSurfaceDefaults.border(
+            border = if (isActive && !isPrimary) {
+                Border(BorderStroke(1.dp, resolvedActiveTint.copy(alpha = 0.65f)), shape = shape)
+            } else {
+                Border.None
+            },
+            focusedBorder = Border(
+                BorderStroke(TvCardFocusBorderWidth, colors.accent),
+                shape = shape,
+            ),
+        ),
+        modifier = modifier.size(buttonSize),
+    ) {
+        Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
+            Icon(
+                imageVector = icon,
+                contentDescription = label,
+                modifier = Modifier.size(iconSize),
+            )
+            if (badgeText != null) {
+                Text(
+                    text = badgeText,
+                    fontSize = 8.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(bottom = 2.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun AudioErrorOverlay(
+    errorMessage: String,
+    onRetry: () -> Unit,
+    onBack: () -> Unit,
+) {
+    val retryRequester = remember { FocusRequester() }
+    LaunchedEffect(errorMessage) {
+        retryRequester.safeRequestFocusWithRetry("AudioErrorOverlay")
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black.copy(alpha = 0.82f)),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier.padding(horizontal = 48.dp),
+        ) {
+            Text(
+                text = errorMessage,
+                style = MaterialTheme.typography.titleMedium,
+                color = Color.White,
+                textAlign = TextAlign.Center,
+            )
+            Spacer(Modifier.height(18.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Button(
+                    onClick = onRetry,
+                    modifier = Modifier.focusRequester(retryRequester),
+                    colors = ButtonDefaults.colors(
+                        containerColor = Color.White.copy(alpha = 0.16f),
+                        contentColor = Color.White,
+                        focusedContainerColor = Color.White,
+                        focusedContentColor = Color.Black,
+                    ),
+                ) {
+                    Text("再試行")
+                }
+                Button(
+                    onClick = onBack,
+                    colors = ButtonDefaults.colors(
+                        containerColor = Color.White.copy(alpha = 0.16f),
+                        contentColor = Color.White,
+                        focusedContainerColor = Color.White,
+                        focusedContentColor = Color.Black,
+                    ),
+                ) {
+                    Text("戻る")
+                }
+            }
+        }
+    }
+}
+
+private fun currentAudioPositionMs(player: Player, fallback: Long): Long =
+    player.currentPosition.takeUnless { it == C.TIME_UNSET || it < 0L } ?: fallback

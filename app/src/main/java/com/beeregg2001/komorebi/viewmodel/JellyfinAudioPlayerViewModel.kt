@@ -1,0 +1,349 @@
+package com.beeregg2001.komorebi.viewmodel
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.beeregg2001.komorebi.data.SettingsRepository
+import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinLyricLine
+import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinPlaybackMethod
+import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinServerConfig
+import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinVodItem
+import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinVodPlaybackInfo
+import com.beeregg2001.komorebi.data.api.jellyfin.toServerConfig
+import com.beeregg2001.komorebi.data.repository.jellyfin.JellyfinClientRepository
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import java.util.Locale
+import javax.inject.Inject
+
+/**
+ * ViewModel for Jellyfin audio playback, lyrics fetching/caching, favorite toggling,
+ * and Jellyfin session lifecycle reporting.
+ */
+@HiltViewModel
+class JellyfinAudioPlayerViewModel internal constructor(
+    private val jellyfinRepository: JellyfinClientRepository,
+    private val settingsRepository: SettingsRepository,
+    private val reportDispatcher: CoroutineDispatcher,
+) : ViewModel() {
+
+    @Inject
+    constructor(
+        jellyfinRepository: JellyfinClientRepository,
+        settingsRepository: SettingsRepository,
+    ) : this(
+        jellyfinRepository = jellyfinRepository,
+        settingsRepository = settingsRepository,
+        reportDispatcher = Dispatchers.IO,
+    )
+
+    private val _playbackInfo = MutableStateFlow<JellyfinVodPlaybackInfo?>(null)
+    val playbackInfo: StateFlow<JellyfinVodPlaybackInfo?> = _playbackInfo.asStateFlow()
+
+    private val _serverConfig = MutableStateFlow(JellyfinServerConfig())
+    val serverConfig: StateFlow<JellyfinServerConfig> = _serverConfig.asStateFlow()
+
+    private val _isResolving = MutableStateFlow(false)
+    val isResolving: StateFlow<Boolean> = _isResolving.asStateFlow()
+
+    private val _errorMessage = MutableStateFlow<String?>(null)
+    val errorMessage: StateFlow<String?> = _errorMessage.asStateFlow()
+
+    private val _lyrics = MutableStateFlow<List<JellyfinLyricLine>>(emptyList())
+    val lyrics: StateFlow<List<JellyfinLyricLine>> = _lyrics.asStateFlow()
+
+    private val _isLyricsLoading = MutableStateFlow(false)
+    val isLyricsLoading: StateFlow<Boolean> = _isLyricsLoading.asStateFlow()
+
+    private val _activeTrackId = MutableStateFlow<String?>(null)
+    val activeTrackId: StateFlow<String?> = _activeTrackId.asStateFlow()
+
+    private val _favoriteOverrides = MutableStateFlow<Map<String, Boolean>>(emptyMap())
+    val favoriteOverrides: StateFlow<Map<String, Boolean>> = _favoriteOverrides.asStateFlow()
+
+    private val reportScope = CoroutineScope(NonCancellable + reportDispatcher)
+
+    private val lyricsCache = object : LinkedHashMap<String, List<JellyfinLyricLine>>(32, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, List<JellyfinLyricLine>>?): Boolean =
+            size > MAX_CACHED_LYRICS
+    }
+
+    private var resolveJob: Job? = null
+    private var lyricsJob: Job? = null
+    private var resolveToken: Long = 0L
+    private var lyricsToken: Long = 0L
+
+    fun getImageUrl(
+        itemId: String,
+        maxWidth: Int = 600,
+        maxHeight: Int = 600,
+        imageType: String = "Primary",
+    ): String = jellyfinRepository.getItemImageUrl(
+        config = _serverConfig.value,
+        itemId = itemId,
+        imageType = imageType,
+        maxWidth = maxWidth,
+        maxHeight = maxHeight,
+    )
+
+    fun getArtworkUrl(
+        item: JellyfinVodItem,
+        maxWidth: Int = 600,
+        maxHeight: Int = 600,
+    ): String = getImageUrl(
+        itemId = item.effectiveArtworkItemId,
+        maxWidth = maxWidth,
+        maxHeight = maxHeight,
+        imageType = "Primary",
+    )
+
+    fun isFavorite(item: JellyfinVodItem): Boolean =
+        _favoriteOverrides.value[item.id] ?: item.isFavorite
+
+    fun loadTrack(item: JellyfinVodItem, startPositionMs: Long = 0L) {
+        _activeTrackId.value = item.id
+        resolvePlayback(item, startPositionMs)
+        loadLyrics(item)
+    }
+
+    fun resolvePlayback(item: JellyfinVodItem, startPositionMs: Long = 0L) {
+        resolveJob?.cancel()
+        val token = ++resolveToken
+        _activeTrackId.value = item.id
+        _playbackInfo.value = null
+        _errorMessage.value = null
+        _isResolving.value = true
+
+        resolveJob = viewModelScope.launch {
+            try {
+                val config = settingsRepository.jellyfinSettingsSnapshot().toServerConfig()
+                if (token != resolveToken) return@launch
+                _serverConfig.value = config
+
+                if (!config.isReady) {
+                    _errorMessage.value = "Jellyfin の接続設定が完了していません。"
+                    _isResolving.value = false
+                    return@launch
+                }
+
+                val startTicks = startPositionMs.coerceAtLeast(0L) * JellyfinVodItem.TICKS_PER_MS
+                val result = jellyfinRepository.resolveAudioPlayback(config, item.id, startTicks)
+                if (token != resolveToken) return@launch
+
+                result
+                    .onSuccess { info ->
+                        _playbackInfo.value = info
+                        _errorMessage.value = null
+                    }
+                    .onFailure { err ->
+                        _errorMessage.value = err.message ?: "再生情報の取得に失敗しました。"
+                    }
+                _isResolving.value = false
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (e: Exception) {
+                if (token == resolveToken) {
+                    _errorMessage.value = e.message ?: "再生情報の取得に失敗しました。"
+                    _isResolving.value = false
+                }
+            }
+        }
+    }
+
+    fun loadLyrics(item: JellyfinVodItem) {
+        lyricsJob?.cancel()
+        val token = ++lyricsToken
+
+        val cached = lyricsCache[item.id]
+        if (cached != null) {
+            _lyrics.value = cached
+            _isLyricsLoading.value = false
+            return
+        }
+
+        _lyrics.value = emptyList()
+        _isLyricsLoading.value = true
+
+        lyricsJob = viewModelScope.launch {
+            try {
+                val config = settingsRepository.jellyfinSettingsSnapshot().toServerConfig()
+                if (token != lyricsToken) return@launch
+                _serverConfig.value = config
+
+                if (!config.isReady) {
+                    _lyrics.value = emptyList()
+                    _isLyricsLoading.value = false
+                    return@launch
+                }
+
+                val result = jellyfinRepository.getAudioLyrics(config, item.id)
+                if (token != lyricsToken) return@launch
+
+                result
+                    .onSuccess { lines ->
+                        lyricsCache[item.id] = lines
+                        _lyrics.value = lines
+                    }
+                    .onFailure {
+                        _lyrics.value = emptyList()
+                    }
+                _isLyricsLoading.value = false
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (_: Exception) {
+                if (token == lyricsToken) {
+                    _lyrics.value = emptyList()
+                    _isLyricsLoading.value = false
+                }
+            }
+        }
+    }
+
+    fun toggleFavorite(
+        item: JellyfinVodItem,
+        onToast: (String) -> Unit = {},
+    ) {
+        val previous = isFavorite(item)
+        val desired = !previous
+        _favoriteOverrides.update { it + (item.id to desired) }
+
+        viewModelScope.launch {
+            val config = settingsRepository.jellyfinSettingsSnapshot().toServerConfig()
+            _serverConfig.value = config
+            if (!config.isReady) {
+                _favoriteOverrides.update { it + (item.id to previous) }
+                onToast("Jellyfin の接続設定が完了していません。")
+                return@launch
+            }
+
+            jellyfinRepository.setItemFavorite(config, item.id, desired)
+                .onSuccess { confirmed ->
+                    _favoriteOverrides.update { it + (item.id to confirmed) }
+                    onToast(if (confirmed) "お気に入りに追加しました" else "お気に入りから削除しました")
+                }
+                .onFailure { err ->
+                    _favoriteOverrides.update { it + (item.id to previous) }
+                    val detail = err.message?.takeIf { it.isNotBlank() }?.let { ": $it" }.orEmpty()
+                    onToast("お気に入りの更新に失敗しました$detail")
+                }
+        }
+    }
+
+    fun reportPlaybackStarted(
+        config: JellyfinServerConfig,
+        info: JellyfinVodPlaybackInfo,
+        positionMs: Long,
+        isPaused: Boolean = false,
+    ) {
+        if (!config.isReady) return
+        reportScope.launch {
+            jellyfinRepository.reportPlaybackStarted(
+                config = config,
+                itemId = info.itemId,
+                mediaSourceId = info.mediaSourceId,
+                playSessionId = info.playSessionId,
+                positionTicks = positionMs.coerceAtLeast(0L) * JellyfinVodItem.TICKS_PER_MS,
+                playMethod = info.playMethod,
+                isPaused = isPaused,
+            )
+        }
+    }
+
+    fun reportPlaybackProgress(
+        config: JellyfinServerConfig,
+        info: JellyfinVodPlaybackInfo,
+        positionMs: Long,
+        isPaused: Boolean,
+    ) {
+        if (!config.isReady) return
+        reportScope.launch {
+            jellyfinRepository.reportPlaybackProgress(
+                config = config,
+                itemId = info.itemId,
+                mediaSourceId = info.mediaSourceId,
+                playSessionId = info.playSessionId,
+                positionTicks = positionMs.coerceAtLeast(0L) * JellyfinVodItem.TICKS_PER_MS,
+                isPaused = isPaused,
+                playMethod = info.playMethod,
+            )
+        }
+    }
+
+    fun reportPlaybackStopped(
+        config: JellyfinServerConfig,
+        info: JellyfinVodPlaybackInfo,
+        positionMs: Long,
+    ) {
+        if (!config.isReady) return
+        reportScope.launch {
+            jellyfinRepository.reportPlaybackStopped(
+                config = config,
+                itemId = info.itemId,
+                mediaSourceId = info.mediaSourceId,
+                playSessionId = info.playSessionId,
+                positionTicks = positionMs.coerceAtLeast(0L) * JellyfinVodItem.TICKS_PER_MS,
+            )
+        }
+    }
+
+    companion object {
+        private const val MAX_CACHED_LYRICS = 50
+    }
+}
+
+/**
+ * Formats a concise 10-foot audio quality badge such as `DirectPlay · FLAC 24bit/96kHz`
+ * or `Transcode · AAC 320kbps`.
+ */
+fun formatAudioSpecBadge(
+    track: JellyfinVodItem,
+    playbackInfo: JellyfinVodPlaybackInfo?,
+): String {
+    val stream = playbackInfo?.audioStreams?.firstOrNull()
+    val isTranscode = playbackInfo?.playMethod == JellyfinPlaybackMethod.TRANSCODE
+    val methodLabel = when (playbackInfo?.playMethod) {
+        JellyfinPlaybackMethod.DIRECT_PLAY -> "DirectPlay"
+        JellyfinPlaybackMethod.DIRECT_STREAM -> "DirectStream"
+        JellyfinPlaybackMethod.TRANSCODE -> "Transcode"
+        null -> null
+    }
+    val codec = when {
+        stream?.codec != null -> stream.codec
+        isTranscode -> "aac"
+        else -> track.audioCodec
+    }?.trim()?.takeIf { it.isNotEmpty() }?.uppercase(Locale.ROOT)
+    val bitDepth = if (stream != null || isTranscode) stream?.bitDepth else track.bitDepth
+    val sampleRate = if (stream != null || isTranscode) stream?.sampleRate else track.sampleRate
+    val bitRate = if (stream != null || isTranscode) stream?.bitRate else track.audioBitrate
+
+    val rateLabel = sampleRate?.takeIf { it > 0 }?.let { hz ->
+        if (hz % 1000 == 0) {
+            "${hz / 1000}kHz"
+        } else {
+            val khz = hz / 1000.0
+            String.format(Locale.ROOT, "%.1fkHz", khz)
+        }
+    }
+
+    val fidelity = when {
+        bitDepth != null && bitDepth > 0 && rateLabel != null -> "${bitDepth}bit/$rateLabel"
+        rateLabel != null -> rateLabel
+        bitRate != null && bitRate > 0 -> "${(bitRate / 1000).coerceAtLeast(1)}kbps"
+        else -> null
+    }
+
+    val specPart = listOfNotNull(codec, fidelity).joinToString(" ")
+    return listOfNotNull(
+        methodLabel,
+        specPart.takeIf { it.isNotBlank() },
+    ).joinToString(" · ")
+}
