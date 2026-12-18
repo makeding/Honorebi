@@ -25,6 +25,7 @@
         android:required="false" />
 
     <queries>
+        <package android:name="com.mediatek.extservice" />
         <intent>
             <action android:name="android.media.tv.TvInputService" />
         </intent>

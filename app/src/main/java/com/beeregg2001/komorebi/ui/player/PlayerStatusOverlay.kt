@@ -171,6 +171,9 @@ fun PlayerScreenOffOverlay(
         delay(if (isFirstTime) 6000L else 3000L)
         showHint = false
     }
+    if (!showHint) {
+        XiaomiPanelOffEffect()
+    }
     Box(
         modifier
             .fillMaxSize()
@@ -203,7 +206,7 @@ fun PlayerScreenOffOverlay(
                     color = Color.White.copy(alpha = 0.45f),
                     fontSize = 14.sp,
                 )
-                if (isFirstTime) {
+                if (isFirstTime && !remember(context) { hasXiaomiPanelService(context) }) {
                     Spacer(Modifier.height(10.dp))
                     Text(
                         "※システムの制限により画面を完全に消灯できないため、テレビ側の設定に「スマートバックライト調整」や「自動調光」などがある場合は有効にすることをおすすめします。",
