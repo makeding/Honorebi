@@ -403,6 +403,7 @@ fun QuickResumeHeroCard(
 
 internal fun homeShortcutIcon(shortcut: HomeQuickShortcut): ImageVector = when (shortcut) {
     HomeQuickShortcut.LIVE -> Icons.Default.LiveTv
+    HomeQuickShortcut.CHANNEL -> Icons.Default.LiveTv
     HomeQuickShortcut.ON_AIR -> Icons.Default.Schedule
     HomeQuickShortcut.RECORDINGS -> Icons.Default.VideoLibrary
     HomeQuickShortcut.EPG -> Icons.Default.DateRange
@@ -423,6 +424,7 @@ internal fun homeShortcutIcon(shortcut: HomeQuickShortcut): ImageVector = when (
 @Composable
 fun QuickShortcutsGrid(
     slots: List<HomeQuickShortcut?>,
+    channelNames: List<String?> = emptyList(),
     lastWatchedChannelName: String?,
     recentRecordingsCount: Int,
     upcomingReserves: List<ReserveItem>,
@@ -470,7 +472,7 @@ fun QuickShortcutsGrid(
                 else -> null
             }
             QuickShortcutTile(
-                title = shortcut.title,
+                title = if (shortcut == HomeQuickShortcut.CHANNEL) channelNames.getOrNull(slotIndex) ?: shortcut.title else shortcut.title,
                 subtitle = subtitle,
                 icon = homeShortcutIcon(shortcut),
                 badgeText = badgeText,

@@ -248,12 +248,10 @@ class HomeViewModel @Inject constructor(
         }
     }
 
-    fun updateHomeQuickShortcut(slotIndex: Int, shortcut: HomeQuickShortcut?, isTif: Boolean) {
+    fun updateHomeQuickShortcut(slotIndex: Int, shortcut: HomeQuickShortcut?, isTif: Boolean, channelId: String? = null) {
         viewModelScope.launch {
             val currentRaw = settingsRepository.homeQuickShortcutsJson.first()
-            val currentSlots = HomeQuickShortcuts.parseRawSlots(currentRaw, isTif = isTif)
-            val updated = HomeQuickShortcuts.updateSlot(currentSlots, slotIndex, shortcut)
-            settingsRepository.saveHomeQuickShortcutsJson(HomeQuickShortcuts.serializeSlots(updated))
+            settingsRepository.saveHomeQuickShortcutsJson(HomeQuickShortcuts.updateRawSlot(currentRaw, slotIndex, shortcut, channelId, isTif))
         }
     }
 

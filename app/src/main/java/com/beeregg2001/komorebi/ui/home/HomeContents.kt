@@ -99,8 +99,11 @@ fun HomeContents(
     val showToast = LocalShowToast.current
     var actionMenuHistory by remember { mutableStateOf<KonomiHistoryProgram?>(null) }
     var editingShortcutSlot by remember { mutableStateOf<Int?>(null) }
+    var selectingChannelSlot by remember { mutableStateOf<Int?>(null) }
     var lastEditedShortcutSlot by remember { mutableStateOf<Int?>(null) }
     val rawShortcutsJson by homeViewModel.homeQuickShortcutsJson.collectAsState()
+    val shortcutChannelIds = remember(rawShortcutsJson) { HomeQuickShortcuts.channelIds(rawShortcutsJson) }
+    val shortcutChannels = groupedChannels.values.flatten().distinctBy { it.id }
     val isTifBackend = backendType == "TIF"
     val shortcutSlots = remember(rawShortcutsJson, isTifBackend, hideAppsTab, showInputSource) {
         HomeQuickShortcuts.resolveSlots(
@@ -192,6 +195,16 @@ fun HomeContents(
     fun handleShortcutClick(slotIndex: Int, shortcut: HomeQuickShortcut) {
         val slotId = "slot_$slotIndex"
         when (shortcut) {
+            HomeQuickShortcut.CHANNEL -> {
+                val channel = shortcutChannels.firstOrNull { it.id == shortcutChannelIds[slotIndex] }
+                if (channel != null) {
+                    homeViewModel.lastClickedSection = "shortcuts"
+                    homeViewModel.lastClickedItemId = slotId
+                    onChannelClick(channel)
+                } else {
+                    selectingChannelSlot = slotIndex
+                }
+            }
             HomeQuickShortcut.LIVE -> {
                 clearLastClickedSection()
                 onNavigateToTab("ライブ")
@@ -392,6 +405,7 @@ fun HomeContents(
 
                 QuickShortcutsGrid(
                     slots = shortcutSlots,
+                    channelNames = shortcutChannelIds.map { id -> shortcutChannels.firstOrNull { it.id == id }?.name },
                     lastWatchedChannelName = lastWatchedChannels.firstOrNull()?.name,
                     recentRecordingsCount = recentRecordings.size,
                     upcomingReserves = upcomingReserves,
@@ -589,8 +603,9 @@ fun HomeContents(
             availableShortcuts = availableShortcuts,
             showResetDefaults = shortcutSlots != defaultSlots,
             onSelectShortcut = { selected ->
-                homeViewModel.updateHomeQuickShortcut(slotIndex, selected, isTif = isTifBackend)
                 editingShortcutSlot = null
+                if (selected == HomeQuickShortcut.CHANNEL) selectingChannelSlot = slotIndex
+                else homeViewModel.updateHomeQuickShortcut(slotIndex, selected, isTif = isTifBackend)
             },
             onClearSlot = {
                 homeViewModel.updateHomeQuickShortcut(slotIndex, null, isTif = isTifBackend)
@@ -601,6 +616,17 @@ fun HomeContents(
                 editingShortcutSlot = null
             },
             onDismiss = { editingShortcutSlot = null },
+        )
+    }
+
+    selectingChannelSlot?.let { slotIndex ->
+        HomeShortcutChannelDialog(
+            channels = shortcutChannels,
+            onSelect = { channel ->
+                homeViewModel.updateHomeQuickShortcut(slotIndex, HomeQuickShortcut.CHANNEL, isTifBackend, channel.id)
+                selectingChannelSlot = null
+            },
+            onDismiss = { selectingChannelSlot = null },
         )
     }
 

@@ -7,6 +7,14 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class HomeQuickShortcutTest {
+    @org.junit.Test
+    fun channelSlotsPersistIndependently() {
+        val first = HomeQuickShortcuts.updateRawSlot(null, 0, HomeQuickShortcut.CHANNEL, "gr011", false)
+        val second = HomeQuickShortcuts.updateRawSlot(first, 3, HomeQuickShortcut.CHANNEL, "bs101", false)
+        val edited = HomeQuickShortcuts.updateRawSlot(second, 1, HomeQuickShortcut.EPG, null, false)
+        assertEquals(listOf("gr011", null, null, "bs101"), HomeQuickShortcuts.channelIds(edited))
+        assertEquals(HomeQuickShortcut.CHANNEL, HomeQuickShortcuts.parseRawSlots(edited)[3])
+    }
 
     @Test
     fun defaultSlots_standardBackendHasThreeDefaultTilesAndOneAddSlot() {

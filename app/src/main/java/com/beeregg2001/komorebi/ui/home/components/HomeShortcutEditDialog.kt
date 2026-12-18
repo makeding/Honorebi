@@ -58,6 +58,7 @@ import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import com.beeregg2001.komorebi.common.safeRequestFocusWithRetry
 import com.beeregg2001.komorebi.data.HomeQuickShortcut
+import com.beeregg2001.komorebi.data.model.Channel
 import com.beeregg2001.komorebi.ui.components.DialogActionButton
 import com.beeregg2001.komorebi.ui.components.DialogActionRole
 import com.beeregg2001.komorebi.ui.components.DialogBackdropScrim
@@ -67,6 +68,37 @@ import com.beeregg2001.komorebi.ui.theme.KomorebiTheme
 import com.beeregg2001.komorebi.ui.theme.TvCardFocusBorderWidth
 import com.beeregg2001.komorebi.ui.theme.TvCardRadiusListRow
 import kotlinx.coroutines.delay
+
+@Composable
+fun HomeShortcutChannelDialog(channels: List<Channel>, onSelect: (Channel) -> Unit, onDismiss: () -> Unit) {
+    val requester = remember { FocusRequester() }
+    LaunchedEffect(channels) {
+        if (channels.isNotEmpty()) {
+            delay(80)
+            requester.safeRequestFocusWithRetry("HomeShortcutChannel")
+        }
+    }
+    Dialog(onDismissRequest = onDismiss) {
+        ThemedDialogSurface(width = 520.dp) {
+            Text("チャンネルを選択", style = MaterialTheme.typography.headlineSmall)
+            Spacer(Modifier.height(14.dp))
+            if (channels.isEmpty()) {
+                Text("チャンネルがありません")
+            } else {
+                LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 300.dp)) {
+                    itemsIndexed(channels, key = { _, channel -> channel.id }) { index, channel ->
+                        Surface(
+                            onClick = { onSelect(channel) },
+                            modifier = Modifier.fillMaxWidth().then(if (index == 0) Modifier.focusRequester(requester) else Modifier),
+                        ) {
+                            Text(channel.name, modifier = Modifier.padding(16.dp))
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
 
 @Composable
 fun HomeShortcutEditDialog(

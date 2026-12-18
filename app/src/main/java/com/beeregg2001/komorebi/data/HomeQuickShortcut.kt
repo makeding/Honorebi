@@ -14,6 +14,7 @@ enum class HomeQuickShortcut(
         title = "ライブ",
         description = "ライブ視聴タブを開く",
     ),
+    CHANNEL(title = "チャンネル", description = "チャンネルを直接開く"),
     ON_AIR(
         title = "放送中",
         description = "現在放送中の番組一覧",
@@ -138,7 +139,7 @@ object HomeQuickShortcuts {
             if (token == null || token == EMPTY_TOKEN || token == "NONE") {
                 null
             } else {
-                HomeQuickShortcut.fromKey(token) ?: defaults[index]
+                if (token.startsWith("CHANNEL:")) HomeQuickShortcut.CHANNEL else HomeQuickShortcut.fromKey(token) ?: defaults[index]
             }
         }
     }
@@ -175,5 +176,20 @@ object HomeQuickShortcuts {
             slots.getOrNull(index)?.name ?: EMPTY_TOKEN
         }
         return SharedGson.instance.toJson(tokens)
+    }
+
+    fun channelIds(rawJson: String?): List<String?> {
+        val tokens = runCatching { SharedGson.instance.fromJson<List<String?>>(rawJson, STRING_LIST_TYPE) }.getOrNull()
+        return List(SLOT_COUNT) { tokens?.getOrNull(it)?.takeIf { token -> token.startsWith("CHANNEL:") }?.removePrefix("CHANNEL:") }
+    }
+
+    fun updateRawSlot(rawJson: String?, slotIndex: Int, shortcut: HomeQuickShortcut?, channelId: String?, isTif: Boolean): String {
+        val slots = parseRawSlots(rawJson, isTif)
+        val ids = channelIds(rawJson)
+        return SharedGson.instance.toJson(List(SLOT_COUNT) { index ->
+            if (index == slotIndex) {
+                if (shortcut == HomeQuickShortcut.CHANNEL) "CHANNEL:$channelId" else shortcut?.name ?: EMPTY_TOKEN
+            } else if (slots[index] == HomeQuickShortcut.CHANNEL) "CHANNEL:${ids[index]}" else slots[index]?.name ?: EMPTY_TOKEN
+        })
     }
 }
