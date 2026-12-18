@@ -64,7 +64,10 @@ internal class MainRootRemoteKeyController(
         val liveChannel = state.playbackState.livePlayback?.channel
         val isLiveFullscreen = liveChannel != null && !state.playbackState.isMiniPlayerMode
         val isVideoFullscreen =
-            (state.playbackState.recordedPlayback != null || state.playbackState.smbPlayback != null) &&
+            (state.playbackState.recordedPlayback != null ||
+                state.playbackState.smbPlayback != null ||
+                state.playbackState.jellyfinPlayback != null ||
+                state.playbackState.jellyfinAudioPlayback != null) &&
                 !state.playbackState.isMiniPlayerMode
         val isTifPassthrough = liveChannel != null &&
             liveChannel.id.startsWith("tif:") &&
@@ -285,7 +288,10 @@ internal class MainRootRemoteKeyController(
         // ★ 追加: 「プレイヤーのUI（シークバーやボタン）が表示されている時」は、
         // 親玉（MainRoot）がイベントを横取りせず、子要素（PlayerControlsの早送り連打など）にイベントを譲る！
         val isVideoUiVisible =
-            (state.playbackState.recordedPlayback != null || state.playbackState.smbPlayback != null) && state.playbackState.showPlayerControls
+            (state.playbackState.recordedPlayback != null ||
+                state.playbackState.smbPlayback != null ||
+                state.playbackState.jellyfinPlayback != null ||
+                state.playbackState.jellyfinAudioPlayback != null) && state.playbackState.showPlayerControls
         val isLiveUiVisible = state.playbackState.livePlayback != null && state.playbackState.playerShowOverlay
         if ((isVideoUiVisible || isLiveUiVisible) && isCenterKey) {
             return false // 横取りせず、子要素へスルーさせる

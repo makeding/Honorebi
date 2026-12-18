@@ -19,6 +19,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.zIndex
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -63,6 +64,7 @@ fun MainRootPlaybackHost(
     isInOsPip: Boolean = false,
     onLaunchSystemSettings: () -> Unit = {},
     onTriggerScreensaver: () -> Unit = {},
+    onRegisterAudioTransportActions: ((togglePlayPause: () -> Unit, previous: () -> Unit, next: () -> Unit) -> Unit)? = null,
 ) {
     val settingsViewModel: com.beeregg2001.komorebi.viewmodel.SettingsViewModel = hiltViewModel()
     val exclusion by settingsViewModel.nhkExclusionState.collectAsState()
@@ -101,8 +103,12 @@ fun MainRootPlaybackHost(
 
     MiniPlayerTransformLayout(
         isMiniPlayerMode = state.playbackState.isMiniPlayerMode && !isInOsPip,
+        hideMiniPlayerSurface = target is PlaybackTarget.JellyfinAudio,
         modifier = Modifier
             .fillMaxSize()
+            .focusProperties {
+                canFocus = !(state.playbackState.isMiniPlayerMode && target is PlaybackTarget.JellyfinAudio)
+            }
             .focusRequester(playbackFocusRequester)
             .focusGroup()
             .zIndex(1f),
@@ -327,6 +333,41 @@ fun MainRootPlaybackHost(
                         onPiPRequested = {
                             state.playbackState.enterMiniPlayer()
                         },
+                    )
+                }
+            }
+
+            is PlaybackTarget.JellyfinAudio -> {
+                key(state.playbackState.playbackSessionEpoch, state.playbackState.jellyfinAudioLaunchSerial) {
+                    com.beeregg2001.komorebi.ui.video.player.JellyfinAudioPlayerScreen(
+                        queue = target.queue,
+                        currentIndex = target.currentIndex,
+                        isShuffled = target.isShuffled,
+                        repeatModeName = target.repeatMode.name,
+                        initialPositionMs = state.playbackState.initialPlaybackPositionMs,
+                        isMiniPlayerMode = state.playbackState.isMiniPlayerMode,
+                        onEnterMiniPlayer = { state.playbackState.enterMiniPlayer() },
+                        onSelectTrackIndex = { index -> state.playbackState.switchAudioTrack(index) },
+                        onNextTrack = {
+                            if (!state.playbackState.nextAudioTrack(manual = true) && !state.playbackState.isMiniPlayerMode) {
+                                state.showToast("次の曲はありません")
+                            }
+                        },
+                        onPreviousTrack = {
+                            if (!state.playbackState.previousAudioTrack() && !state.playbackState.isMiniPlayerMode) {
+                                state.showToast("前の曲はありません")
+                            }
+                        },
+                        onToggleShuffle = { state.playbackState.toggleAudioShuffle() },
+                        onCycleRepeat = { state.playbackState.cycleAudioRepeatMode() },
+                        onTrackEnded = {
+                            if (!state.playbackState.nextAudioTrack(manual = false)) {
+                                state.playbackState.leavePlayback(returningFromPlayer = !state.playbackState.isMiniPlayerMode)
+                            }
+                        },
+                        onBackPressed = { state.playbackState.leavePlayback() },
+                        onShowToast = state::showToast,
+                        onRegisterAudioTransportActions = onRegisterAudioTransportActions,
                     )
                 }
             }

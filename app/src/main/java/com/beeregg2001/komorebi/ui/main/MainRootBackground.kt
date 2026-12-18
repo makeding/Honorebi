@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -19,13 +21,18 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.media3.common.util.UnstableApi
+import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinAuthHeader
+import com.beeregg2001.komorebi.data.api.jellyfin.isReady
 import com.beeregg2001.komorebi.data.model.Channel
 import com.beeregg2001.komorebi.data.model.KonomiHistoryProgram
 import com.beeregg2001.komorebi.data.model.ReservationCondition
 import com.beeregg2001.komorebi.data.model.ReserveItem
 import com.beeregg2001.komorebi.notification.InternalNowPlayingState
+import com.beeregg2001.komorebi.notification.MediaTransportAction
 import com.beeregg2001.komorebi.notification.NotificationCenterViewModel
 import com.beeregg2001.komorebi.ui.home.HomeLauncherScreen
+import com.beeregg2001.komorebi.ui.player.AudioRepeatMode
+import com.beeregg2001.komorebi.ui.player.JellyfinAudioOrigin
 import com.beeregg2001.komorebi.ui.player.PlaybackTarget
 import com.beeregg2001.komorebi.ui.reserve.ConditionEditDialog
 import com.beeregg2001.komorebi.ui.setting.SettingsCategory
@@ -68,10 +75,13 @@ fun MainRootBackground(
     onInternalActivityLaunch: () -> Unit = {},
     notificationCenterViewModel: NotificationCenterViewModel = hiltViewModel(),
     hasPendingHomeIntent: () -> Boolean = { false },
+    systemPlaybackIsPlaying: Boolean = true,
+    onSendInternalMediaAction: ((MediaTransportAction) -> Unit)? = null,
 ) {
     val scope = rememberCoroutineScope()
     val onAirInitialFocusRequester = remember { FocusRequester() }
     val jellyfinLibraryViewModel: JellyfinLibraryViewModel = hiltViewModel()
+    val jellyfinConfig by homeViewModel.jellyfinConfig.collectAsState()
 
     // ★ 修正: SMBアイテムが選択されている場合も背面を非表示（ホームレイヤー維持）にする
     val showHomeLayer = !state.playbackState.isPlaybackActive || state.playbackState.isMiniPlayerMode
@@ -144,6 +154,14 @@ fun MainRootBackground(
                         },
                         onPlayItem = { item, episodes ->
                             state.playbackState.enterJellyfin(item, episodes, item.playbackPositionMs)
+                        },
+                        onPlayAudioQueue = { tracks, startIndex, shuffle, origin ->
+                            state.playbackState.enterJellyfinAudio(
+                                tracks = tracks,
+                                startIndex = startIndex,
+                                shuffle = shuffle,
+                                origin = JellyfinAudioOrigin.fromString(origin),
+                            )
                         },
                         isReturningFromPlayer = state.playbackState.isReturningFromPlayer,
                         lastPlayedItemId = state.playbackState.lastPlayedJellyfinItemId,
@@ -265,6 +283,46 @@ fun MainRootBackground(
                                 badgeLabel = "再生中",
                                 isPlaying = true,
                             )
+                            is PlaybackTarget.JellyfinAudio -> {
+                                val track = target.currentTrack
+                                val artistAlbum = listOfNotNull(
+                                    track?.displayArtist?.takeIf { it.isNotBlank() },
+                                    track?.albumName?.takeIf { it.isNotBlank() },
+                                ).joinToString(" · ").ifBlank { "Jellyfin Music" }
+                                val artworkUrl = track?.let {
+                                    homeViewModel.getJellyfinImageUrl(
+                                        itemId = it.effectiveArtworkItemId,
+                                        imageType = "Primary",
+                                        maxWidth = 320,
+                                        maxHeight = 320,
+                                    ).takeIf { url -> url.isNotBlank() }
+                                }
+                                val artworkHeaders = if (jellyfinConfig.isReady) {
+                                    mapOf(
+                                        JellyfinAuthHeader.HEADER_NAME to JellyfinAuthHeader.build(jellyfinConfig),
+                                    )
+                                } else {
+                                    emptyMap()
+                                }
+                                val canPrev = target.queue.isNotEmpty() &&
+                                    (target.currentIndex > 0 || target.repeatMode == AudioRepeatMode.ALL)
+                                val canNext = target.queue.isNotEmpty() &&
+                                    (target.currentIndex < target.queue.lastIndex ||
+                                        target.repeatMode == AudioRepeatMode.ALL ||
+                                        (target.repeatMode == AudioRepeatMode.ONE && target.queue.size > 1))
+                                InternalNowPlayingState(
+                                    title = track?.name ?: "音楽再生中",
+                                    subtitle = artistAlbum,
+                                    badgeLabel = if (systemPlaybackIsPlaying) "音楽再生中" else "一時停止中",
+                                    isPlaying = systemPlaybackIsPlaying,
+                                    artworkUrl = artworkUrl,
+                                    artworkHeaders = artworkHeaders,
+                                    isAudioOnly = true,
+                                    canSkipToPrevious = canPrev,
+                                    canSkipToNext = canNext,
+                                    pillLabel = track?.name ?: "音楽再生中",
+                                )
+                            }
                             PlaybackTarget.None -> null
                         }
                     } else {
@@ -353,6 +411,14 @@ fun MainRootBackground(
                         onJellyfinSelected = { item ->
                             state.playbackState.enterJellyfin(item, emptyList(), item.playbackPositionMs)
                         },
+                        onPlayAudioQueue = { tracks, startIndex, shuffle, origin ->
+                            state.playbackState.enterJellyfinAudio(
+                                tracks = tracks,
+                                startIndex = startIndex,
+                                shuffle = shuffle,
+                                origin = JellyfinAudioOrigin.fromString(origin),
+                            )
+                        },
                         onSmbSelected = { item, resumeMs ->
                             state.playbackState.enterSmb(item, resumeMs)
                         },
@@ -368,7 +434,8 @@ fun MainRootBackground(
                         isBackendRecoveryInProgress = isBackendRecoveryInProgress,
                         hasActivePlayer = state.playbackState.isMiniPlayerMode,
                         internalNowPlaying = internalNowPlaying,
-                        onReturnToPlayerClick = { state.playbackState.isMiniPlayerMode = false },
+                        onReturnToPlayerClick = { state.playbackState.exitMiniPlayer() },
+                        onSendInternalMediaAction = onSendInternalMediaAction,
                         onInternalActivityLaunch = onInternalActivityLaunch,
                         onClockClick = onTriggerScreensaver,
                         aiFocusReturnTick = state.aiFocusReturnTick,

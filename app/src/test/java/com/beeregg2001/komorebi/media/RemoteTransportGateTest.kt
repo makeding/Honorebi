@@ -68,4 +68,23 @@ class RemoteTransportGateTest {
         assertFalse(shouldDispatchRemoteTransport(HonomiRemoteCommand.SeekRelative(10.0), "Input", false))
         assertTrue(shouldDispatchRemoteTransport(HonomiRemoteCommand.Stop, "Input", false))
     }
+
+    @Test
+    fun jellyfinAudioAcceptsPlaySeekAndSpeedWhileRejectingVideoOnlyCommands() {
+        assertTrue(shouldDispatchRemoteTransport(HonomiRemoteCommand.Play, "JellyfinAudio", false))
+        assertTrue(shouldDispatchRemoteTransport(HonomiRemoteCommand.Pause, "JellyfinAudio", false))
+        assertTrue(shouldDispatchRemoteTransport(HonomiRemoteCommand.Stop, "JellyfinAudio", false))
+        assertTrue(shouldDispatchRemoteTransport(HonomiRemoteCommand.SeekRelative(15.0), "JellyfinAudio", false))
+        assertTrue(shouldDispatchRemoteTransport(HonomiRemoteCommand.SeekTo(60.0), "JellyfinAudio", false))
+        assertTrue(shouldDispatchRemoteTransport(HonomiRemoteCommand.SetPlaybackSpeed(1.25f), "JellyfinAudio", false))
+        assertTrue(shouldDispatchRemoteTransport(HonomiRemoteCommand.CyclePlaybackSpeed, "JellyfinAudio", false))
+
+        assertFalse(shouldDispatchRemoteTransport(HonomiRemoteCommand.SkipChapter(HonomiRemoteSkipDirection.NEXT), "JellyfinAudio", false))
+        assertFalse(shouldDispatchRemoteTransport(HonomiRemoteCommand.SkipCM, "JellyfinAudio", false))
+        assertFalse(shouldDispatchRemoteTransport(HonomiRemoteCommand.CycleAudioTrack, "JellyfinAudio", false))
+        assertFalse(shouldDispatchRemoteTransport(HonomiRemoteCommand.ToggleSubtitle, "JellyfinAudio", false))
+        assertFalse(shouldDispatchRemoteTransport(HonomiRemoteCommand.ToggleLCrop, "JellyfinAudio", false))
+        assertFalse(shouldDispatchRemoteTransport(HonomiRemoteCommand.DataBroadcastKey("data"), "JellyfinAudio", false))
+        assertFalse(shouldDispatchRemoteTransport(HonomiRemoteCommand.SeekRelative(10.0), "JellyfinAudio", true))
+    }
 }

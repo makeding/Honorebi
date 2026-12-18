@@ -36,6 +36,7 @@ import com.beeregg2001.komorebi.common.detectJikkyoFestival
 import com.beeregg2001.komorebi.data.BackgroundPlaybackMode
 import com.beeregg2001.komorebi.media.RootSystemMediaSessionHost
 import com.beeregg2001.komorebi.navigation.PlaybackOpenRequest
+import com.beeregg2001.komorebi.notification.MediaTransportAction
 import com.beeregg2001.komorebi.notification.NotificationCenterViewModel
 import com.beeregg2001.komorebi.ui.components.ExitDialog
 import com.beeregg2001.komorebi.ui.components.GlobalToast
@@ -248,6 +249,7 @@ fun MainRootScreen(
     val renderTarget = state.playbackState.renderPlaybackTarget
     val isTifLiveTarget = renderTarget is PlaybackTarget.Live &&
         renderTarget.channel.id.startsWith("tif:")
+    // PlaybackTarget.JellyfinAudio is audio-only and never enters OS video PiP.
     val isOsPipEligible = state.playbackState.isPlaybackActive &&
         (renderTarget is PlaybackTarget.Live ||
             renderTarget is PlaybackTarget.Recorded ||
@@ -258,14 +260,15 @@ fun MainRootScreen(
     val osPipAutoEnter = deepTv.backgroundPlaybackMode == BackgroundPlaybackMode.PIP
     val effectivePipIsPlaying = if (isTifLiveTarget) true else systemPlaybackIsPlaying
     val backgroundAudioPlaybackEnabled =
-        deepTv.backgroundPlaybackMode == BackgroundPlaybackMode.AUDIO_ONLY &&
-            appWakeState.isInteractive &&
+        appWakeState.isInteractive &&
             state.playbackState.isPlaybackActive &&
-            !isTifLiveTarget &&
-            (renderTarget is PlaybackTarget.Live ||
-                renderTarget is PlaybackTarget.Recorded ||
-                renderTarget is PlaybackTarget.Smb ||
-                renderTarget is PlaybackTarget.Jellyfin)
+            (renderTarget is PlaybackTarget.JellyfinAudio ||
+                (deepTv.backgroundPlaybackMode == BackgroundPlaybackMode.AUDIO_ONLY &&
+                    !isTifLiveTarget &&
+                    (renderTarget is PlaybackTarget.Live ||
+                        renderTarget is PlaybackTarget.Recorded ||
+                        renderTarget is PlaybackTarget.Smb ||
+                        renderTarget is PlaybackTarget.Jellyfin)))
 
     val defaultSystemChannel = remember(groupedChannels) {
         val channels = groupedChannels.values.flatten()
@@ -465,7 +468,22 @@ fun MainRootScreen(
                     state.playbackState.recordedPlayback != null -> "Recorded"
                     state.playbackState.renderPlaybackTarget is PlaybackTarget.Smb -> "Smb"
                     state.playbackState.renderPlaybackTarget is PlaybackTarget.Jellyfin -> "Jellyfin"
+                    state.playbackState.renderPlaybackTarget is PlaybackTarget.JellyfinAudio -> "JellyfinAudio"
                     else -> "Idle"
+                }
+            }
+            var audioTogglePlayPause by remember { mutableStateOf<(() -> Unit)?>(null) }
+            var audioPrevious by remember { mutableStateOf<(() -> Unit)?>(null) }
+            var audioNext by remember { mutableStateOf<(() -> Unit)?>(null) }
+            var systemTogglePlayPause by remember { mutableStateOf<(() -> Unit)?>(null) }
+            var systemPrevious by remember { mutableStateOf<(() -> Unit)?>(null) }
+            var systemNext by remember { mutableStateOf<(() -> Unit)?>(null) }
+            var systemStop by remember { mutableStateOf<(() -> Unit)?>(null) }
+            LaunchedEffect(renderTarget is PlaybackTarget.JellyfinAudio) {
+                if (renderTarget !is PlaybackTarget.JellyfinAudio) {
+                    audioTogglePlayPause = null
+                    audioPrevious = null
+                    audioNext = null
                 }
             }
             CompositionLocalProvider(
@@ -486,14 +504,15 @@ fun MainRootScreen(
                         val currentRenderTarget = state.playbackState.renderPlaybackTarget
                         val currentIsTifLive = currentRenderTarget is PlaybackTarget.Live &&
                             currentRenderTarget.channel.id.startsWith("tif:")
-                        settingsViewModel.deepTvFeatureSettings.value.backgroundPlaybackMode == BackgroundPlaybackMode.AUDIO_ONLY &&
-                            appWakeState.isInteractiveFlow.value &&
+                        appWakeState.isInteractiveFlow.value &&
                             state.playbackState.isPlaybackActive &&
-                            !currentIsTifLive &&
-                            (currentRenderTarget is PlaybackTarget.Live ||
-                                currentRenderTarget is PlaybackTarget.Recorded ||
-                                currentRenderTarget is PlaybackTarget.Smb ||
-                                currentRenderTarget is PlaybackTarget.Jellyfin)
+                            (currentRenderTarget is PlaybackTarget.JellyfinAudio ||
+                                (settingsViewModel.deepTvFeatureSettings.value.backgroundPlaybackMode == BackgroundPlaybackMode.AUDIO_ONLY &&
+                                    !currentIsTifLive &&
+                                    (currentRenderTarget is PlaybackTarget.Live ||
+                                        currentRenderTarget is PlaybackTarget.Recorded ||
+                                        currentRenderTarget is PlaybackTarget.Smb ||
+                                        currentRenderTarget is PlaybackTarget.Jellyfin)))
                     },
                     currentPlaybackEpochNow = { state.playbackState.playbackSessionEpoch },
                     currentContentTypeNow = resolveRemoteContentType,
@@ -503,8 +522,16 @@ fun MainRootScreen(
                         systemPlaybackIsPlaying = isPlaying
                         systemPlaybackCanSeek = canSeek
                     },
-                    onRegisterTransportActions = { togglePlayPause, seekRelativeMs, _ ->
+                    onRegisterTransportActions = { togglePlayPause, seekRelativeMs, stop ->
                         onRegisterPipTransportActions(togglePlayPause, seekRelativeMs)
+                        systemTogglePlayPause = togglePlayPause
+                        systemStop = stop
+                    },
+                    onRegisterAudioTransportActions = { togglePlayPause, previous, next, stop ->
+                        systemTogglePlayPause = togglePlayPause
+                        systemPrevious = previous
+                        systemNext = next
+                        systemStop = stop
                     },
                 ) {
                     val colors = KomorebiTheme.colors
@@ -586,6 +613,25 @@ fun MainRootScreen(
                                     onInternalActivityLaunch = onInternalActivityLaunch,
                                     notificationCenterViewModel = notificationCenterViewModel,
                                     hasPendingHomeIntent = { latestHomeIntentVersion() != navController.handledHomeIntentVersion },
+                                    systemPlaybackIsPlaying = systemPlaybackIsPlaying,
+                                    onSendInternalMediaAction = { action ->
+                                        when (action) {
+                                            MediaTransportAction.PLAY_PAUSE ->
+                                                (audioTogglePlayPause ?: systemTogglePlayPause)?.invoke()
+                                            MediaTransportAction.PLAY ->
+                                                if (!systemPlaybackIsPlaying) (audioTogglePlayPause ?: systemTogglePlayPause)?.invoke()
+                                            MediaTransportAction.PAUSE ->
+                                                if (systemPlaybackIsPlaying) (audioTogglePlayPause ?: systemTogglePlayPause)?.invoke()
+                                            MediaTransportAction.SKIP_TO_PREVIOUS ->
+                                                (audioPrevious ?: systemPrevious)?.invoke()
+                                            MediaTransportAction.SKIP_TO_NEXT ->
+                                                (audioNext ?: systemNext)?.invoke()
+                                            MediaTransportAction.STOP -> {
+                                                state.playbackState.leavePlayback(returningFromPlayer = false)
+                                                systemStop?.invoke()
+                                            }
+                                        }
+                                    },
                                 )
 
                                 if (state.playbackState.isPlaybackActive) {
@@ -612,6 +658,11 @@ fun MainRootScreen(
                                             homeViewModel.launchSystemSettings()
                                         },
                                         onTriggerScreensaver = screensaverHostState.trigger,
+                                        onRegisterAudioTransportActions = { togglePlayPause, previous, next ->
+                                            audioTogglePlayPause = togglePlayPause
+                                            audioPrevious = previous
+                                            audioNext = next
+                                        },
                                     )
                                 }
                             }

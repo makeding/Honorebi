@@ -29,10 +29,14 @@ internal fun shouldDispatchRemoteTransport(
     HonomiRemoteCommand.Stop -> true
     HonomiRemoteCommand.Play,
     HonomiRemoteCommand.Pause -> !isPlaybackSwitching && remoteContentType != "Input"
-    // シーク系は録画・SMB 再生画面 (追いかけ再生を含む) だけが受け付ける。
+    // シーク系は録画・SMB・Jellyfin音楽再生画面 (追いかけ再生を含む) が受け付ける。
     // 純ライブはシークがストリーム URL の再解決を伴い再生が一度途切れるため、ここでは対象外にしている。
     is HonomiRemoteCommand.SeekRelative,
-    is HonomiRemoteCommand.SeekTo -> !isPlaybackSwitching && (remoteContentType == "Recorded" || remoteContentType == "Smb")
+    is HonomiRemoteCommand.SeekTo -> !isPlaybackSwitching && (
+        remoteContentType == "Recorded" ||
+            remoteContentType == "Smb" ||
+            remoteContentType == "JellyfinAudio"
+        )
     is HonomiRemoteCommand.SkipChapter,
     HonomiRemoteCommand.SkipCM -> !isPlaybackSwitching && remoteContentType == "Recorded"
     HonomiRemoteCommand.CycleAudioTrack,
@@ -40,7 +44,11 @@ internal fun shouldDispatchRemoteTransport(
     HonomiRemoteCommand.CycleSubtitleLanguage,
     HonomiRemoteCommand.ToggleLCrop -> !isPlaybackSwitching && (remoteContentType == "Live" || remoteContentType == "Recorded" || remoteContentType == "Smb")
     is HonomiRemoteCommand.SetPlaybackSpeed,
-    HonomiRemoteCommand.CyclePlaybackSpeed -> !isPlaybackSwitching && (remoteContentType == "Recorded" || remoteContentType == "Smb")
+    HonomiRemoteCommand.CyclePlaybackSpeed -> !isPlaybackSwitching && (
+        remoteContentType == "Recorded" ||
+            remoteContentType == "Smb" ||
+            remoteContentType == "JellyfinAudio"
+        )
     is HonomiRemoteCommand.DataBroadcastKey -> !isPlaybackSwitching && (remoteContentType == "Live" || remoteContentType == "Recorded")
     HonomiRemoteCommand.VolumeUp,
     HonomiRemoteCommand.VolumeDown,
@@ -76,6 +84,12 @@ fun RootSystemMediaSessionHost(
         seekRelativeMs: (Long) -> Unit,
         stop: () -> Unit,
     ) -> Unit)? = null,
+    onRegisterAudioTransportActions: ((
+        togglePlayPause: () -> Unit,
+        previous: () -> Unit,
+        next: () -> Unit,
+        stop: () -> Unit,
+    ) -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
     val context = LocalContext.current.applicationContext
@@ -100,7 +114,9 @@ fun RootSystemMediaSessionHost(
         val state = controller.playbackState()
         val isPlaying = state?.isPlaying ?: false
         val canSeek = !livePlaybackSwitching &&
-            (liveContentType == "Recorded" || liveContentType == "Smb") &&
+            (liveContentType == "Recorded" ||
+                liveContentType == "Smb" ||
+                liveContentType == "JellyfinAudio") &&
             state?.canSeek == true
         currentSnapshotCallback?.invoke(isPlaying, canSeek)
         BackgroundPlaybackService.sync(
@@ -109,6 +125,8 @@ fun RootSystemMediaSessionHost(
             title = state?.title.orEmpty(),
             subtitle = state?.subtitle.orEmpty(),
             isPlaying = isPlaying,
+            hasPrevious = state?.hasPrevious == true,
+            hasNext = state?.hasNext == true,
         )
         // 外部入力 (HDMI / Aux 等) は SystemMediaSession を持たず TifLivePlayerScreen 側が
         // contentType="Input" と input_signal を直接通知するため、5秒周期ポーリングで Idle 上書きしない。
@@ -141,6 +159,8 @@ fun RootSystemMediaSessionHost(
 
     DisposableEffect(controller) {
         BackgroundPlaybackService.onTogglePlayPauseRequested = { controller.togglePlayPause() }
+        BackgroundPlaybackService.onPreviousRequested = { controller.skipToPrevious() }
+        BackgroundPlaybackService.onNextRequested = { controller.skipToNext() }
         BackgroundPlaybackService.onStopRequested = {
             val interactive = isDeviceInteractiveFlow?.value ?: currentIsDeviceInteractive
             if (interactive) {
@@ -154,8 +174,20 @@ fun RootSystemMediaSessionHost(
             { deltaMs -> controller.seekRelative(deltaMs) },
             { controller.stop() },
         )
+        onRegisterAudioTransportActions?.invoke(
+            { controller.togglePlayPause() },
+            { controller.skipToPrevious() },
+            { controller.skipToNext() },
+            {
+                val epochToClose = currentPlaybackEpochNow?.invoke() ?: currentPlaybackEpoch
+                controller.stop()
+                epochToClose?.let(controller::closeEpoch)
+            },
+        )
         onDispose {
             BackgroundPlaybackService.onTogglePlayPauseRequested = null
+            BackgroundPlaybackService.onPreviousRequested = null
+            BackgroundPlaybackService.onNextRequested = null
             BackgroundPlaybackService.onStopRequested = null
             BackgroundPlaybackService.sync(context, active = false)
         }

@@ -21,10 +21,12 @@ import com.beeregg2001.komorebi.notification.ERROR_CODE_NOTIFICATION_ACCESS_REQU
 import com.beeregg2001.komorebi.notification.ExternalMediaSessionState
 import com.beeregg2001.komorebi.notification.InternalNowPlayingState
 import com.beeregg2001.komorebi.notification.LauncherMediaPillState
+import com.beeregg2001.komorebi.notification.MediaTransportAction
 import com.beeregg2001.komorebi.notification.NotificationAccessStatus
 import com.beeregg2001.komorebi.notification.NotificationCenterUiState
 import com.beeregg2001.komorebi.notification.NotificationSettingsOpenResult
 import com.beeregg2001.komorebi.notification.SystemNotificationItem
+import com.beeregg2001.komorebi.notification.resolveLauncherMediaPillState
 import com.beeregg2001.komorebi.ui.main.NetworkConnectionStatus
 import com.beeregg2001.komorebi.ui.main.NetworkTransport
 import com.beeregg2001.komorebi.ui.theme.KomorebiTheme
@@ -352,5 +354,75 @@ class LauncherSystemStripNotificationTest {
         compose.waitForIdle()
         compose.onNodeWithText("折りたたむ").assertIsDisplayed()
         compose.onNodeWithTag(notificationRowCardTestTag("k2")).assertIsDisplayed()
+    }
+
+    @Test
+    fun internalAudioStateUsesPillLabelAndShowsCompactTransportInDrawer() {
+        val audioState = InternalNowPlayingState(
+            title = "Midnight City",
+            subtitle = "M83 · Hurry Up, We're Dreaming",
+            badgeLabel = "音楽再生中",
+            isPlaying = true,
+            isAudioOnly = true,
+            canSkipToPrevious = false,
+            canSkipToNext = true,
+            pillLabel = "Midnight City",
+        )
+        assertEquals(
+            LauncherMediaPillState.InternalMiniPlayer("Midnight City"),
+            resolveLauncherMediaPillState(audioState, emptyList()),
+        )
+
+        val dispatchedActions = mutableListOf<MediaTransportAction>()
+        var returnedFullscreenCount = 0
+        compose.setContent {
+            KomorebiTheme {
+                NotificationMediaDrawer(
+                    uiState = NotificationCenterUiState(
+                        accessStatus = NotificationAccessStatus.GRANTED,
+                        isAccessGranted = true,
+                    ),
+                    internalNowPlaying = audioState,
+                    openReason = NotificationDrawerOpenReason.MEDIA_PILL,
+                    timeFormat = "24H",
+                    onReturnToInternalPlayer = { returnedFullscreenCount++ },
+                    onSendInternalMediaAction = { dispatchedActions += it },
+                    onSendMediaAction = { _, _ -> },
+                    onOpenMediaApp = {},
+                    onOpenNotification = {},
+                    onDismissNotification = {},
+                    onClearAllNotifications = {},
+                    onOpenNotificationSettings = { NotificationSettingsOpenResult.OPENED_LISTENER_SETTINGS },
+                    onRefreshAccessStatus = {},
+                    onDismiss = {},
+                )
+            }
+        }
+
+        compose.waitForIdle()
+        compose.onNodeWithTag(INTERNAL_NOW_PLAYING_CARD_TEST_TAG).assertIsDisplayed()
+        compose.onNodeWithText("Midnight City").assertIsDisplayed()
+        compose.onNodeWithContentDescription("前へ").assertIsNotEnabled()
+        compose.onNodeWithContentDescription("一時停止")
+            .assertIsEnabled()
+            .requestFocus()
+            .performKeyInput { pressKey(Key.DirectionCenter) }
+        compose.waitForIdle()
+        compose.onNodeWithContentDescription("次へ")
+            .assertIsEnabled()
+            .requestFocus()
+            .performKeyInput { pressKey(Key.DirectionCenter) }
+        compose.waitForIdle()
+        compose.onNodeWithContentDescription("全画面へ戻る")
+            .assertIsEnabled()
+            .requestFocus()
+            .performKeyInput { pressKey(Key.DirectionCenter) }
+        compose.waitForIdle()
+
+        assertEquals(
+            listOf(MediaTransportAction.PLAY_PAUSE, MediaTransportAction.SKIP_TO_NEXT),
+            dispatchedActions,
+        )
+        assertEquals(1, returnedFullscreenCount)
     }
 }

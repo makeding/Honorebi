@@ -47,6 +47,7 @@ import com.beeregg2001.komorebi.data.mapper.KonomiDataMapper
 import com.beeregg2001.komorebi.data.model.*
 import com.beeregg2001.komorebi.notification.InternalNowPlayingState
 import com.beeregg2001.komorebi.notification.LauncherMediaPillState
+import com.beeregg2001.komorebi.notification.MediaTransportAction
 import com.beeregg2001.komorebi.notification.NotificationCenterViewModel
 import com.beeregg2001.komorebi.ui.components.LocalFocusScrollMode
 import com.beeregg2001.komorebi.ui.epg.EpgNavigationContainer
@@ -125,6 +126,7 @@ fun HomeLauncherScreen(
     onShowJellyfinLibrary: () -> Unit = {},
     onOpenJellyfinSeries: (JellyfinVodItem) -> Unit = { onShowJellyfinLibrary() },
     onJellyfinSelected: (JellyfinVodItem) -> Unit = {},
+    onPlayAudioQueue: (tracks: List<JellyfinVodItem>, startIndex: Int, shuffle: Boolean, origin: String) -> Unit = { _, _, _, _ -> },
     onSmbSelected: (com.beeregg2001.komorebi.ui.video.smb.SmbItem, Long) -> Unit = { _, _ -> },
     onShowOnAir: () -> Unit = {},
     isReturningFromPlayer: Boolean = false,
@@ -137,6 +139,7 @@ fun HomeLauncherScreen(
     hasActivePlayer: Boolean = false,
     internalNowPlaying: InternalNowPlayingState? = null,
     onReturnToPlayerClick: () -> Unit = {},
+    onSendInternalMediaAction: ((MediaTransportAction) -> Unit)? = null,
     onInternalActivityLaunch: () -> Unit = {},
     onClockClick: () -> Unit = {},
     aiFocusReturnTick: Int = 0,
@@ -744,6 +747,7 @@ fun HomeLauncherScreen(
                                 onShowJellyfinLibrary = onShowJellyfinLibrary,
                                 onOpenJellyfinSeries = onOpenJellyfinSeries,
                                 onJellyfinClick = onJellyfinSelected,
+                                onPlayAudioQueue = onPlayAudioQueue,
                                 onOpenEpgAt = { channelId, broadcastType, startTimeIso ->
                                     val epgTab = LauncherTab.EPG.takeIf { it in visibleTabs }
                                     if (epgTab != null) {
@@ -844,6 +848,7 @@ fun HomeLauncherScreen(
                                 onShowSmbLibrary = onShowSmbLibrary,
                                 onShowJellyfinLibrary = onShowJellyfinLibrary,
                                 onJellyfinSelected = onJellyfinSelected,
+                                onPlayAudioQueue = onPlayAudioQueue,
                                 onSmbSelected = onSmbSelected,
                                 onShowOnAir = openOnAirTab,
                                 topBarFocusRequester = topBarEntryRequester,
@@ -974,7 +979,15 @@ fun HomeLauncherScreen(
                     downFocusRequester = stripDownRequester,
                     onMediaPillClick = {
                         when (mediaPillState) {
-                            is LauncherMediaPillState.InternalMiniPlayer -> onReturnToPlayerClick()
+                            is LauncherMediaPillState.InternalMiniPlayer -> {
+                                if (effectiveInternalNowPlaying?.isAudioOnly == true) {
+                                    notificationDrawerOpenReason = NotificationDrawerOpenReason.MEDIA_PILL
+                                    notificationOpenedFromShortcut = false
+                                    showNotificationCenter = true
+                                } else {
+                                    onReturnToPlayerClick()
+                                }
+                            }
                             is LauncherMediaPillState.ExternalMedia -> {
                                 notificationDrawerOpenReason = NotificationDrawerOpenReason.MEDIA_PILL
                                 notificationOpenedFromShortcut = false
@@ -1212,6 +1225,7 @@ fun HomeLauncherScreen(
                     showNotificationCenter = false
                     onReturnToPlayerClick()
                 },
+                onSendInternalMediaAction = onSendInternalMediaAction,
                 onSendMediaAction = { session, action ->
                     notificationCenterViewModel.sendMediaAction(session, action)
                 },

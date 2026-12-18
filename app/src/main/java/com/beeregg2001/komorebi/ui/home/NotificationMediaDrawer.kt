@@ -34,6 +34,7 @@ import androidx.compose.material.icons.filled.ClearAll
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.LiveTv
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Notifications
@@ -64,6 +65,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -81,6 +83,7 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import coil.compose.AsyncImage
+import coil.request.ImageRequest
 import com.beeregg2001.komorebi.common.safeRequestFocus
 import com.beeregg2001.komorebi.common.safeRequestFocusWithRetry
 import com.beeregg2001.komorebi.notification.ERROR_CODE_NOTIFICATION_ACCESS_REQUIRED
@@ -128,6 +131,7 @@ fun NotificationMediaDrawer(
     openReason: NotificationDrawerOpenReason,
     timeFormat: String,
     onReturnToInternalPlayer: () -> Unit,
+    onSendInternalMediaAction: ((MediaTransportAction) -> Unit)? = null,
     onSendMediaAction: (ExternalMediaSessionState, MediaTransportAction) -> Unit,
     onOpenMediaApp: (ExternalMediaSessionState) -> Unit,
     onOpenNotification: (SystemNotificationItem) -> Unit,
@@ -194,10 +198,10 @@ fun NotificationMediaDrawer(
                 notificationCardRequesters.getOrPut(item.key) { FocusRequester() }
             }
             val preferred = when {
-                openReason == NotificationDrawerOpenReason.MEDIA_PILL && uiState.externalMediaSessions.isNotEmpty() ->
-                    firstMediaPrimaryFocus
                 openReason == NotificationDrawerOpenReason.MEDIA_PILL && internalNowPlaying != null ->
                     internalNowPlayingFocus
+                openReason == NotificationDrawerOpenReason.MEDIA_PILL && uiState.externalMediaSessions.isNotEmpty() ->
+                    firstMediaPrimaryFocus
                 !uiState.isAccessGranted ->
                     permissionSettingsFocus
                 internalNowPlaying != null ->
@@ -348,6 +352,7 @@ fun NotificationMediaDrawer(
                                     InternalNowPlayingCard(
                                         state = internalNowPlaying,
                                         focusRequester = internalNowPlayingFocus,
+                                        onSendMediaAction = onSendInternalMediaAction,
                                         onClick = {
                                             onReturnToInternalPlayer()
                                             onDismiss()
@@ -688,12 +693,159 @@ private fun PermissionMissingCard(
 private fun InternalNowPlayingCard(
     state: InternalNowPlayingState,
     focusRequester: FocusRequester,
+    onSendMediaAction: ((MediaTransportAction) -> Unit)? = null,
     onClick: () -> Unit,
 ) {
     val colors = KomorebiTheme.colors
+    val context = LocalContext.current
+    val shape = RoundedCornerShape(12.dp)
+
+    if (state.isAudioOnly) {
+        val artworkRequest = remember(state.artworkUrl, state.artworkHeaders) {
+            state.artworkUrl?.takeIf { it.isNotBlank() }?.let { url ->
+                ImageRequest.Builder(context)
+                    .data(url)
+                    .apply {
+                        state.artworkHeaders.forEach { (key, value) ->
+                            if (key.isNotBlank() && value.isNotBlank()) {
+                                addHeader(key, value)
+                            }
+                        }
+                    }
+                    .size(160, 160)
+                    .crossfade(true)
+                    .build()
+            }
+        }
+        val transportEnabled = onSendMediaAction != null
+
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 2.dp)
+                .clip(shape)
+                .background(colors.surface2, shape)
+                .testTag(INTERNAL_NOW_PLAYING_CARD_TEST_TAG)
+                .padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(colors.accentSoft),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (artworkRequest != null) {
+                        AsyncImage(
+                            model = artworkRequest,
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    } else {
+                        Icon(
+                            imageVector = Icons.Default.MusicNote,
+                            contentDescription = null,
+                            tint = colors.accent,
+                            modifier = Modifier.size(24.dp),
+                        )
+                    }
+                }
+
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(6.dp)
+                                .background(colors.accent, CircleShape),
+                        )
+                        Text(
+                            text = "${state.badgeLabel} · Honorebi",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = colors.accent,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    Text(
+                        text = state.title.ifBlank { state.badgeLabel },
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = colors.textPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    if (state.subtitle.isNotBlank()) {
+                        Text(
+                            text = state.subtitle,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.textSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            }
+
+            // Compact 4-slot transport row: [Prev][Play/Pause][Next][全画面へ戻る]
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                MediaTransportButton(
+                    icon = Icons.Default.SkipPrevious,
+                    contentDescription = "前へ",
+                    enabled = transportEnabled && state.canSkipToPrevious,
+                    onClick = { onSendMediaAction?.invoke(MediaTransportAction.SKIP_TO_PREVIOUS) },
+                    modifier = Modifier.weight(1f),
+                )
+                MediaTransportButton(
+                    icon = if (state.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                    contentDescription = if (state.isPlaying) "一時停止" else "再生",
+                    enabled = transportEnabled,
+                    isPrimary = true,
+                    onClick = { onSendMediaAction?.invoke(MediaTransportAction.PLAY_PAUSE) },
+                    modifier = Modifier
+                        .weight(1f)
+                        .then(if (transportEnabled) Modifier.focusRequester(focusRequester) else Modifier),
+                )
+                MediaTransportButton(
+                    icon = Icons.Default.SkipNext,
+                    contentDescription = "次へ",
+                    enabled = transportEnabled && state.canSkipToNext,
+                    onClick = { onSendMediaAction?.invoke(MediaTransportAction.SKIP_TO_NEXT) },
+                    modifier = Modifier.weight(1f),
+                )
+                MediaTransportButton(
+                    icon = Icons.Default.Fullscreen,
+                    contentDescription = "全画面へ戻る",
+                    enabled = true,
+                    onClick = onClick,
+                    modifier = Modifier
+                        .weight(1f)
+                        .then(if (!transportEnabled) Modifier.focusRequester(focusRequester) else Modifier),
+                )
+            }
+        }
+        return
+    }
+
     val interactionSource = remember { MutableInteractionSource() }
     val isFocused by interactionSource.collectIsFocusedAsState()
-    val shape = RoundedCornerShape(12.dp)
 
     Surface(
         onClick = onClick,

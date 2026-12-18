@@ -15,6 +15,28 @@ import com.beeregg2001.komorebi.ui.video.smb.SmbItem
  * The single source of truth for the active player. Keeping the payload with
  * its kind makes an impossible combination such as live + SMB unrepresentable.
  */
+enum class AudioRepeatMode {
+    OFF,
+    ALL,
+    ONE,
+}
+
+enum class JellyfinAudioOrigin {
+    LIBRARY_RECENT,
+    LIBRARY_ALBUM,
+    LIBRARY_ARTIST,
+    LIBRARY_TRACKS,
+    LIBRARY_PLAYLIST,
+    HOME_RECENT_AUDIO,
+    VIDEO_TAB;
+
+    companion object {
+        fun fromString(raw: String): JellyfinAudioOrigin =
+            entries.firstOrNull { it.name.equals(raw.trim(), ignoreCase = true) }
+                ?: LIBRARY_TRACKS
+    }
+}
+
 sealed interface PlaybackTarget {
     data object None : PlaybackTarget
     data class Live(val channel: Channel) : PlaybackTarget
@@ -24,6 +46,18 @@ sealed interface PlaybackTarget {
         val item: JellyfinVodItem,
         val episodes: List<JellyfinVodItem> = emptyList(),
     ) : PlaybackTarget
+    data class JellyfinAudio(
+        val queue: List<JellyfinVodItem>,
+        val currentIndex: Int = 0,
+        val isShuffled: Boolean = false,
+        val repeatMode: AudioRepeatMode = AudioRepeatMode.OFF,
+        val origin: JellyfinAudioOrigin = JellyfinAudioOrigin.LIBRARY_TRACKS,
+        val unshuffledQueue: List<JellyfinVodItem> = queue,
+    ) : PlaybackTarget {
+        val currentTrack: JellyfinVodItem?
+            get() = queue.getOrNull(currentIndex.coerceIn(0, (queue.size - 1).coerceAtLeast(0)))
+                .takeIf { queue.isNotEmpty() }
+    }
 }
 
 /**
@@ -154,6 +188,8 @@ class PlaybackSessionState {
     var lastPlayedJellyfinItemId by mutableStateOf<String?>(null)
     var jellyfinLaunchSerial by mutableLongStateOf(0L)
         private set
+    var jellyfinAudioLaunchSerial by mutableLongStateOf(0L)
+        private set
 
     val isPlaybackActive: Boolean get() = playbackPhase !is PlaybackPhase.Idle
     /**
@@ -177,6 +213,7 @@ class PlaybackSessionState {
     val recordedPlayback: PlaybackTarget.Recorded? get() = playbackTarget as? PlaybackTarget.Recorded
     val smbPlayback: PlaybackTarget.Smb? get() = playbackTarget as? PlaybackTarget.Smb
     val jellyfinPlayback: PlaybackTarget.Jellyfin? get() = playbackTarget as? PlaybackTarget.Jellyfin
+    val jellyfinAudioPlayback: PlaybackTarget.JellyfinAudio? get() = playbackTarget as? PlaybackTarget.JellyfinAudio
 
     fun enterLive(
         channel: Channel,
@@ -225,6 +262,133 @@ class PlaybackSessionState {
         showPlayerControls = true
         isReturningFromPlayer = false
         isMiniPlayerMode = false
+    }
+
+    fun enterJellyfinAudio(
+        tracks: List<JellyfinVodItem>,
+        startIndex: Int = 0,
+        shuffle: Boolean = false,
+        repeatMode: AudioRepeatMode = AudioRepeatMode.OFF,
+        origin: JellyfinAudioOrigin = JellyfinAudioOrigin.LIBRARY_TRACKS,
+        initialPositionMs: Long = 0L,
+    ) {
+        if (tracks.isEmpty()) return
+        invalidatePlaybackOpenIntents()
+        jellyfinAudioLaunchSerial += 1L
+        val safeStartIndex = startIndex.coerceIn(0, tracks.lastIndex)
+        val unshuffled = tracks.toList()
+        val (queue, effectiveIndex) = if (shuffle && unshuffled.size > 1) {
+            val pinned = unshuffled[safeStartIndex]
+            val remaining = unshuffled.toMutableList().apply { removeAt(safeStartIndex) }
+            remaining.shuffle()
+            (listOf(pinned) + remaining) to 0
+        } else {
+            unshuffled to safeStartIndex
+        }
+        val track = queue[effectiveIndex]
+        startPlayback(
+            PlaybackTarget.JellyfinAudio(
+                queue = queue,
+                currentIndex = effectiveIndex,
+                isShuffled = shuffle,
+                repeatMode = repeatMode,
+                origin = origin,
+                unshuffledQueue = unshuffled,
+            ),
+            initialPositionMs.coerceAtLeast(0L),
+        )
+        lastSelectedProgramId = track.id
+        lastSelectedChannelId = null
+        lastPlayedJellyfinItemId = track.id
+        showPlayerControls = true
+        isReturningFromPlayer = false
+        isMiniPlayerMode = false
+    }
+
+    /**
+     * Switches the active track within the current [PlaybackTarget.JellyfinAudio] queue
+     * without incrementing [jellyfinAudioLaunchSerial], replacing [playbackSession], or
+     * firing [beforePlayerRemoval], so ExoPlayer / MediaSession / ForegroundService stay alive.
+     */
+    fun switchAudioTrack(
+        index: Int,
+        initialPositionMs: Long = 0L,
+    ): Boolean {
+        val current = playbackTarget as? PlaybackTarget.JellyfinAudio ?: return false
+        if (index !in current.queue.indices) return false
+        val track = current.queue[index]
+        val next = current.copy(currentIndex = index)
+        val clampedPosition = initialPositionMs.coerceAtLeast(0L)
+        playbackTarget = next
+        this.initialPlaybackPositionMs = clampedPosition
+        playbackPhase = PlaybackPhase.Playing(next)
+        lastSelectedProgramId = track.id
+        lastSelectedChannelId = null
+        lastPlayedJellyfinItemId = track.id
+        return true
+    }
+
+    fun nextAudioTrack(manual: Boolean = true): Boolean {
+        val current = playbackTarget as? PlaybackTarget.JellyfinAudio ?: return false
+        if (current.queue.isEmpty()) return false
+        val nextIndex = when {
+            current.currentIndex + 1 < current.queue.size -> current.currentIndex + 1
+            current.repeatMode == AudioRepeatMode.ALL -> 0
+            manual && current.repeatMode == AudioRepeatMode.ONE && current.queue.size > 1 -> 0
+            else -> return false
+        }
+        return switchAudioTrack(nextIndex, initialPositionMs = 0L)
+    }
+
+    fun previousAudioTrack(): Boolean {
+        val current = playbackTarget as? PlaybackTarget.JellyfinAudio ?: return false
+        if (current.queue.isEmpty()) return false
+        val prevIndex = when {
+            current.currentIndex - 1 >= 0 -> current.currentIndex - 1
+            current.repeatMode == AudioRepeatMode.ALL -> current.queue.lastIndex
+            else -> return false
+        }
+        return switchAudioTrack(prevIndex, initialPositionMs = 0L)
+    }
+
+    fun toggleAudioShuffle(): Boolean {
+        val current = playbackTarget as? PlaybackTarget.JellyfinAudio ?: return false
+        val activeTrack = current.currentTrack ?: return false
+        val nextTarget = if (!current.isShuffled) {
+            val remaining = current.queue.toMutableList().apply {
+                if (current.currentIndex in indices) removeAt(current.currentIndex)
+            }
+            remaining.shuffle()
+            current.copy(
+                queue = listOf(activeTrack) + remaining,
+                currentIndex = 0,
+                isShuffled = true,
+            )
+        } else {
+            val restoredQueue = current.unshuffledQueue.ifEmpty { current.queue }
+            val restoredIndex = restoredQueue.indexOfFirst { it.id == activeTrack.id }.coerceAtLeast(0)
+            current.copy(
+                queue = restoredQueue,
+                currentIndex = restoredIndex,
+                isShuffled = false,
+            )
+        }
+        playbackTarget = nextTarget
+        playbackPhase = PlaybackPhase.Playing(nextTarget)
+        return true
+    }
+
+    fun cycleAudioRepeatMode(): AudioRepeatMode? {
+        val current = playbackTarget as? PlaybackTarget.JellyfinAudio ?: return null
+        val nextMode = when (current.repeatMode) {
+            AudioRepeatMode.OFF -> AudioRepeatMode.ALL
+            AudioRepeatMode.ALL -> AudioRepeatMode.ONE
+            AudioRepeatMode.ONE -> AudioRepeatMode.OFF
+        }
+        val nextTarget = current.copy(repeatMode = nextMode)
+        playbackTarget = nextTarget
+        playbackPhase = PlaybackPhase.Playing(nextTarget)
+        return nextMode
     }
 
     fun enterMiniPlayer(): Boolean {

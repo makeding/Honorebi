@@ -2,6 +2,7 @@ package com.beeregg2001.komorebi.ui.player
 
 import com.beeregg2001.komorebi.ui.player.*
 
+import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinVodItem
 import com.beeregg2001.komorebi.data.remote.HonomiRemoteCommand
 import com.beeregg2001.komorebi.data.remote.HonomiRemoteSkipDirection
 import com.beeregg2001.komorebi.data.model.CmSkipMode
@@ -444,6 +445,148 @@ class PlaybackSessionStateTest {
         assertEquals(0L, state.initialPlaybackPositionMs)
         assertEquals(firstSerial + 1L, state.smbLaunchSerial)
     }
+
+    @Test
+    fun enterJellyfinAudio_setsQueuePinningStartTrackOnShuffleAndIncrementsLaunchSerial() {
+        val state = PlaybackSessionState()
+        val tracks = listOf(audioTrack("t1"), audioTrack("t2"), audioTrack("t3"))
+
+        state.enterJellyfinAudio(emptyList())
+        assertEquals(PlaybackTarget.None, state.playbackTarget)
+        assertEquals(0L, state.jellyfinAudioLaunchSerial)
+
+        state.enterJellyfinAudio(
+            tracks = tracks,
+            startIndex = 1,
+            shuffle = true,
+            repeatMode = AudioRepeatMode.ALL,
+            origin = JellyfinAudioOrigin.LIBRARY_ALBUM,
+            initialPositionMs = 5_000L,
+        )
+
+        val target = requireNotNull(state.jellyfinAudioPlayback)
+        assertEquals(1L, state.jellyfinAudioLaunchSerial)
+        assertEquals(0, target.currentIndex)
+        assertEquals("t2", target.currentTrack?.id)
+        assertEquals(tracks, target.unshuffledQueue)
+        assertEquals(tracks.map { it.id }.toSet(), target.queue.map { it.id }.toSet())
+        assertTrue(target.isShuffled)
+        assertEquals(AudioRepeatMode.ALL, target.repeatMode)
+        assertEquals(JellyfinAudioOrigin.LIBRARY_ALBUM, target.origin)
+        assertEquals(5_000L, state.initialPlaybackPositionMs)
+        assertEquals("t2", state.lastPlayedJellyfinItemId)
+        assertEquals("t2", state.lastSelectedProgramId)
+        assertNull(state.lastSelectedChannelId)
+        assertFalse(state.isMiniPlayerMode)
+    }
+
+    @Test
+    fun switchAudioTrack_preservesSessionSerialAndMiniPlayerWithoutRemovingPlayer() {
+        val state = PlaybackSessionState()
+        val tracks = listOf(audioTrack("t1"), audioTrack("t2"), audioTrack("t3"))
+        state.enterJellyfinAudio(tracks, startIndex = 0)
+        val initialSession = requireNotNull(state.playbackSession)
+        val initialSerial = state.jellyfinAudioLaunchSerial
+        val removals = mutableListOf<PlaybackTarget>()
+        state.registerBeforePlayerRemoval { removals += it }
+        state.enterMiniPlayer()
+
+        assertFalse(state.switchAudioTrack(-1))
+        assertFalse(state.switchAudioTrack(3))
+        assertTrue(state.switchAudioTrack(2, initialPositionMs = 1_234L))
+
+        val target = requireNotNull(state.jellyfinAudioPlayback)
+        assertEquals(2, target.currentIndex)
+        assertEquals("t3", target.currentTrack?.id)
+        assertEquals(1_234L, state.initialPlaybackPositionMs)
+        assertEquals("t3", state.lastPlayedJellyfinItemId)
+        assertEquals("t3", state.lastSelectedProgramId)
+        assertSame(initialSession, state.playbackSession)
+        assertEquals(initialSerial, state.jellyfinAudioLaunchSerial)
+        assertTrue(removals.isEmpty())
+        assertTrue(state.isMiniPlayerMode)
+    }
+
+    @Test
+    fun nextAndPreviousAudioTrack_respectRepeatModesAndManualFlag() {
+        val state = PlaybackSessionState()
+        val tracks = listOf(audioTrack("t1"), audioTrack("t2"))
+
+        // OFF: stops at boundaries
+        state.enterJellyfinAudio(tracks, startIndex = 0, repeatMode = AudioRepeatMode.OFF)
+        assertFalse(state.previousAudioTrack())
+        assertTrue(state.nextAudioTrack(manual = true))
+        assertEquals("t2", state.jellyfinAudioPlayback?.currentTrack?.id)
+        assertFalse(state.nextAudioTrack(manual = true))
+        assertFalse(state.nextAudioTrack(manual = false))
+
+        // ALL: wraps in both directions
+        state.cycleAudioRepeatMode()
+        assertEquals(AudioRepeatMode.ALL, state.jellyfinAudioPlayback?.repeatMode)
+        assertTrue(state.nextAudioTrack(manual = false))
+        assertEquals("t1", state.jellyfinAudioPlayback?.currentTrack?.id)
+        assertTrue(state.previousAudioTrack())
+        assertEquals("t2", state.jellyfinAudioPlayback?.currentTrack?.id)
+
+        // ONE: manual next advances/wraps when queue.size > 1, auto-end returns false (player replays)
+        state.cycleAudioRepeatMode()
+        assertEquals(AudioRepeatMode.ONE, state.jellyfinAudioPlayback?.repeatMode)
+        assertFalse(state.nextAudioTrack(manual = false))
+        assertTrue(state.nextAudioTrack(manual = true))
+        assertEquals("t1", state.jellyfinAudioPlayback?.currentTrack?.id)
+        assertFalse(state.previousAudioTrack())
+
+        // Wrap back to OFF
+        assertEquals(AudioRepeatMode.OFF, state.cycleAudioRepeatMode())
+    }
+
+    @Test
+    fun toggleAudioShuffle_pinsCurrentTrackWhenEnablingAndRestoresOrderWhenDisabling() {
+        val state = PlaybackSessionState()
+        val tracks = listOf(audioTrack("t1"), audioTrack("t2"), audioTrack("t3"), audioTrack("t4"))
+        state.enterJellyfinAudio(tracks, startIndex = 2, shuffle = false)
+
+        assertTrue(state.toggleAudioShuffle())
+        val shuffled = requireNotNull(state.jellyfinAudioPlayback)
+        assertTrue(shuffled.isShuffled)
+        assertEquals(0, shuffled.currentIndex)
+        assertEquals("t3", shuffled.currentTrack?.id)
+        assertEquals(tracks, shuffled.unshuffledQueue)
+
+        assertTrue(state.toggleAudioShuffle())
+        val unshuffled = requireNotNull(state.jellyfinAudioPlayback)
+        assertFalse(unshuffled.isShuffled)
+        assertEquals(tracks, unshuffled.queue)
+        assertEquals(2, unshuffled.currentIndex)
+        assertEquals("t3", unshuffled.currentTrack?.id)
+    }
+
+    @Test
+    fun jellyfinAudioMiniPlayer_restoresFullscreenOnBackBeforeLeaving() {
+        val state = PlaybackSessionState()
+        state.enterJellyfinAudio(listOf(audioTrack("t1"), audioTrack("t2")))
+
+        assertTrue(state.enterMiniPlayer())
+        assertTrue(state.isMiniPlayerMode)
+        assertTrue(state.isReturningFromPlayer)
+
+        assertEquals(PlaybackBackResult.RestoredFullscreen, state.handleBack())
+        assertFalse(state.isMiniPlayerMode)
+        assertFalse(state.isReturningFromPlayer)
+        assertTrue(state.isPlaybackActive)
+
+        assertEquals(PlaybackBackResult.Handled, state.handleBack())
+        assertFalse(state.isPlaybackActive)
+    }
+
+    private fun audioTrack(id: String) = JellyfinVodItem(
+        id = id,
+        name = "Track $id",
+        type = JellyfinVodItem.TYPE_AUDIO,
+        artists = listOf("Artist"),
+        albumName = "Album",
+        runTimeTicks = 180_000L * JellyfinVodItem.TICKS_PER_MS,
+    )
 
     private fun channel(id: String = "gr-test") = Channel(
         id = id,

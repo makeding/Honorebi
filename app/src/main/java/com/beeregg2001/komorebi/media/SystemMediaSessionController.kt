@@ -198,6 +198,28 @@ internal class SystemMediaSessionController(context: Context) {
         session?.player?.stop()
     }
 
+    fun skipToPrevious() {
+        requireMainLooper()
+        val player = session?.player ?: return
+        if (player.hasPreviousMediaItem() ||
+            player.isCommandAvailable(Player.COMMAND_SEEK_TO_PREVIOUS) ||
+            player.isCommandAvailable(Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM)
+        ) {
+            player.seekToPrevious()
+        }
+    }
+
+    fun skipToNext() {
+        requireMainLooper()
+        val player = session?.player ?: return
+        if (player.hasNextMediaItem() ||
+            player.isCommandAvailable(Player.COMMAND_SEEK_TO_NEXT) ||
+            player.isCommandAvailable(Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM)
+        ) {
+            player.seekToNext()
+        }
+    }
+
     fun seekRelative(deltaMilliseconds: Long) {
         requireMainLooper()
         val player = session?.player as? SystemSessionPlayer ?: return
@@ -297,6 +319,8 @@ internal class SystemMediaSessionController(context: Context) {
             isLCropEnabled = capabilities?.isLCropEnabled == true,
             isDataBroadcastingAvailable = capabilities?.isDataBroadcastingAvailable == true,
             isDataBroadcastingActive = capabilities?.isDataBroadcastingActive == true,
+            hasPrevious = player.hasPreviousMediaItem(),
+            hasNext = player.hasNextMediaItem(),
         )
     }
 
@@ -360,6 +384,8 @@ data class RemotePlaybackCapabilities(
     val isLCropEnabled: Boolean = false,
     val isDataBroadcastingAvailable: Boolean = false,
     val isDataBroadcastingActive: Boolean = false,
+    val hasPrevious: Boolean = false,
+    val hasNext: Boolean = false,
 )
 
 internal data class RemotePlaybackState(
@@ -383,4 +409,6 @@ internal data class RemotePlaybackState(
     val isLCropEnabled: Boolean = false,
     val isDataBroadcastingAvailable: Boolean = false,
     val isDataBroadcastingActive: Boolean = false,
+    val hasPrevious: Boolean = false,
+    val hasNext: Boolean = false,
 )

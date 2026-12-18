@@ -86,6 +86,12 @@ data class InternalNowPlayingState(
     val subtitle: String = "",
     val badgeLabel: String = "再生中",
     val isPlaying: Boolean = true,
+    val artworkUrl: String? = null,
+    val artworkHeaders: Map<String, String> = emptyMap(),
+    val isAudioOnly: Boolean = false,
+    val canSkipToPrevious: Boolean = false,
+    val canSkipToNext: Boolean = false,
+    val pillLabel: String = badgeLabel,
 )
 
 @Immutable
@@ -210,7 +216,9 @@ fun resolveLauncherMediaPillState(
 ): LauncherMediaPillState {
     if (internalNowPlaying != null) {
         return LauncherMediaPillState.InternalMiniPlayer(
-            label = internalNowPlaying.badgeLabel.ifBlank { "再生中" },
+            label = internalNowPlaying.pillLabel.ifBlank {
+                internalNowPlaying.badgeLabel.ifBlank { "再生中" }
+            },
         )
     }
     val activeExternal = externalSessions.firstOrNull { it.isActiveForStrip }

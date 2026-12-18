@@ -490,11 +490,21 @@ fun JellyfinAudioPlayerScreen(
 
     TrackPlayerIdle(player, currentTrack.name, trackSubtitle)
 
+    val artworkHeaders = remember(serverConfig) {
+        if (serverConfig.isReady) {
+            mapOf(JellyfinAuthHeader.HEADER_NAME to JellyfinAuthHeader.build(serverConfig))
+        } else {
+            emptyMap()
+        }
+    }
+
     SystemMediaSession(
         player = player,
         title = currentTrack.name,
         subtitle = trackSubtitle,
+        albumTitle = currentTrack.albumName,
         artworkUrl = artworkUrl.takeIf { it.isNotBlank() },
+        artworkHeaders = artworkHeaders,
         mediaType = MediaMetadata.MEDIA_TYPE_MUSIC,
         isLoading = isResolving || isBuffering,
         onPrevious = handlePreviousTrack,

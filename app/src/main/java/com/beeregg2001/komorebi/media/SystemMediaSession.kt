@@ -40,7 +40,9 @@ fun SystemMediaSession(
     player: Player?,
     title: String,
     subtitle: String? = null,
+    albumTitle: String? = null,
     artworkUrl: String? = null,
+    artworkHeaders: Map<String, String> = emptyMap(),
     mediaType: Int = MediaMetadata.MEDIA_TYPE_VIDEO,
     isLoading: Boolean = player == null,
     onPrevious: (() -> Unit)? = null,
@@ -60,19 +62,20 @@ fun SystemMediaSession(
     val hasPrevious = onPrevious != null
     val hasNext = onNext != null
     val canSeekRelative = onSeekRelative != null
-    val artworkDataState = androidx.compose.runtime.remember(artworkUrl) {
+    val artworkDataState = androidx.compose.runtime.remember(artworkUrl, artworkHeaders) {
         androidx.compose.runtime.mutableStateOf<ByteArray?>(null)
     }
-    LaunchedEffect(artworkUrl) {
-        artworkDataState.value = loadArtworkData(context, artworkUrl)
+    LaunchedEffect(artworkUrl, artworkHeaders) {
+        artworkDataState.value = loadArtworkData(context, artworkUrl, artworkHeaders)
     }
     val artworkData = artworkDataState.value
-    val metadata = remember(title, subtitle, artworkUrl, artworkData, mediaType) {
+    val metadata = remember(title, subtitle, albumTitle, artworkUrl, artworkData, mediaType) {
         MediaMetadata.Builder()
             .setTitle(title)
             .setDisplayTitle(title)
             .setSubtitle(subtitle?.takeIf { it.isNotBlank() })
             .setArtist(subtitle?.takeIf { it.isNotBlank() })
+            .setAlbumTitle(albumTitle?.takeIf { it.isNotBlank() })
             .setMediaType(mediaType)
             .setIsPlayable(true)
             .apply {
@@ -171,12 +174,24 @@ private val artworkByteCache = LruCache<String, ByteArray>(8)
 private fun String?.toArtworkUriOrNull(): Uri? =
     this?.trim()?.takeIf { it.isNotEmpty() }?.let(Uri::parse)
 
-private suspend fun loadArtworkData(context: Context, artworkUrl: String?): ByteArray? {
+private suspend fun loadArtworkData(
+    context: Context,
+    artworkUrl: String?,
+    artworkHeaders: Map<String, String> = emptyMap(),
+): ByteArray? {
     val url = artworkUrl?.trim()?.takeIf { it.isNotEmpty() } ?: return null
-    artworkByteCache.get(url)?.let { return it }
+    val cacheKey = if (artworkHeaders.isEmpty()) url else "$url#${artworkHeaders.hashCode()}"
+    artworkByteCache.get(cacheKey)?.let { return it }
     val result = context.imageLoader.execute(
         ImageRequest.Builder(context)
             .data(url)
+            .apply {
+                artworkHeaders.forEach { (key, value) ->
+                    if (key.isNotBlank() && value.isNotBlank()) {
+                        addHeader(key, value)
+                    }
+                }
+            }
             .size(320, 320)
             .allowHardware(false)
             .build()
@@ -192,7 +207,7 @@ private suspend fun loadArtworkData(context: Context, artworkUrl: String?): Byte
             ByteArrayOutputStream().use { output ->
                 if (!bitmap.compress(Bitmap.CompressFormat.JPEG, 85, output)) return@withContext null
                 output.toByteArray().also { bytes ->
-                    if (bytes.isNotEmpty()) artworkByteCache.put(url, bytes)
+                    if (bytes.isNotEmpty()) artworkByteCache.put(cacheKey, bytes)
                 }
             }
         } finally {

@@ -40,6 +40,7 @@ private val MiniPlayerCornerRadius = 12.dp
 fun MiniPlayerTransformLayout(
     isMiniPlayerMode: Boolean,
     modifier: Modifier = Modifier,
+    hideMiniPlayerSurface: Boolean = false,
     animationSpec: AnimationSpec<Float> = tween(durationMillis = 400),
     content: @Composable BoxScope.() -> Unit,
 ) {
@@ -76,29 +77,42 @@ fun MiniPlayerTransformLayout(
 
         layout(width, height) {
             placeable.placeWithLayer(baseLeft, baseTop) {
-                val fraction = endpointFraction.value.coerceIn(0f, 1f)
-                val fullToMiniScaleX = if (width > 0) miniWidth.toFloat() / width else 1f
-                val fullToMiniScaleY = if (height > 0) miniHeight.toFloat() / height else 1f
-                if (measuredAtMiniEndpoint) {
-                    val miniToFullScaleX = if (miniWidth > 0) width.toFloat() / miniWidth else 1f
-                    val miniToFullScaleY = if (miniHeight > 0) height.toFloat() / miniHeight else 1f
-                    scaleX = miniToFullScaleX + (1f - miniToFullScaleX) * fraction
-                    scaleY = miniToFullScaleY + (1f - miniToFullScaleY) * fraction
-                    translationX = -miniLeft * (1f - fraction)
-                    translationY = -miniTop * (1f - fraction)
+                if (isMiniPlayerMode && hideMiniPlayerSurface) {
+                    // Keep audio PlayerRuntime, MediaSession, and ForegroundService composed
+                    // without rendering a mini video box or intercepting launcher input.
+                    alpha = 0f
+                    scaleX = 0f
+                    scaleY = 0f
+                    translationX = width.toFloat()
+                    translationY = 0f
+                    transformOrigin = TransformOrigin(0f, 0f)
+                    clip = false
+                    shape = RectangleShape
                 } else {
-                    scaleX = 1f + (fullToMiniScaleX - 1f) * fraction
-                    scaleY = 1f + (fullToMiniScaleY - 1f) * fraction
-                    translationX = miniLeft * fraction
-                    translationY = miniTop * fraction
-                }
-                transformOrigin = TransformOrigin(0f, 0f)
-                clip = isMiniPlayerMode
-                shape = if (isMiniPlayerMode) {
-                    val visibleScale = min(scaleX, scaleY).coerceAtLeast(0.001f)
-                    RoundedCornerShape(MiniPlayerCornerRadius / visibleScale)
-                } else {
-                    RectangleShape
+                    val fraction = endpointFraction.value.coerceIn(0f, 1f)
+                    val fullToMiniScaleX = if (width > 0) miniWidth.toFloat() / width else 1f
+                    val fullToMiniScaleY = if (height > 0) miniHeight.toFloat() / height else 1f
+                    if (measuredAtMiniEndpoint) {
+                        val miniToFullScaleX = if (miniWidth > 0) width.toFloat() / miniWidth else 1f
+                        val miniToFullScaleY = if (miniHeight > 0) height.toFloat() / miniHeight else 1f
+                        scaleX = miniToFullScaleX + (1f - miniToFullScaleX) * fraction
+                        scaleY = miniToFullScaleY + (1f - miniToFullScaleY) * fraction
+                        translationX = -miniLeft * (1f - fraction)
+                        translationY = -miniTop * (1f - fraction)
+                    } else {
+                        scaleX = 1f + (fullToMiniScaleX - 1f) * fraction
+                        scaleY = 1f + (fullToMiniScaleY - 1f) * fraction
+                        translationX = miniLeft * fraction
+                        translationY = miniTop * fraction
+                    }
+                    transformOrigin = TransformOrigin(0f, 0f)
+                    clip = isMiniPlayerMode
+                    shape = if (isMiniPlayerMode) {
+                        val visibleScale = min(scaleX, scaleY).coerceAtLeast(0.001f)
+                        RoundedCornerShape(MiniPlayerCornerRadius / visibleScale)
+                    } else {
+                        RectangleShape
+                    }
                 }
             }
         }

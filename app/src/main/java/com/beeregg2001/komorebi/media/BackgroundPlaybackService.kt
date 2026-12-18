@@ -63,6 +63,16 @@ class BackgroundPlaybackService : Service() {
                 onTogglePlayPauseRequested?.invoke()
                 return START_NOT_STICKY
             }
+            ACTION_PREVIOUS -> {
+                Log.i(TAG, "onStartCommand action=${intent.action}")
+                onPreviousRequested?.invoke()
+                return START_NOT_STICKY
+            }
+            ACTION_NEXT -> {
+                Log.i(TAG, "onStartCommand action=${intent.action}")
+                onNextRequested?.invoke()
+                return START_NOT_STICKY
+            }
             ACTION_SYNC -> {
                 val state = synchronized(stateLock) {
                     val current = stateMachine.currentDesiredState()
@@ -71,6 +81,8 @@ class BackgroundPlaybackService : Service() {
                             title = intent.getStringExtra(EXTRA_TITLE).orEmpty(),
                             subtitle = intent.getStringExtra(EXTRA_SUBTITLE).orEmpty(),
                             isPlaying = intent.getBooleanExtra(EXTRA_IS_PLAYING, true),
+                            hasPrevious = intent.getBooleanExtra(EXTRA_HAS_PREVIOUS, false),
+                            hasNext = intent.getBooleanExtra(EXTRA_HAS_NEXT, false),
                         )
                     } else {
                         current
@@ -135,7 +147,13 @@ class BackgroundPlaybackService : Service() {
     }
 
     private fun enterForeground(state: BackgroundPlaybackNotificationState) {
-        val notification = buildNotification(state.title, state.subtitle, state.isPlaying)
+        val notification = buildNotification(
+            title = state.title,
+            subtitle = state.subtitle,
+            isPlaying = state.isPlaying,
+            hasPrevious = state.hasPrevious,
+            hasNext = state.hasNext,
+        )
         val fgsType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
         } else {
@@ -146,7 +164,13 @@ class BackgroundPlaybackService : Service() {
 
     private fun updateNotification(state: BackgroundPlaybackNotificationState) {
         val manager = getSystemService(NotificationManager::class.java) ?: return
-        val notification = buildNotification(state.title, state.subtitle, state.isPlaying)
+        val notification = buildNotification(
+            title = state.title,
+            subtitle = state.subtitle,
+            isPlaying = state.isPlaying,
+            hasPrevious = state.hasPrevious,
+            hasNext = state.hasNext,
+        )
         runCatching {
             manager.notify(NOTIFICATION_ID, notification)
         }.onFailure { e ->
@@ -182,6 +206,8 @@ class BackgroundPlaybackService : Service() {
         title: String,
         subtitle: String,
         isPlaying: Boolean,
+        hasPrevious: Boolean = false,
+        hasNext: Boolean = false,
     ): Notification {
         val openAppIntent = Intent(this, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
@@ -221,22 +247,66 @@ class BackgroundPlaybackService : Service() {
             .setOngoing(isPlaying)
             .setOnlyAlertOnce(true)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-            .addAction(
-                if (isPlaying) android.R.drawable.ic_media_pause else android.R.drawable.ic_media_play,
-                if (isPlaying) "一時停止" else "再生",
-                togglePendingIntent,
+
+        val compactIndices = mutableListOf<Int>()
+        var nextIndex = 0
+        if (hasPrevious) {
+            val prevIntent = Intent(this, BackgroundPlaybackService::class.java).apply {
+                action = ACTION_PREVIOUS
+            }
+            val prevPendingIntent = PendingIntent.getService(
+                this,
+                REQ_PREVIOUS,
+                prevIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
             )
-            .addAction(
-                android.R.drawable.ic_menu_close_clear_cancel,
-                "停止",
-                stopPendingIntent,
+            builder.addAction(
+                android.R.drawable.ic_media_previous,
+                "前へ",
+                prevPendingIntent,
             )
+            compactIndices.add(nextIndex++)
+        }
+
+        builder.addAction(
+            if (isPlaying) android.R.drawable.ic_media_pause else android.R.drawable.ic_media_play,
+            if (isPlaying) "一時停止" else "再生",
+            togglePendingIntent,
+        )
+        compactIndices.add(nextIndex++)
+
+        if (hasNext) {
+            val nextIntent = Intent(this, BackgroundPlaybackService::class.java).apply {
+                action = ACTION_NEXT
+            }
+            val nextPendingIntent = PendingIntent.getService(
+                this,
+                REQ_NEXT,
+                nextIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
+            builder.addAction(
+                android.R.drawable.ic_media_next,
+                "次へ",
+                nextPendingIntent,
+            )
+            compactIndices.add(nextIndex++)
+        }
+
+        builder.addAction(
+            android.R.drawable.ic_menu_close_clear_cancel,
+            "停止",
+            stopPendingIntent,
+        )
+        if (compactIndices.size < 2) {
+            compactIndices.add(nextIndex)
+        }
 
         val session = activeMediaSession
         if (session != null) {
             builder.setStyle(
                 MediaStyleNotificationHelper.MediaStyle(session)
-                    .setShowActionsInCompactView(0, 1)
+                    .setShowActionsInCompactView(*compactIndices.toIntArray())
             )
         }
 
@@ -251,14 +321,20 @@ class BackgroundPlaybackService : Service() {
         private const val ACTION_SYNC = "com.beeregg2001.komorebi.action.BG_PLAYBACK_SYNC"
         private const val ACTION_STOP = "com.beeregg2001.komorebi.action.BG_PLAYBACK_STOP"
         private const val ACTION_TOGGLE_PLAY_PAUSE = "com.beeregg2001.komorebi.action.BG_PLAYBACK_TOGGLE"
+        private const val ACTION_PREVIOUS = "com.beeregg2001.komorebi.action.BG_PLAYBACK_PREVIOUS"
+        private const val ACTION_NEXT = "com.beeregg2001.komorebi.action.BG_PLAYBACK_NEXT"
 
         private const val EXTRA_TITLE = "title"
         private const val EXTRA_SUBTITLE = "subtitle"
         private const val EXTRA_IS_PLAYING = "is_playing"
+        private const val EXTRA_HAS_PREVIOUS = "has_previous"
+        private const val EXTRA_HAS_NEXT = "has_next"
 
         private const val REQ_CONTENT = 4101
         private const val REQ_TOGGLE = 4102
         private const val REQ_STOP = 4103
+        private const val REQ_PREVIOUS = 4104
+        private const val REQ_NEXT = 4105
 
         private val stateLock = Any()
         private val stateMachine = BackgroundPlaybackServiceStateMachine()
@@ -273,6 +349,12 @@ class BackgroundPlaybackService : Service() {
         @Volatile
         var onTogglePlayPauseRequested: (() -> Unit)? = null
 
+        @Volatile
+        var onPreviousRequested: (() -> Unit)? = null
+
+        @Volatile
+        var onNextRequested: (() -> Unit)? = null
+
         fun setActiveSession(session: MediaSession?) {
             activeMediaSession = session
         }
@@ -283,12 +365,16 @@ class BackgroundPlaybackService : Service() {
             title: String = "",
             subtitle: String = "",
             isPlaying: Boolean = true,
+            hasPrevious: Boolean = false,
+            hasNext: Boolean = false,
         ) {
             val appContext = context.applicationContext
             val nextState = BackgroundPlaybackNotificationState(
                 title = title,
                 subtitle = subtitle,
                 isPlaying = isPlaying,
+                hasPrevious = hasPrevious,
+                hasNext = hasNext,
             )
             val serviceSnapshot: BackgroundPlaybackService?
             val action = synchronized(stateLock) {
@@ -345,6 +431,8 @@ class BackgroundPlaybackService : Service() {
             putExtra(EXTRA_TITLE, state.title)
             putExtra(EXTRA_SUBTITLE, state.subtitle)
             putExtra(EXTRA_IS_PLAYING, state.isPlaying)
+            putExtra(EXTRA_HAS_PREVIOUS, state.hasPrevious)
+            putExtra(EXTRA_HAS_NEXT, state.hasNext)
         }
     }
 }
@@ -353,6 +441,8 @@ internal data class BackgroundPlaybackNotificationState(
     val title: String = "",
     val subtitle: String = "",
     val isPlaying: Boolean = true,
+    val hasPrevious: Boolean = false,
+    val hasNext: Boolean = false,
 )
 
 internal enum class BackgroundPlaybackSyncAction {
