@@ -272,6 +272,7 @@ private fun JellyfinPlayerContent(
         )
     }
     val player = playerRuntime.player
+    EnforcePlaybackLifecycle(player)
 
     val audioGroups = remember(currentTracks) {
         currentTracks.groups.filter { it.type == C.TRACK_TYPE_AUDIO }

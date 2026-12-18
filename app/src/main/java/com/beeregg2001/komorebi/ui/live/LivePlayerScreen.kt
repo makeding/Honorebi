@@ -728,11 +728,16 @@ fun LivePlayerScreen(
         isSourceInitialized,
         isQualitiesLoaded,
         isTifChannel,
+        hasStoppedByLifecycle,
     ) {
-        if (powerManager?.isInteractive == false || !isDeviceInteractive) {
+        if (powerManager?.isInteractive == false || !isDeviceInteractive ||
+            (!currentKeepPlayingInBackground &&
+                !lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED))
+        ) {
             hasStoppedByLifecycle = true
             return@LaunchedEffect
         }
+        if (hasStoppedByLifecycle) return@LaunchedEffect
         if (isTifChannel) {
             livePlayerViewModel.releasePlayers("tif_source_selected")
             return@LaunchedEffect
@@ -765,8 +770,13 @@ fun LivePlayerScreen(
         ps.isDualDisplayMode,
         dualQualityKey,
         isSourceInitialized,
-        isQualitiesLoaded
+        isQualitiesLoaded,
+        hasStoppedByLifecycle,
     ) {
+        if (hasStoppedByLifecycle || powerManager?.isInteractive == false || !isDeviceInteractive ||
+            (!currentKeepPlayingInBackground &&
+                !lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED))
+        ) return@LaunchedEffect
         if (!isSourceInitialized || !isQualitiesLoaded) return@LaunchedEffect
 
         val rightChannel = ps.dualRightChannel

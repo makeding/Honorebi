@@ -599,6 +599,7 @@ fun rememberManagedExoPlayer(
         runtime
     }
     val exoPlayer = playerRuntime.player
+    EnforcePlaybackLifecycle(exoPlayer)
 
     LaunchedEffect(playerRuntime, vs.currentAudioMode) {
         applyAudioSelectionAndMatrix(vs.currentAudioMode, exoPlayer)
