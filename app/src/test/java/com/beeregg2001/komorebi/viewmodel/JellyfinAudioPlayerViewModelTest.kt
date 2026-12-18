@@ -13,6 +13,9 @@ import com.beeregg2001.komorebi.data.repository.jellyfin.JellyfinClientRepositor
 import com.beeregg2001.komorebi.ui.video.player.AudioSidePanelTab
 import com.beeregg2001.komorebi.ui.video.player.JellyfinAudioRepeatMode
 import com.beeregg2001.komorebi.ui.video.player.LyricsPresentationMode
+import com.beeregg2001.komorebi.ui.video.player.adjustLyricOffsetDelayMs
+import com.beeregg2001.komorebi.ui.video.player.adjustLyricPositionMs
+import com.beeregg2001.komorebi.ui.video.player.buildKaraokeTimeline
 import com.beeregg2001.komorebi.ui.video.player.computeKaraokeLyricSweepState
 import com.beeregg2001.komorebi.ui.video.player.findActiveLyricLineIndex
 import com.beeregg2001.komorebi.ui.video.player.resolveDefaultSidePanelTab
@@ -337,7 +340,7 @@ class JellyfinAudioPlayerViewModelTest {
     }
 
     @Test
-    fun karaokeLyricsHelpers_computeSweepIntroInterludeAndModes() {
+    fun karaokeLyricsHelpers_useKaraFinTimeline_noIntroAndLongInterludeThreshold() {
         assertEquals(LyricsPresentationMode.EMPTY, resolveLyricsPresentationMode(emptyList()))
         assertEquals(
             LyricsPresentationMode.PLAIN,
@@ -345,30 +348,51 @@ class JellyfinAudioPlayerViewModelTest {
         )
 
         val synced = listOf(
-            JellyfinLyricLine(startTicks = 60_000_000L, text = "First line"),
-            JellyfinLyricLine(startTicks = 100_000_000L, text = "Second line"),
-            JellyfinLyricLine(startTicks = 140_000_000L, text = ""),
-            JellyfinLyricLine(startTicks = 220_000_000L, text = "After interlude"),
+            JellyfinLyricLine(startTicks = 60_000_000L, text = "First line"),         // 6s
+            JellyfinLyricLine(startTicks = 100_000_000L, text = "Second line"),       // 10s (4s gap)
+            JellyfinLyricLine(startTicks = 140_000_000L, text = ""),                  // 14s blank spacer
+            JellyfinLyricLine(startTicks = 300_000_000L, text = "Short gap line"),    // 30s (20s from 10s -> <= 25s, NO interlude)
+            JellyfinLyricLine(startTicks = 600_000_000L, text = "After long break"),  // 60s (30s gap > 25s -> INTERLUDE)
         )
         assertEquals(LyricsPresentationMode.SYNCED, resolveLyricsPresentationMode(synced))
 
-        // Before first line: intro countdown
-        val intro = computeKaraokeLyricSweepState(synced, positionMs = 4_000L, trackDurationMs = 30_000L)
-        assertEquals(-1, intro.activeIndex)
-        assertTrue(intro.showIntroCountdown)
+        val timeline = buildKaraokeTimeline(synced, trackDurationMs = 90_000L)
+        assertNotNull(timeline)
+        timeline!!
+
+        // Blank spacer line is not rendered as a lyric row; its timestamp caps Second line endMs.
+        assertEquals(4, timeline.lines.size)
+        assertEquals(14_000L, timeline.lines[1].endMs)
+
+        // Before first line: NO intro countdown dots (KaraFin keeps first line calmly centered)
+        val intro = computeKaraokeLyricSweepState(synced, positionMs = 2_000L, trackDurationMs = 90_000L)
+        assertEquals(0, intro.activeIndex)
+        assertFalse(intro.showIntroCountdown)
         assertFalse(intro.showInterludeCountdown)
 
-        // Mid-way through first line (6s..10s, at 8s -> 0.5 sweep)
-        val midFirst = computeKaraokeLyricSweepState(synced, positionMs = 8_000L, trackDurationMs = 30_000L)
-        assertEquals(0, midFirst.activeIndex)
-        assertEquals(0.5f, midFirst.sweepProgress, 0.01f)
-        assertFalse(midFirst.showIntroCountdown)
+        // Short 20s gap (between 10s and 30s) must NOT trigger interlude dots (>25s required)
+        val shortGap = computeKaraokeLyricSweepState(synced, positionMs = 20_000L, trackDurationMs = 90_000L)
+        assertFalse(shortGap.showInterludeCountdown)
 
-        // During blank instrumental interlude (14s..22s = 8000ms gap >= 5000ms)
-        val interlude = computeKaraokeLyricSweepState(synced, positionMs = 19_000L, trackDurationMs = 30_000L)
-        assertEquals(2, interlude.activeIndex)
-        assertTrue(interlude.showInterludeCountdown)
-        assertEquals(2, findActiveLyricLineIndex(synced, 19_000L))
+        // Long 30s gap (between 30s and 60s): 30s line inferred end is 34s, interlude runs 34s..59.5s
+        assertEquals(1, timeline.interludes.size)
+        val duringInterlude = computeKaraokeLyricSweepState(synced, positionMs = 46_000L, trackDurationMs = 90_000L)
+        assertTrue(duringInterlude.showInterludeCountdown)
+        assertTrue(duringInterlude.countdownFraction in 0.4f..0.6f)
+
+        // Up/Down inside interlude steps to surrounding lines cleanly
+        assertEquals(30_000L, timeline.previousLineStart(46_000L))
+        assertEquals(60_000L, timeline.nextLineStart(46_000L))
+
+        // Mid-line Up/Down & 500ms lead-in
+        assertEquals(6_000L, timeline.previousLineStart(11_000L))
+        assertEquals(30_000L, timeline.nextLineStart(11_000L))
+        assertEquals(1, findActiveLyricLineIndex(synced, 11_000L))
+
+        // Lyric timing offset adjustment matches KaraFin math (adjustedPos = pos - delayMs)
+        assertEquals(750L, adjustLyricOffsetDelayMs(500L, 250L))
+        assertEquals(9_500L, adjustLyricPositionMs(10_000L, 500L, durationMs = 90_000L))
+        assertEquals(10_500L, adjustLyricPositionMs(10_000L, -500L, durationMs = 90_000L))
     }
 
     @Test

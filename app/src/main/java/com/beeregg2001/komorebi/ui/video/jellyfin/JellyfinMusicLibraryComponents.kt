@@ -209,7 +209,7 @@ internal fun JellyfinMusicHubContent(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(168.dp)
+                    .height(156.dp)
                     .graphicsLayer { clip = false },
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
             ) {
@@ -314,7 +314,7 @@ internal fun JellyfinMusicHubContent(
                                 serverConfig = serverConfig,
                                 onClick = { onAlbumClick(album) },
                                 modifier = Modifier
-                                    .width(148.dp)
+                                    .width(124.dp)
                                     .focusRequester(req)
                                     .then(if (index == 0) Modifier.focusRequester(firstAlbumRequester) else Modifier)
                                     .focusProperties {
@@ -353,7 +353,7 @@ internal fun JellyfinMusicHubContent(
                                 fallbackIcon = Icons.Default.QueueMusic,
                                 onClick = { onPlaylistClick(playlist) },
                                 modifier = Modifier
-                                    .width(148.dp)
+                                    .width(124.dp)
                                     .focusRequester(req)
                                     .then(if (index == 0) Modifier.focusRequester(firstPlaylistRequester) else Modifier)
                                     .focusProperties {
@@ -391,7 +391,7 @@ internal fun JellyfinMusicHubContent(
                                 serverConfig = serverConfig,
                                 onClick = { onArtistClick(artist) },
                                 modifier = Modifier
-                                    .width(140.dp)
+                                    .width(116.dp)
                                     .focusRequester(req)
                                     .then(if (index == 0) Modifier.focusRequester(firstArtistRequester) else Modifier)
                                     .focusProperties {

@@ -651,16 +651,19 @@ fun JellyfinLibraryScreen(
                     .padding(horizontal = ContentVisualInset),
             )
 
-            if (!isMusicHub) {
+            val showFocusedMetaBar = !isMusicViewSelected &&
+                selectedAlbum == null &&
+                selectedArtist == null &&
+                selectedPlaylist == null &&
+                !isTrackListMode
+            if (showFocusedMetaBar) {
                 Spacer(modifier = Modifier.height(8.dp))
 
-                // Fixed-height single-line focused item strip (always reserved to prevent jitter)
-                val headerItem = when {
-                    selectedAlbum != null -> focusedItem?.takeIf { it.isAudio } ?: selectedAlbum
-                    selectedArtist != null -> focusedItem?.takeIf { it.isMusicAlbum || it.isAudio } ?: selectedArtist
-                    selectedPlaylist != null -> focusedItem?.takeIf { it.isAudio } ?: selectedPlaylist
-                    selectedSeries != null -> focusedItem?.takeIf { it.isEpisode } ?: selectedSeries
-                    else -> focusedItem
+                // Fixed-height single-line focused item strip (always reserved on grids to prevent jitter)
+                val headerItem = if (selectedSeries != null) {
+                    focusedItem?.takeIf { it.isEpisode } ?: selectedSeries
+                } else {
+                    focusedItem
                 }
                 JellyfinFocusedMetadataBar(
                     item = headerItem,
@@ -899,7 +902,7 @@ fun JellyfinLibraryScreen(
                                 }
                             }
                             isMusicViewSelected -> {
-                                val minCardWidth = if (displayMusicCategory == JellyfinMusicCategory.ARTISTS) 140.dp else 148.dp
+                                val minCardWidth = if (displayMusicCategory == JellyfinMusicCategory.ARTISTS) 108.dp else 114.dp
                                 LazyVerticalGrid(
                                     columns = GridCells.Adaptive(minSize = minCardWidth),
                                     state = gridState,
@@ -909,8 +912,8 @@ fun JellyfinLibraryScreen(
                                         end = ContentVisualInset,
                                         bottom = 24.dp,
                                     ),
-                                    horizontalArrangement = Arrangement.spacedBy(14.dp),
-                                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                    verticalArrangement = Arrangement.spacedBy(12.dp),
                                     modifier = Modifier
                                         .fillMaxSize()
                                         .graphicsLayer { clip = false },
