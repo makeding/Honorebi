@@ -825,30 +825,6 @@ fun JellyfinAudioKaraokeStage(
                 false
             },
     ) {
-        // KaraFin-style vignette backdrop overlay for clear contrast on bright album covers
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.verticalGradient(
-                        0f to Color.Black.copy(alpha = 0.54f),
-                        0.48f to Color.Black.copy(alpha = 0.24f),
-                        1f to Color.Black.copy(alpha = 0.78f),
-                    ),
-                ),
-        )
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.horizontalGradient(
-                        0f to Color.Black.copy(alpha = 0.34f),
-                        0.5f to Color.Transparent,
-                        1f to Color.Black.copy(alpha = 0.44f),
-                    ),
-                ),
-        )
-
         Column(modifier = Modifier.fillMaxSize()) {
             KaraFinLyricsHeader(
                 track = track,

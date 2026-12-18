@@ -6,10 +6,13 @@
 
 package com.beeregg2001.komorebi.ui.video.player
 
+import android.graphics.Bitmap
+import android.graphics.drawable.BitmapDrawable
 import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.annotation.RequiresApi
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateDpAsState
@@ -73,6 +76,7 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
@@ -143,8 +147,11 @@ import com.beeregg2001.komorebi.ui.theme.tnum
 import com.beeregg2001.komorebi.util.playbackHttpDataSourceFactory
 import com.beeregg2001.komorebi.viewmodel.JellyfinAudioPlayerViewModel
 import com.beeregg2001.komorebi.viewmodel.formatAudioSpecBadge
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private const val AUDIO_PREVIOUS_RESTART_THRESHOLD_MS = 3_000L
 
@@ -597,6 +604,13 @@ fun JellyfinAudioPlayerScreen(
             }.orEmpty()
         }
     }
+    var extractedThemeColor by remember(backdropUrl) { mutableStateOf(Color(0xFF0E1320)) }
+    val animatedBackdropColor by animateColorAsState(
+        targetValue = extractedThemeColor,
+        animationSpec = tween(durationMillis = 480),
+        label = "audioBackdropColor",
+    )
+    val coroutineScope = rememberCoroutineScope()
     val backdropRequest = remember(backdropUrl, serverConfig) {
         if (backdropUrl.isBlank()) {
             null
@@ -605,6 +619,7 @@ fun JellyfinAudioPlayerScreen(
                 .data(backdropUrl)
                 .addHeader(JellyfinAuthHeader.HEADER_NAME, JellyfinAuthHeader.build(serverConfig))
                 .size(480, 480)
+                .allowHardware(false)
                 .build()
         }
     }
@@ -612,7 +627,7 @@ fun JellyfinAudioPlayerScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xFF0A0C12))
+            .background(animatedBackdropColor)
             .focusProperties { canFocus = !isMiniPlayerMode }
             .onPreviewKeyEvent { event ->
                 if (isMiniPlayerMode) return@onPreviewKeyEvent false
@@ -674,26 +689,39 @@ fun JellyfinAudioPlayerScreen(
                 }
             },
     ) {
-        // Ambient darkened blurred artwork backdrop with radial + vertical scrim
+        // Ambient cover-tinted blurred artwork backdrop with KaraFin-style color extraction + vignette
         if (backdropRequest != null) {
-            AsyncImage(
-                model = backdropRequest,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .blur(48.dp),
-            )
+            key(currentTrack.id, backdropUrl) {
+                AsyncImage(
+                    model = backdropRequest,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    onSuccess = { success ->
+                        val bitmap = (success.result.drawable as? BitmapDrawable)?.bitmap
+                        if (bitmap != null) {
+                            val urlKey = backdropUrl
+                            coroutineScope.launch {
+                                val sampled = extractCoverThemeColor(bitmap)
+                                if (urlKey == backdropUrl) {
+                                    extractedThemeColor = sampled
+                                }
+                            }
+                        }
+                    },
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .blur(48.dp),
+                )
+            }
         }
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(
-                    Brush.radialGradient(
-                        colors = listOf(
-                            Color(0xFF0B0E16).copy(alpha = 0.68f),
-                            Color(0xFF07090F).copy(alpha = 0.90f),
-                        ),
+                    Brush.verticalGradient(
+                        0f to Color.Black.copy(alpha = 0.58f),
+                        0.48f to animatedBackdropColor.copy(alpha = 0.50f),
+                        1f to Color.Black.copy(alpha = 0.82f),
                     ),
                 ),
         )
@@ -701,12 +729,10 @@ fun JellyfinAudioPlayerScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .background(
-                    Brush.verticalGradient(
-                        colors = listOf(
-                            Color(0xFF07090F).copy(alpha = 0.55f),
-                            Color.Transparent,
-                            Color(0xFF06080D).copy(alpha = 0.85f),
-                        ),
+                    Brush.horizontalGradient(
+                        0f to Color.Black.copy(alpha = 0.34f),
+                        0.5f to animatedBackdropColor.copy(alpha = 0.14f),
+                        1f to Color.Black.copy(alpha = 0.44f),
                     ),
                 ),
         )
@@ -717,7 +743,7 @@ fun JellyfinAudioPlayerScreen(
                 (safeIndex < queue.lastIndex || repeatMode != JellyfinAudioRepeatMode.OFF)
             JellyfinAudioKaraokeStage(
                 track = currentTrack,
-                artworkUrl = artworkUrl,
+                artworkUrl = backdropUrl,
                 serverConfig = serverConfig,
                 lyrics = effectiveLyrics,
                 isLyricsLoading = effectiveLyricsLoading,
@@ -1925,3 +1951,57 @@ private fun AudioErrorOverlay(
 
 private fun currentAudioPositionMs(player: Player, fallback: Long): Long =
     player.currentPosition.takeUnless { it == C.TIME_UNSET || it < 0L } ?: fallback
+
+/**
+ * Extracts a rich ambient theme color from album artwork while rejecting washed-out whites
+ * and capping luminance so white karaoke lyrics remain high-contrast.
+ */
+private suspend fun extractCoverThemeColor(bitmap: Bitmap): Color = withContext(Dispatchers.Default) {
+    if (bitmap.width <= 0 || bitmap.height <= 0) return@withContext Color(0xFF0E1320)
+    val grid = 16
+    val pixels = ArrayList<Int>(grid * grid)
+    for (y in 0 until grid) {
+        for (x in 0 until grid) {
+            val px = (bitmap.width * (x + 0.5f) / grid).toInt().coerceIn(0, bitmap.width - 1)
+            val py = (bitmap.height * (y + 0.5f) / grid).toInt().coerceIn(0, bitmap.height - 1)
+            pixels += bitmap.getPixel(px, py)
+        }
+    }
+    val hsv = FloatArray(3)
+    val vividNonWhite = pixels.filter { pixel ->
+        android.graphics.Color.colorToHSV(pixel, hsv)
+        hsv[1] >= 0.18f && hsv[2] in 0.12f..0.88f
+    }
+    val nonWhite = pixels.filter { pixel ->
+        android.graphics.Color.colorToHSV(pixel, hsv)
+        !(hsv[2] > 0.84f && hsv[1] < 0.22f)
+    }
+    val selected = when {
+        vividNonWhite.size >= pixels.size / 10 -> vividNonWhite
+        nonWhite.size >= pixels.size / 10 -> nonWhite
+        else -> return@withContext Color(0xFF141926)
+    }
+    var weightTotal = 0f
+    var red = 0f
+    var green = 0f
+    var blue = 0f
+    selected.forEach { pixel ->
+        android.graphics.Color.colorToHSV(pixel, hsv)
+        val weight = 0.35f + hsv[1] * 1.45f + hsv[2] * 0.20f
+        weightTotal += weight
+        red += android.graphics.Color.red(pixel) * weight
+        green += android.graphics.Color.green(pixel) * weight
+        blue += android.graphics.Color.blue(pixel) * weight
+    }
+    if (weightTotal <= 0f) return@withContext Color(0xFF141926)
+    val avgRgb = android.graphics.Color.rgb(
+        (red / weightTotal).toInt().coerceIn(0, 255),
+        (green / weightTotal).toInt().coerceIn(0, 255),
+        (blue / weightTotal).toInt().coerceIn(0, 255),
+    )
+    android.graphics.Color.colorToHSV(avgRgb, hsv)
+    // Keep color vivid enough to tint the stage while clamping brightness away from white.
+    hsv[1] = hsv[1].coerceIn(0.20f, 0.85f)
+    hsv[2] = (hsv[2] * 0.65f).coerceIn(0.12f, 0.38f)
+    Color(android.graphics.Color.HSVToColor(hsv))
+}
