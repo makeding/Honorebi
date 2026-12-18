@@ -158,9 +158,23 @@ enum class JellyfinAudioRepeatMode {
     }
 }
 
-private enum class AudioSidePanelTab {
+enum class AudioSidePanelTab {
     LYRICS,
     QUEUE,
+}
+
+fun resolveDefaultSidePanelTab(
+    isLyricsLoading: Boolean,
+    lyrics: List<JellyfinLyricLine>,
+    userSelection: AudioSidePanelTab?,
+): AudioSidePanelTab {
+    if (userSelection != null) return userSelection
+    if (isLyricsLoading) return AudioSidePanelTab.QUEUE
+    return if (lyrics.any { it.text.isNotBlank() }) {
+        AudioSidePanelTab.LYRICS
+    } else {
+        AudioSidePanelTab.QUEUE
+    }
 }
 
 @RequiresApi(Build.VERSION_CODES.O)
@@ -229,13 +243,24 @@ fun JellyfinAudioPlayerScreen(
     val resolveError by viewModel.errorMessage.collectAsState()
     val lyrics by viewModel.lyrics.collectAsState()
     val isLyricsLoading by viewModel.isLyricsLoading.collectAsState()
+    val activeTrackId by viewModel.activeTrackId.collectAsState()
     val favoriteOverrides by viewModel.favoriteOverrides.collectAsState()
 
     val isCurrentFavorite = favoriteOverrides[currentTrack.id] ?: currentTrack.isFavorite
+    val isTrackLyricsSynced = activeTrackId == currentTrack.id
+    val effectiveLyrics = if (isTrackLyricsSynced) lyrics else emptyList()
+    val effectiveLyricsLoading = if (isTrackLyricsSynced) isLyricsLoading else true
 
     var isKaraokeMode by remember { mutableStateOf(false) }
     var isScreenOff by remember { mutableStateOf(false) }
-    var activeTab by remember { mutableStateOf(AudioSidePanelTab.LYRICS) }
+    var userSelectedTabForTrack by remember(currentTrack.id) { mutableStateOf<AudioSidePanelTab?>(null) }
+    val activeTab = remember(effectiveLyricsLoading, effectiveLyrics, userSelectedTabForTrack) {
+        resolveDefaultSidePanelTab(
+            isLyricsLoading = effectiveLyricsLoading,
+            lyrics = effectiveLyrics,
+            userSelection = userSelectedTabForTrack,
+        )
+    }
 
     var playerError by remember(currentTrack.id) { mutableStateOf<String?>(null) }
     var isBuffering by remember(currentTrack.id) { mutableStateOf(true) }
@@ -649,8 +674,8 @@ fun JellyfinAudioPlayerScreen(
                 track = currentTrack,
                 artworkUrl = artworkUrl,
                 serverConfig = serverConfig,
-                lyrics = lyrics,
-                isLyricsLoading = isLyricsLoading,
+                lyrics = effectiveLyrics,
+                isLyricsLoading = effectiveLyricsLoading,
                 isPlaying = isPlaying,
                 positionMsProvider = { positionMs },
                 durationMs = durationMs,
@@ -680,11 +705,12 @@ fun JellyfinAudioPlayerScreen(
                 isBuffering = isResolving || isBuffering,
                 positionMs = positionMs,
                 durationMs = durationMs,
-                lyrics = lyrics,
-                isLyricsLoading = isLyricsLoading,
+                lyrics = effectiveLyrics,
+                isLyricsLoading = effectiveLyricsLoading,
                 activeTab = activeTab,
                 isMiniPlayerMode = isMiniPlayerMode,
-                onTabChange = { activeTab = it },
+                isKaraokeMode = isKaraokeMode,
+                onTabChange = { userSelectedTabForTrack = it },
                 onBackPressed = onBackPressed,
                 onEnterMiniPlayer = onEnterMiniPlayer,
                 onEnterKaraoke = { isKaraokeMode = true },
@@ -740,6 +766,7 @@ private fun StandardAudioSplitContent(
     isLyricsLoading: Boolean,
     activeTab: AudioSidePanelTab,
     isMiniPlayerMode: Boolean,
+    isKaraokeMode: Boolean,
     onTabChange: (AudioSidePanelTab) -> Unit,
     onBackPressed: () -> Unit,
     onEnterMiniPlayer: () -> Unit,
@@ -773,12 +800,12 @@ private fun StandardAudioSplitContent(
     val lyricsTabRequester = remember { FocusRequester() }
     val queueTabRequester = remember { FocusRequester() }
 
-    LaunchedEffect(isMiniPlayerMode) {
-        if (!isMiniPlayerMode) {
+    LaunchedEffect(isMiniPlayerMode, isKaraokeMode) {
+        if (!isMiniPlayerMode && !isKaraokeMode) {
             withFrameNanos { }
             playPauseRequester.safeRequestFocusWithRetry(
                 tag = "AudioPlayerInitialFocus",
-                isCurrent = { !isMiniPlayerMode },
+                isCurrent = { !isMiniPlayerMode && !isKaraokeMode },
             )
         }
     }
@@ -1140,6 +1167,7 @@ private fun StandardAudioSplitContent(
                     .weight(0.58f)
                     .fillMaxHeight(),
             ) {
+                val hasLyrics = remember(lyrics) { lyrics.any { it.text.isNotBlank() } }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -1150,6 +1178,7 @@ private fun StandardAudioSplitContent(
                         label = "歌詞",
                         selected = activeTab == AudioSidePanelTab.LYRICS,
                         enabled = !isMiniPlayerMode,
+                        showIndicatorDot = hasLyrics,
                         onClick = { onTabChange(AudioSidePanelTab.LYRICS) },
                         modifier = Modifier
                             .focusRequester(lyricsTabRequester)
@@ -1172,6 +1201,16 @@ private fun StandardAudioSplitContent(
                                 left = lyricsTabRequester
                             },
                     )
+                    if (activeTab == AudioSidePanelTab.QUEUE && !isLyricsLoading && !hasLyrics) {
+                        Spacer(Modifier.weight(1f))
+                        Text(
+                            text = "再生キュー表示中（歌詞なし）",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Color.White.copy(alpha = 0.50f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
 
                 Spacer(Modifier.height(10.dp))
@@ -1617,8 +1656,10 @@ private fun SidePanelTabButton(
     enabled: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    showIndicatorDot: Boolean = false,
 ) {
     val colors = KomorebiTheme.colors
+    var isFocused by remember { mutableStateOf(false) }
     Surface(
         onClick = onClick,
         enabled = enabled,
@@ -1635,7 +1676,7 @@ private fun SidePanelTabButton(
                 shape = RoundedCornerShape(999.dp),
             ),
         ),
-        modifier = modifier,
+        modifier = modifier.onFocusChanged { isFocused = it.isFocused },
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
@@ -1653,6 +1694,20 @@ private fun SidePanelTabButton(
                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                 maxLines = 1,
             )
+            if (showIndicatorDot) {
+                Box(
+                    modifier = Modifier
+                        .size(6.dp)
+                        .clip(CircleShape)
+                        .background(
+                            when {
+                                isFocused -> Color.Black.copy(alpha = 0.72f)
+                                selected -> colors.onAccent.copy(alpha = 0.85f)
+                                else -> colors.accent
+                            },
+                        ),
+                )
+            }
         }
     }
 }
@@ -1734,6 +1789,8 @@ private fun AudioErrorOverlay(
     onRetry: () -> Unit,
     onBack: () -> Unit,
 ) {
+    BackHandler { onBack() }
+
     val retryRequester = remember { FocusRequester() }
     LaunchedEffect(errorMessage) {
         retryRequester.safeRequestFocusWithRetry("AudioErrorOverlay")
@@ -1742,7 +1799,21 @@ private fun AudioErrorOverlay(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color.Black.copy(alpha = 0.82f)),
+            .background(Color.Black.copy(alpha = 0.82f))
+            .onPreviewKeyEvent { event ->
+                val isBackOrEscape = event.key == Key.Escape ||
+                    event.key == Key.Back ||
+                    event.nativeKeyEvent.keyCode == android.view.KeyEvent.KEYCODE_ESCAPE ||
+                    event.nativeKeyEvent.keyCode == android.view.KeyEvent.KEYCODE_BACK
+                if (isBackOrEscape) {
+                    if (event.type == KeyEventType.KeyDown && event.nativeKeyEvent.repeatCount == 0) {
+                        onBack()
+                    }
+                    true
+                } else {
+                    false
+                }
+            },
         contentAlignment = Alignment.Center,
     ) {
         Column(

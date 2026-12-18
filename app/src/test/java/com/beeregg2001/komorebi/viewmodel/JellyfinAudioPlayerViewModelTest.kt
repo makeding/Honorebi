@@ -10,10 +10,12 @@ import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinServerConfig
 import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinVodItem
 import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinVodPlaybackInfo
 import com.beeregg2001.komorebi.data.repository.jellyfin.JellyfinClientRepository
+import com.beeregg2001.komorebi.ui.video.player.AudioSidePanelTab
 import com.beeregg2001.komorebi.ui.video.player.JellyfinAudioRepeatMode
 import com.beeregg2001.komorebi.ui.video.player.LyricsPresentationMode
 import com.beeregg2001.komorebi.ui.video.player.computeKaraokeLyricSweepState
 import com.beeregg2001.komorebi.ui.video.player.findActiveLyricLineIndex
+import com.beeregg2001.komorebi.ui.video.player.resolveDefaultSidePanelTab
 import com.beeregg2001.komorebi.ui.video.player.resolveLyricsPresentationMode
 import com.beeregg2001.komorebi.util.SharedGson
 import kotlinx.coroutines.Dispatchers
@@ -414,6 +416,84 @@ class JellyfinAudioPlayerViewModelTest {
         assertEquals(JellyfinAudioRepeatMode.OFF, JellyfinAudioRepeatMode.fromName("invalid"))
         assertEquals(JellyfinAudioRepeatMode.ALL, JellyfinAudioRepeatMode.fromName("all"))
         assertEquals(JellyfinAudioRepeatMode.ONE, JellyfinAudioRepeatMode.fromName("ONE"))
+    }
+
+    @Test
+    fun resolveDefaultSidePanelTab_handlesLyricsEmptyLoadingAndManualOverride() {
+        val nonBlankLyrics = listOf(JellyfinLyricLine(startTicks = 10_000_000L, text = "歌い出し"))
+        val blankOnlyLyrics = listOf(JellyfinLyricLine(startTicks = 10_000_000L, text = "   "))
+
+        // While loading without manual selection -> QUEUE (avoid empty black box)
+        assertEquals(
+            AudioSidePanelTab.QUEUE,
+            resolveDefaultSidePanelTab(
+                isLyricsLoading = true,
+                lyrics = emptyList(),
+                userSelection = null,
+            ),
+        )
+        assertEquals(
+            AudioSidePanelTab.QUEUE,
+            resolveDefaultSidePanelTab(
+                isLyricsLoading = true,
+                lyrics = nonBlankLyrics,
+                userSelection = null,
+            ),
+        )
+
+        // Finished loading with lyrics -> LYRICS
+        assertEquals(
+            AudioSidePanelTab.LYRICS,
+            resolveDefaultSidePanelTab(
+                isLyricsLoading = false,
+                lyrics = nonBlankLyrics,
+                userSelection = null,
+            ),
+        )
+
+        // Finished loading without lyrics or blank-only lyrics -> QUEUE
+        assertEquals(
+            AudioSidePanelTab.QUEUE,
+            resolveDefaultSidePanelTab(
+                isLyricsLoading = false,
+                lyrics = emptyList(),
+                userSelection = null,
+            ),
+        )
+        assertEquals(
+            AudioSidePanelTab.QUEUE,
+            resolveDefaultSidePanelTab(
+                isLyricsLoading = false,
+                lyrics = blankOnlyLyrics,
+                userSelection = null,
+            ),
+        )
+
+        // Manual user overrides always take precedence across loading / empty / non-empty
+        assertEquals(
+            AudioSidePanelTab.LYRICS,
+            resolveDefaultSidePanelTab(
+                isLyricsLoading = false,
+                lyrics = emptyList(),
+                userSelection = AudioSidePanelTab.LYRICS,
+            ),
+        )
+        assertEquals(
+            AudioSidePanelTab.LYRICS,
+            resolveDefaultSidePanelTab(
+                isLyricsLoading = true,
+                lyrics = emptyList(),
+                userSelection = AudioSidePanelTab.LYRICS,
+            ),
+        )
+        assertEquals(
+            AudioSidePanelTab.QUEUE,
+            resolveDefaultSidePanelTab(
+                isLyricsLoading = false,
+                lyrics = nonBlankLyrics,
+                userSelection = AudioSidePanelTab.QUEUE,
+            ),
+        )
     }
 
     private fun sampleAudioTrack(
