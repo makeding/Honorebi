@@ -48,6 +48,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -916,6 +917,18 @@ fun JellyfinLibraryScreen(
                             }
                             isMusicViewSelected -> {
                                 val minCardWidth = if (displayMusicCategory == JellyfinMusicCategory.ARTISTS) 108.dp else 114.dp
+                                val gridTopRowIndices by remember(gridState) {
+                                    derivedStateOf<Set<Int>> {
+                                        if (gridState.firstVisibleItemIndex != 0 || gridState.firstVisibleItemScrollOffset > 4) {
+                                            emptySet()
+                                        } else {
+                                            val visible = gridState.layoutInfo.visibleItemsInfo
+                                            val minY = visible.minOfOrNull { it.offset.y }
+                                            if (minY == null) emptySet()
+                                            else visible.filter { it.offset.y == minY }.map { it.index }.toSet()
+                                        }
+                                    }
+                                }
                                 LazyVerticalGrid(
                                     columns = GridCells.Adaptive(minSize = minCardWidth),
                                     state = gridState,
@@ -939,18 +952,6 @@ fun JellyfinLibraryScreen(
                                         LaunchedEffect(index, items.size, totalCount) {
                                             if (index >= items.size - 12 && items.size < totalCount && !isLoadingMore) {
                                                 viewModel.loadMore()
-                                            }
-                                        }
-                                        val gridTopRowIndices by remember(gridState) {
-                                            derivedStateOf {
-                                                if (gridState.firstVisibleItemIndex != 0 || gridState.firstVisibleItemScrollOffset > 4) {
-                                                    emptySet()
-                                                } else {
-                                                    val visible = gridState.layoutInfo.visibleItemsInfo
-                                                    val minY = visible.minOfOrNull { it.offset.y }
-                                                    if (minY == null) emptySet()
-                                                    else visible.filter { it.offset.y == minY }.map { it.index }.toSet()
-                                                }
                                             }
                                         }
                                         val focusModifier = Modifier
