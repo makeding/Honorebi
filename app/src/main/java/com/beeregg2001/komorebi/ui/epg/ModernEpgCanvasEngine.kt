@@ -204,7 +204,9 @@ fun ModernEpgCanvasEngine_Smooth(
         }
 
         LaunchedEffect(epgState.hasData) {
-            if (epgState.hasData && !hasRenderedFirstFrame) epgState.jumpToNow()
+            if (epgState.hasData && !hasRenderedFirstFrame && epgViewModel.lastFocusedChannelId == null) {
+                epgState.jumpToNow()
+            }
         }
 
         LaunchedEffect(isHeaderVisible, pendingHeaderFocusIndex) {

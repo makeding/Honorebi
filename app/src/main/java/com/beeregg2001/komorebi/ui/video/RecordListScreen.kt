@@ -203,6 +203,7 @@ fun RecordListScreen(
     val capturesError by viewModel.capturesError.collectAsState()
     val retryRequester = remember { FocusRequester() }
     val activeSearchQuery by viewModel.activeSearchQuery.collectAsState()
+    val activeSeriesTitle by viewModel.activeSeriesTitle.collectAsState()
     val searchQuery by viewModel.searchQuery.collectAsState()
     val isListView by viewModel.isListView.collectAsState()
     val selectedSeriesGenre by viewModel.selectedSeriesGenre.collectAsState()
@@ -252,12 +253,22 @@ fun RecordListScreen(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
+    val resolvedSeriesTitle = remember(activeSearchQuery, activeSeriesTitle, groupedSeries) {
+        val seriesId = activeSearchQuery.takeIf { it.startsWith("series:") }
+            ?.removePrefix("series:")
+            ?.toIntOrNull()
+        if (seriesId == null) null
+        else activeSeriesTitle
+            ?: groupedSeries.values.flatten().firstOrNull { it.seriesId == seriesId }?.displayTitle
+            ?: "シリーズ"
+    }
+
     val currentDisplayTitle by remember(
-        selectedCategory, selectedGenre, selectedDay, selectedSeriesGenre, customTitle
+        selectedCategory, selectedGenre, selectedDay, selectedSeriesGenre, customTitle, resolvedSeriesTitle
     ) {
         mutableStateOf(
             when (selectedCategory) {
-                RecordCategory.ALL -> customTitle ?: "録画リスト"
+                RecordCategory.ALL -> customTitle ?: resolvedSeriesTitle ?: "録画リスト"
                 RecordCategory.UNWATCHED -> "未視聴の録画リスト"
                 RecordCategory.MYLIST -> "マイリスト"
                 RecordCategory.CAPTURES -> "キャプチャ"

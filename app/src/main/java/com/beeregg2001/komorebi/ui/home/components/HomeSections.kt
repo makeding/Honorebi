@@ -354,6 +354,7 @@ fun LastWatchedSection(
     contentFirstItemRequester: FocusRequester? = null,
     leftEdgeFocusRequester: FocusRequester = FocusRequester.Cancel,
     onChannelClick: (Channel) -> Unit,
+    onChannelLongClick: ((Channel) -> Unit)? = null,
     onUpdateHeroInfo: (HomeHeroInfo) -> Unit = {},
     homeViewModel: HomeViewModel,
     sectionId: String,
@@ -406,6 +407,7 @@ fun LastWatchedSection(
                     getLogoUrl = getLogoUrl,
                     shouldCropLogo = shouldCropLogo,
                     onClick = { onChannelClick(channel) },
+                    onLongClick = onChannelLongClick?.let { cb -> { cb(liveChannel ?: channel) } },
                     onFocus = {
                         onUpdateHeroInfo(
                             HomeHeroInfo(
@@ -453,6 +455,7 @@ fun HotChannelSection(
     contentFirstItemRequester: FocusRequester? = null,
     leftEdgeFocusRequester: FocusRequester = FocusRequester.Cancel,
     onChannelClick: (Channel) -> Unit,
+    onChannelLongClick: ((UiChannelState) -> Unit)? = null,
     onUpdateHeroInfo: (HomeHeroInfo) -> Unit = {},
     homeViewModel: HomeViewModel,
     sectionId: String,
@@ -500,6 +503,7 @@ fun HotChannelSection(
                     getLogoUrl = getLogoUrl,
                     shouldCropLogo = shouldCropLogo,
                     onClick = { onChannelClick(uiState.channel) },
+                    onLongClick = onChannelLongClick?.let { cb -> { cb(uiState) } },
                     onFocus = {
                         onUpdateHeroInfo(
                             HomeHeroInfo(
@@ -659,6 +663,7 @@ fun RecentRecordingsSection(
     modifier: Modifier = Modifier,
     leftEdgeFocusRequester: FocusRequester = FocusRequester.Cancel,
     onRecordedClick: (RecordedProgram) -> Unit,
+    onRecordedLongClick: ((RecordedProgram) -> Unit)? = null,
     homeViewModel: HomeViewModel,
     sectionId: String,
     focusMemory: FocusMemory,
@@ -715,6 +720,7 @@ fun RecentRecordingsSection(
                     konomiPort = konomiPort,
                     backendType = backendType,
                     onClick = { onRecordedClick(program) },
+                    onLongClick = onRecordedLongClick?.let { cb -> { cb(program) } },
                     onFocus = {},
                     isCurrentlyRecording = isCurrentlyRecording,
                     focusRequester = specificRequester,
@@ -750,6 +756,7 @@ fun UpcomingReserveSection(
     contentFirstItemRequester: FocusRequester? = null,
     leftEdgeFocusRequester: FocusRequester = FocusRequester.Cancel,
     onReserveClick: (ReserveItem) -> Unit,
+    onReserveLongClick: ((ReserveItem) -> Unit)? = null,
     onNavigateToTab: (String) -> Unit,
     onUpdateHeroInfo: (HomeHeroInfo) -> Unit = {},
     homeViewModel: HomeViewModel,
@@ -797,6 +804,7 @@ fun UpcomingReserveSection(
                 UpcomingReserveCard(
                     reserve = reserve,
                     onClick = { onReserveClick(reserve) },
+                    onLongClick = onReserveLongClick?.let { cb -> { cb(reserve) } },
                     onFocus = { startFormat ->
                         onUpdateHeroInfo(
                             HomeHeroInfo(
@@ -854,6 +862,7 @@ fun GenrePickupSection(
     contentFirstItemRequester: FocusRequester? = null,
     leftEdgeFocusRequester: FocusRequester = FocusRequester.Cancel,
     onProgramClick: (EpgProgram) -> Unit,
+    onProgramLongClick: ((Pair<EpgProgram, String>) -> Unit)? = null,
     onNavigateToTab: (String) -> Unit,
     onUpdateHeroInfo: (HomeHeroInfo) -> Unit = {},
     homeViewModel: HomeViewModel,
@@ -908,6 +917,7 @@ fun GenrePickupSection(
                     channelName = channelName,
                     timeSlot = pickupTimeSlot,
                     onClick = { onProgramClick(program) },
+                    onLongClick = onProgramLongClick?.let { cb -> { cb(program to channelName) } },
                     onFocus = { startFormat ->
                         onUpdateHeroInfo(
                             HomeHeroInfo(
@@ -1171,6 +1181,7 @@ fun JellyfinHomeSection(
     contentFirstItemRequester: FocusRequester? = null,
     leftEdgeFocusRequester: FocusRequester = FocusRequester.Cancel,
     onItemClick: (JellyfinVodItem) -> Unit,
+    onItemLongClick: ((JellyfinVodItem) -> Unit)? = null,
     homeViewModel: HomeViewModel,
     sectionId: String,
     focusMemory: FocusMemory,
@@ -1215,6 +1226,7 @@ fun JellyfinHomeSection(
                         item = item,
                         imageUrl = getImageUrl(item),
                         onClick = { onItemClick(item) },
+                        onLongClick = onItemLongClick?.let { cb -> { cb(item) } },
                         cardWidth = 220.dp,
                         thumbHeight = 124.dp,
                         modifier = Modifier

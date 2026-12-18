@@ -138,6 +138,8 @@ fun QuickResumeHeroCard(
     onHistoryClick: (KonomiHistoryProgram) -> Unit,
     onChannelClick: (Channel) -> Unit,
     onNavigateToTab: (String) -> Unit,
+    onHistoryLongClick: ((KonomiHistoryProgram) -> Unit)? = null,
+    onChannelLongClick: ((Channel) -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val colors = KomorebiTheme.colors
@@ -226,16 +228,24 @@ fun QuickResumeHeroCard(
 
     val shape = RoundedCornerShape(14.dp)
 
+    val heroClick: () -> Unit = {
+        when (target) {
+            is QuickResumeTarget.Recorded -> onHistoryClick(target.history)
+            is QuickResumeTarget.Live -> onChannelClick(target.channel)
+            QuickResumeTarget.Empty -> onNavigateToTab("ライブ")
+        }
+    }
+    val heroLongClick: (() -> Unit)? = when (target) {
+        is QuickResumeTarget.Recorded -> onHistoryLongClick?.let { cb -> { cb(target.history) } }
+        is QuickResumeTarget.Live -> onChannelLongClick?.let { cb -> { cb(target.channel) } }
+        QuickResumeTarget.Empty -> null
+    }
+
     Surface(
-        onClick = {
-            when (target) {
-                is QuickResumeTarget.Recorded -> onHistoryClick(target.history)
-                is QuickResumeTarget.Live -> onChannelClick(target.channel)
-                QuickResumeTarget.Empty -> onNavigateToTab("ライブ")
-            }
-        },
+        onClick = heroClick,
         modifier = modifier
-            .fillMaxHeight(),
+            .fillMaxHeight()
+            .tvConfirmOrMenuAction(onClick = heroClick, onMenuAction = heroLongClick),
         shape = ClickableSurfaceDefaults.shape(shape),
         scale = ClickableSurfaceDefaults.scale(focusedScale = TvCardFocusScaleListRow),
         colors = ClickableSurfaceDefaults.colors(

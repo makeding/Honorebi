@@ -71,6 +71,7 @@ fun MainRootBackground(
 ) {
     val scope = rememberCoroutineScope()
     val onAirInitialFocusRequester = remember { FocusRequester() }
+    val jellyfinLibraryViewModel: JellyfinLibraryViewModel = hiltViewModel()
 
     // ★ 修正: SMBアイテムが選択されている場合も背面を非表示（ホームレイヤー維持）にする
     val showHomeLayer = !state.playbackState.isPlaybackActive || state.playbackState.isMiniPlayerMode
@@ -341,7 +342,14 @@ fun MainRootBackground(
                         onShowAllRecordings = { state.isRecordListOpen = true },
                         onShowSeriesList = { state.isSeriesListOpen = true },
                         onShowSmbLibrary = { state.isSmbLibraryOpen = true },
-                        onShowJellyfinLibrary = { state.isJellyfinLibraryOpen = true },
+                        onShowJellyfinLibrary = {
+                            jellyfinLibraryViewModel.exitSeriesDetail()
+                            state.isJellyfinLibraryOpen = true
+                        },
+                        onOpenJellyfinSeries = { series ->
+                            jellyfinLibraryViewModel.openSeries(series)
+                            state.isJellyfinLibraryOpen = true
+                        },
                         onJellyfinSelected = { item ->
                             state.playbackState.enterJellyfin(item, emptyList(), item.playbackPositionMs)
                         },

@@ -41,6 +41,8 @@ fun WatchHistoryActionDialog(
     onPlay: () -> Unit,
     onDelete: () -> Unit,
     onClearAll: (() -> Unit)? = null,
+    onOpenSeries: (() -> Unit)? = null,
+    seriesLabel: String = "シリーズを見る",
     onDismiss: () -> Unit,
 ) {
     val closeFocusRequester = remember { FocusRequester() }
@@ -96,79 +98,129 @@ fun WatchHistoryActionDialog(
             }
         },
         confirmButton = {
-            Row(
+            Column(
                 modifier = Modifier.ignoreUnpairedConfirmKeyUp(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalAlignment = Alignment.CenterVertically,
+                horizontalAlignment = Alignment.End,
+                verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Button(
-                    onClick = onDismiss,
-                    modifier = Modifier.focusRequester(closeFocusRequester),
-                    shape = ButtonDefaults.shape(buttonShape),
-                    colors = ButtonDefaults.colors(
-                        containerColor = colors.surface1,
-                        focusedContainerColor = colors.surface2,
-                        contentColor = colors.textSecondary,
-                        focusedContentColor = colors.textPrimary,
-                    ),
-                    border = ButtonDefaults.border(
-                        border = Border(BorderStroke(1.dp, colors.borderSubtle), shape = buttonShape),
-                        focusedBorder = Border(BorderStroke(TvCardFocusBorderWidth, colors.accent), shape = buttonShape),
-                    ),
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text("閉じる")
-                }
-                Button(
-                    onClick = onPlay,
-                    shape = ButtonDefaults.shape(buttonShape),
-                    colors = ButtonDefaults.colors(
-                        containerColor = colors.surface1,
-                        focusedContainerColor = colors.surface2,
-                        contentColor = colors.textPrimary,
-                        focusedContentColor = colors.textPrimary,
-                    ),
-                    border = ButtonDefaults.border(
-                        border = Border(BorderStroke(1.dp, colors.borderSubtle), shape = buttonShape),
-                        focusedBorder = Border(BorderStroke(TvCardFocusBorderWidth, colors.accent), shape = buttonShape),
-                    ),
-                ) {
-                    Text(if (history.playback_position > 5.0) "続きから再生" else "再生する")
-                }
-                Button(
-                    onClick = onDelete,
-                    shape = ButtonDefaults.shape(buttonShape),
-                    colors = ButtonDefaults.colors(
-                        containerColor = colors.surface1,
-                        focusedContainerColor = colors.danger.copy(alpha = 0.22f),
-                        contentColor = colors.danger,
-                        focusedContentColor = colors.textPrimary,
-                    ),
-                    border = ButtonDefaults.border(
-                        border = Border(BorderStroke(1.dp, colors.danger.copy(alpha = 0.35f)), shape = buttonShape),
-                        focusedBorder = Border(BorderStroke(TvCardFocusBorderWidth, colors.danger), shape = buttonShape),
-                    ),
-                ) {
-                    Text("この履歴を削除")
-                }
-                if (onClearAll != null) {
                     Button(
-                        onClick = onClearAll,
+                        onClick = onDismiss,
+                        modifier = Modifier.focusRequester(closeFocusRequester),
                         shape = ButtonDefaults.shape(buttonShape),
                         colors = ButtonDefaults.colors(
                             containerColor = colors.surface1,
-                            focusedContainerColor = colors.danger.copy(alpha = 0.22f),
-                            contentColor = colors.danger,
+                            focusedContainerColor = colors.surface2,
+                            contentColor = colors.textSecondary,
                             focusedContentColor = colors.textPrimary,
                         ),
                         border = ButtonDefaults.border(
-                            border = Border(BorderStroke(1.dp, colors.danger.copy(alpha = 0.35f)), shape = buttonShape),
-                            focusedBorder = Border(BorderStroke(TvCardFocusBorderWidth, colors.danger), shape = buttonShape),
+                            border = Border(BorderStroke(1.dp, colors.borderSubtle), shape = buttonShape),
+                            focusedBorder = Border(BorderStroke(TvCardFocusBorderWidth, colors.accent), shape = buttonShape),
                         ),
                     ) {
-                        Text("全履歴を削除")
+                        Text("閉じる")
+                    }
+                    Button(
+                        onClick = onPlay,
+                        shape = ButtonDefaults.shape(buttonShape),
+                        colors = ButtonDefaults.colors(
+                            containerColor = colors.surface1,
+                            focusedContainerColor = colors.surface2,
+                            contentColor = colors.textPrimary,
+                            focusedContentColor = colors.textPrimary,
+                        ),
+                        border = ButtonDefaults.border(
+                            border = Border(BorderStroke(1.dp, colors.borderSubtle), shape = buttonShape),
+                            focusedBorder = Border(BorderStroke(TvCardFocusBorderWidth, colors.accent), shape = buttonShape),
+                        ),
+                    ) {
+                        Text(if (history.playback_position > 5.0) "続きから再生" else "再生する")
+                    }
+                    if (onOpenSeries != null) {
+                        Button(
+                            onClick = onOpenSeries,
+                            shape = ButtonDefaults.shape(buttonShape),
+                            colors = ButtonDefaults.colors(
+                                containerColor = colors.accentSoft,
+                                focusedContainerColor = colors.surface2,
+                                contentColor = colors.accent,
+                                focusedContentColor = colors.textPrimary,
+                            ),
+                            border = ButtonDefaults.border(
+                                border = Border(BorderStroke(1.dp, colors.accent.copy(alpha = 0.4f)), shape = buttonShape),
+                                focusedBorder = Border(BorderStroke(TvCardFocusBorderWidth, colors.accent), shape = buttonShape),
+                            ),
+                        ) {
+                            Text(seriesLabel)
+                        }
+                    } else {
+                        WatchHistoryDestructiveActions(
+                            onDelete = onDelete,
+                            onClearAll = onClearAll,
+                            buttonShape = buttonShape,
+                        )
+                    }
+                }
+                if (onOpenSeries != null) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        WatchHistoryDestructiveActions(
+                            onDelete = onDelete,
+                            onClearAll = onClearAll,
+                            buttonShape = buttonShape,
+                        )
                     }
                 }
             }
         },
     )
+}
+
+@Composable
+private fun WatchHistoryDestructiveActions(
+    onDelete: () -> Unit,
+    onClearAll: (() -> Unit)?,
+    buttonShape: RoundedCornerShape,
+) {
+    val colors = KomorebiTheme.colors
+    Button(
+        onClick = onDelete,
+        shape = ButtonDefaults.shape(buttonShape),
+        colors = ButtonDefaults.colors(
+            containerColor = colors.surface1,
+            focusedContainerColor = colors.danger.copy(alpha = 0.22f),
+            contentColor = colors.danger,
+            focusedContentColor = colors.textPrimary,
+        ),
+        border = ButtonDefaults.border(
+            border = Border(BorderStroke(1.dp, colors.danger.copy(alpha = 0.35f)), shape = buttonShape),
+            focusedBorder = Border(BorderStroke(TvCardFocusBorderWidth, colors.danger), shape = buttonShape),
+        ),
+    ) {
+        Text("この履歴を削除")
+    }
+    if (onClearAll != null) {
+        Button(
+            onClick = onClearAll,
+            shape = ButtonDefaults.shape(buttonShape),
+            colors = ButtonDefaults.colors(
+                containerColor = colors.surface1,
+                focusedContainerColor = colors.danger.copy(alpha = 0.22f),
+                contentColor = colors.danger,
+                focusedContentColor = colors.textPrimary,
+            ),
+            border = ButtonDefaults.border(
+                border = Border(BorderStroke(1.dp, colors.danger.copy(alpha = 0.35f)), shape = buttonShape),
+                focusedBorder = Border(BorderStroke(TvCardFocusBorderWidth, colors.danger), shape = buttonShape),
+            ),
+        ) {
+            Text("全履歴を削除")
+        }
+    }
 }

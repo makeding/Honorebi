@@ -238,7 +238,11 @@ fun RecordScreenTopBar(
                     )
                     if (activeSearchQuery.isNotEmpty()) {
                         Text(
-                            text = "検索結果: $activeSearchQuery",
+                            text = if (activeSearchQuery.startsWith("series:")) {
+                                "シリーズの録画番組"
+                            } else {
+                                "検索結果: $activeSearchQuery"
+                            },
                             fontSize = 13.sp,
                             color = colors.accent,
                             maxLines = 1

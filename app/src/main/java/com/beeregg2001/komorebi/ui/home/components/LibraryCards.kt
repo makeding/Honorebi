@@ -306,6 +306,7 @@ fun VideoRecentRecordCard(
             .width(VideoCardWidth)
             .height(VideoCardTotalHeight)
             .focusRequester(focusRequester)
+            .tvConfirmOrMenuAction(onClick = onClick, onMenuAction = onLongClick)
             .onFocusChanged { isFocused = it.isFocused || it.hasFocus; if (isFocused) onFocus() },
         scale = ClickableSurfaceDefaults.scale(focusedScale = focusSpec.focusedScale),
         colors = ClickableSurfaceDefaults.colors(
@@ -763,6 +764,7 @@ fun JellyfinVodRowCard(
     allowNetworkImages: Boolean = true,
     cardWidth: Dp = VideoCardWidth,
     thumbHeight: Dp = VideoCardThumbHeight,
+    onLongClick: (() -> Unit)? = null,
 ) {
     val colors = KomorebiTheme.colors
     val focusSpec = tvCardFocus(TvCardFamily.GRID)
@@ -828,6 +830,7 @@ fun JellyfinVodRowCard(
             .width(cardWidth)
             .height(thumbHeight + VideoCardMetaHeight)
             .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
+            .tvConfirmOrMenuAction(onClick = onClick, onMenuAction = onLongClick)
             .onFocusChanged {
                 isFocused = it.isFocused || it.hasFocus
                 if (isFocused) onFocus()

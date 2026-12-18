@@ -139,6 +139,9 @@ class RecordViewModel @Inject constructor(
     private val _activeSearchQuery = MutableStateFlow("")
     val activeSearchQuery: StateFlow<String> = _activeSearchQuery.asStateFlow()
 
+    private val _activeSeriesTitle = MutableStateFlow<String?>(null)
+    val activeSeriesTitle: StateFlow<String?> = _activeSeriesTitle.asStateFlow()
+
     private val _searchQuery = MutableStateFlow("")
     val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
 
@@ -519,6 +522,7 @@ class RecordViewModel @Inject constructor(
     }
 
     fun updateCategory(category: RecordCategory) {
+        _activeSeriesTitle.value = null
         if (_selectedCategory.value == category) return
         collapseSeries()
         when (category) {
@@ -556,6 +560,9 @@ class RecordViewModel @Inject constructor(
     }
 
     fun updateChannel(channelId: String?) {
+        _activeSeriesTitle.value = null
+        _activeSearchQuery.value = ""
+        _searchQuery.value = ""
         _sortType.value = RecordSortType.DATE
         _sortOrder.value = RecordSortOrder.DESC
         _selectedChannelId.value = channelId
@@ -566,6 +573,7 @@ class RecordViewModel @Inject constructor(
     }
 
     fun searchRecordings(query: String) {
+        _activeSeriesTitle.value = null
         if (_activeSearchQuery.value.isEmpty() && query.isNotEmpty()) {
             _categoryBeforeSearch.value = _selectedCategory.value
         }
@@ -581,7 +589,13 @@ class RecordViewModel @Inject constructor(
         _selectedDay.value = null
     }
 
+    fun openSeriesRecordings(seriesId: Int, seriesTitle: String? = null) {
+        searchRecordings("series:$seriesId")
+        _activeSeriesTitle.value = seriesTitle?.takeIf { it.isNotBlank() }
+    }
+
     fun clearSearch() {
+        _activeSeriesTitle.value = null
         _activeSearchQuery.value = ""
         _searchQuery.value = ""
         currentSearchQuery = ""

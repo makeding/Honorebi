@@ -67,7 +67,8 @@ fun LastWatchedChannelCard(
     shouldCropLogo: Boolean,
     onClick: () -> Unit,
     onFocus: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onLongClick: (() -> Unit)? = null,
 ) {
     var isFocused by remember { mutableStateOf(false) }
     val channelLogoImageLoader = rememberChannelLogoImageLoader()
@@ -84,6 +85,7 @@ fun LastWatchedChannelCard(
         modifier = modifier
             .width(220.dp)
             .height(96.dp)
+            .tvConfirmOrMenuAction(onClick = onClick, onMenuAction = onLongClick)
             .onFocusChanged {
                 isFocused = it.isFocused
                 if (it.isFocused) onFocus()
@@ -191,7 +193,8 @@ fun HotChannelCard(
     shouldCropLogo: Boolean,
     onClick: () -> Unit,
     onFocus: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onLongClick: (() -> Unit)? = null,
 ) {
     var isFocused by remember { mutableStateOf(false) }
     val channelLogoImageLoader = rememberChannelLogoImageLoader()
@@ -205,6 +208,7 @@ fun HotChannelCard(
         modifier = modifier
             .width(260.dp)
             .height(106.dp)
+            .tvConfirmOrMenuAction(onClick = onClick, onMenuAction = onLongClick)
             .onFocusChanged {
                 isFocused = it.isFocused
                 if (it.isFocused) onFocus()
@@ -552,7 +556,8 @@ fun UpcomingReserveCard(
     onClick: () -> Unit,
     onFocus: (startFormat: String) -> Unit,
     modifier: Modifier = Modifier,
-    timeFormat: String
+    timeFormat: String,
+    onLongClick: (() -> Unit)? = null,
 ) {
     var isFocused by remember { mutableStateOf(false) }
     val colors = KomorebiTheme.colors
@@ -569,6 +574,7 @@ fun UpcomingReserveCard(
         modifier = modifier
             .width(240.dp)
             .height(112.dp)
+            .tvConfirmOrMenuAction(onClick = onClick, onMenuAction = onLongClick)
             .onFocusChanged {
                 isFocused = it.isFocused
                 if (it.isFocused) onFocus(startFormat)
@@ -638,7 +644,8 @@ fun GenrePickupCard(
     onClick: () -> Unit,
     onFocus: (startFormat: String) -> Unit,
     modifier: Modifier = Modifier,
-    timeFormat: String
+    timeFormat: String,
+    onLongClick: (() -> Unit)? = null,
 ) {
     var isFocused by remember { mutableStateOf(false) }
     val colors = KomorebiTheme.colors
@@ -660,6 +667,7 @@ fun GenrePickupCard(
         modifier = modifier
             .width(260.dp)
             .height(112.dp)
+            .tvConfirmOrMenuAction(onClick = onClick, onMenuAction = onLongClick)
             .onFocusChanged {
                 isFocused = it.isFocused
                 if (it.isFocused) onFocus(startFormat)

@@ -8,6 +8,15 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.filled.BookmarkBorder
+import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.List
+import androidx.compose.material.icons.filled.LiveTv
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.VideoLibrary
 import androidx.compose.runtime.*
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
@@ -24,12 +33,16 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.tv.material3.*
 import com.beeregg2001.komorebi.common.AppStrings
+import com.beeregg2001.komorebi.common.LocalSpoilerBlurEnabled
+import com.beeregg2001.komorebi.common.ProgramTimeFormatter
+import com.beeregg2001.komorebi.common.maskSpoilerTitle
 import com.beeregg2001.komorebi.common.safeRequestFocus
 import com.beeregg2001.komorebi.common.safeRequestFocusWithRetry
 import com.beeregg2001.komorebi.data.HomeQuickShortcut
 import com.beeregg2001.komorebi.data.HomeQuickShortcuts
 import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinVodItem
 import com.beeregg2001.komorebi.data.model.*
+import com.beeregg2001.komorebi.data.util.toDeviceTime
 import com.beeregg2001.komorebi.data.watchnext.WatchProgressPolicy
 import com.beeregg2001.komorebi.ui.components.LocalShowToast
 import com.beeregg2001.komorebi.ui.components.ProvideVerticalFocusScrollSpec
@@ -37,8 +50,10 @@ import com.beeregg2001.komorebi.ui.home.components.*
 import com.beeregg2001.komorebi.ui.theme.KomorebiTheme
 import com.beeregg2001.komorebi.ui.theme.TvContentPaddingEnd
 import com.beeregg2001.komorebi.ui.theme.TvContentPaddingStart
+import com.beeregg2001.komorebi.ui.video.components.RecordCategory
 import com.beeregg2001.komorebi.viewmodel.HomeViewModel
 import com.beeregg2001.komorebi.viewmodel.RecordViewModel
+import java.time.OffsetDateTime
 
 @RequiresApi(Build.VERSION_CODES.O)
 @Composable
@@ -79,7 +94,9 @@ fun HomeContents(
     onShowSeriesList: () -> Unit = {},
     onShowSmbLibrary: () -> Unit = {},
     onShowJellyfinLibrary: () -> Unit = {},
+    onOpenJellyfinSeries: (JellyfinVodItem) -> Unit = { onShowJellyfinLibrary() },
     onJellyfinClick: (JellyfinVodItem) -> Unit = {},
+    onOpenEpgAt: (channelId: String, broadcastType: String?, startTimeIso: String?) -> Unit = { _, _, _ -> onNavigateToTab("番組表") },
     onShowOnAir: () -> Unit = {},
     onOpenSettings: () -> Unit = {},
     showInputSource: Boolean = false,
@@ -91,6 +108,11 @@ fun HomeContents(
     onNextTab: (() -> Unit)? = null,
 ) {
     val recentRecordings by recordViewModel.recentRecordings.collectAsState()
+    val groupedSeries by recordViewModel.groupedSeries.collectAsState()
+    val mylistEntries by recordViewModel.mylistEntries.collectAsState()
+    val mylistProgramIds = remember(mylistEntries) {
+        mylistEntries.filter { it.type == "RecordedProgram" }.map { it.id }.toSet()
+    }
     LaunchedEffect(recordViewModel) {
         recordViewModel.fetchRecentRecordings()
     }
@@ -98,6 +120,14 @@ fun HomeContents(
     val colors = KomorebiTheme.colors
     val showToast = LocalShowToast.current
     var actionMenuHistory by remember { mutableStateOf<KonomiHistoryProgram?>(null) }
+    var actionMenuHistoryFromHero by remember { mutableStateOf(false) }
+    var actionMenuRecording by remember { mutableStateOf<RecordedProgram?>(null) }
+    var actionMenuJellyfin by remember { mutableStateOf<JellyfinVodItem?>(null) }
+    var actionMenuLastWatchedChannel by remember { mutableStateOf<Channel?>(null) }
+    var actionMenuLastWatchedFromHero by remember { mutableStateOf(false) }
+    var actionMenuHotChannel by remember { mutableStateOf<UiChannelState?>(null) }
+    var actionMenuPickup by remember { mutableStateOf<Pair<EpgProgram, String>?>(null) }
+    var actionMenuReserve by remember { mutableStateOf<ReserveItem?>(null) }
     var editingShortcutSlot by remember { mutableStateOf<Int?>(null) }
     var selectingChannelSlot by remember { mutableStateOf<Int?>(null) }
     var lastEditedShortcutSlot by remember { mutableStateOf<Int?>(null) }
@@ -190,6 +220,29 @@ fun HomeContents(
     fun clearLastClickedSection() {
         homeViewModel.lastClickedSection = null
         homeViewModel.lastClickedItemId = null
+    }
+
+    fun openSeriesJump(target: SeriesJumpTarget) {
+        when (target) {
+            is SeriesJumpTarget.BySeriesId -> {
+                recordViewModel.openSeriesRecordings(target.seriesId, target.displayTitle)
+            }
+            is SeriesJumpTarget.ByKeyword -> {
+                recordViewModel.searchRecordings(target.query)
+            }
+        }
+        onShowAllRecordings()
+    }
+
+    fun openSeriesList() {
+        recordViewModel.clearSearch()
+        recordViewModel.updateCategory(RecordCategory.SERIES)
+        onShowAllRecordings()
+    }
+
+    fun openChannelRecordings(channelId: String) {
+        recordViewModel.updateChannel(channelId)
+        onShowAllRecordings()
     }
 
     fun handleShortcutClick(slotIndex: Int, shortcut: HomeQuickShortcut) {
@@ -384,6 +437,14 @@ fun HomeContents(
                         clearLastClickedSection()
                         onNavigateToTab(it)
                     },
+                    onHistoryLongClick = {
+                        actionMenuHistoryFromHero = true
+                        actionMenuHistory = it
+                    },
+                    onChannelLongClick = { ch ->
+                        actionMenuLastWatchedFromHero = true
+                        actionMenuLastWatchedChannel = resolveMatchingChannel(ch.id, groupedChannels) ?: ch
+                    },
                     modifier = Modifier
                         .weight(0.58f)
                         .focusRequester(externalFocusRequester)
@@ -461,7 +522,10 @@ fun HomeContents(
                     shouldCropLogo = shouldCropLogo,
                     leftEdgeFocusRequester = tabFocusRequester,
                     onHistoryClick = onHistoryClick,
-                    onHistoryLongClick = { actionMenuHistory = it },
+                    onHistoryLongClick = {
+                        actionMenuHistoryFromHero = false
+                        actionMenuHistory = it
+                    },
                     homeViewModel = homeViewModel,
                     sectionId = "history",
                     focusMemory = focusMemory,
@@ -484,6 +548,7 @@ fun HomeContents(
                     shouldCropLogo = shouldCropLogo,
                     leftEdgeFocusRequester = tabFocusRequester,
                     onRecordedClick = onRecordedClick,
+                    onRecordedLongClick = { actionMenuRecording = it },
                     homeViewModel = homeViewModel,
                     sectionId = "recentRecordings",
                     focusMemory = focusMemory,
@@ -502,11 +567,12 @@ fun HomeContents(
                     leftEdgeFocusRequester = tabFocusRequester,
                     onItemClick = { item ->
                         if (item.isSeries) {
-                            onShowJellyfinLibrary()
+                            onOpenJellyfinSeries(item)
                         } else {
                             onJellyfinClick(item)
                         }
                     },
+                    onItemLongClick = { actionMenuJellyfin = it },
                     homeViewModel = homeViewModel,
                     sectionId = "jellyfin",
                     focusMemory = focusMemory,
@@ -525,6 +591,10 @@ fun HomeContents(
                     shouldCropLogo = shouldCropLogo,
                     leftEdgeFocusRequester = tabFocusRequester,
                     onChannelClick = onChannelClick,
+                    onChannelLongClick = {
+                        actionMenuLastWatchedFromHero = false
+                        actionMenuLastWatchedChannel = it
+                    },
                     homeViewModel = homeViewModel,
                     sectionId = "lastWatched",
                     focusMemory = focusMemory,
@@ -542,6 +612,7 @@ fun HomeContents(
                     shouldCropLogo = shouldCropLogo,
                     leftEdgeFocusRequester = tabFocusRequester,
                     onChannelClick = onChannelClick,
+                    onChannelLongClick = { actionMenuHotChannel = it },
                     homeViewModel = homeViewModel,
                     sectionId = "hot",
                     focusMemory = focusMemory,
@@ -561,6 +632,7 @@ fun HomeContents(
                     shouldCropLogo = shouldCropLogo,
                     leftEdgeFocusRequester = tabFocusRequester,
                     onProgramClick = onProgramClick,
+                    onProgramLongClick = { actionMenuPickup = it },
                     onNavigateToTab = onNavigateToTab,
                     homeViewModel = homeViewModel,
                     sectionId = "pickup",
@@ -580,6 +652,7 @@ fun HomeContents(
                     shouldCropLogo = shouldCropLogo,
                     leftEdgeFocusRequester = tabFocusRequester,
                     onReserveClick = onReserveClick,
+                    onReserveLongClick = { actionMenuReserve = it },
                     onNavigateToTab = onNavigateToTab,
                     homeViewModel = homeViewModel,
                     sectionId = "upcoming",
@@ -633,10 +706,31 @@ fun HomeContents(
     var showClearAllHistoryDialog by remember { mutableStateOf(false) }
 
     actionMenuHistory?.let { target ->
+        val matchedHistoryProgram = recentRecordings.find { it.id.toString() == target.program.id }
+        val historySeriesTarget = if (target.smbPath == null && !isTifBackend) {
+            resolveSeriesJumpTarget(
+                rawTitle = matchedHistoryProgram?.title ?: target.program.title,
+                explicitSeriesId = matchedHistoryProgram?.seriesId,
+                explicitSeriesName = matchedHistoryProgram?.seriesName,
+                groupedSeries = groupedSeries,
+            )
+        } else {
+            null
+        }
+        val restoreHistoryFocus = {
+            val targetId = target.program.id.toString()
+            if (actionMenuHistoryFromHero) {
+                actionMenuHistoryFromHero = false
+                externalFocusRequester.safeRequestFocus("HomeHeroHistoryActionDismiss")
+            } else {
+                focusMemory.remember(tabIndex, "history", targetId)
+            }
+        }
         WatchHistoryActionDialog(
             history = target,
             onPlay = {
                 actionMenuHistory = null
+                actionMenuHistoryFromHero = false
                 onHistoryClick(target)
             },
             onDelete = {
@@ -652,7 +746,10 @@ fun HomeContents(
                 homeViewModel.deleteWatchHistoryItem(target)
                 actionMenuHistory = null
                 showToast(AppStrings.TOAST_WATCH_HISTORY_DELETED)
-                if (neighborId != null) {
+                if (actionMenuHistoryFromHero) {
+                    actionMenuHistoryFromHero = false
+                    externalFocusRequester.safeRequestFocus("HomeHeroHistoryDeletedFallback")
+                } else if (neighborId != null) {
                     focusMemory.remember(tabIndex, "history", neighborId)
                 } else {
                     externalFocusRequester.safeRequestFocus("HomeHistoryDeletedFallback")
@@ -660,12 +757,536 @@ fun HomeContents(
             },
             onClearAll = {
                 actionMenuHistory = null
+                actionMenuHistoryFromHero = false
                 showClearAllHistoryDialog = true
             },
+            onOpenSeries = when {
+                historySeriesTarget != null -> {
+                    {
+                        actionMenuHistory = null
+                        actionMenuHistoryFromHero = false
+                        openSeriesJump(historySeriesTarget)
+                    }
+                }
+                target.smbPath != null -> {
+                    {
+                        actionMenuHistory = null
+                        actionMenuHistoryFromHero = false
+                        onShowSmbLibrary()
+                    }
+                }
+                else -> null
+            },
+            seriesLabel = when {
+                historySeriesTarget is SeriesJumpTarget.BySeriesId -> "シリーズを見る"
+                historySeriesTarget != null -> "関連録画を検索"
+                target.smbPath != null -> "SMB ライブラリ"
+                else -> "シリーズを見る"
+            },
             onDismiss = {
-                val targetId = target.program.id.toString()
                 actionMenuHistory = null
-                focusMemory.remember(tabIndex, "history", targetId)
+                restoreHistoryFocus()
+            },
+        )
+    }
+
+    actionMenuRecording?.let { program ->
+        val matchedHistory = watchHistory.firstOrNull { it.program.id == program.id.toString() }
+        val watchedPos = matchedHistory?.playback_position ?: program.playbackPosition
+        val spoilerTitle = maskSpoilerTitle(
+            program.title,
+            enabled = LocalSpoilerBlurEnabled.current,
+            isWatched = watchedPos > 5.0,
+        )
+        val broadcastDate = remember(program.startTime, timeFormat) {
+            runCatching {
+                ProgramTimeFormatter.formatDateTime(
+                    OffsetDateTime.parse(program.startTime).toDeviceTime(),
+                    timeFormat,
+                    "M/d(E)",
+                )
+            }.getOrDefault("")
+        }
+        val subtitle = listOfNotNull(
+            program.channel?.name?.takeIf { it.isNotBlank() },
+            broadcastDate.takeIf { it.isNotBlank() },
+        ).joinToString(" · ")
+        val seriesTarget = if (!isTifBackend) {
+            resolveSeriesJumpTarget(
+                rawTitle = program.title,
+                explicitSeriesId = program.seriesId,
+                explicitSeriesName = program.seriesName,
+                groupedSeries = groupedSeries,
+            )
+        } else null
+        val inMylist = program.id in mylistProgramIds
+        val actions = buildList {
+            add(
+                HomeActionItem(
+                    id = "play",
+                    label = if (watchedPos > 5.0) "続きから再生" else "再生する",
+                    icon = Icons.Default.PlayArrow,
+                    role = HomeActionRole.PRIMARY,
+                    onClick = {
+                        actionMenuRecording = null
+                        onRecordedClick(program)
+                    },
+                )
+            )
+            if (seriesTarget != null) {
+                add(
+                    HomeActionItem(
+                        id = "series",
+                        label = if (seriesTarget is SeriesJumpTarget.BySeriesId) "シリーズを見る" else "関連録画を検索",
+                        subtitle = seriesTarget.displayTitle,
+                        icon = Icons.Default.VideoLibrary,
+                        onClick = {
+                            actionMenuRecording = null
+                            openSeriesJump(seriesTarget)
+                        },
+                    )
+                )
+            }
+            val channelId = program.channel?.id?.takeIf { it.isNotBlank() }
+            if (channelId != null && !isTifBackend) {
+                add(
+                    HomeActionItem(
+                        id = "channel_recordings",
+                        label = "このチャンネルの録画を見る",
+                        subtitle = program.channel?.name,
+                        icon = Icons.Default.LiveTv,
+                        onClick = {
+                            actionMenuRecording = null
+                            openChannelRecordings(channelId)
+                        },
+                    )
+                )
+            }
+            if (backendType == "KONOMITV") {
+                add(
+                    HomeActionItem(
+                        id = "mylist",
+                        label = if (inMylist) "マイリストから削除" else "マイリストに追加",
+                        icon = if (inMylist) Icons.Default.Bookmark else Icons.Default.BookmarkBorder,
+                        onClick = {
+                            actionMenuRecording = null
+                            recordViewModel.toggleMylist(program)
+                            showToast(if (inMylist) "マイリストから削除しました" else "マイリストに追加しました")
+                            focusMemory.remember(tabIndex, "recentRecordings", program.id.toString())
+                        },
+                    )
+                )
+            }
+            if (!isTifBackend) {
+                add(
+                    HomeActionItem(
+                        id = "series_list",
+                        label = "シリーズ一覧を開く",
+                        icon = Icons.Default.List,
+                        onClick = {
+                            actionMenuRecording = null
+                            openSeriesList()
+                        },
+                    )
+                )
+            }
+        }
+        HomeActionDialog(
+            title = spoilerTitle,
+            subtitle = subtitle.takeIf { it.isNotBlank() },
+            actions = actions,
+            onDismiss = {
+                actionMenuRecording = null
+                focusMemory.remember(tabIndex, "recentRecordings", program.id.toString())
+            },
+        )
+    }
+
+    actionMenuJellyfin?.let { item ->
+        val title = if (item.isEpisode && !item.seriesName.isNullOrBlank()) {
+            item.seriesName
+        } else {
+            item.name
+        }
+        val subtitle = when {
+            item.isEpisode -> listOfNotNull(
+                item.indexNumber?.let { "第${it}話" },
+                item.name.takeIf { it.isNotBlank() && !item.seriesName.isNullOrBlank() },
+            ).joinToString(" · ")
+            item.isSeries -> listOfNotNull(
+                item.productionYear?.toString(),
+                item.unplayedItemCount?.takeIf { it > 0 }?.let { "未視聴 ${it}話" },
+                "シリーズ",
+            ).joinToString(" · ")
+            else -> listOfNotNull(item.productionYear?.toString(), "Jellyfin").joinToString(" · ")
+        }
+        val seriesTarget = resolveJellyfinSeriesTarget(item)
+        val actions = buildList {
+            if (!item.isSeries) {
+                add(
+                    HomeActionItem(
+                        id = "play",
+                        label = if (item.playbackPositionMs > 5_000L) "続きから再生" else "再生する",
+                        icon = Icons.Default.PlayArrow,
+                        role = HomeActionRole.PRIMARY,
+                        onClick = {
+                            actionMenuJellyfin = null
+                            onJellyfinClick(item)
+                        },
+                    )
+                )
+            }
+            if (seriesTarget != null) {
+                add(
+                    HomeActionItem(
+                        id = "series",
+                        label = "シリーズを開く",
+                        subtitle = seriesTarget.name,
+                        icon = Icons.Default.VideoLibrary,
+                        role = if (item.isSeries) HomeActionRole.PRIMARY else HomeActionRole.DEFAULT,
+                        onClick = {
+                            actionMenuJellyfin = null
+                            onOpenJellyfinSeries(seriesTarget)
+                        },
+                    )
+                )
+            }
+            add(
+                HomeActionItem(
+                    id = "library",
+                    label = "Jellyfin ライブラリを開く",
+                    icon = Icons.Default.List,
+                    onClick = {
+                        actionMenuJellyfin = null
+                        onShowJellyfinLibrary()
+                    },
+                )
+            )
+        }
+        HomeActionDialog(
+            title = title,
+            subtitle = subtitle.takeIf { it.isNotBlank() },
+            actions = actions,
+            onDismiss = {
+                actionMenuJellyfin = null
+                focusMemory.remember(tabIndex, "jellyfin", item.id)
+            },
+        )
+    }
+
+    actionMenuLastWatchedChannel?.let { channel ->
+        val liveChannel = resolveMatchingChannel(channel.id, groupedChannels) ?: channel
+        val present = liveChannel.programPresent
+        val presentTitle = present?.title?.takeIf { it.isNotBlank() }
+        val seriesTarget = if (presentTitle != null && !liveChannel.id.startsWith("tif:") && !isTifBackend) {
+            resolveSeriesJumpTarget(rawTitle = presentTitle, groupedSeries = groupedSeries)
+        } else null
+        val actions = buildList {
+            add(
+                HomeActionItem(
+                    id = "watch",
+                    label = "このチャンネルを視聴",
+                    subtitle = liveChannel.name,
+                    icon = Icons.Default.LiveTv,
+                    role = HomeActionRole.PRIMARY,
+                    onClick = {
+                        actionMenuLastWatchedChannel = null
+                        actionMenuLastWatchedFromHero = false
+                        onChannelClick(liveChannel)
+                    },
+                )
+            )
+            if (seriesTarget != null) {
+                add(
+                    HomeActionItem(
+                        id = "series",
+                        label = if (seriesTarget is SeriesJumpTarget.BySeriesId) "この番組のシリーズを見る" else "この番組の録画を検索",
+                        subtitle = seriesTarget.displayTitle,
+                        icon = Icons.Default.VideoLibrary,
+                        onClick = {
+                            actionMenuLastWatchedChannel = null
+                            actionMenuLastWatchedFromHero = false
+                            openSeriesJump(seriesTarget)
+                        },
+                    )
+                )
+            }
+            if (!liveChannel.id.startsWith("tif:") && !isTifBackend) {
+                add(
+                    HomeActionItem(
+                        id = "channel_recordings",
+                        label = "このチャンネルの録画を見る",
+                        subtitle = liveChannel.name,
+                        icon = Icons.Default.List,
+                        onClick = {
+                            actionMenuLastWatchedChannel = null
+                            actionMenuLastWatchedFromHero = false
+                            openChannelRecordings(liveChannel.id)
+                        },
+                    )
+                )
+            }
+            if (!liveChannel.isJellyfin) {
+                add(
+                    HomeActionItem(
+                        id = "epg",
+                        label = "番組表で開く",
+                        subtitle = liveChannel.name,
+                        icon = Icons.Default.DateRange,
+                        onClick = {
+                            actionMenuLastWatchedChannel = null
+                            actionMenuLastWatchedFromHero = false
+                            onOpenEpgAt(liveChannel.id, liveChannel.type, present?.startTime)
+                        },
+                    )
+                )
+            }
+        }
+        HomeActionDialog(
+            title = presentTitle ?: liveChannel.name,
+            subtitle = if (presentTitle != null) liveChannel.name else null,
+            actions = actions,
+            onDismiss = {
+                actionMenuLastWatchedChannel = null
+                if (actionMenuLastWatchedFromHero) {
+                    actionMenuLastWatchedFromHero = false
+                    externalFocusRequester.safeRequestFocus("HomeHeroChannelActionDismiss")
+                } else {
+                    focusMemory.remember(tabIndex, "lastWatched", channel.id)
+                }
+            },
+        )
+    }
+
+    actionMenuHotChannel?.let { uiState ->
+        val channel = uiState.channel
+        val programTitle = uiState.programTitle.takeIf { it.isNotBlank() }
+        val seriesTarget = if (programTitle != null && !channel.id.startsWith("tif:") && !isTifBackend) {
+            resolveSeriesJumpTarget(rawTitle = programTitle, groupedSeries = groupedSeries)
+        } else null
+        val actions = buildList {
+            add(
+                HomeActionItem(
+                    id = "watch",
+                    label = "このチャンネルを視聴",
+                    subtitle = uiState.name,
+                    icon = Icons.Default.LiveTv,
+                    role = HomeActionRole.PRIMARY,
+                    onClick = {
+                        actionMenuHotChannel = null
+                        onChannelClick(channel)
+                    },
+                )
+            )
+            if (seriesTarget != null) {
+                add(
+                    HomeActionItem(
+                        id = "series",
+                        label = if (seriesTarget is SeriesJumpTarget.BySeriesId) "この番組のシリーズを見る" else "この番組の録画を検索",
+                        subtitle = seriesTarget.displayTitle,
+                        icon = Icons.Default.VideoLibrary,
+                        onClick = {
+                            actionMenuHotChannel = null
+                            openSeriesJump(seriesTarget)
+                        },
+                    )
+                )
+            }
+            if (!channel.id.startsWith("tif:") && !isTifBackend) {
+                add(
+                    HomeActionItem(
+                        id = "channel_recordings",
+                        label = "このチャンネルの録画を見る",
+                        subtitle = uiState.name,
+                        icon = Icons.Default.List,
+                        onClick = {
+                            actionMenuHotChannel = null
+                            openChannelRecordings(channel.id)
+                        },
+                    )
+                )
+            }
+            if (!channel.isJellyfin) {
+                add(
+                    HomeActionItem(
+                        id = "epg",
+                        label = "番組表で開く",
+                        subtitle = uiState.name,
+                        icon = Icons.Default.DateRange,
+                        onClick = {
+                            actionMenuHotChannel = null
+                            onOpenEpgAt(channel.id, channel.type, channel.programPresent?.startTime)
+                        },
+                    )
+                )
+            }
+        }
+        HomeActionDialog(
+            title = programTitle ?: uiState.name,
+            subtitle = "${uiState.name} · ${uiState.jikkyoForce ?: 0} コメ/分",
+            actions = actions,
+            onDismiss = {
+                actionMenuHotChannel = null
+                focusMemory.remember(tabIndex, "hot", channel.id)
+            },
+        )
+    }
+
+    actionMenuPickup?.let { (program, channelName) ->
+        val startFormat = remember(program.start_time, timeFormat) {
+            runCatching {
+                ProgramTimeFormatter.formatDateTime(
+                    OffsetDateTime.parse(program.start_time).toDeviceTime(),
+                    timeFormat,
+                    "M/d(E) HH:mm",
+                )
+            }.getOrDefault("")
+        }
+        val matchedChannel = resolveMatchingChannel(program.channel_id, groupedChannels)
+        val seriesTarget = if (!isTifBackend) {
+            resolveSeriesJumpTarget(rawTitle = program.title, groupedSeries = groupedSeries)
+        } else null
+        val actions = buildList {
+            add(
+                HomeActionItem(
+                    id = "detail",
+                    label = "番組詳細・録画予約",
+                    icon = Icons.Default.Info,
+                    role = HomeActionRole.PRIMARY,
+                    onClick = {
+                        actionMenuPickup = null
+                        onProgramClick(program)
+                    },
+                )
+            )
+            if (seriesTarget != null) {
+                add(
+                    HomeActionItem(
+                        id = "series",
+                        label = if (seriesTarget is SeriesJumpTarget.BySeriesId) "シリーズを見る" else "関連録画を検索",
+                        subtitle = seriesTarget.displayTitle,
+                        icon = Icons.Default.VideoLibrary,
+                        onClick = {
+                            actionMenuPickup = null
+                            openSeriesJump(seriesTarget)
+                        },
+                    )
+                )
+            }
+            add(
+                HomeActionItem(
+                    id = "epg",
+                    label = "番組表で開く",
+                    subtitle = channelName,
+                    icon = Icons.Default.DateRange,
+                    onClick = {
+                        actionMenuPickup = null
+                        onOpenEpgAt(program.channel_id, matchedChannel?.type, program.start_time)
+                    },
+                )
+            )
+            if (matchedChannel != null) {
+                add(
+                    HomeActionItem(
+                        id = "watch",
+                        label = "このチャンネルを視聴",
+                        subtitle = matchedChannel.name,
+                        icon = Icons.Default.LiveTv,
+                        onClick = {
+                            actionMenuPickup = null
+                            onChannelClick(matchedChannel)
+                        },
+                    )
+                )
+            }
+        }
+        HomeActionDialog(
+            title = program.title,
+            subtitle = listOfNotNull(startFormat.takeIf { it.isNotBlank() }, channelName.takeIf { it.isNotBlank() }).joinToString(" · "),
+            actions = actions,
+            onDismiss = {
+                actionMenuPickup = null
+                focusMemory.remember(tabIndex, "pickup", program.id)
+            },
+        )
+    }
+
+    actionMenuReserve?.let { reserve ->
+        val startFormat = remember(reserve.program.startTime, timeFormat) {
+            runCatching {
+                ProgramTimeFormatter.formatDateTime(
+                    OffsetDateTime.parse(reserve.program.startTime).toDeviceTime(),
+                    timeFormat,
+                    "M/d(E) HH:mm",
+                )
+            }.getOrDefault("")
+        }
+        val matchedChannel = resolveMatchingChannel(reserve.channel.id, groupedChannels)
+        val seriesTarget = if (!isTifBackend) {
+            resolveSeriesJumpTarget(rawTitle = reserve.program.title, groupedSeries = groupedSeries)
+        } else null
+        val actions = buildList {
+            add(
+                HomeActionItem(
+                    id = "detail",
+                    label = "予約詳細・設定",
+                    icon = Icons.Default.Info,
+                    role = HomeActionRole.PRIMARY,
+                    onClick = {
+                        actionMenuReserve = null
+                        onReserveClick(reserve)
+                    },
+                )
+            )
+            if (seriesTarget != null) {
+                add(
+                    HomeActionItem(
+                        id = "series",
+                        label = if (seriesTarget is SeriesJumpTarget.BySeriesId) "シリーズを見る" else "関連録画を検索",
+                        subtitle = seriesTarget.displayTitle,
+                        icon = Icons.Default.VideoLibrary,
+                        onClick = {
+                            actionMenuReserve = null
+                            openSeriesJump(seriesTarget)
+                        },
+                    )
+                )
+            }
+            add(
+                HomeActionItem(
+                    id = "epg",
+                    label = "番組表で開く",
+                    subtitle = reserve.channel.name,
+                    icon = Icons.Default.DateRange,
+                    onClick = {
+                        actionMenuReserve = null
+                        onOpenEpgAt(
+                            reserve.channel.id,
+                            reserve.channel.type.takeIf { it.isNotBlank() } ?: matchedChannel?.type,
+                            reserve.program.startTime,
+                        )
+                    },
+                )
+            )
+            add(
+                HomeActionItem(
+                    id = "reserves",
+                    label = "録画予約リストを開く",
+                    icon = Icons.Default.List,
+                    onClick = {
+                        actionMenuReserve = null
+                        onNavigateToTab("録画予約")
+                    },
+                )
+            )
+        }
+        HomeActionDialog(
+            title = reserve.program.title,
+            subtitle = listOfNotNull(startFormat.takeIf { it.isNotBlank() }, reserve.channel.name.takeIf { it.isNotBlank() }).joinToString(" · "),
+            actions = actions,
+            onDismiss = {
+                actionMenuReserve = null
+                focusMemory.remember(tabIndex, "upcoming", reserve.id.toString())
             },
         )
     }

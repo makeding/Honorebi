@@ -123,6 +123,7 @@ fun HomeLauncherScreen(
     onShowSeriesList: () -> Unit = {},
     onShowSmbLibrary: () -> Unit = {},
     onShowJellyfinLibrary: () -> Unit = {},
+    onOpenJellyfinSeries: (JellyfinVodItem) -> Unit = { onShowJellyfinLibrary() },
     onJellyfinSelected: (JellyfinVodItem) -> Unit = {},
     onSmbSelected: (com.beeregg2001.komorebi.ui.video.smb.SmbItem, Long) -> Unit = { _, _ -> },
     onShowOnAir: () -> Unit = {},
@@ -741,7 +742,33 @@ fun HomeLauncherScreen(
                                 onShowSeriesList = onShowSeriesList,
                                 onShowSmbLibrary = onShowSmbLibrary,
                                 onShowJellyfinLibrary = onShowJellyfinLibrary,
+                                onOpenJellyfinSeries = onOpenJellyfinSeries,
                                 onJellyfinClick = onJellyfinSelected,
+                                onOpenEpgAt = { channelId, broadcastType, startTimeIso ->
+                                    val epgTab = LauncherTab.EPG.takeIf { it in visibleTabs }
+                                    if (epgTab != null) {
+                                        epgViewModel.ensureInitialDataLoaded()
+                                        val resolvedType = broadcastType?.takeIf { it in groupedChannels.keys }
+                                            ?: groupedChannels.values.flatten()
+                                                .firstOrNull { it.id == channelId }
+                                                ?.type
+                                                ?.takeIf { it in groupedChannels.keys }
+                                        if (resolvedType != null) {
+                                            epgViewModel.updateBroadcastingType(resolvedType)
+                                        }
+                                        val targetTime = startTimeIso?.let {
+                                            runCatching { java.time.OffsetDateTime.parse(it) }.getOrNull()
+                                        } ?: java.time.OffsetDateTime.now()
+                                        epgViewModel.saveEpgFocus(channelId, targetTime)
+                                        epgViewModel.updateTargetTime(targetTime)
+                                        val targetIndex = visibleTabs.indexOf(epgTab)
+                                        suppressInitialRailExpand = false
+                                        tabController.selectTab(epgTab, immediate = true)
+                                        ui.selectedTabIndex = targetIndex
+                                        ui.onTabSelected(targetIndex, onTabChange, homeViewModel)
+                                        focusMemory.requestContent(targetIndex)
+                                    }
+                                },
                                 onShowOnAir = openOnAirTab,
                                 onOpenSettings = { onSettingsToggle(true) },
                                 showInputSource = showInputSource,

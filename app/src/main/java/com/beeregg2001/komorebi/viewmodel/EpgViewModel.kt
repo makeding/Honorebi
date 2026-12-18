@@ -437,7 +437,9 @@ class EpgViewModel @OptIn(UnstableApi::class)
 
     fun updateTargetTime(time: OffsetDateTime) {
         currentTargetTime = time
-        sliceAndEmitEpgData()
+        if (fullEpgData.isNotEmpty()) {
+            sliceAndEmitEpgData()
+        }
     }
 
     private fun getTvDayStart(time: OffsetDateTime): OffsetDateTime {
