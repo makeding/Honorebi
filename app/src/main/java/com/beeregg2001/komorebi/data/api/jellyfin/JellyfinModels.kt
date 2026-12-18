@@ -128,6 +128,52 @@ fun androidTvVodDeviceProfile(): JellyfinDeviceProfile = JellyfinDeviceProfile(
     ),
 )
 
+fun androidTvAudioDeviceProfile(): JellyfinDeviceProfile = JellyfinDeviceProfile(
+    name = "Honorebi Android TV Audio",
+    maxStreamingBitrate = 140_000_000L,
+    directPlayProfiles = listOf(
+        JellyfinDirectPlayProfile(
+            container = "flac,alac,mp3,aac,m4a,m4b,mp4,ogg,oga,opus,webm,weba,wav,wma,dsf,dff,aiff,aif,mka,wv,ape",
+            type = "Audio",
+            videoCodec = null,
+            audioCodec = null,
+        ),
+    ),
+    transcodingProfiles = listOf(
+        JellyfinTranscodingProfile(
+            container = "ts",
+            type = "Audio",
+            videoCodec = null,
+            audioCodec = "aac",
+            protocol = "hls",
+            context = "Streaming",
+            minSegments = 1,
+            breakOnNonKeyFrames = true,
+        ),
+        JellyfinTranscodingProfile(
+            container = "mp3",
+            type = "Audio",
+            videoCodec = null,
+            audioCodec = "mp3",
+            protocol = "http",
+            context = "Streaming",
+            minSegments = null,
+            breakOnNonKeyFrames = null,
+        ),
+        JellyfinTranscodingProfile(
+            container = "aac",
+            type = "Audio",
+            videoCodec = null,
+            audioCodec = "aac",
+            protocol = "http",
+            context = "Streaming",
+            minSegments = null,
+            breakOnNonKeyFrames = null,
+        ),
+    ),
+    subtitleProfiles = emptyList(),
+)
+
 data class JellyfinDirectPlayProfile(
     @SerializedName("Container") val container: String? = null,
     @SerializedName("Type") val type: String = "Video",
@@ -138,12 +184,12 @@ data class JellyfinDirectPlayProfile(
 data class JellyfinTranscodingProfile(
     @SerializedName("Container") val container: String = "ts",
     @SerializedName("Type") val type: String = "Video",
-    @SerializedName("VideoCodec") val videoCodec: String = "h264",
+    @SerializedName("VideoCodec") val videoCodec: String? = "h264",
     @SerializedName("AudioCodec") val audioCodec: String = "aac",
     @SerializedName("Protocol") val protocol: String = "hls",
     @SerializedName("Context") val context: String = "Streaming",
-    @SerializedName("MinSegments") val minSegments: Int = 1,
-    @SerializedName("BreakOnNonKeyFrames") val breakOnNonKeyFrames: Boolean = true,
+    @SerializedName("MinSegments") val minSegments: Int? = 1,
+    @SerializedName("BreakOnNonKeyFrames") val breakOnNonKeyFrames: Boolean? = true,
 )
 
 data class JellyfinPlaybackInfoResponse(
@@ -180,6 +226,9 @@ data class JellyfinMediaStreamDto(
     @SerializedName("DeliveryMethod") val deliveryMethod: String? = null,
     @SerializedName("DeliveryUrl") val deliveryUrl: String? = null,
     @SerializedName("Channels") val channels: Int? = null,
+    @SerializedName("BitDepth") val bitDepth: Int? = null,
+    @SerializedName("SampleRate") val sampleRate: Int? = null,
+    @SerializedName("BitRate") val bitRate: Int? = null,
 )
 
 // --- UserViews ---
@@ -198,7 +247,7 @@ data class JellyfinUserViewDto(
 
 /**
  * Standard Jellyfin CollectionType values for UserViews filtering.
- * Phase 1 skips Music libraries cleanly while remaining extensible for Phase 2 VOD/library browsing.
+ * Music and Playlists libraries are supported alongside Video/Live TV; Books remain skipped.
  */
 object JellyfinCollectionType {
     const val LIVE_TV = "livetv"
@@ -211,7 +260,7 @@ object JellyfinCollectionType {
     const val PLAYLISTS = "playlists"
     const val BOOKS = "books"
 
-    val PHASE1_SKIPPED_TYPES: Set<String> = setOf(MUSIC, BOOKS)
+    val PHASE1_SKIPPED_TYPES: Set<String> = setOf(BOOKS)
 
     fun isSupportedInPhase1(collectionType: String?): Boolean =
         collectionType == null || collectionType.lowercase() !in PHASE1_SKIPPED_TYPES
@@ -254,6 +303,12 @@ data class JellyfinVodItemDto(
     @SerializedName("CommunityRating") val communityRating: Float? = null,
     @SerializedName("Path") val path: String? = null,
     @SerializedName("MediaSources") val mediaSources: List<JellyfinMediaSourceDto>? = null,
+    @SerializedName("Artists") val artists: List<String>? = null,
+    @SerializedName("AlbumArtist") val albumArtist: String? = null,
+    @SerializedName("AlbumId") val albumId: String? = null,
+    @SerializedName("Album") val album: String? = null,
+    @SerializedName("AlbumPrimaryImageTag") val albumPrimaryImageTag: String? = null,
+    @SerializedName("ChildCount") val childCount: Int? = null,
 )
 
 data class JellyfinVodItem(
@@ -280,6 +335,19 @@ data class JellyfinVodItem(
     val communityRating: Float? = null,
     val unplayedItemCount: Int? = null,
     val path: String? = null,
+    val artists: List<String> = emptyList(),
+    val albumArtist: String? = null,
+    val albumId: String? = null,
+    val albumName: String? = null,
+    val isFavorite: Boolean = false,
+    val primaryImageTag: String? = null,
+    val albumPrimaryImageTag: String? = null,
+    val audioCodec: String? = null,
+    val bitDepth: Int? = null,
+    val sampleRate: Int? = null,
+    val channels: Int? = null,
+    val audioBitrate: Int? = null,
+    val childCount: Int? = null,
 ) {
     val durationMs: Long
         get() = ((runTimeTicks ?: 0L) / TICKS_PER_MS).coerceAtLeast(0L)
@@ -308,6 +376,24 @@ data class JellyfinVodItem(
     val isEpisode: Boolean
         get() = type.equals(TYPE_EPISODE, ignoreCase = true)
 
+    val isMusicAlbum: Boolean
+        get() = type.equals(TYPE_MUSIC_ALBUM, ignoreCase = true)
+
+    val isMusicArtist: Boolean
+        get() = type.equals(TYPE_MUSIC_ARTIST, ignoreCase = true)
+
+    val isAudio: Boolean
+        get() = type.equals(TYPE_AUDIO, ignoreCase = true)
+
+    val isPlaylist: Boolean
+        get() = type.equals(TYPE_PLAYLIST, ignoreCase = true)
+
+    val displayArtist: String
+        get() = artists.joinToString(", ").ifBlank { albumArtist.orEmpty() }
+
+    val effectiveArtworkItemId: String
+        get() = if (hasPrimaryImage) id else if (isAudio && !albumId.isNullOrBlank()) albumId else id
+
     companion object {
         const val TICKS_PER_MS = 10_000L
         const val TYPE_MOVIE = "Movie"
@@ -315,6 +401,10 @@ data class JellyfinVodItem(
         const val TYPE_SEASON = "Season"
         const val TYPE_EPISODE = "Episode"
         const val TYPE_VIDEO = "Video"
+        const val TYPE_MUSIC_ALBUM = "MusicAlbum"
+        const val TYPE_MUSIC_ARTIST = "MusicArtist"
+        const val TYPE_AUDIO = "Audio"
+        const val TYPE_PLAYLIST = "Playlist"
     }
 }
 
@@ -336,6 +426,9 @@ data class JellyfinAudioStreamInfo(
     val codec: String? = null,
     val channels: Int? = null,
     val isDefault: Boolean = false,
+    val bitDepth: Int? = null,
+    val sampleRate: Int? = null,
+    val bitRate: Int? = null,
 )
 
 data class JellyfinSubtitleStreamInfo(
@@ -390,6 +483,35 @@ data class JellyfinPlaybackStopRequest(
     @SerializedName("PlaySessionId") val playSessionId: String,
     @SerializedName("PositionTicks") val positionTicks: Long,
 )
+
+// --- Audio/{itemId}/Lyrics ---
+
+data class JellyfinLyricsMetadataDto(
+    @SerializedName("Artist") val artist: String? = null,
+    @SerializedName("Album") val album: String? = null,
+    @SerializedName("Title") val title: String? = null,
+    @SerializedName("Author") val author: String? = null,
+    @SerializedName("Length") val length: Long? = null,
+    @SerializedName("IsSynced") val isSynced: Boolean? = null,
+)
+
+data class JellyfinLyricLineDto(
+    @SerializedName("Start") val start: Long? = null,
+    @SerializedName("Text") val text: String? = null,
+)
+
+data class JellyfinLyricsResponse(
+    @SerializedName("Metadata") val metadata: JellyfinLyricsMetadataDto? = null,
+    @SerializedName("Lyrics") val lyrics: List<JellyfinLyricLineDto>? = null,
+)
+
+data class JellyfinLyricLine(
+    val startTicks: Long? = null,
+    val text: String,
+) {
+    val startMs: Long?
+        get() = startTicks?.let { (it / JellyfinVodItem.TICKS_PER_MS).coerceAtLeast(0L) }
+}
 
 // --- Error ---
 

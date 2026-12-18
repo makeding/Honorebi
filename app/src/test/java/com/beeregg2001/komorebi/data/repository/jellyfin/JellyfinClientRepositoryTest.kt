@@ -318,7 +318,7 @@ class JellyfinClientRepositoryTest {
     }
 
     @Test
-    fun getUserViews_skipsMusicInPhase1() = runBlocking {
+    fun getUserViews_includesMusicAndPlaylists() = runBlocking {
         server.enqueue(
             MockResponse()
                 .setResponseCode(200)
@@ -328,7 +328,8 @@ class JellyfinClientRepositoryTest {
                       "Items": [
                         {"Id": "v1", "Name": "Live TV", "CollectionType": "${JellyfinCollectionType.LIVE_TV}"},
                         {"Id": "v2", "Name": "Music", "CollectionType": "${JellyfinCollectionType.MUSIC}"},
-                        {"Id": "v3", "Name": "Movies", "CollectionType": "${JellyfinCollectionType.MOVIES}"}
+                        {"Id": "v3", "Name": "Movies", "CollectionType": "${JellyfinCollectionType.MOVIES}"},
+                        {"Id": "v4", "Name": "Playlists", "CollectionType": "${JellyfinCollectionType.PLAYLISTS}"}
                       ]
                     }
                     """.trimIndent(),
@@ -336,7 +337,7 @@ class JellyfinClientRepositoryTest {
         )
 
         val views = repository.getUserViews(config).getOrThrow()
-        assertEquals(listOf("v1", "v3"), views.map { it.id })
+        assertEquals(listOf("v1", "v2", "v3", "v4"), views.map { it.id })
     }
 
     @Test
@@ -358,7 +359,7 @@ class JellyfinClientRepositoryTest {
         )
 
         val views = repository.getUserViews(config).getOrThrow()
-        assertEquals(listOf("v1"), views.map { it.id })
+        assertEquals(listOf("v1", "v3"), views.map { it.id })
     }
 
     @Test

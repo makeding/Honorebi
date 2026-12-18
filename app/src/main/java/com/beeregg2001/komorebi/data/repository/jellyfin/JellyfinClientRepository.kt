@@ -10,8 +10,11 @@ import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinAuthenticateRequest
 import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinChannelDto
 import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinChannelsResponse
 import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinCollectionType
+import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinDeviceProfile
 import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinErrorResponse
 import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinItemsResponse
+import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinLyricLine
+import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinLyricsResponse
 import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinMediaStreamDto
 import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinPlaybackInfoRequest
 import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinPlaybackInfoResponse
@@ -23,12 +26,14 @@ import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinProgramDto
 import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinProgramsResponse
 import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinServerConfig
 import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinSubtitleStreamInfo
+import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinUserDataDto
 import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinUserViewDto
 import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinUserViewsResponse
 import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinVodItem
 import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinVodItemDto
 import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinVodPage
 import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinVodPlaybackInfo
+import com.beeregg2001.komorebi.data.api.jellyfin.androidTvAudioDeviceProfile
 import com.beeregg2001.komorebi.data.api.jellyfin.androidTvVodDeviceProfile
 import com.beeregg2001.komorebi.data.model.Channel
 import com.beeregg2001.komorebi.data.model.ChannelCapabilities
@@ -299,6 +304,309 @@ class JellyfinClientRepository @Inject constructor(
         startIndex: Int = 0,
         limit: Int = 60,
     ): Result<JellyfinVodPage> = runCatching {
+        queryUserItems(
+            config = config,
+            parentId = parentId,
+            itemTypes = itemTypes,
+            searchTerm = searchTerm,
+            sortBy = sortBy,
+            sortOrder = sortOrder,
+            startIndex = startIndex,
+            limit = limit,
+        )
+    }
+
+    suspend fun getMusicItems(
+        config: JellyfinServerConfig,
+        parentId: String? = null,
+        itemTypes: List<String> = listOf(JellyfinVodItem.TYPE_MUSIC_ALBUM),
+        albumIds: List<String> = emptyList(),
+        albumArtistIds: List<String> = emptyList(),
+        artistIds: List<String> = emptyList(),
+        favoritesOnly: Boolean = false,
+        searchTerm: String? = null,
+        sortBy: String = "SortName",
+        sortOrder: String = "Ascending",
+        startIndex: Int = 0,
+        limit: Int = 60,
+    ): Result<JellyfinVodPage> = runCatching {
+        queryUserItems(
+            config = config,
+            parentId = parentId,
+            itemTypes = itemTypes,
+            albumIds = albumIds,
+            albumArtistIds = albumArtistIds,
+            artistIds = artistIds,
+            filters = if (favoritesOnly) listOf("IsFavorite") else emptyList(),
+            searchTerm = searchTerm,
+            sortBy = sortBy,
+            sortOrder = sortOrder,
+            startIndex = startIndex,
+            limit = limit,
+        )
+    }
+
+    suspend fun getMusicAlbums(
+        config: JellyfinServerConfig,
+        parentId: String? = null,
+        albumArtistId: String? = null,
+        favoritesOnly: Boolean = false,
+        searchTerm: String? = null,
+        sortBy: String = "SortName",
+        sortOrder: String = "Ascending",
+        startIndex: Int = 0,
+        limit: Int = 60,
+    ): Result<JellyfinVodPage> = getMusicItems(
+        config = config,
+        parentId = parentId,
+        itemTypes = listOf(JellyfinVodItem.TYPE_MUSIC_ALBUM),
+        albumArtistIds = listOfNotNull(albumArtistId?.trim()?.takeIf { it.isNotEmpty() }),
+        favoritesOnly = favoritesOnly,
+        searchTerm = searchTerm,
+        sortBy = sortBy,
+        sortOrder = sortOrder,
+        startIndex = startIndex,
+        limit = limit,
+    )
+
+    suspend fun getMusicArtists(
+        config: JellyfinServerConfig,
+        parentId: String? = null,
+        favoritesOnly: Boolean = false,
+        searchTerm: String? = null,
+        sortBy: String = "SortName",
+        sortOrder: String = "Ascending",
+        startIndex: Int = 0,
+        limit: Int = 60,
+    ): Result<JellyfinVodPage> = getMusicItems(
+        config = config,
+        parentId = parentId,
+        itemTypes = listOf(JellyfinVodItem.TYPE_MUSIC_ARTIST),
+        favoritesOnly = favoritesOnly,
+        searchTerm = searchTerm,
+        sortBy = sortBy,
+        sortOrder = sortOrder,
+        startIndex = startIndex,
+        limit = limit,
+    )
+
+    suspend fun getMusicTracks(
+        config: JellyfinServerConfig,
+        parentId: String? = null,
+        albumId: String? = null,
+        artistId: String? = null,
+        favoritesOnly: Boolean = false,
+        searchTerm: String? = null,
+        sortBy: String = "SortName",
+        sortOrder: String = "Ascending",
+        startIndex: Int = 0,
+        limit: Int = 60,
+    ): Result<JellyfinVodPage> = getMusicItems(
+        config = config,
+        parentId = parentId,
+        itemTypes = listOf(JellyfinVodItem.TYPE_AUDIO),
+        albumIds = listOfNotNull(albumId?.trim()?.takeIf { it.isNotEmpty() }),
+        artistIds = listOfNotNull(artistId?.trim()?.takeIf { it.isNotEmpty() }),
+        favoritesOnly = favoritesOnly,
+        searchTerm = searchTerm,
+        sortBy = sortBy,
+        sortOrder = sortOrder,
+        startIndex = startIndex,
+        limit = limit,
+    )
+
+    suspend fun getPlaylists(
+        config: JellyfinServerConfig,
+        parentId: String? = null,
+        searchTerm: String? = null,
+        sortBy: String = "SortName",
+        sortOrder: String = "Ascending",
+        startIndex: Int = 0,
+        limit: Int = 60,
+    ): Result<JellyfinVodPage> = getMusicItems(
+        config = config,
+        parentId = parentId,
+        itemTypes = listOf(JellyfinVodItem.TYPE_PLAYLIST),
+        searchTerm = searchTerm,
+        sortBy = sortBy,
+        sortOrder = sortOrder,
+        startIndex = startIndex,
+        limit = limit,
+    )
+
+    suspend fun getAlbumTracks(
+        config: JellyfinServerConfig,
+        albumId: String,
+        limit: Int = 200,
+    ): Result<List<JellyfinVodItem>> = runCatching {
+        val cleanAlbumId = albumId.trim()
+        if (cleanAlbumId.isEmpty()) {
+            throw JellyfinApiException("Jellyfin のアルバム ID が不正です。")
+        }
+        queryUserItems(
+            config = config,
+            itemTypes = listOf(JellyfinVodItem.TYPE_AUDIO),
+            albumIds = listOf(cleanAlbumId),
+            sortBy = "ParentIndexNumber,IndexNumber,SortName",
+            sortOrder = "Ascending",
+            limit = limit,
+        ).items
+    }
+
+    suspend fun getArtistAlbums(
+        config: JellyfinServerConfig,
+        artistId: String,
+        sortBy: String = "PremiereDate,SortName",
+        sortOrder: String = "Descending",
+        limit: Int = 100,
+    ): Result<List<JellyfinVodItem>> = runCatching {
+        val cleanArtistId = artistId.trim()
+        if (cleanArtistId.isEmpty()) {
+            throw JellyfinApiException("Jellyfin のアーティスト ID が不正です。")
+        }
+        queryUserItems(
+            config = config,
+            itemTypes = listOf(JellyfinVodItem.TYPE_MUSIC_ALBUM),
+            albumArtistIds = listOf(cleanArtistId),
+            sortBy = sortBy,
+            sortOrder = sortOrder,
+            limit = limit,
+        ).items
+    }
+
+    suspend fun getPlaylistItems(
+        config: JellyfinServerConfig,
+        playlistId: String,
+        startIndex: Int = 0,
+        limit: Int = 200,
+    ): Result<List<JellyfinVodItem>> = runCatching {
+        val baseUrl = requireReadyConfig(config)
+        val cleanPlaylistId = playlistId.trim()
+        if (cleanPlaylistId.isEmpty()) {
+            throw JellyfinApiException("Jellyfin のプレイリスト ID が不正です。")
+        }
+        val url = baseUrl.newBuilder()
+            .addPathSegments("Playlists/$cleanPlaylistId/Items")
+            .addQueryParameter("UserId", config.userId)
+            .addQueryParameter("Fields", VOD_ITEM_FIELDS)
+            .addQueryParameter("EnableImages", "true")
+            .addQueryParameter("EnableUserData", "true")
+            .addQueryParameter("StartIndex", startIndex.coerceAtLeast(0).toString())
+            .addQueryParameter("Limit", limit.coerceAtLeast(1).toString())
+            .build()
+
+        val request = authorizedRequestBuilder(url, baseUrl, config)
+            .get()
+            .build()
+
+        val response = executeJson<JellyfinItemsResponse>(request)
+        response.items.orEmpty().mapNotNull(::mapVodItem)
+    }
+
+    suspend fun getRecentlyPlayedAudio(
+        config: JellyfinServerConfig,
+        parentId: String? = null,
+        limit: Int = 30,
+    ): Result<List<JellyfinVodItem>> = runCatching {
+        queryUserItems(
+            config = config,
+            parentId = parentId,
+            itemTypes = listOf(JellyfinVodItem.TYPE_AUDIO),
+            filters = listOf("IsPlayed"),
+            sortBy = "DatePlayed",
+            sortOrder = "Descending",
+            limit = limit,
+        ).items
+    }
+
+    suspend fun getAudioLyrics(
+        config: JellyfinServerConfig,
+        itemId: String,
+    ): Result<List<JellyfinLyricLine>> = runCatching {
+        val baseUrl = requireReadyConfig(config)
+        val cleanItemId = itemId.trim()
+        if (cleanItemId.isEmpty()) {
+            throw JellyfinApiException("Jellyfin のアイテム ID が不正です。")
+        }
+        val url = baseUrl.newBuilder()
+            .addPathSegments("Audio/$cleanItemId/Lyrics")
+            .build()
+
+        val request = authorizedRequestBuilder(url, baseUrl, config)
+            .get()
+            .build()
+
+        val rawBody = try {
+            executeRaw(request)
+        } catch (e: JellyfinApiException) {
+            if (e.statusCode == 404) {
+                return@runCatching emptyList()
+            }
+            throw e
+        }
+        if (rawBody.isBlank()) {
+            return@runCatching emptyList()
+        }
+        val response = try {
+            gson.fromJson(rawBody, JellyfinLyricsResponse::class.java)
+        } catch (e: Exception) {
+            throw JellyfinApiException("Jellyfin の歌詞データ解析に失敗しました。", cause = e)
+        } ?: return@runCatching emptyList()
+
+        response.lyrics.orEmpty().mapNotNull { line ->
+            line.text?.let { text ->
+                JellyfinLyricLine(
+                    startTicks = line.start,
+                    text = text,
+                )
+            }
+        }
+    }
+
+    suspend fun setItemFavorite(
+        config: JellyfinServerConfig,
+        itemId: String,
+        isFavorite: Boolean,
+    ): Result<Boolean> = runCatching {
+        val baseUrl = requireReadyConfig(config)
+        val cleanItemId = itemId.trim()
+        if (cleanItemId.isEmpty()) {
+            throw JellyfinApiException("Jellyfin のアイテム ID が不正です。")
+        }
+        val url = baseUrl.newBuilder()
+            .addPathSegments("Users/${config.userId}/FavoriteItems/$cleanItemId")
+            .build()
+
+        val builder = authorizedRequestBuilder(url, baseUrl, config)
+        val request = if (isFavorite) {
+            builder.post("".toRequestBody(null)).build()
+        } else {
+            builder.delete().build()
+        }
+
+        val rawBody = executeRaw(request)
+        if (rawBody.isBlank()) {
+            isFavorite
+        } else {
+            runCatching { gson.fromJson(rawBody, JellyfinUserDataDto::class.java)?.isFavorite }.getOrNull()
+                ?: isFavorite
+        }
+    }
+
+    private suspend fun queryUserItems(
+        config: JellyfinServerConfig,
+        parentId: String? = null,
+        itemTypes: List<String> = emptyList(),
+        albumIds: List<String> = emptyList(),
+        albumArtistIds: List<String> = emptyList(),
+        artistIds: List<String> = emptyList(),
+        filters: List<String> = emptyList(),
+        searchTerm: String? = null,
+        sortBy: String = "SortName",
+        sortOrder: String = "Ascending",
+        startIndex: Int = 0,
+        limit: Int = 60,
+    ): JellyfinVodPage {
         val baseUrl = requireReadyConfig(config)
         val urlBuilder = baseUrl.newBuilder()
             .addPathSegments("Users/${config.userId}/Items")
@@ -318,6 +626,22 @@ class JellyfinClientRepository @Inject constructor(
         if (cleanedTypes.isNotEmpty()) {
             urlBuilder.addQueryParameter("IncludeItemTypes", cleanedTypes.joinToString(","))
         }
+        val cleanedAlbumIds = albumIds.map { it.trim() }.filter { it.isNotEmpty() }
+        if (cleanedAlbumIds.isNotEmpty()) {
+            urlBuilder.addQueryParameter("AlbumIds", cleanedAlbumIds.joinToString(","))
+        }
+        val cleanedAlbumArtistIds = albumArtistIds.map { it.trim() }.filter { it.isNotEmpty() }
+        if (cleanedAlbumArtistIds.isNotEmpty()) {
+            urlBuilder.addQueryParameter("AlbumArtistIds", cleanedAlbumArtistIds.joinToString(","))
+        }
+        val cleanedArtistIds = artistIds.map { it.trim() }.filter { it.isNotEmpty() }
+        if (cleanedArtistIds.isNotEmpty()) {
+            urlBuilder.addQueryParameter("ArtistIds", cleanedArtistIds.joinToString(","))
+        }
+        val cleanedFilters = filters.map { it.trim() }.filter { it.isNotEmpty() }
+        if (cleanedFilters.isNotEmpty()) {
+            urlBuilder.addQueryParameter("Filters", cleanedFilters.joinToString(","))
+        }
         if (!searchTerm.isNullOrBlank()) {
             urlBuilder.addQueryParameter("SearchTerm", searchTerm.trim())
         }
@@ -328,7 +652,7 @@ class JellyfinClientRepository @Inject constructor(
 
         val response = executeJson<JellyfinItemsResponse>(request)
         val mapped = response.items.orEmpty().mapNotNull(::mapVodItem)
-        JellyfinVodPage(
+        return JellyfinVodPage(
             items = mapped,
             totalRecordCount = response.totalRecordCount ?: mapped.size,
         )
@@ -439,6 +763,35 @@ class JellyfinClientRepository @Inject constructor(
         config: JellyfinServerConfig,
         itemId: String,
         startPositionTicks: Long = 0L,
+    ): Result<JellyfinVodPlaybackInfo> = resolvePlaybackInternal(
+        config = config,
+        itemId = itemId,
+        startPositionTicks = startPositionTicks,
+        deviceProfile = androidTvVodDeviceProfile(),
+        staticStreamBasePath = "Videos",
+        assumeTranscodeIsHls = true,
+    )
+
+    suspend fun resolveAudioPlayback(
+        config: JellyfinServerConfig,
+        itemId: String,
+        startPositionTicks: Long = 0L,
+    ): Result<JellyfinVodPlaybackInfo> = resolvePlaybackInternal(
+        config = config,
+        itemId = itemId,
+        startPositionTicks = startPositionTicks,
+        deviceProfile = androidTvAudioDeviceProfile(),
+        staticStreamBasePath = "Audio",
+        assumeTranscodeIsHls = false,
+    )
+
+    private suspend fun resolvePlaybackInternal(
+        config: JellyfinServerConfig,
+        itemId: String,
+        startPositionTicks: Long,
+        deviceProfile: JellyfinDeviceProfile,
+        staticStreamBasePath: String,
+        assumeTranscodeIsHls: Boolean,
     ): Result<JellyfinVodPlaybackInfo> = runCatching {
         val baseUrl = requireReadyConfig(config)
         val cleanItemId = itemId.trim()
@@ -454,7 +807,7 @@ class JellyfinClientRepository @Inject constructor(
             .addQueryParameter("AutoOpenLiveStream", "true")
             .build()
 
-        val bodyJson = gson.toJson(JellyfinPlaybackInfoRequest(deviceProfile = androidTvVodDeviceProfile()))
+        val bodyJson = gson.toJson(JellyfinPlaybackInfoRequest(deviceProfile = deviceProfile))
         val request = authorizedRequestBuilder(url, baseUrl, config)
             .post(bodyJson.toRequestBody(JSON_MEDIA_TYPE))
             .build()
@@ -468,7 +821,7 @@ class JellyfinClientRepository @Inject constructor(
 
         val (rawStreamUrl, playMethod) = when {
             mediaSource.supportsDirectPlay == true && mediaSource.directStreamUrl.isNullOrBlank() && mediaSource.transcodingUrl.isNullOrBlank() -> {
-                val directPath = "/Videos/$cleanItemId/stream?Static=true&MediaSourceId=$mediaSourceId&PlaySessionId=$playSessionId"
+                val directPath = "/$staticStreamBasePath/$cleanItemId/stream?Static=true&MediaSourceId=$mediaSourceId&PlaySessionId=$playSessionId"
                 directPath to JellyfinPlaybackMethod.DIRECT_PLAY
             }
             mediaSource.supportsDirectPlay == true && !mediaSource.directStreamUrl.isNullOrBlank() -> {
@@ -484,7 +837,7 @@ class JellyfinClientRepository @Inject constructor(
                 mediaSource.directStreamUrl to JellyfinPlaybackMethod.DIRECT_STREAM
             }
             mediaSource.supportsDirectPlay == true -> {
-                val directPath = "/Videos/$cleanItemId/stream?Static=true&MediaSourceId=$mediaSourceId&PlaySessionId=$playSessionId"
+                val directPath = "/$staticStreamBasePath/$cleanItemId/stream?Static=true&MediaSourceId=$mediaSourceId&PlaySessionId=$playSessionId"
                 directPath to JellyfinPlaybackMethod.DIRECT_PLAY
             }
             else -> throw JellyfinApiException("Jellyfin の再生 URL を取得できませんでした。")
@@ -493,8 +846,10 @@ class JellyfinClientRepository @Inject constructor(
         val resolvedUrl = baseUrl.resolve(rawStreamUrl)
             ?: throw JellyfinApiException("Jellyfin の再生 URL を解決できませんでした。")
 
-        val isHls = playMethod == JellyfinPlaybackMethod.TRANSCODE ||
-            resolvedUrl.encodedPath.lowercase().contains(".m3u8")
+        val resolvedPathLower = resolvedUrl.encodedPath.lowercase()
+        val isHls = resolvedPathLower.contains(".m3u8") ||
+            resolvedPathLower.contains("/hls/") ||
+            (assumeTranscodeIsHls && playMethod == JellyfinPlaybackMethod.TRANSCODE)
 
         val streams = mediaSource.mediaStreams.orEmpty()
         val audioStreams = streams
@@ -510,6 +865,9 @@ class JellyfinClientRepository @Inject constructor(
                     codec = stream.codec?.takeIf { it.isNotBlank() },
                     channels = stream.channels,
                     isDefault = stream.isDefault == true,
+                    bitDepth = stream.bitDepth,
+                    sampleRate = stream.sampleRate,
+                    bitRate = stream.bitRate,
                 )
             }
 
@@ -865,8 +1223,13 @@ class JellyfinClientRepository @Inject constructor(
     private fun mapVodItem(dto: JellyfinVodItemDto): JellyfinVodItem? {
         val id = dto.id?.trim()?.takeIf { it.isNotEmpty() } ?: return null
         val type = dto.type?.trim()?.takeIf { it.isNotEmpty() } ?: JellyfinVodItem.TYPE_VIDEO
-        val runTimeTicks = dto.runTimeTicks
-            ?: dto.mediaSources?.firstOrNull()?.runTimeTicks
+        val firstMediaSource = dto.mediaSources?.firstOrNull()
+        val runTimeTicks = dto.runTimeTicks ?: firstMediaSource?.runTimeTicks
+        val audioStreams = firstMediaSource?.mediaStreams
+            .orEmpty()
+            .filter { it.type.equals("Audio", ignoreCase = true) }
+        val primaryAudioStream = audioStreams.firstOrNull { it.isDefault == true } ?: audioStreams.firstOrNull()
+        val primaryImageTag = dto.imageTags?.get("Primary")?.trim()?.takeIf { it.isNotEmpty() }
         val hasOwnLogo = !dto.imageTags?.get("Logo").isNullOrBlank()
         val hasParentLogo = !dto.parentLogoImageTag.isNullOrBlank()
         val hasOwnBanner = !dto.imageTags?.get("Banner").isNullOrBlank()
@@ -882,7 +1245,7 @@ class JellyfinClientRepository @Inject constructor(
             type = type,
             overview = dto.overview.orEmpty(),
             primaryImageAspectRatio = dto.primaryImageAspectRatio,
-            hasPrimaryImage = !dto.imageTags?.get("Primary").isNullOrBlank(),
+            hasPrimaryImage = primaryImageTag != null,
             hasLogoImage = hasOwnLogo || hasParentLogo,
             hasBannerImage = hasOwnBanner,
             logoItemId = resolvedLogoItemId,
@@ -900,7 +1263,20 @@ class JellyfinClientRepository @Inject constructor(
             communityRating = dto.communityRating,
             unplayedItemCount = dto.userData?.unplayedItemCount,
             path = dto.path?.takeIf { it.isNotBlank() }
-                ?: dto.mediaSources?.firstOrNull()?.path?.takeIf { it.isNotBlank() },
+                ?: firstMediaSource?.path?.takeIf { it.isNotBlank() },
+            artists = dto.artists.orEmpty().mapNotNull { it.trim().takeIf(String::isNotEmpty) },
+            albumArtist = dto.albumArtist?.trim()?.takeIf { it.isNotEmpty() },
+            albumId = dto.albumId?.trim()?.takeIf { it.isNotEmpty() },
+            albumName = dto.album?.trim()?.takeIf { it.isNotEmpty() },
+            isFavorite = dto.userData?.isFavorite == true,
+            primaryImageTag = primaryImageTag,
+            albumPrimaryImageTag = dto.albumPrimaryImageTag?.trim()?.takeIf { it.isNotEmpty() },
+            audioCodec = primaryAudioStream?.codec?.trim()?.takeIf { it.isNotEmpty() },
+            bitDepth = primaryAudioStream?.bitDepth,
+            sampleRate = primaryAudioStream?.sampleRate,
+            channels = primaryAudioStream?.channels,
+            audioBitrate = primaryAudioStream?.bitRate ?: firstMediaSource?.bitrate?.toInt(),
+            childCount = dto.childCount,
         )
     }
 
@@ -939,7 +1315,7 @@ class JellyfinClientRepository @Inject constructor(
         const val CHANNEL_SOURCE_JELLYFIN = "Jellyfin"
         private const val PROGRAM_PAGE_LIMIT = 1000
         private const val VOD_ITEM_FIELDS =
-            "Overview,PrimaryImageAspectRatio,MediaSources,Path,RunTimeTicks,UserData,SeriesName,SeasonName,IndexNumber,ParentIndexNumber"
+            "Overview,PrimaryImageAspectRatio,MediaSources,Path,RunTimeTicks,UserData,SeriesName,SeasonName,IndexNumber,ParentIndexNumber,Artists,AlbumArtist,AlbumId,Album,ProductionYear,CommunityRating,ChildCount"
         private val EXTERNAL_SUBTITLE_CODECS = setOf("vtt", "webvtt", "srt", "subrip", "ass", "ssa")
         private val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
         private val CCTV_PATTERN = Regex("""^CCTV-(\d+)(\+)?""")
