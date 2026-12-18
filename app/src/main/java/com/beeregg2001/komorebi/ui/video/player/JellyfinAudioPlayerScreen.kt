@@ -71,6 +71,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
@@ -589,15 +590,21 @@ fun JellyfinAudioPlayerScreen(
         handleAudioBack()
     }
 
-    val backdropRequest = remember(artworkUrl, serverConfig) {
-        if (artworkUrl.isBlank()) {
+    val backdropUrl = remember(currentTrack.id, currentTrack.albumId, artworkUrl, serverConfig.normalizedUrl) {
+        artworkUrl.ifBlank {
+            currentTrack.albumId?.takeIf { it.isNotBlank() }?.let { albumId ->
+                viewModel.getImageUrl(albumId, maxWidth = 720, maxHeight = 720)
+            }.orEmpty()
+        }
+    }
+    val backdropRequest = remember(backdropUrl, serverConfig) {
+        if (backdropUrl.isBlank()) {
             null
         } else {
             ImageRequest.Builder(context)
-                .data(artworkUrl)
+                .data(backdropUrl)
                 .addHeader(JellyfinAuthHeader.HEADER_NAME, JellyfinAuthHeader.build(serverConfig))
                 .size(480, 480)
-                .crossfade(true)
                 .build()
         }
     }
@@ -863,15 +870,26 @@ private fun StandardAudioSplitContent(
         }
     }
 
-    val coverRequest = remember(artworkUrl, serverConfig) {
-        if (artworkUrl.isBlank()) {
+    val albumFallbackUrl = remember(track.albumId, serverConfig.normalizedUrl) {
+        track.albumId?.takeIf { it.isNotBlank() }?.let { albumId ->
+            getTrackArtworkUrl(track.copy(id = albumId, hasPrimaryImage = true))
+        }.orEmpty()
+    }
+    var useFallbackCover by remember(track.id, artworkUrl) { mutableStateOf(false) }
+    var coverLoadFailed by remember(track.id, artworkUrl, useFallbackCover) { mutableStateOf(false) }
+    val effectiveCoverUrl = when {
+        useFallbackCover && albumFallbackUrl.isNotBlank() -> albumFallbackUrl
+        artworkUrl.isNotBlank() -> artworkUrl
+        else -> albumFallbackUrl
+    }
+    val coverRequest = remember(effectiveCoverUrl, serverConfig) {
+        if (effectiveCoverUrl.isBlank()) {
             null
         } else {
             ImageRequest.Builder(context)
-                .data(artworkUrl)
+                .data(effectiveCoverUrl)
                 .addHeader(JellyfinAuthHeader.HEADER_NAME, JellyfinAuthHeader.build(serverConfig))
                 .size(640, 640)
-                .crossfade(true)
                 .build()
         }
     }
@@ -956,13 +974,22 @@ private fun StandardAudioSplitContent(
                             .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(12.dp)),
                         contentAlignment = Alignment.Center,
                     ) {
-                        if (coverRequest != null) {
-                            AsyncImage(
-                                model = coverRequest,
-                                contentDescription = track.albumName ?: track.name,
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier.fillMaxSize(),
-                            )
+                        if (coverRequest != null && !coverLoadFailed) {
+                            key(track.id, effectiveCoverUrl) {
+                                AsyncImage(
+                                    model = coverRequest,
+                                    contentDescription = track.albumName ?: track.name,
+                                    contentScale = ContentScale.Crop,
+                                    onError = {
+                                        if (!useFallbackCover && albumFallbackUrl.isNotBlank() && albumFallbackUrl != effectiveCoverUrl) {
+                                            useFallbackCover = true
+                                        } else {
+                                            coverLoadFailed = true
+                                        }
+                                    },
+                                    modifier = Modifier.fillMaxSize(),
+                                )
+                            }
                         } else {
                             Icon(
                                 imageVector = Icons.Default.MusicNote,
@@ -1413,13 +1440,6 @@ private fun AudioInteractiveSeekBar(
                 style = MaterialTheme.typography.labelMedium.tnum,
                 color = Color.White.copy(alpha = 0.84f),
             )
-            if (isFocused) {
-                Text(
-                    text = "◀ / ▶ ±10秒",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = colors.accent,
-                )
-            }
             Text(
                 text = formatPlayerDurationMillis(durationMs),
                 style = MaterialTheme.typography.labelMedium.tnum,

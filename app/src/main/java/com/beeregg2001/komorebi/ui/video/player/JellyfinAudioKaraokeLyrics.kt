@@ -1290,15 +1290,17 @@ private fun KaraFinLyricsHeader(
                             fontWeight = FontWeight.SemiBold,
                         )
                     }
-                    val durationSuffix = if (durationMs > 0L) {
-                        " / ${formatPlayerDurationMillis(durationMs)}"
+                    val etaLabel = if (isPlaying && durationMs > 0L) {
+                        val remainingMs = (durationMs - positionMs).coerceAtLeast(0L)
+                        "ETA ${timeFormatter.format(Date(System.currentTimeMillis() + remainingMs))}"
                     } else {
-                        ""
+                        "---"
                     }
                     Text(
-                        text = "${formatPlayerDurationMillis(positionMs)}$durationSuffix",
-                        style = MaterialTheme.typography.labelMedium.tnum,
-                        color = Color.White.copy(alpha = 0.64f),
+                        text = etaLabel,
+                        fontSize = 12.sp,
+                        style = MaterialTheme.typography.labelSmall.tnum,
+                        color = Color.White.copy(alpha = if (isPlaying && durationMs > 0L) 0.44f else 0.34f),
                     )
                 }
             }
