@@ -198,6 +198,7 @@ fun JellyfinLibraryScreen(
     var pendingBackMusicCategory by remember { mutableStateOf<JellyfinMusicCategory?>(null) }
 
     val backButtonRequester = remember { FocusRequester() }
+    val activeFilterRequester = remember { FocusRequester() }
     val searchOpenRequester = remember { FocusRequester() }
     val searchInputRequester = remember { FocusRequester() }
     val sortButtonRequester = remember { FocusRequester() }
@@ -610,6 +611,17 @@ fun JellyfinLibraryScreen(
                 .fillMaxSize()
                 .padding(top = 18.dp, start = ScreenHorizontalPadding, end = ScreenHorizontalPadding),
         ) {
+            val topFilterOrBackRequester = if (
+                !isSearchBarVisible &&
+                musicCategoryTitle == null &&
+                activeDetailTitle == null &&
+                filters.any { it.id == selectedFilterId }
+            ) {
+                activeFilterRequester
+            } else {
+                backButtonRequester
+            }
+
             JellyfinTopBar(
                 detailTitle = activeDetailTitle,
                 musicCategoryTitle = musicCategoryTitle,
@@ -623,6 +635,7 @@ fun JellyfinLibraryScreen(
                 sortBy = sortBy,
                 sortOrder = sortOrder,
                 backButtonRequester = backButtonRequester,
+                activeFilterRequester = activeFilterRequester,
                 searchOpenRequester = searchOpenRequester,
                 searchInputRequester = searchInputRequester,
                 sortButtonRequester = sortButtonRequester,
@@ -800,7 +813,7 @@ fun JellyfinLibraryScreen(
                                             playlistsRowState = hubPlaylistsRowState,
                                             artistsRowState = hubArtistsRowState,
                                             heroRequester = musicHeroRequester,
-                                            topBarRequester = backButtonRequester,
+                                            topBarRequester = topFilterOrBackRequester,
                                             categoryTileRequesters = musicCategoryTileRequesters,
                                             recentRequesters = hubRecentRequesters,
                                             albumRequesters = hubAlbumRequesters,
@@ -891,7 +904,7 @@ fun JellyfinLibraryScreen(
                                             serverConfig = serverConfig,
                                             rowRequester = trackRequester,
                                             secondaryRowRequester = if (index == 0) firstMusicTrackRequester else null,
-                                            upRequester = if (index == 0) backButtonRequester else null,
+                                            upRequester = if (index == 0) topFilterOrBackRequester else null,
                                             onClick = {
                                                 onPlayAudioQueue(items, index, false, "LIBRARY_TRACKS")
                                             },
@@ -928,9 +941,28 @@ fun JellyfinLibraryScreen(
                                                 viewModel.loadMore()
                                             }
                                         }
+                                        val gridTopRowIndices by remember(gridState) {
+                                            derivedStateOf {
+                                                if (gridState.firstVisibleItemIndex != 0 || gridState.firstVisibleItemScrollOffset > 4) {
+                                                    emptySet()
+                                                } else {
+                                                    val visible = gridState.layoutInfo.visibleItemsInfo
+                                                    val minY = visible.minOfOrNull { it.offset.y }
+                                                    if (minY == null) emptySet()
+                                                    else visible.filter { it.offset.y == minY }.map { it.index }.toSet()
+                                                }
+                                            }
+                                        }
                                         val focusModifier = Modifier
                                             .focusRequester(cardRequester)
                                             .then(if (index == 0) Modifier.focusRequester(firstGridItemRequester) else Modifier)
+                                            .then(
+                                                if (index in gridTopRowIndices) {
+                                                    Modifier.focusProperties { up = topFilterOrBackRequester }
+                                                } else {
+                                                    Modifier
+                                                },
+                                            )
                                             .onFocusChanged {
                                                 if (it.isFocused || it.hasFocus) focusedItem = item
                                             }
@@ -1056,6 +1088,7 @@ private fun JellyfinTopBar(
     sortBy: JellyfinVodSortBy,
     sortOrder: JellyfinVodSortOrder,
     backButtonRequester: FocusRequester,
+    activeFilterRequester: FocusRequester,
     searchOpenRequester: FocusRequester,
     searchInputRequester: FocusRequester,
     sortButtonRequester: FocusRequester,
@@ -1233,7 +1266,15 @@ private fun JellyfinTopBar(
                         modifier = Modifier.weight(1f),
                     )
                 } else {
+                    val filterRowState = rememberLazyListState()
+                    val selectedFilterIndex = filters.indexOfFirst { it.id == selectedFilterId }
+                    LaunchedEffect(selectedFilterId, filters.size) {
+                        if (selectedFilterIndex >= 0) {
+                            filterRowState.animateScrollToItem(selectedFilterIndex)
+                        }
+                    }
                     LazyRow(
+                        state = filterRowState,
                         modifier = Modifier
                             .weight(1f)
                             .height(46.dp)
@@ -1248,6 +1289,7 @@ private fun JellyfinTopBar(
                                 onClick = { onSelectFilter(filter.id) },
                                 modifier = Modifier
                                     .height(TopBarControlHeight)
+                                    .then(if (isSelected) Modifier.focusRequester(activeFilterRequester) else Modifier)
                                     .focusProperties {
                                         up = FocusRequester.Cancel
                                         down = downTargetRequester

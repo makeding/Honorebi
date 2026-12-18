@@ -261,6 +261,7 @@ internal fun JellyfinMusicHubContent(
                         title = "続きから聴く · 最近再生",
                         icon = Icons.Default.History,
                     )
+                    val firstVisibleRecentIdx = recentRowState.firstVisibleItemIndex.coerceIn(0, recentTracks.lastIndex)
                     LazyRow(
                         state = recentRowState,
                         contentPadding = PaddingValues(horizontal = 2.dp, vertical = 4.dp),
@@ -278,7 +279,7 @@ internal fun JellyfinMusicHubContent(
                                 focusRequester = req,
                                 onClick = { onPlayRecent(index, false) },
                                 modifier = Modifier
-                                    .then(if (index == 0) Modifier.focusRequester(firstRecentRequester) else Modifier)
+                                    .then(if (index == firstVisibleRecentIdx) Modifier.focusRequester(firstRecentRequester) else Modifier)
                                     .focusProperties {
                                         if (index == recentTracks.lastIndex) right = FocusRequester.Cancel
                                     },
@@ -298,6 +299,7 @@ internal fun JellyfinMusicHubContent(
                         icon = Icons.Default.Album,
                         onSeeAll = { onOpenCategory(JellyfinMusicCategory.ALBUMS) },
                     )
+                    val firstVisibleAlbumIdx = albumsRowState.firstVisibleItemIndex.coerceIn(0, albums.lastIndex)
                     LazyRow(
                         state = albumsRowState,
                         contentPadding = PaddingValues(horizontal = 2.dp, vertical = 4.dp),
@@ -316,7 +318,7 @@ internal fun JellyfinMusicHubContent(
                                 modifier = Modifier
                                     .width(124.dp)
                                     .focusRequester(req)
-                                    .then(if (index == 0) Modifier.focusRequester(firstAlbumRequester) else Modifier)
+                                    .then(if (index == firstVisibleAlbumIdx) Modifier.focusRequester(firstAlbumRequester) else Modifier)
                                     .focusProperties {
                                         if (index == albums.lastIndex) right = FocusRequester.Cancel
                                     },
@@ -336,6 +338,7 @@ internal fun JellyfinMusicHubContent(
                         icon = Icons.Default.QueueMusic,
                         onSeeAll = { onOpenCategory(JellyfinMusicCategory.PLAYLISTS) },
                     )
+                    val firstVisiblePlaylistIdx = playlistsRowState.firstVisibleItemIndex.coerceIn(0, playlists.lastIndex)
                     LazyRow(
                         state = playlistsRowState,
                         contentPadding = PaddingValues(horizontal = 2.dp, vertical = 4.dp),
@@ -355,7 +358,7 @@ internal fun JellyfinMusicHubContent(
                                 modifier = Modifier
                                     .width(124.dp)
                                     .focusRequester(req)
-                                    .then(if (index == 0) Modifier.focusRequester(firstPlaylistRequester) else Modifier)
+                                    .then(if (index == firstVisiblePlaylistIdx) Modifier.focusRequester(firstPlaylistRequester) else Modifier)
                                     .focusProperties {
                                         if (index == playlists.lastIndex) right = FocusRequester.Cancel
                                     },
@@ -375,6 +378,7 @@ internal fun JellyfinMusicHubContent(
                         icon = Icons.Default.Person,
                         onSeeAll = { onOpenCategory(JellyfinMusicCategory.ARTISTS) },
                     )
+                    val firstVisibleArtistIdx = artistsRowState.firstVisibleItemIndex.coerceIn(0, artists.lastIndex)
                     LazyRow(
                         state = artistsRowState,
                         contentPadding = PaddingValues(horizontal = 2.dp, vertical = 4.dp),
@@ -393,7 +397,7 @@ internal fun JellyfinMusicHubContent(
                                 modifier = Modifier
                                     .width(116.dp)
                                     .focusRequester(req)
-                                    .then(if (index == 0) Modifier.focusRequester(firstArtistRequester) else Modifier)
+                                    .then(if (index == firstVisibleArtistIdx) Modifier.focusRequester(firstArtistRequester) else Modifier)
                                     .focusProperties {
                                         if (index == artists.lastIndex) right = FocusRequester.Cancel
                                     },
