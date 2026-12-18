@@ -688,7 +688,6 @@ fun JellyfinAudioPlayerScreen(
                 artworkUrl = artworkUrl,
                 serverConfig = serverConfig,
                 lyrics = effectiveLyrics,
-                lyricOffsetMs = currentLyricOffsetMs,
                 isLyricsLoading = effectiveLyricsLoading,
                 isPlaying = isPlaying,
                 positionMsProvider = { positionMs },

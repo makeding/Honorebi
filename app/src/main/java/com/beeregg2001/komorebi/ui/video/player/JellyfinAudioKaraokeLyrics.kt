@@ -2,7 +2,6 @@
 
 package com.beeregg2001.komorebi.ui.video.player
 
-import android.text.format.DateFormat
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -114,7 +113,9 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
 import java.util.Date
+import java.util.Locale
 import java.util.TimeZone
 import kotlin.math.abs
 import kotlin.math.ceil
@@ -704,6 +705,7 @@ fun JellyfinAudioKaraokeStage(
     var offsetDraftMs by remember(track.id) { mutableLongStateOf(lyricOffsetMs) }
     var originalOffsetMs by remember(track.id) { mutableLongStateOf(lyricOffsetMs) }
     var suppressedTriggerKey by remember { mutableStateOf<Key?>(null) }
+    var suppressBackRelease by remember { mutableStateOf(false) }
     var transientBadgeText by remember { mutableStateOf<String?>(null) }
     var transientBadgeSeq by remember { mutableIntStateOf(0) }
 
@@ -720,6 +722,7 @@ fun JellyfinAudioKaraokeStage(
         if (isScreenOff || isMiniPlayerMode) {
             activeDrawer = KaraokeDrawer.NONE
             suppressedTriggerKey = null
+            onDrawerOpenChange(false)
         }
     }
 
@@ -735,11 +738,21 @@ fun JellyfinAudioKaraokeStage(
         transientBadgeSeq++
     }
 
+    fun openDrawer(target: KaraokeDrawer) {
+        if (target == KaraokeDrawer.LYRIC_OFFSET) {
+            originalOffsetMs = lyricOffsetMs
+            offsetDraftMs = lyricOffsetMs
+        }
+        onDrawerOpenChange(target != KaraokeDrawer.NONE)
+        activeDrawer = target
+    }
+
     fun closeDrawer(restoreOriginalOffset: Boolean = false) {
         if (restoreOriginalOffset && activeDrawer == KaraokeDrawer.LYRIC_OFFSET) {
             offsetDraftMs = originalOffsetMs
             onLyricOffsetChange(originalOffsetMs)
         }
+        onDrawerOpenChange(false)
         activeDrawer = KaraokeDrawer.NONE
     }
 
@@ -792,6 +805,21 @@ fun JellyfinAudioKaraokeStage(
             .onPreviewKeyEvent { event ->
                 if (suppressedTriggerKey != null && event.key == suppressedTriggerKey && event.type == KeyEventType.KeyUp) {
                     suppressedTriggerKey = null
+                    return@onPreviewKeyEvent true
+                }
+                if (suppressBackRelease && isBackOrEscapeKey(event)) {
+                    if (event.type == KeyEventType.KeyUp) {
+                        suppressBackRelease = false
+                    }
+                    return@onPreviewKeyEvent true
+                }
+                if (isDrawerOpen && isBackOrEscapeKey(event)) {
+                    if (event.type == KeyEventType.KeyDown && event.nativeKeyEvent.repeatCount == 0) {
+                        suppressBackRelease = true
+                        closeDrawer(restoreOriginalOffset = true)
+                    } else if (event.type == KeyEventType.KeyUp) {
+                        suppressBackRelease = false
+                    }
                     return@onPreviewKeyEvent true
                 }
                 false
@@ -889,7 +917,7 @@ fun JellyfinAudioKaraokeStage(
                         Key.DirectionRight -> {
                             if (event.nativeKeyEvent.repeatCount == 0) {
                                 suppressedTriggerKey = Key.DirectionRight
-                                activeDrawer = KaraokeDrawer.QUICK_ACTIONS
+                                openDrawer(KaraokeDrawer.QUICK_ACTIONS)
                             }
                             true
                         }
@@ -898,11 +926,9 @@ fun JellyfinAudioKaraokeStage(
                             if (event.nativeKeyEvent.repeatCount == 0) {
                                 suppressedTriggerKey = Key.DirectionLeft
                                 if (timeline != null) {
-                                    originalOffsetMs = lyricOffsetMs
-                                    offsetDraftMs = lyricOffsetMs
-                                    activeDrawer = KaraokeDrawer.LYRIC_OFFSET
+                                    openDrawer(KaraokeDrawer.LYRIC_OFFSET)
                                 } else {
-                                    activeDrawer = KaraokeDrawer.QUICK_ACTIONS
+                                    openDrawer(KaraokeDrawer.QUICK_ACTIONS)
                                 }
                             }
                             true
@@ -1047,6 +1073,21 @@ fun JellyfinAudioKaraokeStage(
             }
         }
 
+        // Subtle right-biased scrim behind open drawer so underlying timestamps fade cleanly
+        if (isDrawerOpen) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.horizontalGradient(
+                            0f to Color.Black.copy(alpha = 0.22f),
+                            0.45f to Color.Black.copy(alpha = 0.62f),
+                            1f to Color.Black.copy(alpha = 0.84f),
+                        ),
+                    ),
+            )
+        }
+
         // KaraFin Right Quick Action 4-Way Cross Drawer
         if (activeDrawer == KaraokeDrawer.QUICK_ACTIONS) {
             KaraokeQuickActionDrawer(
@@ -1116,8 +1157,11 @@ private fun KaraFinLyricsHeader(
     lyricOffsetMs: Long,
     accentColor: Color,
 ) {
-    val context = LocalContext.current
-    val timeFormatter = remember(context) { DateFormat.getTimeFormat(context) }
+    val timeFormatter = remember {
+        SimpleDateFormat("HH:mm", Locale.JAPAN).apply {
+            timeZone = TimeZone.getDefault()
+        }
+    }
     val wallClock by produceState(
         initialValue = timeFormatter.format(Date(System.currentTimeMillis())),
         timeFormatter,
@@ -1352,10 +1396,9 @@ private fun KaraFinCenteredLyricsViewport(
             }
 
             is KaraokeTimelineEntry.Interlude -> {
-                val progress = if (displayState.interlude == entry.interlude) {
+                val isCurrentInterlude = displayState.interlude == entry.interlude
+                val progress = if (isCurrentInterlude) {
                     entry.interlude.progressAt(currentPosMs)
-                } else if ((entryIndexByKey[entry.key] ?: 0) < focusedEntryIndex) {
-                    1f
                 } else {
                     0f
                 }
@@ -1369,6 +1412,7 @@ private fun KaraFinCenteredLyricsViewport(
                     KaraFinInterludeDots(
                         durationMs = entry.interlude.durationMs,
                         progress = progress,
+                        isActive = isCurrentInterlude,
                         accentColor = accentColor,
                         modifier = Modifier
                             .weight(1f)
@@ -1434,6 +1478,7 @@ private fun KaraFinCenteredLyricsViewport(
 private fun KaraFinInterludeDots(
     durationMs: Long,
     progress: Float,
+    isActive: Boolean,
     accentColor: Color,
     modifier: Modifier = Modifier,
 ) {
@@ -1453,16 +1498,17 @@ private fun KaraFinInterludeDots(
         val dotsWidth = remember(dots, textMeasurer, density) {
             with(density) { textMeasurer.measure(dots, style = style).size.width.toDp() }
         }
-        val completedDots = interludeCompletedDotCount(progress, count)
-        val coloredDots = remember(count, completedDots, accentColor) {
+        val completedDots = if (isActive) interludeCompletedDotCount(progress, count) else 0
+        val coloredDots = remember(count, completedDots, isActive, accentColor) {
             buildAnnotatedString {
                 repeat(count) { index ->
                     if (index > 0) append(' ')
-                    withStyle(
-                        SpanStyle(
-                            color = if (index < completedDots) accentColor else Color.White.copy(alpha = 0.62f),
-                        ),
-                    ) {
+                    val dotColor = when {
+                        !isActive -> Color.White.copy(alpha = 0.22f)
+                        index < completedDots -> accentColor
+                        else -> Color.White.copy(alpha = 0.56f)
+                    }
+                    withStyle(SpanStyle(color = dotColor)) {
                         append(INTERLUDE_DOT_GLYPH)
                     }
                 }
@@ -1510,14 +1556,19 @@ private fun KaraokeQuickActionDrawer(
                     }
                     return@onPreviewKeyEvent true
                 }
-                val isEscape = event.key == Key.Escape ||
-                    event.nativeKeyEvent.keyCode == android.view.KeyEvent.KEYCODE_ESCAPE
-                if (isEscape) {
+                if (isBackOrEscapeKey(event)) {
                     if (event.type == KeyEventType.KeyDown && event.nativeKeyEvent.repeatCount == 0) {
                         onDismiss()
                     }
                     return@onPreviewKeyEvent true
                 }
+                val isHandledActionKey = event.key == Key.DirectionUp ||
+                    event.key == Key.DirectionDown ||
+                    event.key == Key.DirectionLeft ||
+                    event.key == Key.DirectionRight ||
+                    event.key == Key.DirectionCenter ||
+                    event.key == Key.Enter
+                if (!isHandledActionKey) return@onPreviewKeyEvent false
                 if (event.type == KeyEventType.KeyUp) {
                     commandCommitted = false
                     return@onPreviewKeyEvent true
@@ -1659,9 +1710,7 @@ private fun KaraokeLyricOffsetDrawer(
                     }
                     return@onPreviewKeyEvent true
                 }
-                val isEscape = event.key == Key.Escape ||
-                    event.nativeKeyEvent.keyCode == android.view.KeyEvent.KEYCODE_ESCAPE
-                if (isEscape) {
+                if (isBackOrEscapeKey(event)) {
                     if (event.type == KeyEventType.KeyDown && event.nativeKeyEvent.repeatCount == 0) {
                         releaseAdjustment()
                         onCancelAndClose()
@@ -1766,16 +1815,11 @@ private fun LyricsDirectionalCrossLayout(
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(12.dp),
-        modifier = Modifier
-            .clip(RoundedCornerShape(24.dp))
-            .background(Color(0xFF0A0D14).copy(alpha = 0.84f))
-            .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(24.dp))
-            .padding(20.dp),
     ) {
         up()
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             left()
             center()
@@ -1799,8 +1843,8 @@ private fun LyricsDirectionalActionCard(
         modifier = Modifier
             .width(156.dp)
             .height(68.dp)
-            .background(Color.White.copy(alpha = if (enabled) 0.12f else 0.05f), shape)
-            .border(1.dp, Color.White.copy(alpha = if (enabled) 0.22f else 0.10f), shape)
+            .background(Color(0xFF121622).copy(alpha = if (enabled) 0.88f else 0.56f), shape)
+            .border(1.dp, Color.White.copy(alpha = if (enabled) 0.20f else 0.10f), shape)
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -1863,6 +1907,12 @@ private fun LyricsCrossCenterBadge(
         )
     }
 }
+
+private fun isBackOrEscapeKey(event: androidx.compose.ui.input.key.KeyEvent): Boolean =
+    event.key == Key.Back ||
+        event.key == Key.Escape ||
+        event.nativeKeyEvent.keyCode == android.view.KeyEvent.KEYCODE_BACK ||
+        event.nativeKeyEvent.keyCode == android.view.KeyEvent.KEYCODE_ESCAPE
 
 private fun formatLyricOffsetSeconds(offsetMs: Long): String {
     if (offsetMs == 0L) return "±0.00秒"
