@@ -130,6 +130,30 @@ class RecordedPlayerLayoutTest {
     }
 
     @Test
+    fun recordedWallClockUpdatesEndTimeWhenCmSkipModeChanges() {
+        val mode = mutableStateOf(com.beeregg2001.komorebi.data.model.CmSkipMode.OFF)
+        val chapters = listOf(
+            ChapterInfo(startTimeMs = 600_000L, endTimeMs = 1_200_000L, isCm = true),
+        )
+        composeRule.setContent {
+            KomorebiTheme {
+                RecordedWallClock(
+                    "24H",
+                    now = { java.time.ZonedDateTime.parse("2026-10-21T19:00:00+09:00[Asia/Tokyo]") },
+                    durationMs = 3_600_000,
+                    cmSkipMode = mode.value,
+                    chapters = chapters,
+                )
+            }
+        }
+        composeRule.onNodeWithText("20:00 終了予定").assertIsDisplayed()
+        composeRule.runOnIdle { mode.value = com.beeregg2001.komorebi.data.model.CmSkipMode.MANUAL }
+        composeRule.onNodeWithText("20:00 終了予定").assertIsDisplayed()
+        composeRule.runOnIdle { mode.value = com.beeregg2001.komorebi.data.model.CmSkipMode.AUTO }
+        composeRule.onNodeWithText("19:50 終了予定").assertIsDisplayed()
+    }
+
+    @Test
     fun liveStatus_matchesRecordedCornerGeometryAndStopsClockWhenHidden() {
         val visible = mutableStateOf(true)
         val live = mutableStateOf(true)

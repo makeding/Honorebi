@@ -411,6 +411,8 @@ internal fun BoxScope.RecordedPlaybackOverlays(
             timeFormat, Modifier.align(Alignment.TopStart).padding(24.dp),
             positionMs = controlsPositionMs, durationMs = totalDurationMs,
             speed = state.currentSpeed,
+            cmSkipMode = cmSkipMode,
+            chapters = chapters,
             showCurrentTime = playerClockMode.showsCurrentTime(programGenreMajors),
         )
     }
