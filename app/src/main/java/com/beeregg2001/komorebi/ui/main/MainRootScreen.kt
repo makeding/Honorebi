@@ -4,6 +4,7 @@ package com.beeregg2001.komorebi.ui.main
 
 import android.os.Build
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.activity.compose.ReportDrawnWhen
 import androidx.annotation.RequiresApi
 import androidx.compose.foundation.background
@@ -23,6 +24,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.unit.dp
@@ -535,6 +538,7 @@ fun MainRootScreen(
                     },
                 ) {
                     val colors = KomorebiTheme.colors
+                    val backPressedDispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
 
                     Box(
                         modifier = Modifier
@@ -549,7 +553,7 @@ fun MainRootScreen(
                                 )
                             }
                             .onKeyEvent { event ->
-                                remoteKeyController.handleKeyEvent(
+                                val handledByRemote = remoteKeyController.handleKeyEvent(
                                     nativeEvent = event.nativeKeyEvent,
                                     remoteShortcutKeysEnabled = deepTv.remoteShortcutKeysEnabled,
                                     remoteNumberTuningEnabled = deepTv.remoteNumberTuningEnabled,
@@ -564,6 +568,16 @@ fun MainRootScreen(
                                     onEnsureEpgLoaded = epgViewModel::ensureInitialDataLoaded,
                                     onSaveLastChannel = homeViewModel::saveLastChannel,
                                 )
+                                if (handledByRemote) return@onKeyEvent true
+                                val native = event.nativeKeyEvent
+                                if ((event.key == Key.Escape || native.keyCode == android.view.KeyEvent.KEYCODE_ESCAPE) &&
+                                    native.action == android.view.KeyEvent.ACTION_DOWN &&
+                                    native.repeatCount == 0
+                                ) {
+                                    backPressedDispatcher?.onBackPressed()
+                                    return@onKeyEvent true
+                                }
+                                false
                             }
                             .background(colors.background)
                     ) {

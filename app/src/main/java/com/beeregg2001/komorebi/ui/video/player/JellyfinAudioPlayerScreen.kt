@@ -74,6 +74,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
@@ -517,12 +518,16 @@ fun JellyfinAudioPlayerScreen(
         ),
     )
 
-    BackHandler(enabled = !isMiniPlayerMode) {
+    val handleAudioBack: () -> Unit = {
         when {
             isScreenOff -> isScreenOff = false
             isKaraokeMode -> isKaraokeMode = false
             else -> onBackPressed()
         }
+    }
+
+    BackHandler(enabled = !isMiniPlayerMode) {
+        handleAudioBack()
     }
 
     val backdropRequest = remember(artworkUrl, serverConfig) {
@@ -544,8 +549,24 @@ fun JellyfinAudioPlayerScreen(
             .background(Color(0xFF0A0C12))
             .focusProperties { canFocus = !isMiniPlayerMode }
             .onPreviewKeyEvent { event ->
-                if (isMiniPlayerMode || isScreenOff) return@onPreviewKeyEvent false
+                if (isMiniPlayerMode) return@onPreviewKeyEvent false
+                if (isScreenOff) {
+                    if (event.type == KeyEventType.KeyDown &&
+                        event.nativeKeyEvent.repeatCount == 0 &&
+                        (event.key == Key.Escape || event.nativeKeyEvent.keyCode == android.view.KeyEvent.KEYCODE_ESCAPE)
+                    ) {
+                        isScreenOff = false
+                        return@onPreviewKeyEvent true
+                    }
+                    return@onPreviewKeyEvent false
+                }
                 if (event.type == KeyEventType.KeyDown) {
+                    if ((event.key == Key.Escape || event.nativeKeyEvent.keyCode == android.view.KeyEvent.KEYCODE_ESCAPE) &&
+                        event.nativeKeyEvent.repeatCount == 0
+                    ) {
+                        handleAudioBack()
+                        return@onPreviewKeyEvent true
+                    }
                     when (event.key) {
                         Key.MediaPlayPause -> {
                             togglePlayPause()
@@ -754,6 +775,7 @@ private fun StandardAudioSplitContent(
 
     LaunchedEffect(isMiniPlayerMode) {
         if (!isMiniPlayerMode) {
+            withFrameNanos { }
             playPauseRequester.safeRequestFocusWithRetry(
                 tag = "AudioPlayerInitialFocus",
                 isCurrent = { !isMiniPlayerMode },

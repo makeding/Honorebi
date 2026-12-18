@@ -606,6 +606,19 @@ fun JellyfinAudioKaraokeStage(
             .onPreviewKeyEvent { event ->
                 if (isMiniPlayerMode) return@onPreviewKeyEvent false
                 if (event.type == KeyEventType.KeyDown) {
+                    val isBackOrEscape = event.key == Key.Back ||
+                        event.key == Key.Escape ||
+                        event.nativeKeyEvent.keyCode == android.view.KeyEvent.KEYCODE_BACK ||
+                        event.nativeKeyEvent.keyCode == android.view.KeyEvent.KEYCODE_ESCAPE
+                    if (isBackOrEscape) {
+                        if ((event.key == Key.Escape || event.nativeKeyEvent.keyCode == android.view.KeyEvent.KEYCODE_ESCAPE) &&
+                            event.nativeKeyEvent.repeatCount == 0
+                        ) {
+                            onExitKaraoke()
+                            return@onPreviewKeyEvent true
+                        }
+                        return@onPreviewKeyEvent false
+                    }
                     val wasHudHidden = !isHudVisible
                     wakeHud()
                     if (wasHudHidden && (event.key == Key.DirectionCenter || event.key == Key.Enter)) {
