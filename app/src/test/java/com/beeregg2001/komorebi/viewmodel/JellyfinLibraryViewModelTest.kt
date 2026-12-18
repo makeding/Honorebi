@@ -202,4 +202,34 @@ class JellyfinLibraryViewModelTest {
             ),
         )
     }
+
+    @Test
+    fun singleTrackAlbumHelpers_bypassDetailScreenOnlyWhenSingleTrack() {
+        val oneTrackAlbum = JellyfinVodItem(
+            id = "alb-1",
+            name = "Single",
+            type = JellyfinVodItem.TYPE_MUSIC_ALBUM,
+            childCount = 1,
+        )
+        val unknownCountAlbum = oneTrackAlbum.copy(id = "alb-unknown", childCount = null)
+        val multiTrackAlbum = oneTrackAlbum.copy(id = "alb-multi", childCount = 8)
+        val singleTrackList = listOf(
+            JellyfinVodItem(id = "trk-1", name = "Song 1", type = JellyfinVodItem.TYPE_AUDIO),
+        )
+        val multiTrackList = singleTrackList + JellyfinVodItem(
+            id = "trk-2",
+            name = "Song 2",
+            type = JellyfinVodItem.TYPE_AUDIO,
+        )
+
+        assertTrue(shouldDeferAlbumSelection(oneTrackAlbum, allowDirectSingleTrack = true))
+        assertTrue(shouldDeferAlbumSelection(unknownCountAlbum, allowDirectSingleTrack = true))
+        assertFalse(shouldDeferAlbumSelection(multiTrackAlbum, allowDirectSingleTrack = true))
+        assertFalse(shouldDeferAlbumSelection(oneTrackAlbum, allowDirectSingleTrack = false))
+
+        assertTrue(shouldDirectPlayAlbumTracks(singleTrackList, allowDirectSingleTrack = true))
+        assertFalse(shouldDirectPlayAlbumTracks(multiTrackList, allowDirectSingleTrack = true))
+        assertFalse(shouldDirectPlayAlbumTracks(emptyList(), allowDirectSingleTrack = true))
+        assertFalse(shouldDirectPlayAlbumTracks(singleTrackList, allowDirectSingleTrack = false))
+    }
 }

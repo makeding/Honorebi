@@ -172,6 +172,21 @@ internal fun itemTypesForFilter(filter: JellyfinLibraryFilter): List<String> = w
     }
 }
 
+internal fun shouldDeferAlbumSelection(
+    album: JellyfinVodItem,
+    allowDirectSingleTrack: Boolean,
+): Boolean = allowDirectSingleTrack && (album.childCount == null || album.childCount == 1)
+
+internal fun shouldDirectPlayAlbumTracks(
+    tracks: List<JellyfinVodItem>,
+    allowDirectSingleTrack: Boolean,
+): Boolean = allowDirectSingleTrack && tracks.size == 1
+
+data class JellyfinDirectAlbumPlayback(
+    val album: JellyfinVodItem,
+    val tracks: List<JellyfinVodItem>,
+)
+
 @HiltViewModel
 class JellyfinLibraryViewModel @Inject constructor(
     private val jellyfinRepository: JellyfinClientRepository,
@@ -234,6 +249,9 @@ class JellyfinLibraryViewModel @Inject constructor(
 
     private val _toastMessage = MutableSharedFlow<String>(extraBufferCapacity = 4)
     val toastMessage: SharedFlow<String> = _toastMessage.asSharedFlow()
+
+    private val _directAlbumPlayback = MutableSharedFlow<JellyfinDirectAlbumPlayback>(extraBufferCapacity = 2)
+    val directAlbumPlayback: SharedFlow<JellyfinDirectAlbumPlayback> = _directAlbumPlayback.asSharedFlow()
 
     private val _searchQuery = MutableStateFlow("")
     val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
@@ -407,7 +425,7 @@ class JellyfinLibraryViewModel @Inject constructor(
 
     fun refresh() {
         when {
-            _selectedAlbum.value != null -> _selectedAlbum.value?.let(::openAlbum)
+            _selectedAlbum.value != null -> _selectedAlbum.value?.let { openAlbum(it, allowDirectSingleTrack = false) }
             _selectedArtist.value != null -> _selectedArtist.value?.let(::openArtist)
             _selectedPlaylist.value != null -> _selectedPlaylist.value?.let(::openPlaylist)
             _selectedSeries.value != null -> _selectedSeries.value?.let(::openSeries)
@@ -527,26 +545,50 @@ class JellyfinLibraryViewModel @Inject constructor(
         _seriesErrorMessage.value = null
     }
 
-    fun openAlbum(album: JellyfinVodItem) {
-        _selectedAlbum.value = album
-        _albumTracks.value = emptyList()
-        _albumErrorMessage.value = null
+    fun openAlbum(
+        album: JellyfinVodItem,
+        allowDirectSingleTrack: Boolean = true,
+    ) {
+        val deferSelection = shouldDeferAlbumSelection(album, allowDirectSingleTrack)
+        if (!deferSelection) {
+            _selectedAlbum.value = album
+            _albumTracks.value = emptyList()
+            _albumErrorMessage.value = null
+        }
 
         albumJob?.cancel()
         albumJob = viewModelScope.launch {
-            _isAlbumLoading.value = true
+            if (!deferSelection) {
+                _isAlbumLoading.value = true
+            }
             val config = ensureConfig()
             if (!config.isReady) {
+                _selectedAlbum.value = album
+                _albumTracks.value = emptyList()
                 _albumErrorMessage.value = "Jellyfin の接続設定が完了していません。"
                 _isAlbumLoading.value = false
                 return@launch
             }
             jellyfinRepository.getAlbumTracks(config, album.id)
                 .onSuccess { tracks ->
-                    _albumTracks.value = tracks
-                    _albumErrorMessage.value = null
+                    if (shouldDirectPlayAlbumTracks(tracks, allowDirectSingleTrack)) {
+                        if (_selectedAlbum.value?.id == album.id) {
+                            _selectedAlbum.value = null
+                            _albumTracks.value = emptyList()
+                        }
+                        _albumErrorMessage.value = null
+                        _directAlbumPlayback.tryEmit(
+                            JellyfinDirectAlbumPlayback(album = album, tracks = tracks),
+                        )
+                    } else {
+                        _selectedAlbum.value = album
+                        _albumTracks.value = tracks
+                        _albumErrorMessage.value = null
+                    }
                 }
                 .onFailure { err ->
+                    _selectedAlbum.value = album
+                    _albumTracks.value = emptyList()
                     _albumErrorMessage.value = err.message ?: "アルバムの曲一覧を取得できませんでした。"
                 }
             _isAlbumLoading.value = false

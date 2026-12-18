@@ -759,6 +759,7 @@ fun JellyfinAudioKaraokeStage(
             originalOffsetMs = lyricOffsetMs
             offsetDraftMs = lyricOffsetMs
         }
+        suppressBackRelease = false
         onDrawerOpenChange(target != KaraokeDrawer.NONE)
         activeDrawer = target
     }
@@ -768,6 +769,7 @@ fun JellyfinAudioKaraokeStage(
             offsetDraftMs = originalOffsetMs
             onLyricOffsetChange(originalOffsetMs)
         }
+        suppressedTriggerKey = null
         onDrawerOpenChange(false)
         activeDrawer = KaraokeDrawer.NONE
     }
@@ -826,8 +828,9 @@ fun JellyfinAudioKaraokeStage(
                 if (suppressBackRelease && isBackOrEscapeKey(event)) {
                     if (event.type == KeyEventType.KeyUp) {
                         suppressBackRelease = false
+                        return@onPreviewKeyEvent true
                     }
-                    return@onPreviewKeyEvent true
+                    suppressBackRelease = false
                 }
                 if (isDrawerOpen && isBackOrEscapeKey(event)) {
                     if (event.type == KeyEventType.KeyDown && event.nativeKeyEvent.repeatCount == 0) {
@@ -860,14 +863,13 @@ fun JellyfinAudioKaraokeStage(
                 .focusable(!isMiniPlayerMode && !isDrawerOpen)
                 .onPreviewKeyEvent { event ->
                     if (isMiniPlayerMode || isDrawerOpen) return@onPreviewKeyEvent false
-                    if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
-
-                    val isEscape = event.key == Key.Escape ||
-                        event.nativeKeyEvent.keyCode == android.view.KeyEvent.KEYCODE_ESCAPE
-                    if (isEscape && event.nativeKeyEvent.repeatCount == 0) {
-                        onExitKaraoke()
+                    if (isBackOrEscapeKey(event)) {
+                        if (event.type == KeyEventType.KeyDown && event.nativeKeyEvent.repeatCount == 0) {
+                            onExitKaraoke()
+                        }
                         return@onPreviewKeyEvent true
                     }
+                    if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
 
                     when (event.key) {
                         Key.DirectionCenter, Key.Enter -> {
@@ -1817,7 +1819,7 @@ private fun LyricsDirectionalActionCard(
     val contentColor = if (enabled) Color.White else Color.White.copy(alpha = 0.38f)
     Row(
         modifier = Modifier
-            .width(178.dp)
+            .width(198.dp)
             .height(68.dp)
             .background(Color(0xFF121622).copy(alpha = if (enabled) 0.88f else 0.56f), shape)
             .border(1.dp, Color.White.copy(alpha = if (enabled) 0.20f else 0.10f), shape)
@@ -1884,7 +1886,7 @@ private fun LyricsCrossCenterBadge(
     }
 }
 
-private fun isBackOrEscapeKey(event: androidx.compose.ui.input.key.KeyEvent): Boolean =
+internal fun isBackOrEscapeKey(event: androidx.compose.ui.input.key.KeyEvent): Boolean =
     event.key == Key.Back ||
         event.key == Key.Escape ||
         event.nativeKeyEvent.keyCode == android.view.KeyEvent.KEYCODE_BACK ||

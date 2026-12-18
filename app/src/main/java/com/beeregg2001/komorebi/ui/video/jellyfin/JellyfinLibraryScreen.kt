@@ -277,6 +277,8 @@ fun JellyfinLibraryScreen(
         hubPlaylists.isNotEmpty() ||
         hubArtists.isNotEmpty()
 
+    var pendingArtistAlbumFocusId by remember { mutableStateOf<String?>(null) }
+
     // Restore focus on initial load, drill-down entry, or return from player
     LaunchedEffect(
         isReturningFromPlayer,
@@ -324,9 +326,23 @@ fun JellyfinLibraryScreen(
             }
             selectedArtist != null -> {
                 if (!isArtistLoading) {
+                    val targetAlbumId = if (isReturningFromPlayer) pendingArtistAlbumFocusId else null
                     val targetId = if (isReturningFromPlayer) lastPlayedItemId else null
                     val targetTrackIdx = targetId?.let { id -> artistTracks.indexOfFirst { it.id == id } } ?: -1
-                    if (targetTrackIdx >= 0) {
+                    if (targetAlbumId != null) {
+                        pendingArtistAlbumFocusId = null
+                        val albumIdx = artistAlbums.indexOfFirst { it.id == targetAlbumId }
+                        if (albumIdx >= 0) {
+                            artistListState.scrollToItem(0)
+                            withFrameNanos { }
+                            (artistAlbumRequesters[targetAlbumId] ?: artistPlayRequester)
+                                .safeRequestFocusWithRetry("JellyfinArtistAlbumReturn")
+                        } else {
+                            withFrameNanos { }
+                            artistPlayRequester.safeRequestFocusWithRetry("JellyfinArtistAlbumFallback")
+                        }
+                        onReturnFocusConsumed()
+                    } else if (targetTrackIdx >= 0) {
                         val offset = if (artistAlbums.isNotEmpty()) 2 else 0
                         artistListState.scrollToItem(maxOf(0, targetTrackIdx + offset))
                         withFrameNanos { }
@@ -387,7 +403,7 @@ fun JellyfinLibraryScreen(
             }
             isMusicHub -> {
                 if (!isLoading || hasHubContent) {
-                    if (isReturningFromPlayer && lastPlayedItemId != null) {
+                    if (isReturningFromPlayer && pendingBackFocusId == null && lastPlayedItemId != null) {
                         if (lastLaunchedFromMusicHero) {
                             lastLaunchedFromMusicHero = false
                             hubListState.scrollToItem(0)
@@ -573,6 +589,17 @@ fun JellyfinLibraryScreen(
         }
     }
 
+    LaunchedEffect(viewModel) {
+        viewModel.directAlbumPlayback.collect { request ->
+            if (selectedArtist != null) {
+                pendingArtistAlbumFocusId = request.album.id
+            } else {
+                pendingBackFocusId = request.album.id
+            }
+            onPlayAudioQueue(request.tracks, 0, false, "LIBRARY_ALBUM")
+        }
+    }
+
     BackHandler(enabled = true) { handleBack() }
 
     val contentFirstRequester = when {
@@ -596,11 +623,14 @@ fun JellyfinLibraryScreen(
             .fillMaxSize()
             .background(colors.background)
             .onPreviewKeyEvent { event ->
-                if (event.type == KeyEventType.KeyDown &&
-                    event.nativeKeyEvent.repeatCount == 0 &&
-                    (event.key == Key.Escape || event.nativeKeyEvent.keyCode == android.view.KeyEvent.KEYCODE_ESCAPE)
-                ) {
-                    handleBack()
+                val isBackOrEscape = event.key == Key.Back ||
+                    event.key == Key.Escape ||
+                    event.nativeKeyEvent.keyCode == android.view.KeyEvent.KEYCODE_BACK ||
+                    event.nativeKeyEvent.keyCode == android.view.KeyEvent.KEYCODE_ESCAPE
+                if (isBackOrEscape) {
+                    if (event.type == KeyEventType.KeyDown && event.nativeKeyEvent.repeatCount == 0) {
+                        handleBack()
+                    }
                     true
                 } else {
                     false

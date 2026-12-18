@@ -66,6 +66,7 @@ import androidx.compose.material.icons.filled.RepeatOne
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
+import androidx.compose.material.icons.filled.Stop
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -218,7 +219,18 @@ fun JellyfinAudioPlayerScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .background(Color(0xFF0A0C12))
-                .focusProperties { canFocus = !isMiniPlayerMode },
+                .focusProperties { canFocus = !isMiniPlayerMode }
+                .onPreviewKeyEvent { event ->
+                    if (isMiniPlayerMode) return@onPreviewKeyEvent false
+                    if (isBackOrEscapeKey(event)) {
+                        if (event.type == KeyEventType.KeyDown && event.nativeKeyEvent.repeatCount == 0) {
+                            onBackPressed()
+                        }
+                        true
+                    } else {
+                        false
+                    }
+                },
             contentAlignment = Alignment.Center,
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -589,7 +601,7 @@ fun JellyfinAudioPlayerScreen(
         when {
             isScreenOff -> isScreenOff = false
             isKaraokeMode -> isKaraokeMode = false
-            else -> onBackPressed()
+            else -> onEnterMiniPlayer()
         }
     }
 
@@ -631,24 +643,23 @@ fun JellyfinAudioPlayerScreen(
             .focusProperties { canFocus = !isMiniPlayerMode }
             .onPreviewKeyEvent { event ->
                 if (isMiniPlayerMode) return@onPreviewKeyEvent false
+                val isBackOrEscape = isBackOrEscapeKey(event)
                 if (isScreenOff) {
-                    if (event.type == KeyEventType.KeyDown &&
-                        event.nativeKeyEvent.repeatCount == 0 &&
-                        (event.key == Key.Escape || event.nativeKeyEvent.keyCode == android.view.KeyEvent.KEYCODE_ESCAPE)
-                    ) {
-                        isScreenOff = false
+                    if (isBackOrEscape) {
+                        if (event.type == KeyEventType.KeyDown && event.nativeKeyEvent.repeatCount == 0) {
+                            isScreenOff = false
+                        }
                         return@onPreviewKeyEvent true
                     }
                     return@onPreviewKeyEvent false
                 }
-                if (event.type == KeyEventType.KeyDown) {
-                    if (!isKaraokeDrawerOpen &&
-                        (event.key == Key.Escape || event.nativeKeyEvent.keyCode == android.view.KeyEvent.KEYCODE_ESCAPE) &&
-                        event.nativeKeyEvent.repeatCount == 0
-                    ) {
+                if (isBackOrEscape && !isKaraokeDrawerOpen) {
+                    if (event.type == KeyEventType.KeyDown && event.nativeKeyEvent.repeatCount == 0) {
                         handleAudioBack()
-                        return@onPreviewKeyEvent true
                     }
+                    return@onPreviewKeyEvent true
+                }
+                if (event.type == KeyEventType.KeyDown) {
                     when (event.key) {
                         Key.MediaPlayPause -> {
                             togglePlayPause()
@@ -873,7 +884,7 @@ private fun StandardAudioSplitContent(
     val context = LocalContext.current
 
     val backBtnRequester = remember { FocusRequester() }
-    val miniPlayerBtnRequester = remember { FocusRequester() }
+    val stopBtnRequester = remember { FocusRequester() }
     val karaokeBtnRequester = remember { FocusRequester() }
     val screenOffBtnRequester = remember { FocusRequester() }
     val favoriteRequester = remember { FocusRequester() }
@@ -925,48 +936,6 @@ private fun StandardAudioSplitContent(
             .fillMaxSize()
             .padding(horizontal = 36.dp, vertical = 20.dp),
     ) {
-        // Top Utility Bar
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .focusGroup(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                TopBarActionButton(
-                    icon = Icons.AutoMirrored.Filled.ArrowBack,
-                    label = "戻る",
-                    enabled = !isMiniPlayerMode,
-                    onClick = onBackPressed,
-                    modifier = Modifier
-                        .focusRequester(backBtnRequester)
-                        .focusProperties {
-                            right = miniPlayerBtnRequester
-                            down = favoriteRequester
-                        },
-                )
-                TopBarActionButton(
-                    icon = Icons.Default.PictureInPictureAlt,
-                    label = "ミニプレイヤー",
-                    enabled = !isMiniPlayerMode,
-                    onClick = onEnterMiniPlayer,
-                    modifier = Modifier
-                        .focusRequester(miniPlayerBtnRequester)
-                        .focusProperties {
-                            left = backBtnRequester
-                            right = lyricsTabRequester
-                            down = favoriteRequester
-                        },
-                )
-            }
-        }
-
-        Spacer(Modifier.height(14.dp))
-
         // Main Split Row: Left 42% Artwork + Metadata + Controls | Right 58% Lyrics / Queue
         Row(
             modifier = Modifier
@@ -993,7 +962,7 @@ private fun StandardAudioSplitContent(
                     Box(
                         modifier = Modifier
                             .weight(1f, fill = false)
-                            .heightIn(max = 192.dp)
+                            .heightIn(max = 196.dp)
                             .aspectRatio(1f)
                             .clip(RoundedCornerShape(12.dp))
                             .background(Color.White.copy(alpha = 0.08f))
@@ -1090,7 +1059,7 @@ private fun StandardAudioSplitContent(
                         modifier = Modifier
                             .focusRequester(favoriteRequester)
                             .focusProperties {
-                                up = backBtnRequester
+                                up = FocusRequester.Cancel
                                 down = seekBarRequester
                                 right = lyricsTabRequester
                             },
@@ -1223,40 +1192,81 @@ private fun StandardAudioSplitContent(
 
                 Spacer(Modifier.height(10.dp))
 
-                // Quick utility actions directly beneath transport controls: [Karaoke] [Screen Off]
-                Row(
+                // Quick utility actions directly beneath transport controls
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .focusGroup(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
-                    verticalAlignment = Alignment.CenterVertically,
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    TopBarActionButton(
-                        icon = Icons.Default.Mic,
-                        label = "カラオケ (全画面歌詞)",
-                        isHighlighted = false,
-                        enabled = !isMiniPlayerMode,
-                        onClick = onEnterKaraoke,
-                        modifier = Modifier
-                            .focusRequester(karaokeBtnRequester)
-                            .focusProperties {
-                                up = playPauseRequester
-                                right = screenOffBtnRequester
-                            },
-                    )
-                    TopBarActionButton(
-                        icon = Icons.Default.PowerSettingsNew,
-                        label = "画面オフ",
-                        enabled = !isMiniPlayerMode,
-                        onClick = onScreenOff,
-                        modifier = Modifier
-                            .focusRequester(screenOffBtnRequester)
-                            .focusProperties {
-                                up = playPauseRequester
-                                left = karaokeBtnRequester
-                                right = lyricsTabRequester
-                            },
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        TopBarActionButton(
+                            icon = Icons.Default.Mic,
+                            label = "カラオケ (全画面歌詞)",
+                            isHighlighted = false,
+                            enabled = !isMiniPlayerMode,
+                            onClick = onEnterKaraoke,
+                            modifier = Modifier
+                                .focusRequester(karaokeBtnRequester)
+                                .focusProperties {
+                                    up = playPauseRequester
+                                    down = backBtnRequester
+                                    right = screenOffBtnRequester
+                                },
+                        )
+                        TopBarActionButton(
+                            icon = Icons.Default.PowerSettingsNew,
+                            label = "画面オフ",
+                            enabled = !isMiniPlayerMode,
+                            onClick = onScreenOff,
+                            modifier = Modifier
+                                .focusRequester(screenOffBtnRequester)
+                                .focusProperties {
+                                    up = playPauseRequester
+                                    down = stopBtnRequester
+                                    left = karaokeBtnRequester
+                                    right = lyricsTabRequester
+                                },
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        TopBarActionButton(
+                            icon = Icons.AutoMirrored.Filled.ArrowBack,
+                            label = "戻る",
+                            enabled = !isMiniPlayerMode,
+                            onClick = onEnterMiniPlayer,
+                            modifier = Modifier
+                                .focusRequester(backBtnRequester)
+                                .focusProperties {
+                                    up = karaokeBtnRequester
+                                    down = FocusRequester.Cancel
+                                    right = stopBtnRequester
+                                },
+                        )
+                        TopBarActionButton(
+                            icon = Icons.Default.Stop,
+                            label = "再生停止",
+                            enabled = !isMiniPlayerMode,
+                            onClick = onBackPressed,
+                            modifier = Modifier
+                                .focusRequester(stopBtnRequester)
+                                .focusProperties {
+                                    up = screenOffBtnRequester
+                                    down = FocusRequester.Cancel
+                                    left = backBtnRequester
+                                    right = lyricsTabRequester
+                                },
+                        )
+                    }
                 }
             }
 
@@ -1282,7 +1292,7 @@ private fun StandardAudioSplitContent(
                         modifier = Modifier
                             .focusRequester(lyricsTabRequester)
                             .focusProperties {
-                                up = miniPlayerBtnRequester
+                                up = FocusRequester.Cancel
                                 left = favoriteRequester
                                 right = queueTabRequester
                             },
@@ -1296,7 +1306,7 @@ private fun StandardAudioSplitContent(
                         modifier = Modifier
                             .focusRequester(queueTabRequester)
                             .focusProperties {
-                                up = miniPlayerBtnRequester
+                                up = FocusRequester.Cancel
                                 left = lyricsTabRequester
                             },
                     )
@@ -1894,11 +1904,7 @@ private fun AudioErrorOverlay(
             .fillMaxSize()
             .background(Color.Black.copy(alpha = 0.82f))
             .onPreviewKeyEvent { event ->
-                val isBackOrEscape = event.key == Key.Escape ||
-                    event.key == Key.Back ||
-                    event.nativeKeyEvent.keyCode == android.view.KeyEvent.KEYCODE_ESCAPE ||
-                    event.nativeKeyEvent.keyCode == android.view.KeyEvent.KEYCODE_BACK
-                if (isBackOrEscape) {
+                if (isBackOrEscapeKey(event)) {
                     if (event.type == KeyEventType.KeyDown && event.nativeKeyEvent.repeatCount == 0) {
                         onBack()
                     }
