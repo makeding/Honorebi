@@ -17,6 +17,7 @@ import com.beeregg2001.komorebi.ui.video.player.adjustLyricOffsetDelayMs
 import com.beeregg2001.komorebi.ui.video.player.adjustLyricPositionMs
 import com.beeregg2001.komorebi.ui.video.player.buildKaraokeTimeline
 import com.beeregg2001.komorebi.ui.video.player.computeKaraokeLyricSweepState
+import com.beeregg2001.komorebi.ui.video.player.computePlainLyricsScrollFraction
 import com.beeregg2001.komorebi.ui.video.player.findActiveLyricLineIndex
 import com.beeregg2001.komorebi.ui.video.player.resolveDefaultSidePanelTab
 import com.beeregg2001.komorebi.ui.video.player.resolveLyricsPresentationMode
@@ -393,6 +394,15 @@ class JellyfinAudioPlayerViewModelTest {
         assertEquals(750L, adjustLyricOffsetDelayMs(500L, 250L))
         assertEquals(9_500L, adjustLyricPositionMs(10_000L, 500L, durationMs = 90_000L))
         assertEquals(10_500L, adjustLyricPositionMs(10_000L, -500L, durationMs = 90_000L))
+
+        // Unsynced plain lyrics keep ~10s intro/outro padding (capped at 1/6 on short tracks)
+        assertEquals(0f, computePlainLyricsScrollFraction(5_000L, 240_000L), 0.001f)
+        assertEquals(0.5f, computePlainLyricsScrollFraction(120_000L, 240_000L), 0.001f)
+        assertEquals(1f, computePlainLyricsScrollFraction(232_000L, 240_000L), 0.001f)
+        // Short 30s track caps padding to 5s -> active window [5s..25s]
+        assertEquals(0f, computePlainLyricsScrollFraction(4_000L, 30_000L), 0.001f)
+        assertEquals(0.5f, computePlainLyricsScrollFraction(15_000L, 30_000L), 0.001f)
+        assertEquals(1f, computePlainLyricsScrollFraction(26_000L, 30_000L), 0.001f)
     }
 
     @Test

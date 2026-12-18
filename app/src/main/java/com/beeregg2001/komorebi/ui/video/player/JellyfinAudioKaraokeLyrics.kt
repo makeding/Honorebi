@@ -126,6 +126,7 @@ internal const val INTERLUDE_DOT_TARGET_DURATION_MS = 3_000L
 internal const val KARAOKE_SEEK_FALLBACK_STEP_MS = 5_000L
 internal const val LYRIC_OFFSET_STEP_MS = 250L
 internal const val LYRIC_OFFSET_LIMIT_MS = 10_000L
+internal const val PLAIN_LYRICS_EDGE_PADDING_MS = 10_000L
 private const val INTERLUDE_DOT_GLYPH = "●"
 private val LyricsLineTimeSlotWidth = 96.dp
 private val LyricsMinimumRowHeight = 84.dp
@@ -415,6 +416,21 @@ fun computeKaraokeLyricSweepState(
         showInterludeCountdown = interlude != null,
         countdownFraction = interlude?.progressAt(safePos) ?: 0f,
     )
+}
+
+/**
+ * Maps playback position to scroll progress [0f..1f] for unsynced plain lyrics, reserving an
+ * intro/outro edge padding (up to 10s, or 1/6 of short tracks) so scrolling stays aligned with vocals.
+ */
+fun computePlainLyricsScrollFraction(
+    positionMs: Long,
+    durationMs: Long,
+    edgePaddingMs: Long = PLAIN_LYRICS_EDGE_PADDING_MS,
+): Float {
+    if (durationMs <= 0L) return 0f
+    val clampedPad = minOf(edgePaddingMs.coerceAtLeast(0L), durationMs / 6L)
+    val effectiveSpan = (durationMs - clampedPad * 2L).coerceAtLeast(1L)
+    return ((positionMs - clampedPad).toFloat() / effectiveSpan.toFloat()).coerceIn(0f, 1f)
 }
 
 /**
@@ -901,11 +917,7 @@ fun JellyfinAudioKaraokeStage(
                         Key.DirectionLeft -> {
                             if (event.nativeKeyEvent.repeatCount == 0) {
                                 suppressedTriggerKey = Key.DirectionLeft
-                                if (timeline != null) {
-                                    openDrawer(KaraokeDrawer.LYRIC_OFFSET)
-                                } else {
-                                    openDrawer(KaraokeDrawer.QUICK_ACTIONS)
-                                }
+                                openDrawer(KaraokeDrawer.LYRIC_OFFSET)
                             }
                             true
                         }
@@ -948,9 +960,9 @@ fun JellyfinAudioKaraokeStage(
                     mode == LyricsPresentationMode.PLAIN -> {
                         val plainLines = remember(lyrics) { lyrics.map { it.text }.filter { it.isNotEmpty() } }
                         val scrollState = rememberScrollState()
-                        LaunchedEffect(currentPos, durationMs, plainLines.size) {
+                        LaunchedEffect(adjustedPosMs, durationMs, plainLines.size) {
                             if (durationMs > 0L && scrollState.maxValue > 0) {
-                                val fraction = (currentPos.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f)
+                                val fraction = computePlainLyricsScrollFraction(adjustedPosMs, durationMs)
                                 scrollState.scrollTo((scrollState.maxValue * fraction).toInt())
                             }
                         }
@@ -1805,11 +1817,11 @@ private fun LyricsDirectionalActionCard(
     val contentColor = if (enabled) Color.White else Color.White.copy(alpha = 0.38f)
     Row(
         modifier = Modifier
-            .width(156.dp)
+            .width(178.dp)
             .height(68.dp)
             .background(Color(0xFF121622).copy(alpha = if (enabled) 0.88f else 0.56f), shape)
             .border(1.dp, Color.White.copy(alpha = if (enabled) 0.20f else 0.10f), shape)
-            .padding(horizontal = 12.dp, vertical = 10.dp),
+            .padding(horizontal = 14.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
