@@ -63,7 +63,6 @@ import androidx.compose.material.icons.filled.RepeatOne
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -263,12 +262,38 @@ fun JellyfinAudioPlayerScreen(
         }
     }
     var userSelectedTabForTrack by remember(currentTrack.id) { mutableStateOf<AudioSidePanelTab?>(null) }
-    val activeTab = remember(effectiveLyricsLoading, effectiveLyrics, userSelectedTabForTrack) {
-        resolveDefaultSidePanelTab(
-            isLyricsLoading = effectiveLyricsLoading,
-            lyrics = effectiveLyrics,
-            userSelection = userSelectedTabForTrack,
-        )
+    var retainedSideTab by remember { mutableStateOf(AudioSidePanelTab.LYRICS) }
+    var allowLoadingQueueFallback by remember(currentTrack.id) { mutableStateOf(false) }
+    LaunchedEffect(currentTrack.id, effectiveLyricsLoading) {
+        if (effectiveLyricsLoading) {
+            allowLoadingQueueFallback = false
+            delay(650L)
+            allowLoadingQueueFallback = true
+        } else {
+            allowLoadingQueueFallback = false
+        }
+    }
+    val activeTab = remember(
+        effectiveLyricsLoading,
+        effectiveLyrics,
+        userSelectedTabForTrack,
+        allowLoadingQueueFallback,
+        retainedSideTab,
+    ) {
+        if (userSelectedTabForTrack == null && effectiveLyricsLoading && !allowLoadingQueueFallback) {
+            retainedSideTab
+        } else {
+            resolveDefaultSidePanelTab(
+                isLyricsLoading = effectiveLyricsLoading,
+                lyrics = effectiveLyrics,
+                userSelection = userSelectedTabForTrack,
+            )
+        }
+    }
+    LaunchedEffect(activeTab, effectiveLyricsLoading, userSelectedTabForTrack) {
+        if (!effectiveLyricsLoading || userSelectedTabForTrack != null) {
+            retainedSideTab = activeTab
+        }
     }
 
     var playerError by remember(currentTrack.id) { mutableStateOf<String?>(null) }
@@ -724,8 +749,8 @@ fun JellyfinAudioPlayerScreen(
                 isShuffled = isShuffled,
                 repeatMode = repeatMode,
                 isPlaying = isPlaying,
-                isBuffering = isResolving || isBuffering,
                 positionMs = positionMs,
+                positionMsProvider = { positionMs },
                 durationMs = durationMs,
                 lyrics = effectiveLyrics,
                 lyricOffsetMs = currentLyricOffsetMs,
@@ -784,8 +809,8 @@ private fun StandardAudioSplitContent(
     isShuffled: Boolean,
     repeatMode: JellyfinAudioRepeatMode,
     isPlaying: Boolean,
-    isBuffering: Boolean,
     positionMs: Long,
+    positionMsProvider: () -> Long,
     durationMs: Long,
     lyrics: List<JellyfinLyricLine>,
     lyricOffsetMs: Long = 0L,
@@ -977,24 +1002,6 @@ private fun StandardAudioSplitContent(
                                 tint = Color.White.copy(alpha = 0.45f),
                                 modifier = Modifier.size(64.dp),
                             )
-                        }
-
-                        if (isBuffering) {
-                            Box(
-                                modifier = Modifier
-                                    .align(Alignment.BottomEnd)
-                                    .padding(10.dp)
-                                    .size(28.dp)
-                                    .clip(CircleShape)
-                                    .background(Color.Black.copy(alpha = 0.65f)),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                CircularProgressIndicator(
-                                    color = colors.accent,
-                                    modifier = Modifier.size(16.dp),
-                                    strokeWidth = 2.dp,
-                                )
-                            }
                         }
                     }
 
@@ -1258,7 +1265,7 @@ private fun StandardAudioSplitContent(
                             SplitModeLyricsPanel(
                                 lyrics = lyrics,
                                 isLoading = isLyricsLoading,
-                                positionMsProvider = { positionMs },
+                                positionMsProvider = positionMsProvider,
                                 isMiniPlayerMode = isMiniPlayerMode,
                                 onSeekToMs = onSeekToMs,
                                 firstItemFocusRequester = dummySideRequester,

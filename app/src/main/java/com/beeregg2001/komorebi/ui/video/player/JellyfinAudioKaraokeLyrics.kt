@@ -37,8 +37,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
-import androidx.compose.material.icons.filled.FastForward
-import androidx.compose.material.icons.filled.FastRewind
 import androidx.compose.material.icons.filled.Lyrics
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Pause
@@ -128,7 +126,6 @@ internal const val INTERLUDE_DOT_TARGET_DURATION_MS = 3_000L
 internal const val KARAOKE_SEEK_FALLBACK_STEP_MS = 5_000L
 internal const val LYRIC_OFFSET_STEP_MS = 250L
 internal const val LYRIC_OFFSET_LIMIT_MS = 10_000L
-private const val QUICK_SEEK_STEP_MS = 10_000L
 private const val INTERLUDE_DOT_GLYPH = "●"
 private val LyricsLineTimeSlotWidth = 96.dp
 private val LyricsMinimumRowHeight = 84.dp
@@ -542,17 +539,16 @@ fun SplitModeLyricsPanel(
         }
 
         else -> {
+            val currentPosMs = positionMsProvider()
             val listState = rememberLazyListState()
-            var lastBrowseMs by remember { mutableLongStateOf(0L) }
-            var focusedLineIndex by remember { mutableIntStateOf(-1) }
-            val activeIndex by remember(displayLyrics, lyricOffsetMs) {
-                derivedStateOf {
-                    val adjusted = adjustLyricPositionMs(positionMsProvider(), lyricOffsetMs)
-                    findActiveLyricLineIndex(displayLyrics, adjusted)
-                }
+            var lastBrowseMs by remember(displayLyrics) { mutableLongStateOf(0L) }
+            var focusedLineIndex by remember(displayLyrics) { mutableIntStateOf(-1) }
+            val activeIndex = remember(displayLyrics, lyricOffsetMs, currentPosMs) {
+                val adjusted = adjustLyricPositionMs(currentPosMs, lyricOffsetMs)
+                findActiveLyricLineIndex(displayLyrics, adjusted)
             }
 
-            LaunchedEffect(activeIndex, lastBrowseMs) {
+            LaunchedEffect(displayLyrics, activeIndex, lastBrowseMs) {
                 if (activeIndex < 0) return@LaunchedEffect
                 val now = System.currentTimeMillis()
                 val elapsed = now - lastBrowseMs
@@ -561,7 +557,11 @@ fun SplitModeLyricsPanel(
                 }
                 if (System.currentTimeMillis() - lastBrowseMs >= LYRICS_AUTO_SCROLL_PAUSE_MS) {
                     val target = (activeIndex - 2).coerceAtLeast(0)
-                    listState.animateScrollToItem(target)
+                    if (abs(listState.firstVisibleItemIndex - target) > 8) {
+                        listState.scrollToItem(target)
+                    } else {
+                        listState.animateScrollToItem(target)
+                    }
                 }
             }
 
@@ -1016,7 +1016,7 @@ fun JellyfinAudioKaraokeStage(
                                 color = Color.White.copy(alpha = 0.82f),
                             )
                             Text(
-                                text = "↑↓ で5秒シーク · ← / → で操作メニュー · 戻るで標準画面",
+                                text = "↑↓ で5秒シーク · ← / → で操作メニュー · 戻る プレイヤー",
                                 fontSize = 14.sp,
                                 color = Color.White.copy(alpha = 0.52f),
                             )
@@ -1034,9 +1034,9 @@ fun JellyfinAudioKaraokeStage(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 val hintText = if (timeline != null) {
-                    "OK 再生/一時停止   ↑↓ 前の行/次の行   ← 歌詞タイミング調整   → 操作メニュー   戻る 標準画面"
+                    "OK 再生/一時停止   ↑↓ 前の行/次の行   ← 歌詞タイミング調整   → 操作メニュー   戻る プレイヤー"
                 } else {
-                    "OK 再生/一時停止   ↑↓ ±5秒シーク   ← / → 操作メニュー   戻る 標準画面"
+                    "OK 再生/一時停止   ↑↓ ±5秒シーク   ← / → 操作メニュー   戻る プレイヤー"
                 }
                 Text(
                     text = hintText,
@@ -1121,6 +1121,7 @@ fun JellyfinAudioKaraokeStage(
         } else if (activeDrawer == KaraokeDrawer.LYRIC_OFFSET) {
             KaraokeLyricOffsetDrawer(
                 offsetMs = offsetDraftMs,
+                canGoPrevious = canGoPrevious,
                 accentColor = colors.accent,
                 suppressedKeyProvider = { suppressedTriggerKey },
                 onClearSuppressedKey = { suppressedTriggerKey = null },
@@ -1129,8 +1130,13 @@ fun JellyfinAudioKaraokeStage(
                     offsetDraftMs = adjustLyricOffsetDelayMs(offsetDraftMs, deltaMs)
                     onLyricOffsetChange(offsetDraftMs)
                 },
-                onSeekRelativeMs = { deltaMs ->
-                    onSeekRelativeMs(deltaMs)
+                onPreviousTrack = {
+                    closeDrawer(restoreOriginalOffset = false)
+                    onPreviousTrack()
+                },
+                onPlayerReturn = {
+                    closeDrawer(restoreOriginalOffset = false)
+                    onExitKaraoke()
                 },
                 onApplyAndClose = {
                     onLyricOffsetChange(offsetDraftMs)
@@ -1615,7 +1621,7 @@ private fun KaraokeQuickActionDrawer(
         LyricsDirectionalCrossLayout(
             up = {
                 LyricsDirectionalActionCard(
-                    label = "標準へ戻る",
+                    label = "プレイヤーに戻る",
                     icon = Icons.AutoMirrored.Filled.ArrowBack,
                     accentColor = accentColor,
                 )
@@ -1657,12 +1663,14 @@ private fun KaraokeQuickActionDrawer(
 @Composable
 private fun KaraokeLyricOffsetDrawer(
     offsetMs: Long,
+    canGoPrevious: Boolean,
     accentColor: Color,
     suppressedKeyProvider: () -> Key?,
     onClearSuppressedKey: () -> Unit,
     focusRequester: FocusRequester,
     onAdjust: (Long) -> Unit,
-    onSeekRelativeMs: (Long) -> Unit,
+    onPreviousTrack: () -> Unit,
+    onPlayerReturn: () -> Unit,
     onApplyAndClose: () -> Unit,
     onCancelAndClose: () -> Unit,
     modifier: Modifier = Modifier,
@@ -1736,14 +1744,16 @@ private fun KaraokeLyricOffsetDrawer(
                         true
                     }
                     Key.DirectionLeft -> {
-                        if (event.type == KeyEventType.KeyDown && event.nativeKeyEvent.repeatCount == 0) {
-                            onSeekRelativeMs(-QUICK_SEEK_STEP_MS)
+                        if (event.type == KeyEventType.KeyDown && event.nativeKeyEvent.repeatCount == 0 && canGoPrevious) {
+                            releaseAdjustment()
+                            onPreviousTrack()
                         }
                         true
                     }
                     Key.DirectionRight -> {
                         if (event.type == KeyEventType.KeyDown && event.nativeKeyEvent.repeatCount == 0) {
-                            onSeekRelativeMs(QUICK_SEEK_STEP_MS)
+                            releaseAdjustment()
+                            onPlayerReturn()
                         }
                         true
                     }
@@ -1773,15 +1783,16 @@ private fun KaraokeLyricOffsetDrawer(
             },
             left = {
                 LyricsDirectionalActionCard(
-                    label = "10秒戻す",
-                    icon = Icons.Default.FastRewind,
+                    label = "前の曲",
+                    icon = Icons.Default.SkipPrevious,
+                    enabled = canGoPrevious,
                     accentColor = accentColor,
                 )
             },
             right = {
                 LyricsDirectionalActionCard(
-                    label = "10秒送る",
-                    icon = Icons.Default.FastForward,
+                    label = "プレイヤーに戻る",
+                    icon = Icons.AutoMirrored.Filled.ArrowBack,
                     accentColor = accentColor,
                 )
             },
