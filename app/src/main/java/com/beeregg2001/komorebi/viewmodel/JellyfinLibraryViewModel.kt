@@ -11,9 +11,17 @@ import com.beeregg2001.komorebi.data.api.jellyfin.toServerConfig
 import com.beeregg2001.komorebi.data.repository.jellyfin.JellyfinClientRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -55,10 +63,21 @@ enum class JellyfinVodSortOrder(val label: String, val apiSortOrder: String) {
     DESC("降順", "Descending"),
 }
 
+enum class JellyfinMusicSubTab(val label: String) {
+    RECENT("最近再生"),
+    ALBUMS("アルバム"),
+    ARTISTS("アーティスト"),
+    PLAYLISTS("プレイリスト"),
+    TRACKS("曲"),
+}
+
 enum class JellyfinLibraryBackAction {
     CLOSE_SORT_MENU,
     HIDE_SEARCH_BAR,
     CLEAR_SEARCH,
+    EXIT_ALBUM_DETAIL,
+    EXIT_ARTIST_DETAIL,
+    EXIT_PLAYLIST_DETAIL,
     EXIT_SERIES_DETAIL,
     CLOSE_LIBRARY,
 }
@@ -68,12 +87,39 @@ internal fun resolveJellyfinLibraryBackAction(
     isSearchBarVisible: Boolean,
     activeSearchQuery: String,
     hasSelectedSeries: Boolean,
+    hasSelectedAlbum: Boolean = false,
+    hasSelectedArtist: Boolean = false,
+    hasSelectedPlaylist: Boolean = false,
 ): JellyfinLibraryBackAction = when {
     isSortMenuOpen -> JellyfinLibraryBackAction.CLOSE_SORT_MENU
     isSearchBarVisible -> JellyfinLibraryBackAction.HIDE_SEARCH_BAR
     activeSearchQuery.isNotBlank() -> JellyfinLibraryBackAction.CLEAR_SEARCH
+    hasSelectedAlbum -> JellyfinLibraryBackAction.EXIT_ALBUM_DETAIL
+    hasSelectedArtist -> JellyfinLibraryBackAction.EXIT_ARTIST_DETAIL
+    hasSelectedPlaylist -> JellyfinLibraryBackAction.EXIT_PLAYLIST_DETAIL
     hasSelectedSeries -> JellyfinLibraryBackAction.EXIT_SERIES_DETAIL
     else -> JellyfinLibraryBackAction.CLOSE_LIBRARY
+}
+
+internal fun JellyfinLibraryFilter.isMusicOrPlaylistsFilter(): Boolean =
+    this is JellyfinLibraryFilter.View && (
+        collectionType.equals(JellyfinCollectionType.MUSIC, ignoreCase = true) ||
+            collectionType.equals(JellyfinCollectionType.PLAYLISTS, ignoreCase = true)
+        )
+
+internal fun resolveMusicParentId(
+    filter: JellyfinLibraryFilter.View,
+    subTab: JellyfinMusicSubTab,
+): String? = when (filter.collectionType?.lowercase()) {
+    JellyfinCollectionType.MUSIC -> when (subTab) {
+        JellyfinMusicSubTab.PLAYLISTS -> null
+        else -> filter.id
+    }
+    JellyfinCollectionType.PLAYLISTS -> when (subTab) {
+        JellyfinMusicSubTab.PLAYLISTS -> filter.id
+        else -> null
+    }
+    else -> filter.id
 }
 
 internal fun buildJellyfinLibraryFilters(views: List<JellyfinUserViewDto>): List<JellyfinLibraryFilter> {
@@ -108,6 +154,8 @@ internal fun itemTypesForFilter(filter: JellyfinLibraryFilter): List<String> = w
         JellyfinCollectionType.TV_SHOWS -> listOf(JellyfinVodItem.TYPE_SERIES)
         JellyfinCollectionType.HOME_VIDEOS -> listOf(JellyfinVodItem.TYPE_VIDEO, JellyfinVodItem.TYPE_MOVIE)
         JellyfinCollectionType.MUSIC_VIDEOS -> listOf("MusicVideo", JellyfinVodItem.TYPE_VIDEO)
+        JellyfinCollectionType.MUSIC -> listOf(JellyfinVodItem.TYPE_MUSIC_ALBUM)
+        JellyfinCollectionType.PLAYLISTS -> listOf(JellyfinVodItem.TYPE_PLAYLIST)
         else -> listOf(
             JellyfinVodItem.TYPE_MOVIE,
             JellyfinVodItem.TYPE_SERIES,
@@ -130,6 +178,13 @@ class JellyfinLibraryViewModel @Inject constructor(
     private val _selectedFilterId = MutableStateFlow(JellyfinLibraryFilter.FILTER_ALL_ID)
     val selectedFilterId: StateFlow<String> = _selectedFilterId.asStateFlow()
 
+    val isMusicViewSelected: StateFlow<Boolean> = combine(_filters, _selectedFilterId) { filters, id ->
+        filters.firstOrNull { it.id == id }?.isMusicOrPlaylistsFilter() == true
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+    private val _musicSubTab = MutableStateFlow(JellyfinMusicSubTab.ALBUMS)
+    val musicSubTab: StateFlow<JellyfinMusicSubTab> = _musicSubTab.asStateFlow()
+
     private val _items = MutableStateFlow<List<JellyfinVodItem>>(emptyList())
     val items: StateFlow<List<JellyfinVodItem>> = _items.asStateFlow()
 
@@ -144,6 +199,9 @@ class JellyfinLibraryViewModel @Inject constructor(
 
     private val _errorMessage = MutableStateFlow<String?>(null)
     val errorMessage: StateFlow<String?> = _errorMessage.asStateFlow()
+
+    private val _toastMessage = MutableSharedFlow<String>(extraBufferCapacity = 4)
+    val toastMessage: SharedFlow<String> = _toastMessage.asSharedFlow()
 
     private val _searchQuery = MutableStateFlow("")
     val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
@@ -176,11 +234,54 @@ class JellyfinLibraryViewModel @Inject constructor(
     private val _seriesErrorMessage = MutableStateFlow<String?>(null)
     val seriesErrorMessage: StateFlow<String?> = _seriesErrorMessage.asStateFlow()
 
+    // Music Album / Artist / Playlist drill-down state
+    private val _selectedAlbum = MutableStateFlow<JellyfinVodItem?>(null)
+    val selectedAlbum: StateFlow<JellyfinVodItem?> = _selectedAlbum.asStateFlow()
+
+    private val _albumTracks = MutableStateFlow<List<JellyfinVodItem>>(emptyList())
+    val albumTracks: StateFlow<List<JellyfinVodItem>> = _albumTracks.asStateFlow()
+
+    private val _isAlbumLoading = MutableStateFlow(false)
+    val isAlbumLoading: StateFlow<Boolean> = _isAlbumLoading.asStateFlow()
+
+    private val _albumErrorMessage = MutableStateFlow<String?>(null)
+    val albumErrorMessage: StateFlow<String?> = _albumErrorMessage.asStateFlow()
+
+    private val _selectedArtist = MutableStateFlow<JellyfinVodItem?>(null)
+    val selectedArtist: StateFlow<JellyfinVodItem?> = _selectedArtist.asStateFlow()
+
+    private val _artistAlbums = MutableStateFlow<List<JellyfinVodItem>>(emptyList())
+    val artistAlbums: StateFlow<List<JellyfinVodItem>> = _artistAlbums.asStateFlow()
+
+    private val _artistTracks = MutableStateFlow<List<JellyfinVodItem>>(emptyList())
+    val artistTracks: StateFlow<List<JellyfinVodItem>> = _artistTracks.asStateFlow()
+
+    private val _isArtistLoading = MutableStateFlow(false)
+    val isArtistLoading: StateFlow<Boolean> = _isArtistLoading.asStateFlow()
+
+    private val _artistErrorMessage = MutableStateFlow<String?>(null)
+    val artistErrorMessage: StateFlow<String?> = _artistErrorMessage.asStateFlow()
+
+    private val _selectedPlaylist = MutableStateFlow<JellyfinVodItem?>(null)
+    val selectedPlaylist: StateFlow<JellyfinVodItem?> = _selectedPlaylist.asStateFlow()
+
+    private val _playlistTracks = MutableStateFlow<List<JellyfinVodItem>>(emptyList())
+    val playlistTracks: StateFlow<List<JellyfinVodItem>> = _playlistTracks.asStateFlow()
+
+    private val _isPlaylistLoading = MutableStateFlow(false)
+    val isPlaylistLoading: StateFlow<Boolean> = _isPlaylistLoading.asStateFlow()
+
+    private val _playlistErrorMessage = MutableStateFlow<String?>(null)
+    val playlistErrorMessage: StateFlow<String?> = _playlistErrorMessage.asStateFlow()
+
     private val _serverConfig = MutableStateFlow(JellyfinServerConfig())
     val serverConfig: StateFlow<JellyfinServerConfig> = _serverConfig.asStateFlow()
 
     private var loadJob: Job? = null
     private var seriesJob: Job? = null
+    private var albumJob: Job? = null
+    private var artistJob: Job? = null
+    private var playlistJob: Job? = null
 
     fun initLibrary() {
         viewModelScope.launch {
@@ -204,7 +305,31 @@ class JellyfinLibraryViewModel @Inject constructor(
 
     fun selectFilter(filterId: String) {
         if (_selectedFilterId.value == filterId && _items.value.isNotEmpty()) return
+        exitSeriesDetail()
+        exitAlbumDetail()
+        exitArtistDetail()
+        exitPlaylistDetail()
         _selectedFilterId.value = filterId
+        val selected = _filters.value.firstOrNull { it.id == filterId } as? JellyfinLibraryFilter.View
+        if (selected != null) {
+            when (selected.collectionType?.lowercase()) {
+                JellyfinCollectionType.PLAYLISTS -> _musicSubTab.value = JellyfinMusicSubTab.PLAYLISTS
+                JellyfinCollectionType.MUSIC -> _musicSubTab.value = JellyfinMusicSubTab.ALBUMS
+            }
+        }
+        _items.value = emptyList()
+        _totalCount.value = 0
+        loadItems(reset = true)
+    }
+
+    fun selectMusicSubTab(subTab: JellyfinMusicSubTab) {
+        if (_musicSubTab.value == subTab && _items.value.isNotEmpty()) return
+        exitAlbumDetail()
+        exitArtistDetail()
+        exitPlaylistDetail()
+        _musicSubTab.value = subTab
+        _items.value = emptyList()
+        _totalCount.value = 0
         loadItems(reset = true)
     }
 
@@ -235,11 +360,12 @@ class JellyfinLibraryViewModel @Inject constructor(
     }
 
     fun refresh() {
-        if (_selectedSeries.value != null) {
-            val series = _selectedSeries.value ?: return
-            openSeries(series)
-        } else {
-            loadItems(reset = true)
+        when {
+            _selectedAlbum.value != null -> _selectedAlbum.value?.let(::openAlbum)
+            _selectedArtist.value != null -> _selectedArtist.value?.let(::openArtist)
+            _selectedPlaylist.value != null -> _selectedPlaylist.value?.let(::openPlaylist)
+            _selectedSeries.value != null -> _selectedSeries.value?.let(::openSeries)
+            else -> loadItems(reset = true)
         }
     }
 
@@ -247,6 +373,7 @@ class JellyfinLibraryViewModel @Inject constructor(
         if (_isLoading.value || _isLoadingMore.value) return
         val currentFilter = currentFilter()
         if (currentFilter is JellyfinLibraryFilter.Resume) return
+        if (currentFilter.isMusicOrPlaylistsFilter() && _musicSubTab.value == JellyfinMusicSubTab.RECENT) return
         val currentItems = _items.value
         if (currentItems.size >= _totalCount.value) return
 
@@ -258,17 +385,28 @@ class JellyfinLibraryViewModel @Inject constructor(
                 _isLoadingMore.value = false
                 return@launch
             }
-            val parentId = (currentFilter as? JellyfinLibraryFilter.View)?.id
-            jellyfinRepository.getVodItems(
-                config = config,
-                parentId = parentId,
-                itemTypes = itemTypesForFilter(currentFilter),
-                searchTerm = _activeSearchQuery.value.takeIf { it.isNotBlank() },
-                sortBy = _sortBy.value.apiSortBy,
-                sortOrder = _sortOrder.value.apiSortOrder,
-                startIndex = currentItems.size,
-                limit = PAGE_SIZE,
-            ).onSuccess { page ->
+            val result = if (currentFilter is JellyfinLibraryFilter.View && currentFilter.isMusicOrPlaylistsFilter()) {
+                loadMusicPage(
+                    config = config,
+                    filter = currentFilter,
+                    subTab = _musicSubTab.value,
+                    search = _activeSearchQuery.value.takeIf { it.isNotBlank() },
+                    startIndex = currentItems.size,
+                )
+            } else {
+                val parentId = (currentFilter as? JellyfinLibraryFilter.View)?.id
+                jellyfinRepository.getVodItems(
+                    config = config,
+                    parentId = parentId,
+                    itemTypes = itemTypesForFilter(currentFilter),
+                    searchTerm = _activeSearchQuery.value.takeIf { it.isNotBlank() },
+                    sortBy = _sortBy.value.apiSortBy,
+                    sortOrder = _sortOrder.value.apiSortOrder,
+                    startIndex = currentItems.size,
+                    limit = PAGE_SIZE,
+                )
+            }
+            result.onSuccess { page ->
                 val existingIds = currentItems.mapTo(HashSet()) { it.id }
                 _items.value = currentItems + page.items.filter { it.id !in existingIds }
                 _totalCount.value = page.totalRecordCount
@@ -343,6 +481,193 @@ class JellyfinLibraryViewModel @Inject constructor(
         _seriesErrorMessage.value = null
     }
 
+    fun openAlbum(album: JellyfinVodItem) {
+        _selectedAlbum.value = album
+        _albumTracks.value = emptyList()
+        _albumErrorMessage.value = null
+
+        albumJob?.cancel()
+        albumJob = viewModelScope.launch {
+            _isAlbumLoading.value = true
+            val config = ensureConfig()
+            if (!config.isReady) {
+                _albumErrorMessage.value = "Jellyfin の接続設定が完了していません。"
+                _isAlbumLoading.value = false
+                return@launch
+            }
+            jellyfinRepository.getAlbumTracks(config, album.id)
+                .onSuccess { tracks ->
+                    _albumTracks.value = tracks
+                    _albumErrorMessage.value = null
+                }
+                .onFailure { err ->
+                    _albumErrorMessage.value = err.message ?: "アルバムの曲一覧を取得できませんでした。"
+                }
+            _isAlbumLoading.value = false
+        }
+    }
+
+    fun exitAlbumDetail() {
+        albumJob?.cancel()
+        _selectedAlbum.value = null
+        _albumTracks.value = emptyList()
+        _isAlbumLoading.value = false
+        _albumErrorMessage.value = null
+    }
+
+    fun openArtist(artist: JellyfinVodItem) {
+        exitAlbumDetail()
+        _selectedArtist.value = artist
+        _artistAlbums.value = emptyList()
+        _artistTracks.value = emptyList()
+        _artistErrorMessage.value = null
+
+        artistJob?.cancel()
+        artistJob = viewModelScope.launch {
+            _isArtistLoading.value = true
+            val config = ensureConfig()
+            if (!config.isReady) {
+                _artistErrorMessage.value = "Jellyfin の接続設定が完了していません。"
+                _isArtistLoading.value = false
+                return@launch
+            }
+            try {
+                coroutineScope {
+                    val albumsDeferred = async { jellyfinRepository.getArtistAlbums(config, artist.id) }
+                    val tracksDeferred = async {
+                        jellyfinRepository.getMusicTracks(
+                            config = config,
+                            artistId = artist.id,
+                            limit = 200,
+                        )
+                    }
+                    val albumsResult = albumsDeferred.await()
+                    val tracksResult = tracksDeferred.await()
+                    albumsResult.onSuccess { _artistAlbums.value = it }
+                    tracksResult.onSuccess { _artistTracks.value = it.items }
+                    if (albumsResult.isFailure && tracksResult.isFailure) {
+                        _artistErrorMessage.value = albumsResult.exceptionOrNull()?.message
+                            ?: "アーティスト情報の取得に失敗しました。"
+                    } else {
+                        _artistErrorMessage.value = null
+                    }
+                }
+            } finally {
+                _isArtistLoading.value = false
+            }
+        }
+    }
+
+    fun openArtistByName(artistName: String) {
+        val cleanName = artistName.trim()
+        if (cleanName.isEmpty()) return
+        viewModelScope.launch {
+            val config = ensureConfig()
+            if (!config.isReady) return@launch
+            val filter = currentFilter() as? JellyfinLibraryFilter.View
+            val parentId = filter?.let { resolveMusicParentId(it, JellyfinMusicSubTab.ARTISTS) }
+            jellyfinRepository.getMusicArtists(
+                config = config,
+                parentId = parentId,
+                searchTerm = cleanName,
+                limit = 10,
+            ).onSuccess { page ->
+                val matched = page.items.firstOrNull { it.name.equals(cleanName, ignoreCase = true) }
+                    ?: page.items.firstOrNull()
+                if (matched != null) {
+                    openArtist(matched)
+                } else {
+                    _toastMessage.tryEmit("アーティスト「$cleanName」が見つかりませんでした")
+                }
+            }.onFailure {
+                _toastMessage.tryEmit("アーティスト情報の取得に失敗しました")
+            }
+        }
+    }
+
+    fun exitArtistDetail() {
+        artistJob?.cancel()
+        _selectedArtist.value = null
+        _artistAlbums.value = emptyList()
+        _artistTracks.value = emptyList()
+        _isArtistLoading.value = false
+        _artistErrorMessage.value = null
+    }
+
+    fun openPlaylist(playlist: JellyfinVodItem) {
+        _selectedPlaylist.value = playlist
+        _playlistTracks.value = emptyList()
+        _playlistErrorMessage.value = null
+
+        playlistJob?.cancel()
+        playlistJob = viewModelScope.launch {
+            _isPlaylistLoading.value = true
+            val config = ensureConfig()
+            if (!config.isReady) {
+                _playlistErrorMessage.value = "Jellyfin の接続設定が完了していません。"
+                _isPlaylistLoading.value = false
+                return@launch
+            }
+            jellyfinRepository.getPlaylistItems(config, playlist.id)
+                .onSuccess { tracks ->
+                    _playlistTracks.value = tracks
+                    _playlistErrorMessage.value = null
+                }
+                .onFailure { err ->
+                    _playlistErrorMessage.value = err.message ?: "プレイリストの曲一覧を取得できませんでした。"
+                }
+            _isPlaylistLoading.value = false
+        }
+    }
+
+    fun exitPlaylistDetail() {
+        playlistJob?.cancel()
+        _selectedPlaylist.value = null
+        _playlistTracks.value = emptyList()
+        _isPlaylistLoading.value = false
+        _playlistErrorMessage.value = null
+    }
+
+    fun toggleFavorite(item: JellyfinVodItem) {
+        viewModelScope.launch {
+            val config = ensureConfig()
+            if (!config.isReady) return@launch
+            val targetFavorite = !item.isFavorite
+            applyFavoriteState(item.id, targetFavorite)
+            jellyfinRepository.setItemFavorite(config, item.id, targetFavorite)
+                .onSuccess { confirmed ->
+                    applyFavoriteState(item.id, confirmed)
+                    _toastMessage.tryEmit(
+                        if (confirmed) "お気に入りに追加しました" else "お気に入りから削除しました"
+                    )
+                }
+                .onFailure {
+                    applyFavoriteState(item.id, item.isFavorite)
+                    _toastMessage.tryEmit("お気に入りの更新に失敗しました")
+                }
+        }
+    }
+
+    private fun applyFavoriteState(itemId: String, isFavorite: Boolean) {
+        fun List<JellyfinVodItem>.patch(): List<JellyfinVodItem> =
+            map { if (it.id == itemId) it.copy(isFavorite = isFavorite) else it }
+
+        _items.value = _items.value.patch()
+        _selectedAlbum.value = _selectedAlbum.value?.let {
+            if (it.id == itemId) it.copy(isFavorite = isFavorite) else it
+        }
+        _albumTracks.value = _albumTracks.value.patch()
+        _selectedArtist.value = _selectedArtist.value?.let {
+            if (it.id == itemId) it.copy(isFavorite = isFavorite) else it
+        }
+        _artistAlbums.value = _artistAlbums.value.patch()
+        _artistTracks.value = _artistTracks.value.patch()
+        _selectedPlaylist.value = _selectedPlaylist.value?.let {
+            if (it.id == itemId) it.copy(isFavorite = isFavorite) else it
+        }
+        _playlistTracks.value = _playlistTracks.value.patch()
+    }
+
     fun getImageUrl(
         itemId: String,
         imageType: String = "Primary",
@@ -366,6 +691,69 @@ class JellyfinLibraryViewModel @Inject constructor(
         return settingsRepository.jellyfinSettingsSnapshot().toServerConfig().also {
             _serverConfig.value = it
         }
+    }
+
+    private suspend fun loadMusicPage(
+        config: JellyfinServerConfig,
+        filter: JellyfinLibraryFilter.View,
+        subTab: JellyfinMusicSubTab,
+        search: String?,
+        startIndex: Int,
+    ) = when (subTab) {
+        JellyfinMusicSubTab.RECENT -> jellyfinRepository.getRecentlyPlayedAudio(
+            config = config,
+            parentId = resolveMusicParentId(filter, subTab),
+            limit = PAGE_SIZE,
+        ).map { list ->
+            val filtered = if (search.isNullOrBlank()) list else {
+                val q = search.lowercase()
+                list.filter { item ->
+                    item.name.lowercase().contains(q) ||
+                        item.displayArtist.lowercase().contains(q) ||
+                        item.albumName.orEmpty().lowercase().contains(q)
+                }
+            }
+            com.beeregg2001.komorebi.data.api.jellyfin.JellyfinVodPage(
+                items = filtered,
+                totalRecordCount = filtered.size,
+            )
+        }
+        JellyfinMusicSubTab.ALBUMS -> jellyfinRepository.getMusicAlbums(
+            config = config,
+            parentId = resolveMusicParentId(filter, subTab),
+            searchTerm = search,
+            sortBy = _sortBy.value.apiSortBy,
+            sortOrder = _sortOrder.value.apiSortOrder,
+            startIndex = startIndex,
+            limit = PAGE_SIZE,
+        )
+        JellyfinMusicSubTab.ARTISTS -> jellyfinRepository.getMusicArtists(
+            config = config,
+            parentId = resolveMusicParentId(filter, subTab),
+            searchTerm = search,
+            sortBy = _sortBy.value.apiSortBy,
+            sortOrder = _sortOrder.value.apiSortOrder,
+            startIndex = startIndex,
+            limit = PAGE_SIZE,
+        )
+        JellyfinMusicSubTab.PLAYLISTS -> jellyfinRepository.getPlaylists(
+            config = config,
+            parentId = resolveMusicParentId(filter, subTab),
+            searchTerm = search,
+            sortBy = _sortBy.value.apiSortBy,
+            sortOrder = _sortOrder.value.apiSortOrder,
+            startIndex = startIndex,
+            limit = PAGE_SIZE,
+        )
+        JellyfinMusicSubTab.TRACKS -> jellyfinRepository.getMusicTracks(
+            config = config,
+            parentId = resolveMusicParentId(filter, subTab),
+            searchTerm = search,
+            sortBy = _sortBy.value.apiSortBy,
+            sortOrder = _sortOrder.value.apiSortOrder,
+            startIndex = startIndex,
+            limit = PAGE_SIZE,
+        )
     }
 
     private fun loadItems(reset: Boolean) {
@@ -394,6 +782,20 @@ class JellyfinLibraryViewModel @Inject constructor(
                     .onFailure { err ->
                         _errorMessage.value = err.message ?: "再生中のアイテムを取得できませんでした。"
                     }
+            } else if (filter is JellyfinLibraryFilter.View && filter.isMusicOrPlaylistsFilter()) {
+                loadMusicPage(
+                    config = config,
+                    filter = filter,
+                    subTab = _musicSubTab.value,
+                    search = search,
+                    startIndex = 0,
+                ).onSuccess { page ->
+                    _items.value = page.items
+                    _totalCount.value = page.totalRecordCount
+                    _errorMessage.value = null
+                }.onFailure { err ->
+                    _errorMessage.value = err.message ?: "音楽ライブラリの取得に失敗しました。"
+                }
             } else {
                 val parentId = (filter as? JellyfinLibraryFilter.View)?.id
                 jellyfinRepository.getVodItems(

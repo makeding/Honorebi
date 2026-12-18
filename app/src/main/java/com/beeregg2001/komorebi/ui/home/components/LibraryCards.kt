@@ -10,10 +10,14 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Album
 import androidx.compose.material.icons.filled.VideoLibrary
 import androidx.compose.material.icons.filled.FolderShared
 import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.LiveTv
+import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.QueueMusic
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -770,6 +774,9 @@ fun JellyfinVodRowCard(
     val focusSpec = tvCardFocus(TvCardFamily.GRID)
     var isFocused by remember { mutableStateOf(false) }
 
+    val isSquareMusicItem = item.isAudio || item.isMusicAlbum || item.isMusicArtist || item.isPlaylist
+    val resolvedCardWidth = if (isSquareMusicItem) thumbHeight else cardWidth
+
     val displayTitle = remember(item) {
         if (item.isEpisode && !item.seriesName.isNullOrBlank()) {
             item.seriesName
@@ -779,6 +786,16 @@ fun JellyfinVodRowCard(
     }
     val metaLine = remember(item) {
         when {
+            item.isAudio -> listOfNotNull(
+                item.displayArtist.takeIf { it.isNotBlank() },
+                item.albumName?.takeIf { it.isNotBlank() },
+            ).joinToString(" · ").ifBlank { "音楽" }
+            item.isMusicAlbum -> listOfNotNull(
+                item.displayArtist.takeIf { it.isNotBlank() },
+                item.productionYear?.toString(),
+            ).joinToString(" · ").ifBlank { "アルバム" }
+            item.isMusicArtist -> item.childCount?.takeIf { it > 0 }?.let { "${it}アルバム" } ?: "アーティスト"
+            item.isPlaylist -> item.childCount?.takeIf { it > 0 }?.let { "${it}曲 · プレイリスト" } ?: "プレイリスト"
             item.isEpisode -> listOfNotNull(
                 item.indexNumber?.let { "第${it}話" },
                 item.name.takeIf { it.isNotBlank() && !item.seriesName.isNullOrBlank() },
@@ -799,9 +816,18 @@ fun JellyfinVodRowCard(
     }
     val progress = item.progressFraction?.takeIf { it > 0f }
     val statusBadge = when {
+        item.isAudio && !item.audioCodec.isNullOrBlank() -> item.audioCodec.uppercase()
+        (item.isMusicAlbum || item.isPlaylist) && (item.childCount ?: 0) > 0 -> "${item.childCount}曲"
         item.isSeries && (item.unplayedItemCount ?: 0) > 0 -> "${item.unplayedItemCount}"
         item.played -> "視聴済"
         else -> null
+    }
+    val fallbackIcon = when {
+        item.isMusicAlbum -> Icons.Default.Album
+        item.isAudio -> Icons.Default.MusicNote
+        item.isMusicArtist -> Icons.Default.Person
+        item.isPlaylist -> Icons.Default.QueueMusic
+        else -> Icons.Default.VideoLibrary
     }
 
     val context = LocalContext.current
@@ -827,7 +853,7 @@ fun JellyfinVodRowCard(
     Surface(
         onClick = onClick,
         modifier = modifier
-            .width(cardWidth)
+            .width(resolvedCardWidth)
             .height(thumbHeight + VideoCardMetaHeight)
             .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
             .tvConfirmOrMenuAction(onClick = onClick, onMenuAction = onLongClick)
@@ -871,7 +897,7 @@ fun JellyfinVodRowCard(
                 } else {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         Icon(
-                            imageVector = Icons.Default.VideoLibrary,
+                            imageVector = fallbackIcon,
                             contentDescription = null,
                             tint = colors.textSecondary,
                             modifier = Modifier.size(32.dp),

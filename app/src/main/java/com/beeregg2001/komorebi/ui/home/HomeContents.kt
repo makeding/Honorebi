@@ -96,6 +96,7 @@ fun HomeContents(
     onShowJellyfinLibrary: () -> Unit = {},
     onOpenJellyfinSeries: (JellyfinVodItem) -> Unit = { onShowJellyfinLibrary() },
     onJellyfinClick: (JellyfinVodItem) -> Unit = {},
+    onPlayAudioQueue: (tracks: List<JellyfinVodItem>, startIndex: Int, shuffle: Boolean, origin: String) -> Unit = { _, _, _, _ -> },
     onOpenEpgAt: (channelId: String, broadcastType: String?, startTimeIso: String?) -> Unit = { _, _, _ -> onNavigateToTab("番組表") },
     onShowOnAir: () -> Unit = {},
     onOpenSettings: () -> Unit = {},
@@ -156,9 +157,13 @@ fun HomeContents(
     val isJellyfinReady by homeViewModel.isJellyfinReady.collectAsState()
     val jellyfinResumeItems by homeViewModel.jellyfinResumeItems.collectAsState()
     val jellyfinLatestItems by homeViewModel.jellyfinLatestItems.collectAsState()
+    val jellyfinRecentAudio by homeViewModel.jellyfinRecentAudio.collectAsState()
     val jellyfinHomeItems = remember(isJellyfinReady, jellyfinResumeItems, jellyfinLatestItems) {
         if (!isJellyfinReady) emptyList()
         else (jellyfinResumeItems + jellyfinLatestItems).distinctBy { it.id }.take(20)
+    }
+    val jellyfinAudioHomeItems = remember(isJellyfinReady, jellyfinRecentAudio) {
+        if (!isJellyfinReady) emptyList() else jellyfinRecentAudio.take(20)
     }
 
     val quickApps = remember(launcherApps) {
@@ -168,11 +173,12 @@ fun HomeContents(
     val topBarTarget = topBarFocusRequester ?: tabFocusRequester
 
     val availableSections =
-        remember(continueWatchHistory, recentRecordings, jellyfinHomeItems, lastWatchedChannels, hotChannels, genrePickup, upcomingReserves) {
+        remember(continueWatchHistory, recentRecordings, jellyfinHomeItems, jellyfinAudioHomeItems, lastWatchedChannels, hotChannels, genrePickup, upcomingReserves) {
             buildList {
                 if (continueWatchHistory.isNotEmpty()) add("history")
                 if (recentRecordings.isNotEmpty()) add("recentRecordings")
                 if (jellyfinHomeItems.isNotEmpty()) add("jellyfin")
+                if (jellyfinAudioHomeItems.isNotEmpty()) add("jellyfinAudio")
                 if (lastWatchedChannels.isNotEmpty()) add("lastWatched")
                 if (hotChannels.isNotEmpty()) add("hot")
                 if (genrePickup.isNotEmpty()) add("pickup")
@@ -563,13 +569,21 @@ fun HomeContents(
             item(key = "section_jellyfin") {
                 JellyfinHomeSection(
                     items = jellyfinHomeItems,
-                    getImageUrl = { item -> homeViewModel.getJellyfinImageUrl(item.id) },
+                    getImageUrl = { item ->
+                        val isSquare = item.isAudio || item.isMusicAlbum || item.isMusicArtist || item.isPlaylist
+                        homeViewModel.getJellyfinImageUrl(
+                            itemId = item.effectiveArtworkItemId,
+                            maxWidth = 480,
+                            maxHeight = if (isSquare) 480 else 270,
+                        )
+                    },
                     leftEdgeFocusRequester = tabFocusRequester,
                     onItemClick = { item ->
-                        if (item.isSeries) {
-                            onOpenJellyfinSeries(item)
-                        } else {
-                            onJellyfinClick(item)
+                        when {
+                            item.isSeries -> onOpenJellyfinSeries(item)
+                            item.isAudio -> onPlayAudioQueue(listOf(item), 0, false, "HOME_RECENT_AUDIO")
+                            item.isMusicAlbum || item.isMusicArtist || item.isPlaylist -> onShowJellyfinLibrary()
+                            else -> onJellyfinClick(item)
                         }
                     },
                     onItemLongClick = { actionMenuJellyfin = it },
@@ -577,6 +591,31 @@ fun HomeContents(
                     sectionId = "jellyfin",
                     focusMemory = focusMemory,
                     isLastSection = lastSectionId == "jellyfin",
+                    onNextTab = onNextTab,
+                )
+            }
+        }
+
+        if (jellyfinAudioHomeItems.isNotEmpty()) {
+            item(key = "section_jellyfin_audio") {
+                JellyfinRecentAudioSection(
+                    items = jellyfinAudioHomeItems,
+                    getImageUrl = { item ->
+                        homeViewModel.getJellyfinImageUrl(
+                            itemId = item.effectiveArtworkItemId,
+                            maxWidth = 480,
+                            maxHeight = 480,
+                        )
+                    },
+                    leftEdgeFocusRequester = tabFocusRequester,
+                    onItemClick = { _, index ->
+                        onPlayAudioQueue(jellyfinAudioHomeItems, index, false, "HOME_RECENT_AUDIO")
+                    },
+                    onItemLongClick = { actionMenuJellyfin = it },
+                    homeViewModel = homeViewModel,
+                    sectionId = "jellyfinAudio",
+                    focusMemory = focusMemory,
+                    isLastSection = lastSectionId == "jellyfinAudio",
                     onNextTab = onNextTab,
                 )
             }
@@ -909,6 +948,16 @@ fun HomeContents(
             item.name
         }
         val subtitle = when {
+            item.isAudio -> listOfNotNull(
+                item.displayArtist.takeIf { it.isNotBlank() },
+                item.albumName?.takeIf { it.isNotBlank() },
+                "音楽",
+            ).joinToString(" · ")
+            item.isMusicAlbum -> listOfNotNull(
+                item.displayArtist.takeIf { it.isNotBlank() },
+                item.productionYear?.toString(),
+                "アルバム",
+            ).joinToString(" · ")
             item.isEpisode -> listOfNotNull(
                 item.indexNumber?.let { "第${it}話" },
                 item.name.takeIf { it.isNotBlank() && !item.seriesName.isNullOrBlank() },
@@ -922,7 +971,7 @@ fun HomeContents(
         }
         val seriesTarget = resolveJellyfinSeriesTarget(item)
         val actions = buildList {
-            if (!item.isSeries) {
+            if (!item.isSeries && !item.isMusicAlbum && !item.isMusicArtist && !item.isPlaylist) {
                 add(
                     HomeActionItem(
                         id = "play",
@@ -931,7 +980,11 @@ fun HomeContents(
                         role = HomeActionRole.PRIMARY,
                         onClick = {
                             actionMenuJellyfin = null
-                            onJellyfinClick(item)
+                            if (item.isAudio) {
+                                onPlayAudioQueue(listOf(item), 0, false, "HOME_RECENT_AUDIO")
+                            } else {
+                                onJellyfinClick(item)
+                            }
                         },
                     )
                 )

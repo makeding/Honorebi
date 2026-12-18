@@ -135,6 +135,52 @@ class HomeViewModelJellyfinTest {
 
         assertTrue(raw.resumeItems.isEmpty())
         assertTrue(raw.latestItems.isEmpty())
+        assertTrue(raw.recentAudioItems.isEmpty())
         assertEquals(0, server.requestCount)
+    }
+
+    @Test
+    fun fetchRawFeed_includesRecentlyPlayedAudioWhenPresent() = runBlocking {
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                val path = request.path.orEmpty()
+                return when {
+                    path.contains("/Items/Resume") -> MockResponse().setBody("""{"Items":[],"TotalRecordCount":0}""")
+                    path.contains("/Items/Latest") -> MockResponse().setBody("""[]""")
+                    path.contains("/Users/user-1/Items") && path.contains("IncludeItemTypes=Audio") -> MockResponse().setBody(
+                        """
+                        {
+                          "Items": [
+                            {
+                              "Id": "audio-1",
+                              "Name": "Track One",
+                              "Type": "Audio",
+                              "Artists": ["Artist A"],
+                              "Album": "Album A",
+                              "AlbumId": "album-a",
+                              "RunTimeTicks": 2100000000
+                            }
+                          ],
+                          "TotalRecordCount": 1
+                        }
+                        """.trimIndent(),
+                    )
+                    else -> MockResponse().setResponseCode(404)
+                }
+            }
+        }
+
+        val config = JellyfinServerConfig(
+            enabled = true,
+            url = server.url("/").toString().trimEnd('/'),
+            userId = "user-1",
+            accessToken = "token-xyz",
+            deviceId = "dev-1",
+        )
+        val loader = JellyfinHomeFeedLoader(repository)
+        val raw = loader.fetchRawFeed(config)
+
+        assertEquals(listOf("audio-1"), raw.recentAudioItems.map { it.id })
+        assertEquals("Artist A", raw.recentAudioItems.first().displayArtist)
     }
 }

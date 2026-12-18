@@ -1255,3 +1255,87 @@ fun JellyfinHomeSection(
         }
     }
 }
+
+@OptIn(ExperimentalComposeUiApi::class)
+@Composable
+fun JellyfinRecentAudioSection(
+    items: List<JellyfinVodItem>,
+    getImageUrl: (JellyfinVodItem) -> String,
+    modifier: Modifier = Modifier,
+    contentFirstItemRequester: FocusRequester? = null,
+    leftEdgeFocusRequester: FocusRequester = FocusRequester.Cancel,
+    onItemClick: (item: JellyfinVodItem, index: Int) -> Unit,
+    onItemLongClick: ((JellyfinVodItem) -> Unit)? = null,
+    homeViewModel: HomeViewModel,
+    sectionId: String,
+    focusMemory: FocusMemory,
+    isLastSection: Boolean = false,
+    onNextTab: (() -> Unit)? = null,
+) {
+    val itemIds = items.map { it.id }
+    val rowState = rememberRestoredRowState(itemIds, focusMemory, sectionId)
+    val restoreRequest = restoredRowRequest(itemIds, rowState, focusMemory, sectionId)
+
+    Column(modifier = Modifier.animateContentSize()) {
+        SectionHeader(
+            title = "最近再生した音楽",
+            icon = Icons.Default.MusicNote,
+            modifier = Modifier.padding(start = TvContentPaddingStart, end = TvContentPaddingEnd),
+        )
+        ProvidePlatformBringIntoViewSpec {
+            LazyRow(
+                state = rowState,
+                modifier = modifier,
+                contentPadding = PaddingValues(
+                    start = TvContentPaddingStart,
+                    end = TvContentPaddingEnd,
+                    top = 12.dp,
+                    bottom = 12.dp,
+                ),
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                itemsIndexed(items, key = { _, it -> "jfa_${it.id}" }) { index, item ->
+                    val specificRequester = remember { FocusRequester() }
+                    LaunchedEffect(restoreRequest?.id) {
+                        if (restoreRequest?.section == sectionId &&
+                            restoreRequest.itemId == item.id
+                        ) {
+                            if (specificRequester.safeRequestFocusWithRetry("HomeRestore_JellyfinAudio")) {
+                                focusMemory.consume(restoreRequest.id)
+                            }
+                        }
+                    }
+
+                    JellyfinVodRowCard(
+                        item = item,
+                        imageUrl = getImageUrl(item),
+                        onClick = { onItemClick(item, index) },
+                        onLongClick = onItemLongClick?.let { cb -> { cb(item) } },
+                        cardWidth = 136.dp,
+                        thumbHeight = 136.dp,
+                        modifier = Modifier
+                            .focusRequester(specificRequester)
+                            .then(
+                                if (index == 0 && contentFirstItemRequester != null) {
+                                    Modifier.focusRequester(contentFirstItemRequester)
+                                } else {
+                                    Modifier
+                                }
+                            )
+                            .focusProperties {
+                                if (index == 0) left = leftEdgeFocusRequester
+                                if (index == items.lastIndex) right = FocusRequester.Cancel
+                            }
+                            .bottomBoundaryDown(isLastSection, onNextTab)
+                            .onFocusChanged {
+                                if (it.isFocused || it.hasFocus) {
+                                    homeViewModel.lastClickedSection = sectionId
+                                    homeViewModel.lastClickedItemId = item.id
+                                }
+                            },
+                    )
+                }
+            }
+        }
+    }
+}

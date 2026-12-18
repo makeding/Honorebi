@@ -170,6 +170,26 @@ private fun buildHistoryHeroPreview(
 }
 
 internal fun buildJellyfinHeroPreview(item: JellyfinVodItem): VideoHeroPreview {
+    if (item.isAudio || item.isMusicAlbum || item.isMusicArtist || item.isPlaylist) {
+        val durationText = if (item.durationMs > 0L) {
+            formatDurationBadge(item.durationMs / 1000.0)
+        } else ""
+        val metaLine = listOfNotNull(
+            item.displayArtist.takeIf { it.isNotBlank() },
+            item.albumName?.takeIf { it.isNotBlank() && item.isAudio },
+            item.productionYear?.toString(),
+            item.audioCodec?.takeIf { it.isNotBlank() }?.uppercase(),
+            durationText.takeIf { it.isNotBlank() },
+            "Jellyfin",
+        ).joinToString(" · ")
+        return VideoHeroPreview(
+            title = item.name,
+            metaLine = metaLine,
+            description = item.overview.ifBlank { item.albumName.orEmpty() },
+            progress = item.progressFraction?.takeIf { it > 0f },
+            resumeLabel = null,
+        )
+    }
     val title = if (item.isEpisode && !item.seriesName.isNullOrBlank()) {
         "${item.seriesName} ${item.name}".trim()
     } else {
@@ -239,6 +259,7 @@ fun VideoTabContent(
     onShowSmbLibrary: () -> Unit = {},
     onShowJellyfinLibrary: () -> Unit = {},
     onJellyfinSelected: (JellyfinVodItem) -> Unit = {},
+    onPlayAudioQueue: (tracks: List<JellyfinVodItem>, startIndex: Int, shuffle: Boolean, origin: String) -> Unit = { _, _, _, _ -> },
     onSmbSelected: (com.beeregg2001.komorebi.ui.video.smb.SmbItem, Long) -> Unit = { _, _ -> },
     onShowOnAir: () -> Unit = {},
     topBarFocusRequester: FocusRequester? = null,
@@ -817,7 +838,7 @@ fun VideoTabContent(
                                 homeViewModel.lastVideoBannerFocus = VideoBannerFocus.JELLYFIN
                                 focusedHeroPreview = VideoHeroPreview(
                                     title = "Jellyfin",
-                                    metaLine = "映画・ドラマ・アニメライブラリ",
+                                    metaLine = "映画・ドラマ・アニメ・音楽ライブラリ",
                                 )
                             },
                         )
@@ -1097,17 +1118,23 @@ fun VideoTabContent(
                                     val focusRequester = remember(focusTarget) {
                                         cardFocusRequesters.getOrPut(focusTarget) { FocusRequester() }
                                     }
+                                    val isSquareMusic = item.isAudio || item.isMusicAlbum || item.isMusicArtist || item.isPlaylist
                                     JellyfinVodRowCard(
                                         item = item,
-                                        imageUrl = homeViewModel.getJellyfinImageUrl(item.id),
+                                        imageUrl = homeViewModel.getJellyfinImageUrl(
+                                            itemId = item.effectiveArtworkItemId,
+                                            maxWidth = 480,
+                                            maxHeight = if (isSquareMusic) 480 else 270,
+                                        ),
                                         focusRequester = focusRequester,
                                         allowNetworkImages = isNetworkAvailable,
                                         onClick = {
                                             homeViewModel.lastVideoCardFocus = focusTarget
-                                            if (item.isSeries) {
-                                                onShowJellyfinLibrary()
-                                            } else {
-                                                onJellyfinSelected(item)
+                                            when {
+                                                item.isSeries -> onShowJellyfinLibrary()
+                                                item.isAudio -> onPlayAudioQueue(listOf(item), 0, false, "VIDEO_TAB")
+                                                item.isMusicAlbum || item.isMusicArtist || item.isPlaylist -> onShowJellyfinLibrary()
+                                                else -> onJellyfinSelected(item)
                                             }
                                         },
                                         onFocus = {

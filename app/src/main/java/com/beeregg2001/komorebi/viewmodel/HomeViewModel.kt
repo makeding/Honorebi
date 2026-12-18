@@ -92,6 +92,7 @@ class HomeViewModel @Inject constructor(
 
     private val _rawJellyfinResumeItems = MutableStateFlow<List<JellyfinVodItem>>(emptyList())
     private val _rawJellyfinLatestItems = MutableStateFlow<List<JellyfinVodItem>>(emptyList())
+    private val _rawJellyfinRecentAudio = MutableStateFlow<List<JellyfinVodItem>>(emptyList())
 
     val jellyfinResumeItems: StateFlow<List<JellyfinVodItem>> = combine(
         _rawJellyfinResumeItems,
@@ -107,6 +108,13 @@ class HomeViewModel @Inject constructor(
         isJellyfinReady,
     ) { items, recorded, ready ->
         if (!ready) emptyList() else JellyfinVodMergePolicy.filterDuplicateJellyfinItems(items, recorded)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val jellyfinRecentAudio: StateFlow<List<JellyfinVodItem>> = combine(
+        _rawJellyfinRecentAudio,
+        isJellyfinReady,
+    ) { items, ready ->
+        if (!ready) emptyList() else items
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     fun getJellyfinImageUrl(
@@ -538,6 +546,7 @@ class HomeViewModel @Inject constructor(
                     jellyfinRefreshJob?.cancel()
                     _rawJellyfinResumeItems.value = emptyList()
                     _rawJellyfinLatestItems.value = emptyList()
+                    _rawJellyfinRecentAudio.value = emptyList()
                 } else {
                     refreshJellyfinHomeContent(force = true)
                 }
@@ -553,12 +562,14 @@ class HomeViewModel @Inject constructor(
             if (!config.isReady) {
                 _rawJellyfinResumeItems.value = emptyList()
                 _rawJellyfinLatestItems.value = emptyList()
+                _rawJellyfinRecentAudio.value = emptyList()
                 return@launch
             }
             try {
                 val raw = jellyfinFeedLoader.fetchRawFeed(config)
                 _rawJellyfinResumeItems.value = raw.resumeItems
                 _rawJellyfinLatestItems.value = raw.latestItems
+                _rawJellyfinRecentAudio.value = raw.recentAudioItems
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
                 Log.w("HomeViewModel", "Failed to refresh Jellyfin home content", e)
@@ -705,6 +716,7 @@ internal class JellyfinHomeFeedLoader(
     data class RawFeed(
         val resumeItems: List<JellyfinVodItem>,
         val latestItems: List<JellyfinVodItem>,
+        val recentAudioItems: List<JellyfinVodItem> = emptyList(),
     )
 
     suspend fun fetchRawFeed(
@@ -712,7 +724,7 @@ internal class JellyfinHomeFeedLoader(
         limit: Int = 20,
     ): RawFeed = coroutineScope {
         if (!config.isReady) {
-            return@coroutineScope RawFeed(emptyList(), emptyList())
+            return@coroutineScope RawFeed(emptyList(), emptyList(), emptyList())
         }
         val resumeDeferred = async {
             repository.getResumeItems(config, limit = limit).getOrDefault(emptyList())
@@ -720,9 +732,13 @@ internal class JellyfinHomeFeedLoader(
         val latestDeferred = async {
             repository.getLatestItems(config, limit = limit).getOrDefault(emptyList())
         }
+        val recentAudioDeferred = async {
+            repository.getRecentlyPlayedAudio(config, limit = limit).getOrDefault(emptyList())
+        }
         RawFeed(
             resumeItems = resumeDeferred.await(),
             latestItems = latestDeferred.await(),
+            recentAudioItems = recentAudioDeferred.await(),
         )
     }
 

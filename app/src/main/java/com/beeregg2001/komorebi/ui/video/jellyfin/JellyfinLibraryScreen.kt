@@ -36,7 +36,9 @@ import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Movie
+import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.QueueMusic
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Sort
@@ -95,6 +97,7 @@ import com.beeregg2001.komorebi.common.safeRequestFocusWithRetry
 import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinAuthHeader
 import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinServerConfig
 import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinVodItem
+import com.beeregg2001.komorebi.ui.components.LocalShowToast
 import com.beeregg2001.komorebi.ui.theme.KomorebiTheme
 import com.beeregg2001.komorebi.ui.theme.TvCardFocusBorderWidth
 import com.beeregg2001.komorebi.ui.theme.TvCardFocusScaleGrid
@@ -103,6 +106,7 @@ import com.beeregg2001.komorebi.ui.theme.tnum
 import com.beeregg2001.komorebi.viewmodel.JellyfinLibraryBackAction
 import com.beeregg2001.komorebi.viewmodel.JellyfinLibraryFilter
 import com.beeregg2001.komorebi.viewmodel.JellyfinLibraryViewModel
+import com.beeregg2001.komorebi.viewmodel.JellyfinMusicSubTab
 import com.beeregg2001.komorebi.viewmodel.JellyfinVodSortBy
 import com.beeregg2001.komorebi.viewmodel.JellyfinVodSortOrder
 import com.beeregg2001.komorebi.viewmodel.resolveJellyfinLibraryBackAction
@@ -124,6 +128,7 @@ private val PillLineHeightStyle = LineHeightStyle(
 fun JellyfinLibraryScreen(
     onBack: () -> Unit,
     onPlayItem: (JellyfinVodItem, List<JellyfinVodItem>) -> Unit,
+    onPlayAudioQueue: (tracks: List<JellyfinVodItem>, startIndex: Int, shuffle: Boolean, origin: String) -> Unit = { _, _, _, _ -> },
     viewModel: JellyfinLibraryViewModel = hiltViewModel(),
     isReturningFromPlayer: Boolean = false,
     lastPlayedItemId: String? = null,
@@ -131,9 +136,12 @@ fun JellyfinLibraryScreen(
 ) {
     val colors = KomorebiTheme.colors
     val scope = rememberCoroutineScope()
+    val showToast = LocalShowToast.current
 
     val filters by viewModel.filters.collectAsState()
     val selectedFilterId by viewModel.selectedFilterId.collectAsState()
+    val isMusicViewSelected by viewModel.isMusicViewSelected.collectAsState()
+    val musicSubTab by viewModel.musicSubTab.collectAsState()
     val items by viewModel.items.collectAsState()
     val totalCount by viewModel.totalCount.collectAsState()
     val isLoading by viewModel.isLoading.collectAsState()
@@ -152,6 +160,22 @@ fun JellyfinLibraryScreen(
     val isSeriesLoading by viewModel.isSeriesLoading.collectAsState()
     val seriesErrorMessage by viewModel.seriesErrorMessage.collectAsState()
 
+    val selectedAlbum by viewModel.selectedAlbum.collectAsState()
+    val albumTracks by viewModel.albumTracks.collectAsState()
+    val isAlbumLoading by viewModel.isAlbumLoading.collectAsState()
+    val albumErrorMessage by viewModel.albumErrorMessage.collectAsState()
+
+    val selectedArtist by viewModel.selectedArtist.collectAsState()
+    val artistAlbums by viewModel.artistAlbums.collectAsState()
+    val artistTracks by viewModel.artistTracks.collectAsState()
+    val isArtistLoading by viewModel.isArtistLoading.collectAsState()
+    val artistErrorMessage by viewModel.artistErrorMessage.collectAsState()
+
+    val selectedPlaylist by viewModel.selectedPlaylist.collectAsState()
+    val playlistTracks by viewModel.playlistTracks.collectAsState()
+    val isPlaylistLoading by viewModel.isPlaylistLoading.collectAsState()
+    val playlistErrorMessage by viewModel.playlistErrorMessage.collectAsState()
+
     var isSearchBarVisible by remember { mutableStateOf(false) }
     var isSortMenuOpen by remember { mutableStateOf(false) }
     var focusedItem by remember { mutableStateOf<JellyfinVodItem?>(null) }
@@ -162,69 +186,190 @@ fun JellyfinLibraryScreen(
     val sortButtonRequester = remember { FocusRequester() }
     val retryRequester = remember { FocusRequester() }
     val firstGridItemRequester = remember { FocusRequester() }
+    val firstMusicTrackRequester = remember { FocusRequester() }
     val firstEpisodeRequester = remember { FocusRequester() }
     val firstSeasonRequester = remember { FocusRequester() }
+    val albumPlayRequester = remember { FocusRequester() }
+    val firstAlbumTrackRequester = remember { FocusRequester() }
+    val artistPlayRequester = remember { FocusRequester() }
+    val firstArtistAlbumRequester = remember { FocusRequester() }
+    val firstArtistTrackRequester = remember { FocusRequester() }
+    val playlistPlayRequester = remember { FocusRequester() }
+    val firstPlaylistTrackRequester = remember { FocusRequester() }
+
+    val musicSubTabRequesters = remember {
+        JellyfinMusicSubTab.entries.associateWith { FocusRequester() }
+    }
     val gridItemRequesters = remember { mutableStateMapOf<String, FocusRequester>() }
+    val musicTrackRequesters = remember { mutableStateMapOf<String, FocusRequester>() }
     val episodeRequesters = remember { mutableStateMapOf<String, FocusRequester>() }
+    val albumTrackRequesters = remember { mutableStateMapOf<String, FocusRequester>() }
+    val artistAlbumRequesters = remember { mutableStateMapOf<String, FocusRequester>() }
+    val artistTrackRequesters = remember { mutableStateMapOf<String, FocusRequester>() }
+    val playlistTrackRequesters = remember { mutableStateMapOf<String, FocusRequester>() }
+
     val gridState = rememberLazyGridState()
+    val musicTrackListState = rememberLazyListState()
     val episodeListState = rememberLazyListState()
+    val albumTrackListState = rememberLazyListState()
+    val artistListState = rememberLazyListState()
+    val playlistTrackListState = rememberLazyListState()
 
     LaunchedEffect(Unit) {
         viewModel.initLibrary()
     }
 
-    // Restore focus on initial load or return from player
+    LaunchedEffect(viewModel) {
+        viewModel.toastMessage.collect { message ->
+            showToast(message)
+        }
+    }
+
+    val isTrackListMode = isMusicViewSelected &&
+        (musicSubTab == JellyfinMusicSubTab.RECENT || musicSubTab == JellyfinMusicSubTab.TRACKS)
+
+    // Restore focus on initial load, drill-down entry, or return from player
     LaunchedEffect(
         isReturningFromPlayer,
         lastPlayedItemId,
         isLoading,
         items.size,
+        selectedFilterId,
+        musicSubTab,
         selectedSeries?.id,
         isSeriesLoading,
         episodes.size,
+        selectedAlbum?.id,
+        isAlbumLoading,
+        albumTracks.size,
+        selectedArtist?.id,
+        isArtistLoading,
+        artistAlbums.size,
+        artistTracks.size,
+        selectedPlaylist?.id,
+        isPlaylistLoading,
+        playlistTracks.size,
     ) {
-        if (selectedSeries != null) {
-            if (!isSeriesLoading) {
-                val targetId = if (isReturningFromPlayer) lastPlayedItemId else null
-                val targetEp = targetId?.let { id -> episodes.firstOrNull { it.id == id } }
-                if (targetEp != null) {
-                    val idx = episodes.indexOf(targetEp).coerceAtLeast(0)
-                    episodeListState.scrollToItem(maxOf(0, idx - 1))
-                    withFrameNanos { }
-                    episodeRequesters[targetEp.id]?.safeRequestFocusWithRetry("JellyfinEpReturn")
+        when {
+            selectedAlbum != null -> {
+                if (!isAlbumLoading) {
+                    val targetId = if (isReturningFromPlayer) lastPlayedItemId else null
+                    val targetIdx = targetId?.let { id -> albumTracks.indexOfFirst { it.id == id } } ?: -1
+                    if (targetIdx >= 0) {
+                        albumTrackListState.scrollToItem(maxOf(0, targetIdx - 1))
+                        withFrameNanos { }
+                        albumTrackRequesters[targetId]?.safeRequestFocusWithRetry("JellyfinAlbumTrackReturn")
+                        onReturnFocusConsumed()
+                    } else if (albumTracks.isNotEmpty()) {
+                        withFrameNanos { }
+                        albumPlayRequester.safeRequestFocusWithRetry("JellyfinAlbumPlay")
+                        if (isReturningFromPlayer) onReturnFocusConsumed()
+                    } else {
+                        withFrameNanos { }
+                        backButtonRequester.safeRequestFocusWithRetry("JellyfinAlbumFallback")
+                        if (isReturningFromPlayer) onReturnFocusConsumed()
+                    }
+                }
+            }
+            selectedArtist != null -> {
+                if (!isArtistLoading) {
+                    val targetId = if (isReturningFromPlayer) lastPlayedItemId else null
+                    val targetTrackIdx = targetId?.let { id -> artistTracks.indexOfFirst { it.id == id } } ?: -1
+                    if (targetTrackIdx >= 0) {
+                        val offset = if (artistAlbums.isNotEmpty()) 2 else 0
+                        artistListState.scrollToItem(maxOf(0, targetTrackIdx + offset))
+                        withFrameNanos { }
+                        artistTrackRequesters[targetId]?.safeRequestFocusWithRetry("JellyfinArtistTrackReturn")
+                        onReturnFocusConsumed()
+                    } else if (artistTracks.isNotEmpty() || artistAlbums.isNotEmpty()) {
+                        withFrameNanos { }
+                        artistPlayRequester.safeRequestFocusWithRetry("JellyfinArtistPlay")
+                        if (isReturningFromPlayer) onReturnFocusConsumed()
+                    } else {
+                        withFrameNanos { }
+                        backButtonRequester.safeRequestFocusWithRetry("JellyfinArtistFallback")
+                        if (isReturningFromPlayer) onReturnFocusConsumed()
+                    }
+                }
+            }
+            selectedPlaylist != null -> {
+                if (!isPlaylistLoading) {
+                    val targetId = if (isReturningFromPlayer) lastPlayedItemId else null
+                    val targetIdx = targetId?.let { id -> playlistTracks.indexOfFirst { it.id == id } } ?: -1
+                    if (targetIdx >= 0) {
+                        playlistTrackListState.scrollToItem(maxOf(0, targetIdx - 1))
+                        withFrameNanos { }
+                        playlistTrackRequesters[targetId]?.safeRequestFocusWithRetry("JellyfinPlaylistTrackReturn")
+                        onReturnFocusConsumed()
+                    } else if (playlistTracks.isNotEmpty()) {
+                        withFrameNanos { }
+                        playlistPlayRequester.safeRequestFocusWithRetry("JellyfinPlaylistPlay")
+                        if (isReturningFromPlayer) onReturnFocusConsumed()
+                    } else {
+                        withFrameNanos { }
+                        backButtonRequester.safeRequestFocusWithRetry("JellyfinPlaylistFallback")
+                        if (isReturningFromPlayer) onReturnFocusConsumed()
+                    }
+                }
+            }
+            selectedSeries != null -> {
+                if (!isSeriesLoading) {
+                    val targetId = if (isReturningFromPlayer) lastPlayedItemId else null
+                    val targetEp = targetId?.let { id -> episodes.firstOrNull { it.id == id } }
+                    if (targetEp != null) {
+                        val idx = episodes.indexOf(targetEp).coerceAtLeast(0)
+                        episodeListState.scrollToItem(maxOf(0, idx - 1))
+                        withFrameNanos { }
+                        episodeRequesters[targetEp.id]?.safeRequestFocusWithRetry("JellyfinEpReturn")
+                        onReturnFocusConsumed()
+                    } else if (episodes.isNotEmpty()) {
+                        withFrameNanos { }
+                        firstEpisodeRequester.safeRequestFocusWithRetry("JellyfinEpFirst")
+                        if (isReturningFromPlayer) onReturnFocusConsumed()
+                    } else {
+                        withFrameNanos { }
+                        (if (seasons.isNotEmpty()) firstSeasonRequester else backButtonRequester)
+                            .safeRequestFocusWithRetry("JellyfinSeriesFallback")
+                        if (isReturningFromPlayer) onReturnFocusConsumed()
+                    }
+                }
+            }
+            !isLoading -> {
+                if (isReturningFromPlayer && lastPlayedItemId != null) {
+                    val idx = items.indexOfFirst { it.id == lastPlayedItemId }
+                    if (idx >= 0) {
+                        if (isTrackListMode) {
+                            musicTrackListState.scrollToItem(maxOf(0, idx - 1))
+                            withFrameNanos { }
+                            musicTrackRequesters[lastPlayedItemId]?.safeRequestFocusWithRetry("JellyfinTrackReturn")
+                        } else {
+                            gridState.scrollToItem(maxOf(0, idx))
+                            withFrameNanos { }
+                            gridItemRequesters[lastPlayedItemId]?.safeRequestFocusWithRetry("JellyfinGridReturn")
+                        }
+                        onReturnFocusConsumed()
+                        return@LaunchedEffect
+                    }
                     onReturnFocusConsumed()
-                } else if (episodes.isNotEmpty()) {
+                }
+                if (items.isNotEmpty()) {
                     withFrameNanos { }
-                    firstEpisodeRequester.safeRequestFocusWithRetry("JellyfinEpFirst")
-                    if (isReturningFromPlayer) onReturnFocusConsumed()
+                    if (isTrackListMode) {
+                        firstMusicTrackRequester.safeRequestFocusWithRetry("JellyfinTrackFirst")
+                    } else {
+                        firstGridItemRequester.safeRequestFocusWithRetry("JellyfinGridFirst")
+                    }
+                } else if (errorMessage != null) {
+                    withFrameNanos { }
+                    retryRequester.safeRequestFocusWithRetry("JellyfinRetry")
+                } else if (isMusicViewSelected) {
+                    withFrameNanos { }
+                    (musicSubTabRequesters[musicSubTab] ?: backButtonRequester)
+                        .safeRequestFocusWithRetry("JellyfinEmptyMusicTab")
                 } else {
                     withFrameNanos { }
-                    (if (seasons.isNotEmpty()) firstSeasonRequester else backButtonRequester)
-                        .safeRequestFocusWithRetry("JellyfinSeriesFallback")
-                    if (isReturningFromPlayer) onReturnFocusConsumed()
+                    backButtonRequester.safeRequestFocusWithRetry("JellyfinEmptyBack")
                 }
-            }
-        } else if (!isLoading) {
-            if (isReturningFromPlayer && lastPlayedItemId != null) {
-                val idx = items.indexOfFirst { it.id == lastPlayedItemId }
-                if (idx >= 0) {
-                    gridState.scrollToItem(maxOf(0, idx))
-                    withFrameNanos { }
-                    gridItemRequesters[lastPlayedItemId]?.safeRequestFocusWithRetry("JellyfinGridReturn")
-                    onReturnFocusConsumed()
-                    return@LaunchedEffect
-                }
-                onReturnFocusConsumed()
-            }
-            if (items.isNotEmpty()) {
-                withFrameNanos { }
-                firstGridItemRequester.safeRequestFocusWithRetry("JellyfinGridFirst")
-            } else if (errorMessage != null) {
-                withFrameNanos { }
-                retryRequester.safeRequestFocusWithRetry("JellyfinRetry")
-            } else {
-                withFrameNanos { }
-                backButtonRequester.safeRequestFocusWithRetry("JellyfinEmptyBack")
             }
         }
     }
@@ -236,6 +381,9 @@ fun JellyfinLibraryScreen(
                 isSearchBarVisible = isSearchBarVisible,
                 activeSearchQuery = activeSearchQuery,
                 hasSelectedSeries = selectedSeries != null,
+                hasSelectedAlbum = selectedAlbum != null,
+                hasSelectedArtist = selectedArtist != null,
+                hasSelectedPlaylist = selectedPlaylist != null,
             )
         ) {
             JellyfinLibraryBackAction.CLOSE_SORT_MENU -> {
@@ -248,6 +396,38 @@ fun JellyfinLibraryScreen(
             }
             JellyfinLibraryBackAction.CLEAR_SEARCH -> {
                 viewModel.clearSearch()
+            }
+            JellyfinLibraryBackAction.EXIT_ALBUM_DETAIL -> {
+                val albumId = selectedAlbum?.id
+                val returningToArtist = selectedArtist != null
+                viewModel.exitAlbumDetail()
+                scope.launch {
+                    withFrameNanos { }
+                    val target = if (returningToArtist) {
+                        albumId?.let { artistAlbumRequesters[it] } ?: artistPlayRequester
+                    } else {
+                        albumId?.let { gridItemRequesters[it] } ?: firstGridItemRequester
+                    }
+                    target.safeRequestFocusWithRetry("JellyfinExitAlbum")
+                }
+            }
+            JellyfinLibraryBackAction.EXIT_ARTIST_DETAIL -> {
+                val artistId = selectedArtist?.id
+                viewModel.exitArtistDetail()
+                scope.launch {
+                    withFrameNanos { }
+                    val target = artistId?.let { gridItemRequesters[it] } ?: firstGridItemRequester
+                    target.safeRequestFocusWithRetry("JellyfinExitArtist")
+                }
+            }
+            JellyfinLibraryBackAction.EXIT_PLAYLIST_DETAIL -> {
+                val playlistId = selectedPlaylist?.id
+                viewModel.exitPlaylistDetail()
+                scope.launch {
+                    withFrameNanos { }
+                    val target = playlistId?.let { gridItemRequesters[it] } ?: firstGridItemRequester
+                    target.safeRequestFocusWithRetry("JellyfinExitPlaylist")
+                }
             }
             JellyfinLibraryBackAction.EXIT_SERIES_DETAIL -> {
                 val seriesId = selectedSeries?.id
@@ -264,6 +444,26 @@ fun JellyfinLibraryScreen(
 
     BackHandler(enabled = true) { handleBack() }
 
+    val activeDetailTitle = selectedAlbum?.name
+        ?: selectedArtist?.name
+        ?: selectedPlaylist?.name
+        ?: selectedSeries?.name
+
+    val contentFirstRequester = when {
+        selectedAlbum != null -> albumPlayRequester
+        selectedArtist != null -> artistPlayRequester
+        selectedPlaylist != null -> playlistPlayRequester
+        selectedSeries != null -> if (seasons.isNotEmpty()) firstSeasonRequester else firstEpisodeRequester
+        isTrackListMode -> firstMusicTrackRequester
+        else -> firstGridItemRequester
+    }
+    val showMusicSubTabs = isMusicViewSelected && activeDetailTitle == null
+    val topBarDownRequester = if (showMusicSubTabs) {
+        musicSubTabRequesters[musicSubTab] ?: contentFirstRequester
+    } else {
+        contentFirstRequester
+    }
+
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -275,7 +475,7 @@ fun JellyfinLibraryScreen(
                 .padding(top = 18.dp, start = ScreenHorizontalPadding, end = ScreenHorizontalPadding),
         ) {
             JellyfinTopBar(
-                selectedSeries = selectedSeries,
+                detailTitle = activeDetailTitle,
                 filters = filters,
                 selectedFilterId = selectedFilterId,
                 isSearchBarVisible = isSearchBarVisible,
@@ -287,11 +487,7 @@ fun JellyfinLibraryScreen(
                 searchOpenRequester = searchOpenRequester,
                 searchInputRequester = searchInputRequester,
                 sortButtonRequester = sortButtonRequester,
-                downTargetRequester = if (selectedSeries != null) {
-                    if (seasons.isNotEmpty()) firstSeasonRequester else firstEpisodeRequester
-                } else {
-                    firstGridItemRequester
-                },
+                downTargetRequester = topBarDownRequester,
                 onBack = handleBack,
                 onSelectFilter = { viewModel.selectFilter(it) },
                 onToggleSearch = {
@@ -315,13 +511,29 @@ fun JellyfinLibraryScreen(
                     .padding(horizontal = ContentVisualInset),
             )
 
+            if (showMusicSubTabs) {
+                Spacer(modifier = Modifier.height(6.dp))
+                JellyfinMusicSubTabBar(
+                    selectedTab = musicSubTab,
+                    subTabRequesters = musicSubTabRequesters,
+                    upTargetRequester = backButtonRequester,
+                    downTargetRequester = contentFirstRequester,
+                    onSelectTab = viewModel::selectMusicSubTab,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = ContentVisualInset),
+                )
+            }
+
             Spacer(modifier = Modifier.height(8.dp))
 
             // Fixed-height single-line focused item strip (always reserved to prevent jitter)
-            val headerItem = if (selectedSeries != null) {
-                focusedItem?.takeIf { it.isEpisode } ?: selectedSeries
-            } else {
-                focusedItem
+            val headerItem = when {
+                selectedAlbum != null -> focusedItem?.takeIf { it.isAudio } ?: selectedAlbum
+                selectedArtist != null -> focusedItem?.takeIf { it.isMusicAlbum || it.isAudio } ?: selectedArtist
+                selectedPlaylist != null -> focusedItem?.takeIf { it.isAudio } ?: selectedPlaylist
+                selectedSeries != null -> focusedItem?.takeIf { it.isEpisode } ?: selectedSeries
+                else -> focusedItem
             }
             JellyfinFocusedMetadataBar(
                 item = headerItem,
@@ -332,110 +544,294 @@ fun JellyfinLibraryScreen(
 
             Spacer(modifier = Modifier.height(8.dp))
 
-            if (selectedSeries != null) {
-                JellyfinSeriesDetailContent(
-                    series = selectedSeries!!,
-                    seasons = seasons,
-                    selectedSeasonId = selectedSeasonId,
-                    episodes = episodes,
-                    isLoading = isSeriesLoading,
-                    errorMessage = seriesErrorMessage,
-                    serverConfig = serverConfig,
-                    getImageUrl = viewModel::getImageUrl,
-                    firstSeasonRequester = firstSeasonRequester,
-                    firstEpisodeRequester = firstEpisodeRequester,
-                    episodeRequesters = episodeRequesters,
-                    episodeListState = episodeListState,
-                    onSelectSeason = viewModel::selectSeason,
-                    onEpisodeClick = { episode -> onPlayItem(episode, episodes) },
-                    onEpisodeFocus = { focusedItem = it },
-                    onRetry = { viewModel.refresh() },
-                    modifier = Modifier.weight(1f),
-                )
-            } else {
-                Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                    when {
-                        isLoading && items.isEmpty() -> {
-                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                CircularProgressIndicator(color = colors.accent)
-                            }
-                        }
-                        errorMessage != null && items.isEmpty() -> {
-                            JellyfinErrorState(
-                                message = errorMessage!!,
-                                retryRequester = retryRequester,
-                                onRetry = { viewModel.refresh() },
-                            )
-                        }
-                        items.isEmpty() -> {
-                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Icon(
-                                        imageVector = Icons.Default.VideoLibrary,
-                                        contentDescription = null,
-                                        tint = colors.textSecondary,
-                                        modifier = Modifier.size(44.dp),
-                                    )
-                                    Spacer(Modifier.height(12.dp))
-                                    Text(
-                                        text = if (activeSearchQuery.isNotBlank()) {
-                                            "「$activeSearchQuery」に一致するアイテムがありません"
-                                        } else {
-                                            "表示できるアイテムがありません"
-                                        },
-                                        style = MaterialTheme.typography.titleMedium,
-                                        color = colors.textSecondary,
-                                    )
+            when {
+                selectedAlbum != null -> {
+                    JellyfinAlbumDetailContent(
+                        album = selectedAlbum!!,
+                        tracks = albumTracks,
+                        isLoading = isAlbumLoading,
+                        errorMessage = albumErrorMessage,
+                        serverConfig = serverConfig,
+                        getImageUrl = viewModel::getImageUrl,
+                        playButtonRequester = albumPlayRequester,
+                        firstTrackRequester = firstAlbumTrackRequester,
+                        trackRequesters = albumTrackRequesters,
+                        trackListState = albumTrackListState,
+                        onPlayQueue = { tracks, startIndex, shuffle ->
+                            onPlayAudioQueue(tracks, startIndex, shuffle, "LIBRARY_ALBUM")
+                        },
+                        onToggleFavorite = viewModel::toggleFavorite,
+                        onArtistClick = viewModel::openArtistByName,
+                        onTrackFocus = { focusedItem = it },
+                        onRetry = { viewModel.refresh() },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                selectedArtist != null -> {
+                    JellyfinArtistDetailContent(
+                        artist = selectedArtist!!,
+                        albums = artistAlbums,
+                        tracks = artistTracks,
+                        isLoading = isArtistLoading,
+                        errorMessage = artistErrorMessage,
+                        serverConfig = serverConfig,
+                        getImageUrl = viewModel::getImageUrl,
+                        playButtonRequester = artistPlayRequester,
+                        firstAlbumRequester = firstArtistAlbumRequester,
+                        firstTrackRequester = firstArtistTrackRequester,
+                        albumRequesters = artistAlbumRequesters,
+                        trackRequesters = artistTrackRequesters,
+                        listState = artistListState,
+                        onAlbumClick = viewModel::openAlbum,
+                        onPlayQueue = { tracks, startIndex, shuffle ->
+                            onPlayAudioQueue(tracks, startIndex, shuffle, "LIBRARY_ARTIST")
+                        },
+                        onToggleFavorite = viewModel::toggleFavorite,
+                        onItemFocus = { focusedItem = it },
+                        onRetry = { viewModel.refresh() },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                selectedPlaylist != null -> {
+                    JellyfinPlaylistDetailContent(
+                        playlist = selectedPlaylist!!,
+                        tracks = playlistTracks,
+                        isLoading = isPlaylistLoading,
+                        errorMessage = playlistErrorMessage,
+                        serverConfig = serverConfig,
+                        getImageUrl = viewModel::getImageUrl,
+                        playButtonRequester = playlistPlayRequester,
+                        firstTrackRequester = firstPlaylistTrackRequester,
+                        trackRequesters = playlistTrackRequesters,
+                        trackListState = playlistTrackListState,
+                        onPlayQueue = { tracks, startIndex, shuffle ->
+                            onPlayAudioQueue(tracks, startIndex, shuffle, "LIBRARY_PLAYLIST")
+                        },
+                        onToggleFavorite = viewModel::toggleFavorite,
+                        onTrackFocus = { focusedItem = it },
+                        onRetry = { viewModel.refresh() },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                selectedSeries != null -> {
+                    JellyfinSeriesDetailContent(
+                        series = selectedSeries!!,
+                        seasons = seasons,
+                        selectedSeasonId = selectedSeasonId,
+                        episodes = episodes,
+                        isLoading = isSeriesLoading,
+                        errorMessage = seriesErrorMessage,
+                        serverConfig = serverConfig,
+                        getImageUrl = viewModel::getImageUrl,
+                        firstSeasonRequester = firstSeasonRequester,
+                        firstEpisodeRequester = firstEpisodeRequester,
+                        episodeRequesters = episodeRequesters,
+                        episodeListState = episodeListState,
+                        onSelectSeason = viewModel::selectSeason,
+                        onEpisodeClick = { episode -> onPlayItem(episode, episodes) },
+                        onEpisodeFocus = { focusedItem = it },
+                        onRetry = { viewModel.refresh() },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                else -> {
+                    Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                        when {
+                            isLoading && items.isEmpty() -> {
+                                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                    CircularProgressIndicator(color = colors.accent)
                                 }
                             }
-                        }
-                        else -> {
-                            LazyVerticalGrid(
-                                columns = GridCells.Adaptive(minSize = PosterMinWidth),
-                                state = gridState,
-                                contentPadding = PaddingValues(
-                                    start = ContentVisualInset,
-                                    top = 6.dp,
-                                    end = ContentVisualInset,
-                                    bottom = 24.dp,
-                                ),
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                verticalArrangement = Arrangement.spacedBy(14.dp),
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .graphicsLayer { clip = false },
-                            ) {
-                                itemsIndexed(
-                                    items = items,
-                                    key = { _, item -> item.id },
-                                ) { index, item ->
-                                    val cardRequester = if (index == 0) {
-                                        firstGridItemRequester
-                                    } else {
-                                        gridItemRequesters.getOrPut(item.id) { FocusRequester() }
+                            errorMessage != null && items.isEmpty() -> {
+                                JellyfinErrorState(
+                                    message = errorMessage!!,
+                                    retryRequester = retryRequester,
+                                    onRetry = { viewModel.refresh() },
+                                )
+                            }
+                            items.isEmpty() -> {
+                                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                        Icon(
+                                            imageVector = if (isMusicViewSelected) Icons.Default.MusicNote else Icons.Default.VideoLibrary,
+                                            contentDescription = null,
+                                            tint = colors.textSecondary,
+                                            modifier = Modifier.size(44.dp),
+                                        )
+                                        Spacer(Modifier.height(12.dp))
+                                        Text(
+                                            text = if (activeSearchQuery.isNotBlank()) {
+                                                "「$activeSearchQuery」に一致するアイテムがありません"
+                                            } else {
+                                                "表示できるアイテムがありません"
+                                            },
+                                            style = MaterialTheme.typography.titleMedium,
+                                            color = colors.textSecondary,
+                                        )
                                     }
-                                    LaunchedEffect(index, items.size, totalCount) {
-                                        if (index >= items.size - 12 && items.size < totalCount && !isLoadingMore) {
-                                            viewModel.loadMore()
+                                }
+                            }
+                            isTrackListMode -> {
+                                LazyColumn(
+                                    state = musicTrackListState,
+                                    contentPadding = PaddingValues(
+                                        start = ContentVisualInset,
+                                        top = 6.dp,
+                                        end = ContentVisualInset,
+                                        bottom = 24.dp,
+                                    ),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .graphicsLayer { clip = false },
+                                ) {
+                                    itemsIndexed(
+                                        items = items,
+                                        key = { _, item -> item.id },
+                                    ) { index, item ->
+                                        val trackRequester = musicTrackRequesters.getOrPut(item.id) { FocusRequester() }
+                                        LaunchedEffect(index, items.size, totalCount) {
+                                            if (musicSubTab == JellyfinMusicSubTab.TRACKS &&
+                                                index >= items.size - 12 &&
+                                                items.size < totalCount &&
+                                                !isLoadingMore
+                                            ) {
+                                                viewModel.loadMore()
+                                            }
+                                        }
+                                        JellyfinMusicTrackRow(
+                                            track = item,
+                                            trackNumberLabel = (index + 1).toString(),
+                                            imageUrl = viewModel.getImageUrl(item.effectiveArtworkItemId, "Primary", 160, 160),
+                                            serverConfig = serverConfig,
+                                            rowRequester = trackRequester,
+                                            secondaryRowRequester = if (index == 0) firstMusicTrackRequester else null,
+                                            upRequester = if (index == 0) musicSubTabRequesters[musicSubTab] else null,
+                                            onClick = {
+                                                val origin = if (musicSubTab == JellyfinMusicSubTab.RECENT) "LIBRARY_RECENT" else "LIBRARY_TRACKS"
+                                                onPlayAudioQueue(items, index, false, origin)
+                                            },
+                                            onToggleFavorite = { viewModel.toggleFavorite(item) },
+                                            onFocus = { focusedItem = item },
+                                        )
+                                    }
+                                }
+                            }
+                            isMusicViewSelected -> {
+                                val minCardWidth = if (musicSubTab == JellyfinMusicSubTab.ARTISTS) 140.dp else 148.dp
+                                LazyVerticalGrid(
+                                    columns = GridCells.Adaptive(minSize = minCardWidth),
+                                    state = gridState,
+                                    contentPadding = PaddingValues(
+                                        start = ContentVisualInset,
+                                        top = 6.dp,
+                                        end = ContentVisualInset,
+                                        bottom = 24.dp,
+                                    ),
+                                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .graphicsLayer { clip = false },
+                                ) {
+                                    itemsIndexed(
+                                        items = items,
+                                        key = { _, item -> item.id },
+                                    ) { index, item ->
+                                        val cardRequester = gridItemRequesters.getOrPut(item.id) { FocusRequester() }
+                                        LaunchedEffect(index, items.size, totalCount) {
+                                            if (index >= items.size - 12 && items.size < totalCount && !isLoadingMore) {
+                                                viewModel.loadMore()
+                                            }
+                                        }
+                                        val focusModifier = Modifier
+                                            .focusRequester(cardRequester)
+                                            .then(if (index == 0) Modifier.focusRequester(firstGridItemRequester) else Modifier)
+                                            .onFocusChanged {
+                                                if (it.isFocused || it.hasFocus) focusedItem = item
+                                            }
+
+                                        when (musicSubTab) {
+                                            JellyfinMusicSubTab.ARTISTS -> {
+                                                JellyfinMusicArtistCard(
+                                                    item = item,
+                                                    imageUrl = viewModel.getImageUrl(item.effectiveArtworkItemId, "Primary", 480, 480),
+                                                    serverConfig = serverConfig,
+                                                    modifier = focusModifier,
+                                                    onClick = { viewModel.openArtist(item) },
+                                                )
+                                            }
+                                            JellyfinMusicSubTab.PLAYLISTS -> {
+                                                JellyfinMusicSquareCard(
+                                                    item = item,
+                                                    imageUrl = viewModel.getImageUrl(item.effectiveArtworkItemId, "Primary", 480, 480),
+                                                    serverConfig = serverConfig,
+                                                    fallbackIcon = Icons.Default.QueueMusic,
+                                                    modifier = focusModifier,
+                                                    onClick = { viewModel.openPlaylist(item) },
+                                                )
+                                            }
+                                            else -> {
+                                                JellyfinMusicSquareCard(
+                                                    item = item,
+                                                    imageUrl = viewModel.getImageUrl(item.effectiveArtworkItemId, "Primary", 480, 480),
+                                                    serverConfig = serverConfig,
+                                                    modifier = focusModifier,
+                                                    onClick = { viewModel.openAlbum(item) },
+                                                )
+                                            }
                                         }
                                     }
-                                    JellyfinPosterCard(
-                                        item = item,
-                                        imageUrl = viewModel.getImageUrl(item.id),
-                                        serverConfig = serverConfig,
-                                        modifier = Modifier
-                                            .focusRequester(cardRequester)
-                                            .onFocusChanged {
-                                                if (it.isFocused) focusedItem = item
-                                            },
-                                        onClick = {
-                                            if (item.isSeries) {
-                                                viewModel.openSeries(item)
-                                            } else {
-                                                onPlayItem(item, emptyList())
+                                }
+                            }
+                            else -> {
+                                LazyVerticalGrid(
+                                    columns = GridCells.Adaptive(minSize = PosterMinWidth),
+                                    state = gridState,
+                                    contentPadding = PaddingValues(
+                                        start = ContentVisualInset,
+                                        top = 6.dp,
+                                        end = ContentVisualInset,
+                                        bottom = 24.dp,
+                                    ),
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .graphicsLayer { clip = false },
+                                ) {
+                                    itemsIndexed(
+                                        items = items,
+                                        key = { _, item -> item.id },
+                                    ) { index, item ->
+                                        val cardRequester = gridItemRequesters.getOrPut(item.id) { FocusRequester() }
+                                        LaunchedEffect(index, items.size, totalCount) {
+                                            if (index >= items.size - 12 && items.size < totalCount && !isLoadingMore) {
+                                                viewModel.loadMore()
                                             }
-                                        },
-                                    )
+                                        }
+                                        JellyfinPosterCard(
+                                            item = item,
+                                            imageUrl = viewModel.getImageUrl(item.effectiveArtworkItemId),
+                                            serverConfig = serverConfig,
+                                            modifier = Modifier
+                                                .focusRequester(cardRequester)
+                                                .then(if (index == 0) Modifier.focusRequester(firstGridItemRequester) else Modifier)
+                                                .onFocusChanged {
+                                                    if (it.isFocused) focusedItem = item
+                                                },
+                                            onClick = {
+                                                when {
+                                                    item.isSeries -> viewModel.openSeries(item)
+                                                    item.isMusicAlbum -> viewModel.openAlbum(item)
+                                                    item.isMusicArtist -> viewModel.openArtist(item)
+                                                    item.isPlaylist -> viewModel.openPlaylist(item)
+                                                    item.isAudio -> onPlayAudioQueue(listOf(item), 0, false, "LIBRARY_TRACKS")
+                                                    else -> onPlayItem(item, emptyList())
+                                                }
+                                            },
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -464,7 +860,7 @@ fun JellyfinLibraryScreen(
 
 @Composable
 private fun JellyfinTopBar(
-    selectedSeries: JellyfinVodItem?,
+    detailTitle: String?,
     filters: List<JellyfinLibraryFilter>,
     selectedFilterId: String,
     isSearchBarVisible: Boolean,
@@ -532,9 +928,9 @@ private fun JellyfinTopBar(
 
             Spacer(Modifier.width(12.dp))
 
-            if (selectedSeries != null) {
+            if (detailTitle != null) {
                 Text(
-                    text = selectedSeries.name,
+                    text = detailTitle,
                     style = MaterialTheme.typography.titleLarge.copy(
                         fontWeight = FontWeight.Bold,
                         platformStyle = PlatformTextStyle(includeFontPadding = false),
@@ -796,22 +1192,49 @@ private fun JellyfinFocusedMetadataBar(
             emptyList()
         } else {
             buildList {
-                item.seriesName?.takeIf { it.isNotBlank() && it != item.name }?.let { add(it) }
-                if (item.isEpisode && item.indexNumber != null) {
-                    val seasonPrefix = item.parentIndexNumber?.let { "S${it} " } ?: ""
-                    add("${seasonPrefix}第${item.indexNumber}話")
-                }
-                item.productionYear?.let { add(it.toString()) }
-                val durationMin = (item.durationMs / 60_000L).toInt()
-                if (durationMin > 0) add("${durationMin}分")
-                if (item.isSeries && (item.unplayedItemCount ?: 0) > 0) {
-                    add("未視聴 ${item.unplayedItemCount}話")
-                }
-                if (item.playbackPositionMs > 5_000L) {
-                    val posMin = (item.playbackPositionMs / 60_000L).toInt()
-                    add("続きから ${posMin}分")
-                } else if (item.played && !item.isSeries) {
-                    add("視聴済")
+                when {
+                    item.isAudio -> {
+                        item.displayArtist.takeIf { it.isNotBlank() }?.let { add(it) }
+                        item.albumName?.takeIf { it.isNotBlank() }?.let { add(it) }
+                        formatAudioSpecBadge(item, includeSampleRate = true)?.let { add(it) }
+                        formatTrackDuration(item.durationMs).takeIf { it.isNotBlank() }?.let { add(it) }
+                        if (item.isFavorite) add("★ お気に入り")
+                    }
+                    item.isMusicAlbum -> {
+                        item.displayArtist.takeIf { it.isNotBlank() }?.let { add(it) }
+                        item.productionYear?.let { add(it.toString()) }
+                        item.childCount?.takeIf { it > 0 }?.let { add("${it}曲") }
+                        if (item.isFavorite) add("★ お気に入り")
+                    }
+                    item.isMusicArtist -> {
+                        add("アーティスト")
+                        item.childCount?.takeIf { it > 0 }?.let { add("${it}アルバム") }
+                        if (item.isFavorite) add("★ お気に入り")
+                    }
+                    item.isPlaylist -> {
+                        add("プレイリスト")
+                        item.childCount?.takeIf { it > 0 }?.let { add("${it}曲") }
+                        if (item.isFavorite) add("★ お気に入り")
+                    }
+                    else -> {
+                        item.seriesName?.takeIf { it.isNotBlank() && it != item.name }?.let { add(it) }
+                        if (item.isEpisode && item.indexNumber != null) {
+                            val seasonPrefix = item.parentIndexNumber?.let { "S${it} " } ?: ""
+                            add("${seasonPrefix}第${item.indexNumber}話")
+                        }
+                        item.productionYear?.let { add(it.toString()) }
+                        val durationMin = (item.durationMs / 60_000L).toInt()
+                        if (durationMin > 0) add("${durationMin}分")
+                        if (item.isSeries && (item.unplayedItemCount ?: 0) > 0) {
+                            add("未視聴 ${item.unplayedItemCount}話")
+                        }
+                        if (item.playbackPositionMs > 5_000L) {
+                            val posMin = (item.playbackPositionMs / 60_000L).toInt()
+                            add("続きから ${posMin}分")
+                        } else if (item.played && !item.isSeries) {
+                            add("視聴済")
+                        }
+                    }
                 }
             }
         }
@@ -1133,11 +1556,7 @@ private fun JellyfinSeriesDetailContent(
                             .graphicsLayer { clip = false },
                     ) {
                         itemsIndexed(episodes, key = { _, it -> it.id }) { index, ep ->
-                            val epRequester = if (index == 0) {
-                                firstEpisodeRequester
-                            } else {
-                                episodeRequesters.getOrPut(ep.id) { FocusRequester() }
-                            }
+                            val epRequester = episodeRequesters.getOrPut(ep.id) { FocusRequester() }
                             val thumbUrl = getImageUrl(ep.id, "Primary", 480, 270)
                             val imageRequest = remember(thumbUrl, serverConfig) {
                                 ImageRequest.Builder(context)
@@ -1152,6 +1571,7 @@ private fun JellyfinSeriesDetailContent(
                                     .fillMaxWidth()
                                     .height(104.dp)
                                     .focusRequester(epRequester)
+                                    .then(if (index == 0) Modifier.focusRequester(firstEpisodeRequester) else Modifier)
                                     .onFocusChanged { if (it.isFocused) onEpisodeFocus(ep) },
                                 shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(10.dp)),
                                 colors = ClickableSurfaceDefaults.colors(
