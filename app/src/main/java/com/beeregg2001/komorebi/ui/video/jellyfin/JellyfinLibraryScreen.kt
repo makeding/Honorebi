@@ -403,6 +403,21 @@ fun JellyfinLibraryScreen(
             }
             isMusicHub -> {
                 if (!isLoading || hasHubContent) {
+                    val returnAlbumId = if (isReturningFromPlayer) pendingBackFocusId else null
+                    if (returnAlbumId != null) {
+                        pendingBackFocusId = null
+                        val albumIdx = hubAlbums.indexOfFirst { it.id == returnAlbumId }
+                        if (albumIdx >= 0) {
+                            val recentOffset = if (hubRecentTracks.isNotEmpty()) 1 else 0
+                            hubListState.scrollToItem(1 + recentOffset)
+                            hubAlbumsRowState.scrollToItem(maxOf(0, albumIdx - 1))
+                            withFrameNanos { }
+                            (hubAlbumRequesters[returnAlbumId] ?: musicHeroRequester)
+                                .safeRequestFocusWithRetry("JellyfinHubAlbumReturn")
+                            onReturnFocusConsumed()
+                            return@LaunchedEffect
+                        }
+                    }
                     if (isReturningFromPlayer && pendingBackFocusId == null && lastPlayedItemId != null) {
                         if (lastLaunchedFromMusicHero) {
                             lastLaunchedFromMusicHero = false
@@ -483,17 +498,19 @@ fun JellyfinLibraryScreen(
                 }
             }
             !isLoading -> {
-                if (isReturningFromPlayer && lastPlayedItemId != null) {
-                    val idx = items.indexOfFirst { it.id == lastPlayedItemId }
+                val returnTargetId = pendingBackFocusId ?: lastPlayedItemId
+                if (isReturningFromPlayer && returnTargetId != null) {
+                    val idx = items.indexOfFirst { it.id == returnTargetId }
                     if (idx >= 0) {
+                        pendingBackFocusId = null
                         if (isTrackListMode) {
                             musicTrackListState.scrollToItem(maxOf(0, idx - 1))
                             withFrameNanos { }
-                            musicTrackRequesters[lastPlayedItemId]?.safeRequestFocusWithRetry("JellyfinTrackReturn")
+                            musicTrackRequesters[returnTargetId]?.safeRequestFocusWithRetry("JellyfinTrackReturn")
                         } else {
                             gridState.scrollToItem(maxOf(0, idx))
                             withFrameNanos { }
-                            gridItemRequesters[lastPlayedItemId]?.safeRequestFocusWithRetry("JellyfinGridReturn")
+                            gridItemRequesters[returnTargetId]?.safeRequestFocusWithRetry("JellyfinGridReturn")
                         }
                         onReturnFocusConsumed()
                         return@LaunchedEffect
