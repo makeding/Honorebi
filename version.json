@@ -8,13 +8,13 @@
     "armeabi-v7a": "https://github.com/makeding/Honorebi/releases/download/v1.2.13-huggy/app-armeabi-v7a-release.apk"
   },
   "beta": {
-    "versionCode": 55,
-    "versionName": "1.3.0-beta2-huggy",
-    "releaseNotes": "Honorebi 1.3.0 beta2。Jellyfin VODライブラリ（8列ポスター一覧・検索/ソート・シリーズ/エピソード詳細）とVODプレイヤー（字幕/音声トラック切替・次話カウントダウン・L字クロップ・画面オフ・Logo/Banner表示対応の番組情報パネル・視聴進捗同期）を追加し、ホーム画面のJellyfin連携、接続設定・R8/Cloudflare認証処理、ネタバレぼかしの放送マーク対応などを改善しました。",
-    "apkUrl": "https://github.com/makeding/Honorebi/releases/download/v1.3.0-beta2-huggy/app-universal-release.apk",
+    "versionCode": 56,
+    "versionName": "1.3.0-beta3-huggy",
+    "releaseNotes": "Honorebi 1.3.0 beta3。Jellyfin 音楽ライブラリ（音楽ハブ・続きから聴く・アルバム/アーティスト/プレイリスト/全曲・単曲アルバムの即時再生）、専用音楽プレイヤー（ジャケット抽出カラーの背景演出・戻るキーでのバックグラウンド再生・再生キュー表示・画面オフ復帰時のフォーカス復元）、KaraFin スタイルの全画面カラオケ歌詞（行単位同期・25秒以上の間奏ドット表示・未同期歌詞の自動スクロール・左右4方向クイックメニューによる歌詞タイミング調整/選曲/画面オフ）を追加し、各画面での1回 Back 戻る操作を改善しました。",
+    "apkUrl": "https://github.com/makeding/Honorebi/releases/download/v1.3.0-beta3-huggy/app-universal-release.apk",
     "apkUrls": {
-      "arm64-v8a": "https://github.com/makeding/Honorebi/releases/download/v1.3.0-beta2-huggy/app-arm64-v8a-release.apk",
-      "armeabi-v7a": "https://github.com/makeding/Honorebi/releases/download/v1.3.0-beta2-huggy/app-armeabi-v7a-release.apk"
+      "arm64-v8a": "https://github.com/makeding/Honorebi/releases/download/v1.3.0-beta3-huggy/app-arm64-v8a-release.apk",
+      "armeabi-v7a": "https://github.com/makeding/Honorebi/releases/download/v1.3.0-beta3-huggy/app-armeabi-v7a-release.apk"
     }
   }
 }
