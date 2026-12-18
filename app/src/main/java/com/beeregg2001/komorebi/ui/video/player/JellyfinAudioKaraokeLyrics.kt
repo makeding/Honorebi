@@ -1015,37 +1015,12 @@ fun JellyfinAudioKaraokeStage(
                                 fontWeight = FontWeight.Bold,
                                 color = Color.White.copy(alpha = 0.82f),
                             )
-                            Text(
-                                text = "↑↓ で5秒シーク · ← / → で操作メニュー · 戻る プレイヤー",
-                                fontSize = 14.sp,
-                                color = Color.White.copy(alpha = 0.52f),
-                            )
                         }
                     }
                 }
             }
 
-            // Ultra-subtle footer guide matching passive KaraFin TV canvas
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 36.dp, vertical = 10.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                val hintText = if (timeline != null) {
-                    "OK 再生/一時停止   ↑↓ 前の行/次の行   ← 歌詞タイミング調整   → 操作メニュー   戻る プレイヤー"
-                } else {
-                    "OK 再生/一時停止   ↑↓ ±5秒シーク   ← / → 操作メニュー   戻る プレイヤー"
-                }
-                Text(
-                    text = hintText,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = Color.White.copy(alpha = 0.44f),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
+            Spacer(Modifier.height(12.dp))
         }
 
         // Transient seek / play-pause badge

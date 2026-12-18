@@ -914,40 +914,8 @@ private fun StandardAudioSplitContent(
                         .focusRequester(miniPlayerBtnRequester)
                         .focusProperties {
                             left = backBtnRequester
-                            right = karaokeBtnRequester
-                            down = playPauseRequester
-                        },
-                )
-            }
-
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                TopBarActionButton(
-                    icon = Icons.Default.Mic,
-                    label = "カラオケ (全画面歌詞)",
-                    isHighlighted = false,
-                    enabled = !isMiniPlayerMode,
-                    onClick = onEnterKaraoke,
-                    modifier = Modifier
-                        .focusRequester(karaokeBtnRequester)
-                        .focusProperties {
-                            left = miniPlayerBtnRequester
-                            right = screenOffBtnRequester
-                            down = lyricsTabRequester
-                        },
-                )
-                TopBarActionButton(
-                    icon = Icons.Default.PowerSettingsNew,
-                    label = "画面オフ",
-                    enabled = !isMiniPlayerMode,
-                    onClick = onScreenOff,
-                    modifier = Modifier
-                        .focusRequester(screenOffBtnRequester)
-                        .focusProperties {
-                            left = karaokeBtnRequester
-                            down = queueTabRequester
+                            right = lyricsTabRequester
+                            down = favoriteRequester
                         },
                 )
             }
@@ -981,7 +949,7 @@ private fun StandardAudioSplitContent(
                     Box(
                         modifier = Modifier
                             .weight(1f, fill = false)
-                            .heightIn(max = 216.dp)
+                            .heightIn(max = 192.dp)
                             .aspectRatio(1f)
                             .clip(RoundedCornerShape(12.dp))
                             .background(Color.White.copy(alpha = 0.08f))
@@ -1112,6 +1080,7 @@ private fun StandardAudioSplitContent(
                             .focusRequester(shuffleRequester)
                             .focusProperties {
                                 up = seekBarRequester
+                                down = karaokeBtnRequester
                                 right = prevRequester
                             },
                     )
@@ -1127,6 +1096,7 @@ private fun StandardAudioSplitContent(
                             .focusRequester(prevRequester)
                             .focusProperties {
                                 up = seekBarRequester
+                                down = karaokeBtnRequester
                                 left = shuffleRequester
                                 right = playPauseRequester
                             },
@@ -1144,6 +1114,7 @@ private fun StandardAudioSplitContent(
                             .focusRequester(playPauseRequester)
                             .focusProperties {
                                 up = seekBarRequester
+                                down = karaokeBtnRequester
                                 left = prevRequester
                                 right = nextRequester
                             },
@@ -1160,6 +1131,7 @@ private fun StandardAudioSplitContent(
                             .focusRequester(nextRequester)
                             .focusProperties {
                                 up = seekBarRequester
+                                down = screenOffBtnRequester
                                 left = playPauseRequester
                                 right = repeatRequester
                             },
@@ -1190,7 +1162,46 @@ private fun StandardAudioSplitContent(
                             .focusRequester(repeatRequester)
                             .focusProperties {
                                 up = seekBarRequester
+                                down = screenOffBtnRequester
                                 left = nextRequester
+                            },
+                    )
+                }
+
+                Spacer(Modifier.height(10.dp))
+
+                // Quick utility actions directly beneath transport controls: [Karaoke] [Screen Off]
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .focusGroup(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    TopBarActionButton(
+                        icon = Icons.Default.Mic,
+                        label = "カラオケ (全画面歌詞)",
+                        isHighlighted = false,
+                        enabled = !isMiniPlayerMode,
+                        onClick = onEnterKaraoke,
+                        modifier = Modifier
+                            .focusRequester(karaokeBtnRequester)
+                            .focusProperties {
+                                up = playPauseRequester
+                                right = screenOffBtnRequester
+                            },
+                    )
+                    TopBarActionButton(
+                        icon = Icons.Default.PowerSettingsNew,
+                        label = "画面オフ",
+                        enabled = !isMiniPlayerMode,
+                        onClick = onScreenOff,
+                        modifier = Modifier
+                            .focusRequester(screenOffBtnRequester)
+                            .focusProperties {
+                                up = playPauseRequester
+                                left = karaokeBtnRequester
+                                right = lyricsTabRequester
                             },
                     )
                 }
@@ -1218,7 +1229,7 @@ private fun StandardAudioSplitContent(
                         modifier = Modifier
                             .focusRequester(lyricsTabRequester)
                             .focusProperties {
-                                up = karaokeBtnRequester
+                                up = miniPlayerBtnRequester
                                 left = favoriteRequester
                                 right = queueTabRequester
                             },
@@ -1232,7 +1243,7 @@ private fun StandardAudioSplitContent(
                         modifier = Modifier
                             .focusRequester(queueTabRequester)
                             .focusProperties {
-                                up = screenOffBtnRequester
+                                up = miniPlayerBtnRequester
                                 left = lyricsTabRequester
                             },
                     )
