@@ -21,8 +21,8 @@ internal val HOME_TAB_TITLES = LauncherTab.entries.map { it.title }
  * 設定でアプリタブを無効化したときに、ランチャーとルート画面で同じタブ構成を
  * 使うためのフィルタ。索引のズレを防ぐため必ずこの関数を経由する。
  */
-internal fun visibleHomeTabs(hideAppsTab: Boolean): List<String> =
-    LauncherTab.visibleTabs(hideAppsTab).map { it.title }
+internal fun visibleHomeTabs(hideAppsTab: Boolean, jellyfin: Boolean = false): List<String> =
+    LauncherTab.visibleTabs(hideAppsTab, jellyfin = jellyfin).map { it.title }
 
 /** Rapid D-pad tab changes share one render; only the latest quiet target is committed. */
 internal const val TAB_RENDER_COALESCE_MS = 500L

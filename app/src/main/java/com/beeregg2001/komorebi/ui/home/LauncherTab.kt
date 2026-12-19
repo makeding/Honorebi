@@ -184,6 +184,10 @@ enum class LauncherTab(
         title = "ビデオ",
         ownsExternalReturnFocus = true,
     ),
+    JELLYFIN(
+        title = "Jellyfin",
+        ownsExternalReturnFocus = true,
+    ),
     EPG(
         title = "番組表",
         requiresEpgData = true,
@@ -197,8 +201,15 @@ enum class LauncherTab(
     companion object {
         fun fromTitle(title: String?): LauncherTab? = entries.firstOrNull { it.title == title }
 
-        fun visibleTabs(hideAppsTab: Boolean, tif: Boolean = false): List<LauncherTab> =
-            entries.filterNot { (hideAppsTab && it == APPS) || (tif && (it == RESERVE || it == ON_AIR)) }
+        fun visibleTabs(
+            hideAppsTab: Boolean,
+            tif: Boolean = false,
+            jellyfin: Boolean = false,
+        ): List<LauncherTab> = entries.filterNot {
+            (hideAppsTab && it == APPS) ||
+                (tif && (it == RESERVE || it == ON_AIR)) ||
+                (it == JELLYFIN && !jellyfin)
+        }
     }
 }
 
@@ -314,11 +325,11 @@ internal fun resolveTabReturnFocus(
 
         LauncherTab.LIVE, LauncherTab.VIDEO -> TabFocusAction.DelegateToTabContent()
 
-        LauncherTab.ON_AIR, LauncherTab.EPG, LauncherTab.RESERVE -> TabFocusAction.FocusTab(tab, tabIndex)
+        LauncherTab.ON_AIR, LauncherTab.JELLYFIN, LauncherTab.EPG, LauncherTab.RESERVE -> TabFocusAction.FocusTab(tab, tabIndex)
     }
 
     FocusReturnTrigger.PLAYER_RETURN -> when (tab) {
-        LauncherTab.LIVE, LauncherTab.VIDEO, LauncherTab.ON_AIR -> TabFocusAction.DelegateToTabContent()
+        LauncherTab.LIVE, LauncherTab.VIDEO, LauncherTab.JELLYFIN, LauncherTab.ON_AIR -> TabFocusAction.DelegateToTabContent()
 
         LauncherTab.HOME -> {
             if (lastClickedSection != null && lastClickedItemId != null) {
@@ -360,7 +371,7 @@ internal fun resolveTabReturnFocus(
             }
         }
 
-        LauncherTab.ON_AIR -> TabFocusAction.FocusTab(tab, tabIndex)
+        LauncherTab.ON_AIR, LauncherTab.JELLYFIN -> TabFocusAction.FocusTab(tab, tabIndex)
 
         LauncherTab.LIVE, LauncherTab.VIDEO -> TabFocusAction.DelegateToTabContent()
     }

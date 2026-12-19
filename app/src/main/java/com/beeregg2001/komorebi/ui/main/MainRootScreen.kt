@@ -141,6 +141,10 @@ fun MainRootScreen(
     val deepTv by settingsViewModel.deepTvFeatureSettings.collectAsState()
     val backendType by settingsViewModel.configuredBackend.collectAsState(initial = null)
     val tif = backendType == "TIF"
+    val isJellyfinReady by homeViewModel.isJellyfinReady.collectAsState()
+    LaunchedEffect(isJellyfinReady, hideAppsTab) {
+        state.updateJellyfinTabEnabled(isJellyfinReady, hideAppsTab)
+    }
 
     val tabs = state.getVisibleTabs(hideAppsTab)
     val safeTabIndex = state.currentTabIndex.coerceIn(0, (tabs.size - 1).coerceAtLeast(0))

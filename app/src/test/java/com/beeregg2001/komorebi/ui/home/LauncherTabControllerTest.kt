@@ -291,6 +291,75 @@ class LauncherTabControllerTest {
             TabFocusAction.FocusItem(LauncherTab.HOME, 0, "shortcuts", "onair"),
             resolveTabReturnFocus(FocusReturnTrigger.OVERLAY_DISMISS, LauncherTab.HOME, 0, "shortcuts", "onair"),
         )
+        assertEquals(
+            TabFocusAction.FocusTab(LauncherTab.JELLYFIN, 5),
+            resolveTabReturnFocus(FocusReturnTrigger.AI_RETURN, LauncherTab.JELLYFIN, 5, null, null),
+        )
+        assertEquals(
+            TabFocusAction.DelegateToTabContent(),
+            resolveTabReturnFocus(FocusReturnTrigger.PLAYER_RETURN, LauncherTab.JELLYFIN, 5, null, null),
+        )
+        assertEquals(
+            TabFocusAction.FocusTab(LauncherTab.JELLYFIN, 5),
+            resolveTabReturnFocus(FocusReturnTrigger.OVERLAY_DISMISS, LauncherTab.JELLYFIN, 5, null, null),
+        )
+        assertEquals(
+            TabFocusAction.FocusTab(LauncherTab.JELLYFIN, 5),
+            resolveTabReturnFocus(FocusReturnTrigger.ACTIVITY_RESUME, LauncherTab.JELLYFIN, 5, null, null),
+        )
+        assertEquals(
+            TabFocusAction.FocusTab(LauncherTab.JELLYFIN, 5),
+            resolveTabReturnFocus(FocusReturnTrigger.LAUNCHER_HOME, LauncherTab.JELLYFIN, 5, null, null),
+        )
+    }
+
+    @Test
+    fun visibleTabsPlacesJellyfinDirectlyAfterVideoOnlyWhenEnabled() {
+        for (hideApps in listOf(false, true)) {
+            for (tif in listOf(false, true)) {
+                val withoutJellyfin = LauncherTab.visibleTabs(hideAppsTab = hideApps, tif = tif, jellyfin = false)
+                assertFalse("hideApps=$hideApps tif=$tif", LauncherTab.JELLYFIN in withoutJellyfin)
+
+                val withJellyfin = LauncherTab.visibleTabs(hideAppsTab = hideApps, tif = tif, jellyfin = true)
+                val videoIndex = withJellyfin.indexOf(LauncherTab.VIDEO)
+                val jellyfinIndex = withJellyfin.indexOf(LauncherTab.JELLYFIN)
+                assertTrue("hideApps=$hideApps tif=$tif", videoIndex >= 0)
+                assertEquals("hideApps=$hideApps tif=$tif", videoIndex + 1, jellyfinIndex)
+            }
+        }
+    }
+
+    @Test
+    fun syncVisibleTabsPreservesEpgSelectionWhenJellyfinTogglesAndFallsBackWhenJellyfinRemoved() {
+        val controller = LauncherTabController(
+            initialTab = LauncherTab.EPG,
+            initialVisibleTabs = LauncherTab.visibleTabs(hideAppsTab = false, jellyfin = false),
+        )
+        val epgTabRequester = controller.tabRequester(LauncherTab.EPG)
+        val epgIndexBefore = controller.selectedIndex
+
+        // Enabling Jellyfin shifts EPG right by one while preserving identity and FocusRequester.
+        assertNull(controller.syncVisibleTabs(LauncherTab.visibleTabs(hideAppsTab = false, jellyfin = true)))
+        assertEquals(LauncherTab.EPG, controller.selectedTab)
+        assertEquals(LauncherTab.EPG, controller.activeTab)
+        assertEquals(epgIndexBefore + 1, controller.selectedIndex)
+        assertSame(epgTabRequester, controller.tabRequesterAt(controller.selectedIndex))
+
+        // Disabling Jellyfin shifts EPG back while preserving identity.
+        assertNull(controller.syncVisibleTabs(LauncherTab.visibleTabs(hideAppsTab = false, jellyfin = false)))
+        assertEquals(LauncherTab.EPG, controller.selectedTab)
+        assertEquals(LauncherTab.EPG, controller.activeTab)
+        assertEquals(epgIndexBefore, controller.selectedIndex)
+
+        // Removing Jellyfin while it is active falls back to HOME.
+        val jellyfinController = LauncherTabController(
+            initialTab = LauncherTab.JELLYFIN,
+            initialVisibleTabs = LauncherTab.visibleTabs(hideAppsTab = false, jellyfin = true),
+        )
+        val fallback = jellyfinController.syncVisibleTabs(LauncherTab.visibleTabs(hideAppsTab = false, jellyfin = false))
+        assertEquals(LauncherTab.HOME, fallback)
+        assertEquals(LauncherTab.HOME, jellyfinController.selectedTab)
+        assertEquals(LauncherTab.HOME, jellyfinController.activeTab)
     }
 
     @Test

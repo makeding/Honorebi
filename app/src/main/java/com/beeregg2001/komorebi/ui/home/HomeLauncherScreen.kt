@@ -123,8 +123,10 @@ fun HomeLauncherScreen(
     onShowAllRecordings: () -> Unit = {},
     onShowSeriesList: () -> Unit = {},
     onShowSmbLibrary: () -> Unit = {},
-    onShowJellyfinLibrary: () -> Unit = {},
-    onOpenJellyfinSeries: (JellyfinVodItem) -> Unit = { onShowJellyfinLibrary() },
+    showJellyfinTab: Boolean = false,
+    jellyfinLibraryViewModel: JellyfinLibraryViewModel = hiltViewModel(),
+    onPlayJellyfinItem: (item: JellyfinVodItem, episodes: List<JellyfinVodItem>) -> Unit = { item, _ -> onJellyfinSelected(item) },
+    lastPlayedJellyfinItemId: String? = null,
     onJellyfinSelected: (JellyfinVodItem) -> Unit = {},
     onPlayAudioQueue: (tracks: List<JellyfinVodItem>, startIndex: Int, shuffle: Boolean, origin: String) -> Unit = { _, _, _, _ -> },
     onSmbSelected: (com.beeregg2001.komorebi.ui.video.smb.SmbItem, Long) -> Unit = { _, _ -> },
@@ -222,8 +224,12 @@ fun HomeLauncherScreen(
     LaunchedEffect(useTifPicker) {
         if (!useTifPicker) showTvInputs = false
     }
-    val visibleTabs = remember(hideAppsTab, backendType) {
-        LauncherTab.visibleTabs(hideAppsTab, tif = backendType == "TIF")
+    val visibleTabs = remember(hideAppsTab, backendType, showJellyfinTab) {
+        LauncherTab.visibleTabs(
+            hideAppsTab = hideAppsTab,
+            tif = backendType == "TIF",
+            jellyfin = showJellyfinTab,
+        )
     }
 
     val safeTabIndex = initialTabIndex.coerceIn(0, (visibleTabs.size - 1).coerceAtLeast(0))
@@ -269,10 +275,14 @@ fun HomeLauncherScreen(
         }
     }
 
+    var jellyfinReturnTab by remember { mutableStateOf<LauncherTab?>(null) }
     var syncedActiveTab by remember { mutableStateOf(tabController.activeTab) }
     LaunchedEffect(tabController.activeTab) {
         if (tabController.activeTab != LauncherTab.EPG) {
             ui.isEpgJumping = false
+        }
+        if (tabController.activeTab != LauncherTab.JELLYFIN) {
+            jellyfinReturnTab = null
         }
         if (tabController.activeTab != syncedActiveTab) {
             syncedActiveTab = tabController.activeTab
@@ -661,16 +671,34 @@ fun HomeLauncherScreen(
                         } else {
                             null
                         }
-                        val openOnAirTab: () -> Unit = {
-                            val onAirIndex = visibleTabs.indexOf(LauncherTab.ON_AIR)
-                            if (onAirIndex != -1) {
-                                suppressInitialRailExpand = false
-                                tabController.selectTab(LauncherTab.ON_AIR, immediate = true)
-                                ui.selectedTabIndex = onAirIndex
-                                ui.onTabSelected(onAirIndex, onTabChange, homeViewModel)
-                                focusMemory.requestContent(onAirIndex)
+                        val navigateToTab: (LauncherTab, Boolean) -> Boolean = { targetTab, requestContentFocus ->
+                            val targetIndex = visibleTabs.indexOf(targetTab)
+                            if (targetIndex == -1) {
+                                false
                             } else {
+                                suppressInitialRailExpand = false
+                                tabController.selectTab(targetTab, immediate = true)
+                                ui.selectedTabIndex = targetIndex
+                                ui.onTabSelected(targetIndex, onTabChange, homeViewModel)
+                                if (requestContentFocus) {
+                                    focusMemory.requestContent(targetIndex)
+                                }
+                                true
+                            }
+                        }
+                        val openOnAirTab: () -> Unit = {
+                            if (!navigateToTab(LauncherTab.ON_AIR, true)) {
                                 onShowOnAir()
+                            }
+                        }
+                        val openJellyfinEntry: (JellyfinLibraryEntry) -> Unit = { entry ->
+                            if (LauncherTab.JELLYFIN in visibleTabs) {
+                                jellyfinReturnTab = tabController.activeTab.takeIf { it != LauncherTab.JELLYFIN }
+                                jellyfinLibraryViewModel.openEntry(entry)
+                                navigateToTab(
+                                    LauncherTab.JELLYFIN,
+                                    entry is JellyfinLibraryEntry.Root,
+                                )
                             }
                         }
 
@@ -713,15 +741,8 @@ fun HomeLauncherScreen(
                                 onReserveClick = onReserveSelected,
                                 onProgramClick = { onEpgProgramSelected(it) },
                                 onNavigateToTab = { targetTitle ->
-                                    val targetTab = LauncherTab.fromTitle(targetTitle)
-                                        ?.takeIf { it in visibleTabs }
-                                    if (targetTab != null) {
-                                        val targetIndex = visibleTabs.indexOf(targetTab)
-                                        suppressInitialRailExpand = false
-                                        tabController.selectTab(targetTab, immediate = true)
-                                        ui.selectedTabIndex = targetIndex
-                                        ui.onTabSelected(targetIndex, onTabChange, homeViewModel)
-                                        focusMemory.requestContent(targetIndex)
+                                    LauncherTab.fromTitle(targetTitle)?.let { targetTab ->
+                                        navigateToTab(targetTab, true)
                                     }
                                 },
                                 konomiIp = konomiIp,
@@ -744,8 +765,7 @@ fun HomeLauncherScreen(
                                 onShowAllRecordings = onShowAllRecordings,
                                 onShowSeriesList = onShowSeriesList,
                                 onShowSmbLibrary = onShowSmbLibrary,
-                                onShowJellyfinLibrary = onShowJellyfinLibrary,
-                                onOpenJellyfinSeries = onOpenJellyfinSeries,
+                                onOpenJellyfinEntry = openJellyfinEntry,
                                 onJellyfinClick = onJellyfinSelected,
                                 onPlayAudioQueue = onPlayAudioQueue,
                                 onOpenEpgAt = { channelId, broadcastType, startTimeIso ->
@@ -765,12 +785,7 @@ fun HomeLauncherScreen(
                                         } ?: java.time.OffsetDateTime.now()
                                         epgViewModel.saveEpgFocus(channelId, targetTime)
                                         epgViewModel.updateTargetTime(targetTime)
-                                        val targetIndex = visibleTabs.indexOf(epgTab)
-                                        suppressInitialRailExpand = false
-                                        tabController.selectTab(epgTab, immediate = true)
-                                        ui.selectedTabIndex = targetIndex
-                                        ui.onTabSelected(targetIndex, onTabChange, homeViewModel)
-                                        focusMemory.requestContent(targetIndex)
+                                        navigateToTab(epgTab, true)
                                     }
                                 },
                                 onShowOnAir = openOnAirTab,
@@ -846,7 +861,7 @@ fun HomeLauncherScreen(
                                 onShowAllRecordings = onShowAllRecordings,
                                 onShowSeriesList = onShowSeriesList,
                                 onShowSmbLibrary = onShowSmbLibrary,
-                                onShowJellyfinLibrary = onShowJellyfinLibrary,
+                                onOpenJellyfinEntry = openJellyfinEntry,
                                 onJellyfinSelected = onJellyfinSelected,
                                 onPlayAudioQueue = onPlayAudioQueue,
                                 onSmbSelected = onSmbSelected,
@@ -875,6 +890,30 @@ fun HomeLauncherScreen(
                                 contentTopRequestId = snapshotContentTopRequestId,
                                 onScrolledChanged = { isContentScrolled = it },
                                 onNextTab = switchToNextTab,
+                            )
+
+                            LauncherTab.JELLYFIN -> com.beeregg2001.komorebi.ui.video.jellyfin.JellyfinLibraryScreen(
+                                onPlayItem = onPlayJellyfinItem,
+                                onPlayAudioQueue = onPlayAudioQueue,
+                                viewModel = jellyfinLibraryViewModel,
+                                isReturningFromPlayer = isReturningFromPlayer && isCurrentSnapshot,
+                                lastPlayedItemId = lastPlayedJellyfinItemId,
+                                onReturnFocusConsumed = onReturnFocusConsumed,
+                                leftNavFocusRequester = snapshotTabRequester,
+                                topBarFocusRequester = topBarEntryRequester,
+                                contentFirstItemRequester = snapshotContentRequester,
+                                isCurrentSnapshot = isCurrentSnapshot,
+                                onExitToRail = {
+                                    snapshotTabRequester.safeRequestFocus(TAG)
+                                },
+                                onExitDeepLink = jellyfinReturnTab?.let { originTab ->
+                                    {
+                                        jellyfinReturnTab = null
+                                        navigateToTab(originTab, false)
+                                        localOverlayReturnTick++
+                                    }
+                                },
+                                onContentReady = snapshotReady,
                             )
 
                             LauncherTab.ON_AIR -> com.beeregg2001.komorebi.ui.onair.OnAirScreen(

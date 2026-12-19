@@ -24,7 +24,6 @@ internal enum class MainRootBackAction {
     DISMISS_SELECTED_RESERVE,
     DISMISS_EPG_JUMP_MENU,
     CLOSE_SMB_LIBRARY,
-    CLOSE_JELLYFIN_LIBRARY,
     CLOSE_ON_AIR,
     CLOSE_RECORD_LIST,
     CLOSE_SERIES_LIST,
@@ -47,7 +46,6 @@ internal fun resolveMainRootBackAction(state: MainRootState): MainRootBackAction
     state.selectedReserve != null -> MainRootBackAction.DISMISS_SELECTED_RESERVE
     state.isEpgJumpMenuOpen -> MainRootBackAction.DISMISS_EPG_JUMP_MENU
     state.isSmbLibraryOpen -> MainRootBackAction.CLOSE_SMB_LIBRARY
-    state.isJellyfinLibraryOpen -> MainRootBackAction.CLOSE_JELLYFIN_LIBRARY
     state.isOnAirOpen -> MainRootBackAction.CLOSE_ON_AIR
     state.isRecordListOpen -> MainRootBackAction.CLOSE_RECORD_LIST
     state.isSeriesListOpen -> MainRootBackAction.CLOSE_SERIES_LIST
@@ -169,7 +167,6 @@ internal class MainRootNavigationController(
             MainRootBackAction.DISMISS_SELECTED_RESERVE -> state.selectedReserve = null
             MainRootBackAction.DISMISS_EPG_JUMP_MENU -> state.isEpgJumpMenuOpen = false
             MainRootBackAction.CLOSE_SMB_LIBRARY -> state.isSmbLibraryOpen = false
-            MainRootBackAction.CLOSE_JELLYFIN_LIBRARY -> state.isJellyfinLibraryOpen = false
             MainRootBackAction.CLOSE_ON_AIR -> state.closeOnAir()
             MainRootBackAction.CLOSE_RECORD_LIST -> {
                 state.isRecordListOpen = false
