@@ -306,6 +306,55 @@ class MainRootStateTest {
     }
 
     @Test
+    fun updateJellyfinTabEnabled_remapsEpgIndexBothDirectionsAndFallsBackWhenActiveTabDisabled() {
+        val state = MainRootState()
+        val epgIndexWithoutJellyfin = state.getVisibleTabs(hideAppsTab = false).indexOf("番組表")
+        state.currentTabIndex = epgIndexWithoutJellyfin
+
+        // Enabling Jellyfin shifts EPG forward by 1 and keeps EPG selected by identity.
+        state.updateJellyfinTabEnabled(enabled = true, hideAppsTab = false)
+        assertTrue(state.isJellyfinTabEnabled)
+        val tabsWithJellyfin = state.getVisibleTabs(hideAppsTab = false)
+        assertEquals(epgIndexWithoutJellyfin + 1, state.currentTabIndex)
+        assertEquals("番組表", tabsWithJellyfin[state.currentTabIndex])
+
+        // Disabling Jellyfin shifts EPG back by 1 and keeps EPG selected by identity.
+        state.updateJellyfinTabEnabled(enabled = false, hideAppsTab = false)
+        assertFalse(state.isJellyfinTabEnabled)
+        val tabsWithoutJellyfin = state.getVisibleTabs(hideAppsTab = false)
+        assertEquals(epgIndexWithoutJellyfin, state.currentTabIndex)
+        assertEquals("番組表", tabsWithoutJellyfin[state.currentTabIndex])
+
+        // Disabling Jellyfin while on the Jellyfin tab falls back to index 0 (HOME).
+        state.updateJellyfinTabEnabled(enabled = true, hideAppsTab = false)
+        state.currentTabIndex = state.getVisibleTabs(hideAppsTab = false).indexOf("Jellyfin")
+        state.updateJellyfinTabEnabled(enabled = false, hideAppsTab = false)
+        assertEquals(0, state.currentTabIndex)
+    }
+
+    @Test
+    fun returnToCurrentTabFromModule_clampsAgainstJellyfinTabFlag() {
+        val state = MainRootState()
+        state.updateJellyfinTabEnabled(enabled = true, hideAppsTab = false)
+        val lastIndexWithJellyfin = state.getVisibleTabs(hideAppsTab = false).lastIndex
+        state.currentTabIndex = lastIndexWithJellyfin
+        state.playbackState.enterLive(channel())
+
+        // Without Jellyfin tab enabled and simulated stale index beyond visible size, clamps cleanly.
+        val stateWithoutJellyfin = MainRootState()
+        stateWithoutJellyfin.currentTabIndex = stateWithoutJellyfin.getVisibleTabs(hideAppsTab = false).size
+        stateWithoutJellyfin.returnToCurrentTabFromModule(hideAppsTab = false)
+        assertEquals(
+            stateWithoutJellyfin.getVisibleTabs(hideAppsTab = false).lastIndex,
+            stateWithoutJellyfin.currentTabIndex,
+        )
+
+        // With Jellyfin tab enabled, keeps the last valid index.
+        state.returnToCurrentTabFromModule(hideAppsTab = false)
+        assertEquals(lastIndexWithJellyfin, state.currentTabIndex)
+    }
+
+    @Test
     fun returnToCurrentTabFromModule_preservesCurrentTabAndRestoresFocusFromPlayback() {
         val state = MainRootState()
         val videoIndex = state.getVisibleTabs().indexOf("ビデオ")

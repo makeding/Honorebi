@@ -104,8 +104,16 @@ class MainRootState {
     var isRecordListOpen by mutableStateOf(false)
     var isSeriesListOpen by mutableStateOf(false)
     var isSmbLibraryOpen by mutableStateOf(false)
-    var isJellyfinLibraryOpen by mutableStateOf(false)
     var isOnAirOpen by mutableStateOf(false)
+    var isJellyfinTabEnabled by mutableStateOf(false)
+        private set
+
+    fun updateJellyfinTabEnabled(enabled: Boolean, hideAppsTab: Boolean) {
+        if (enabled == isJellyfinTabEnabled) return
+        val before = getVisibleTabs(hideAppsTab).getOrNull(currentTabIndex)
+        isJellyfinTabEnabled = enabled
+        currentTabIndex = before?.let { getVisibleTabs(hideAppsTab).indexOf(it) }?.takeIf { it >= 0 } ?: 0
+    }
 
     fun closeOnAir() {
         if (isOnAirOpen) {
@@ -164,7 +172,6 @@ class MainRootState {
         isRecordListOpen ||
             isSeriesListOpen ||
             isSmbLibraryOpen ||
-            isJellyfinLibraryOpen ||
             isOnAirOpen
 
     /** Reservation-specific detail/edit/delete modals (used by ReserveListScreen focus suspension & restore). */
@@ -244,7 +251,6 @@ class MainRootState {
         isRecordListOpen = false
         isSeriesListOpen = false
         isSmbLibraryOpen = false
-        isJellyfinLibraryOpen = false
         isOnAirOpen = false
         isEpgJumpMenuOpen = false
         showDeleteConfirmDialog = false
@@ -273,7 +279,11 @@ class MainRootState {
     }
 
     fun getVisibleTabs(hideAppsTab: Boolean = false): List<String> =
-        com.beeregg2001.komorebi.ui.home.LauncherTab.visibleTabs(hideAppsTab, tif = backendType == "TIF").map { it.title }
+        com.beeregg2001.komorebi.ui.home.LauncherTab.visibleTabs(
+            hideAppsTab = hideAppsTab,
+            tif = backendType == "TIF",
+            jellyfin = isJellyfinTabEnabled,
+        ).map { it.title }
 }
 
 internal fun shouldRefreshDataAfterSettingsClose(

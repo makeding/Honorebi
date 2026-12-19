@@ -58,6 +58,8 @@ import com.beeregg2001.komorebi.ui.theme.TvCardFocusBorderWidth
 import com.beeregg2001.komorebi.ui.theme.TvCardFocusScaleListRow
 import com.beeregg2001.komorebi.ui.theme.TvContentPaddingEnd
 import com.beeregg2001.komorebi.ui.theme.TvContentPaddingStart
+import com.beeregg2001.komorebi.viewmodel.JellyfinLibraryEntry
+import com.beeregg2001.komorebi.viewmodel.JellyfinLibraryMode
 import com.beeregg2001.komorebi.viewmodel.RecordViewModel
 import com.beeregg2001.komorebi.viewmodel.SettingsViewModel
 import kotlinx.coroutines.launch
@@ -257,7 +259,7 @@ fun VideoTabContent(
     onContentReady: () -> Unit = {},
     contentTopRequestId: Long = 0L,
     onShowSmbLibrary: () -> Unit = {},
-    onShowJellyfinLibrary: () -> Unit = {},
+    onOpenJellyfinEntry: (JellyfinLibraryEntry) -> Unit = {},
     onJellyfinSelected: (JellyfinVodItem) -> Unit = {},
     onPlayAudioQueue: (tracks: List<JellyfinVodItem>, startIndex: Int, shuffle: Boolean, origin: String) -> Unit = { _, _, _, _ -> },
     onSmbSelected: (com.beeregg2001.komorebi.ui.video.smb.SmbItem, Long) -> Unit = { _, _ -> },
@@ -828,7 +830,7 @@ fun VideoTabContent(
                                 homeViewModel.lastVideoCardFocus = null
                                 lastFocusedBanner = VideoBannerFocus.JELLYFIN
                                 homeViewModel.lastVideoBannerFocus = VideoBannerFocus.JELLYFIN
-                                onShowJellyfinLibrary()
+                                onOpenJellyfinEntry(JellyfinLibraryEntry.Root(JellyfinLibraryMode.VIDEO))
                             },
                             onFocus = {
                                 focusedProgramId = null
@@ -1171,8 +1173,9 @@ fun VideoTabContent(
                                             onClick = {
                                                 homeViewModel.lastVideoCardFocus = focusTarget
                                                 when {
-                                                    item.isSeries -> onShowJellyfinLibrary()
-                                                    item.isMusicAlbum || item.isMusicArtist || item.isPlaylist -> onShowJellyfinLibrary()
+                                                    item.isSeries || item.isMusicAlbum || item.isMusicArtist || item.isPlaylist -> {
+                                                        JellyfinLibraryEntry.forItem(item)?.let(onOpenJellyfinEntry)
+                                                    }
                                                     else -> onJellyfinSelected(item)
                                                 }
                                             },

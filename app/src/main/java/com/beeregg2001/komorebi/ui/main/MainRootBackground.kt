@@ -146,29 +146,6 @@ fun MainRootBackground(
                     )
                 }
 
-                state.isJellyfinLibraryOpen -> {
-                    com.beeregg2001.komorebi.ui.video.jellyfin.JellyfinLibraryScreen(
-                        onBack = {
-                            state.isJellyfinLibraryOpen = false
-                            state.overlayReturnFocusTick++
-                        },
-                        onPlayItem = { item, episodes ->
-                            state.playbackState.enterJellyfin(item, episodes, item.playbackPositionMs)
-                        },
-                        onPlayAudioQueue = { tracks, startIndex, shuffle, origin ->
-                            state.playbackState.enterJellyfinAudio(
-                                tracks = tracks,
-                                startIndex = startIndex,
-                                shuffle = shuffle,
-                                origin = JellyfinAudioOrigin.fromString(origin),
-                            )
-                        },
-                        isReturningFromPlayer = state.playbackState.isReturningFromPlayer,
-                        lastPlayedItemId = state.playbackState.lastPlayedJellyfinItemId,
-                        onReturnFocusConsumed = { state.playbackState.isReturningFromPlayer = false },
-                    )
-                }
-
                 state.isOnAirOpen -> {
                     com.beeregg2001.komorebi.ui.onair.OnAirScreen(
                         konomiIp = konomiIp,
@@ -400,14 +377,12 @@ fun MainRootBackground(
                         onShowAllRecordings = { state.isRecordListOpen = true },
                         onShowSeriesList = { state.isSeriesListOpen = true },
                         onShowSmbLibrary = { state.isSmbLibraryOpen = true },
-                        onShowJellyfinLibrary = {
-                            jellyfinLibraryViewModel.exitSeriesDetail()
-                            state.isJellyfinLibraryOpen = true
+                        showJellyfinTab = state.isJellyfinTabEnabled,
+                        jellyfinLibraryViewModel = jellyfinLibraryViewModel,
+                        onPlayJellyfinItem = { item, episodes ->
+                            state.playbackState.enterJellyfin(item, episodes, item.playbackPositionMs)
                         },
-                        onOpenJellyfinSeries = { series ->
-                            jellyfinLibraryViewModel.openSeries(series)
-                            state.isJellyfinLibraryOpen = true
-                        },
+                        lastPlayedJellyfinItemId = state.playbackState.lastPlayedJellyfinItemId,
                         onJellyfinSelected = { item ->
                             state.playbackState.enterJellyfin(item, emptyList(), item.playbackPositionMs)
                         },

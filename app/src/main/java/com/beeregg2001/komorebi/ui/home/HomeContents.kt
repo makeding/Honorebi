@@ -52,6 +52,8 @@ import com.beeregg2001.komorebi.ui.theme.TvContentPaddingEnd
 import com.beeregg2001.komorebi.ui.theme.TvContentPaddingStart
 import com.beeregg2001.komorebi.ui.video.components.RecordCategory
 import com.beeregg2001.komorebi.viewmodel.HomeViewModel
+import com.beeregg2001.komorebi.viewmodel.JellyfinLibraryEntry
+import com.beeregg2001.komorebi.viewmodel.JellyfinLibraryMode
 import com.beeregg2001.komorebi.viewmodel.RecordViewModel
 import java.time.OffsetDateTime
 
@@ -93,8 +95,7 @@ fun HomeContents(
     onShowAllRecordings: () -> Unit = {},
     onShowSeriesList: () -> Unit = {},
     onShowSmbLibrary: () -> Unit = {},
-    onShowJellyfinLibrary: () -> Unit = {},
-    onOpenJellyfinSeries: (JellyfinVodItem) -> Unit = { onShowJellyfinLibrary() },
+    onOpenJellyfinEntry: (JellyfinLibraryEntry) -> Unit = {},
     onJellyfinClick: (JellyfinVodItem) -> Unit = {},
     onPlayAudioQueue: (tracks: List<JellyfinVodItem>, startIndex: Int, shuffle: Boolean, origin: String) -> Unit = { _, _, _, _ -> },
     onOpenEpgAt: (channelId: String, broadcastType: String?, startTimeIso: String?) -> Unit = { _, _, _ -> onNavigateToTab("番組表") },
@@ -304,7 +305,7 @@ fun HomeContents(
             HomeQuickShortcut.JELLYFIN_LIBRARY -> {
                 homeViewModel.lastClickedSection = "shortcuts"
                 homeViewModel.lastClickedItemId = slotId
-                onShowJellyfinLibrary()
+                onOpenJellyfinEntry(JellyfinLibraryEntry.Root(JellyfinLibraryMode.VIDEO))
             }
             HomeQuickShortcut.APPS -> {
                 clearLastClickedSection()
@@ -581,9 +582,11 @@ fun HomeContents(
                     leftEdgeFocusRequester = tabFocusRequester,
                     onItemClick = { item ->
                         when {
-                            item.isSeries -> onOpenJellyfinSeries(item)
+                            item.isSeries -> onOpenJellyfinEntry(JellyfinLibraryEntry.Series(item))
                             item.isAudio -> onPlayAudioQueue(listOf(item), 0, false, "HOME_RECENT_AUDIO")
-                            item.isMusicAlbum || item.isMusicArtist || item.isPlaylist -> onShowJellyfinLibrary()
+                            item.isMusicAlbum || item.isMusicArtist || item.isPlaylist -> {
+                                JellyfinLibraryEntry.forItem(item)?.let(onOpenJellyfinEntry)
+                            }
                             else -> onJellyfinClick(item)
                         }
                     },
@@ -1006,7 +1009,7 @@ fun HomeContents(
                         role = if (item.isSeries) HomeActionRole.PRIMARY else HomeActionRole.DEFAULT,
                         onClick = {
                             actionMenuJellyfin = null
-                            onOpenJellyfinSeries(seriesTarget)
+                            onOpenJellyfinEntry(JellyfinLibraryEntry.Series(seriesTarget))
                         },
                     )
                 )
@@ -1018,7 +1021,12 @@ fun HomeContents(
                     icon = Icons.Default.List,
                     onClick = {
                         actionMenuJellyfin = null
-                        onShowJellyfinLibrary()
+                        val targetMode = if (item.isAudio || item.isMusicAlbum || item.isMusicArtist || item.isPlaylist) {
+                            JellyfinLibraryMode.MUSIC
+                        } else {
+                            JellyfinLibraryMode.VIDEO
+                        }
+                        onOpenJellyfinEntry(JellyfinLibraryEntry.Root(targetMode))
                     },
                 )
             )
