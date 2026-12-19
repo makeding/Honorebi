@@ -10,7 +10,10 @@ import androidx.compose.material.icons.filled.FormatSize
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.media3.common.text.Cue
 import androidx.media3.common.text.CueGroup
+import androidx.media3.ui.SubtitleView
 import com.beeregg2001.komorebi.ui.video.smb.subtitle.SmbSubtitleOverlay
 import com.beeregg2001.komorebi.ui.video.smb.subtitle.SmbSubtitleSize
 import com.beeregg2001.komorebi.ui.video.smb.subtitle.SmbSubtitleStyle
@@ -247,7 +250,15 @@ private fun JellyfinPlayerContent(
     var positionMs by remember(item.id) { mutableLongStateOf(initialPositionMs.coerceAtLeast(0L)) }
     var livePlaybackPositionMs by remember(item.id) { mutableLongStateOf(initialPositionMs.coerceAtLeast(0L)) }
     var currentTracks by remember(item.id) { mutableStateOf(Tracks.EMPTY) }
-    var subtitleCueTexts by remember(item.id) { mutableStateOf(emptyList<String>()) }
+    var subtitleCues by remember(item.id) { mutableStateOf(emptyList<Cue>()) }
+    val useMedia3SubtitleView = state.isSubtitleEnabled && subtitleCues.any { it.bitmap != null }
+    val subtitleCueTexts = if (state.isSubtitleEnabled && !useMedia3SubtitleView) {
+        subtitleCues.mapNotNull { cue ->
+            cue.text?.toString()?.trim()?.takeIf { it.isNotEmpty() }
+        }
+    } else {
+        emptyList()
+    }
     var subtitleAvoidanceObstacles by remember { mutableStateOf(emptyList<Rect>()) }
 
     var isProgramInfoOpen by remember(item.id) { mutableStateOf(false) }
@@ -316,7 +327,7 @@ private fun JellyfinPlayerContent(
         val nextEnabled = !state.isSubtitleEnabled
         state.isSubtitleEnabled = nextEnabled
         if (!nextEnabled) {
-            subtitleCueTexts = emptyList()
+            subtitleCues = emptyList()
         }
         player.trackSelectionParameters = player.trackSelectionParameters
             .buildUpon()
@@ -390,13 +401,12 @@ private fun JellyfinPlayerContent(
                 val hasSelectedText = tracks.groups.any { it.type == C.TRACK_TYPE_TEXT && it.isSelected }
                 state.isSubtitleEnabled = !textDisabled && hasSelectedText
                 if (!state.isSubtitleEnabled) {
-                    subtitleCueTexts = emptyList()
+                    subtitleCues = emptyList()
                 }
             }
 
             override fun onCues(cueGroup: CueGroup) {
-                subtitleCueTexts = cueGroup.cues
-                    .mapNotNull { it.text?.toString()?.trim()?.takeIf { t -> t.isNotEmpty() } }
+                subtitleCues = cueGroup.cues
             }
 
             override fun onPlayerError(error: PlaybackException) {
@@ -835,8 +845,22 @@ private fun JellyfinPlayerContent(
                 ),
         )
 
+        if (useMedia3SubtitleView) {
+            AndroidView(
+                factory = { ctx ->
+                    SubtitleView(ctx).apply {
+                        setUserDefaultStyle()
+                        setUserDefaultTextSize()
+                    }
+                },
+                update = { view ->
+                    view.setCues(subtitleCues)
+                },
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
         SmbSubtitleOverlay(
-            visible = state.isSubtitleEnabled && subtitleCueTexts.isNotEmpty(),
+            visible = state.isSubtitleEnabled && !useMedia3SubtitleView && subtitleCueTexts.isNotEmpty(),
             cues = emptyList(),
             positionMs = livePlaybackPositionMs,
             shiftMs = 0L,
@@ -1100,7 +1124,7 @@ private fun JellyfinPlayerContent(
                 nextEpisode = nextEpisode,
                 onSelectSubtitleOff = {
                     state.isSubtitleEnabled = false
-                    subtitleCueTexts = emptyList()
+                    subtitleCues = emptyList()
                     player.trackSelectionParameters = player.trackSelectionParameters
                         .buildUpon()
                         .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
@@ -1108,6 +1132,7 @@ private fun JellyfinPlayerContent(
                     onShowToast("字幕: OFF")
                 },
                 onSelectSubtitleTrack = { group ->
+                    subtitleCues = emptyList()
                     state.isSubtitleEnabled = true
                     player.trackSelectionParameters = player.trackSelectionParameters
                         .buildUpon()
