@@ -878,9 +878,9 @@ fun JellyfinAudioKaraokeStage(
                 lyricOffsetMs = effectiveOffsetMs,
                 accentColor = colors.accent,
                 showNextTrackPreview = showPreview,
+                previewTrack = previewTrack,
+                canShuffleQueue = canShuffleQueue,
             )
-
-            ArtistLyricsLogo(artistLogoUrl, serverConfig, Modifier.padding(horizontal = 36.dp))
 
             val stageModifier = Modifier
                 .fillMaxWidth()
@@ -971,6 +971,8 @@ fun JellyfinAudioKaraokeStage(
                             timeline = timeline,
                             adjustedPositionMsProvider = { adjustedPosMs },
                             accentColor = colors.accent,
+                            artistLogoUrl = artistLogoUrl,
+                            serverConfig = serverConfig,
                             modifier = Modifier.fillMaxSize(),
                         )
                     }
@@ -1128,21 +1130,6 @@ fun JellyfinAudioKaraokeStage(
                     .padding(end = 36.dp),
             )
         }
-        if (showPreview) {
-            Column(
-                modifier = Modifier.align(Alignment.TopEnd).padding(top = 20.dp, end = 36.dp).widthIn(max = 220.dp),
-                horizontalAlignment = Alignment.End,
-                verticalArrangement = Arrangement.spacedBy(2.dp),
-            ) {
-                if (previewTrack != null) {
-                    Text(text = "次の曲", style = MaterialTheme.typography.labelSmall, color = colors.accent)
-                    Text(text = previewTrack.name, style = MaterialTheme.typography.titleSmall, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(text = previewTrack.displayArtist, style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.72f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                } else {
-                    Text(text = if (canShuffleQueue) "シャッフル再生" else "再生キュー", style = MaterialTheme.typography.titleSmall, color = Color.White)
-                }
-            }
-        }
     }
 }
 
@@ -1156,7 +1143,7 @@ fun ArtistLyricsLogo(artistLogoUrl: String?, serverConfig: JellyfinServerConfig,
                 .size(240, 96).build()
         }
     }
-    Box(modifier = modifier.fillMaxWidth().height(40.dp), contentAlignment = Alignment.CenterEnd) {
+    Box(modifier = modifier.width(100.dp).height(32.dp), contentAlignment = Alignment.CenterEnd) {
         if (request != null) {
             AsyncImage(model = request, contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.width(100.dp).height(32.dp))
         }
@@ -1174,6 +1161,8 @@ private fun KaraFinLyricsHeader(
     lyricOffsetMs: Long,
     accentColor: Color,
     showNextTrackPreview: Boolean,
+    previewTrack: JellyfinVodItem?,
+    canShuffleQueue: Boolean,
 ) {
     val timeFormatter = remember {
         SimpleDateFormat("HH:mm", Locale.JAPAN).apply {
@@ -1276,7 +1265,19 @@ private fun KaraFinLyricsHeader(
             }
 
             if (showNextTrackPreview) {
-                Spacer(Modifier.width(220.dp))
+                Column(
+                    modifier = Modifier.weight(1f),
+                    horizontalAlignment = Alignment.End,
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    if (previewTrack != null) {
+                        Text(text = "次の曲", style = MaterialTheme.typography.labelSmall, color = accentColor)
+                        Text(text = previewTrack.name, style = MaterialTheme.typography.titleSmall, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(text = previewTrack.displayArtist, style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.72f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    } else {
+                        Text(text = if (canShuffleQueue) "シャッフル再生" else "再生キュー", style = MaterialTheme.typography.titleSmall, color = Color.White)
+                    }
+                }
             } else Column(
                 horizontalAlignment = Alignment.End,
                 verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -1357,6 +1358,8 @@ private fun KaraFinCenteredLyricsViewport(
     timeline: KaraokeTimeline,
     adjustedPositionMsProvider: () -> Long,
     accentColor: Color,
+    artistLogoUrl: String?,
+    serverConfig: JellyfinServerConfig,
     modifier: Modifier = Modifier,
 ) {
     val entries = timeline.entries
@@ -1383,6 +1386,9 @@ private fun KaraFinCenteredLyricsViewport(
     val nextEntries = remember(entries, focusedEntryIndex) {
         entries.drop(focusedEntryIndex + 1)
     }
+    val uppermostKey = previousListState.layoutInfo.visibleItemsInfo
+        .filter { it.offset >= 0 && it.offset + it.size <= previousListState.layoutInfo.viewportEndOffset }
+        .minByOrNull { it.offset }?.key ?: entries[focusedEntryIndex].key
 
     val rowContent: @Composable (KaraokeTimelineEntry) -> Unit = { entry ->
         when (entry) {
@@ -1406,14 +1412,18 @@ private fun KaraFinCenteredLyricsViewport(
                             .weight(1f)
                             .padding(end = 24.dp),
                     )
-                    Text(
-                        text = formatPlayerDurationMillis(entry.line.startMs),
-                        style = MaterialTheme.typography.titleMedium.tnum,
-                        fontSize = 18.sp,
-                        color = Color.White.copy(alpha = if (isActive) 0.72f else 0.40f),
-                        textAlign = TextAlign.End,
-                        modifier = Modifier.width(LyricsLineTimeSlotWidth),
-                    )
+                    if (artistLogoUrl != null && entry.key == uppermostKey) {
+                        ArtistLyricsLogo(artistLogoUrl, serverConfig, Modifier.width(LyricsLineTimeSlotWidth))
+                    } else {
+                        Text(
+                            text = formatPlayerDurationMillis(entry.line.startMs),
+                            style = MaterialTheme.typography.titleMedium.tnum,
+                            fontSize = 18.sp,
+                            color = Color.White.copy(alpha = if (isActive) 0.72f else 0.40f),
+                            textAlign = TextAlign.End,
+                            modifier = Modifier.width(LyricsLineTimeSlotWidth),
+                        )
+                    }
                 }
             }
 
@@ -1440,7 +1450,11 @@ private fun KaraFinCenteredLyricsViewport(
                             .weight(1f)
                             .padding(end = 24.dp),
                     )
-                    Spacer(Modifier.width(LyricsLineTimeSlotWidth))
+                    if (artistLogoUrl != null && entry.key == uppermostKey) {
+                        ArtistLyricsLogo(artistLogoUrl, serverConfig, Modifier.width(LyricsLineTimeSlotWidth))
+                    } else {
+                        Spacer(Modifier.width(LyricsLineTimeSlotWidth))
+                    }
                 }
             }
         }

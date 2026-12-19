@@ -1254,7 +1254,7 @@ private fun StandardAudioSplitContent(
                 // Quick utility actions directly beneath transport controls
                 Row(
                     modifier = Modifier.fillMaxWidth().focusGroup(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.Start),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     AudioTransportIconButton(
@@ -1268,6 +1268,7 @@ private fun StandardAudioSplitContent(
                             right = karaokeBtnRequester
                         },
                     )
+                    Spacer(Modifier.width(6.dp))
                     AudioTransportIconButton(
                         icon = Icons.Default.Lyrics,
                         label = "カラオケ (全画面歌詞)",
@@ -1353,7 +1354,10 @@ private fun StandardAudioSplitContent(
                                 }
                             },
                     )
-                    if (activeTab == AudioSidePanelTab.QUEUE && !isLyricsLoading && !hasLyrics) {
+                    if (activeTab == AudioSidePanelTab.LYRICS) {
+                        Spacer(Modifier.weight(1f))
+                        ArtistLyricsLogo(artistLogoUrl, serverConfig)
+                    } else if (!isLyricsLoading && !hasLyrics) {
                         Spacer(Modifier.weight(1f))
                         Text(
                             text = "再生キュー表示中（歌詞なし）",
@@ -1379,21 +1383,17 @@ private fun StandardAudioSplitContent(
                     when (activeTab) {
                         AudioSidePanelTab.LYRICS -> {
                             val dummySideRequester = remember { FocusRequester() }
-                            Column(Modifier.fillMaxSize()) {
-                                ArtistLyricsLogo(artistLogoUrl, serverConfig, Modifier.padding(horizontal = 16.dp))
-                                SplitModeLyricsPanel(
-                                    lyrics = lyrics,
-                                    isLoading = isLyricsLoading,
-                                    positionMsProvider = positionMsProvider,
-                                    isMiniPlayerMode = isMiniPlayerMode,
-                                    onSeekToMs = onSeekToMs,
-                                    firstItemFocusRequester = dummySideRequester,
-                                    topFocusTarget = lyricsTabRequester,
-                                    leftFocusTarget = repeatRequester,
-                                    lyricOffsetMs = lyricOffsetMs,
-                                    modifier = Modifier.weight(1f),
-                                )
-                            }
+                            SplitModeLyricsPanel(
+                                lyrics = lyrics,
+                                isLoading = isLyricsLoading,
+                                positionMsProvider = positionMsProvider,
+                                isMiniPlayerMode = isMiniPlayerMode,
+                                onSeekToMs = onSeekToMs,
+                                firstItemFocusRequester = dummySideRequester,
+                                topFocusTarget = lyricsTabRequester,
+                                leftFocusTarget = repeatRequester,
+                                lyricOffsetMs = lyricOffsetMs,
+                            )
                         }
 
                         AudioSidePanelTab.QUEUE -> {

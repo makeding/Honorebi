@@ -1010,7 +1010,11 @@ fun JellyfinLibraryScreen(
                                                 lastLaunchedFromMusicHero = fromHero
                                                 onPlayAudioQueue(hubRecentTracks, startIndex, false, "LIBRARY_RECENT")
                                             },
-                                            onOpenCategory = viewModel::openMusicCategory,
+                                            onOpenCategory = { category ->
+                                                entryFocusPending = true
+                                                viewModel.openMusicCategory(category)
+                                                scope.launch { musicTrackListState.scrollToItem(0); gridState.scrollToItem(0) }
+                                            },
                                             onAlbumClick = { album ->
                                                 viewModel.clearDeepLinkEntry()
                                                 viewModel.openAlbum(album)
