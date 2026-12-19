@@ -820,7 +820,24 @@ class JellyfinClientRepository @Inject constructor(
             .post(bodyJson.toRequestBody(JSON_MEDIA_TYPE))
             .build()
 
-        val payload = executeJson<JellyfinPlaybackInfoResponse>(request)
+        val payload = try {
+            executeJson<JellyfinPlaybackInfoResponse>(request)
+        } catch (err: JellyfinApiException) {
+            // Some Jellyfin builds (e.g. unprobed audio with empty MediaStreams) return HTTP 400
+            // for POST PlaybackInfo with a DeviceProfile while GET PlaybackInfo succeeds.
+            if (staticStreamBasePath == "Audio" && err.statusCode == 400) {
+                val fallbackUrl = baseUrl.newBuilder()
+                    .addPathSegments("Items/$cleanItemId/PlaybackInfo")
+                    .addQueryParameter("UserId", config.userId)
+                    .build()
+                val fallbackRequest = authorizedRequestBuilder(fallbackUrl, baseUrl, config)
+                    .get()
+                    .build()
+                executeJson<JellyfinPlaybackInfoResponse>(fallbackRequest)
+            } else {
+                throw err
+            }
+        }
         val mediaSource = payload.mediaSources?.firstOrNull()
             ?: throw JellyfinApiException("Jellyfin が再生可能なメディアソースを返しませんでした。")
 
@@ -1081,9 +1098,16 @@ class JellyfinClientRepository @Inject constructor(
                 response.use { res ->
                     val rawBody = res.body?.string().orEmpty()
                     if (!res.isSuccessful) {
+                        val detail = parseErrorDetail(rawBody)
+                        runCatching {
+                            android.util.Log.w(
+                                "JellyfinClient",
+                                "HTTP ${res.code} ${request.method} ${request.url.encodedPath} body=${rawBody.take(400)}",
+                            )
+                        }
                         val message = when (res.code) {
                             401, 403 -> authErrorMessage
-                            else -> parseErrorDetail(rawBody)
+                            else -> detail?.let { "Jellyfin API HTTP ${res.code}: $it" }
                                 ?: "Jellyfin API が HTTP ${res.code} を返しました。"
                         }
                         if (continuation.isActive) {
@@ -1103,9 +1127,16 @@ class JellyfinClientRepository @Inject constructor(
 
     private fun parseErrorDetail(rawBody: String): String? {
         if (rawBody.isBlank()) return null
-        return runCatching {
-            gson.fromJson(rawBody, JellyfinErrorResponse::class.java)?.message?.trim()?.takeIf { it.isNotEmpty() }
+        val fromJson = runCatching {
+            val obj = gson.fromJson(rawBody, com.google.gson.JsonObject::class.java)
+            listOf("Message", "message", "title", "error")
+                .firstNotNullOfOrNull { key ->
+                    obj.get(key)?.takeIf { it.isJsonPrimitive }?.asString?.trim()?.takeIf { it.isNotEmpty() }
+                }
         }.getOrNull()
+        if (fromJson != null) return fromJson
+        val trimmed = rawBody.trim()
+        return if (trimmed.length <= 200 && !trimmed.startsWith("<")) trimmed else null
     }
 
     private fun requireReadyConfig(config: JellyfinServerConfig): HttpUrl {
