@@ -101,12 +101,16 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupProperties
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
@@ -966,7 +970,6 @@ private fun StandardAudioSplitContent(
 ) {
     val colors = KomorebiTheme.colors
     val context = LocalContext.current
-    val hasLyrics = remember(lyrics) { lyrics.any { it.text.isNotBlank() } }
 
     val backBtnRequester = remember { FocusRequester() }
     val stopBtnRequester = remember { FocusRequester() }
@@ -1299,10 +1302,40 @@ private fun StandardAudioSplitContent(
                         modifier = Modifier.focusRequester(backBtnRequester).focusProperties {
                             up = shuffleRequester
                             down = FocusRequester.Cancel
-                            right = karaokeBtnRequester
+                            right = screenOffBtnRequester
                         },
                     )
                     Spacer(Modifier.width(5.dp))
+                    AudioTransportIconButton(
+                        icon = Icons.Default.PowerSettingsNew,
+                        label = "画面オフ",
+                        enabled = !isMiniPlayerMode,
+                        buttonSize = 36.dp,
+                        iconSize = 20.dp,
+                        showLabelOnFocus = true,
+                        onClick = onScreenOff,
+                        modifier = Modifier.focusRequester(screenOffBtnRequester).focusProperties {
+                            up = nextRequester
+                            down = FocusRequester.Cancel
+                            left = backBtnRequester
+                            right = stopBtnRequester
+                        },
+                    )
+                    AudioTransportIconButton(
+                        icon = Icons.Default.Stop,
+                        label = "再生停止",
+                        enabled = !isMiniPlayerMode,
+                        buttonSize = 36.dp,
+                        iconSize = 20.dp,
+                        showLabelOnFocus = true,
+                        onClick = onBackPressed,
+                        modifier = Modifier.focusRequester(stopBtnRequester).focusProperties {
+                            up = repeatRequester
+                            down = FocusRequester.Cancel
+                            left = screenOffBtnRequester
+                            right = karaokeBtnRequester
+                        },
+                    )
                     AudioTransportIconButton(
                         icon = Icons.Default.Lyrics,
                         label = "カラオケ (全画面歌詞)",
@@ -1313,47 +1346,24 @@ private fun StandardAudioSplitContent(
                         modifier = Modifier.focusRequester(karaokeBtnRequester).focusProperties {
                             up = playPauseRequester
                             down = FocusRequester.Cancel
-                            left = backBtnRequester
-                            right = screenOffBtnRequester
-                        },
-                    )
-                    AudioTransportIconButton(
-                        icon = Icons.Default.PowerSettingsNew,
-                        label = "画面オフ",
-                        enabled = !isMiniPlayerMode,
-                        buttonSize = 36.dp,
-                        iconSize = 20.dp,
-                        onClick = onScreenOff,
-                        modifier = Modifier.focusRequester(screenOffBtnRequester).focusProperties {
-                            up = nextRequester
-                            down = FocusRequester.Cancel
-                            left = karaokeBtnRequester
-                            right = stopBtnRequester
-                        },
-                    )
-                    AudioTransportIconButton(
-                        icon = Icons.Default.Stop,
-                        label = "再生停止",
-                        enabled = !isMiniPlayerMode,
-                        buttonSize = 36.dp,
-                        iconSize = 20.dp,
-                        onClick = onBackPressed,
-                        modifier = Modifier.focusRequester(stopBtnRequester).focusProperties {
-                            up = repeatRequester
-                            down = FocusRequester.Cancel
-                            left = screenOffBtnRequester
+                            left = stopBtnRequester
                             right = lyricsTabRequester
                         },
                     )
+                    Row(
+                        modifier = Modifier.clip(RoundedCornerShape(999.dp))
+                            .background(Color.White.copy(alpha = 0.08f))
+                            .padding(3.dp).focusGroup(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
                     SidePanelTabButton(
                         icon = Icons.Default.Lyrics,
                         label = "歌詞",
                         selected = activeTab == AudioSidePanelTab.LYRICS,
                         enabled = !isMiniPlayerMode,
-                        showIndicatorDot = hasLyrics,
                         onClick = { onTabChange(AudioSidePanelTab.LYRICS) },
                         modifier = Modifier.focusRequester(lyricsTabRequester).focusProperties {
-                            left = stopBtnRequester
+                            left = karaokeBtnRequester
                             right = queueTabRequester
                             if (activeTab == AudioSidePanelTab.QUEUE && queue.isNotEmpty()) up = queueItemRequester
                         },
@@ -1370,6 +1380,7 @@ private fun StandardAudioSplitContent(
                             if (activeTab == AudioSidePanelTab.QUEUE && queue.isNotEmpty()) up = queueItemRequester
                         },
                     )
+                    }
                 }
             }
 
@@ -1795,7 +1806,6 @@ private fun SidePanelTabButton(
     enabled: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    showIndicatorDot: Boolean = false,
 ) {
     val colors = KomorebiTheme.colors
     var isFocused by remember { mutableStateOf(false) }
@@ -1804,8 +1814,8 @@ private fun SidePanelTabButton(
         enabled = enabled,
         shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(999.dp)),
         colors = ClickableSurfaceDefaults.colors(
-            containerColor = if (selected) colors.accent else Color.White.copy(alpha = 0.10f),
-            contentColor = if (selected) colors.onAccent else Color.White.copy(alpha = 0.86f),
+            containerColor = Color.Transparent,
+            contentColor = Color.White.copy(alpha = 0.86f),
             focusedContainerColor = Color.White,
             focusedContentColor = Color.Black,
         ),
@@ -1833,7 +1843,7 @@ private fun SidePanelTabButton(
                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                 maxLines = 1,
             )
-            if (showIndicatorDot) {
+            if (selected) {
                 Box(
                     modifier = Modifier
                         .size(6.dp)
@@ -1841,7 +1851,6 @@ private fun SidePanelTabButton(
                         .background(
                             when {
                                 isFocused -> Color.Black.copy(alpha = 0.72f)
-                                selected -> colors.onAccent.copy(alpha = 0.85f)
                                 else -> colors.accent
                             },
                         ),
@@ -1864,11 +1873,14 @@ internal fun AudioTransportIconButton(
     activeTint: Color? = null,
     badgeText: String? = null,
     enabled: Boolean = true,
+    showLabelOnFocus: Boolean = false,
 ) {
     val colors = KomorebiTheme.colors
     val shape = CircleShape
     val resolvedActiveTint = activeTint ?: colors.accent
+    var isFocused by remember { mutableStateOf(false) }
 
+    Box(modifier = modifier.size(buttonSize)) {
     Surface(
         onClick = onClick,
         enabled = enabled,
@@ -1876,14 +1888,14 @@ internal fun AudioTransportIconButton(
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.12f),
         colors = ClickableSurfaceDefaults.colors(
             containerColor = when {
-                isPrimary -> colors.accent
+                isPrimary -> Color.White.copy(alpha = 0.12f)
                 isActive -> resolvedActiveTint.copy(alpha = 0.22f)
                 else -> Color.White.copy(alpha = 0.12f)
             },
             focusedContainerColor = if (isPrimary) Color.White else Color(0xFF2E3244),
             contentColor = when {
                 !enabled -> Color.White.copy(alpha = 0.35f)
-                isPrimary -> colors.onAccent
+                isPrimary -> Color.White
                 isActive -> resolvedActiveTint
                 else -> Color.White
             },
@@ -1900,7 +1912,7 @@ internal fun AudioTransportIconButton(
                 shape = shape,
             ),
         ),
-        modifier = modifier.size(buttonSize),
+        modifier = Modifier.fillMaxSize().onFocusChanged { isFocused = it.isFocused },
     ) {
         Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
             Icon(
@@ -1919,6 +1931,20 @@ internal fun AudioTransportIconButton(
                 )
             }
         }
+    }
+    if (showLabelOnFocus && isFocused) {
+        val offset = with(LocalDensity.current) { -32.dp.roundToPx() }
+        Popup(alignment = Alignment.TopCenter, offset = IntOffset(0, offset), properties = PopupProperties(focusable = false)) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                color = Color.White,
+                maxLines = 1,
+                modifier = Modifier.clip(RoundedCornerShape(6.dp))
+                    .background(Color(0xFF2E3244)).padding(horizontal = 8.dp, vertical = 5.dp),
+            )
+        }
+    }
     }
 }
 

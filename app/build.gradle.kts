@@ -94,6 +94,7 @@ val releaseKeystoreProperties = Properties().apply {
 }
 val hasReleaseSigningConfig = releaseKeystorePropertiesFile.exists()
 val media3Version = libs.versions.media3.get()
+val buildAbis = if (providers.gradleProperty("armv7Only").isPresent) listOf("armeabi-v7a") else listOf("armeabi-v7a", "arm64-v8a", "x86_64")
 
 android {
     namespace = "com.beeregg2001.komorebi"
@@ -103,11 +104,11 @@ android {
 
     splits {
         abi {
-            isEnable = true
+            isEnable = buildAbis.size > 1
             reset()
-            include("armeabi-v7a", "arm64-v8a", "x86_64")
+            include(*buildAbis.toTypedArray())
             // ★ true にすると、分割版(25MB)と、Universal版(50MB)の両方を出力してくれます！
-            isUniversalApk = true
+            isUniversalApk = buildAbis.size > 1
         }
     }
 
@@ -130,7 +131,7 @@ android {
         ndk {
             // 低スペック端末(Android TV等)で一般的なアーキテクチャに限定してビルド時間を短縮
             // 実機が 64bit なら arm64-v8a、32bit なら armeabi-v7a です
-            abiFilters.addAll(listOf("armeabi-v7a", "arm64-v8a", "x86_64"))
+            abiFilters.addAll(buildAbis)
         }
     }
 

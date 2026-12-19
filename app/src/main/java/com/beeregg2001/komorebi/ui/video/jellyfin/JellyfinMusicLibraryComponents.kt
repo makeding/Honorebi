@@ -463,8 +463,7 @@ private fun JellyfinMusicResumeHeroCard(
             ).joinToString(" · ")
         }
     }
-    val rawProgress = recentTrack?.progressFraction?.takeIf { it > 0f }
-    val barProgress = (rawProgress ?: 0.08f).coerceIn(0f, 1f)
+    val rawProgress = recentTrack?.progressFraction?.takeIf { it > 0f && it < 1f }
 
     Surface(
         onClick = onClick,
@@ -509,7 +508,7 @@ private fun JellyfinMusicResumeHeroCard(
                     )
                     Spacer(Modifier.width(4.dp))
                     Text(
-                        text = if (recentTrack != null) "続きから聴く" else "音楽ライブラリ",
+                        text = if (rawProgress != null) "続きから聴く" else if (recentTrack != null) "再生" else "音楽ライブラリ",
                         style = MaterialTheme.typography.labelSmall,
                         color = colors.accent,
                         maxLines = 1,
@@ -582,7 +581,7 @@ private fun JellyfinMusicResumeHeroCard(
             }
 
             // Bottom: 4dp accent progress bar
-            if (recentTrack != null) {
+            if (rawProgress != null) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -592,9 +591,9 @@ private fun JellyfinMusicResumeHeroCard(
                 ) {
                     Box(
                         modifier = Modifier
-                            .fillMaxWidth(barProgress)
+                            .fillMaxWidth(rawProgress)
                             .fillMaxHeight()
-                            .background(if (rawProgress != null) colors.accent else colors.accent.copy(alpha = 0.55f)),
+                            .background(colors.accent),
                     )
                 }
             } else {

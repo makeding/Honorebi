@@ -1041,8 +1041,7 @@ fun JellyfinContinueAudioCard(
             durationText
         }
     }
-    val rawProgress = item.progressFraction?.takeIf { it > 0f }
-    val barProgress = (rawProgress ?: 0.08f).coerceIn(0f, 1f)
+    val rawProgress = item.progressFraction?.takeIf { it > 0f && it < 1f }
 
     val context = LocalContext.current
     val imageRequest = remember(imageUrl, serverConfig, allowNetworkImages) {
@@ -1160,7 +1159,7 @@ fun JellyfinContinueAudioCard(
                         )
                         Spacer(Modifier.width(3.dp))
                         Text(
-                            text = "続きから",
+                            text = if (rawProgress != null) "続きから" else "再生",
                             style = MaterialTheme.typography.labelSmall.copy(
                                 fontSize = 10.sp,
                                 lineHeight = 12.sp,
@@ -1216,7 +1215,7 @@ fun JellyfinContinueAudioCard(
                     )
                 }
 
-                Box(
+                if (rawProgress != null) Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(4.dp)
@@ -1225,11 +1224,11 @@ fun JellyfinContinueAudioCard(
                 ) {
                     Box(
                         modifier = Modifier
-                            .fillMaxWidth(barProgress)
+                            .fillMaxWidth(rawProgress)
                             .fillMaxHeight()
-                            .background(if (rawProgress != null) colors.accent else colors.accent.copy(alpha = 0.55f)),
+                            .background(colors.accent),
                     )
-                }
+                } else Spacer(Modifier.height(4.dp))
             }
         }
     }
