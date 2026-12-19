@@ -313,6 +313,21 @@ class JellyfinClientRepository @Inject constructor(
         requireNotNull(mapVodItem(item)) { "Jellyfin のアイテムを取得できませんでした。" }
     }
 
+    suspend fun getRemoteItems(config: JellyfinServerConfig, itemIds: List<String>): Result<List<JellyfinVodItem>> = runCatching {
+        val baseUrl = requireReadyConfig(config)
+        val uniqueIds = itemIds.distinct()
+        val url = baseUrl.newBuilder()
+            .addPathSegments("Users/${config.userId}/Items")
+            .addQueryParameter("Ids", uniqueIds.joinToString(","))
+            .addQueryParameter("Fields", VOD_ITEM_FIELDS)
+            .addQueryParameter("Recursive", "true")
+            .addQueryParameter("Limit", uniqueIds.size.toString())
+            .build()
+        val response = executeJson<JellyfinItemsResponse>(authorizedRequestBuilder(url, baseUrl, config).get().build())
+        val items = response.items.orEmpty().mapNotNull(::mapVodItem).associateBy { it.id }
+        itemIds.map { requireNotNull(items[it]) { "Jellyfin のアイテムを取得できませんでした。" } }
+    }
+
     suspend fun getVodItems(
         config: JellyfinServerConfig,
         parentId: String? = null,

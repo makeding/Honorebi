@@ -26,8 +26,9 @@ class RemoteControlViewModel @Inject constructor(
     suspend fun resolveJellyfinItems(ids: List<String>): List<JellyfinVodItem> {
         val config = settingsRepository.jellyfinSettingsSnapshot().toServerConfig()
         val result = mutableListOf<JellyfinVodItem>()
-        for (id in ids) {
-            val item = jellyfinRepository.getRemoteItem(config, id).getOrThrow()
+        val requested = if (ids.size == 1) listOf(jellyfinRepository.getRemoteItem(config, ids.single()).getOrThrow())
+            else jellyfinRepository.getRemoteItems(config, ids).getOrThrow()
+        for (item in requested) {
             when {
                 item.isSeries -> result += jellyfinRepository.getEpisodes(config, item.id).getOrThrow()
                 item.isSeason -> result += jellyfinRepository.getEpisodes(config, requireNotNull(item.seriesId), item.id).getOrThrow()

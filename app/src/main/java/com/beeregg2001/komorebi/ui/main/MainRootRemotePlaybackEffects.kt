@@ -43,6 +43,8 @@ import com.beeregg2001.komorebi.viewmodel.ReserveViewModel
 import com.beeregg2001.komorebi.viewmodel.SettingsViewModel
 import com.beeregg2001.komorebi.viewmodel.SingleReservationResult
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -272,9 +274,25 @@ internal fun MainRootRemotePlaybackEffects(
     }
 
     LaunchedEffect(remoteControlViewModel) {
-        remoteControlViewModel.jellyfinClient.commands.collect { command ->
-            if (command !is JellyfinRemoteCommand.Open) return@collect
+        coroutineScope {
+        var pendingPlay: Job? = null
+        suspend fun handleOpen(command: JellyfinRemoteCommand.Open) {
             val intent = state.playbackState.beginPlaybackOpenIntent()
+            if (command.command == "PlayNow") {
+                delay(180L)
+                val current = state.playbackState.jellyfinAudioPlayback
+                val index = command.startIndex
+                if (current != null && command.itemIds == current.queue.map { it.id } &&
+                    index in current.queue.indices && index != current.currentIndex) {
+                    if (!state.playbackState.completePlaybackOpenIntent(intent)) return
+                    state.hasAppliedStartupChannel = true
+                    state.playbackState.dismissPlayerOverlaysForRemoteControl()
+                    state.bringRemotePlaybackToFront()
+                    currentOnRemotePlaybackOpened()
+                    state.playbackState.switchAudioTrack(index, command.positionMs)
+                    return
+                }
+            }
             val items = try {
                 remoteControlViewModel.resolveJellyfinItems(command.itemIds)
             } catch (cancelled: CancellationException) {
@@ -283,18 +301,18 @@ internal fun MainRootRemotePlaybackEffects(
                 if (state.playbackState.failPlaybackOpenIntent(intent)) {
                     state.showToast("Jellyfin の再生項目を開けませんでした: ${error.message}")
                 }
-                return@collect
+                return
             }
-            if (!state.playbackState.completePlaybackOpenIntent(intent)) return@collect
+            if (!state.playbackState.completePlaybackOpenIntent(intent)) return
             if (items.isEmpty() || items.any { it.isAudio != items.first().isAudio }) {
                 state.showToast("Jellyfin の再生項目を開けませんでした。動画と音楽を分けて指定してください。")
-                return@collect
+                return
             }
             if (command.command == "PlayNext" || command.command == "PlayLast") {
-                if (state.playbackState.enqueueJellyfin(items, next = command.command == "PlayNext")) return@collect
+                if (state.playbackState.enqueueJellyfin(items, next = command.command == "PlayNext")) return
                 if (state.playbackState.jellyfinPlayback != null || state.playbackState.jellyfinAudioPlayback != null) {
                     state.showToast("再生中のキューには異なる種類の項目を追加できません。")
-                    return@collect
+                    return
                 }
             }
             val index = command.startIndex.coerceIn(0, items.lastIndex)
@@ -307,6 +325,17 @@ internal fun MainRootRemotePlaybackEffects(
             } else {
                 state.playbackState.enterJellyfin(items[index], episodes = items, initialPositionMs = command.positionMs)
             }
+        }
+        remoteControlViewModel.jellyfinClient.commands.collect { command ->
+            if (command !is JellyfinRemoteCommand.Open) return@collect
+            if (command.command == "PlayNow") {
+                pendingPlay?.cancel()
+                pendingPlay = launch { handleOpen(command) }
+            } else {
+                pendingPlay?.join()
+                handleOpen(command)
+            }
+        }
         }
     }
 
