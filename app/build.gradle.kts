@@ -105,7 +105,7 @@ android {
         abi {
             isEnable = true
             reset()
-            include("armeabi-v7a", "arm64-v8a")
+            include("armeabi-v7a", "arm64-v8a", "x86_64")
             // ★ true にすると、分割版(25MB)と、Universal版(50MB)の両方を出力してくれます！
             isUniversalApk = true
         }
@@ -130,7 +130,7 @@ android {
         ndk {
             // 低スペック端末(Android TV等)で一般的なアーキテクチャに限定してビルド時間を短縮
             // 実機が 64bit なら arm64-v8a、32bit なら armeabi-v7a です
-            abiFilters.addAll(listOf("armeabi-v7a", "arm64-v8a"))
+            abiFilters.addAll(listOf("armeabi-v7a", "arm64-v8a", "x86_64"))
         }
     }
 

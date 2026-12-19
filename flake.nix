@@ -27,7 +27,7 @@
             cmakeVersions = [ "3.31.6" ];
             includeNDK = true;
             ndkVersion = "28.2.13676358";
-            abiVersions = [ "armeabi-v7a" "arm64-v8a" ];
+            abiVersions = [ "armeabi-v7a" "arm64-v8a" "x86_64" ];
           };
           androidSdk = android.androidsdk.overrideAttrs (old: {
             postInstall = (old.postInstall or "") + ''
