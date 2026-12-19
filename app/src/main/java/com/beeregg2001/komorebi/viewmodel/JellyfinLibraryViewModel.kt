@@ -1009,7 +1009,7 @@ class JellyfinLibraryViewModel @Inject constructor(
                     val saved = queueResumeRepository.read(config) ?: return@runCatching null
                     jellyfinRepository.getRemoteItem(config, saved.ids[saved.index]).getOrThrow()
                         .copy(playbackPositionTicks = saved.positionMs * 10_000L)
-                }
+                }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
             }
             val albumsDeferred = async {
                 jellyfinRepository.getMusicAlbums(

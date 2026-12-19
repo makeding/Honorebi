@@ -54,6 +54,7 @@ import com.beeregg2001.komorebi.data.model.Program
 import com.beeregg2001.komorebi.data.repository.LiveStreamSessionLease
 import com.google.gson.Gson
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.CancellationException
 import okhttp3.Call
 import okhttp3.Callback
 import okhttp3.HttpUrl
@@ -72,6 +73,9 @@ import javax.inject.Named
 import javax.inject.Singleton
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
+
+private inline fun <T> runJellyfinRequest(block: () -> T): Result<T> =
+    runCatching(block).onFailure { if (it is CancellationException) throw it }
 
 @Singleton
 class JellyfinClientRepository @Inject constructor(
@@ -283,7 +287,7 @@ class JellyfinClientRepository @Inject constructor(
     suspend fun getUserViews(
         config: JellyfinServerConfig,
         includeSkippedInPhase1: Boolean = false,
-    ): Result<List<JellyfinUserViewDto>> = runCatching {
+    ): Result<List<JellyfinUserViewDto>> = runJellyfinRequest {
         val baseUrl = requireReadyConfig(config)
         val url = baseUrl.newBuilder()
             .addPathSegments("Users/${config.userId}/Views")
@@ -302,7 +306,7 @@ class JellyfinClientRepository @Inject constructor(
         }
     }
 
-    suspend fun getRemoteItem(config: JellyfinServerConfig, itemId: String): Result<JellyfinVodItem> = runCatching {
+    suspend fun getRemoteItem(config: JellyfinServerConfig, itemId: String): Result<JellyfinVodItem> = runJellyfinRequest {
         val baseUrl = requireReadyConfig(config)
         val url = baseUrl.newBuilder()
             .addPathSegments("Users/${config.userId}/Items")
@@ -313,7 +317,7 @@ class JellyfinClientRepository @Inject constructor(
         requireNotNull(mapVodItem(item)) { "Jellyfin のアイテムを取得できませんでした。" }
     }
 
-    suspend fun getRemoteItems(config: JellyfinServerConfig, itemIds: List<String>): Result<List<JellyfinVodItem>> = runCatching {
+    suspend fun getRemoteItems(config: JellyfinServerConfig, itemIds: List<String>): Result<List<JellyfinVodItem>> = runJellyfinRequest {
         val baseUrl = requireReadyConfig(config)
         val uniqueIds = itemIds.distinct()
         val items = uniqueIds.chunked(200).flatMap { ids ->
@@ -339,7 +343,7 @@ class JellyfinClientRepository @Inject constructor(
         sortOrder: String = "Ascending",
         startIndex: Int = 0,
         limit: Int = 60,
-    ): Result<JellyfinVodPage> = runCatching {
+    ): Result<JellyfinVodPage> = runJellyfinRequest {
         queryUserItems(
             config = config,
             parentId = parentId,
@@ -366,7 +370,7 @@ class JellyfinClientRepository @Inject constructor(
         sortOrder: String = "Ascending",
         startIndex: Int = 0,
         limit: Int = 60,
-    ): Result<JellyfinVodPage> = runCatching {
+    ): Result<JellyfinVodPage> = runJellyfinRequest {
         queryUserItems(
             config = config,
             parentId = parentId,
@@ -475,7 +479,7 @@ class JellyfinClientRepository @Inject constructor(
         sortOrder: String = "Ascending",
         startIndex: Int = 0,
         limit: Int = 60,
-    ): Result<JellyfinVodPage> = runCatching {
+    ): Result<JellyfinVodPage> = runJellyfinRequest {
         val baseUrl = requireReadyConfig(config)
         val urlBuilder = baseUrl.newBuilder()
             .addPathSegments("HLrcLib/LyricItems")
@@ -604,7 +608,7 @@ class JellyfinClientRepository @Inject constructor(
         config: JellyfinServerConfig,
         parentId: String? = null,
         limit: Int = 30,
-    ): Result<List<JellyfinVodItem>> = runCatching {
+    ): Result<List<JellyfinVodItem>> = runJellyfinRequest {
         queryUserItems(
             config = config,
             parentId = parentId,
@@ -781,7 +785,7 @@ class JellyfinClientRepository @Inject constructor(
     suspend fun getResumeItems(
         config: JellyfinServerConfig,
         limit: Int = 30,
-    ): Result<List<JellyfinVodItem>> = runCatching {
+    ): Result<List<JellyfinVodItem>> = runJellyfinRequest {
         val baseUrl = requireReadyConfig(config)
         val url = baseUrl.newBuilder()
             .addPathSegments("Users/${config.userId}/Items/Resume")
