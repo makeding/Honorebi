@@ -8,6 +8,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.LastBaseline
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -34,7 +35,10 @@ internal fun RubyLyricText(
     }
     FlowRow(modifier = modifier) {
         spans.forEach { span ->
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(
+                modifier = Modifier.alignBy(LastBaseline),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
                 Text(text = span.ruby ?: " ", fontSize = fontSize * 0.38f,
                     lineHeight = fontSize * 0.48f, color = color, textAlign = TextAlign.Center)
                 Text(text = span.text, style = style, fontSize = fontSize,
