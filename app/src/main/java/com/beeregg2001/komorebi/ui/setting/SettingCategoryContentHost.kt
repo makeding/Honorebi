@@ -253,6 +253,32 @@ internal fun ColumnScope.SettingCategoryContentHost(
 
         SettingsCategory.CONNECTION -> ConnectionSettingsContent(
             prefs = prefs,
+            onSearchServers = { jellyfin ->
+                scope.launch {
+                    showToast("サーバーを検索しています")
+                    try {
+                        val servers = com.beeregg2001.komorebi.setup.discoverServers(if (jellyfin) "JELLYFIN" else "HONOMITV")
+                        if (servers.isEmpty()) {
+                            showToast("サーバーが見つかりませんでした。手動で入力できます。")
+                        } else {
+                            controller.activeDialog = SettingDialogState.Selection(
+                                "サーバーを選択",
+                                servers.map { "${it.name} (${it.address}${if (it.port != 0) ":${it.port}" else ""})" to it.address },
+                                "",
+                            ) { address ->
+                                val selected = servers.first { it.address == address }
+                                if (jellyfin) viewModel.updateJellyfinUrl(selected.address)
+                                else {
+                                    viewModel.updateKonomiIp(selected.address)
+                                    viewModel.updateKonomiPort(selected.port.toString())
+                                }
+                            }
+                        }
+                    } catch (error: Exception) {
+                        showToast("検索できませんでした: ${error.message}")
+                    }
+                }
+            },
             honomiUserName = honomiUserName,
             onHonomiAccountClick = onHonomiAccountClick,
             onAddSmbServer = { controller.activeDialog = SettingDialogState.SmbSetup(null) },

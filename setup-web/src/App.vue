@@ -47,6 +47,11 @@ const state = ref<"loading" | "ready" | "failure">("loading"),
   expired = ref(false);
 const openId = ref<SourceId | "JELLYFIN" | null>(initialSource),
   removeTarget = ref<SmbServer | null>(null);
+type DiscoveredServer = { name: string; address: string; port: number };
+const discoveryType = ref<"JELLYFIN" | "HONOMITV" | null>(null);
+const discoveryPending = ref(false);
+const discoveryResults = ref<DiscoveredServer[] | null>(null);
+const discoveryError = ref("");
 const accountState = ref<
     "idle" | "pairing" | "waiting" | "success" | "expired" | "error"
   >("idle"),
@@ -196,6 +201,30 @@ async function request(path: string, method: 'GET' | 'POST', body?: unknown) {
     if (cause instanceof TypeError) throw new Error('テレビに接続できませんでした。接続を確認して再試行してください。 (NETWORK_ERROR)')
     throw cause
   } finally { window.clearTimeout(timeout) }
+}
+async function searchServers(type: "JELLYFIN" | "HONOMITV") {
+  discoveryType.value = type;
+  discoveryPending.value = true;
+  discoveryResults.value = null;
+  discoveryError.value = "";
+  try {
+    discoveryResults.value = await request(`/api/connections/discovery/${type}`, "GET");
+  } catch (cause) {
+    discoveryError.value = cause instanceof Error ? cause.message : String(cause);
+  } finally {
+    discoveryPending.value = false;
+  }
+}
+function chooseServer(server: DiscoveredServer) {
+  if (discoveryType.value === "JELLYFIN") {
+    snapshot.value.jellyfin.url = server.address;
+    onJellyfinUrlInput();
+  } else {
+    const source = snapshot.value.sources.find((entry) => entry.id === "KONOMITV")!;
+    source.host = server.address;
+    source.port = String(server.port);
+  }
+  discoveryResults.value = null;
 }
 async function load() {
   state.value = "loading";
@@ -649,6 +678,14 @@ onBeforeUnmount(stopPolling);
               ><span class="chevron">⌄</span>
             </button>
             <div v-if="openId === source.id" class="source-fields">
+              <template v-if="source.id === 'KONOMITV'">
+                <button type="button" :disabled="controlsLocked || discoveryPending" @click="searchServers('HONOMITV')">{{ discoveryPending && discoveryType === 'HONOMITV' ? '検索中…' : 'サーバーを検索' }}</button>
+                <template v-if="discoveryType === 'HONOMITV'">
+                  <p v-if="discoveryError" class="field-error">{{ discoveryError }}</p>
+                  <p v-else-if="discoveryResults?.length === 0">見つかりませんでした。手動で入力できます。</p>
+                  <button v-for="server in discoveryResults" :key="server.address" type="button" @click="chooseServer(server)">{{ server.name }} ({{ server.address }}:{{ server.port }})</button>
+                </template>
+              </template>
               <label
                 >サーバーのアドレス<input
                   v-model="source.host"
@@ -753,6 +790,12 @@ onBeforeUnmount(stopPolling);
               ><span class="chevron">⌄</span>
             </button>
             <div v-if="openId === 'JELLYFIN'" class="source-fields">
+              <button type="button" :disabled="controlsLocked || discoveryPending" @click="searchServers('JELLYFIN')">{{ discoveryPending && discoveryType === 'JELLYFIN' ? '検索中…' : 'サーバーを検索' }}</button>
+              <template v-if="discoveryType === 'JELLYFIN'">
+                <p v-if="discoveryError" class="field-error">{{ discoveryError }}</p>
+                <p v-else-if="discoveryResults?.length === 0">見つかりませんでした。手動で入力できます。</p>
+                <button v-for="server in discoveryResults" :key="server.address" type="button" @click="chooseServer(server)">{{ server.name }} ({{ server.address }})</button>
+              </template>
               <label>
                 サーバー URL
                 <input

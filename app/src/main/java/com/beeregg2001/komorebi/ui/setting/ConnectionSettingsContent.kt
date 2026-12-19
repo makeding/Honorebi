@@ -48,6 +48,7 @@ fun ConnectionSettingsContent(
     onEditJellyfin: () -> Unit = {},
     onWebSetupJellyfin: () -> Unit = { onWebSetup(null) },
     onLogoutJellyfin: () -> Unit = {},
+    onSearchServers: (Boolean) -> Unit = {},
 ) {
     var source by remember { mutableStateOf<ConnectionSource?>(null) }
     var jellyfinDetail by remember { mutableStateOf(false) }
@@ -64,6 +65,7 @@ fun ConnectionSettingsContent(
     val colors = KomorebiTheme.colors
     val tifFirst = remember { FocusRequester() }
     val tifLast = remember { FocusRequester() }
+    val discoveryFocus = remember { FocusRequester() }
 
     fun returnToSources() { source = null; jellyfinDetail = false; navigating = true }
     LaunchedEffect(source, jellyfinDetail) {
@@ -105,10 +107,14 @@ fun ConnectionSettingsContent(
             row(0, "接続設定に戻る", "", Icons.AutoMirrored.Filled.ArrowBack,
                 FocusRequester.Cancel, itemRs[1]) { returnToSources() }
             row(1, "スマホで設定", "", Icons.Default.QrCode,
-                itemRs[0], itemRs[2]) { onWebSetupJellyfin() }
+                itemRs[0], discoveryFocus) { onWebSetupJellyfin() }
             SettingsSection("接続先") {
+                SettingItem("サーバーを検索", "", Icons.Default.Search,
+                    modifier = Modifier.focusRequester(discoveryFocus).focusProperties {
+                        left = sidebarR; up = itemRs[1]; down = itemRs[2]
+                    }, onClick = { onClick(discoveryFocus); onSearchServers(true) })
                 row(2, "サーバー URL", prefs.jellyfinUrl.ifBlank { AppStrings.SETTINGS_VALUE_UNSET }, Icons.Default.Link,
-                    itemRs[1], itemRs[3]) { onEdit("Jellyfin (サーバー URL)", prefs.jellyfinUrl) }
+                    discoveryFocus, itemRs[3]) { onEdit("Jellyfin (サーバー URL)", prefs.jellyfinUrl) }
             }
             SettingsSection("Jellyfin アカウント") {
                 val jellyfinConnected = prefs.jellyfinEnabled &&
@@ -131,8 +137,14 @@ fun ConnectionSettingsContent(
             row(0, "接続設定に戻る", "", Icons.AutoMirrored.Filled.ArrowBack,
                 FocusRequester.Cancel, itemRs[1]) { returnToSources() }
             row(1, "スマホで設定", "", Icons.Default.QrCode,
-                itemRs[0], itemRs[2]) { onWebSetup(detail) }
+                itemRs[0], if (detail == ConnectionSource.KONOMITV) discoveryFocus else itemRs[2]) { onWebSetup(detail) }
             SettingsSection("接続先") {
+                if (detail == ConnectionSource.KONOMITV) {
+                    SettingItem("サーバーを検索", "", Icons.Default.Search,
+                        modifier = Modifier.focusRequester(discoveryFocus).focusProperties {
+                            left = sidebarR; up = itemRs[1]; down = itemRs[2]
+                        }, onClick = { onClick(discoveryFocus); onSearchServers(false) })
+                }
                 val host = when (detail) {
                     ConnectionSource.KONOMITV -> prefs.konomiIp.takeUnless { it == ConnectionSourcePolicy.KONOMI_PLACEHOLDER }.orEmpty()
                     ConnectionSource.EDCB -> prefs.edcbIp
@@ -146,7 +158,7 @@ fun ConnectionSettingsContent(
                     ConnectionSource.TIF -> error("TV input has no network port")
                 }
                 row(2, "IPアドレス", host.ifBlank { AppStrings.SETTINGS_VALUE_UNSET }, Icons.Default.Link,
-                    itemRs[1], itemRs[3]) { onEdit("${detail.label} (IPアドレス)", host) }
+                    if (detail == ConnectionSource.KONOMITV) discoveryFocus else itemRs[1], itemRs[3]) { onEdit("${detail.label} (IPアドレス)", host) }
                 val portTitle = if (detail == ConnectionSource.EDCB) "TCPポート" else "ポート"
                 row(3, portTitle, port, Icons.Default.Numbers, itemRs[2],
                     if (detail == ConnectionSource.MIRAKURUN) FocusRequester.Cancel else itemRs[4]) {

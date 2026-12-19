@@ -154,6 +154,16 @@ fun Route.connectionSetupRoutes(
             call.respondText(gson.toJson(snapshot), ContentType.Application.Json)
         } catch (error: Exception) { call.setupFailure(error) }
     }
+    get("/api/connections/discovery/{type}") {
+        val current = session()
+        if (current == null) { call.setupExpired(); return@get }
+        try {
+            if (!current.accepts(call.request.headers["X-Setup-Token"])) throw SetupExpiredException()
+            val type = call.parameters["type"]
+            require(type == "JELLYFIN" || type == "HONOMITV")
+            call.respondText(gson.toJson(discoverServers(type)), ContentType.Application.Json)
+        } catch (error: Exception) { call.setupFailure(error, code = "DISCOVERY_FAILED") }
+    }
     post("/api/connections") {
         val current = session()
         call.response.headers.append("Cache-Control", "no-store")
