@@ -38,6 +38,16 @@ object SmbEpisodeResolver {
     private val ignoredNumbers = setOf(264, 265, 480, 720, 1080, 2160)
     private val naturalChunkRegex = Regex("""(\d+|\D+)""")
 
+    private val seasonFolderRegex = Regex(
+        """(?i)^(?:\[[^\]]*\]\s*)*(?:S(\d{1,2})|Season[\s._-]*(\d{1,2})|第\s*(\d{1,2})\s*[季期部]|(\d{1,2})\s*期)(?:\s*[-_.\s].*|\s*\[.*\])?$"""
+    )
+
+    fun seasonNumberFromFolderName(folderName: String): Int? {
+        val normalized = Normalizer.normalize(folderName.trim(), Normalizer.Form.NFKC)
+        val match = seasonFolderRegex.matchEntire(normalized) ?: return null
+        return match.groupValues.drop(1).firstOrNull { it.isNotEmpty() }?.toIntOrNull()
+    }
+
     fun isVideoFile(item: SmbItem): Boolean {
         if (item.isDirectory) return false
         val ext = item.name.substringAfterLast('.', "").lowercase()

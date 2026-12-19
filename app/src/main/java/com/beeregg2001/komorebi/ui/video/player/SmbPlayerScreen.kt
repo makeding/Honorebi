@@ -196,6 +196,7 @@ private fun SmbPlayerContent(
     val anySubtitleOverlayOpen = isSubtitlePanelOpen || isSubtitlePickerOpen || isSubtitleShiftHudOpen
     val isSubOverlayOpen = isSubMenuOpen || isModernSettingsOpen || isProgramInfoOpen || anySubtitleOverlayOpen
     var nextEpisodeItem by remember(metadata.stableId) { mutableStateOf<SmbItem?>(null) }
+    var smbQuickSwitchSections by remember(metadata.stableId) { mutableStateOf<List<QuickSwitchSection>>(emptyList()) }
     var hasAutoStartedNextEpisode by remember(metadata.stableId) { mutableStateOf(false) }
     var isNextEpisodeCountdownCancelled by remember(metadata.stableId) { mutableStateOf(false) }
     var livePlaybackPositionMs by remember(metadata.stableId) { mutableLongStateOf(initialPositionMs.coerceAtLeast(0L)) }
@@ -305,13 +306,14 @@ private fun SmbPlayerContent(
                     },
                 )
             }
-            !isModernSettingsOpen && sourceRequest == PlaybackSourceRequest.Ready -> {
+            !isModernSettingsOpen && sourceRequest !is PlaybackSourceRequest.Failed -> {
                 mainFocusRequester.safeRequestFocusWithRetry(
                     tag = "SmbPlayerScreen",
                     isCurrent = {
                         !isModernSettingsOpen && !isSubMenuOpen && !isProgramInfoOpen && !anySubtitleOverlayOpen &&
                             !showNextEpisodeCountdown &&
-                            sourceRequest == PlaybackSourceRequest.Ready && !showControls &&
+                            sourceRequest !is PlaybackSourceRequest.Failed &&
+                            (!showControls || sourceRequest != PlaybackSourceRequest.Ready) &&
                             state.crop.mode == PlayerCropMode.HIDDEN
                     },
                 )
@@ -437,16 +439,107 @@ private fun SmbPlayerContent(
             }
         }
     }
-    LaunchedEffect(item.path, smbServers) {
+    LaunchedEffect(item.path, smbServers, smbTitleModeStr) {
         val parentDir = item.path.substringBeforeLast('/', "")
+        val reader = SmbDirectoryReader()
         val folderItems = if (parentDir.isNotEmpty() && smbServers.isNotEmpty()) {
             runCatching {
-                SmbDirectoryReader().read("$parentDir/", smbServers)
+                reader.read("$parentDir/", smbServers)
             }.getOrDefault(emptyList())
         } else {
             emptyList()
         }
         nextEpisodeItem = SmbEpisodeResolver.findNextEpisode(item, folderItems)
+
+        val titleMode = SmbTitleMode.fromKey(smbTitleModeStr)
+        val currentFolderName = parentDir.substringAfterLast('/')
+        val currentSeasonNum = SmbEpisodeResolver.seasonNumberFromFolderName(currentFolderName)
+        val grandParentDir = parentDir.substringBeforeLast('/', "")
+
+        val builtSections = if (currentSeasonNum != null && grandParentDir.isNotEmpty() && smbServers.isNotEmpty()) {
+            val siblingDirs = runCatching {
+                reader.read("$grandParentDir/", smbServers)
+            }.getOrDefault(emptyList())
+                .filter { it.isDirectory }
+                .mapNotNull { dir ->
+                    val sNum = SmbEpisodeResolver.seasonNumberFromFolderName(dir.name)
+                    if (sNum != null) sNum to dir else null
+                }
+                .sortedWith(compareBy({ it.first }, { it.second.name }))
+
+            if (siblingDirs.size > 1) {
+                siblingDirs.mapNotNull { (sNum, dir) ->
+                    val dirItems = if (dir.path.trimEnd('/') == parentDir.trimEnd('/')) {
+                        folderItems
+                    } else {
+                        runCatching {
+                            reader.read("${dir.path.trimEnd('/')}/", smbServers)
+                        }.getOrDefault(emptyList())
+                    }
+                    val sortedVideos = SmbEpisodeResolver.sortByEpisode(
+                        dirItems.filter(SmbEpisodeResolver::isVideoFile),
+                        ascending = true,
+                    )
+                    if (sortedVideos.isEmpty()) {
+                        null
+                    } else {
+                        QuickSwitchSection(
+                            title = dir.name.ifBlank { "S$sNum" },
+                            items = sortedVideos.map { video ->
+                                QuickSwitchEpisodeItem(
+                                    id = video.path,
+                                    title = SmbTitleFormatter.formatTitle(video.name, titleMode),
+                                    subtitle = if (video.path == item.path) "再生中" else "",
+                                    isCurrent = video.path == item.path,
+                                    onSelect = {
+                                        if (video.path != item.path) {
+                                            onShowControlsChange(false)
+                                            onPlayNextEpisode(video)
+                                        }
+                                    },
+                                )
+                            },
+                        )
+                    }
+                }
+            } else {
+                emptyList()
+            }
+        } else {
+            emptyList()
+        }
+
+        smbQuickSwitchSections = if (builtSections.isNotEmpty()) {
+            builtSections
+        } else {
+            val sortedVideos = SmbEpisodeResolver.sortByEpisode(
+                folderItems.filter(SmbEpisodeResolver::isVideoFile),
+                ascending = true,
+            )
+            if (sortedVideos.size > 1) {
+                listOf(
+                    QuickSwitchSection(
+                        title = currentFolderName.ifBlank { "フォルダ内" },
+                        items = sortedVideos.map { video ->
+                            QuickSwitchEpisodeItem(
+                                id = video.path,
+                                title = SmbTitleFormatter.formatTitle(video.name, titleMode),
+                                subtitle = if (video.path == item.path) "再生中" else "",
+                                isCurrent = video.path == item.path,
+                                onSelect = {
+                                    if (video.path != item.path) {
+                                        onShowControlsChange(false)
+                                        onPlayNextEpisode(video)
+                                    }
+                                },
+                            )
+                        },
+                    ),
+                )
+            } else {
+                emptyList()
+            }
+        }
     }
     LaunchedEffect(
         player,
@@ -705,13 +798,19 @@ private fun SmbPlayerContent(
             .fillMaxSize()
             .background(Color.Black)
             .onPreviewKeyEvent { event ->
+                val allowWhileLoading = sourceRequest is PlaybackSourceRequest.Pending &&
+                    !isSubOverlayOpen && !showNextEpisodeCountdown &&
+                    state.crop.mode == PlayerCropMode.HIDDEN &&
+                    (event.nativeKeyEvent.keyCode == android.view.KeyEvent.KEYCODE_DPAD_UP ||
+                        event.nativeKeyEvent.keyCode == android.view.KeyEvent.KEYCODE_BACK ||
+                        event.nativeKeyEvent.keyCode == android.view.KeyEvent.KEYCODE_ESCAPE)
                 state.handleKeyEvent(
                     keyEvent = event,
                     isPiPMode = isPiPMode,
                     isModern = isModern,
                     showControls = showControls,
                     isSubOverlayOpen = isSubOverlayOpen || showNextEpisodeCountdown ||
-                        sourceRequest != PlaybackSourceRequest.Ready ||
+                        (sourceRequest != PlaybackSourceRequest.Ready && !allowWhileLoading) ||
                         state.crop.mode != com.beeregg2001.komorebi.ui.player.PlayerCropMode.HIDDEN,
                     chapters = emptyList(),
                     canOpenSceneSearch = false,
@@ -772,7 +871,7 @@ private fun SmbPlayerContent(
                 .focusable(
                     !isPiPMode && !isSubMenuOpen && !isModernSettingsOpen && !isProgramInfoOpen && !anySubtitleOverlayOpen &&
                         state.crop.mode == PlayerCropMode.HIDDEN &&
-                        sourceRequest == PlaybackSourceRequest.Ready
+                        sourceRequest !is PlaybackSourceRequest.Failed
                 ),
         )
         SmbSubtitleOverlay(
@@ -852,6 +951,8 @@ private fun SmbPlayerContent(
             currentProgram = null,
             seriesPrograms = emptyList(),
             quickPrograms = emptyList(),
+            quickSwitchSections = smbQuickSwitchSections,
+            quickSelectionSubtitle = if (smbQuickSwitchSections.size > 1) "全シーズン / 話数" else "フォルダ内一覧",
             backendType = "",
             konomiIp = "",
             konomiPort = "",

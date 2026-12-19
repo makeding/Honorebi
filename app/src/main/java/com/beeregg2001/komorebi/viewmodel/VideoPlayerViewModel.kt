@@ -23,6 +23,7 @@ import com.beeregg2001.komorebi.data.repository.NHKExclusionRepository
 import com.beeregg2001.komorebi.data.repository.RecordProvider
 import com.beeregg2001.komorebi.data.repository.WatchHistoryRepository
 import com.beeregg2001.komorebi.ui.video.player.ChapterInfo
+import com.beeregg2001.komorebi.ui.video.player.matchesQuickSeriesProgram
 import com.beeregg2001.komorebi.ui.video.player.policy.selectNaturalEpisodePrograms
 import com.beeregg2001.komorebi.ui.player.HdrToneMapping
 import com.beeregg2001.komorebi.ui.player.PlaybackQualityCatalog
@@ -325,13 +326,13 @@ class VideoPlayerViewModel @Inject constructor(
             quickSeriesIdentity = seriesIdentity
             preferredQuickSeriesChannelId = program.channel?.id
         }
-        val cacheKey = seriesKey.ifBlank { "program:${program.id}" }
+        val cacheKey = seriesIdentity.ifBlank { "program:${program.id}" }
         val now = System.currentTimeMillis()
         val localCandidates = QuickVideoCandidates(
             seriesPrograms = buildSeriesProgramList(program, localRecentPrograms, seriesKey, seriesTitle),
             recentPrograms = buildRecentProgramList(program, localRecentPrograms),
             sourceProgramId = program.id,
-            seriesKey = seriesKey,
+            seriesKey = cacheKey,
             fetchedAtMillis = 0L
         )
         val current = _quickVideoCandidates.value
@@ -339,7 +340,7 @@ class VideoPlayerViewModel @Inject constructor(
             !force &&
             current.isLoading &&
             current.sourceProgramId == program.id &&
-            current.seriesKey == seriesKey
+            current.seriesKey == cacheKey
         ) {
             return
         }
@@ -378,7 +379,8 @@ class VideoPlayerViewModel @Inject constructor(
                     }
                 }
 
-                val fetchedSeries = seriesDeferred.await().getOrElse {
+                val seriesResult = seriesDeferred.await()
+                val fetchedSeries = seriesResult.getOrElse {
                     Log.w(TAG, "Failed to fetch quick series programs", it)
                     localCandidates.seriesPrograms
                 }
@@ -398,12 +400,14 @@ class VideoPlayerViewModel @Inject constructor(
                         fetchedRecent + localCandidates.recentPrograms
                     ),
                     sourceProgramId = program.id,
-                    seriesKey = seriesKey,
+                    seriesKey = cacheKey,
                     fetchedAtMillis = System.currentTimeMillis(),
                     isLoading = false
                 )
                 if (isActive && quickVideoGeneration.get() == generation) {
-                    quickVideoCache[cacheKey] = fresh
+                    if (seriesResult.isSuccess) {
+                        quickVideoCache[cacheKey] = fresh
+                    }
                     _quickVideoCandidates.value = fresh
                 }
             } catch (e: CancellationException) {
@@ -475,15 +479,16 @@ class VideoPlayerViewModel @Inject constructor(
         selectNaturalEpisodePrograms(
             currentProgram = program,
             candidates = (listOf(program) + candidates)
-            .distinctBy { it.id }
-            .filterNot(nhkExclusionRepository::isExcluded)
-            .filter { candidate ->
-                val candidateTitle = quickSeriesDisplayTitle(candidate)
-                val candidateKey = normalizeQuickSeriesKey(candidateTitle)
-                candidate.id == program.id ||
-                        (seriesKey.isNotBlank() && candidateKey == seriesKey) ||
-                        (seriesTitle.isNotBlank() && candidate.title.contains(seriesTitle))
-            },
+                .distinctBy { it.id }
+                .filterNot(nhkExclusionRepository::isExcluded)
+                .filter { candidate ->
+                    matchesQuickSeriesProgram(
+                        currentProgram = program,
+                        candidate = candidate,
+                        seriesKey = seriesKey,
+                        seriesTitle = seriesTitle,
+                    )
+                },
             preferredChannelId = preferredQuickSeriesChannelId,
         )
 

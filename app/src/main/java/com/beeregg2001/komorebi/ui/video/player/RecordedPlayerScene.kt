@@ -957,6 +957,24 @@ internal fun handleRecordedPlayerKeyEvent(
     )
 }
 
+internal fun matchesQuickSeriesProgram(
+    currentProgram: RecordedProgram,
+    candidate: RecordedProgram,
+    seriesKey: String,
+    seriesTitle: String
+): Boolean {
+    if (candidate.id == currentProgram.id) return true
+    if (currentProgram.seriesId != null && candidate.seriesId != null) {
+        return candidate.seriesId == currentProgram.seriesId
+    }
+    val candidateSeries = candidate.seriesName?.trim().orEmpty()
+    val candidateDisplay = candidateSeries.ifBlank {
+        TitleNormalizer.extractDisplayTitle(candidate.title)
+    }
+    return (seriesKey.isNotBlank() && normalizeQuickSeriesKey(candidateDisplay) == seriesKey) ||
+        (seriesTitle.isNotBlank() && candidate.title.contains(seriesTitle))
+}
+
 internal fun buildRecordedSeriesQuickPrograms(
     currentProgram: RecordedProgram,
     recentRecordings: List<RecordedProgram>
@@ -969,12 +987,12 @@ internal fun buildRecordedSeriesQuickPrograms(
     return (listOf(currentProgram) + recentRecordings)
         .distinctBy { it.id }
         .filter { candidate ->
-            val candidateSeries = candidate.seriesName?.trim().orEmpty()
-            val candidateDisplay = candidateSeries.ifBlank {
-                TitleNormalizer.extractDisplayTitle(candidate.title)
-            }
-            normalizeQuickSeriesKey(candidateDisplay) == normalizedSeries ||
-                (displayTitle.isNotBlank() && candidate.title.contains(displayTitle))
+            matchesQuickSeriesProgram(
+                currentProgram = currentProgram,
+                candidate = candidate,
+                seriesKey = normalizedSeries,
+                seriesTitle = displayTitle,
+            )
         }
         .sortedByDescending { it.startTime }
         .take(24)

@@ -41,7 +41,7 @@ data class PlaybackUiCapabilities(
 
         val Smb = PlaybackUiCapabilities(
             programInfo = true,
-            quickSelection = false,
+            quickSelection = true,
             thumbnailGrid = false,
             chapters = false,
             audio = true,

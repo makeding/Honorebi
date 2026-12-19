@@ -4,6 +4,16 @@ package com.beeregg2001.komorebi.ui.video.player
 
 import android.net.Uri
 import android.os.Build
+import android.view.View
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.material.icons.filled.FormatSize
+import androidx.compose.material.icons.filled.Palette
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.geometry.Rect
+import androidx.media3.common.text.CueGroup
+import com.beeregg2001.komorebi.ui.video.smb.subtitle.SmbSubtitleOverlay
+import com.beeregg2001.komorebi.ui.video.smb.subtitle.SmbSubtitleSize
+import com.beeregg2001.komorebi.ui.video.smb.subtitle.SmbSubtitleStyle
 import android.view.KeyEvent
 import androidx.activity.compose.BackHandler
 import androidx.annotation.RequiresApi
@@ -160,6 +170,7 @@ fun JellyfinPlayerScreen(
 
         JellyfinPlayerContent(
             item = activeItem,
+            episodes = episodes,
             initialPositionMs = activeInitialPositionMs,
             prevEpisode = prevEpisode,
             nextEpisode = nextEpisode,
@@ -185,6 +196,7 @@ fun JellyfinPlayerScreen(
 @Composable
 private fun JellyfinPlayerContent(
     item: JellyfinVodItem,
+    episodes: List<JellyfinVodItem>,
     initialPositionMs: Long,
     prevEpisode: JellyfinVodItem?,
     nextEpisode: JellyfinVodItem?,
@@ -208,6 +220,10 @@ private fun JellyfinPlayerContent(
     val playerClockMode by settingsViewModel.playerClockMode.collectAsState()
     val playerUiMode by settingsViewModel.playerUiMode.collectAsState()
     val videoPlaybackSpeedStr by settingsViewModel.videoPlaybackSpeed.collectAsState()
+    val smbSubtitleStyleStr by settingsViewModel.smbSubtitleStyle.collectAsState()
+    val smbSubtitleSizeStr by settingsViewModel.smbSubtitleSize.collectAsState()
+    val smbSubtitleStyle = remember(smbSubtitleStyleStr) { SmbSubtitleStyle.fromKey(smbSubtitleStyleStr) }
+    val smbSubtitleSize = remember(smbSubtitleSizeStr) { SmbSubtitleSize.fromKey(smbSubtitleSizeStr) }
     val isModern = playerUiMode == "MODERN"
 
     var isScreenOff by remember { mutableStateOf(false) }
@@ -229,10 +245,19 @@ private fun JellyfinPlayerContent(
     var positionMs by remember(item.id) { mutableLongStateOf(initialPositionMs.coerceAtLeast(0L)) }
     var livePlaybackPositionMs by remember(item.id) { mutableLongStateOf(initialPositionMs.coerceAtLeast(0L)) }
     var currentTracks by remember(item.id) { mutableStateOf(Tracks.EMPTY) }
+    var subtitleCueTexts by remember(item.id) { mutableStateOf(emptyList<String>()) }
+    var subtitleAvoidanceObstacles by remember { mutableStateOf(emptyList<Rect>()) }
 
     var isProgramInfoOpen by remember(item.id) { mutableStateOf(false) }
     var isModernSettingsOpen by remember(item.id) { mutableStateOf(false) }
     var isTrackPanelOpen by remember(item.id) { mutableStateOf(false) }
+    val subtitleAvoidanceProgress by animateFloatAsState(
+        targetValue = if (
+            showControls && !isTrackPanelOpen && !isProgramInfoOpen &&
+                isReady && !state.crop.isEnabled && subtitleAvoidanceObstacles.isNotEmpty()
+        ) 1f else 0f,
+        label = "jellyfinControlsSubtitleAvoidance",
+    )
     var hasAutoStartedNextEpisode by remember(item.id) { mutableStateOf(false) }
     var isNextEpisodeCountdownCancelled by remember(item.id) { mutableStateOf(false) }
 
@@ -288,6 +313,9 @@ private fun JellyfinPlayerContent(
     val toggleSubtitleTrack: () -> Unit = {
         val nextEnabled = !state.isSubtitleEnabled
         state.isSubtitleEnabled = nextEnabled
+        if (!nextEnabled) {
+            subtitleCueTexts = emptyList()
+        }
         player.trackSelectionParameters = player.trackSelectionParameters
             .buildUpon()
             .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, !nextEnabled)
@@ -351,6 +379,14 @@ private fun JellyfinPlayerContent(
                 val textDisabled = player.trackSelectionParameters.disabledTrackTypes.contains(C.TRACK_TYPE_TEXT)
                 val hasSelectedText = tracks.groups.any { it.type == C.TRACK_TYPE_TEXT && it.isSelected }
                 state.isSubtitleEnabled = !textDisabled && hasSelectedText
+                if (!state.isSubtitleEnabled) {
+                    subtitleCueTexts = emptyList()
+                }
+            }
+
+            override fun onCues(cueGroup: CueGroup) {
+                subtitleCueTexts = cueGroup.cues
+                    .mapNotNull { it.text?.toString()?.trim()?.takeIf { t -> t.isNotEmpty() } }
             }
 
             override fun onPlayerError(error: PlaybackException) {
@@ -656,7 +692,7 @@ private fun JellyfinPlayerContent(
                 tag = TAG,
                 isCurrent = { isSubMenuOpen && !isPiPMode },
             )
-            !isModernSettingsOpen && !isTrackPanelOpen && isReady && showControls -> {
+            !isModernSettingsOpen && !isTrackPanelOpen && showControls && isReady -> {
                 controlsFocusRequester.safeRequestFocusWithRetry(
                     tag = TAG,
                     isCurrent = {
@@ -666,13 +702,13 @@ private fun JellyfinPlayerContent(
                     },
                 )
             }
-            !isModernSettingsOpen && !isTrackPanelOpen && isReady -> {
+            !isModernSettingsOpen && !isTrackPanelOpen -> {
                 mainFocusRequester.safeRequestFocusWithRetry(
                     tag = TAG,
                     isCurrent = {
                         !isModernSettingsOpen && !isSubMenuOpen && !isProgramInfoOpen && !isTrackPanelOpen &&
-                            !showNextEpisodeCountdown && isReady && activeError == null &&
-                            !showControls && state.crop.mode == PlayerCropMode.HIDDEN
+                            !showNextEpisodeCountdown && activeError == null &&
+                            (!showControls || !isReady) && state.crop.mode == PlayerCropMode.HIDDEN
                     },
                 )
             }
@@ -697,13 +733,18 @@ private fun JellyfinPlayerContent(
             .fillMaxSize()
             .background(Color.Black)
             .onPreviewKeyEvent { event ->
+                val allowWhileLoading = !isReady && activeError == null && !isSubOverlayOpen &&
+                    !showNextEpisodeCountdown && state.crop.mode == PlayerCropMode.HIDDEN &&
+                    (event.nativeKeyEvent.keyCode == KeyEvent.KEYCODE_DPAD_UP ||
+                        event.nativeKeyEvent.keyCode == KeyEvent.KEYCODE_BACK ||
+                        event.nativeKeyEvent.keyCode == KeyEvent.KEYCODE_ESCAPE)
                 state.handleKeyEvent(
                     keyEvent = event,
                     isPiPMode = isPiPMode,
                     isModern = isModern,
                     showControls = showControls,
                     isSubOverlayOpen = isSubOverlayOpen || showNextEpisodeCountdown ||
-                        !isReady || activeError != null || state.crop.mode != PlayerCropMode.HIDDEN,
+                        (!isReady && !allowWhileLoading) || activeError != null || state.crop.mode != PlayerCropMode.HIDDEN,
                     chapters = emptyList(),
                     canOpenSceneSearch = false,
                     totalDurationMs = durationMs,
@@ -751,6 +792,14 @@ private fun JellyfinPlayerContent(
     ) {
         PlayerSurface(
             player = player,
+            onViewCreated = { view ->
+                view.subtitleView?.visibility = View.GONE
+            },
+            onViewUpdated = { view ->
+                if (view.subtitleView?.visibility != View.GONE) {
+                    view.subtitleView?.visibility = View.GONE
+                }
+            },
             modifier = Modifier
                 .fillMaxSize()
                 .graphicsLayer {
@@ -769,9 +818,23 @@ private fun JellyfinPlayerContent(
                 }
                 .focusRequester(mainFocusRequester)
                 .focusable(
-                    !isPiPMode && !isSubOverlayOpen && isReady && activeError == null &&
+                    !isPiPMode && !isSubOverlayOpen && activeError == null &&
                         state.crop.mode == PlayerCropMode.HIDDEN,
                 ),
+        )
+
+        SmbSubtitleOverlay(
+            visible = state.isSubtitleEnabled && subtitleCueTexts.isNotEmpty(),
+            cues = emptyList(),
+            positionMs = livePlaybackPositionMs,
+            shiftMs = 0L,
+            embeddedCueTexts = subtitleCueTexts,
+            isEmbeddedSelected = true,
+            subtitleStyle = smbSubtitleStyle,
+            subtitleSize = smbSubtitleSize,
+            avoidanceObstacles = subtitleAvoidanceObstacles,
+            avoidanceProgress = subtitleAvoidanceProgress,
+            modifier = Modifier.fillMaxSize(),
         )
 
         if (!isPiPMode && (isResolving || isBuffering) && activeError == null && !isSubOverlayOpen) {
@@ -798,6 +861,19 @@ private fun JellyfinPlayerContent(
                 showCurrentTime = playerClockMode.showsCurrentTime(null),
                 secondaryText = endTime,
             )
+            if (serverConfig.isReady) {
+                val artTargetId = item.logoItemId ?: item.seriesId ?: item.id
+                JellyfinCornerLogoBadge(
+                    itemId = item.id,
+                    contentDescription = item.seriesName ?: item.name,
+                    logoUrl = jellyfinPlayerViewModel.getImageUrl(artTargetId, "Logo", 560, 140),
+                    bannerUrl = jellyfinPlayerViewModel.getImageUrl(artTargetId, "Banner", 800, 160),
+                    serverConfig = serverConfig,
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(24.dp),
+                )
+            }
         }
 
         if (!isPiPMode && activeError == null) {
@@ -849,7 +925,52 @@ private fun JellyfinPlayerContent(
                 onSettingsToggle = {
                     if (isModern) isModernSettingsOpen = true else onSubMenuToggle(true)
                 },
+                onAvoidanceObstaclesChanged = { obstacles ->
+                    if (obstacles.isNotEmpty()) subtitleAvoidanceObstacles = obstacles
+                },
             )
+        }
+
+        val quickSwitchSections = remember(episodes, item.id, serverConfig.isReady) {
+            if (episodes.size <= 1) {
+                emptyList()
+            } else {
+                val authHeaders = if (serverConfig.isReady) {
+                    mapOf(JellyfinAuthHeader.HEADER_NAME to JellyfinAuthHeader.build(serverConfig))
+                } else {
+                    emptyMap()
+                }
+                val grouped = episodes.groupBy { it.parentIndexNumber ?: 1 }
+                val hasMultipleSeasons = grouped.size > 1
+                grouped.entries
+                    .sortedBy { it.key }
+                    .map { (seasonNum, seasonEpisodes) ->
+                        QuickSwitchSection(
+                            title = if (hasMultipleSeasons) "シーズン $seasonNum" else "シリーズ",
+                            items = seasonEpisodes.map { ep ->
+                                val epTitle = buildString {
+                                    ep.indexNumber?.let { append("第").append(it).append("話 ") }
+                                    append(ep.name)
+                                }
+                                QuickSwitchEpisodeItem(
+                                    id = ep.id,
+                                    title = epTitle,
+                                    subtitle = if (ep.id == item.id) "再生中" else "",
+                                    thumbnailUrl = if (serverConfig.isReady) {
+                                        jellyfinPlayerViewModel.getImageUrl(ep.id, "Primary", 320, 180)
+                                    } else {
+                                        null
+                                    },
+                                    thumbnailHeaders = authHeaders,
+                                    isCurrent = ep.id == item.id,
+                                    onSelect = {
+                                        if (ep.id != item.id) onSwitchEpisode(ep, false)
+                                    },
+                                )
+                            },
+                        )
+                    }
+            }
         }
 
         VideoTopSubMenuUI(
@@ -857,6 +978,8 @@ private fun JellyfinPlayerContent(
             currentProgram = null,
             seriesPrograms = emptyList(),
             quickPrograms = emptyList(),
+            quickSwitchSections = quickSwitchSections,
+            quickSelectionSubtitle = "シリーズ / 話数",
             backendType = "",
             konomiIp = "",
             konomiPort = "",
@@ -959,10 +1082,13 @@ private fun JellyfinPlayerContent(
                 textGroups = textGroups,
                 playbackInfo = playbackInfo,
                 isSubtitleEnabled = state.isSubtitleEnabled,
+                subtitleStyle = smbSubtitleStyle,
+                subtitleSize = smbSubtitleSize,
                 prevEpisode = prevEpisode,
                 nextEpisode = nextEpisode,
                 onSelectSubtitleOff = {
                     state.isSubtitleEnabled = false
+                    subtitleCueTexts = emptyList()
                     player.trackSelectionParameters = player.trackSelectionParameters
                         .buildUpon()
                         .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
@@ -986,6 +1112,16 @@ private fun JellyfinPlayerContent(
                 onSwitchEpisode = { target ->
                     isTrackPanelOpen = false
                     onSwitchEpisode(target, false)
+                },
+                onCycleStyle = {
+                    val next = smbSubtitleStyle.next()
+                    settingsViewModel.updateSmbSubtitleStyle(next.key)
+                    onShowToast("字幕スタイル: ${next.label}")
+                },
+                onCycleSize = {
+                    val next = smbSubtitleSize.next()
+                    settingsViewModel.updateSmbSubtitleSize(next.key)
+                    onShowToast("文字サイズ: ${next.label}")
                 },
                 onClose = { isTrackPanelOpen = false },
             )
@@ -1094,12 +1230,16 @@ private fun JellyfinTrackPanel(
     textGroups: List<Tracks.Group>,
     playbackInfo: JellyfinVodPlaybackInfo?,
     isSubtitleEnabled: Boolean,
+    subtitleStyle: SmbSubtitleStyle,
+    subtitleSize: SmbSubtitleSize,
     prevEpisode: JellyfinVodItem?,
     nextEpisode: JellyfinVodItem?,
     onSelectSubtitleOff: () -> Unit,
     onSelectSubtitleTrack: (Tracks.Group) -> Unit,
     onSelectAudioTrack: (Tracks.Group) -> Unit,
     onSwitchEpisode: (JellyfinVodItem) -> Unit,
+    onCycleStyle: () -> Unit,
+    onCycleSize: () -> Unit,
     onClose: () -> Unit,
 ) {
     val colors = KomorebiTheme.colors
@@ -1194,6 +1334,25 @@ private fun JellyfinTrackPanel(
                     )
                 }
 
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = "スタイル設定",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = Color.White.copy(alpha = 0.72f),
+                )
+                TrackPanelActionRow(
+                    title = "表示スタイル: ${subtitleStyle.label}",
+                    subtitle = "押して切り替え",
+                    icon = Icons.Default.Palette,
+                    onClick = onCycleStyle,
+                )
+                TrackPanelActionRow(
+                    title = "文字サイズ: ${subtitleSize.label}",
+                    subtitle = "押して切り替え（小 / 標準 / 大）",
+                    icon = Icons.Default.FormatSize,
+                    onClick = onCycleSize,
+                )
+
                 if (audioGroups.isNotEmpty()) {
                     Spacer(Modifier.height(8.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1285,6 +1444,94 @@ private fun JellyfinTrackPanel(
             }
         }
     }
+}
+
+@Composable
+private fun TrackPanelActionRow(
+    title: String,
+    subtitle: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    onClick: () -> Unit,
+) {
+    Button(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
+        colors = ButtonDefaults.colors(
+            containerColor = Color.White.copy(alpha = 0.08f),
+            contentColor = Color.White,
+            focusedContainerColor = Color.White,
+            focusedContentColor = Color.Black,
+        ),
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            modifier = Modifier.size(18.dp),
+        )
+        Spacer(Modifier.width(10.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = LocalContentColor.current.copy(alpha = 0.72f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+@Composable
+private fun JellyfinCornerLogoBadge(
+    itemId: String,
+    contentDescription: String,
+    logoUrl: String,
+    bannerUrl: String,
+    serverConfig: JellyfinServerConfig,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    var imageTier by remember(itemId, logoUrl, bannerUrl) { mutableIntStateOf(0) }
+    var imageLoaded by remember(itemId, logoUrl, bannerUrl) { mutableStateOf(false) }
+
+    val currentArtUrl = when (imageTier) {
+        0 -> logoUrl
+        1 -> bannerUrl
+        else -> ""
+    }
+    if (currentArtUrl.isBlank()) return
+
+    val imageRequest = remember(currentArtUrl, serverConfig) {
+        ImageRequest.Builder(context)
+            .data(currentArtUrl)
+            .addHeader(JellyfinAuthHeader.HEADER_NAME, JellyfinAuthHeader.build(serverConfig))
+            .crossfade(false)
+            .build()
+    }
+
+    AsyncImage(
+        model = imageRequest,
+        contentDescription = contentDescription,
+        contentScale = ContentScale.Fit,
+        modifier = modifier
+            .heightIn(max = 52.dp)
+            .widthIn(max = 260.dp)
+            .alpha(if (imageLoaded) 1f else 0f)
+            .then(if (imageTier == 1) Modifier.clip(RoundedCornerShape(6.dp)) else Modifier),
+        onSuccess = { imageLoaded = true },
+        onError = {
+            imageLoaded = false
+            imageTier += 1
+        },
+    )
 }
 
 @Composable

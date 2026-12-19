@@ -83,6 +83,21 @@ class NextEpisodePolicyTest {
     }
 
     @Test
+    fun fallsBackToStartTimeWhenOnlyCurrentHasEpisodeNumber() {
+        val current = program(id = 10, episodeNumber = "1", startTime = "2026-01-01T00:00:00+09:00")
+        val otherNewer = program(id = 20, episodeNumber = null, startTime = "2026-01-08T00:00:00+09:00")
+        val otherOlder = program(id = 5, episodeNumber = "SP", startTime = "2025-12-25T00:00:00+09:00")
+
+        val selected = selectNaturalEpisodePrograms(
+            currentProgram = current,
+            candidates = listOf(current, otherNewer, otherOlder),
+            preferredChannelId = null,
+        )
+
+        assertEquals(listOf(20, 10, 5), selected.map { it.id })
+    }
+
+    @Test
     fun longerPartialRecordingWinsWhenNoCompleteRecordingExists() {
         val short = program(id = 1, isPartiallyRecorded = true, recordedDuration = 600.0)
         val long = program(id = 2, isPartiallyRecorded = true, recordedDuration = 1200.0)
@@ -134,12 +149,13 @@ class NextEpisodePolicyTest {
         genres: List<EpgGenre>? = null,
         isPartiallyRecorded: Boolean = false,
         recordedDuration: Double = 30 * 60.0,
+        startTime: String = "2026-01-01T00:00:00+09:00",
     ) = RecordedProgram(
         id = id,
         title = "test",
         episodeNumber = episodeNumber,
         description = "",
-        startTime = "2026-01-01T00:00:00+09:00",
+        startTime = startTime,
         endTime = "2026-01-01T00:30:00+09:00",
         duration = 30 * 60.0,
         isPartiallyRecorded = isPartiallyRecorded,

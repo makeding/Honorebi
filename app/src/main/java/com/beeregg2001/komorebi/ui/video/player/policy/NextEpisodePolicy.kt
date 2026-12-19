@@ -38,15 +38,21 @@ fun selectNaturalEpisodePrograms(
     candidates: List<RecordedProgram>,
     preferredChannelId: String?,
 ): List<RecordedProgram> {
+    val uniqueCandidates = (listOf(currentProgram) + candidates).distinctBy { it.id }
     val currentEpisode = parsePrimaryEpisodeNumber(currentProgram.episodeNumber) ?: return candidates
         .distinctBy { it.id }
         .sortedByDescending { it.startTime }
 
-    return (listOf(currentProgram) + candidates)
-        .distinctBy { it.id }
+    val numbered = uniqueCandidates
         .mapNotNull { candidate ->
             parsePrimaryEpisodeNumber(candidate.episodeNumber)?.let { episode -> episode to candidate }
         }
+    val hasOtherNumberedCandidate = numbered.any { (_, candidate) -> candidate.id != currentProgram.id }
+    if (!hasOtherNumberedCandidate && uniqueCandidates.size > 1) {
+        return uniqueCandidates.sortedByDescending { it.startTime }
+    }
+
+    return numbered
         .groupBy({ it.first }, { it.second })
         .mapValues { (episode, programs) ->
             if (episode == currentEpisode) {

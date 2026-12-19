@@ -46,6 +46,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.*
 import coil.compose.AsyncImage
+import coil.request.ImageRequest
+import androidx.compose.ui.platform.LocalContext
 import com.beeregg2001.komorebi.common.LocalSpoilerBlurEnabled
 import com.beeregg2001.komorebi.common.UrlBuilder
 import com.beeregg2001.komorebi.common.maskSpoilerTitle
@@ -68,6 +70,21 @@ import com.beeregg2001.komorebi.ui.player.PlayerSubMenuContainer
 import com.beeregg2001.komorebi.ui.subtitle.NativeCaptionLanguage
 import com.beeregg2001.komorebi.ui.theme.KomorebiTheme
 
+data class QuickSwitchEpisodeItem(
+    val id: String,
+    val title: String,
+    val subtitle: String = "",
+    val thumbnailUrl: String? = null,
+    val thumbnailHeaders: Map<String, String> = emptyMap(),
+    val isCurrent: Boolean = false,
+    val onSelect: () -> Unit,
+)
+
+data class QuickSwitchSection(
+    val title: String,
+    val items: List<QuickSwitchEpisodeItem>,
+)
+
 @Composable
 fun VideoTopSubMenuUI(
     mediaInfo: PlaybackMediaInfo,
@@ -75,6 +92,8 @@ fun VideoTopSubMenuUI(
     seriesPrograms: List<RecordedProgram>,
     quickPrograms: List<RecordedProgram>,
     animeChannels: List<Channel> = emptyList(),
+    quickSwitchSections: List<QuickSwitchSection> = emptyList(),
+    quickSelectionSubtitle: String = "シリーズ / 録画",
     backendType: String,
     konomiIp: String,
     konomiPort: String,
@@ -139,7 +158,7 @@ fun VideoTopSubMenuUI(
     val quickVideoListRequester = remember { FocusRequester() }
     val showHdrTile = capabilities.hdr && isHdrRenderModeSupported
     val quickSelectionEnabled = capabilities.quickSelection &&
-        (seriesPrograms.isNotEmpty() || quickPrograms.isNotEmpty() || animeChannels.isNotEmpty())
+        (seriesPrograms.isNotEmpty() || quickPrograms.isNotEmpty() || animeChannels.isNotEmpty() || quickSwitchSections.isNotEmpty())
     val thumbnailEnabled = capabilities.thumbnailGrid && canOpenKeyframeGrid
     val audioEnabled = capabilities.audio
     val programInfoEnabled = capabilities.programInfo
@@ -271,14 +290,14 @@ fun VideoTopSubMenuUI(
                 when {
                     keyEvent.type == KeyEventType.KeyDown &&
                             keyEvent.key == Key.DirectionUp &&
-                            selectedCategory == null && capabilities.quickSelection -> {
+                            selectedCategory == null && quickSelectionEnabled -> {
                         selectedCategory = SubMenuCategory.QUICK_VIDEOS
                         true
                     }
 
                     keyEvent.type == KeyEventType.KeyDown &&
                             keyEvent.key == Key.DirectionUp &&
-                            selectedCategory == SubMenuCategory.QUICK_VIDEOS && capabilities.quickSelection -> {
+                            selectedCategory == SubMenuCategory.QUICK_VIDEOS && quickSelectionEnabled -> {
                         onCloseMenu()
                         true
                     }
@@ -300,9 +319,9 @@ fun VideoTopSubMenuUI(
                 VideoMenuTileItem(
                     title = "クイック選局",
                     icon = Icons.Default.Tv,
-                    subtitle = "シリーズ / 録画",
+                    subtitle = quickSelectionSubtitle,
                     onClick = {
-                        if (capabilities.quickSelection) {
+                        if (quickSelectionEnabled) {
                             selectedCategory = if (selectedCategory == SubMenuCategory.QUICK_VIDEOS) {
                                 null
                             } else {
@@ -536,31 +555,45 @@ fun VideoTopSubMenuUI(
             }
 
             AnimatedVisibility(
-                visible = selectedCategory == SubMenuCategory.QUICK_VIDEOS && currentProgram != null,
+                visible = selectedCategory == SubMenuCategory.QUICK_VIDEOS &&
+                    (currentProgram != null || quickSwitchSections.isNotEmpty()),
                 enter = expandVertically() + fadeIn(),
                 exit = shrinkVertically() + fadeOut()
             ) {
-                currentProgram?.let { program -> QuickVideoPanel(
-                    currentProgram = program,
-                    seriesPrograms = seriesPrograms,
-                    quickPrograms = quickPrograms,
-                    animeChannels = animeChannels,
-                    backendType = backendType,
-                    konomiIp = konomiIp,
-                    konomiPort = konomiPort,
-                    focusRequester = quickVideoListRequester,
-                    upRequester = quickVideoButtonRequester,
-                    onVideoSelect = {
-                        onVideoSelect(it)
-                        selectedCategory = null
-                        onCloseMenu()
-                    },
-                    onChannelSelect = {
-                        onChannelSelect(it)
-                        selectedCategory = null
-                        onCloseMenu()
-                    }
-                ) }
+                if (quickSwitchSections.isNotEmpty()) {
+                    QuickSwitchSectionsPanel(
+                        sections = quickSwitchSections,
+                        focusRequester = quickVideoListRequester,
+                        upRequester = quickVideoButtonRequester,
+                        onSelected = { item ->
+                            item.onSelect()
+                            selectedCategory = null
+                            onCloseMenu()
+                        },
+                    )
+                } else {
+                    currentProgram?.let { program -> QuickVideoPanel(
+                        currentProgram = program,
+                        seriesPrograms = seriesPrograms,
+                        quickPrograms = quickPrograms,
+                        animeChannels = animeChannels,
+                        backendType = backendType,
+                        konomiIp = konomiIp,
+                        konomiPort = konomiPort,
+                        focusRequester = quickVideoListRequester,
+                        upRequester = quickVideoButtonRequester,
+                        onVideoSelect = {
+                            onVideoSelect(it)
+                            selectedCategory = null
+                            onCloseMenu()
+                        },
+                        onChannelSelect = {
+                            onChannelSelect(it)
+                            selectedCategory = null
+                            onCloseMenu()
+                        }
+                    ) }
+                }
             }
 
             AnimatedVisibility(
@@ -615,6 +648,186 @@ fun VideoTopSubMenuUI(
                             )
                         }
                     }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun QuickSwitchSectionsPanel(
+    sections: List<QuickSwitchSection>,
+    focusRequester: FocusRequester,
+    upRequester: FocusRequester,
+    onSelected: (QuickSwitchEpisodeItem) -> Unit,
+) {
+    val colors = KomorebiTheme.colors
+    val rowRequesters = remember(sections.size) {
+        List(sections.size) { FocusRequester() }
+    }
+    val initialRowIndex = remember(sections) {
+        sections.indexOfFirst { sec -> sec.items.any { it.isCurrent } }.takeIf { it >= 0 } ?: 0
+    }
+
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Spacer(Modifier.height(14.dp))
+        Box(
+            modifier = Modifier
+                .width(480.dp)
+                .height(2.dp)
+                .background(colors.textPrimary.copy(alpha = 0.2f))
+        )
+        Spacer(Modifier.height(14.dp))
+
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(max = 520.dp)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 32.dp, vertical = 4.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            sections.forEachIndexed { rowIndex, section ->
+                val targetUp = if (rowIndex == 0) upRequester else rowRequesters[rowIndex - 1]
+                val targetDown = rowRequesters.getOrNull(rowIndex + 1)
+                val rowInitialFocusRequester = if (rowIndex == initialRowIndex) focusRequester else rowRequesters[rowIndex]
+                val currentIdx = section.items.indexOfFirst { it.isCurrent }.takeIf { it >= 0 } ?: 0
+                val listState = androidx.compose.foundation.lazy.rememberLazyListState(
+                    initialFirstVisibleItemIndex = (currentIdx - 1).coerceAtLeast(0),
+                )
+
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Text(
+                        text = section.title,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = colors.textPrimary,
+                        modifier = Modifier.padding(start = 4.dp, bottom = 6.dp),
+                    )
+                    LazyRow(
+                        state = listState,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        items(section.items, key = { it.id }) { item ->
+                            val isFocusTarget = item.id == section.items[currentIdx].id
+                            val reqModifier = if (isFocusTarget) {
+                                Modifier
+                                    .focusRequester(rowRequesters[rowIndex])
+                                    .then(
+                                        if (rowIndex == initialRowIndex) {
+                                            Modifier.focusRequester(focusRequester)
+                                        } else {
+                                            Modifier
+                                        },
+                                    )
+                            } else {
+                                Modifier
+                            }
+                            QuickSwitchEpisodeCard(
+                                item = item,
+                                onClick = { onSelected(item) },
+                                modifier = reqModifier
+                                    .onPreviewKeyEvent { keyEvent ->
+                                        if (keyEvent.type == KeyEventType.KeyDown && keyEvent.key == Key.DirectionUp) {
+                                            runCatching { targetUp.requestFocus() }
+                                            true
+                                        } else {
+                                            false
+                                        }
+                                    }
+                                    .focusProperties {
+                                        up = targetUp
+                                        down = targetDown ?: FocusRequester.Cancel
+                                    },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun QuickSwitchEpisodeCard(
+    item: QuickSwitchEpisodeItem,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = KomorebiTheme.colors
+    val context = LocalContext.current
+    val imageModel = remember(item.thumbnailUrl, item.thumbnailHeaders) {
+        if (item.thumbnailUrl.isNullOrBlank()) {
+            null
+        } else if (item.thumbnailHeaders.isEmpty()) {
+            item.thumbnailUrl
+        } else {
+            ImageRequest.Builder(context)
+                .data(item.thumbnailUrl)
+                .apply {
+                    item.thumbnailHeaders.forEach { (k, v) -> addHeader(k, v) }
+                }
+                .crossfade(false)
+                .build()
+        }
+    }
+
+    Surface(
+        onClick = onClick,
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.06f),
+        colors = ClickableSurfaceDefaults.colors(
+            containerColor = if (item.isCurrent) colors.accent.copy(alpha = 0.30f) else colors.surface.copy(alpha = 0.72f),
+            focusedContainerColor = colors.textPrimary,
+            contentColor = colors.textPrimary,
+            focusedContentColor = if (colors.isDark) Color.Black else Color.White,
+        ),
+        shape = ClickableSurfaceDefaults.shape(shape = RoundedCornerShape(10.dp)),
+        modifier = modifier.size(
+            width = if (imageModel != null) 228.dp else 210.dp,
+            height = if (imageModel != null) 88.dp else 64.dp,
+        ),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 10.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (imageModel != null) {
+                AsyncImage(
+                    model = imageModel,
+                    placeholder = androidx.compose.ui.res.painterResource(com.beeregg2001.komorebi.R.drawable.dark_image),
+                    error = androidx.compose.ui.res.painterResource(com.beeregg2001.komorebi.R.drawable.dark_image),
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .size(width = 76.dp, height = 46.dp)
+                        .background(Color.Black.copy(alpha = 0.2f), RoundedCornerShape(6.dp)),
+                )
+                Spacer(Modifier.width(10.dp))
+            }
+            Column(
+                verticalArrangement = Arrangement.Center,
+                modifier = Modifier.weight(1f),
+            ) {
+                Text(
+                    text = item.title,
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = if (item.isCurrent) FontWeight.Bold else FontWeight.Medium,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (item.subtitle.isNotBlank()) {
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = item.subtitle,
+                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        color = LocalContentColor.current.copy(alpha = 0.72f),
+                    )
                 }
             }
         }
