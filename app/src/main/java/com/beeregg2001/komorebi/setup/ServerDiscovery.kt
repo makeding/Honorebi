@@ -28,7 +28,7 @@ suspend fun discoverServers(type: String): List<DiscoveredServer> = withContext(
             try { socket.receive(packet) } catch (_: SocketTimeoutException) { break }
             val json = JsonParser.parseString(String(packet.data, 0, packet.length, Charsets.UTF_8)).asJsonObject
             val name = json.get("Name").asString
-            val address = if (jellyfin) json.get("Address").asString else
+            val address = if (jellyfin || json.has("Address")) json.get("Address").asString else
                 "https://${packet.address.hostAddress!!.replace('.', '-')}.local.konomi.tv"
             val serverPort = if (jellyfin) 0 else json.get("Port").asInt
             results[address] = DiscoveredServer(name, address, serverPort)

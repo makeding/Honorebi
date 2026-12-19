@@ -15,7 +15,7 @@ The development server proxies `/api` to `http://127.0.0.1:8081`. Production bui
 
 Every API request includes `X-Setup-Token` from the fragment. Query-string tokens are not accepted. `GET /api/connections` receives the full connection snapshot. `POST /api/connections` sends all three source records, `mainSystem`, live-source priority, EDCB playback method, Cloudflare Access and SMB settings. Source labels and password-presence flags are read-only; existing secrets are never returned. Omitted secrets preserve their saved values and explicit empty strings clear them. The returned snapshot replaces the form only after the atomic save completes.
 
-`?source=KONOMITV`, `?source=EDCB`, or `?source=MIRAKURUN_ONLY` initially expands that card. All connection settings remain visible and editable. With one configured source the main-system selector is disabled and that source is selected automatically.
+The connection setup opens with a category menu. KonomiTV, EDCB, Mirakurun, Jellyfin, Cloudflare Access, the main system, live priority, and SMB each have their own page. Navigating between pages preserves unsaved edits; saving writes the complete settings snapshot. `?source=KONOMITV`, `?source=EDCB`, `?source=MIRAKURUN_ONLY`, or `?source=JELLYFIN` opens that source page directly. With one configured source the main-system selector is disabled and that source is selected automatically.
 
 Unsaved edits use origin-scoped `sessionStorage` drafts. Restoration merges changed fields into freshly fetched settings; successful saves clear the draft. Account/device tokens and setup secrets never enter drafts.
 

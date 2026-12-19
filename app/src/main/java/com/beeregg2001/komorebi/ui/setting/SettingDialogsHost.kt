@@ -115,6 +115,8 @@ internal fun BoxScope.SettingDialogsHost(
                 viewModel.disconnectJellyfin()
                 showToast("Jellyfin の接続を解除しました")
             },
+            onQuickStart = { viewModel.startJellyfinQuickConnect(it) },
+            onQuickPoll = { viewModel.pollJellyfinQuickConnect(it) },
         )
 
         is SettingDialogState.BatchInput -> BatchInputDialog(

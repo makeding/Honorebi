@@ -934,6 +934,57 @@ class SettingsViewModel @Inject constructor(
         val deviceId: String,
     )
 
+    data class JellyfinQuickConnect(
+        val code: String,
+        val secret: String,
+        val url: String,
+        val deviceId: String,
+        val access: ConnectionAccessSettings?,
+    )
+
+    private suspend fun jellyfinQuickRequest(
+        url: String, deviceId: String, access: ConnectionAccessSettings?, path: String, body: String? = null,
+    ): com.google.gson.JsonObject = withContext(Dispatchers.IO) {
+        val builder = Request.Builder().url(url + path)
+            .tag(CloudflareAccessConfiguration::class.java, effectiveJellyfinAccessConfig(url, access))
+            .header("Authorization", buildJellyfinAuthHeader(deviceId))
+            .header("Accept", "application/json")
+        if (body != null) builder.post(body.toRequestBody("application/json; charset=utf-8".toMediaType()))
+        accessOkHttpClient.newCall(builder.build()).execute().use { response ->
+            val responseBody = response.body.string()
+            if (!response.isSuccessful) throw IllegalStateException("Quick Connect に失敗しました (HTTP ${response.code})。サーバー設定を確認してください。")
+            ensureNotHtmlResponse(response.header("Content-Type").orEmpty(), responseBody, url)
+            gson.fromJson(responseBody, com.google.gson.JsonObject::class.java)
+        }
+    }
+
+    suspend fun startJellyfinQuickConnect(rawUrl: String, access: ConnectionAccessSettings? = null): JellyfinQuickConnect {
+        val url = ConnectionSourcePolicy.normalizeJellyfinUrl(rawUrl)
+        require(url.isNotBlank()) { "Jellyfin サーバー URL を確認してください。" }
+        val deviceId = settingsRepository.getOrCreateJellyfinDeviceId()
+        val result = jellyfinQuickRequest(url, deviceId, access, "/QuickConnect/Initiate", "{}")
+        return JellyfinQuickConnect(result.get("Code").asString, result.get("Secret").asString, url, deviceId, access)
+    }
+
+    suspend fun pollJellyfinQuickConnect(session: JellyfinQuickConnect): Boolean {
+        val encodedSecret = java.net.URLEncoder.encode(session.secret, "UTF-8")
+        val state = jellyfinQuickRequest(session.url, session.deviceId, session.access, "/QuickConnect/Connect?secret=$encodedSecret")
+        if (!state.get("Authenticated").asBoolean) return false
+        val result = jellyfinQuickRequest(session.url, session.deviceId, session.access,
+            "/Users/AuthenticateWithQuickConnect", gson.toJson(mapOf("Secret" to session.secret)))
+        val user = result.getAsJsonObject("User")
+        settingsRepository.saveJellyfinCredentials(
+            url = session.url,
+            username = user.get("Name").asString,
+            userId = user.get("Id").asString,
+            accessToken = result.get("AccessToken").asString,
+            deviceId = session.deviceId,
+            enabled = true,
+        )
+        _dataRefreshRevision.value++
+        return true
+    }
+
     private fun effectiveJellyfinAccessConfig(
         normalizedUrl: String,
         submittedAccess: ConnectionAccessSettings? = null,
@@ -1659,6 +1710,8 @@ class SettingsViewModel @Inject constructor(
                                 testJellyfin = { req -> testJellyfinConnection(req) },
                                 loginJellyfin = { req -> loginJellyfinFromSetup(req) },
                                 logoutJellyfin = { logoutJellyfinFromSetup() },
+                                startJellyfinQuick = { req -> startJellyfinQuickConnect(req.url, req.cloudflareAccess) },
+                                pollJellyfinQuick = { quick -> pollJellyfinQuickConnect(quick) },
                             )
                             screensaverSetupRoutes(
                                 session = { _connectionSetupState.value.session },

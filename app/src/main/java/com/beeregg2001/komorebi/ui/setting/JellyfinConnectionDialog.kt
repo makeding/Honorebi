@@ -36,6 +36,8 @@ fun JellyfinConnectionDialog(
     onDismiss: () -> Unit,
     onConnect: suspend (url: String, username: String, password: String, apiToken: String) -> Result<Unit>,
     onDisconnect: () -> Unit,
+    onQuickStart: suspend (String) -> com.beeregg2001.komorebi.viewmodel.SettingsViewModel.JellyfinQuickConnect,
+    onQuickPoll: suspend (com.beeregg2001.komorebi.viewmodel.SettingsViewModel.JellyfinQuickConnect) -> Boolean,
 ) {
     val colors = KomorebiTheme.colors
     val normalizedUrl = remember(initialUrl) { ConnectionSourcePolicy.normalizeJellyfinUrl(initialUrl) }
@@ -44,6 +46,8 @@ fun JellyfinConnectionDialog(
     var error by remember { mutableStateOf<String?>(null) }
     var saving by remember { mutableStateOf(false) }
     var isClosing by remember { mutableStateOf(false) }
+    var quickCode by remember { mutableStateOf<String?>(null) }
+    var quickJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
 
     val scope = rememberCoroutineScope()
     val scrollState = rememberScrollState()
@@ -59,6 +63,8 @@ fun JellyfinConnectionDialog(
         else hostLabel.ifBlank { "接続済み" }
     }
     val statusText = error ?: when {
+        quickCode != null -> "ログイン済みの Jellyfin で Quick Connect を開き、コード $quickCode を入力してください。"
+        quickJob != null -> "Quick Connect を開始しています…"
         saving -> "Jellyfin サーバーへ接続確認中…"
         normalizedUrl.isBlank() -> "サーバー URL が未設定または不正です。前の画面でサーバー URL を設定してください。"
         isConnected -> "現在の接続先: $connectedSummary"
@@ -131,6 +137,40 @@ fun JellyfinConnectionDialog(
 
                 Spacer(Modifier.height(8.dp))
 
+                DialogActionButton(
+                    role = DialogActionRole.Secondary,
+                    enabled = normalizedUrl.isNotBlank() && !saving,
+                    onClick = {
+                        if (quickJob != null) {
+                            quickJob?.cancel(); quickJob = null; quickCode = null
+                        } else {
+                            error = null
+                            quickJob = scope.launch {
+                                try {
+                                    val session = onQuickStart(normalizedUrl)
+                                    quickCode = session.code
+                                    val connected = kotlinx.coroutines.withTimeoutOrNull(600_000) {
+                                        while (true) {
+                                            delay(5000)
+                                            if (onQuickPoll(session)) break
+                                        }
+                                        true
+                                    } ?: false
+                                    if (connected) { isClosing = true; onDismiss() }
+                                    else error = "認証がタイムアウトしました。もう一度お試しください。"
+                                } catch (cancelled: CancellationException) {
+                                    throw cancelled
+                                } catch (failure: Exception) {
+                                    error = failure.message ?: "Quick Connect に失敗しました。もう一度お試しください。"
+                                } finally { quickCode = null; quickJob = null }
+                            }
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                ) { Text(if (quickJob != null) "Quick Connect をキャンセル" else "Quick Connect でログイン") }
+
+                Spacer(Modifier.height(8.dp))
+
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -197,7 +237,7 @@ fun JellyfinConnectionDialog(
                             }
                         },
                         modifier = Modifier.weight(1f).testTag("jellyfin-connect"),
-                        enabled = !saving && canSubmit,
+                        enabled = !saving && quickJob == null && canSubmit,
                     ) { Text(if (saving) "ログイン中…" else "接続してログイン") }
                 }
             }

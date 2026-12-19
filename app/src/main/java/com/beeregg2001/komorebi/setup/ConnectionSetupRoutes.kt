@@ -42,6 +42,7 @@ internal suspend fun ApplicationCall.setupFailure(error: Exception, code: String
 class ConnectionSetupSession(
     val token: String = newSetupSecret(), val source: String? = null,
 ) {
+    internal var jellyfinQuickConnect: com.beeregg2001.komorebi.viewmodel.SettingsViewModel.JellyfinQuickConnect? = null
     @Volatile private var open = true
     private val operations = kotlinx.coroutines.sync.Mutex()
     internal val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO)
@@ -117,6 +118,8 @@ fun Route.connectionSetupRoutes(
     logoutJellyfin: suspend () -> com.beeregg2001.komorebi.data.ConnectionJellyfinSettings = {
         com.beeregg2001.komorebi.data.ConnectionJellyfinSettings()
     },
+    startJellyfinQuick: suspend (JellyfinLoginRequest) -> com.beeregg2001.komorebi.viewmodel.SettingsViewModel.JellyfinQuickConnect = { error("Quick Connect is unavailable") },
+    pollJellyfinQuick: suspend (com.beeregg2001.komorebi.viewmodel.SettingsViewModel.JellyfinQuickConnect) -> Boolean = { error("Quick Connect is unavailable") },
 ) {
     val gson = GsonBuilder().serializeNulls().create()
     get("/connections") {
@@ -245,6 +248,38 @@ fun Route.connectionSetupRoutes(
             }
             call.respondText(gson.toJson(saved), ContentType.Application.Json)
         } catch (error: Exception) { call.setupFailure(error, code = "JELLYFIN_LOGIN_FAILED") }
+    }
+    post("/api/connections/jellyfin/quick-connect") {
+        val current = session()
+        if (current == null) { call.setupExpired(); return@post }
+        try {
+            val code = current.authorized(call.request.headers["X-Setup-Token"]) {
+                val payload = gson.fromJson(call.receiveText(), JellyfinLoginRequest::class.java)
+                val quick = startJellyfinQuick(payload)
+                current.jellyfinQuickConnect = quick
+                quick.code
+            }
+            call.respondText(gson.toJson(mapOf("code" to code)), ContentType.Application.Json)
+        } catch (error: Exception) {
+            if (error is CancellationException) throw error
+            call.setupFailure(if (error is SetupExpiredException) error else IllegalArgumentException(error.message, error), "JELLYFIN_QUICK_CONNECT_FAILED")
+        }
+    }
+    get("/api/connections/jellyfin/quick-connect") {
+        val current = session()
+        if (current == null) { call.setupExpired(); return@get }
+        try {
+            val connected = current.authorized(call.request.headers["X-Setup-Token"]) {
+                val quick = requireNotNull(current.jellyfinQuickConnect)
+                val done = pollJellyfinQuick(quick)
+                if (done) current.jellyfinQuickConnect = null
+                done
+            }
+            call.respondText(gson.toJson(mapOf("connected" to connected)), ContentType.Application.Json)
+        } catch (error: Exception) {
+            if (error is CancellationException) throw error
+            call.setupFailure(if (error is SetupExpiredException) error else IllegalArgumentException(error.message, error), "JELLYFIN_QUICK_CONNECT_FAILED")
+        }
     }
     post("/api/connections/jellyfin/logout") {
         val current = session()

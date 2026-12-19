@@ -154,6 +154,9 @@ h1 {
   display: grid;
   gap: 12px;
 }
+.page-back {
+  margin-bottom: 18px;
+}
 .source-card {
   overflow: hidden;
   border: 1px solid #63474d;
