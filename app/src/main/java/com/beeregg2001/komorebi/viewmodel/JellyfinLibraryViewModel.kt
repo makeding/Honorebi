@@ -9,6 +9,8 @@ import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinUserViewDto
 import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinVodItem
 import com.beeregg2001.komorebi.data.api.jellyfin.toServerConfig
 import com.beeregg2001.komorebi.data.repository.jellyfin.JellyfinClientRepository
+import com.beeregg2001.komorebi.data.repository.jellyfin.JellyfinQueueResumeRepository
+import com.beeregg2001.komorebi.data.repository.jellyfin.JellyfinQueueResume
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
@@ -215,7 +217,15 @@ class JellyfinLibraryViewModel @Inject constructor(
     private val jellyfinRepository: JellyfinClientRepository,
     private val settingsRepository: SettingsRepository,
     private val sortPreferences: JellyfinSortPreferences,
+    private val queueResumeRepository: JellyfinQueueResumeRepository,
 ) : ViewModel() {
+
+    suspend fun restoredAudioQueue(): Pair<JellyfinQueueResume, List<JellyfinVodItem>>? {
+        val config = ensureConfig()
+        val saved = queueResumeRepository.read(config) ?: return null
+        val tracks = jellyfinRepository.getRemoteItems(config, saved.ids).getOrThrow()
+        return saved to tracks
+    }
 
     private val _filters = MutableStateFlow<List<JellyfinLibraryFilter>>(
         listOf(JellyfinLibraryFilter.Resume, JellyfinLibraryFilter.All),
@@ -991,6 +1001,7 @@ class JellyfinLibraryViewModel @Inject constructor(
                     limit = HUB_ROW_LIMIT,
                 )
             }
+            val resumeDeferred = async { runCatching { restoredAudioQueue() } }
             val albumsDeferred = async {
                 jellyfinRepository.getMusicAlbums(
                     config = config,
@@ -1031,12 +1042,18 @@ class JellyfinLibraryViewModel @Inject constructor(
             }
 
             val recentResult = recentDeferred.await()
+            val savedResumeResult = resumeDeferred.await()
+            savedResumeResult.exceptionOrNull()?.let { _toastMessage.tryEmit("再生キューを取得できませんでした: ${it.message}") }
+            val savedResume = savedResumeResult.getOrNull()
             val albumsResult = albumsDeferred.await()
             val playlistsResult = playlistsDeferred.await()
             val artistsResult = artistsDeferred.await()
             val tracksCountResult = tracksCountDeferred.await()
 
-            recentResult.onSuccess { _hubRecentTracks.value = it }
+            recentResult.onSuccess { recent ->
+                val current = savedResume?.let { (saved, tracks) -> tracks.getOrNull(saved.index)?.copy(playbackPositionTicks = saved.positionMs * 10_000L) }
+                _hubRecentTracks.value = if (current == null) recent else listOf(current) + recent.filter { it.id != current.id }
+            }
             albumsResult.onSuccess { page ->
                 _hubAlbums.value = page.items
                 _hubAlbumsTotal.value = page.totalRecordCount

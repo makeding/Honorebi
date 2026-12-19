@@ -360,7 +360,24 @@ fun buildKaraokeTimeline(
             trackDurationMs.takeIf { it > startMs },
         ).minOrNull()
 
+        val longGap = nextNonBlankStart != null && nextNonBlankStart - startMs > INTERLUDE_GAP_THRESHOLD_MS
+        val nearbyDurations = if (longGap && blankSpacerEnd == null) {
+            val first = (pos - 2).coerceAtLeast(0)
+            val last = (pos + 2).coerceAtMost(nonBlankIndices.lastIndex - 1)
+            (first..last).mapNotNull { neighbor ->
+                if (neighbor == pos) return@mapNotNull null
+                val index = nonBlankIndices[neighbor]
+                val neighborStart = rawIndexed[index].third
+                val nextStart = rawIndexed[nonBlankIndices[neighbor + 1]].third
+                val blankStart = rawIndexed.getOrNull(index + 1)
+                    ?.takeIf { it.second.text.isBlank() && it.third > neighborStart }
+                    ?.third
+                val duration = (blankStart ?: nextStart) - neighborStart
+                duration.takeIf { it in 1..INTERLUDE_GAP_THRESHOLD_MS }
+            }
+        } else emptyList()
         val inferredEnd = blankSpacerEnd ?: when {
+            nearbyDurations.isNotEmpty() -> minOf(requireNotNull(nextNonBlankStart), startMs + nearbyDurations.average().toLong())
             defaultUpperBound != null -> minOf(defaultUpperBound, startMs + LYRICS_MAX_INFERRED_DURATION_MS)
             else -> startMs + LYRICS_MAX_INFERRED_DURATION_MS
         }

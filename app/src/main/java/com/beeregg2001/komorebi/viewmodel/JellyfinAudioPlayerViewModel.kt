@@ -12,6 +12,8 @@ import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinVodItem
 import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinVodPlaybackInfo
 import com.beeregg2001.komorebi.data.api.jellyfin.toServerConfig
 import com.beeregg2001.komorebi.data.repository.jellyfin.JellyfinClientRepository
+import com.beeregg2001.komorebi.data.repository.jellyfin.JellyfinQueueResumeRepository
+import com.beeregg2001.komorebi.data.repository.jellyfin.JellyfinQueueResume
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
@@ -36,16 +38,19 @@ class JellyfinAudioPlayerViewModel internal constructor(
     private val jellyfinRepository: JellyfinClientRepository,
     private val settingsRepository: SettingsRepository,
     private val reportDispatcher: CoroutineDispatcher,
+    private val resumeRepository: JellyfinQueueResumeRepository,
 ) : ViewModel() {
 
     @Inject
     constructor(
         jellyfinRepository: JellyfinClientRepository,
         settingsRepository: SettingsRepository,
+        resumeRepository: JellyfinQueueResumeRepository,
     ) : this(
         jellyfinRepository = jellyfinRepository,
         settingsRepository = settingsRepository,
         reportDispatcher = Dispatchers.IO,
+        resumeRepository = resumeRepository,
     )
 
     private val _playbackInfo = MutableStateFlow<JellyfinVodPlaybackInfo?>(null)
@@ -80,6 +85,11 @@ class JellyfinAudioPlayerViewModel internal constructor(
         reportedQueue = queue.mapIndexed { index, item -> JellyfinQueueItem(item.id, "queue-$index") }
         reportedPlaylistItemId = reportedQueue.getOrNull(currentIndex)?.playlistItemId
     }
+
+    fun saveResume(config: JellyfinServerConfig, queue: List<JellyfinVodItem>, original: List<JellyfinVodItem>, index: Int, positionMs: Long, repeatMode: String, shuffled: Boolean) {
+        if (config.isReady && index in queue.indices) resumeRepository.scheduleWrite(config, JellyfinQueueResume(queue.map { it.id }, index, positionMs, repeatMode, shuffled, original.map { it.id }))
+    }
+    val resumeFailures = resumeRepository.failures
 
     fun syncSessionQueue(config: JellyfinServerConfig) {
         val queue = reportedQueue

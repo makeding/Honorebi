@@ -315,15 +315,16 @@ internal fun MainRootRemotePlaybackEffects(
                     return
                 }
             }
-            val index = command.startIndex.coerceIn(0, items.lastIndex)
+            val playbackItems = if (command.command == "PlayShuffle") items.shuffled() else items
+            val index = if (command.command == "PlayShuffle") 0 else command.startIndex.coerceIn(0, playbackItems.lastIndex)
             state.hasAppliedStartupChannel = true
             state.playbackState.dismissPlayerOverlaysForRemoteControl()
             state.bringRemotePlaybackToFront()
             currentOnRemotePlaybackOpened()
-            if (items[index].isAudio) {
-                state.playbackState.enterJellyfinAudio(items, startIndex = index, initialPositionMs = command.positionMs)
+            if (playbackItems[index].isAudio) {
+                state.playbackState.enterJellyfinAudio(playbackItems, startIndex = index, initialPositionMs = command.positionMs)
             } else {
-                state.playbackState.enterJellyfin(items[index], episodes = items, initialPositionMs = command.positionMs)
+                state.playbackState.enterJellyfin(playbackItems[index], episodes = playbackItems, initialPositionMs = command.positionMs)
             }
         }
         remoteControlViewModel.jellyfinClient.commands.collect { command ->

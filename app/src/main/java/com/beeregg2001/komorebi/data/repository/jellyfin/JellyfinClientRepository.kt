@@ -559,6 +559,16 @@ class JellyfinClientRepository @Inject constructor(
         ).items
     }
 
+    suspend fun saveQueueAsPlaylist(config: JellyfinServerConfig, name: String, itemIds: List<String>): Result<Unit> = runCatching {
+        val baseUrl = requireReadyConfig(config)
+        val url = baseUrl.newBuilder().addPathSegment("Playlists").build()
+        val payload = mapOf("Name" to name, "Ids" to itemIds, "UserId" to config.userId, "MediaType" to "Audio")
+        val request = authorizedRequestBuilder(url, baseUrl, config)
+            .post(gson.toJson(payload).toRequestBody(JSON_MEDIA_TYPE)).build()
+        executeRaw(request)
+        Unit
+    }
+
     suspend fun getPlaylistItems(
         config: JellyfinServerConfig,
         playlistId: String,

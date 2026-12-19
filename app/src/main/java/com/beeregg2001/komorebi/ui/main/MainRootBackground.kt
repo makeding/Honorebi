@@ -387,7 +387,24 @@ fun MainRootBackground(
                             state.playbackState.enterJellyfin(item, emptyList(), item.playbackPositionMs)
                         },
                         onPlayAudioQueue = { tracks, startIndex, shuffle, origin ->
-                            state.playbackState.enterJellyfinAudio(
+                            if (origin == "LIBRARY_RESUME") scope.launch {
+                                val restored = try { jellyfinLibraryViewModel.restoredAudioQueue() } catch (error: Exception) {
+                                    state.showToast("再生キューを取得できませんでした: ${error.message}")
+                                    return@launch
+                                }
+                                if (restored != null) {
+                                    val (saved, restoredTracks) = restored
+                                    state.playbackState.enterJellyfinAudio(
+                                        tracks = restoredTracks,
+                                        startIndex = saved.index,
+                                        initialPositionMs = saved.positionMs,
+                                        repeatMode = AudioRepeatMode.valueOf(saved.repeatMode),
+                                        origin = JellyfinAudioOrigin.LIBRARY_RECENT,
+                                        restoredShuffled = saved.shuffled,
+                                        restoredOriginal = saved.originalIds.map { id -> restoredTracks.first { it.id == id } },
+                                    )
+                                } else state.playbackState.enterJellyfinAudio(tracks, startIndex, initialPositionMs = tracks[startIndex].playbackPositionMs)
+                            } else state.playbackState.enterJellyfinAudio(
                                 tracks = tracks,
                                 startIndex = startIndex,
                                 shuffle = shuffle,

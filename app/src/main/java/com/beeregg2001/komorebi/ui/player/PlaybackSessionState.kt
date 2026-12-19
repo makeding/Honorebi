@@ -271,6 +271,8 @@ class PlaybackSessionState {
         repeatMode: AudioRepeatMode = AudioRepeatMode.OFF,
         origin: JellyfinAudioOrigin = JellyfinAudioOrigin.LIBRARY_TRACKS,
         initialPositionMs: Long = 0L,
+        restoredShuffled: Boolean = false,
+        restoredOriginal: List<JellyfinVodItem>? = null,
     ) {
         if (tracks.isEmpty()) return
         invalidatePlaybackOpenIntents()
@@ -290,10 +292,10 @@ class PlaybackSessionState {
             PlaybackTarget.JellyfinAudio(
                 queue = queue,
                 currentIndex = effectiveIndex,
-                isShuffled = shuffle,
+                isShuffled = shuffle || restoredShuffled,
                 repeatMode = repeatMode,
                 origin = origin,
-                unshuffledQueue = unshuffled,
+                unshuffledQueue = restoredOriginal ?: unshuffled,
             ),
             initialPositionMs.coerceAtLeast(0L),
         )

@@ -190,6 +190,7 @@ fun resolveDefaultSidePanelTab(
 @Composable
 fun JellyfinAudioPlayerScreen(
     queue: List<JellyfinVodItem>,
+    unshuffledQueue: List<JellyfinVodItem>,
     currentIndex: Int,
     isShuffled: Boolean = false,
     repeatModeName: String = "OFF",
@@ -353,6 +354,10 @@ fun JellyfinAudioPlayerScreen(
     }
     val player = playerRuntime.player
     SideEffect { viewModel.setPlaybackQueue(queue, safeIndex) }
+    LaunchedEffect(viewModel) { viewModel.resumeFailures.collect { onShowToast(it) } }
+    LaunchedEffect(queue, safeIndex, repeatModeName, isShuffled, isReady) {
+        if (isReady && playbackInfo?.itemId == currentTrack.id) viewModel.saveResume(serverConfig, queue, unshuffledQueue, safeIndex, currentAudioPositionMs(player, positionMs), repeatModeName, isShuffled)
+    }
     LaunchedEffect(queue, safeIndex) {
         val info = playbackInfo
         if (hasReportedStart && info != null && info.itemId == currentTrack.id) {
@@ -370,6 +375,11 @@ fun JellyfinAudioPlayerScreen(
     val latestOnNextTrack by rememberUpdatedState(onNextTrack)
     val latestOnPreviousTrack by rememberUpdatedState(onPreviousTrack)
     val latestHasReportedStart by rememberUpdatedState(hasReportedStart)
+    val latestQueue by rememberUpdatedState(queue)
+    val latestOriginalQueue by rememberUpdatedState(unshuffledQueue)
+    val latestIndex by rememberUpdatedState(safeIndex)
+    val latestRepeatName by rememberUpdatedState(repeatModeName)
+    val latestShuffled by rememberUpdatedState(isShuffled)
 
     LaunchedEffect(jellyfinConnections, player) {
         jellyfinConnections.collect {
@@ -445,6 +455,7 @@ fun JellyfinAudioPlayerScreen(
             if (latestHasReportedStart && info != null && info.itemId == trackId) {
                 val pos = currentAudioPositionMs(player, positionMs)
                 viewModel.reportPlaybackStopped(latestServerConfig, info, pos)
+                viewModel.saveResume(latestServerConfig, queue, unshuffledQueue, safeIndex, pos, repeatModeName, isShuffled)
             }
         }
     }
@@ -484,6 +495,7 @@ fun JellyfinAudioPlayerScreen(
                         positionMs = pos,
                         isPaused = !nowPlaying,
                     )
+                    viewModel.saveResume(latestServerConfig, latestQueue, latestOriginalQueue, latestIndex, pos, latestRepeatName, latestShuffled)
                 }
             }
 
@@ -562,6 +574,7 @@ fun JellyfinAudioPlayerScreen(
                 positionMs = pos,
                 isPaused = false,
             )
+            viewModel.saveResume(serverConfig, queue, unshuffledQueue, safeIndex, pos, repeatModeName, isShuffled)
         }
     }
 

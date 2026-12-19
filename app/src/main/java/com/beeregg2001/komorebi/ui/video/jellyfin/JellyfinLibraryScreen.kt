@@ -1008,7 +1008,7 @@ fun JellyfinLibraryScreen(
                                             firstArtistRequester = firstHubArtistRequester,
                                             onPlayRecent = { startIndex, fromHero ->
                                                 lastLaunchedFromMusicHero = fromHero
-                                                onPlayAudioQueue(hubRecentTracks, startIndex, false, "LIBRARY_RECENT")
+                                                onPlayAudioQueue(hubRecentTracks, startIndex, false, if (fromHero) "LIBRARY_RESUME" else "LIBRARY_RECENT")
                                             },
                                             onOpenCategory = { category ->
                                                 entryFocusPending = true

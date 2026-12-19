@@ -343,6 +343,7 @@ fun MainRootPlaybackHost(
                 key(state.playbackState.playbackSessionEpoch, state.playbackState.jellyfinAudioLaunchSerial) {
                     com.beeregg2001.komorebi.ui.video.player.JellyfinAudioPlayerScreen(
                         queue = target.queue,
+                        unshuffledQueue = target.unshuffledQueue,
                         currentIndex = target.currentIndex,
                         isShuffled = target.isShuffled,
                         repeatModeName = target.repeatMode.name,
