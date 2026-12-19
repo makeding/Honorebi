@@ -383,7 +383,7 @@ fun SmbLibraryScreen(
             },
             onBackPress = handleBackPress,
             onSearchOpen = { isSearchBarVisible = true },
-            onViewToggle = { isListView = !isListView; ticketManager.issue(FocusTicket.LIST_TOP) },
+            onViewToggle = { isListView = !isListView },
             onSortOpen = { isSortMenuOpen = true },
             onKeyboardActiveClick = { },
             onBackButtonFocusChanged = { isBackButtonFocused = it }

@@ -337,7 +337,7 @@ fun JellyfinLibraryScreen(
                 pendingBackMusicCategory != null ||
                 pendingArtistAlbumFocusId != null ||
                 entryFocusPending ||
-                (contentHasFocus && !topBarHasFocus)
+                (contentHasFocus && !topBarHasFocus && !isSortMenuOpen)
             )
         if (!canRequestFocus) return@LaunchedEffect
 
