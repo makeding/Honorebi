@@ -166,6 +166,7 @@ fun JellyfinLibraryScreen(
     val isMusicViewSelected by viewModel.isMusicViewSelected.collectAsState()
     val activeMusicCategory by viewModel.activeMusicCategory.collectAsState()
     val hubRecentTracks by viewModel.hubRecentTracks.collectAsState()
+    val hubResumeTrack by viewModel.hubResumeTrack.collectAsState()
     val hubAlbums by viewModel.hubAlbums.collectAsState()
     val hubPlaylists by viewModel.hubPlaylists.collectAsState()
     val hubArtists by viewModel.hubArtists.collectAsState()
@@ -296,7 +297,7 @@ fun JellyfinLibraryScreen(
         null
     }
     val isTrackListMode = displayMusicCategory == JellyfinMusicCategory.TRACKS || displayMusicCategory == JellyfinMusicCategory.FAVORITES || displayMusicCategory == JellyfinMusicCategory.FAVORITES_WITH_LYRICS
-    val hasHubContent = hubRecentTracks.isNotEmpty() ||
+    val hasHubContent = hubResumeTrack != null || hubRecentTracks.isNotEmpty() ||
         hubAlbums.isNotEmpty() ||
         hubPlaylists.isNotEmpty() ||
         hubArtists.isNotEmpty()
@@ -980,6 +981,7 @@ fun JellyfinLibraryScreen(
                                     else -> {
                                         JellyfinMusicHubContent(
                                             recentTracks = hubRecentTracks,
+                                            resumeTrack = hubResumeTrack,
                                             albums = hubAlbums,
                                             playlists = hubPlaylists,
                                             artists = hubArtists,
@@ -1008,7 +1010,8 @@ fun JellyfinLibraryScreen(
                                             firstArtistRequester = firstHubArtistRequester,
                                             onPlayRecent = { startIndex, fromHero ->
                                                 lastLaunchedFromMusicHero = fromHero
-                                                onPlayAudioQueue(hubRecentTracks, startIndex, false, if (fromHero) "LIBRARY_RESUME" else "LIBRARY_RECENT")
+                                                val tracks = if (fromHero && hubResumeTrack != null) listOf(hubResumeTrack!!) else hubRecentTracks
+                                                onPlayAudioQueue(tracks, startIndex, false, if (fromHero) "LIBRARY_RESUME" else "LIBRARY_RECENT")
                                             },
                                             onOpenCategory = { category ->
                                                 entryFocusPending = true

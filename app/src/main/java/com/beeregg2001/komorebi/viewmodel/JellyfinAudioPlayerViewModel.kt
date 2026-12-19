@@ -91,6 +91,11 @@ class JellyfinAudioPlayerViewModel internal constructor(
     }
     val resumeFailures = resumeRepository.failures
 
+    suspend fun saveQueueAsPlaylist(name: String, queue: List<JellyfinVodItem>): Result<Unit> {
+        val config = settingsRepository.jellyfinSettingsSnapshot().toServerConfig()
+        return jellyfinRepository.saveQueueAsPlaylist(config, name, queue.map { it.id })
+    }
+
     fun syncSessionQueue(config: JellyfinServerConfig) {
         val queue = reportedQueue
         reportScope.launch { jellyfinRepository.syncSessionQueue(config, queue) }

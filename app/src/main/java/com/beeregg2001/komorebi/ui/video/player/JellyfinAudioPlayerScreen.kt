@@ -59,6 +59,7 @@ import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PictureInPictureAlt
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.PlaylistAdd
 import androidx.compose.material.icons.filled.PowerSettingsNew
 import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.RepeatOne
@@ -287,6 +288,7 @@ fun JellyfinAudioPlayerScreen(
     var focusQueueOnEntry by remember { mutableStateOf(false) }
     var isKaraokeDrawerOpen by remember { mutableStateOf(false) }
     var isScreenOff by remember { mutableStateOf(false) }
+    var showSaveQueueDialog by remember { mutableStateOf(false) }
     val lyricOffsetsByTrack = remember { mutableStateMapOf<String, Long>() }
     val currentLyricOffsetMs = lyricOffsetsByTrack[currentTrack.id] ?: 0L
     LaunchedEffect(isKaraokeMode, isScreenOff) {
@@ -874,6 +876,7 @@ fun JellyfinAudioPlayerScreen(
                 isScreenOff = isScreenOff,
                 hasError = activeError != null,
                 onTabChange = { userSelectedTabForTrack = it },
+                onSaveQueue = { showSaveQueueDialog = true },
                 onBackPressed = onBackPressed,
                 onEnterMiniPlayer = onEnterMiniPlayer,
                 onEnterKaraoke = { isKaraokeMode = true },
@@ -907,6 +910,13 @@ fun JellyfinAudioPlayerScreen(
                 onDismiss = { isScreenOff = false },
             )
         }
+        if (showSaveQueueDialog && !isMiniPlayerMode) {
+            SaveQueueDialog(
+                onSave = { name -> viewModel.saveQueueAsPlaylist(name, queue) },
+                onDismiss = { showSaveQueueDialog = false },
+                onSaved = { showSaveQueueDialog = false; onShowToast("プレイリストを保存しました") },
+            )
+        }
     }
 }
 
@@ -937,6 +947,7 @@ private fun StandardAudioSplitContent(
     isScreenOff: Boolean,
     hasError: Boolean,
     onTabChange: (AudioSidePanelTab) -> Unit,
+    onSaveQueue: () -> Unit,
     onBackPressed: () -> Unit,
     onEnterMiniPlayer: () -> Unit,
     onEnterKaraoke: () -> Unit,
@@ -968,6 +979,7 @@ private fun StandardAudioSplitContent(
     val repeatRequester = remember { FocusRequester() }
     val lyricsTabRequester = remember { FocusRequester() }
     val queueTabRequester = remember { FocusRequester() }
+    val saveQueueRequester = remember { FocusRequester() }
     val queueItemRequester = remember { FocusRequester() }
 
     LaunchedEffect(isMiniPlayerMode, isKaraokeMode, isScreenOff, hasError) {
@@ -1398,20 +1410,24 @@ private fun StandardAudioSplitContent(
                         onClick = { onTabChange(AudioSidePanelTab.QUEUE) },
                         modifier = Modifier.focusRequester(queueTabRequester).focusProperties {
                             left = lyricsTabRequester
+                            if (activeTab == AudioSidePanelTab.QUEUE) right = saveQueueRequester
                             if (activeTab == AudioSidePanelTab.QUEUE && queue.isNotEmpty()) up = queueItemRequester
                         },
                     )
                     if (activeTab == AudioSidePanelTab.LYRICS) {
                         Spacer(Modifier.weight(1f))
                         ArtistLyricsLogo(artistLogoUrl, serverConfig)
-                    } else if (!isLyricsLoading && !hasLyrics) {
-                        Spacer(Modifier.weight(1f))
-                        Text(
-                            text = "再生キュー表示中（歌詞なし）",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = Color.White.copy(alpha = 0.50f),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
+                    } else {
+                        SidePanelTabButton(
+                            icon = Icons.Default.PlaylistAdd,
+                            label = "保存",
+                            selected = false,
+                            enabled = !isMiniPlayerMode && queue.isNotEmpty(),
+                            onClick = onSaveQueue,
+                            modifier = Modifier.focusRequester(saveQueueRequester).focusProperties {
+                                left = queueTabRequester
+                                if (queue.isNotEmpty()) up = queueItemRequester
+                            },
                         )
                     }
                 }

@@ -152,6 +152,7 @@ private fun rememberJellyfinAuthImageRequest(
 @Composable
 internal fun JellyfinMusicHubContent(
     recentTracks: List<JellyfinVodItem>,
+    resumeTrack: JellyfinVodItem?,
     albums: List<JellyfinVodItem>,
     playlists: List<JellyfinVodItem>,
     artists: List<JellyfinVodItem>,
@@ -217,11 +218,11 @@ internal fun JellyfinMusicHubContent(
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 JellyfinMusicResumeHeroCard(
-                    recentTrack = recentTracks.firstOrNull(),
+                    recentTrack = resumeTrack ?: recentTracks.firstOrNull(),
                     serverConfig = serverConfig,
                     getImageUrl = getImageUrl,
                     onClick = {
-                        if (recentTracks.isNotEmpty()) {
+                        if (resumeTrack != null || recentTracks.isNotEmpty()) {
                             onPlayRecent(0, true)
                         } else {
                             onOpenCategory(JellyfinMusicCategory.ALBUMS)

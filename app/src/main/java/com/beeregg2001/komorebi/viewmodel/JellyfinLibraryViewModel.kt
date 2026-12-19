@@ -267,6 +267,8 @@ class JellyfinLibraryViewModel @Inject constructor(
 
     private val _hubRecentTracks = MutableStateFlow<List<JellyfinVodItem>>(emptyList())
     val hubRecentTracks: StateFlow<List<JellyfinVodItem>> = _hubRecentTracks.asStateFlow()
+    private val _hubResumeTrack = MutableStateFlow<JellyfinVodItem?>(null)
+    val hubResumeTrack: StateFlow<JellyfinVodItem?> = _hubResumeTrack.asStateFlow()
 
     private val _hubAlbums = MutableStateFlow<List<JellyfinVodItem>>(emptyList())
     val hubAlbums: StateFlow<List<JellyfinVodItem>> = _hubAlbums.asStateFlow()
@@ -973,12 +975,13 @@ class JellyfinLibraryViewModel @Inject constructor(
     }
 
     private fun hasHubContent(): Boolean =
-        _hubRecentTracks.value.isNotEmpty() ||
+        _hubResumeTrack.value != null || _hubRecentTracks.value.isNotEmpty() ||
             _hubAlbums.value.isNotEmpty() ||
             _hubPlaylists.value.isNotEmpty() ||
             _hubArtists.value.isNotEmpty()
 
     private fun clearHubState() {
+        _hubResumeTrack.value = null
         _hubRecentTracks.value = emptyList()
         _hubAlbums.value = emptyList()
         _hubPlaylists.value = emptyList()
@@ -1050,10 +1053,8 @@ class JellyfinLibraryViewModel @Inject constructor(
             val artistsResult = artistsDeferred.await()
             val tracksCountResult = tracksCountDeferred.await()
 
-            recentResult.onSuccess { recent ->
-                val current = savedResume?.let { (saved, tracks) -> tracks.getOrNull(saved.index)?.copy(playbackPositionTicks = saved.positionMs * 10_000L) }
-                _hubRecentTracks.value = if (current == null) recent else listOf(current) + recent.filter { it.id != current.id }
-            }
+            _hubResumeTrack.value = savedResume?.let { (saved, tracks) -> tracks.getOrNull(saved.index)?.copy(playbackPositionTicks = saved.positionMs * 10_000L) }
+            recentResult.onSuccess { _hubRecentTracks.value = it }
             albumsResult.onSuccess { page ->
                 _hubAlbums.value = page.items
                 _hubAlbumsTotal.value = page.totalRecordCount
