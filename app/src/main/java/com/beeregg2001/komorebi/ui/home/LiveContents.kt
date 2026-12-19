@@ -29,6 +29,11 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.text.PlatformTextStyle
@@ -67,6 +72,7 @@ import com.beeregg2001.komorebi.viewmodel.ChannelViewModel
 import com.beeregg2001.komorebi.viewmodel.EpgViewModel
 import com.beeregg2001.komorebi.viewmodel.SettingsViewModel
 import java.time.OffsetDateTime
+import kotlinx.coroutines.launch
 
 private const val LIVE_GRID_COLUMNS = 3
 private val HeatNormalColor = Color(0xFFFB923C)
@@ -127,6 +133,7 @@ fun LiveContent(
         if (flatIdx >= 0) flatIdx + if (showGenreChips) 1 else 0 else 0
     }
     val imageLoader = rememberChannelLogoImageLoader()
+    val scope = rememberCoroutineScope()
     val listState = rememberLazyListState(initialFirstVisibleItemIndex = initialScrollIndex)
     val topSafePx = with(LocalDensity.current) { (if (showGenreChips) 17.dp else 68.dp).roundToPx() }
     val bottomSafePx = with(LocalDensity.current) { 200.dp.roundToPx() }
@@ -449,6 +456,18 @@ fun LiveContent(
                                                         }
                                                 } else Modifier
                                             )
+                                            .onPreviewKeyEvent { event ->
+                                                if (isFirstRow && showGenreChips && event.key == Key.DirectionUp) {
+                                                    if (event.type == KeyEventType.KeyDown && event.nativeKeyEvent.repeatCount == 0) {
+                                                        scope.launch {
+                                                            listState.scrollToItem(0)
+                                                            withFrameNanos { }
+                                                            activeChipFocusRequester.safeRequestFocusWithRetry("LiveSelectedGenre")
+                                                        }
+                                                    }
+                                                    true
+                                                } else false
+                                            }
                                             .focusProperties {
                                                 if (isFirstRow) {
                                                     up = if (showGenreChips) {
@@ -572,9 +591,13 @@ private fun LiveGenreFilterStrip(
     val chipRequesters = remember(chips) {
         chips.associate { (genreId, _) -> genreId to FocusRequester() }
     }
+    val chipListState = rememberLazyListState(
+        initialFirstVisibleItemIndex = chips.indexOfFirst { it.first == selectedGenreId }.coerceAtLeast(0),
+    )
 
     ProvidePlatformBringIntoViewSpec {
         LazyRow(
+            state = chipListState,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
             contentPadding = PaddingValues(
