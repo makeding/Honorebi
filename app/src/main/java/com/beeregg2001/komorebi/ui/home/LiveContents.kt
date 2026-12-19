@@ -149,7 +149,7 @@ fun LiveContent(
             val layout = listState.layoutInfo
             val rows = layout.visibleItemsInfo.filter { (it.key as? String)?.startsWith("row-") == true }
             val safeRows = rows.filter { it.offset >= topSafePx && it.offset + it.size <= layout.viewportEndOffset - bottomSafePx }
-            (safeRows.firstOrNull { it.key == targetRowKey } ?: safeRows.firstOrNull() ?: rows.firstOrNull { it.key == targetRowKey } ?: rows.firstOrNull())?.key
+            (rows.firstOrNull { it.key == targetRowKey } ?: safeRows.firstOrNull() ?: rows.firstOrNull())?.key
         }
     }
     LaunchedEffect(contentTopRequestId) {
@@ -409,8 +409,9 @@ fun LiveContent(
                                 horizontalArrangement = Arrangement.spacedBy(14.dp)
                             ) {
                                 chunk.forEachIndexed { colIdx, uiState ->
-                                    val isFirstCard = entryRowKey == "row-${row.genreId}-$chunkIdx" && colIdx == 0
                                     val isTarget = uiState.channel.id == effectiveTargetChannelId
+                                    val isFirstCard = entryRowKey == "row-${row.genreId}-$chunkIdx" &&
+                                        if (entryRowKey == targetRowKey) isTarget else colIdx == 0
                                     val isRightEdge = colIdx == chunk.lastIndex
                                     val cachedLogoUrl = channelLogoUrls.logoUrlFor(uiState.channel)
                                     val nextRowLastCardRequester = if (nextChunk != null && colIdx >= nextChunk.third) {
