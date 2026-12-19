@@ -725,13 +725,6 @@ fun JellyfinAudioKaraokeStage(
 ) {
     val colors = KomorebiTheme.colors
     val context = LocalContext.current
-    val artistLogoRequest = remember(artistLogoUrl, serverConfig) {
-        artistLogoUrl?.let {
-            ImageRequest.Builder(context).data(it)
-                .addHeader(JellyfinAuthHeader.HEADER_NAME, JellyfinAuthHeader.build(serverConfig))
-                .size(240, 96).build()
-        }
-    }
     val mode = remember(lyrics) { resolveLyricsPresentationMode(lyrics) }
     val timeline = remember(lyrics, durationMs, isLyricsLoading) {
         if (isLyricsLoading || mode != LyricsPresentationMode.SYNCED) null
@@ -878,7 +871,6 @@ fun JellyfinAudioKaraokeStage(
             KaraFinLyricsHeader(
                 track = track,
                 smallArtRequest = smallArtRequest,
-                artistLogoRequest = artistLogoRequest,
                 positionMs = currentPos,
                 durationMs = durationMs,
                 isPlaying = isPlaying,
@@ -887,6 +879,8 @@ fun JellyfinAudioKaraokeStage(
                 accentColor = colors.accent,
                 showNextTrackPreview = showPreview,
             )
+
+            ArtistLyricsLogo(artistLogoUrl, serverConfig, Modifier.padding(horizontal = 36.dp))
 
             val stageModifier = Modifier
                 .fillMaxWidth()
@@ -1088,10 +1082,10 @@ fun JellyfinAudioKaraokeStage(
                 suppressedKeyProvider = { suppressedTriggerKey },
                 onClearSuppressedKey = { suppressedTriggerKey = null },
                 focusRequester = quickDrawerRequester,
-                onCycleRepeat = onCycleRepeat,
-                onToggleVariant = onToggleVariant,
-                onNextTrack = onNextTrack,
-                onShuffleQueueAndPlay = onShuffleQueueAndPlay,
+                onCycleRepeat = { closeDrawer(); onCycleRepeat() },
+                onToggleVariant = { closeDrawer(); onToggleVariant() },
+                onNextTrack = { closeDrawer(); onNextTrack() },
+                onShuffleQueueAndPlay = { closeDrawer(); onShuffleQueueAndPlay() },
                 onShowQueue = { closeDrawer(); onShowQueue() },
                 onScreenOff = {
                     closeDrawer()
@@ -1153,10 +1147,26 @@ fun JellyfinAudioKaraokeStage(
 }
 
 @Composable
+fun ArtistLyricsLogo(artistLogoUrl: String?, serverConfig: JellyfinServerConfig, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val request = remember(artistLogoUrl, serverConfig) {
+        artistLogoUrl?.let {
+            ImageRequest.Builder(context).data(it)
+                .addHeader(JellyfinAuthHeader.HEADER_NAME, JellyfinAuthHeader.build(serverConfig))
+                .size(240, 96).build()
+        }
+    }
+    Box(modifier = modifier.fillMaxWidth().height(40.dp), contentAlignment = Alignment.CenterEnd) {
+        if (request != null) {
+            AsyncImage(model = request, contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.width(100.dp).height(32.dp))
+        }
+    }
+}
+
+@Composable
 private fun KaraFinLyricsHeader(
     track: JellyfinVodItem,
     smallArtRequest: ImageRequest?,
-    artistLogoRequest: ImageRequest?,
     positionMs: Long,
     durationMs: Long,
     isPlaying: Boolean,
@@ -1256,21 +1266,13 @@ private fun KaraFinLyricsHeader(
                     track.displayArtist.takeIf { it.isNotBlank() },
                     track.albumName?.takeIf { it.isNotBlank() },
                 ).joinToString(" · ")
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(modifier = Modifier.width(54.dp).height(24.dp), contentAlignment = Alignment.CenterStart) {
-                        if (artistLogoRequest != null) {
-                            AsyncImage(model = artistLogoRequest, contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
-                        }
-                    }
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        text = subtitle.ifBlank { " " },
-                        fontSize = 16.sp,
-                        color = Color.White.copy(alpha = 0.78f),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
+                Text(
+                    text = subtitle.ifBlank { " " },
+                    fontSize = 16.sp,
+                    color = Color.White.copy(alpha = 0.78f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
 
             if (showNextTrackPreview) {

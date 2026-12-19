@@ -832,6 +832,7 @@ fun JellyfinAudioPlayerScreen(
         } else {
             StandardAudioSplitContent(
                 track = currentTrack,
+                artistLogoUrl = artistLogoUrl,
                 queue = queue,
                 currentIndex = safeIndex,
                 artworkUrl = artworkUrl,
@@ -896,6 +897,7 @@ fun JellyfinAudioPlayerScreen(
 @Composable
 private fun StandardAudioSplitContent(
     track: JellyfinVodItem,
+    artistLogoUrl: String?,
     queue: List<JellyfinVodItem>,
     currentIndex: Int,
     artworkUrl: String,
@@ -1376,17 +1378,21 @@ private fun StandardAudioSplitContent(
                     when (activeTab) {
                         AudioSidePanelTab.LYRICS -> {
                             val dummySideRequester = remember { FocusRequester() }
-                            SplitModeLyricsPanel(
-                                lyrics = lyrics,
-                                isLoading = isLyricsLoading,
-                                positionMsProvider = positionMsProvider,
-                                isMiniPlayerMode = isMiniPlayerMode,
-                                onSeekToMs = onSeekToMs,
-                                firstItemFocusRequester = dummySideRequester,
-                                topFocusTarget = lyricsTabRequester,
-                                leftFocusTarget = repeatRequester,
-                                lyricOffsetMs = lyricOffsetMs,
-                            )
+                            Column(Modifier.fillMaxSize()) {
+                                ArtistLyricsLogo(artistLogoUrl, serverConfig, Modifier.padding(horizontal = 16.dp))
+                                SplitModeLyricsPanel(
+                                    lyrics = lyrics,
+                                    isLoading = isLyricsLoading,
+                                    positionMsProvider = positionMsProvider,
+                                    isMiniPlayerMode = isMiniPlayerMode,
+                                    onSeekToMs = onSeekToMs,
+                                    firstItemFocusRequester = dummySideRequester,
+                                    topFocusTarget = lyricsTabRequester,
+                                    leftFocusTarget = repeatRequester,
+                                    lyricOffsetMs = lyricOffsetMs,
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
                         }
 
                         AudioSidePanelTab.QUEUE -> {
