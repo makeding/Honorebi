@@ -214,6 +214,7 @@ data class JellyfinDirectAlbumPlayback(
 class JellyfinLibraryViewModel @Inject constructor(
     private val jellyfinRepository: JellyfinClientRepository,
     private val settingsRepository: SettingsRepository,
+    private val sortPreferences: JellyfinSortPreferences,
 ) : ViewModel() {
 
     private val _filters = MutableStateFlow<List<JellyfinLibraryFilter>>(
@@ -592,6 +593,7 @@ class JellyfinLibraryViewModel @Inject constructor(
         if (_sortBy.value == sortBy && _sortOrder.value == sortOrder && sortBy != JellyfinVodSortBy.RANDOM) return
         _sortBy.value = sortBy
         _sortOrder.value = sortOrder
+        sortPreferences.write(_serverConfig.value, _mode.value, _selectedFilterId.value, _activeMusicCategory.value, sortBy, sortOrder)
         loadItems(reset = true)
     }
 
@@ -1147,6 +1149,9 @@ class JellyfinLibraryViewModel @Inject constructor(
             }
             val filter = currentFilter()
             val search = _activeSearchQuery.value.takeIf { it.isNotBlank() }
+            val (rememberedSort, rememberedOrder) = sortPreferences.read(config, _mode.value, _selectedFilterId.value, _activeMusicCategory.value)
+            _sortBy.value = rememberedSort
+            _sortOrder.value = rememberedOrder
 
             if (filter is JellyfinLibraryFilter.Resume && search == null) {
                 jellyfinRepository.getResumeItems(config, limit = PAGE_SIZE)
