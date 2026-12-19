@@ -185,17 +185,15 @@ class JellyfinAudioPlayerViewModel internal constructor(
                     return@launch
                 }
 
-                val result = jellyfinRepository.getAudioLyrics(config, item.id)
+                val lines = jellyfinRepository.getAudioLyrics(config, item.id).getOrThrow()
                 if (token != lyricsToken) return@launch
-
-                result
-                    .onSuccess { lines ->
-                        lyricsCache[item.id] = lines
-                        _lyrics.value = lines
-                    }
-                    .onFailure {
-                        _lyrics.value = emptyList()
-                    }
+                val annotated = if (lines.isEmpty()) lines else jellyfinRepository.annotateLyrics(config, lines).getOrElse {
+                    if (it is CancellationException) throw it
+                    lines
+                }
+                if (token != lyricsToken) return@launch
+                lyricsCache[item.id] = annotated
+                _lyrics.value = annotated
                 _isLyricsLoading.value = false
             } catch (ce: CancellationException) {
                 throw ce

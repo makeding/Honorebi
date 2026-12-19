@@ -17,6 +17,8 @@ import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinErrorResponse
 import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinItemsResponse
 import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinLyricLine
 import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinLyricsResponse
+import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinRubyCapabilities
+import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinRubyResponse
 import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinMediaStreamDto
 import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinPlaybackInfoRequest
 import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinPlaybackInfoResponse
@@ -611,6 +613,25 @@ class JellyfinClientRepository @Inject constructor(
                     startTicks = line.start,
                     text = text,
                 )
+            }
+        }
+    }
+
+    suspend fun annotateLyrics(config: JellyfinServerConfig, lines: List<JellyfinLyricLine>): Result<List<JellyfinLyricLine>> = runCatching {
+        val baseUrl = requireReadyConfig(config)
+        val capabilityUrl = baseUrl.newBuilder().addPathSegments("HLrcLib/Capabilities").build()
+        val capabilities = executeJson<JellyfinRubyCapabilities>(authorizedRequestBuilder(capabilityUrl, baseUrl, config).get().build())
+        if (!capabilities.rubySupported) return@runCatching lines
+        val rubyUrl = baseUrl.newBuilder().addPathSegments("HLrcLib/Ruby").build()
+        lines.chunked(500).flatMap { batch ->
+            val body = gson.toJson(mapOf("lines" to batch.map { it.text }, "mode" to "hiragana"))
+            val request = authorizedRequestBuilder(rubyUrl, baseUrl, config)
+                .post(body.toRequestBody(JSON_MEDIA_TYPE)).build()
+            val ruby = executeJson<JellyfinRubyResponse>(request).lines
+            require(ruby.size == batch.size) { "HLrcLib の歌詞注音応答が不正です。" }
+            batch.zip(ruby) { line, spans ->
+                require(spans.joinToString("") { it.text } == line.text) { "HLrcLib の歌詞注音が原文と一致しません。" }
+                line.copy(ruby = spans)
             }
         }
     }

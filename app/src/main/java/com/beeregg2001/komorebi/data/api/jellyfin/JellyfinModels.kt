@@ -507,9 +507,18 @@ data class JellyfinLyricsResponse(
     @SerializedName("Lyrics") val lyrics: List<JellyfinLyricLineDto>? = null,
 )
 
+data class JellyfinRubySpan(
+    @SerializedName("text") val text: String,
+    @SerializedName("ruby") val ruby: String? = null,
+)
+
+data class JellyfinRubyCapabilities(@SerializedName("rubySupported") val rubySupported: Boolean = false)
+data class JellyfinRubyResponse(@SerializedName("lines") val lines: List<List<JellyfinRubySpan>>)
+
 data class JellyfinLyricLine(
     val startTicks: Long? = null,
     val text: String,
+    val ruby: List<JellyfinRubySpan> = emptyList(),
 ) {
     val startMs: Long?
         get() = startTicks?.let { (it / JellyfinVodItem.TICKS_PER_MS).coerceAtLeast(0L) }

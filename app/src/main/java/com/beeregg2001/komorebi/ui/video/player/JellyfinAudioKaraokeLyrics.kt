@@ -1,4 +1,4 @@
-@file:OptIn(androidx.tv.material3.ExperimentalTvMaterial3Api::class, androidx.compose.ui.ExperimentalComposeUiApi::class)
+@file:OptIn(androidx.tv.material3.ExperimentalTvMaterial3Api::class, androidx.compose.ui.ExperimentalComposeUiApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 
 package com.beeregg2001.komorebi.ui.video.player
 
@@ -100,6 +100,7 @@ import coil.request.ImageRequest
 import com.beeregg2001.komorebi.common.safeRequestFocusWithRetry
 import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinAuthHeader
 import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinLyricLine
+import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinRubySpan
 import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinServerConfig
 import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinVodItem
 import com.beeregg2001.komorebi.ui.player.formatPlayerDurationMillis
@@ -148,6 +149,7 @@ data class KaraokeTimedLine(
     val text: String,
     val startMs: Long,
     val endMs: Long,
+    val ruby: List<JellyfinRubySpan> = emptyList(),
 )
 
 data class KaraokeInterlude(
@@ -355,6 +357,7 @@ fun buildKaraokeTimeline(
             text = line.text,
             startMs = startMs,
             endMs = safeEnd,
+            ruby = line.ruby,
         )
         previousEnd = safeEnd
     }
@@ -541,13 +544,13 @@ fun SplitModeLyricsPanel(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 displayLyrics.forEach { line ->
-                    Text(
+                    RubyLyricText(
                         text = line.text,
+                        spans = line.ruby,
                         style = MaterialTheme.typography.titleMedium,
                         fontSize = 18.sp,
                         lineHeight = 28.sp,
                         color = Color.White.copy(alpha = 0.88f),
-                        textAlign = TextAlign.Start,
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
@@ -642,8 +645,9 @@ fun SplitModeLyricsPanel(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
-                            Text(
+                            RubyLyricText(
                                 text = line.text,
+                                spans = line.ruby,
                                 style = MaterialTheme.typography.bodyLarge,
                                 fontSize = if (isActive) 20.sp else 17.sp,
                                 lineHeight = if (isActive) 28.sp else 24.sp,
@@ -960,7 +964,7 @@ fun JellyfinAudioKaraokeStage(
                     }
 
                     mode == LyricsPresentationMode.PLAIN -> {
-                        val plainLines = remember(lyrics) { lyrics.map { it.text }.filter { it.isNotEmpty() } }
+                        val plainLines = remember(lyrics) { lyrics.filter { it.text.isNotEmpty() } }
                         val scrollState = rememberScrollState()
                         LaunchedEffect(adjustedPosMs, durationMs, plainLines.size) {
                             if (durationMs > 0L && scrollState.maxValue > 0) {
@@ -976,8 +980,9 @@ fun JellyfinAudioKaraokeStage(
                             verticalArrangement = Arrangement.spacedBy(14.dp),
                         ) {
                             plainLines.forEach { line ->
-                                Text(
-                                    text = line,
+                                RubyLyricText(
+                                    text = line.text,
+                                    spans = line.ruby,
                                     fontSize = 28.sp,
                                     lineHeight = 38.sp,
                                     fontWeight = FontWeight.Normal,
@@ -1346,13 +1351,13 @@ private fun KaraFinCenteredLyricsViewport(
                         .padding(vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(
+                    RubyLyricText(
                         text = entry.line.text,
+                        spans = entry.line.ruby,
                         fontSize = if (isActive) 34.sp else 26.sp,
                         lineHeight = if (isActive) 44.sp else 36.sp,
                         fontWeight = if (isActive) FontWeight.Bold else FontWeight.Normal,
                         color = if (isActive) Color.White else Color.White.copy(alpha = 0.48f),
-                        textAlign = TextAlign.Start,
                         modifier = Modifier
                             .weight(1f)
                             .padding(end = 24.dp),
