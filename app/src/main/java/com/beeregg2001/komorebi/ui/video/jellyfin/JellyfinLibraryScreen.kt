@@ -1776,12 +1776,6 @@ private fun JellyfinTopBar(
         if (showFilterChips) {
             Spacer(Modifier.height(6.dp))
             val filterRowState = rememberLazyListState()
-            val selectedFilterIndex = modeFilters.indexOfFirst { it.id == selectedFilterId }
-            LaunchedEffect(selectedFilterId, modeFilters.size) {
-                if (selectedFilterIndex >= 0) {
-                    filterRowState.animateScrollToItem(selectedFilterIndex)
-                }
-            }
             LazyRow(
                 state = filterRowState,
                 modifier = Modifier
