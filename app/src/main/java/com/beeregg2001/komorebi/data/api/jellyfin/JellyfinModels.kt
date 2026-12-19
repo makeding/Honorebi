@@ -309,6 +309,7 @@ data class JellyfinVodItemDto(
     @SerializedName("Album") val album: String? = null,
     @SerializedName("AlbumPrimaryImageTag") val albumPrimaryImageTag: String? = null,
     @SerializedName("ChildCount") val childCount: Int? = null,
+    @SerializedName("HasLyrics") val hasLyrics: Boolean? = null,
 )
 
 data class JellyfinVodItem(
@@ -348,6 +349,7 @@ data class JellyfinVodItem(
     val channels: Int? = null,
     val audioBitrate: Int? = null,
     val childCount: Int? = null,
+    val hasLyrics: Boolean = false,
 ) {
     val durationMs: Long
         get() = ((runTimeTicks ?: 0L) / TICKS_PER_MS).coerceAtLeast(0L)

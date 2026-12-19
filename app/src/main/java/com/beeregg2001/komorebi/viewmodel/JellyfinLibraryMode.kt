@@ -76,11 +76,14 @@ internal fun resolveModeFilterId(
             ?: modeFilters.firstOrNull { it.id == JellyfinLibraryFilter.FILTER_ALL_ID }?.id
             ?: modeFilters.firstOrNull()?.id
         JellyfinLibraryMode.MUSIC -> modeFilters
-            .firstOrNull {
-                it is JellyfinLibraryFilter.View &&
-                    it.collectionType.equals(JellyfinCollectionType.MUSIC, ignoreCase = true)
-            }
+            .firstOrNull { it.id == JellyfinLibraryFilter.FILTER_MUSIC_ALL_ID }
             ?.id
+            ?: modeFilters
+                .firstOrNull {
+                    it is JellyfinLibraryFilter.View &&
+                        it.collectionType.equals(JellyfinCollectionType.MUSIC, ignoreCase = true)
+                }
+                ?.id
             ?: modeFilters
                 .firstOrNull {
                     it is JellyfinLibraryFilter.View && (

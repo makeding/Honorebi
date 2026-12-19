@@ -283,12 +283,19 @@ fun JellyfinLibraryScreen(
         ?: selectedArtist?.name
         ?: selectedPlaylist?.name
         ?: selectedSeries?.name
+    val isKaraokeFilter = selectedFilterId == JellyfinLibraryFilter.FILTER_MUSIC_KARAOKE_ID
     val isMusicHub = isMusicViewSelected &&
+        !isKaraokeFilter &&
         activeMusicCategory == null &&
         activeDetailTitle == null &&
         activeSearchQuery.isBlank()
     val displayMusicCategory = if (isMusicViewSelected && activeDetailTitle == null) {
-        activeMusicCategory ?: if (activeSearchQuery.isNotBlank()) JellyfinMusicCategory.TRACKS else null
+        when {
+            isKaraokeFilter -> JellyfinMusicCategory.TRACKS
+            activeMusicCategory != null -> activeMusicCategory
+            activeSearchQuery.isNotBlank() -> JellyfinMusicCategory.TRACKS
+            else -> null
+        }
     } else {
         null
     }

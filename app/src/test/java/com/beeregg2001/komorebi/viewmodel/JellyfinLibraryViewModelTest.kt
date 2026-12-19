@@ -28,6 +28,8 @@ class JellyfinLibraryViewModelTest {
             listOf(
                 JellyfinLibraryFilter.FILTER_RESUME_ID,
                 JellyfinLibraryFilter.FILTER_ALL_ID,
+                JellyfinLibraryFilter.FILTER_MUSIC_ALL_ID,
+                JellyfinLibraryFilter.FILTER_MUSIC_KARAOKE_ID,
                 "v-music",
                 "v-playlists",
                 "v-movies",
@@ -35,7 +37,10 @@ class JellyfinLibraryViewModelTest {
             ),
             filters.map { it.id },
         )
-        assertEquals(listOf("続きから", "すべて", "Music", "Playlists", "映画", "アニメ"), filters.map { it.label })
+        assertEquals(
+            listOf("続きから", "すべて", "すべて", "カラオケ", "Music", "Playlists", "映画", "アニメ"),
+            filters.map { it.label },
+        )
     }
 
     @Test
@@ -228,6 +233,38 @@ class JellyfinLibraryViewModelTest {
             listOf("v-music", "v-playlists"),
             filtersForMode(all, JellyfinLibraryMode.MUSIC).map { it.id },
         )
+    }
+
+    @Test
+    fun resolveModeFilterId_prefersAllMusicAndKaraokeMixesAllLibraries() {
+        val all = listOf(
+            JellyfinLibraryFilter.Resume,
+            JellyfinLibraryFilter.All,
+            JellyfinLibraryFilter.AllMusic,
+            JellyfinLibraryFilter.Karaoke,
+            JellyfinLibraryFilter.View("v-movies", "映画", JellyfinCollectionType.MOVIES),
+            JellyfinLibraryFilter.View("v-music", "Music", JellyfinCollectionType.MUSIC),
+        )
+
+        assertEquals(
+            listOf(
+                JellyfinLibraryFilter.FILTER_MUSIC_ALL_ID,
+                JellyfinLibraryFilter.FILTER_MUSIC_KARAOKE_ID,
+                "v-music",
+            ),
+            filtersForMode(all, JellyfinLibraryMode.MUSIC).map { it.id },
+        )
+        assertEquals(
+            JellyfinLibraryFilter.FILTER_MUSIC_ALL_ID,
+            resolveModeFilterId(all, JellyfinLibraryMode.MUSIC, null),
+        )
+        assertEquals(
+            JellyfinLibraryFilter.FILTER_MUSIC_KARAOKE_ID,
+            resolveModeFilterId(all, JellyfinLibraryMode.MUSIC, JellyfinLibraryFilter.FILTER_MUSIC_KARAOKE_ID),
+        )
+        assertNull(resolveMusicParentId(JellyfinLibraryFilter.AllMusic, JellyfinMusicCategory.ALBUMS))
+        assertNull(resolveMusicParentId(JellyfinLibraryFilter.Karaoke, JellyfinMusicCategory.TRACKS))
+        assertEquals(listOf(JellyfinVodItem.TYPE_AUDIO), itemTypesForFilter(JellyfinLibraryFilter.Karaoke))
     }
 
     @Test

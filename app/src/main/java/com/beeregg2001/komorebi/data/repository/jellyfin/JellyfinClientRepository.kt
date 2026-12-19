@@ -324,6 +324,7 @@ class JellyfinClientRepository @Inject constructor(
         albumArtistIds: List<String> = emptyList(),
         artistIds: List<String> = emptyList(),
         favoritesOnly: Boolean = false,
+        hasLyrics: Boolean? = null,
         searchTerm: String? = null,
         sortBy: String = "SortName",
         sortOrder: String = "Ascending",
@@ -338,6 +339,7 @@ class JellyfinClientRepository @Inject constructor(
             albumArtistIds = albumArtistIds,
             artistIds = artistIds,
             filters = if (favoritesOnly) listOf("IsFavorite") else emptyList(),
+            hasLyrics = hasLyrics,
             searchTerm = searchTerm,
             sortBy = sortBy,
             sortOrder = sortOrder,
@@ -396,6 +398,7 @@ class JellyfinClientRepository @Inject constructor(
         albumId: String? = null,
         artistId: String? = null,
         favoritesOnly: Boolean = false,
+        hasLyrics: Boolean? = null,
         searchTerm: String? = null,
         sortBy: String = "SortName",
         sortOrder: String = "Ascending",
@@ -408,6 +411,7 @@ class JellyfinClientRepository @Inject constructor(
         albumIds = listOfNotNull(albumId?.trim()?.takeIf { it.isNotEmpty() }),
         artistIds = listOfNotNull(artistId?.trim()?.takeIf { it.isNotEmpty() }),
         favoritesOnly = favoritesOnly,
+        hasLyrics = hasLyrics,
         searchTerm = searchTerm,
         sortBy = sortBy,
         sortOrder = sortOrder,
@@ -601,6 +605,7 @@ class JellyfinClientRepository @Inject constructor(
         albumArtistIds: List<String> = emptyList(),
         artistIds: List<String> = emptyList(),
         filters: List<String> = emptyList(),
+        hasLyrics: Boolean? = null,
         searchTerm: String? = null,
         sortBy: String = "SortName",
         sortOrder: String = "Ascending",
@@ -641,6 +646,9 @@ class JellyfinClientRepository @Inject constructor(
         val cleanedFilters = filters.map { it.trim() }.filter { it.isNotEmpty() }
         if (cleanedFilters.isNotEmpty()) {
             urlBuilder.addQueryParameter("Filters", cleanedFilters.joinToString(","))
+        }
+        if (hasLyrics != null) {
+            urlBuilder.addQueryParameter("HasLyrics", hasLyrics.toString())
         }
         if (!searchTerm.isNullOrBlank()) {
             urlBuilder.addQueryParameter("SearchTerm", searchTerm.trim())
@@ -1277,6 +1285,7 @@ class JellyfinClientRepository @Inject constructor(
             channels = primaryAudioStream?.channels,
             audioBitrate = primaryAudioStream?.bitRate ?: firstMediaSource?.bitrate?.toInt(),
             childCount = dto.childCount,
+            hasLyrics = dto.hasLyrics == true,
         )
     }
 
