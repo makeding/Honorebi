@@ -130,10 +130,11 @@ class RecordViewModel @Inject constructor(
     val selectedDay: StateFlow<String?> = _selectedDay.asStateFlow()
 
     // ★ 追加: ソート状態の管理
-    private val _sortType = MutableStateFlow(RecordSortType.DATE)
+    private val sortPreferences = context.getSharedPreferences("record_sort", Context.MODE_PRIVATE)
+    private val _sortType = MutableStateFlow(RecordSortType.entries.firstOrNull { it.name == sortPreferences.getString("type", null) } ?: RecordSortType.DATE)
     val sortType: StateFlow<RecordSortType> = _sortType.asStateFlow()
 
-    private val _sortOrder = MutableStateFlow(RecordSortOrder.DESC)
+    private val _sortOrder = MutableStateFlow(RecordSortOrder.entries.firstOrNull { it.name == sortPreferences.getString("order", null) } ?: RecordSortOrder.DESC)
     val sortOrder: StateFlow<RecordSortOrder> = _sortOrder.asStateFlow()
 
     private val _activeSearchQuery = MutableStateFlow("")
@@ -453,6 +454,7 @@ class RecordViewModel @Inject constructor(
     fun setSort(type: RecordSortType, order: RecordSortOrder) {
         _sortType.value = type
         _sortOrder.value = order
+        sortPreferences.edit().putString("type", type.name).putString("order", order.name).apply()
     }
 
     fun updateListView(isList: Boolean) {
@@ -535,10 +537,6 @@ class RecordViewModel @Inject constructor(
             }
             else -> Unit
         }
-        if (category != RecordCategory.UNWATCHED) {
-            _sortType.value = RecordSortType.DATE
-            _sortOrder.value = RecordSortOrder.DESC
-        }
         _selectedCategory.value = category
         _selectedGenre.value = null
         _selectedChannelId.value = null
@@ -546,15 +544,11 @@ class RecordViewModel @Inject constructor(
     }
 
     fun updateGenre(genre: String?) {
-        _sortType.value = RecordSortType.DATE
-        _sortOrder.value = RecordSortOrder.DESC
         _selectedGenre.value = genre
         _selectedCategory.value = RecordCategory.GENRE
     }
 
     fun updateDay(day: String?) {
-        _sortType.value = RecordSortType.DATE
-        _sortOrder.value = RecordSortOrder.DESC
         _selectedDay.value = day
         _selectedCategory.value = RecordCategory.TIME
     }
@@ -563,8 +557,6 @@ class RecordViewModel @Inject constructor(
         _activeSeriesTitle.value = null
         _activeSearchQuery.value = ""
         _searchQuery.value = ""
-        _sortType.value = RecordSortType.DATE
-        _sortOrder.value = RecordSortOrder.DESC
         _selectedChannelId.value = channelId
         _selectedCategory.value = RecordCategory.CHANNEL
         _selectedGenre.value = null
@@ -582,8 +574,6 @@ class RecordViewModel @Inject constructor(
         currentSearchQuery = query
         if (query.isNotBlank() && !query.startsWith("series:")) addSearchHistory(query)
         _selectedCategory.value = RecordCategory.ALL
-        _sortType.value = RecordSortType.DATE
-        _sortOrder.value = RecordSortOrder.DESC
         _selectedGenre.value = null
         _selectedChannelId.value = null
         _selectedDay.value = null

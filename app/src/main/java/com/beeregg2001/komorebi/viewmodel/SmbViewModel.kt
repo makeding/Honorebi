@@ -64,10 +64,11 @@ class SmbViewModel @Inject constructor(
     private val SMB_KEY_HISTORY = "smb_history_list"
 
     // ★ 修正: ソート状態をUI側から監視・設定できるように公開
-    private val _sortType = MutableStateFlow(SmbSortType.NAME)
+    private val sortPreferences = context.getSharedPreferences("smb_sort", Context.MODE_PRIVATE)
+    private val _sortType = MutableStateFlow(SmbSortType.entries.firstOrNull { it.name == sortPreferences.getString("type", null) } ?: SmbSortType.NAME)
     val sortType: StateFlow<SmbSortType> = _sortType
 
-    private val _sortOrder = MutableStateFlow(SmbSortOrder.ASC)
+    private val _sortOrder = MutableStateFlow(SmbSortOrder.entries.firstOrNull { it.name == sortPreferences.getString("order", null) } ?: SmbSortOrder.ASC)
     val sortOrder: StateFlow<SmbSortOrder> = _sortOrder
 
     private val VLC_VIDEO_EXTENSIONS = setOf(
@@ -205,6 +206,7 @@ class SmbViewModel @Inject constructor(
     fun setSort(type: SmbSortType, order: SmbSortOrder) {
         _sortType.value = type
         _sortOrder.value = order
+        sortPreferences.edit().putString("type", type.name).putString("order", order.name).apply()
     }
 
     fun initSmb(resumePath: String? = null) {

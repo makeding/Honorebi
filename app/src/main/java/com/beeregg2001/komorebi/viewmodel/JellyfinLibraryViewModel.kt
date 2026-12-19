@@ -63,6 +63,7 @@ enum class JellyfinVodSortBy(val label: String, val apiSortBy: String) {
     DATE_ADDED("追加日順", "DateCreated"),
     PREMIERE_DATE("公開日順", "PremiereDate"),
     RATING("評価順", "CommunityRating"),
+    RANDOM("ランダム", "SortName"),
 }
 
 enum class JellyfinVodSortOrder(val label: String, val apiSortOrder: String) {
@@ -588,7 +589,7 @@ class JellyfinLibraryViewModel @Inject constructor(
     }
 
     fun setSort(sortBy: JellyfinVodSortBy, sortOrder: JellyfinVodSortOrder) {
-        if (_sortBy.value == sortBy && _sortOrder.value == sortOrder) return
+        if (_sortBy.value == sortBy && _sortOrder.value == sortOrder && sortBy != JellyfinVodSortBy.RANDOM) return
         _sortBy.value = sortBy
         _sortOrder.value = sortOrder
         loadItems(reset = true)
@@ -1071,6 +1072,7 @@ class JellyfinLibraryViewModel @Inject constructor(
         category: JellyfinMusicCategory,
         search: String?,
         startIndex: Int,
+        limit: Int = PAGE_SIZE,
     ) = when (category) {
         JellyfinMusicCategory.ALBUMS -> jellyfinRepository.getMusicAlbums(
             config = config,
@@ -1079,7 +1081,7 @@ class JellyfinLibraryViewModel @Inject constructor(
             sortBy = _sortBy.value.apiSortBy,
             sortOrder = _sortOrder.value.apiSortOrder,
             startIndex = startIndex,
-            limit = PAGE_SIZE,
+            limit = limit,
         )
         JellyfinMusicCategory.ARTISTS -> jellyfinRepository.getMusicArtists(
             config = config,
@@ -1088,7 +1090,7 @@ class JellyfinLibraryViewModel @Inject constructor(
             sortBy = _sortBy.value.apiSortBy,
             sortOrder = _sortOrder.value.apiSortOrder,
             startIndex = startIndex,
-            limit = PAGE_SIZE,
+            limit = limit,
         )
         JellyfinMusicCategory.PLAYLISTS -> jellyfinRepository.getPlaylists(
             config = config,
@@ -1097,7 +1099,7 @@ class JellyfinLibraryViewModel @Inject constructor(
             sortBy = _sortBy.value.apiSortBy,
             sortOrder = _sortOrder.value.apiSortOrder,
             startIndex = startIndex,
-            limit = PAGE_SIZE,
+            limit = limit,
         )
         JellyfinMusicCategory.FAVORITES -> jellyfinRepository.getMusicTracks(
             config = config,
@@ -1107,7 +1109,7 @@ class JellyfinLibraryViewModel @Inject constructor(
             sortBy = _sortBy.value.apiSortBy,
             sortOrder = _sortOrder.value.apiSortOrder,
             startIndex = startIndex,
-            limit = PAGE_SIZE,
+            limit = limit,
         )
         JellyfinMusicCategory.FAVORITES_WITH_LYRICS -> jellyfinRepository.getLyricAudioItems(
                 config = config,
@@ -1117,7 +1119,7 @@ class JellyfinLibraryViewModel @Inject constructor(
                 sortBy = _sortBy.value.apiSortBy,
                 sortOrder = _sortOrder.value.apiSortOrder,
                 startIndex = startIndex,
-                limit = PAGE_SIZE,
+                limit = limit,
             )
         JellyfinMusicCategory.TRACKS -> jellyfinRepository.getMusicTracks(
                 config = config,
@@ -1126,7 +1128,7 @@ class JellyfinLibraryViewModel @Inject constructor(
                 sortBy = _sortBy.value.apiSortBy,
                 sortOrder = _sortOrder.value.apiSortOrder,
                 startIndex = startIndex,
-                limit = PAGE_SIZE,
+                limit = limit,
             )
     }
 
@@ -1164,6 +1166,38 @@ class JellyfinLibraryViewModel @Inject constructor(
                         resumeAutoFallback = false
                         _errorMessage.value = err.message ?: "再生中のアイテムを取得できませんでした。"
                     }
+            } else if (_sortBy.value == JellyfinVodSortBy.RANDOM &&
+                (!filter.isMusicOrPlaylistsFilter() || _activeMusicCategory.value != null || search != null)) {
+                try {
+                    val collected = mutableListOf<JellyfinVodItem>()
+                    var total: Int
+                    do {
+                        val page = if (filter.isMusicOrPlaylistsFilter()) {
+                            loadMusicCategoryPage(config, filter, _activeMusicCategory.value ?: JellyfinMusicCategory.TRACKS, search, collected.size, 500)
+                        } else {
+                            jellyfinRepository.getVodItems(
+                                config = config,
+                                parentId = (filter as? JellyfinLibraryFilter.View)?.id,
+                                itemTypes = itemTypesForFilter(filter),
+                                searchTerm = search,
+                                sortBy = "SortName",
+                                sortOrder = "Ascending",
+                                startIndex = collected.size,
+                                limit = 500,
+                            )
+                        }.getOrThrow()
+                        collected.addAll(page.items)
+                        total = page.totalRecordCount
+                    } while (page.items.isNotEmpty() && collected.size < total)
+                    collected.shuffle()
+                    _items.value = collected
+                    _totalCount.value = collected.size
+                    _errorMessage.value = null
+                } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                    throw cancelled
+                } catch (error: Exception) {
+                    _errorMessage.value = error.message ?: "ライブラリの取得に失敗しました。"
+                }
             } else if (filter.isMusicOrPlaylistsFilter()) {
                 val category = _activeMusicCategory.value
                 if (category == null && search == null) {

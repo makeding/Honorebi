@@ -1391,8 +1391,7 @@ private fun KaraFinCenteredLyricsViewport(
         entries.drop(focusedEntryIndex + 1)
     }
     val uppermostKey = previousListState.layoutInfo.visibleItemsInfo
-        .filter { it.offset >= 0 && it.offset + it.size <= previousListState.layoutInfo.viewportEndOffset }
-        .minByOrNull { it.offset }?.key ?: entries[focusedEntryIndex].key
+        .maxByOrNull { it.index }?.key ?: entries[focusedEntryIndex].key
 
     val rowContent: @Composable (KaraokeTimelineEntry) -> Unit = { entry ->
         when (entry) {

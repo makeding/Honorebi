@@ -1763,7 +1763,7 @@ private fun JellyfinTopBar(
                             Icon(Icons.Default.Sort, contentDescription = "並び替え", modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(6.dp))
                             Text(
-                                text = "${sortBy.label} (${if (sortOrder == JellyfinVodSortOrder.ASC) "↑" else "↓"})",
+                                text = if (sortBy == JellyfinVodSortBy.RANDOM) sortBy.label else "${sortBy.label} (${if (sortOrder == JellyfinVodSortOrder.ASC) "↑" else "↓"})",
                                 style = centeredLabelMedium,
                                 maxLines = 1,
                             )
@@ -2395,7 +2395,7 @@ private fun JellyfinSortDialog(
                 Spacer(Modifier.height(14.dp))
                 JellyfinVodSortBy.entries.forEachIndexed { idx, option ->
                     val isSelected = option == currentSortBy
-                    val nextOrder = if (isSelected) {
+                    val nextOrder = if (isSelected && option != JellyfinVodSortBy.RANDOM) {
                         if (currentSortOrder == JellyfinVodSortOrder.ASC) JellyfinVodSortOrder.DESC else JellyfinVodSortOrder.ASC
                     } else {
                         JellyfinVodSortOrder.ASC
@@ -2426,11 +2426,13 @@ private fun JellyfinSortDialog(
                                 modifier = Modifier.weight(1f),
                             )
                             if (isSelected) {
-                                Text(
-                                    text = currentSortOrder.label,
-                                    style = MaterialTheme.typography.labelMedium,
-                                )
-                                Spacer(Modifier.width(8.dp))
+                                if (option != JellyfinVodSortBy.RANDOM) {
+                                    Text(
+                                        text = currentSortOrder.label,
+                                        style = MaterialTheme.typography.labelMedium,
+                                    )
+                                    Spacer(Modifier.width(8.dp))
+                                }
                                 Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(18.dp))
                             }
                         }
