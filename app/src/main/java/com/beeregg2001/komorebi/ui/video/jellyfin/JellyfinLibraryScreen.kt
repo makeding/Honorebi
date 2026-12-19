@@ -771,7 +771,7 @@ fun JellyfinLibraryScreen(
             },
     ) {
         val isRootTopBar = !isSearchBarVisible && musicCategoryTitle == null && activeDetailTitle == null
-        val topInset = if (isRootTopBar || activeDetailTitle != null) 14.dp else 56.dp
+        val topInset = 14.dp
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -828,8 +828,11 @@ fun JellyfinLibraryScreen(
                 onClearSearch = viewModel::clearSearch,
                 onOpenSort = { isSortMenuOpen = true },
                 modifier = Modifier
-                    .fillMaxWidth(if (activeDetailTitle != null) 0.5f else 1f)
-                    .padding(horizontal = ContentVisualInset),
+                    .fillMaxWidth()
+                    .padding(
+                        start = ContentVisualInset,
+                        end = ContentVisualInset + if (isRootTopBar) 0.dp else 320.dp,
+                    ),
             )
 
             val isFlatCardView = !isMusicViewSelected &&
