@@ -2,6 +2,7 @@
 
 package com.beeregg2001.komorebi.ui.video.player
 
+import android.view.View
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -44,6 +45,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.text.Cue
 import com.beeregg2001.komorebi.common.UserFacingFailure
 import com.beeregg2001.komorebi.common.safeRequestFocusWithRetry
 import com.beeregg2001.komorebi.data.remote.HonomiRemoteSubtitleLanguage
@@ -169,13 +171,22 @@ private fun SmbPlayerContent(
     var externalSmbSubtitles by remember(metadata.stableId) { mutableStateOf(emptyList<SmbSubtitleTrack>()) }
     var selectedSmbSubtitleId by remember(metadata.stableId) { mutableStateOf<String?>(null) }
     var smbSubtitleShiftMs by remember(metadata.stableId) { mutableLongStateOf(0L) }
-    var embeddedCueTexts by remember(metadata.stableId) { mutableStateOf(emptyList<String>()) }
+    var embeddedCues by remember(metadata.stableId) { mutableStateOf(emptyList<Cue>()) }
     var liveSubtitlePositionMs by remember(metadata.stableId) { mutableLongStateOf(initialPositionMs.coerceAtLeast(0L)) }
     val allSmbSubtitleTracks = remember(embeddedSmbSubtitles, externalSmbSubtitles) {
         embeddedSmbSubtitles + externalSmbSubtitles
     }
     val activeSmbSubtitleTrack = remember(allSmbSubtitleTracks, selectedSmbSubtitleId, state.isSubtitleEnabled) {
         if (state.isSubtitleEnabled) allSmbSubtitleTracks.firstOrNull { it.id == selectedSmbSubtitleId } else null
+    }
+    val isEmbeddedSelected = activeSmbSubtitleTrack?.sourceType == SmbSubtitleSourceType.EMBEDDED
+    val useMedia3SubtitleView = isEmbeddedSelected && embeddedCues.any { it.bitmap != null }
+    val embeddedCueTexts = if (isEmbeddedSelected && !useMedia3SubtitleView) {
+        embeddedCues.mapNotNull { cue ->
+            cue.text?.toString()?.trim()?.takeIf { it.isNotEmpty() }
+        }
+    } else {
+        emptyList()
     }
     val smbSubtitleSummary = remember(state.isSubtitleEnabled, activeSmbSubtitleTrack, allSmbSubtitleTracks, smbSubtitleShiftMs) {
         if (!state.isSubtitleEnabled || activeSmbSubtitleTrack == null) {
@@ -648,14 +659,14 @@ private fun SmbPlayerContent(
             }
 
             override fun onCues(cueGroup: androidx.media3.common.text.CueGroup) {
-                embeddedCueTexts = cueGroup.cues
-                    .mapNotNull { it.text?.toString()?.trim()?.takeIf { t -> t.isNotEmpty() } }
+                embeddedCues = cueGroup.cues
             }
         }
         player.addListener(listener)
         onDispose { player.removeListener(listener) }
     }
     LaunchedEffect(player, activeSmbSubtitleTrack, state.isSubtitleEnabled) {
+        embeddedCues = emptyList()
         val builder = player.trackSelectionParameters.buildUpon()
         if (state.isSubtitleEnabled && activeSmbSubtitleTrack?.sourceType == SmbSubtitleSourceType.EMBEDDED) {
             val group = player.currentTracks.groups.getOrNull(activeSmbSubtitleTrack.embeddedGroupIndex)
@@ -675,9 +686,6 @@ private fun SmbPlayerContent(
                 .clearOverridesOfType(C.TRACK_TYPE_TEXT)
         }
         player.trackSelectionParameters = builder.build()
-        if (activeSmbSubtitleTrack?.sourceType != SmbSubtitleSourceType.EMBEDDED) {
-            embeddedCueTexts = emptyList()
-        }
     }
     LaunchedEffect(
         player,
@@ -851,6 +859,15 @@ private fun SmbPlayerContent(
     ) {
         PlayerSurface(
             player = player,
+            onViewCreated = { view ->
+                view.subtitleView?.visibility = View.INVISIBLE
+            },
+            onViewUpdated = { view ->
+                val targetVisibility = if (useMedia3SubtitleView) View.VISIBLE else View.INVISIBLE
+                if (view.subtitleView?.visibility != targetVisibility) {
+                    view.subtitleView?.visibility = targetVisibility
+                }
+            },
             modifier = Modifier
                 .fillMaxSize()
                 .graphicsLayer {
@@ -875,12 +892,12 @@ private fun SmbPlayerContent(
                 ),
         )
         SmbSubtitleOverlay(
-            visible = state.isSubtitleEnabled && activeSmbSubtitleTrack != null,
+            visible = state.isSubtitleEnabled && activeSmbSubtitleTrack != null && !useMedia3SubtitleView,
             cues = activeSmbSubtitleTrack?.cues.orEmpty(),
             positionMs = liveSubtitlePositionMs,
             shiftMs = smbSubtitleShiftMs,
             embeddedCueTexts = embeddedCueTexts,
-            isEmbeddedSelected = activeSmbSubtitleTrack?.sourceType == SmbSubtitleSourceType.EMBEDDED,
+            isEmbeddedSelected = isEmbeddedSelected,
             subtitleStyle = smbSubtitleStyle,
             subtitleSize = smbSubtitleSize,
             avoidanceObstacles = subtitleAvoidanceObstacles,
