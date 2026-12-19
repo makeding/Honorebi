@@ -85,7 +85,7 @@ import com.beeregg2001.komorebi.ui.theme.TvRailSelectedIndicatorVerticalInset
 import com.beeregg2001.komorebi.ui.theme.TvRailSelectedIndicatorWidth
 import kotlinx.coroutines.delay
 
-private val RAIL_ITEM_HEIGHT = 48.dp
+private val RAIL_ITEM_HEIGHT = 44.dp
 private val RAIL_ICON_SIZE = 24.dp
 private val RAIL_ITEM_HORIZONTAL_INSET = 8.dp
 private val RAIL_ITEM_VERTICAL_INSET = 2.dp
@@ -432,6 +432,7 @@ internal fun LauncherNavRail(
         Spacer(modifier = Modifier.height(4.dp))
         RailVersionFooter(
             isFocused = isVersionFocused,
+            isExpanded = isExpanded,
             labelAlpha = labelAlpha,
             fullVersion = "v${BuildConfig.VERSION_NAME.substringBefore("-")} (${BuildConfig.VERSION_CODE})",
             contentColor = if (isVersionFocused) colors.textPrimary else colors.textSecondary.copy(alpha = 0.72f),
@@ -475,6 +476,7 @@ internal fun LauncherNavRail(
 @Composable
 private fun RailVersionFooter(
     isFocused: Boolean,
+    isExpanded: Boolean,
     labelAlpha: Float,
     fullVersion: String,
     contentColor: Color,
@@ -496,7 +498,9 @@ private fun RailVersionFooter(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(modifier = Modifier.width(TvRailCollapsedWidth).fillMaxHeight(), contentAlignment = Alignment.Center) {
-            Icon(Icons.Default.Info, contentDescription = fullVersion, tint = contentColor, modifier = Modifier.size(20.dp).graphicsLayer { alpha = labelAlpha })
+            if (isExpanded) {
+                Icon(Icons.Default.Info, contentDescription = fullVersion, tint = contentColor, modifier = Modifier.size(20.dp).graphicsLayer { alpha = labelAlpha })
+            }
         }
         if (labelAlpha > 0f) {
             Text(text = fullVersion, style = MaterialTheme.typography.labelMedium, color = contentColor, maxLines = 1, softWrap = false, modifier = Modifier.padding(end = 12.dp).graphicsLayer { alpha = labelAlpha })

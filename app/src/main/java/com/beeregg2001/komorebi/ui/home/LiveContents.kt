@@ -286,7 +286,7 @@ fun LiveContent(
                             listState.firstVisibleItemScrollOffset == 0
                     },
                     topSafeInset = if (showGenreChips) 17.dp else 68.dp,
-                    bottomSafeInset = 64.dp,
+                    bottomSafeInset = 200.dp,
                 ) {
                     LazyColumn(
                         state = listState,

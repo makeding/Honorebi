@@ -10,6 +10,7 @@ import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinServerConfig
 import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinVodItem
 import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinVodPlaybackInfo
 import com.beeregg2001.komorebi.data.repository.jellyfin.JellyfinClientRepository
+import com.beeregg2001.komorebi.data.repository.jellyfin.JellyfinQueueResumeRepository
 import com.beeregg2001.komorebi.ui.video.player.AudioSidePanelTab
 import com.beeregg2001.komorebi.ui.video.player.JellyfinAudioRepeatMode
 import com.beeregg2001.komorebi.ui.video.player.LyricsPresentationMode
@@ -83,6 +84,7 @@ class JellyfinAudioPlayerViewModelTest {
             jellyfinRepository = jellyfinRepository,
             settingsRepository = settingsRepository,
             reportDispatcher = Dispatchers.IO,
+            resumeRepository = JellyfinQueueResumeRepository(OkHttpClient()),
         )
     }
 

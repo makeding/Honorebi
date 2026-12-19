@@ -509,6 +509,7 @@ fun JellyfinAudioPlayerScreen(
                 if (reason == Player.DISCONTINUITY_REASON_SEEK && latestHasReportedStart) {
                     latestPlaybackInfo?.let { info ->
                         viewModel.reportPlaybackProgress(latestServerConfig, info, newPosition.positionMs, !player.isPlaying)
+                        viewModel.saveResume(latestServerConfig, latestQueue, latestOriginalQueue, latestIndex, newPosition.positionMs, latestRepeatName, latestShuffled)
                     }
                 }
             }
