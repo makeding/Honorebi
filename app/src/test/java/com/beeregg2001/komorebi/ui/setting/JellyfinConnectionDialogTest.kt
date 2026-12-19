@@ -44,6 +44,8 @@ class JellyfinConnectionDialogTest {
                     Result.success(Unit)
                 },
                 onDisconnect = { disconnected = true },
+                onQuickStart = { error("Quick Connect is not used by this test") },
+                onQuickPoll = { false },
             )
         }
 

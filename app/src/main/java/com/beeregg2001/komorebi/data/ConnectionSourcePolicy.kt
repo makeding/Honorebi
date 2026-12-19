@@ -88,7 +88,7 @@ data class ConnectionSettingsSnapshot(
     val headerProfiles: ConnectionHeaderProfiles = ConnectionHeaderProfiles(),
     val smbServers: List<ConnectionSmbSettings> = emptyList(),
     val jellyfin: ConnectionJellyfinSettings = ConnectionJellyfinSettings(),
-    val account: ConnectionAccountSettings = ConnectionAccountSettings(),
+    val account: ConnectionAccountSettings? = null,
 )
 
 internal fun ConnectionSettingsSnapshot.recordCacheIdentity(): String? =
