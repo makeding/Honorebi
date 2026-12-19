@@ -722,6 +722,7 @@ private fun JellyfinMusicCategoryGrid(
             )
             JellyfinMusicCategoryTile(
                 title = JellyfinMusicCategory.FAVORITES_WITH_LYRICS.label,
+                titleMaxLines = 2,
                 subtitle = null,
                 icon = Icons.Default.MusicNote,
                 onClick = { onOpenCategory(JellyfinMusicCategory.FAVORITES_WITH_LYRICS) },
@@ -745,6 +746,7 @@ private fun JellyfinMusicCategoryTile(
     icon: ImageVector,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    titleMaxLines: Int = 1,
 ) {
     val colors = KomorebiTheme.colors
     var isFocused by remember { mutableStateOf(false) }
@@ -788,7 +790,7 @@ private fun JellyfinMusicCategoryTile(
                     text = title,
                     style = MaterialTheme.typography.titleSmall,
                     color = colors.textPrimary,
-                    maxLines = 1,
+                    maxLines = titleMaxLines,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
