@@ -81,6 +81,11 @@ class JellyfinAudioPlayerViewModel internal constructor(
         reportedPlaylistItemId = reportedQueue.getOrNull(currentIndex)?.playlistItemId
     }
 
+    fun syncSessionQueue(config: JellyfinServerConfig) {
+        val queue = reportedQueue
+        reportScope.launch { jellyfinRepository.syncSessionQueue(config, queue) }
+    }
+
     private val lyricsCache = object : LinkedHashMap<String, List<JellyfinLyricLine>>(32, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, List<JellyfinLyricLine>>?): Boolean =
             size > MAX_CACHED_LYRICS
@@ -280,6 +285,7 @@ class JellyfinAudioPlayerViewModel internal constructor(
                 queue = queue,
                 playlistItemId = playlistItemId,
             )
+            jellyfinRepository.syncSessionQueue(config, queue)
         }
     }
 

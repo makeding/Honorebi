@@ -528,7 +528,10 @@ data class JellyfinRubySpan(
     @SerializedName("ruby") val ruby: String? = null,
 )
 
-data class JellyfinRubyCapabilities(@SerializedName("rubySupported") val rubySupported: Boolean = false)
+data class JellyfinRubyCapabilities(
+    @SerializedName("rubySupported") val rubySupported: Boolean = false,
+    @SerializedName("sessionQueueSupported") val sessionQueueSupported: Boolean = false,
+)
 data class JellyfinRubyResponse(@SerializedName("lines") val lines: List<List<JellyfinRubySpan>>)
 
 data class JellyfinLyricLine(

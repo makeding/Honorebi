@@ -357,6 +357,7 @@ fun JellyfinAudioPlayerScreen(
         val info = playbackInfo
         if (hasReportedStart && info != null && info.itemId == currentTrack.id) {
             viewModel.reportPlaybackProgress(serverConfig, info, currentAudioPositionMs(player, positionMs), !player.isPlaying)
+            viewModel.syncSessionQueue(serverConfig)
         }
     }
     EnforcePlaybackLifecycle(player)

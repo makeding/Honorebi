@@ -1013,6 +1013,19 @@ class JellyfinClientRepository @Inject constructor(
         )
     }
 
+    suspend fun syncSessionQueue(config: JellyfinServerConfig, queue: List<JellyfinQueueItem>): Result<Unit> = runCatching {
+        val baseUrl = requireReadyConfig(config)
+        val capabilitiesUrl = baseUrl.newBuilder().addPathSegments("HLrcLib/Capabilities").build()
+        val capabilities = executeJson<JellyfinRubyCapabilities>(authorizedRequestBuilder(capabilitiesUrl, baseUrl, config).get().build())
+        if (capabilities.sessionQueueSupported) {
+            val url = baseUrl.newBuilder().addPathSegments("HLrcLib/SessionQueue").build()
+            val request = authorizedRequestBuilder(url, baseUrl, config)
+                .post(gson.toJson(queue).toRequestBody(JSON_MEDIA_TYPE)).build()
+            executeRaw(request)
+        }
+        Unit
+    }
+
     suspend fun reportPlaybackStarted(
         config: JellyfinServerConfig,
         itemId: String,
