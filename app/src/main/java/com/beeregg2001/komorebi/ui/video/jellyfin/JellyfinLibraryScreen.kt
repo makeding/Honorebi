@@ -211,6 +211,7 @@ fun JellyfinLibraryScreen(
     var isSearchBarVisible by remember { mutableStateOf(false) }
     var isSortMenuOpen by remember { mutableStateOf(false) }
     var contentHasFocus by remember { mutableStateOf(false) }
+    var topBarHasFocus by remember { mutableStateOf(false) }
     var entryFocusPending by remember { mutableStateOf(false) }
     var focusedItem by remember { mutableStateOf<JellyfinVodItem?>(null) }
     var lastLaunchedFromMusicHero by remember { mutableStateOf(false) }
@@ -336,7 +337,7 @@ fun JellyfinLibraryScreen(
                 pendingBackMusicCategory != null ||
                 pendingArtistAlbumFocusId != null ||
                 entryFocusPending ||
-                contentHasFocus
+                (contentHasFocus && !topBarHasFocus)
             )
         if (!canRequestFocus) return@LaunchedEffect
 
@@ -830,6 +831,7 @@ fun JellyfinLibraryScreen(
                 onOpenSort = { isSortMenuOpen = true },
                 modifier = Modifier
                     .fillMaxWidth()
+                    .onFocusChanged { topBarHasFocus = it.hasFocus }
                     .padding(
                         start = ContentVisualInset,
                         end = ContentVisualInset + if (isRootTopBar) 0.dp else 320.dp,
@@ -1725,7 +1727,7 @@ private fun JellyfinTopBar(
                             }
                             up = topBarFocusRequester
                             down = row1DownRequester
-                            if (!showSortButton) right = FocusRequester.Cancel
+                            if (!showSortButton) right = topBarFocusRequester
                         },
                     colors = iconButtonColors,
                 ) {
@@ -1743,7 +1745,7 @@ private fun JellyfinTopBar(
                             .focusProperties {
                                 up = topBarFocusRequester
                                 down = row1DownRequester
-                                right = FocusRequester.Cancel
+                                right = topBarFocusRequester
                             },
                         shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(19.dp)),
                         colors = ClickableSurfaceDefaults.colors(
