@@ -464,19 +464,11 @@ fun SplitModeLyricsPanel(
     when {
         isLoading -> {
             Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    CircularProgressIndicator(
-                        color = colors.accent,
-                        modifier = Modifier.size(32.dp),
-                        strokeWidth = 3.dp,
-                    )
-                    Spacer(Modifier.height(12.dp))
-                    Text(
-                        text = "歌詞を読み込み中...",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = Color.White.copy(alpha = 0.72f),
-                    )
-                }
+                CircularProgressIndicator(
+                    color = colors.accent,
+                    modifier = Modifier.size(24.dp),
+                    strokeWidth = 2.dp,
+                )
             }
         }
 
@@ -695,6 +687,7 @@ fun SplitModeLyricsPanel(
 fun JellyfinAudioKaraokeStage(
     track: JellyfinVodItem,
     artworkUrl: String,
+    artistLogoUrl: String?,
     serverConfig: JellyfinServerConfig,
     lyrics: List<JellyfinLyricLine>,
     isLyricsLoading: Boolean,
@@ -729,6 +722,13 @@ fun JellyfinAudioKaraokeStage(
 ) {
     val colors = KomorebiTheme.colors
     val context = LocalContext.current
+    val artistLogoRequest = remember(artistLogoUrl, serverConfig) {
+        artistLogoUrl?.let {
+            ImageRequest.Builder(context).data(it)
+                .addHeader(JellyfinAuthHeader.HEADER_NAME, JellyfinAuthHeader.build(serverConfig))
+                .size(240, 96).build()
+        }
+    }
     val mode = remember(lyrics) { resolveLyricsPresentationMode(lyrics) }
     val timeline = remember(lyrics, durationMs, isLyricsLoading) {
         if (isLyricsLoading || mode != LyricsPresentationMode.SYNCED) null
@@ -873,6 +873,7 @@ fun JellyfinAudioKaraokeStage(
             KaraFinLyricsHeader(
                 track = track,
                 smallArtRequest = smallArtRequest,
+                artistLogoRequest = artistLogoRequest,
                 positionMs = currentPos,
                 durationMs = durationMs,
                 isPlaying = isPlaying,
@@ -959,22 +960,11 @@ fun JellyfinAudioKaraokeStage(
             Box(modifier = stageModifier) {
                 when {
                     isLyricsLoading -> {
-                        Column(
-                            modifier = Modifier.align(Alignment.CenterStart),
-                            verticalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                            CircularProgressIndicator(
-                                color = colors.accent,
-                                modifier = Modifier.size(32.dp),
-                                strokeWidth = 3.dp,
-                            )
-                            Text(
-                                text = "歌詞を読み込み中...",
-                                fontSize = 20.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = Color.White,
-                            )
-                        }
+                        CircularProgressIndicator(
+                            color = colors.accent,
+                            modifier = Modifier.align(Alignment.Center).size(24.dp),
+                            strokeWidth = 2.dp,
+                        )
                     }
 
                     timeline != null -> {
@@ -1154,6 +1144,7 @@ fun JellyfinAudioKaraokeStage(
 private fun KaraFinLyricsHeader(
     track: JellyfinVodItem,
     smallArtRequest: ImageRequest?,
+    artistLogoRequest: ImageRequest?,
     positionMs: Long,
     durationMs: Long,
     isPlaying: Boolean,
@@ -1253,13 +1244,21 @@ private fun KaraFinLyricsHeader(
                     track.displayArtist.takeIf { it.isNotBlank() },
                     track.albumName?.takeIf { it.isNotBlank() },
                 ).joinToString(" · ")
-                Text(
-                    text = subtitle.ifBlank { " " },
-                    fontSize = 16.sp,
-                    color = Color.White.copy(alpha = 0.78f),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(modifier = Modifier.width(54.dp).height(24.dp), contentAlignment = Alignment.CenterStart) {
+                        if (artistLogoRequest != null) {
+                            AsyncImage(model = artistLogoRequest, contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
+                        }
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = subtitle.ifBlank { " " },
+                        fontSize = 16.sp,
+                        color = Color.White.copy(alpha = 0.78f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
 
             if (showNextTrackPreview) {

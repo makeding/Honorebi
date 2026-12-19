@@ -275,6 +275,10 @@ fun JellyfinAudioPlayerScreen(
     LaunchedEffect(currentTrack.id) {
         audioVariant = viewModel.getAudioVariant(currentTrack)
     }
+    var artistLogoUrl by remember(currentTrack.id) { mutableStateOf<String?>(null) }
+    LaunchedEffect(currentTrack.id) {
+        artistLogoUrl = viewModel.getArtistLogoUrl(currentTrack)
+    }
 
     var isKaraokeMode by remember { mutableStateOf(false) }
     var focusQueueOnEntry by remember { mutableStateOf(false) }
@@ -767,6 +771,7 @@ fun JellyfinAudioPlayerScreen(
             JellyfinAudioKaraokeStage(
                 track = currentTrack,
                 artworkUrl = backdropUrl,
+                artistLogoUrl = artistLogoUrl,
                 serverConfig = serverConfig,
                 lyrics = effectiveLyrics,
                 isLyricsLoading = effectiveLyricsLoading,

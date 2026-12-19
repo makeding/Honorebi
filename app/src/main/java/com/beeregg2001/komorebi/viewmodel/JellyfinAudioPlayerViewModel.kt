@@ -124,6 +124,14 @@ class JellyfinAudioPlayerViewModel internal constructor(
         return jellyfinRepository.getAudioVariant(config, item.id, albumId).getOrNull()
     }
 
+    suspend fun getArtistLogoUrl(item: JellyfinVodItem): String? {
+        val artistName = item.artists.firstOrNull() ?: item.albumArtist ?: return null
+        val config = settingsRepository.jellyfinSettingsSnapshot().toServerConfig()
+        val artists = jellyfinRepository.getMusicArtists(config, searchTerm = artistName, limit = 20).getOrNull()?.items ?: return null
+        val artist = artists.firstOrNull { it.name.equals(artistName, ignoreCase = true) && it.hasLogoImage } ?: return null
+        return jellyfinRepository.getItemImageUrl(config, artist.logoItemId ?: artist.id, "Logo", 240, 96)
+    }
+
     fun loadTrack(item: JellyfinVodItem, startPositionMs: Long = 0L) {
         _activeTrackId.value = item.id
         resolvePlayback(item, startPositionMs)
