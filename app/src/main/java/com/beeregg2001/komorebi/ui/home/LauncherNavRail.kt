@@ -430,7 +430,6 @@ internal fun LauncherNavRail(
         )
 
         Spacer(modifier = Modifier.height(4.dp))
-
         RailVersionFooter(
             isFocused = isVersionFocused,
             labelAlpha = labelAlpha,
@@ -454,19 +453,14 @@ internal fun LauncherNavRail(
                     }
                 }
                 .onPreviewKeyEvent { event ->
-                    if (event.type == KeyEventType.KeyDown &&
-                        event.key == Key.DirectionRight &&
-                        controller.isActiveContentReady
-                    ) {
+                    if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionRight && controller.isActiveContentReady) {
                         val activeTab = controller.selectedTab
                         onPrepareEnterContent()
                         if (!controller.contentRequester(activeTab).safeRequestFocus("RailVersionRight")) {
                             focusManager.moveFocus(FocusDirection.Right)
                         }
                         true
-                    } else {
-                        false
-                    }
+                    } else false
                 }
                 .clickable(
                     enabled = effectiveSettingsCanFocus,
@@ -487,63 +481,25 @@ private fun RailVersionFooter(
     modifier: Modifier = Modifier,
 ) {
     val colors = KomorebiTheme.colors
-
     Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(34.dp)
-            .drawBehind {
-                val insetX = RAIL_ITEM_HORIZONTAL_INSET.toPx()
-                val insetY = 2.dp.toPx()
-                val cornerPx = TvCardRadiusListRow.toPx()
-                val bgTopLeft = Offset(insetX, insetY)
-                val bgSize = Size(
-                    width = (size.width - insetX * 2f).coerceAtLeast(0f),
-                    height = (size.height - insetY * 2f).coerceAtLeast(0f),
-                )
-                if (isFocused) {
-                    drawRoundRect(
-                        color = colors.surface2,
-                        topLeft = bgTopLeft,
-                        size = bgSize,
-                        cornerRadius = CornerRadius(cornerPx, cornerPx),
-                    )
-                    drawRoundRect(
-                        color = colors.accent,
-                        topLeft = bgTopLeft,
-                        size = bgSize,
-                        cornerRadius = CornerRadius(cornerPx, cornerPx),
-                        style = Stroke(width = TvCardFocusBorderWidth.toPx()),
-                    )
-                }
-            },
+        modifier = modifier.fillMaxWidth().height(34.dp).drawBehind {
+            val insetX = RAIL_ITEM_HORIZONTAL_INSET.toPx()
+            val insetY = 2.dp.toPx()
+            val cornerPx = TvCardRadiusListRow.toPx()
+            val bgTopLeft = Offset(insetX, insetY)
+            val bgSize = Size((size.width - insetX * 2f).coerceAtLeast(0f), (size.height - insetY * 2f).coerceAtLeast(0f))
+            if (isFocused) {
+                drawRoundRect(colors.surface2, bgTopLeft, bgSize, CornerRadius(cornerPx, cornerPx))
+                drawRoundRect(colors.accent, bgTopLeft, bgSize, CornerRadius(cornerPx, cornerPx), style = Stroke(width = TvCardFocusBorderWidth.toPx()))
+            }
+        },
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(
-            modifier = Modifier
-                .width(TvRailCollapsedWidth)
-                .fillMaxHeight(),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = Icons.Default.Info,
-                contentDescription = fullVersion,
-                tint = contentColor,
-                modifier = Modifier.size(20.dp),
-            )
+        Box(modifier = Modifier.width(TvRailCollapsedWidth).fillMaxHeight(), contentAlignment = Alignment.Center) {
+            Icon(Icons.Default.Info, contentDescription = fullVersion, tint = contentColor, modifier = Modifier.size(20.dp).graphicsLayer { alpha = labelAlpha })
         }
-
         if (labelAlpha > 0f) {
-            Text(
-                text = fullVersion,
-                style = MaterialTheme.typography.labelMedium,
-                color = contentColor,
-                maxLines = 1,
-                softWrap = false,
-                modifier = Modifier
-                    .padding(end = 12.dp)
-                    .graphicsLayer { alpha = labelAlpha },
-            )
+            Text(text = fullVersion, style = MaterialTheme.typography.labelMedium, color = contentColor, maxLines = 1, softWrap = false, modifier = Modifier.padding(end = 12.dp).graphicsLayer { alpha = labelAlpha })
         }
     }
 }

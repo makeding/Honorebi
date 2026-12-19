@@ -771,7 +771,7 @@ fun JellyfinLibraryScreen(
             },
     ) {
         val isRootTopBar = !isSearchBarVisible && musicCategoryTitle == null && activeDetailTitle == null
-        val topInset = if (isRootTopBar) 14.dp else 56.dp
+        val topInset = if (isRootTopBar || activeDetailTitle != null) 14.dp else 56.dp
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -828,7 +828,7 @@ fun JellyfinLibraryScreen(
                 onClearSearch = viewModel::clearSearch,
                 onOpenSort = { isSortMenuOpen = true },
                 modifier = Modifier
-                    .fillMaxWidth()
+                    .fillMaxWidth(if (activeDetailTitle != null) 0.5f else 1f)
                     .padding(horizontal = ContentVisualInset),
             )
 
@@ -1551,6 +1551,7 @@ private fun JellyfinTopBar(
                     modifier = Modifier
                         .size(TopBarControlHeight)
                         .focusRequester(backButtonRequester)
+                        .focusRequester(contentFirstItemRequester)
                         .focusProperties {
                             left = leftNavFocusRequester
                             up = topBarFocusRequester
@@ -1590,6 +1591,7 @@ private fun JellyfinTopBar(
                         .weight(1f)
                         .height(TopBarControlHeight)
                         .focusRequester(searchInputRequester)
+                        .then(if (!showBackButton) Modifier.focusRequester(contentFirstItemRequester) else Modifier)
                         .focusProperties {
                             left = leftNavFocusRequester
                             up = topBarFocusRequester
@@ -1821,6 +1823,7 @@ private fun JellyfinTopBar(
                     modifier = Modifier
                         .size(TopBarControlHeight)
                         .focusRequester(searchOpenRequester)
+                        .then(if (!showBackButton && !showModeToggle && !showFilterChips) Modifier.focusRequester(contentFirstItemRequester) else Modifier)
                         .focusProperties {
                             if (!showModeToggle && !showBackButton && !showShuffleAction && activeSearchQuery.isBlank()) {
                                 left = leftNavFocusRequester
