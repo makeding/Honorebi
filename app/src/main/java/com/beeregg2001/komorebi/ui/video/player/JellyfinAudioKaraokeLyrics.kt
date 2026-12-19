@@ -35,6 +35,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Lyrics
@@ -42,6 +43,8 @@ import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.PowerSettingsNew
+import androidx.compose.material.icons.filled.Repeat
+import androidx.compose.material.icons.filled.RepeatOne
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material3.CircularProgressIndicator
@@ -705,6 +708,9 @@ fun JellyfinAudioKaraokeStage(
     onLyricOffsetChange: (Long) -> Unit = {},
     onDrawerOpenChange: (Boolean) -> Unit = {},
     onExitKaraoke: () -> Unit,
+    onShowQueue: () -> Unit,
+    repeatMode: JellyfinAudioRepeatMode,
+    onCycleRepeat: () -> Unit,
     onScreenOff: () -> Unit,
     onPlayPauseToggle: () -> Unit,
     onPreviousTrack: () -> Unit,
@@ -1061,19 +1067,16 @@ fun JellyfinAudioKaraokeStage(
         // KaraFin Right Quick Action 4-Way Cross Drawer
         if (activeDrawer == KaraokeDrawer.QUICK_ACTIONS) {
             KaraokeQuickActionDrawer(
-                canGoPrevious = canGoPrevious,
                 canGoNext = canGoNext,
+                repeatMode = repeatMode,
                 accentColor = colors.accent,
                 suppressedKeyProvider = { suppressedTriggerKey },
                 onClearSuppressedKey = { suppressedTriggerKey = null },
                 focusRequester = quickDrawerRequester,
-                onStandardView = {
+                onCycleRepeat = onCycleRepeat,
+                onBackToPlayer = {
                     closeDrawer()
                     onExitKaraoke()
-                },
-                onPreviousTrack = {
-                    closeDrawer()
-                    onPreviousTrack()
                 },
                 onNextTrack = {
                     closeDrawer()
@@ -1104,9 +1107,9 @@ fun JellyfinAudioKaraokeStage(
                     closeDrawer(restoreOriginalOffset = false)
                     onPreviousTrack()
                 },
-                onPlayerReturn = {
+                onShowQueue = {
                     closeDrawer(restoreOriginalOffset = false)
-                    onExitKaraoke()
+                    onShowQueue()
                 },
                 onApplyAndClose = {
                     onLyricOffsetChange(offsetDraftMs)
@@ -1503,14 +1506,14 @@ private fun KaraFinInterludeDots(
 
 @Composable
 private fun KaraokeQuickActionDrawer(
-    canGoPrevious: Boolean,
     canGoNext: Boolean,
+    repeatMode: JellyfinAudioRepeatMode,
     accentColor: Color,
     suppressedKeyProvider: () -> Key?,
     onClearSuppressedKey: () -> Unit,
     focusRequester: FocusRequester,
-    onStandardView: () -> Unit,
-    onPreviousTrack: () -> Unit,
+    onCycleRepeat: () -> Unit,
+    onBackToPlayer: () -> Unit,
     onNextTrack: () -> Unit,
     onScreenOff: () -> Unit,
     onDismiss: () -> Unit,
@@ -1558,14 +1561,12 @@ private fun KaraokeQuickActionDrawer(
                 when (event.key) {
                     Key.DirectionUp -> {
                         commandCommitted = true
-                        onStandardView()
+                        onCycleRepeat()
                         true
                     }
                     Key.DirectionLeft -> {
-                        if (canGoPrevious) {
-                            commandCommitted = true
-                            onPreviousTrack()
-                        }
+                        commandCommitted = true
+                        onBackToPlayer()
                         true
                     }
                     Key.DirectionRight -> {
@@ -1593,16 +1594,19 @@ private fun KaraokeQuickActionDrawer(
         LyricsDirectionalCrossLayout(
             up = {
                 LyricsDirectionalActionCard(
-                    label = "プレイヤーに戻る",
-                    icon = Icons.AutoMirrored.Filled.ArrowBack,
+                    label = when (repeatMode) {
+                        JellyfinAudioRepeatMode.OFF -> "リピート: OFF"
+                        JellyfinAudioRepeatMode.ALL -> "リピート: 全曲"
+                        JellyfinAudioRepeatMode.ONE -> "リピート: 1曲"
+                    },
+                    icon = if (repeatMode == JellyfinAudioRepeatMode.ONE) Icons.Default.RepeatOne else Icons.Default.Repeat,
                     accentColor = accentColor,
                 )
             },
             left = {
                 LyricsDirectionalActionCard(
-                    label = "前の曲",
-                    icon = Icons.Default.SkipPrevious,
-                    enabled = canGoPrevious,
+                    label = "プレイヤーに戻る",
+                    icon = Icons.AutoMirrored.Filled.ArrowBack,
                     accentColor = accentColor,
                 )
             },
@@ -1611,7 +1615,6 @@ private fun KaraokeQuickActionDrawer(
                     label = "次の曲",
                     icon = Icons.Default.SkipNext,
                     enabled = canGoNext,
-                    supportingText = if (!canGoNext) "次の曲なし" else null,
                     accentColor = accentColor,
                 )
             },
@@ -1624,8 +1627,12 @@ private fun KaraokeQuickActionDrawer(
             },
             center = {
                 LyricsCrossCenterBadge(
-                    title = "操作メニュー",
-                    subtitle = "方向キーで実行 · OKで閉じる",
+                    title = "操作",
+                    subtitle = when (repeatMode) {
+                        JellyfinAudioRepeatMode.OFF -> "リピート OFF"
+                        JellyfinAudioRepeatMode.ALL -> "全曲リピート"
+                        JellyfinAudioRepeatMode.ONE -> "1曲リピート"
+                    },
                 )
             },
         )
@@ -1642,7 +1649,7 @@ private fun KaraokeLyricOffsetDrawer(
     focusRequester: FocusRequester,
     onAdjust: (Long) -> Unit,
     onPreviousTrack: () -> Unit,
-    onPlayerReturn: () -> Unit,
+    onShowQueue: () -> Unit,
     onApplyAndClose: () -> Unit,
     onCancelAndClose: () -> Unit,
     modifier: Modifier = Modifier,
@@ -1725,7 +1732,7 @@ private fun KaraokeLyricOffsetDrawer(
                     Key.DirectionRight -> {
                         if (event.type == KeyEventType.KeyDown && event.nativeKeyEvent.repeatCount == 0) {
                             releaseAdjustment()
-                            onPlayerReturn()
+                            onShowQueue()
                         }
                         true
                     }
@@ -1748,7 +1755,6 @@ private fun KaraokeLyricOffsetDrawer(
             up = {
                 LyricsDirectionalActionCard(
                     label = "歌詞を早める",
-                    supportingText = "-0.25秒",
                     icon = Icons.Default.ArrowUpward,
                     accentColor = accentColor,
                 )
@@ -1763,23 +1769,22 @@ private fun KaraokeLyricOffsetDrawer(
             },
             right = {
                 LyricsDirectionalActionCard(
-                    label = "プレイヤーに戻る",
-                    icon = Icons.AutoMirrored.Filled.ArrowBack,
+                    label = "再生キュー",
+                    icon = Icons.AutoMirrored.Filled.QueueMusic,
                     accentColor = accentColor,
                 )
             },
             down = {
                 LyricsDirectionalActionCard(
                     label = "歌詞を遅らせる",
-                    supportingText = "+0.25秒",
                     icon = Icons.Default.ArrowDownward,
                     accentColor = accentColor,
                 )
             },
             center = {
                 LyricsCrossCenterBadge(
-                    title = formatLyricOffsetSeconds(offsetMs),
-                    subtitle = "OKで確定 · 戻るで取消",
+                    title = "歌詞オフセット",
+                    subtitle = formatLyricOffsetSeconds(offsetMs),
                     accentColor = if (offsetMs != 0L) accentColor else Color.White,
                 )
             },
@@ -1818,53 +1823,30 @@ private fun LyricsDirectionalActionCard(
     icon: ImageVector,
     accentColor: Color,
     enabled: Boolean = true,
-    supportingText: String? = null,
 ) {
     val shape = RoundedCornerShape(16.dp)
     val contentColor = if (enabled) Color.White else Color.White.copy(alpha = 0.38f)
-    Row(
+    Box(
         modifier = Modifier
-            .width(198.dp)
-            .height(68.dp)
+            .width(64.dp)
+            .height(52.dp)
             .background(Color(0xFF121622).copy(alpha = if (enabled) 0.88f else 0.56f), shape)
-            .border(1.dp, Color.White.copy(alpha = if (enabled) 0.20f else 0.10f), shape)
-            .padding(horizontal = 14.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+            .border(1.dp, Color.White.copy(alpha = if (enabled) 0.20f else 0.10f), shape),
+        contentAlignment = Alignment.Center,
     ) {
         Icon(
             imageVector = icon,
-            contentDescription = null,
+            contentDescription = label,
             tint = if (enabled) accentColor else contentColor,
             modifier = Modifier.size(24.dp),
         )
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = label,
-                color = contentColor,
-                fontSize = if (supportingText == null) 15.sp else 14.sp,
-                lineHeight = 18.sp,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            if (supportingText != null) {
-                Text(
-                    text = supportingText,
-                    color = contentColor.copy(alpha = 0.72f),
-                    fontSize = 11.sp,
-                    lineHeight = 14.sp,
-                    maxLines = 1,
-                )
-            }
-        }
     }
 }
 
 @Composable
 private fun LyricsCrossCenterBadge(
     title: String,
-    subtitle: String,
+    subtitle: String? = null,
     accentColor: Color = Color.White,
 ) {
     Column(
@@ -1882,12 +1864,14 @@ private fun LyricsCrossCenterBadge(
             style = MaterialTheme.typography.titleSmall.tnum,
             textAlign = TextAlign.Center,
         )
-        Text(
-            text = subtitle,
-            fontSize = 10.sp,
-            color = Color.White.copy(alpha = 0.62f),
-            textAlign = TextAlign.Center,
-        )
+        if (subtitle != null) {
+            Text(
+                text = subtitle,
+                fontSize = 12.sp,
+                color = Color.White.copy(alpha = 0.72f),
+                textAlign = TextAlign.Center,
+            )
+        }
     }
 }
 

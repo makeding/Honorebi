@@ -270,7 +270,7 @@ internal fun JellyfinMusicHubContent(
                     val firstVisibleRecentIdx = recentRowState.firstVisibleItemIndex.coerceIn(0, recentTracks.lastIndex)
                     LazyRow(
                         state = recentRowState,
-                        contentPadding = PaddingValues(horizontal = 2.dp, vertical = 4.dp),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
                         horizontalArrangement = Arrangement.spacedBy(14.dp),
                         modifier = Modifier
                             .fillMaxWidth()

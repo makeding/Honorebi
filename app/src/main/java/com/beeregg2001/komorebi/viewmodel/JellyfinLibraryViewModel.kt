@@ -283,7 +283,7 @@ class JellyfinLibraryViewModel @Inject constructor(
     private val _totalCount = MutableStateFlow(0)
     val totalCount: StateFlow<Int> = _totalCount.asStateFlow()
 
-    private val _isLoading = MutableStateFlow(false)
+    private val _isLoading = MutableStateFlow(true)
     val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
 
     private val _isLoadingMore = MutableStateFlow(false)
@@ -389,11 +389,13 @@ class JellyfinLibraryViewModel @Inject constructor(
     }
 
     fun ensureLibraryLoaded() {
+        if (_items.value.isEmpty() && !hasHubContent()) _isLoading.value = true
         viewModelScope.launch {
             val config = settingsRepository.jellyfinSettingsSnapshot().toServerConfig()
             _serverConfig.value = config
             if (!config.isReady) {
                 _errorMessage.value = "Jellyfin の接続設定が完了していません。"
+                _isLoading.value = false
                 return@launch
             }
             if (viewsLoadedForConfig == config && (_items.value.isNotEmpty() || hasHubContent())) {
@@ -1130,11 +1132,11 @@ class JellyfinLibraryViewModel @Inject constructor(
 
     private fun loadItems(reset: Boolean) {
         loadJob?.cancel()
+        if (reset) {
+            _isLoading.value = true
+            _errorMessage.value = null
+        }
         loadJob = viewModelScope.launch {
-            if (reset) {
-                _isLoading.value = true
-                _errorMessage.value = null
-            }
             val config = ensureConfig()
             if (!config.isReady) {
                 _errorMessage.value = "Jellyfin の接続設定が完了していません。"
