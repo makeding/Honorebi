@@ -272,6 +272,7 @@ fun JellyfinAudioPlayerScreen(
     val effectiveLyricsLoading = if (isTrackLyricsSynced) isLyricsLoading else true
 
     var isKaraokeMode by remember { mutableStateOf(false) }
+    var focusQueueOnEntry by remember { mutableStateOf(false) }
     var isKaraokeDrawerOpen by remember { mutableStateOf(false) }
     var isScreenOff by remember { mutableStateOf(false) }
     val lyricOffsetsByTrack = remember { mutableStateMapOf<String, Long>() }
@@ -745,6 +746,12 @@ fun JellyfinAudioPlayerScreen(
             val canGoPreviousTrack = queue.size > 1 || positionMs > AUDIO_PREVIOUS_RESTART_THRESHOLD_MS
             val canGoNextTrack = queue.size > 1 &&
                 (safeIndex < queue.lastIndex || repeatMode != JellyfinAudioRepeatMode.OFF)
+            val manualNextTrack = when {
+                safeIndex < queue.lastIndex -> queue.getOrNull(safeIndex + 1)
+                canGoNextTrack -> queue.firstOrNull()
+                else -> null
+            }
+            val automaticNextTrack = if (repeatMode == JellyfinAudioRepeatMode.ONE) currentTrack else manualNextTrack
             JellyfinAudioKaraokeStage(
                 track = currentTrack,
                 artworkUrl = backdropUrl,
@@ -759,12 +766,21 @@ fun JellyfinAudioPlayerScreen(
                 hasError = activeError != null,
                 canGoPrevious = canGoPreviousTrack,
                 canGoNext = canGoNextTrack,
+                manualNextTrack = manualNextTrack,
+                automaticNextTrack = automaticNextTrack,
+                repeatMode = repeatMode,
+                onCycleRepeat = onCycleRepeat,
                 lyricOffsetMs = currentLyricOffsetMs,
                 onLyricOffsetChange = { newOffset ->
                     lyricOffsetsByTrack[currentTrack.id] = newOffset
                 },
                 onDrawerOpenChange = { isKaraokeDrawerOpen = it },
                 onExitKaraoke = { isKaraokeMode = false },
+                onShowQueue = {
+                    userSelectedTabForTrack = AudioSidePanelTab.QUEUE
+                    focusQueueOnEntry = true
+                    isKaraokeMode = false
+                },
                 onScreenOff = { isScreenOff = true },
                 onPlayPauseToggle = togglePlayPause,
                 onPreviousTrack = handlePreviousTrack,
@@ -793,6 +809,8 @@ fun JellyfinAudioPlayerScreen(
                 lyricOffsetMs = currentLyricOffsetMs,
                 isLyricsLoading = effectiveLyricsLoading,
                 activeTab = activeTab,
+                focusQueueOnEntry = focusQueueOnEntry,
+                onQueueFocusConsumed = { focusQueueOnEntry = false },
                 isMiniPlayerMode = isMiniPlayerMode,
                 isKaraokeMode = isKaraokeMode,
                 isScreenOff = isScreenOff,
@@ -853,6 +871,8 @@ private fun StandardAudioSplitContent(
     lyricOffsetMs: Long = 0L,
     isLyricsLoading: Boolean,
     activeTab: AudioSidePanelTab,
+    focusQueueOnEntry: Boolean,
+    onQueueFocusConsumed: () -> Unit,
     isMiniPlayerMode: Boolean,
     isKaraokeMode: Boolean,
     isScreenOff: Boolean,
@@ -894,10 +914,11 @@ private fun StandardAudioSplitContent(
     LaunchedEffect(isMiniPlayerMode, isKaraokeMode, isScreenOff, hasError) {
         if (!isMiniPlayerMode && !isKaraokeMode && !isScreenOff && !hasError) {
             withFrameNanos { }
-            playPauseRequester.safeRequestFocusWithRetry(
+            (if (focusQueueOnEntry) queueTabRequester else playPauseRequester).safeRequestFocusWithRetry(
                 tag = "AudioPlayerInitialFocus",
                 isCurrent = { !isMiniPlayerMode && !isKaraokeMode && !isScreenOff && !hasError },
             )
+            if (focusQueueOnEntry) onQueueFocusConsumed()
         }
     }
 

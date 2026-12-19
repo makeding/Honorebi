@@ -704,6 +704,8 @@ fun JellyfinAudioKaraokeStage(
     hasError: Boolean = false,
     canGoPrevious: Boolean = true,
     canGoNext: Boolean = true,
+    manualNextTrack: JellyfinVodItem?,
+    automaticNextTrack: JellyfinVodItem?,
     lyricOffsetMs: Long = 0L,
     onLyricOffsetChange: (Long) -> Unit = {},
     onDrawerOpenChange: (Boolean) -> Unit = {},
@@ -804,6 +806,13 @@ fun JellyfinAudioKaraokeStage(
 
     val effectiveOffsetMs = if (activeDrawer == KaraokeDrawer.LYRIC_OFFSET) offsetDraftMs else lyricOffsetMs
     val currentPos by remember(durationMs) { derivedStateOf { positionMsProvider() } }
+    val previewTrack = if (activeDrawer == KaraokeDrawer.QUICK_ACTIONS) {
+        manualNextTrack
+    } else if (durationMs > 0L && currentPos >= (durationMs - 15_000L).coerceAtLeast(0L)) {
+        automaticNextTrack
+    } else {
+        null
+    }
     val adjustedPosMs by remember(effectiveOffsetMs, durationMs) {
         derivedStateOf {
             adjustLyricPositionMs(
@@ -863,6 +872,7 @@ fun JellyfinAudioKaraokeStage(
                 isPlaying = isPlaying,
                 lyricOffsetMs = effectiveOffsetMs,
                 accentColor = colors.accent,
+                showNextTrackPreview = previewTrack != null,
             )
 
             val stageModifier = Modifier
@@ -1078,10 +1088,7 @@ fun JellyfinAudioKaraokeStage(
                     closeDrawer()
                     onExitKaraoke()
                 },
-                onNextTrack = {
-                    closeDrawer()
-                    onNextTrack()
-                },
+                onNextTrack = onNextTrack,
                 onScreenOff = {
                     closeDrawer()
                     onScreenOff()
@@ -1123,6 +1130,17 @@ fun JellyfinAudioKaraokeStage(
                     .padding(end = 36.dp),
             )
         }
+        if (previewTrack != null) {
+            Column(
+                modifier = Modifier.align(Alignment.TopEnd).padding(top = 20.dp, end = 36.dp).widthIn(max = 220.dp),
+                horizontalAlignment = Alignment.End,
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                Text(text = "次の曲", style = MaterialTheme.typography.labelSmall, color = colors.accent)
+                Text(text = previewTrack.name, style = MaterialTheme.typography.titleSmall, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(text = previewTrack.displayArtist, style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.72f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
     }
 }
 
@@ -1135,6 +1153,7 @@ private fun KaraFinLyricsHeader(
     isPlaying: Boolean,
     lyricOffsetMs: Long,
     accentColor: Color,
+    showNextTrackPreview: Boolean,
 ) {
     val timeFormatter = remember {
         SimpleDateFormat("HH:mm", Locale.JAPAN).apply {
@@ -1236,7 +1255,9 @@ private fun KaraFinLyricsHeader(
                 )
             }
 
-            Column(
+            if (showNextTrackPreview) {
+                Spacer(Modifier.width(220.dp))
+            } else Column(
                 horizontalAlignment = Alignment.End,
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
