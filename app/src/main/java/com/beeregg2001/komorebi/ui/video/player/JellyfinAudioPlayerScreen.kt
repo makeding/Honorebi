@@ -1315,62 +1315,6 @@ private fun StandardAudioSplitContent(
                     .fillMaxHeight(),
             ) {
                 val hasLyrics = remember(lyrics) { lyrics.any { it.text.isNotBlank() } }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    SidePanelTabButton(
-                        icon = Icons.Default.Lyrics,
-                        label = "歌詞",
-                        selected = activeTab == AudioSidePanelTab.LYRICS,
-                        enabled = !isMiniPlayerMode,
-                        showIndicatorDot = hasLyrics,
-                        onClick = { onTabChange(AudioSidePanelTab.LYRICS) },
-                        modifier = Modifier
-                            .focusRequester(lyricsTabRequester)
-                            .focusProperties {
-                                up = FocusRequester.Cancel
-                                left = favoriteRequester
-                                right = queueTabRequester
-                                if (activeTab == AudioSidePanelTab.QUEUE && queue.isNotEmpty()) {
-                                    down = queueItemRequester
-                                }
-                            },
-                    )
-                    SidePanelTabButton(
-                        icon = Icons.AutoMirrored.Filled.QueueMusic,
-                        label = "再生キュー (${queue.size})",
-                        selected = activeTab == AudioSidePanelTab.QUEUE,
-                        enabled = !isMiniPlayerMode,
-                        onClick = { onTabChange(AudioSidePanelTab.QUEUE) },
-                        modifier = Modifier
-                            .focusRequester(queueTabRequester)
-                            .focusProperties {
-                                up = FocusRequester.Cancel
-                                left = lyricsTabRequester
-                                if (activeTab == AudioSidePanelTab.QUEUE && queue.isNotEmpty()) {
-                                    down = queueItemRequester
-                                }
-                            },
-                    )
-                    if (activeTab == AudioSidePanelTab.LYRICS) {
-                        Spacer(Modifier.weight(1f))
-                        ArtistLyricsLogo(artistLogoUrl, serverConfig)
-                    } else if (!isLyricsLoading && !hasLyrics) {
-                        Spacer(Modifier.weight(1f))
-                        Text(
-                            text = "再生キュー表示中（歌詞なし）",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = Color.White.copy(alpha = 0.50f),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
-
-                Spacer(Modifier.height(10.dp))
-
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1390,7 +1334,7 @@ private fun StandardAudioSplitContent(
                                 isMiniPlayerMode = isMiniPlayerMode,
                                 onSeekToMs = onSeekToMs,
                                 firstItemFocusRequester = dummySideRequester,
-                                topFocusTarget = lyricsTabRequester,
+                                bottomFocusTarget = lyricsTabRequester,
                                 leftFocusTarget = repeatRequester,
                                 lyricOffsetMs = lyricOffsetMs,
                             )
@@ -1405,11 +1349,55 @@ private fun StandardAudioSplitContent(
                                 isMiniPlayerMode = isMiniPlayerMode,
                                 onSelectTrackIndex = onSelectTrackIndex,
                                 firstItemFocusRequester = queueItemRequester,
-                                topFocusTarget = queueTabRequester,
+                                bottomFocusTarget = queueTabRequester,
                                 leftFocusTarget = repeatRequester,
                                 getTrackArtworkUrl = getTrackArtworkUrl,
                             )
                         }
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    SidePanelTabButton(
+                        icon = Icons.Default.Lyrics,
+                        label = "歌詞",
+                        selected = activeTab == AudioSidePanelTab.LYRICS,
+                        enabled = !isMiniPlayerMode,
+                        showIndicatorDot = hasLyrics,
+                        onClick = { onTabChange(AudioSidePanelTab.LYRICS) },
+                        modifier = Modifier.focusRequester(lyricsTabRequester).focusProperties {
+                            left = stopBtnRequester
+                            right = queueTabRequester
+                            if (activeTab == AudioSidePanelTab.QUEUE && queue.isNotEmpty()) up = queueItemRequester
+                        },
+                    )
+                    SidePanelTabButton(
+                        icon = Icons.AutoMirrored.Filled.QueueMusic,
+                        label = "再生キュー (${queue.size})",
+                        selected = activeTab == AudioSidePanelTab.QUEUE,
+                        enabled = !isMiniPlayerMode,
+                        onClick = { onTabChange(AudioSidePanelTab.QUEUE) },
+                        modifier = Modifier.focusRequester(queueTabRequester).focusProperties {
+                            left = lyricsTabRequester
+                            if (activeTab == AudioSidePanelTab.QUEUE && queue.isNotEmpty()) up = queueItemRequester
+                        },
+                    )
+                    if (activeTab == AudioSidePanelTab.LYRICS) {
+                        Spacer(Modifier.weight(1f))
+                        ArtistLyricsLogo(artistLogoUrl, serverConfig)
+                    } else if (!isLyricsLoading && !hasLyrics) {
+                        Spacer(Modifier.weight(1f))
+                        Text(
+                            text = "再生キュー表示中（歌詞なし）",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Color.White.copy(alpha = 0.50f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                     }
                 }
             }
@@ -1540,7 +1528,7 @@ private fun AudioQueuePanel(
     isMiniPlayerMode: Boolean,
     onSelectTrackIndex: (Int) -> Unit,
     firstItemFocusRequester: FocusRequester,
-    topFocusTarget: FocusRequester,
+    bottomFocusTarget: FocusRequester,
     leftFocusTarget: FocusRequester,
     getTrackArtworkUrl: (JellyfinVodItem) -> String,
 ) {
@@ -1627,7 +1615,8 @@ private fun AudioQueuePanel(
                     .focusProperties {
                         canFocus = !isMiniPlayerMode
                         left = leftFocusTarget
-                        if (index == 0) up = topFocusTarget
+                        right = bottomFocusTarget
+                        if (index == queue.lastIndex) down = bottomFocusTarget
                     },
             ) {
                 Row(

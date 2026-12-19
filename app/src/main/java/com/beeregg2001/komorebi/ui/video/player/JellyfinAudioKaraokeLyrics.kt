@@ -453,7 +453,7 @@ fun SplitModeLyricsPanel(
     isMiniPlayerMode: Boolean,
     onSeekToMs: (Long) -> Unit,
     firstItemFocusRequester: FocusRequester,
-    topFocusTarget: FocusRequester,
+    bottomFocusTarget: FocusRequester,
     leftFocusTarget: FocusRequester,
     lyricOffsetMs: Long = 0L,
     modifier: Modifier = Modifier,
@@ -512,15 +512,18 @@ fun SplitModeLyricsPanel(
                     .focusProperties {
                         canFocus = !isMiniPlayerMode
                         left = leftFocusTarget
-                        up = topFocusTarget
+                        right = bottomFocusTarget
+                        down = bottomFocusTarget
                     }
                     .focusable(!isMiniPlayerMode)
                     .onPreviewKeyEvent { event ->
                         if (event.type == KeyEventType.KeyDown) {
                             when (event.key) {
                                 Key.DirectionDown -> {
-                                    scope.launch { scrollState.animateScrollTo(scrollState.value + 140) }
-                                    true
+                                    if (scrollState.value < scrollState.maxValue) {
+                                        scope.launch { scrollState.animateScrollTo(scrollState.value + 140) }
+                                        true
+                                    } else false
                                 }
                                 Key.DirectionUp -> {
                                     if (scrollState.value > 0) {
@@ -625,7 +628,8 @@ fun SplitModeLyricsPanel(
                             .focusProperties {
                                 canFocus = !isMiniPlayerMode
                                 left = leftFocusTarget
-                                if (index == 0) up = topFocusTarget
+                                right = bottomFocusTarget
+                                if (index == displayLyrics.lastIndex) down = bottomFocusTarget
                             }
                             .onFocusChanged { focusState ->
                                 if (focusState.isFocused) {
