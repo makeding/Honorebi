@@ -168,6 +168,7 @@ internal fun JellyfinMusicHubContent(
     artistsRowState: LazyListState,
     heroRequester: FocusRequester,
     topBarRequester: FocusRequester,
+    leftNavRequester: FocusRequester? = null,
     categoryTileRequesters: Map<JellyfinMusicCategory, FocusRequester>,
     recentRequesters: MutableMap<String, FocusRequester>,
     albumRequesters: MutableMap<String, FocusRequester>,
@@ -230,6 +231,7 @@ internal fun JellyfinMusicHubContent(
                         .focusRequester(heroRequester)
                         .focusProperties {
                             up = topBarRequester
+                            if (leftNavRequester != null) left = leftNavRequester
                             right = tile0Requester
                             if (firstLowerZoneRequester != null) down = firstLowerZoneRequester
                         },
@@ -281,6 +283,7 @@ internal fun JellyfinMusicHubContent(
                                 modifier = Modifier
                                     .then(if (index == firstVisibleRecentIdx) Modifier.focusRequester(firstRecentRequester) else Modifier)
                                     .focusProperties {
+                                        if (index == 0 && leftNavRequester != null) left = leftNavRequester
                                         if (index == recentTracks.lastIndex) right = FocusRequester.Cancel
                                     },
                             )
@@ -320,6 +323,7 @@ internal fun JellyfinMusicHubContent(
                                     .focusRequester(req)
                                     .then(if (index == firstVisibleAlbumIdx) Modifier.focusRequester(firstAlbumRequester) else Modifier)
                                     .focusProperties {
+                                        if (index == 0 && leftNavRequester != null) left = leftNavRequester
                                         if (index == albums.lastIndex) right = FocusRequester.Cancel
                                     },
                             )
@@ -360,6 +364,7 @@ internal fun JellyfinMusicHubContent(
                                     .focusRequester(req)
                                     .then(if (index == firstVisiblePlaylistIdx) Modifier.focusRequester(firstPlaylistRequester) else Modifier)
                                     .focusProperties {
+                                        if (index == 0 && leftNavRequester != null) left = leftNavRequester
                                         if (index == playlists.lastIndex) right = FocusRequester.Cancel
                                     },
                             )
@@ -399,6 +404,7 @@ internal fun JellyfinMusicHubContent(
                                     .focusRequester(req)
                                     .then(if (index == firstVisibleArtistIdx) Modifier.focusRequester(firstArtistRequester) else Modifier)
                                     .focusProperties {
+                                        if (index == 0 && leftNavRequester != null) left = leftNavRequester
                                         if (index == artists.lastIndex) right = FocusRequester.Cancel
                                     },
                             )

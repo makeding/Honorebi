@@ -5,6 +5,7 @@ import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinUserViewDto
 import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinVodItem
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -192,13 +193,156 @@ class JellyfinLibraryViewModelTest {
             ),
         )
         assertEquals(
-            JellyfinLibraryBackAction.CLOSE_LIBRARY,
+            JellyfinLibraryBackAction.EXIT_TO_LAUNCHER,
             resolveJellyfinLibraryBackAction(
                 isSortMenuOpen = false,
                 isSearchBarVisible = false,
                 activeSearchQuery = "",
                 hasSelectedSeries = false,
                 hasActiveMusicCategory = false,
+            ),
+        )
+    }
+
+    @Test
+    fun filtersForMode_splitsVideoAndMusicViewsCleanly() {
+        val all = listOf(
+            JellyfinLibraryFilter.Resume,
+            JellyfinLibraryFilter.All,
+            JellyfinLibraryFilter.View("v-movies", "映画", JellyfinCollectionType.MOVIES),
+            JellyfinLibraryFilter.View("v-shows", "アニメ", JellyfinCollectionType.TV_SHOWS),
+            JellyfinLibraryFilter.View("v-music", "Music", JellyfinCollectionType.MUSIC),
+            JellyfinLibraryFilter.View("v-playlists", "Playlists", JellyfinCollectionType.PLAYLISTS),
+        )
+
+        assertEquals(
+            listOf(
+                JellyfinLibraryFilter.FILTER_RESUME_ID,
+                JellyfinLibraryFilter.FILTER_ALL_ID,
+                "v-movies",
+                "v-shows",
+            ),
+            filtersForMode(all, JellyfinLibraryMode.VIDEO).map { it.id },
+        )
+        assertEquals(
+            listOf("v-music", "v-playlists"),
+            filtersForMode(all, JellyfinLibraryMode.MUSIC).map { it.id },
+        )
+    }
+
+    @Test
+    fun availableModes_includesMusicOnlyWhenMusicOrPlaylistsViewExists() {
+        val videoOnly = listOf(
+            JellyfinLibraryFilter.Resume,
+            JellyfinLibraryFilter.All,
+            JellyfinLibraryFilter.View("v-movies", "映画", JellyfinCollectionType.MOVIES),
+        )
+        val withMusic = videoOnly + JellyfinLibraryFilter.View("v-music", "Music", JellyfinCollectionType.MUSIC)
+        val withPlaylistsOnly = videoOnly + JellyfinLibraryFilter.View("v-pl", "Playlists", JellyfinCollectionType.PLAYLISTS)
+
+        assertEquals(listOf(JellyfinLibraryMode.VIDEO), availableModes(videoOnly))
+        assertEquals(listOf(JellyfinLibraryMode.VIDEO, JellyfinLibraryMode.MUSIC), availableModes(withMusic))
+        assertEquals(listOf(JellyfinLibraryMode.VIDEO, JellyfinLibraryMode.MUSIC), availableModes(withPlaylistsOnly))
+    }
+
+    @Test
+    fun resolveModeFilterId_honorsRememberedAndDefaultsPerMode() {
+        val all = listOf(
+            JellyfinLibraryFilter.Resume,
+            JellyfinLibraryFilter.All,
+            JellyfinLibraryFilter.View("v-movies", "映画", JellyfinCollectionType.MOVIES),
+            JellyfinLibraryFilter.View("v-pl", "Playlists", JellyfinCollectionType.PLAYLISTS),
+            JellyfinLibraryFilter.View("v-music", "Music", JellyfinCollectionType.MUSIC),
+        )
+        val playlistsOnly = all.filterNot { it.id == "v-music" }
+        val videoOnly = all.filterNot { it.isMusicOrPlaylistsFilter() }
+
+        // Remembered valid / invalid
+        assertEquals("v-movies", resolveModeFilterId(all, JellyfinLibraryMode.VIDEO, remembered = "v-movies"))
+        assertEquals(
+            JellyfinLibraryFilter.FILTER_RESUME_ID,
+            resolveModeFilterId(all, JellyfinLibraryMode.VIDEO, remembered = "v-music"),
+        )
+        assertEquals("v-pl", resolveModeFilterId(all, JellyfinLibraryMode.MUSIC, remembered = "v-pl"))
+        assertEquals("v-music", resolveModeFilterId(all, JellyfinLibraryMode.MUSIC, remembered = "v-movies"))
+
+        // Defaults
+        assertEquals(JellyfinLibraryFilter.FILTER_RESUME_ID, resolveModeFilterId(all, JellyfinLibraryMode.VIDEO, null))
+        assertEquals("v-music", resolveModeFilterId(all, JellyfinLibraryMode.MUSIC, null))
+        assertEquals("v-pl", resolveModeFilterId(playlistsOnly, JellyfinLibraryMode.MUSIC, null))
+        assertNull(resolveModeFilterId(videoOnly, JellyfinLibraryMode.MUSIC, null))
+    }
+
+    @Test
+    fun jellyfinLibraryEntryForItem_mapsItemTypesAndModes() {
+        val series = JellyfinVodItem(id = "s1", name = "Series", type = JellyfinVodItem.TYPE_SERIES)
+        val album = JellyfinVodItem(id = "a1", name = "Album", type = JellyfinVodItem.TYPE_MUSIC_ALBUM)
+        val artist = JellyfinVodItem(id = "ar1", name = "Artist", type = JellyfinVodItem.TYPE_MUSIC_ARTIST)
+        val playlist = JellyfinVodItem(id = "p1", name = "Playlist", type = JellyfinVodItem.TYPE_PLAYLIST)
+        val movie = JellyfinVodItem(id = "m1", name = "Movie", type = JellyfinVodItem.TYPE_MOVIE)
+
+        val seriesEntry = JellyfinLibraryEntry.forItem(series)
+        assertEquals(JellyfinLibraryEntry.Series(series), seriesEntry)
+        assertEquals(JellyfinLibraryMode.VIDEO, seriesEntry?.mode)
+
+        val albumEntry = JellyfinLibraryEntry.forItem(album)
+        assertEquals(JellyfinLibraryEntry.Album(album), albumEntry)
+        assertEquals(JellyfinLibraryMode.MUSIC, albumEntry?.mode)
+
+        val artistEntry = JellyfinLibraryEntry.forItem(artist)
+        assertEquals(JellyfinLibraryEntry.Artist(artist), artistEntry)
+        assertEquals(JellyfinLibraryMode.MUSIC, artistEntry?.mode)
+
+        val playlistEntry = JellyfinLibraryEntry.forItem(playlist)
+        assertEquals(JellyfinLibraryEntry.Playlist(playlist), playlistEntry)
+        assertEquals(JellyfinLibraryMode.MUSIC, playlistEntry?.mode)
+
+        assertNull(JellyfinLibraryEntry.forItem(movie))
+    }
+
+    @Test
+    fun shouldReturnToDeepLinkOrigin_respectsTopMostDetailPrecedence() {
+        val series = JellyfinVodItem(id = "s1", name = "Series", type = JellyfinVodItem.TYPE_SERIES)
+        val artist = JellyfinVodItem(id = "ar1", name = "Artist", type = JellyfinVodItem.TYPE_MUSIC_ARTIST)
+
+        // Direct series deep link
+        assertTrue(
+            shouldReturnToDeepLinkOrigin(
+                entry = JellyfinLibraryEntry.Series(series),
+                selectedSeriesId = "s1",
+                selectedAlbumId = null,
+                selectedArtistId = null,
+                selectedPlaylistId = null,
+            ),
+        )
+        // Album opened from artist deep link -> album sits above artist, must return false
+        assertFalse(
+            shouldReturnToDeepLinkOrigin(
+                entry = JellyfinLibraryEntry.Artist(artist),
+                selectedSeriesId = null,
+                selectedAlbumId = "alb-inside-artist",
+                selectedArtistId = "ar1",
+                selectedPlaylistId = null,
+            ),
+        )
+        // Root entry -> false
+        assertFalse(
+            shouldReturnToDeepLinkOrigin(
+                entry = JellyfinLibraryEntry.Root(JellyfinLibraryMode.VIDEO),
+                selectedSeriesId = "s1",
+                selectedAlbumId = null,
+                selectedArtistId = null,
+                selectedPlaylistId = null,
+            ),
+        )
+        // Null entry -> false
+        assertFalse(
+            shouldReturnToDeepLinkOrigin(
+                entry = null,
+                selectedSeriesId = "s1",
+                selectedAlbumId = null,
+                selectedArtistId = null,
+                selectedPlaylistId = null,
             ),
         )
     }

@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -79,7 +80,7 @@ enum class JellyfinLibraryBackAction {
     EXIT_PLAYLIST_DETAIL,
     EXIT_MUSIC_CATEGORY,
     EXIT_SERIES_DETAIL,
-    CLOSE_LIBRARY,
+    EXIT_TO_LAUNCHER,
 }
 
 internal fun resolveJellyfinLibraryBackAction(
@@ -100,7 +101,7 @@ internal fun resolveJellyfinLibraryBackAction(
     hasSelectedPlaylist -> JellyfinLibraryBackAction.EXIT_PLAYLIST_DETAIL
     hasActiveMusicCategory -> JellyfinLibraryBackAction.EXIT_MUSIC_CATEGORY
     hasSelectedSeries -> JellyfinLibraryBackAction.EXIT_SERIES_DETAIL
-    else -> JellyfinLibraryBackAction.CLOSE_LIBRARY
+    else -> JellyfinLibraryBackAction.EXIT_TO_LAUNCHER
 }
 
 internal fun JellyfinLibraryFilter.isMusicOrPlaylistsFilter(): Boolean =
@@ -198,7 +199,30 @@ class JellyfinLibraryViewModel @Inject constructor(
     )
     val filters: StateFlow<List<JellyfinLibraryFilter>> = _filters.asStateFlow()
 
-    private val _selectedFilterId = MutableStateFlow(JellyfinLibraryFilter.FILTER_ALL_ID)
+    private val _mode = MutableStateFlow(JellyfinLibraryMode.VIDEO)
+    val mode: StateFlow<JellyfinLibraryMode> = _mode.asStateFlow()
+
+    val availableModes: StateFlow<List<JellyfinLibraryMode>> = _filters
+        .map(::availableModes)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, listOf(JellyfinLibraryMode.VIDEO))
+
+    val modeFilters: StateFlow<List<JellyfinLibraryFilter>> = combine(_filters, _mode, ::filtersForMode)
+        .stateIn(
+            viewModelScope,
+            SharingStarted.Eagerly,
+            listOf(JellyfinLibraryFilter.Resume, JellyfinLibraryFilter.All),
+        )
+
+    private val lastFilterIdByMode = mutableMapOf<JellyfinLibraryMode, String>()
+
+    private val _deepLinkEntry = MutableStateFlow<JellyfinLibraryEntry?>(null)
+    val deepLinkEntry: StateFlow<JellyfinLibraryEntry?> = _deepLinkEntry.asStateFlow()
+
+    private var pendingEntryFocus: Boolean = false
+    private var resumeAutoFallback: Boolean = false
+    private var viewsLoadedForConfig: JellyfinServerConfig? = null
+
+    private val _selectedFilterId = MutableStateFlow(JellyfinLibraryFilter.FILTER_RESUME_ID)
     val selectedFilterId: StateFlow<String> = _selectedFilterId.asStateFlow()
 
     val isMusicViewSelected: StateFlow<Boolean> = combine(_filters, _selectedFilterId) { filters, id ->
@@ -333,7 +357,17 @@ class JellyfinLibraryViewModel @Inject constructor(
     private var artistJob: Job? = null
     private var playlistJob: Job? = null
 
-    fun initLibrary() {
+    fun clearDeepLinkEntry() {
+        _deepLinkEntry.value = null
+    }
+
+    fun consumePendingEntryFocus(): Boolean {
+        val pending = pendingEntryFocus
+        pendingEntryFocus = false
+        return pending
+    }
+
+    fun ensureLibraryLoaded() {
         viewModelScope.launch {
             val config = settingsRepository.jellyfinSettingsSnapshot().toServerConfig()
             _serverConfig.value = config
@@ -341,32 +375,142 @@ class JellyfinLibraryViewModel @Inject constructor(
                 _errorMessage.value = "Jellyfin の接続設定が完了していません。"
                 return@launch
             }
+            if (viewsLoadedForConfig == config && (_items.value.isNotEmpty() || hasHubContent())) {
+                return@launch
+            }
             jellyfinRepository.getUserViews(config)
                 .onSuccess { views ->
                     val built = buildJellyfinLibraryFilters(views)
                     _filters.value = built
-                    if (built.none { it.id == _selectedFilterId.value }) {
-                        _selectedFilterId.value = JellyfinLibraryFilter.FILTER_ALL_ID
+                    viewsLoadedForConfig = config
+                    val modes = availableModes(built)
+                    if (_mode.value !in modes) {
+                        _mode.value = JellyfinLibraryMode.VIDEO
                     }
+                    val currentMode = _mode.value
+                    val remembered = lastFilterIdByMode[currentMode]
+                    val resolvedId = resolveModeFilterId(built, currentMode, remembered)
+                        ?: JellyfinLibraryFilter.FILTER_ALL_ID
+                    _selectedFilterId.value = resolvedId
+                    resumeAutoFallback = currentMode == JellyfinLibraryMode.VIDEO &&
+                        remembered == null &&
+                        resolvedId == JellyfinLibraryFilter.FILTER_RESUME_ID
                 }
             loadItems(reset = true)
         }
     }
 
+    fun setMode(newMode: JellyfinLibraryMode) {
+        if (newMode == _mode.value) return
+        if (newMode !in availableModes(_filters.value)) return
+        lastFilterIdByMode[_mode.value] = _selectedFilterId.value
+        clearDeepLinkEntry()
+        exitSeriesDetail()
+        exitAlbumDetail()
+        exitArtistDetail()
+        exitPlaylistDetail()
+        _searchQuery.value = ""
+        _activeSearchQuery.value = ""
+        _activeMusicCategory.value = null
+        _mode.value = newMode
+        val remembered = lastFilterIdByMode[newMode]
+        val nextFilterId = resolveModeFilterId(_filters.value, newMode, remembered)
+            ?: JellyfinLibraryFilter.FILTER_ALL_ID
+        resumeAutoFallback = newMode == JellyfinLibraryMode.VIDEO &&
+            remembered == null &&
+            nextFilterId == JellyfinLibraryFilter.FILTER_RESUME_ID
+        applySelectedFilterInternal(nextFilterId)
+    }
+
+    fun openEntry(entry: JellyfinLibraryEntry) {
+        var needsRootReload = false
+        if (entry.mode != _mode.value) {
+            val canSwitch = entry.mode in availableModes(_filters.value) || viewsLoadedForConfig == null
+            if (canSwitch) {
+                if (filtersForMode(_filters.value, _mode.value).any { it.id == _selectedFilterId.value }) {
+                    lastFilterIdByMode[_mode.value] = _selectedFilterId.value
+                }
+                _mode.value = entry.mode
+                _searchQuery.value = ""
+                _activeSearchQuery.value = ""
+                _activeMusicCategory.value = null
+                val remembered = lastFilterIdByMode[entry.mode]
+                val nextFilterId = resolveModeFilterId(_filters.value, entry.mode, remembered)
+                if (nextFilterId != null) {
+                    _selectedFilterId.value = nextFilterId
+                    resumeAutoFallback = entry.mode == JellyfinLibraryMode.VIDEO &&
+                        remembered == null &&
+                        nextFilterId == JellyfinLibraryFilter.FILTER_RESUME_ID
+                }
+                _items.value = emptyList()
+                _totalCount.value = 0
+                clearHubState()
+                needsRootReload = true
+            }
+        }
+        when (entry) {
+            is JellyfinLibraryEntry.Root -> {
+                exitSeriesDetail()
+                exitAlbumDetail()
+                exitArtistDetail()
+                exitPlaylistDetail()
+            }
+            is JellyfinLibraryEntry.Series -> {
+                exitAlbumDetail()
+                exitArtistDetail()
+                exitPlaylistDetail()
+                openSeries(entry.item)
+            }
+            is JellyfinLibraryEntry.Album -> {
+                exitSeriesDetail()
+                exitArtistDetail()
+                exitPlaylistDetail()
+                openAlbum(entry.item, allowDirectSingleTrack = false)
+            }
+            is JellyfinLibraryEntry.Artist -> {
+                exitSeriesDetail()
+                exitAlbumDetail()
+                exitPlaylistDetail()
+                openArtist(entry.item)
+            }
+            is JellyfinLibraryEntry.Playlist -> {
+                exitSeriesDetail()
+                exitAlbumDetail()
+                exitArtistDetail()
+                openPlaylist(entry.item)
+            }
+        }
+        _deepLinkEntry.value = entry
+        pendingEntryFocus = true
+        if (viewsLoadedForConfig == null) {
+            ensureLibraryLoaded()
+        } else if (needsRootReload) {
+            loadItems(reset = true)
+        }
+    }
+
     fun selectFilter(filterId: String) {
+        if (modeFilters.value.none { it.id == filterId }) return
         val current = currentFilter()
         val alreadyPopulated = if (current.isMusicOrPlaylistsFilter() && _activeMusicCategory.value == null && _activeSearchQuery.value.isBlank()) {
             hasHubContent()
         } else {
             _items.value.isNotEmpty()
         }
+        lastFilterIdByMode[_mode.value] = filterId
+        resumeAutoFallback = false
+        clearDeepLinkEntry()
         if (_selectedFilterId.value == filterId && alreadyPopulated) return
         exitSeriesDetail()
         exitAlbumDetail()
         exitArtistDetail()
         exitPlaylistDetail()
-        _selectedFilterId.value = filterId
         _activeMusicCategory.value = null
+        applySelectedFilterInternal(filterId)
+    }
+
+    private fun applySelectedFilterInternal(filterId: String) {
+        _selectedFilterId.value = filterId
         _items.value = emptyList()
         _totalCount.value = 0
         clearHubState()
@@ -955,11 +1099,19 @@ class JellyfinLibraryViewModel @Inject constructor(
             if (filter is JellyfinLibraryFilter.Resume && search == null) {
                 jellyfinRepository.getResumeItems(config, limit = PAGE_SIZE)
                     .onSuccess { list ->
+                        if (list.isEmpty() && resumeAutoFallback) {
+                            resumeAutoFallback = false
+                            _selectedFilterId.value = JellyfinLibraryFilter.FILTER_ALL_ID
+                            loadItems(reset = true)
+                            return@launch
+                        }
+                        resumeAutoFallback = false
                         _items.value = list
                         _totalCount.value = list.size
                         _errorMessage.value = null
                     }
                     .onFailure { err ->
+                        resumeAutoFallback = false
                         _errorMessage.value = err.message ?: "再生中のアイテムを取得できませんでした。"
                     }
             } else if (filter is JellyfinLibraryFilter.View && filter.isMusicOrPlaylistsFilter()) {
