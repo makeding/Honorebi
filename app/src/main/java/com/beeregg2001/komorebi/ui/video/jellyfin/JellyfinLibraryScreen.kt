@@ -579,7 +579,7 @@ fun JellyfinLibraryScreen(
                     retryRequester.safeRequestFocusWithRetry("JellyfinRetry")
                 } else {
                     withFrameNanos { }
-                    val fallbackRequester = if (activeDetailTitle != null || musicCategoryTitle != null) {
+                    val fallbackRequester = if (activeDetailTitle != null || displayMusicCategory != null) {
                         backButtonRequester
                     } else {
                         contentFirstItemRequester
