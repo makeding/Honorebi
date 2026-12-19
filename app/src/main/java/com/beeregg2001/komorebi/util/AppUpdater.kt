@@ -242,12 +242,15 @@ class AppUpdater @Inject constructor(
 
     private var lastConfirmationIntent: Intent? = null
     private var relaunchedSessionId: Int = -1
+    private var awaitingInstallPermission = false
 
     /** Called only by the resumed activity, so a background download never steals the screen. */
     fun launchInstallConfirmation(activity: android.app.Activity) {
         val waiting = _updateState.value as? UpdateState.AwaitingInstallConfirmation ?: return
         val sessionId = installPreferences.getInt("session_id", -1)
         lastConfirmationIntent = waiting.intent
+        awaitingInstallPermission = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+            !context.packageManager.canRequestPackageInstalls()
         try {
             activity.startActivity(waiting.intent)
             _updateState.value = UpdateState.Installing
@@ -270,6 +273,8 @@ class AppUpdater @Inject constructor(
      */
     fun onHostResumed() {
         if (_updateState.value !is UpdateState.Installing) return
+        if (!awaitingInstallPermission ||
+            (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !context.packageManager.canRequestPackageInstalls())) return
         val sessionId = installPreferences.getInt("session_id", -1)
         if (sessionId < 0 || sessionId == relaunchedSessionId) return
         val sessionStillOpen = runCatching {
@@ -277,6 +282,7 @@ class AppUpdater @Inject constructor(
         }.getOrDefault(false)
         val intent = lastConfirmationIntent
         if (sessionStillOpen && intent != null) {
+            awaitingInstallPermission = false
             relaunchedSessionId = sessionId
             _updateState.value = UpdateState.AwaitingInstallConfirmation(intent)
         }
