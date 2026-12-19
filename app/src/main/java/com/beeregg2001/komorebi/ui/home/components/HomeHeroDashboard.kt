@@ -40,6 +40,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -411,6 +412,7 @@ fun QuickResumeHeroCard(
     }
 }
 
+@Composable
 internal fun homeShortcutIcon(shortcut: HomeQuickShortcut): ImageVector = when (shortcut) {
     HomeQuickShortcut.LIVE -> Icons.Default.LiveTv
     HomeQuickShortcut.CHANNEL -> Icons.Default.LiveTv
@@ -421,7 +423,7 @@ internal fun homeShortcutIcon(shortcut: HomeQuickShortcut): ImageVector = when (
     HomeQuickShortcut.SERIES -> Icons.Default.List
     HomeQuickShortcut.VIDEO -> Icons.Default.PlayCircle
     HomeQuickShortcut.SMB_LIBRARY -> Icons.Default.FolderShared
-    HomeQuickShortcut.JELLYFIN_LIBRARY -> Icons.Default.VideoLibrary
+    HomeQuickShortcut.JELLYFIN_LIBRARY -> ImageVector.vectorResource(R.drawable.ic_jellyfin_logo)
     HomeQuickShortcut.APPS -> Icons.Default.Apps
     HomeQuickShortcut.TV_INPUTS -> Icons.Default.SettingsInputHdmi
     HomeQuickShortcut.NOTIFICATIONS -> Icons.Default.Notifications

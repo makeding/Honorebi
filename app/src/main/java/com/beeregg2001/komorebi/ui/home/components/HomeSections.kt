@@ -31,6 +31,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -1195,7 +1196,7 @@ fun JellyfinHomeSection(
     Column(modifier = Modifier.animateContentSize()) {
         SectionHeader(
             title = "Jellyfin",
-            icon = Icons.Default.VideoLibrary,
+            icon = ImageVector.vectorResource(com.beeregg2001.komorebi.R.drawable.ic_jellyfin_logo),
             modifier = Modifier.padding(start = TvContentPaddingStart, end = TvContentPaddingEnd),
         )
         ProvidePlatformBringIntoViewSpec {

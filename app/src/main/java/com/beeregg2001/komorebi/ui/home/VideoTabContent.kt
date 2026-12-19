@@ -19,6 +19,8 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
@@ -1092,7 +1094,7 @@ fun VideoTabContent(
                     Column {
                         SectionHeader(
                             title = "Jellyfin",
-                            icon = Icons.Default.VideoLibrary,
+                            icon = ImageVector.vectorResource(com.beeregg2001.komorebi.R.drawable.ic_jellyfin_logo),
                             modifier = Modifier.padding(
                                 start = TvContentPaddingStart,
                                 end = TvContentPaddingEnd,

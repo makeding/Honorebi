@@ -13,6 +13,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.MaterialTheme
@@ -211,7 +212,7 @@ fun ConnectionSettingsContent(
                     else -> AppStrings.SETTINGS_VALUE_UNSET
                 }
                 row(4, "Jellyfin", jellyfinStatus,
-                    Icons.Default.LiveTv, itemRs[3], itemRs[5]) {
+                    ImageVector.vectorResource(com.beeregg2001.komorebi.R.drawable.ic_jellyfin_logo), itemRs[3], itemRs[5]) {
                     origin = 4; jellyfinDetail = true; navigating = true
                 }
             }
