@@ -26,7 +26,7 @@ async function startJellyfinQuick() {
   try {
     const result = await request("/api/connections/jellyfin/quick-connect", "POST", {
       url: snapshot.value.jellyfin.url,
-      cloudflareAccess: snapshot.value.cloudflareAccess,
+      headerProfiles: snapshot.value.headerProfiles,
     });
     if (generation !== jellyfinQuickGeneration) return;
     jellyfinQuickCode.value = result.code;
@@ -106,7 +106,7 @@ async function loginJellyfin() {
         snapshot.value.jellyfin.url,
         jellyfinLoginUsername.value,
         jellyfinLoginPassword.value,
-        snapshot.value.cloudflareAccess,
+        snapshot.value.headerProfiles,
       ),
     );
     const updated = normalizeSnapshot({ jellyfin: result }).jellyfin;

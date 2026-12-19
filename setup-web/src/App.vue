@@ -13,7 +13,7 @@ const page = ref<Page>(vm.openId.value ?? "overview");
 const pageTitle = computed(() => {
   const source = vm.snapshot.value.sources.find((item) => item.id === page.value);
   if (source) return source.label;
-  return ({ overview: "接続設定", JELLYFIN: "Jellyfin", access: "Cloudflare Access", main: "メインシステム", live: "ライブ視聴の優先", smb: "SMB サーバー" } as Partial<Record<Page, string>>)[page.value] ?? "接続設定";
+  return ({ overview: "接続設定", JELLYFIN: "Jellyfin", access: "ヘッダープロファイル", main: "メインシステム", live: "ライブ視聴の優先", smb: "SMB サーバー" } as Partial<Record<Page, string>>)[page.value] ?? "接続設定";
 });
 const pageHeading = ref<HTMLElement | null>(null);
 function navigate(next: Page) {
@@ -25,11 +25,8 @@ const { state, saving, saved, restoredDraft, error, expired, removeTarget, contr
   confirmRemove, snapshot, isConfigured, jellyfinSummary } = vm;
 
 const accessSummary = computed(() => {
-  const access = snapshot.value.cloudflareAccess;
-  const secret = (access.clientSecret ?? "").trim();
-  if (access.clientId.trim() && (secret || access.secretConfigured)) return "設定済み";
-  if (access.clientId.trim() || secret) return "入力途中";
-  return "未設定";
+  const count = snapshot.value.headerProfiles.profiles.length;
+  return count ? `${count} 件登録` : "未登録";
 });
 
 const mainSystemSummary = computed(() => {
@@ -49,7 +46,7 @@ const smbSummary = computed(() => {
 });
 
 const preferenceItems = computed(() => [
-  { id: "access" as const, label: "Cloudflare Access", summary: accessSummary.value },
+  { id: "access" as const, label: "ヘッダープロファイル", summary: accessSummary.value },
   { id: "main" as const, label: "メインシステム", summary: mainSystemSummary.value },
   { id: "live" as const, label: "ライブ視聴の優先", summary: livePrioritySummary.value },
   { id: "smb" as const, label: "SMB サーバー", summary: smbSummary.value },

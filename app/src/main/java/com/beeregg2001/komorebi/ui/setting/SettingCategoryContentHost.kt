@@ -344,10 +344,7 @@ internal fun ColumnScope.SettingCategoryContentHost(
                 }
             },
             onEditCloudflareAccess = {
-                controller.activeDialog = SettingDialogState.CloudflareAccess(
-                    prefs.cfAccessClientId,
-                    prefs.cfAccessClientSecret,
-                ) { id, secret -> repository.saveCloudflareAccessCredentials(id, secret) }
+                controller.activeDialog = SettingDialogState.ConnectionSetup("HEADERS")
             },
             onEditJellyfin = {
                 if (prefs.jellyfinUrl.isBlank()) {

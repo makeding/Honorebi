@@ -12,7 +12,7 @@ import {
   saveBody,
   setupTokenFromHash,
   sourceIds,
-  validAccess,
+  validHeaderProfiles,
   validJellyfin,
   validSmbServer,
   validSource,
@@ -35,6 +35,8 @@ const initialSource = sourceIds.includes(sourceParam as SourceId)
   ? (sourceParam as SourceId)
   : sourceParam === "JELLYFIN"
     ? "JELLYFIN"
+    : sourceParam === "HEADERS"
+    ? "access"
     : null;
 const snapshot = ref<ConnectionSnapshot>(blankSnapshot());
 const state = ref<"loading" | "ready" | "failure">("loading"),
@@ -44,7 +46,7 @@ const state = ref<"loading" | "ready" | "failure">("loading"),
   restoredDraft = ref(false),
   error = ref(""),
   expired = ref(false);
-const openId = ref<SourceId | "JELLYFIN" | null>(initialSource);
+const openId = ref<SourceId | "JELLYFIN" | "access" | null>(initialSource);
 const accountState = ref<
     "idle" | "pairing" | "waiting" | "success" | "expired" | "error"
   >("idle"),
@@ -82,7 +84,7 @@ const canSave = computed(
       snapshot.value.jellyfin,
     ) &&
     !invalidSmb.value &&
-    validAccess(snapshot.value.cloudflareAccess) &&
+    validHeaderProfiles(snapshot.value.headerProfiles) &&
     !controlsLocked.value,
 );
 const mainPrompt = computed(() =>
@@ -309,5 +311,5 @@ cancelJellyfinQuick, startJellyfinQuick, jellyfinLoggedIn, jellyfinSummary, onJe
 smbTestState, clearSmbTest, clearSmbPassword, testSmb, addSmb, addSmbButton, removeCancelButton,
 requestRemove, cancelRemove, handleConfirmKey, confirmRemove, startPairing, cancelPairing, logout,
 isConfigured, validSource, connectionPlaceholder, validJellyfin, isValidJellyfinUrl, canTestSmbServer,
-validSmbServer, validAccess };
+validSmbServer };
 }

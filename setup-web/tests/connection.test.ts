@@ -55,7 +55,7 @@ describe("connection form behavior", () => {
       mainSystem: "KONOMITV",
       preferredSource: "EDCB",
       edcbRecordPlayMethod: "API",
-      cloudflareAccess: { clientId: "id", secretConfigured: true },
+      headerProfiles: { profiles: [{ id: "p", name: "Access", headers: [{ name: "X-Key", value: null, valueConfigured: true }] }], assignments: {} },
       smbServers: [
         {
           id: "nas",
@@ -70,7 +70,7 @@ describe("connection form behavior", () => {
     });
     expect(snapshot.sources).toHaveLength(3);
     expect(snapshot.preferredSource).toBe("EDCB");
-    expect(snapshot.cloudflareAccess.clientSecret).toBeNull();
+    expect(snapshot.headerProfiles.profiles[0].headers[0].value).toBeNull();
     expect(snapshot.smbServers[0].password).toBeNull();
     expect(snapshot.account.userName).toBe("huggy");
   });
@@ -91,7 +91,6 @@ describe("connection form behavior", () => {
   it("auto-selects the only configured source and preserves explicit secret clears", () => {
     const snapshot = blankSnapshot();
     snapshot.sources[0].host = "tv.local";
-    snapshot.cloudflareAccess.clientSecret = "";
     snapshot.smbServers.push({
       id: "nas",
       name: "NAS",
@@ -104,7 +103,6 @@ describe("connection form behavior", () => {
     expect(resolveMainSystem(snapshot.sources, "EDCB")).toBe("KONOMITV");
     expect(saveBody(snapshot)).toMatchObject({
       mainSystem: "KONOMITV",
-      cloudflareAccess: { clientSecret: "" },
       smbServers: [{ password: "" }],
     });
   });
@@ -181,15 +179,14 @@ describe("connection form behavior", () => {
     expect(canSave(normalized.sources, null, urlOnly)).toBe(false);
     expect(
       jellyfinLoginBody("192.168.1.10:8096", "bob", "", {
-        clientId: "cid",
-        clientSecret: null,
-        secretConfigured: false,
+        profiles: [],
+        assignments: {},
       }),
     ).toEqual({
       url: "192.168.1.10:8096",
       username: "bob",
       password: "",
-      cloudflareAccess: { clientId: "cid" },
+      headerProfiles: { profiles: [], assignments: {} },
     });
   });
 });

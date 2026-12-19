@@ -18,10 +18,7 @@ export function editableSettings(snapshot: ConnectionSnapshot) {
     mainSystem: snapshot.mainSystem,
     preferredSource: snapshot.preferredSource,
     edcbRecordPlayMethod: snapshot.edcbRecordPlayMethod,
-    cloudflareAccess: {
-      clientId: snapshot.cloudflareAccess.clientId,
-      clientSecret: snapshot.cloudflareAccess.clientSecret,
-    },
+    headerProfiles: JSON.parse(JSON.stringify(snapshot.headerProfiles)) as ConnectionSnapshot["headerProfiles"],
     smbServers: snapshot.smbServers.map(
       ({ id, name, ip, port, user, password }) => ({
         id,
@@ -99,19 +96,8 @@ export function applyDraft(
     changed(current.edcbRecordPlayMethod, base?.edcbRecordPlayMethod)
   )
     result.edcbRecordPlayMethod = current.edcbRecordPlayMethod;
-  if (current.cloudflareAccess) {
-    for (const key of ["clientId", "clientSecret"] as const) {
-      const next = current.cloudflareAccess[key];
-      if (
-        (typeof next === "string" ||
-          (key === "clientSecret" && next === null)) &&
-        changed(next, base?.cloudflareAccess?.[key])
-      ) {
-        if (key === "clientId" && typeof next === "string")
-          result.cloudflareAccess.clientId = next;
-        if (key === "clientSecret") result.cloudflareAccess.clientSecret = next;
-      }
-    }
+  if (current.headerProfiles && changed(current.headerProfiles, base?.headerProfiles)) {
+    result.headerProfiles = current.headerProfiles;
   }
   const beforeServers = base?.smbServers ?? [];
   const removed = beforeServers

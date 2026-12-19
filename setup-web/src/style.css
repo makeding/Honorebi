@@ -736,6 +736,27 @@ h1:focus {
   font-size: 0.86rem;
 }
 
+.header-entry-list {
+  display: grid;
+  gap: 10px;
+}
+
+.header-entry-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: end;
+  padding: 12px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-control);
+  background: var(--bg-input);
+}
+
+.header-entry-remove {
+  min-height: 46px;
+  padding: 0 14px;
+}
+
 .smb-actions {
   display: flex;
   flex-wrap: wrap;
@@ -1005,6 +1026,13 @@ h1:focus {
   }
   .field-wide {
     grid-column: auto;
+  }
+  .header-entry-row {
+    grid-template-columns: 1fr;
+  }
+  .header-entry-remove {
+    min-height: 40px;
+    justify-self: end;
   }
   .discovery-header {
     flex-wrap: wrap;

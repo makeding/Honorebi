@@ -12,10 +12,18 @@ export interface ConnectionSource {
   port: string;
   httpPort?: string;
 }
-export interface CloudflareAccess {
-  clientId: string;
-  clientSecret: string | null;
-  secretConfigured: boolean;
+export interface HeaderOverride { name: string; value: string | null; valueConfigured: boolean }
+export interface HeaderProfile { id: string; name: string; headers: HeaderOverride[] }
+export interface HeaderProfiles { profiles: HeaderProfile[]; assignments: Record<string, string> }
+export function validHeaderProfiles(settings: HeaderProfiles): boolean {
+  return settings.profiles.every((profile) => {
+    const names = profile.headers.map((header) => header.name.toLowerCase());
+    return profile.name.trim() !== "" && new Set(names).size === names.length && profile.headers.every((header) =>
+      /^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/.test(header.name) &&
+      (header.value !== null || header.valueConfigured) &&
+      (header.value === null || /^[\x20-\x7e\t]*$/.test(header.value)),
+    );
+  });
 }
 export interface SmbServer {
   id: string;
@@ -51,14 +59,14 @@ export interface ConnectionSnapshot {
   mainSystem: MainSystem | null;
   preferredSource: PreferredSource;
   edcbRecordPlayMethod: PlayMethod;
-  cloudflareAccess: CloudflareAccess;
+  headerProfiles: HeaderProfiles;
   smbServers: SmbServer[];
   jellyfin: JellyfinSettings;
   account: { userName: string | null };
 }
 type ConnectionResponse = Omit<
   Partial<ConnectionSnapshot>,
-  "sources" | "smbServers" | "cloudflareAccess" | "jellyfin" | "account"
+  "sources" | "smbServers" | "jellyfin" | "account"
 > & {
   sources?: Array<
     Omit<Partial<ConnectionSource>, "port" | "httpPort"> & {
@@ -69,7 +77,6 @@ type ConnectionResponse = Omit<
   smbServers?: Array<
     Omit<Partial<SmbServer>, "port"> & { port?: string | number | null }
   >;
-  cloudflareAccess?: Partial<CloudflareAccess>;
   jellyfin?: Partial<JellyfinSettings>;
   account?: Partial<ConnectionSnapshot["account"]>;
 };
@@ -100,11 +107,7 @@ export function blankSnapshot(): ConnectionSnapshot {
     mainSystem: null,
     preferredSource: "KONOMITV",
     edcbRecordPlayMethod: "DIRECT",
-    cloudflareAccess: {
-      clientId: "",
-      clientSecret: null,
-      secretConfigured: false,
-    },
+    headerProfiles: { profiles: [], assignments: {} },
     smbServers: [],
     jellyfin: {
       enabled: false,
@@ -174,13 +177,14 @@ export function normalizeSnapshot(
       : "KONOMITV",
     edcbRecordPlayMethod:
       input.edcbRecordPlayMethod === "API" ? "API" : "DIRECT",
-    cloudflareAccess: {
-      clientId:
-        typeof input.cloudflareAccess?.clientId === "string"
-          ? input.cloudflareAccess.clientId
-          : "",
-      clientSecret: null,
-      secretConfigured: input.cloudflareAccess?.secretConfigured === true,
+    headerProfiles: {
+      profiles: (input.headerProfiles?.profiles ?? []).map((profile) => ({
+        id: profile.id, name: profile.name,
+        headers: profile.headers.map((header) => ({
+          name: header.name, value: null, valueConfigured: header.valueConfigured === true,
+        })),
+      })),
+      assignments: { ...(input.headerProfiles?.assignments ?? {}) },
     },
     smbServers: (input.smbServers ?? []).map((s) => ({
       id: typeof s.id === "string" ? s.id : "",
@@ -263,18 +267,13 @@ export function jellyfinLoginBody(
   url: string,
   username: string,
   password: string,
-  cloudflareAccess: CloudflareAccess,
+  headerProfiles: HeaderProfiles,
 ) {
   return {
     url: url.trim(),
     username: username.trim(),
     password,
-    cloudflareAccess: {
-      clientId: cloudflareAccess.clientId.trim(),
-      ...(cloudflareAccess.clientSecret !== null
-        ? { clientSecret: cloudflareAccess.clientSecret }
-        : {}),
-    },
+    headerProfiles,
   };
 }
 export function jellyfinTestBody(j: JellyfinSettings) {
@@ -329,12 +328,7 @@ export function saveBody(s: ConnectionSnapshot) {
     mainSystem: resolveMainSystem(s.sources, s.mainSystem),
     preferredSource: s.preferredSource,
     edcbRecordPlayMethod: s.edcbRecordPlayMethod,
-    cloudflareAccess: {
-      clientId: s.cloudflareAccess.clientId.trim(),
-      ...(s.cloudflareAccess.clientSecret !== null
-        ? { clientSecret: s.cloudflareAccess.clientSecret }
-        : {}),
-    },
+    headerProfiles: s.headerProfiles,
     smbServers: s.smbServers.map(({ id, name, ip, port, user, password }) => ({
       id,
       name: name.trim(),
@@ -353,9 +347,3 @@ export function saveBody(s: ConnectionSnapshot) {
   };
 }
 
-export function validAccess(access: CloudflareAccess): boolean {
-  const id = access.clientId.replace(/\s/g, '')
-  const secret = access.clientSecret?.replace(/\s/g, '')
-  const hasSecret = secret === undefined ? access.secretConfigured : secret !== ''
-  return (id !== '') === hasSecret && /^[\x21-\x7e]*$/.test(id + (secret ?? ''))
-}

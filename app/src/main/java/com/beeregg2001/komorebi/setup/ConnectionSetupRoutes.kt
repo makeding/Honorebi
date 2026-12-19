@@ -98,7 +98,7 @@ data class JellyfinLoginRequest(
     val url: String = "",
     val username: String = "",
     val password: String? = null,
-    val cloudflareAccess: com.beeregg2001.komorebi.data.ConnectionAccessSettings? = null,
+    val headerProfiles: com.beeregg2001.komorebi.data.ConnectionHeaderProfiles? = null,
 )
 
 fun Route.connectionSetupRoutes(

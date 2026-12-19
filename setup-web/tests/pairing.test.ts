@@ -50,13 +50,13 @@ describe('phone account linking', () => {
 
   it('applies provider credentials without retaining a saved secret in the draft', async () => {
     const baseline = configured(), current = structuredClone(baseline)
-    current.cloudflareAccess = { clientId: 'access-id', clientSecret: 'new-secret', secretConfigured: false }
+    current.headerProfiles = { profiles: [{ id: 'p', name: 'Access', headers: [{ name: 'X-Key', value: 'new-secret', valueConfigured: false }] }], assignments: { KONOMITV: 'p' } }
     const result = await preparePairingConnection(current, baseline, async () => baseline, async settings => {
-      expect(saveBody(settings).cloudflareAccess.clientSecret).toBe('new-secret')
-      return normalizeSnapshot({ ...settings, cloudflareAccess: { clientId: 'access-id', secretConfigured: true } })
+      expect(saveBody(settings).headerProfiles.profiles[0].headers[0].value).toBe('new-secret')
+      return normalizeSnapshot({ ...settings, headerProfiles: { ...settings.headerProfiles, profiles: [{ id: 'p', name: 'Access', headers: [{ name: 'X-Key', value: null, valueConfigured: true }] }] } })
     })
-    expect(result.local.cloudflareAccess.clientSecret).toBeNull()
-    expect(result.local.cloudflareAccess.secretConfigured).toBe(true)
+    expect(result.local.headerProfiles.profiles[0].headers[0].value).toBeNull()
+    expect(result.local.headerProfiles.profiles[0].headers[0].valueConfigured).toBe(true)
     expect(pairingConnectionChanged(result.local, result.saved)).toBe(false)
   })
 

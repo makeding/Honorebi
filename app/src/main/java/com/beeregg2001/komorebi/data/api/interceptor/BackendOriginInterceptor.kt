@@ -5,6 +5,8 @@ import com.beeregg2001.komorebi.data.api.HistorySyncBackendTarget
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.Interceptor
 import okhttp3.Response
+import com.beeregg2001.komorebi.data.network.HeaderProfileBackend
+import com.beeregg2001.komorebi.data.network.HeaderProfileBackends
 
 /** Ordinary API calls follow settings; a live session keeps its creation origin. */
 class BackendOriginInterceptor(private val configuration: () -> CloudflareAccessConfiguration) : Interceptor {
@@ -16,6 +18,7 @@ class BackendOriginInterceptor(private val configuration: () -> CloudflareAccess
             ?: snapshot.backendBaseUrl).toHttpUrlOrNull() ?: request.url
         val url = request.url.newBuilder().scheme(base.scheme).host(base.host).port(base.port).build()
         return chain.proceed(request.newBuilder().url(url)
+            .tag(HeaderProfileBackend::class.java, HeaderProfileBackend(HeaderProfileBackends.KONOMITV))
             .tag(CloudflareAccessConfiguration::class.java, snapshot).build())
     }
 }

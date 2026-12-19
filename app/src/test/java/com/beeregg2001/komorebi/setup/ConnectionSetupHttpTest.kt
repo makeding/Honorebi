@@ -122,7 +122,6 @@ class ConnectionSetupHttpTest {
             val browserBody = gson.toJsonTree(saved).asJsonObject.apply {
                 remove("account")
                 getAsJsonArray("sources").forEach { it.asJsonObject.remove("label") }
-                getAsJsonObject("cloudflareAccess").apply { remove("clientSecret"); remove("secretConfigured") }
             }
             val browserRequest = Request.Builder().url("http://127.0.0.1:$port/api/connections")
                 .header("X-Setup-Token", "test-token")
@@ -144,20 +143,24 @@ class ConnectionSetupHttpTest {
             assertEquals(200, request("/api/connections", two.copy(mainSystem = "KONOMITV")).first)
             val expanded = repository.connectionSettings().copy(
                 preferredSource = "MIRAKURUN", edcbRecordPlayMethod = "API",
-                cloudflareAccess = ConnectionAccessSettings("access-id", "access-secret"),
+                headerProfiles = ConnectionHeaderProfiles(
+                    listOf(ConnectionHeaderProfile("access", "Access", listOf(ConnectionHeader("X-Access", "access-secret")))),
+                    mapOf("KONOMITV" to "access"),
+                ),
                 smbServers = listOf(ConnectionSmbSettings("nas", "NAS", "192.168.1.50", "445", "user", "smb-secret")),
             )
             val full = request("/api/connections", expanded)
             assertEquals(full.second, 200, full.first)
             assertFalse(full.second.contains("access-secret")); assertFalse(full.second.contains("smb-secret"))
             val redacted = gson.fromJson(full.second, ConnectionSettingsSnapshot::class.java)
-            assertTrue(redacted.cloudflareAccess.secretConfigured)
+            assertTrue(redacted.headerProfiles.profiles.single().headers.single().valueConfigured)
             assertTrue(redacted.smbServers.single().passwordConfigured)
             assertEquals("MIRAKURUN", redacted.preferredSource); assertEquals("API", redacted.edcbRecordPlayMethod)
             assertEquals(200, request("/api/connections", redacted.copy(smbServers = redacted.smbServers.map { it.copy(name = "Renamed") })).first)
             assertTrue(repository.connectionSettings().smbServers.single().passwordConfigured)
-            assertTrue(repository.connectionSettings().cloudflareAccess.secretConfigured)
-            val invalidAccess = request("/api/connections", redacted.copy(cloudflareAccess = ConnectionAccessSettings("", null)))
+            assertTrue(repository.connectionSettings().headerProfiles.profiles.single().headers.single().valueConfigured)
+            val invalidAccess = request("/api/connections", redacted.copy(headerProfiles = redacted.headerProfiles.copy(
+                profiles = listOf(ConnectionHeaderProfile("access", "", emptyList())))))
             assertEquals(400, invalidAccess.first)
             val current = repository.connectionSettings()
             val bad = current.copy(sources = current.sources.map { if (it.id == "EDCB") it.copy(port = "0") else it })

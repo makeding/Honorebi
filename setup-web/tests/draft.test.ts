@@ -14,12 +14,10 @@ describe('connection drafts across QR sessions', () => {
     const fresh = structuredClone(base)
     fresh.sources[1].host = 'edcb.local'
     fresh.smbServers[0].port = '1445'
-    fresh.cloudflareAccess.secretConfigured = true
     const restored = applyDraft(fresh, draft)
     expect(restored.sources[0].port).toBe('443')
     expect(restored.sources[1].host).toBe('edcb.local')
     expect(restored.smbServers[0]).toMatchObject({ name: 'Edited NAS', port: '1445', password: null, passwordConfigured: true })
-    expect(restored.cloudflareAccess.secretConfigured).toBe(true)
   })
   it('preserves explicit credentials and SMB additions/removals without persisting auth or account state', () => {
     const base = blankSnapshot()
@@ -27,14 +25,14 @@ describe('connection drafts across QR sessions', () => {
     base.account.userName = 'private-user'
     const current = structuredClone(base)
     current.smbServers = [{ id: 'new', name: 'New', ip: 'new.local', port: '445', user: '', password: '', passwordConfigured: false }]
-    current.cloudflareAccess.clientSecret = 'typed-secret'
+    current.headerProfiles.profiles.push({ id: 'p', name: 'Access', headers: [{ name: 'X-Key', value: 'typed-secret', valueConfigured: false }] })
     const draft = createDraft(base, current)
     expect(JSON.stringify(draft)).not.toContain('private-user')
     expect(JSON.stringify(draft)).not.toContain('account')
     const restored = applyDraft(base, draft)
     expect(restored.smbServers.map((server) => server.id)).toEqual(['new'])
     expect(restored.smbServers[0].password).toBe('')
-    expect(restored.cloudflareAccess.clientSecret).toBe('typed-secret')
+    expect(restored.headerProfiles.profiles[0].headers[0].value).toBe('typed-secret')
   })
   it('retains a draft written by an already-open initial page, then upgrades on the next edit', () => {
     const fresh = blankSnapshot()

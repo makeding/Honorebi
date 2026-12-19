@@ -238,13 +238,10 @@ fun ConnectionSettingsContent(
                     itemRs[7],
                     action = onSelectSrc)
             }
-            SettingsSection("Cloudflare Access") {
-                row(7, "サービス トークン",
-                    if (prefs.cfAccessClientId.isNotBlank() && prefs.cfAccessClientSecret.isNotBlank()) "設定済み" else "未設定",
+            SettingsSection("ヘッダープロファイル") {
+                row(7, "スマホで設定",
+                    "",
                     Icons.Default.Cloud, itemRs[6], itemRs[8], action = onEditCloudflareAccess)
-                Text("HTTPS の設定済みバックエンドだけにサービス トークンを送信します。",
-                    modifier = Modifier.padding(horizontal = 24.dp), color = colors.textSecondary,
-                    style = MaterialTheme.typography.bodyMedium)
             }
             SettingsSection("ファイルライブラリ (SMB) 接続設定") {
                 row(8, "新しいSMBサーバーを追加", "", Icons.Default.Add,

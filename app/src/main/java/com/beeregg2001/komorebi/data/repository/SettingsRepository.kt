@@ -25,6 +25,13 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import com.beeregg2001.komorebi.data.model.CmSkipMode
 import com.beeregg2001.komorebi.data.api.interceptor.CloudflareAccessConfiguration
+import com.beeregg2001.komorebi.data.network.HeaderProfileSettings
+import com.beeregg2001.komorebi.data.network.HeaderProfile
+import com.beeregg2001.komorebi.data.network.HeaderOverride
+import com.beeregg2001.komorebi.data.network.HeaderProfileBackends
+import com.beeregg2001.komorebi.data.network.HeaderProfileConfiguration
+import com.beeregg2001.komorebi.data.network.HeaderProfileTarget
+import com.beeregg2001.komorebi.data.network.legacyCloudflareProfile
 import com.beeregg2001.komorebi.data.api.jellyfin.isReady
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -47,11 +54,11 @@ import javax.inject.Singleton
 private val ACCOUNT_MIGRATED = booleanPreferencesKey("system_account_migrated")
 private val ACCOUNT_CREATED = booleanPreferencesKey("system_account_created")
 private val PENDING_ACCOUNT_RECOVERY = booleanPreferencesKey("pending_account_recovery")
-private val accountKeys = listOf("backend_type", "edcb_ip", "edcb_port", "edcb_http_port", "edcb_record_play_method", "epgstation_ip", "epgstation_port", "konomi_ip", "konomi_port", "mirakurun_ip", "mirakurun_port", "preferred_stream_source", "cf_access_client_id", "cf_access_client_secret", "smb_server_list")
+private val accountKeys = listOf("backend_type", "edcb_ip", "edcb_port", "edcb_http_port", "edcb_record_play_method", "epgstation_ip", "epgstation_port", "konomi_ip", "konomi_port", "mirakurun_ip", "mirakurun_port", "preferred_stream_source", "smb_server_list", "jellyfin_url", "jellyfin_username", "jellyfin_user_id", "jellyfin_access_token", "jellyfin_device_id")
 
 private fun Preferences.accountSettings(): Map<String, String> = accountKeys.mapNotNull { key ->
     this[stringPreferencesKey(key)]?.let { key to it }
-}.toMap()
+}.toMap() + listOfNotNull(this[SettingsRepository.JELLYFIN_ENABLED]?.let { "jellyfin_enabled" to it.toString() }).toMap()
 
 internal fun Preferences.isPrimaryBackendConfigured(): Boolean {
     val backend = resolvedBackendType()
@@ -95,7 +102,30 @@ private class AccountSettingsMigration(context: Context) : DataMigration<Prefere
     override suspend fun cleanUp() = Unit
 }
 
-private val Context.dataStore by preferencesDataStore(name = "settings", produceMigrations = { listOf(AccountSettingsMigration(it)) })
+private val HEADER_PROFILES_MIGRATED = booleanPreferencesKey("header_profiles_migrated")
+private val HEADER_PROFILES_REVISION = longPreferencesKey("header_profiles_revision")
+
+private class CloudflareProfileMigration(context: Context) : DataMigration<Preferences> {
+    private val account = KomorebiAccount(context)
+    override suspend fun shouldMigrate(currentData: Preferences): Boolean = currentData[HEADER_PROFILES_MIGRATED] != true
+    override suspend fun migrate(currentData: Preferences): Preferences {
+        val record = account.read()
+        if (record?.headerProfiles == null) {
+            val id = currentData[SettingsRepository.CF_ACCESS_CLIENT_ID] ?: record?.settings?.get("cf_access_client_id").orEmpty()
+            val secret = currentData[SettingsRepository.CF_ACCESS_CLIENT_SECRET] ?: record?.settings?.get("cf_access_client_secret").orEmpty()
+            if (id.isNotBlank() && secret.isNotBlank()) account.saveHeaderProfiles(legacyCloudflareProfile(id, secret))
+        }
+        account.update { it.copy(settings = it.settings - "cf_access_client_id" - "cf_access_client_secret") }
+        return currentData.toMutablePreferences().apply {
+            remove(SettingsRepository.CF_ACCESS_CLIENT_ID)
+            remove(SettingsRepository.CF_ACCESS_CLIENT_SECRET)
+            this[HEADER_PROFILES_MIGRATED] = true
+        }
+    }
+    override suspend fun cleanUp() = Unit
+}
+
+private val Context.dataStore by preferencesDataStore(name = "settings", produceMigrations = { listOf(AccountSettingsMigration(it), CloudflareProfileMigration(it)) })
 private val LEGACY_FAVORITE_BASEBALL_TEAMS = stringPreferencesKey("favorite_baseball_teams")
 private val RECORD_CACHE_OWNER = stringPreferencesKey("record_cache_owner")
 private const val LEGACY_BASEBALL_STARTUP_TAB = "プロ野球"
@@ -118,6 +148,26 @@ internal fun normalizeStartupTab(value: String?): String =
     if (value == LEGACY_BASEBALL_STARTUP_TAB) DEFAULT_STARTUP_TAB else value ?: DEFAULT_STARTUP_TAB
 
 internal fun normalizeCmSkipMode(value: String?): String = CmSkipMode.fromPreference(value).name
+
+internal fun ConnectionHeaderProfiles.resolve(previous: HeaderProfileSettings): HeaderProfileSettings {
+    require(profiles.map { it.id }.toSet().size == profiles.size) { "プロファイルが重複しています。" }
+    val resolved = profiles.map { profile ->
+        require(profile.id.isNotBlank() && profile.name.isNotBlank()) { "プロファイル名を入力してください。" }
+        val old = previous.profiles.firstOrNull { it.id == profile.id }
+        require(profile.headers.map { it.name.lowercase() }.toSet().size == profile.headers.size) {
+            "同じヘッダー名を複数指定できません。"
+        }
+        HeaderProfile(profile.id, profile.name.trim(), profile.headers.map { header ->
+            val value = header.value ?: old?.headers?.firstOrNull { it.name.equals(header.name, true) }?.value
+                ?: throw IllegalArgumentException("ヘッダー値を入力してください。")
+            okhttp3.Headers.Builder().add(header.name, value)
+            HeaderOverride(header.name, value)
+        }, migratedCloudflareScope = old?.migratedCloudflareScope == true)
+    }
+    require(assignments.keys.all { it in HeaderProfileBackends.all } &&
+        assignments.values.all { id -> resolved.any { it.id == id } }) { "プロファイルの割り当てを確認してください。" }
+    return HeaderProfileSettings(resolved, assignments)
+}
 
 @EntryPoint
 @InstallIn(SingletonComponent::class)
@@ -144,6 +194,20 @@ class SettingsRepository @Inject constructor(
     private val context: Context = context.applicationContext ?: context
     private val settingsScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val networkSettingsMutex = Mutex()
+    private fun Preferences.networkConfiguration(): CloudflareAccessConfiguration {
+        val profiles = KomorebiAccount(context).readHeaderProfiles() ?: HeaderProfileSettings()
+        fun target(id: String, host: String, port: String, scheme: String) =
+            HeaderProfileTarget(id, UrlBuilder.formatBaseUrl(host, port, scheme))
+        val edcbPort = this[EDCB_HTTP_PORT] ?: "5510"
+        return toCloudflareAccessConfiguration().copy(headerProfiles = HeaderProfileConfiguration(profiles, listOf(
+            target(HeaderProfileBackends.KONOMITV, this[KONOMI_IP].orEmpty(), this[KONOMI_PORT] ?: "7000", "https"),
+            target(HeaderProfileBackends.MIRAKURUN, this[MIRAKURUN_IP].orEmpty(), this[MIRAKURUN_PORT] ?: "40772", "http"),
+            target(HeaderProfileBackends.EDCB, this[EDCB_IP].orEmpty(), edcbPort.removeSuffix("s"),
+                if (edcbPort == "5511" || edcbPort.endsWith("s")) "https" else "http"),
+            target(HeaderProfileBackends.EPGSTATION, this[EPGSTATION_IP].orEmpty(), this[EPGSTATION_PORT] ?: "8888", "http"),
+            target(HeaderProfileBackends.JELLYFIN, this[JELLYFIN_URL].orEmpty(), "443", "https"),
+        )))
+    }
     private val _cloudflareAccessConfiguration = MutableStateFlow(CloudflareAccessConfiguration())
     private val cloudflareAccessReady = CompletableDeferred<CloudflareAccessConfiguration>()
     val cloudflareAccessConfiguration: StateFlow<CloudflareAccessConfiguration>
@@ -161,7 +225,7 @@ class SettingsRepository @Inject constructor(
         settingsScope.launch(Dispatchers.IO) {
             try {
                 this@SettingsRepository.context.dataStore.data.collect { prefs ->
-                    val config = prefs.toCloudflareAccessConfiguration()
+                    val config = prefs.networkConfiguration()
                     _cloudflareAccessConfiguration.value = config
                     if (!cloudflareAccessReady.isCompleted) {
                         cloudflareAccessReady.complete(config)
@@ -343,12 +407,13 @@ class SettingsRepository @Inject constructor(
         val saved = context.dataStore.edit { settings ->
             if (record != null && record.settings.isNotEmpty()) {
                 record.settings.forEach { (key, value) ->
-                    settings[stringPreferencesKey(key)] = value
+                    if (key == "jellyfin_enabled") settings[JELLYFIN_ENABLED] = value.toBooleanStrict()
+                    else settings[stringPreferencesKey(key)] = value
                 }
                 settings[ACCOUNT_CREATED] = true
             }
             settings[PENDING_ACCOUNT_RECOVERY] = false
-        }.toCloudflareAccessConfiguration()
+        }.networkConfiguration()
         cloudflareAccessConfiguration.first { it == saved }
     }
 
@@ -685,8 +750,6 @@ class SettingsRepository @Inject constructor(
     val epgColumnCount: Flow<String> = context.dataStore.data.map { it[EPG_COLUMN_COUNT] ?: "7" }
     val epgFontSizeScale: Flow<String> = context.dataStore.data.map { it[EPG_FONT_SIZE_SCALE] ?: "1.0" }
     val epgVisibleHours: Flow<String> = context.dataStore.data.map { it[EPG_VISIBLE_HOURS] ?: "6" }
-    val cfAccessClientId: Flow<String> = context.dataStore.data.map { it[CF_ACCESS_CLIENT_ID] ?: "" }
-    val cfAccessClientSecret: Flow<String> = context.dataStore.data.map { it[CF_ACCESS_CLIENT_SECRET] ?: "" }
     val debugMenuEnabled: Flow<Boolean> = context.dataStore.data.map { it[DEBUG_MENU_ENABLED] ?: false }
     val playerDrmEnabled: Flow<Boolean> = context.dataStore.data.map { it[PLAYER_DRM_ENABLED] ?: true }
 
@@ -736,7 +799,7 @@ class SettingsRepository @Inject constructor(
             }
             if (key.name in accountKeys) settings.syncAccount(KomorebiAccount(context))
         }
-            .toCloudflareAccessConfiguration()
+            .networkConfiguration()
         cloudflareAccessConfiguration.first { it == saved }
     }
 
@@ -748,7 +811,9 @@ class SettingsRepository @Inject constructor(
     }
 
     suspend fun connectionSettings(): ConnectionSettingsSnapshot =
-        context.dataStore.data.first().connectionSettingsSnapshot()
+        context.dataStore.data.first().let { prefs ->
+            prefs.connectionSettingsSnapshot(KomorebiAccount(context).readHeaderProfiles() ?: HeaderProfileSettings())
+        }
 
     suspend fun storedSmbPassword(serverId: String): String =
         if (serverId.isBlank()) ""
@@ -801,9 +866,6 @@ class SettingsRepository @Inject constructor(
         }
         require(snapshot.preferredSource in listOf("KONOMITV", "EDCB", "MIRAKURUN")) { "ライブ視聴の優先ソースを確認してください。" }
         require(snapshot.edcbRecordPlayMethod in listOf("DIRECT", "API")) { "録画ファイルの再生方式を確認してください。" }
-        val access = requireNotNull(snapshot.cloudflareAccess) { "サービス トークンを確認してください。" }
-        val id = access.clientId.filterNot(Char::isWhitespace)
-        val submittedSecret = access.clientSecret?.filterNot(Char::isWhitespace)
         require(snapshot.smbServers.map { it.id }.toSet().size == snapshot.smbServers.size) { "SMBサーバーが重複しています。" }
         snapshot.smbServers.forEach {
             require(it.id.isNotBlank() && it.name.isNotBlank() && it.ip.isNotBlank() && it.ip.none(Char::isWhitespace)) {
@@ -811,12 +873,10 @@ class SettingsRepository @Inject constructor(
             }
             port(it.port)
         }
+        val account = KomorebiAccount(context)
+        val previousProfiles = account.readHeaderProfiles() ?: HeaderProfileSettings()
+        val profiles = snapshot.headerProfiles.resolve(previousProfiles)
         val saved = context.dataStore.edit {
-            val secret = submittedSecret ?: it[CF_ACCESS_CLIENT_SECRET].orEmpty()
-            require((id.isEmpty() && secret.isEmpty()) || (id.isNotEmpty() && secret.isNotEmpty())) {
-                "Client ID と Client Secret を両方入力するか、両方消去してください。"
-            }
-            require((id + secret).all { character -> character.code in 33..126 }) { "トークンには半角英数字・記号を入力してください。" }
             val oldSmb = it.storedSmbServers().associateBy { server -> server.id }
             val smb = snapshot.smbServers.map { server ->
                 com.beeregg2001.komorebi.viewmodel.SmbServer(server.id, server.name.trim(), server.ip.trim(),
@@ -829,7 +889,6 @@ class SettingsRepository @Inject constructor(
             it[BACKEND_TYPE] = ConnectionSourcePolicy.resolve(snapshot.mainSystem, configured)
             it[PREFERRED_STREAM_SOURCE] = snapshot.preferredSource
             it[EDCB_RECORD_PLAY_METHOD] = snapshot.edcbRecordPlayMethod
-            it[CF_ACCESS_CLIENT_ID] = id; it[CF_ACCESS_CLIENT_SECRET] = secret
             it[SMB_SERVER_LIST] = SharedGson.instance.toJson(smb)
             if (!jellyfin.enabled && jellyfinRawUrl.isEmpty()) {
                 it[JELLYFIN_ENABLED] = false
@@ -861,10 +920,12 @@ class SettingsRepository @Inject constructor(
                     it[JELLYFIN_DEVICE_ID] = java.util.UUID.randomUUID().toString()
                 }
             }
-            it.syncAccount(KomorebiAccount(context))
+            account.saveHeaderProfiles(profiles)
+            it.syncAccount(account)
+            it[HEADER_PROFILES_REVISION] = (it[HEADER_PROFILES_REVISION] ?: 0L) + 1L
         }
-        cloudflareAccessConfiguration.first { it == saved.toCloudflareAccessConfiguration() }
-        saved.connectionSettingsSnapshot()
+        cloudflareAccessConfiguration.first { it == saved.networkConfiguration() }
+        saved.connectionSettingsSnapshot(profiles)
     }
 
     suspend fun saveInt(
@@ -882,23 +943,6 @@ class SettingsRepository @Inject constructor(
         context.dataStore.edit { settings -> settings.remove(HOME_QUICK_SHORTCUTS) }
     }
 
-    /** Access credentials are an atomic pair: incomplete values are never persisted. */
-    suspend fun saveCloudflareAccessCredentials(clientId: String, clientSecret: String) = networkSettingsMutex.withLock {
-        val id = clientId.filterNot(Char::isWhitespace)
-        val secret = clientSecret.filterNot(Char::isWhitespace)
-        require((id.isBlank() && secret.isBlank()) || (id.isNotBlank() && secret.isNotBlank())) {
-            "Client ID と Client Secret を両方入力するか、両方消去してください。"
-        }
-        require((id + secret).all { it.code in 33..126 }) { "トークンには半角英数字・記号を入力してください。" }
-        val saved = context.dataStore.edit { settings ->
-            settings[CF_ACCESS_CLIENT_ID] = id
-            settings[CF_ACCESS_CLIENT_SECRET] = secret
-            settings.syncAccount(KomorebiAccount(context))
-        }.toCloudflareAccessConfiguration()
-        // Await the ordered DataStore collector before acknowledging the save.
-        cloudflareAccessConfiguration.first { it == saved }
-    }
-
     suspend fun getOrCreateJellyfinDeviceId(): String = networkSettingsMutex.withLock {
         val existing = context.dataStore.data.first()[JELLYFIN_DEVICE_ID].orEmpty().trim()
         if (existing.isNotBlank()) return@withLock existing
@@ -908,6 +952,7 @@ class SettingsRepository @Inject constructor(
             if (current.isBlank()) {
                 settings[JELLYFIN_DEVICE_ID] = generated
             }
+            settings.syncAccount(KomorebiAccount(context))
         }
         context.dataStore.data.first()[JELLYFIN_DEVICE_ID].orEmpty().ifBlank { generated }
     }
@@ -938,8 +983,9 @@ class SettingsRepository @Inject constructor(
             settings[JELLYFIN_USER_ID] = userId.trim()
             settings[JELLYFIN_ACCESS_TOKEN] = cleanToken
             settings[JELLYFIN_DEVICE_ID] = resolvedDeviceId
+            settings.syncAccount(KomorebiAccount(context))
             snapshot = settings.toJellyfinSettingsSnapshot()
-        }.toCloudflareAccessConfiguration()
+        }.networkConfiguration()
         cloudflareAccessConfiguration.first { it == saved }
         snapshot
     }
@@ -954,8 +1000,9 @@ class SettingsRepository @Inject constructor(
                 settings.remove(JELLYFIN_USERNAME)
                 settings.remove(JELLYFIN_USER_ID)
                 settings.remove(JELLYFIN_ACCESS_TOKEN)
+                settings.syncAccount(KomorebiAccount(context))
                 snapshot = settings.toJellyfinSettingsSnapshot()
-            }.toCloudflareAccessConfiguration()
+            }.networkConfiguration()
         } else {
             val normalizedUrl = ConnectionSourcePolicy.normalizeJellyfinUrl(trimmed)
             require(normalizedUrl.isNotBlank()) { "Jellyfin サーバーの URL を正しく入力してください（例: http://192.168.1.10:8096）。" }
@@ -968,8 +1015,9 @@ class SettingsRepository @Inject constructor(
                     settings.remove(JELLYFIN_USER_ID)
                     settings.remove(JELLYFIN_ACCESS_TOKEN)
                 }
+                settings.syncAccount(KomorebiAccount(context))
                 snapshot = settings.toJellyfinSettingsSnapshot()
-            }.toCloudflareAccessConfiguration()
+            }.networkConfiguration()
         }
         cloudflareAccessConfiguration.first { it == saved }
         snapshot
@@ -978,6 +1026,7 @@ class SettingsRepository @Inject constructor(
     suspend fun setJellyfinEnabled(enabled: Boolean) = networkSettingsMutex.withLock {
         context.dataStore.edit { settings ->
             settings[JELLYFIN_ENABLED] = enabled
+            settings.syncAccount(KomorebiAccount(context))
         }
     }
 
@@ -990,7 +1039,8 @@ class SettingsRepository @Inject constructor(
             settings.remove(JELLYFIN_USERNAME)
             settings.remove(JELLYFIN_USER_ID)
             settings.remove(JELLYFIN_ACCESS_TOKEN)
-        }.toCloudflareAccessConfiguration()
+            settings.syncAccount(KomorebiAccount(context))
+        }.networkConfiguration()
         cloudflareAccessConfiguration.first { it == saved }
     }
 
@@ -1065,23 +1115,9 @@ class SettingsRepository @Inject constructor(
     }
 }
 
-/**
- * Pure mapping from persisted preferences to the network snapshot.  KonomiTV is always reached
- * over HTTPS, so a bare host resolves to https; otherwise Access headers would never attach.
- */
 internal fun androidx.datastore.preferences.core.Preferences.toCloudflareAccessConfiguration(): CloudflareAccessConfiguration {
     val prefs = this
-    val origins = listOf(
-        CloudflareAccessConfiguration.origin(prefs[SettingsRepository.KONOMI_IP].orEmpty(), prefs[SettingsRepository.KONOMI_PORT] ?: "7000", "https"),
-        CloudflareAccessConfiguration.origin(prefs[SettingsRepository.MIRAKURUN_IP].orEmpty(), prefs[SettingsRepository.MIRAKURUN_PORT] ?: "40772", "http"),
-        CloudflareAccessConfiguration.origin(prefs[SettingsRepository.EDCB_IP].orEmpty(), prefs[SettingsRepository.EDCB_HTTP_PORT] ?: "5510", "http"),
-        CloudflareAccessConfiguration.origin(prefs[SettingsRepository.EPGSTATION_IP].orEmpty(), prefs[SettingsRepository.EPGSTATION_PORT] ?: "8888", "http"),
-        CloudflareAccessConfiguration.origin(prefs[SettingsRepository.JELLYFIN_URL].orEmpty(), "443", "https"),
-    ).filterNotNull().toSet()
     return CloudflareAccessConfiguration(
-        clientId = prefs[SettingsRepository.CF_ACCESS_CLIENT_ID].orEmpty().filterNot(Char::isWhitespace),
-        clientSecret = prefs[SettingsRepository.CF_ACCESS_CLIENT_SECRET].orEmpty().filterNot(Char::isWhitespace),
-        allowedOrigins = origins,
         backendBaseUrl = com.beeregg2001.komorebi.common.UrlBuilder.formatBaseUrl(
             prefs[SettingsRepository.KONOMI_IP] ?: "https://192-168-xxx-xxx.local.konomi.tv",
             prefs[SettingsRepository.KONOMI_PORT] ?: "7000", "https",

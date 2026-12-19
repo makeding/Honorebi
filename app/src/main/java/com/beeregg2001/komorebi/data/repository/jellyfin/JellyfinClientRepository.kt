@@ -1,6 +1,8 @@
 package com.beeregg2001.komorebi.data.repository.jellyfin
 
 import com.beeregg2001.komorebi.data.api.LiveSessionBackendTarget
+import com.beeregg2001.komorebi.data.network.HeaderProfileBackend
+import com.beeregg2001.komorebi.data.network.HeaderProfileBackends
 import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinApiException
 import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinAudioStreamInfo
 import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinAuthHeader
@@ -90,6 +92,7 @@ class JellyfinClientRepository @Inject constructor(
         val bodyJson = gson.toJson(JellyfinAuthenticateRequest(username = trimmedUser, password = password))
         val request = Request.Builder()
             .url(url)
+            .tag(HeaderProfileBackend::class.java, HeaderProfileBackend(HeaderProfileBackends.JELLYFIN))
             .tag(LiveSessionBackendTarget::class.java, LiveSessionBackendTarget(baseUrl.toString().trimEnd('/')))
             .header("Accept", "application/json")
             .header(JellyfinAuthHeader.HEADER_NAME, JellyfinAuthHeader.build(deviceId = deviceId))
@@ -1094,6 +1097,7 @@ class JellyfinClientRepository @Inject constructor(
         val origin = "${baseUrl.scheme}://${baseUrl.host}:${baseUrl.port}"
         return Request.Builder()
             .url(url)
+            .tag(HeaderProfileBackend::class.java, HeaderProfileBackend(HeaderProfileBackends.JELLYFIN))
             .tag(LiveSessionBackendTarget::class.java, LiveSessionBackendTarget(origin))
             .header("Accept", "application/json")
             .header(JellyfinAuthHeader.HEADER_NAME, JellyfinAuthHeader.build(config))

@@ -42,11 +42,11 @@
 * **EDCB を利用する場合**: 録画番組への「直接アクセス」や「トランスコード視聴」を利用するためには、連携スクリプトの配置が必要です。各リリースに添付されている `Komorebi Configurator`（Windows用）または `setup.sh`（Linux用）を実行し、最新の `resolver.lua` を設定してください。
 * **この fork の方針**: 上流由来のセットアップ手順は残しつつ、Android TV / Fire TV での日常利用に必要なバックエンド設定とプレイヤーまわりの安定性を優先して調整しています。
 
-### Cloudflare Access（Service Token）
+### ヘッダープロファイル / Cloudflare Access
 
-Cloudflare Access でバックエンドを保護する場合は、Access アプリケーションのポリシーで作成した Service Token を許可してください。[Cloudflare の Service Token 手順](https://developers.cloudflare.com/cloudflare-one/access-controls/service-credentials/service-tokens/)に従い、設定画面の「接続」→「Cloudflare Access」へ Client ID と Client Secret を**両方**入力します。消去する場合も両方を空にして保存します。
+「接続」→「ヘッダープロファイル」からスマホの設定画面を開き、名前付きプロファイルに任意の HTTP ヘッダーを追加し、KonomiTV / Mirakurun / EDCB / EPGStation / Jellyfin ごとに適用できます。同じプロファイルは複数の接続先で共有できます。
 
-Access を使うバックエンドは、端末が信頼する証明書を提示する `https://host` または `https://host:port` の完全な HTTPS アドレスで設定してください。アドレス内でポートを省略した場合は、接続設定のポート番号を使います（Cloudflare の通常の HTTPS 公開先は `443`）。明示したポートはアドレス側が優先されます。トークンは、設定された KonomiTV / Mirakurun / EDCB / EPGStation の一致する HTTPS origin に対する API、画像、ストリーム、SSE、HonomiTV WebSocket だけに送られます。SMB、第三者画像、更新先、HTTP 接続、別 origin へのリダイレクトには送られません。
+Cloudflare Access では、プロファイル内の「Cloudflare Access を追加」から Service Token の Client ID と Client Secret を入力し、対象バックエンドに割り当てます。Access 側でもその Service Token を許可してください。従来の Cloudflare Access 設定は既存の接続対象を維持してプロファイルに移行します。
 
 ---
 

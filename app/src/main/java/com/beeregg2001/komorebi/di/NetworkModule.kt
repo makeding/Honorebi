@@ -16,6 +16,8 @@ import com.beeregg2001.komorebi.data.auth.HonomiSessionStore
 import com.beeregg2001.komorebi.data.api.interceptor.CloudflareAccessConfiguration
 import com.beeregg2001.komorebi.data.api.interceptor.CloudflareAccessInterceptor
 import com.beeregg2001.komorebi.data.network.purposeScopedHttpClient
+import com.beeregg2001.komorebi.data.network.HeaderProfileBackend
+import com.beeregg2001.komorebi.data.network.HeaderProfileBackends
 import com.beeregg2001.komorebi.util.SharedGson
 import com.google.gson.Gson
 import dagger.Module
@@ -63,7 +65,7 @@ object NetworkModule {
             redactHeader(CloudflareAccessConfiguration.CLIENT_ID_HEADER)
             redactHeader(CloudflareAccessConfiguration.CLIENT_SECRET_HEADER)
             level =
-                if (BuildConfig.DEBUG) HttpLoggingInterceptor.Level.HEADERS else HttpLoggingInterceptor.Level.NONE
+                if (BuildConfig.DEBUG) HttpLoggingInterceptor.Level.BASIC else HttpLoggingInterceptor.Level.NONE
         }
 
         return purposeScopedHttpClient(connectionPool) {
@@ -214,6 +216,7 @@ object NetworkModule {
                 chain.proceed(
                     request.newBuilder()
                         .url(urlBuilder.build())
+                        .tag(HeaderProfileBackend::class.java, HeaderProfileBackend(HeaderProfileBackends.EPGSTATION))
                         .tag(CloudflareAccessConfiguration::class.java, snapshot)
                         .build()
                 )

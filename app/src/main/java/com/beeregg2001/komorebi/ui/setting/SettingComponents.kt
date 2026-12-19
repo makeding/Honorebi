@@ -136,12 +136,6 @@ sealed class SettingDialogState {
     object None : SettingDialogState()
     data class Input(val title: String, val initialValue: String, val onConfirm: (String) -> Unit) :
         SettingDialogState()
-    data class CloudflareAccess(
-        val clientId: String,
-        val clientSecret: String,
-        val onConfirm: suspend (String, String) -> Unit,
-    ) : SettingDialogState()
-
     data class BatchInput(val onConfirm: (String, String) -> Unit) : SettingDialogState()
     data class Selection(
         val title: String,

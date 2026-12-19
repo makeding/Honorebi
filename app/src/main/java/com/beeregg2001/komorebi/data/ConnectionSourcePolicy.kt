@@ -3,6 +3,7 @@ package com.beeregg2001.komorebi.data
 import androidx.datastore.preferences.core.Preferences
 import com.beeregg2001.komorebi.util.SharedGson
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import com.beeregg2001.komorebi.data.network.HeaderProfileSettings
 
 enum class ConnectionSource(val backend: String, val label: String) {
     KONOMITV("KONOMITV", "KonomiTV"),
@@ -84,7 +85,7 @@ data class ConnectionSettingsSnapshot(
     val mainSystem: String,
     val preferredSource: String = "KONOMITV",
     val edcbRecordPlayMethod: String = "DIRECT",
-    val cloudflareAccess: ConnectionAccessSettings = ConnectionAccessSettings(),
+    val headerProfiles: ConnectionHeaderProfiles = ConnectionHeaderProfiles(),
     val smbServers: List<ConnectionSmbSettings> = emptyList(),
     val jellyfin: ConnectionJellyfinSettings = ConnectionJellyfinSettings(),
     val account: ConnectionAccountSettings = ConnectionAccountSettings(),
@@ -95,8 +96,19 @@ internal fun ConnectionSettingsSnapshot.recordCacheIdentity(): String? =
     else mainSystem + ":" + SharedGson.instance.toJson(sources.firstOrNull { it.id == mainSystem })
 
 @androidx.annotation.Keep
-data class ConnectionAccessSettings(
-    val clientId: String = "", val clientSecret: String? = null, val secretConfigured: Boolean = false,
+data class ConnectionHeader(val name: String, val value: String? = null, val valueConfigured: Boolean = false)
+@androidx.annotation.Keep
+data class ConnectionHeaderProfile(val id: String, val name: String, val headers: List<ConnectionHeader>)
+@androidx.annotation.Keep
+data class ConnectionHeaderProfiles(
+    val profiles: List<ConnectionHeaderProfile> = emptyList(),
+    val assignments: Map<String, String> = emptyMap(),
+)
+
+internal fun HeaderProfileSettings.toConnectionHeaderProfiles(): ConnectionHeaderProfiles = ConnectionHeaderProfiles(
+    profiles = profiles.map { profile -> ConnectionHeaderProfile(profile.id, profile.name,
+        profile.headers.map { ConnectionHeader(it.name, valueConfigured = true) }) },
+    assignments = assignments,
 )
 @androidx.annotation.Keep
 data class ConnectionSmbSettings(
@@ -120,7 +132,7 @@ internal fun Preferences.storedSmbServers(): List<com.beeregg2001.komorebi.viewm
         object : com.google.gson.reflect.TypeToken<List<com.beeregg2001.komorebi.viewmodel.SmbServer>>() {}.type)
         ?: emptyList()
 
-internal fun Preferences.connectionSettingsSnapshot(): ConnectionSettingsSnapshot = ConnectionSettingsSnapshot(
+internal fun Preferences.connectionSettingsSnapshot(headerProfiles: HeaderProfileSettings = HeaderProfileSettings()): ConnectionSettingsSnapshot = ConnectionSettingsSnapshot(
     sources = listOf(
         ConnectionSourceSettings("KONOMITV", "KonomiTV",
             this[SettingsRepository.KONOMI_IP].orEmpty().takeUnless { it == ConnectionSourcePolicy.KONOMI_PLACEHOLDER }.orEmpty(),
@@ -132,8 +144,7 @@ internal fun Preferences.connectionSettingsSnapshot(): ConnectionSettingsSnapsho
     ), mainSystem = resolvedBackendType(),
     preferredSource = this[SettingsRepository.PREFERRED_STREAM_SOURCE] ?: "KONOMITV",
     edcbRecordPlayMethod = this[SettingsRepository.EDCB_RECORD_PLAY_METHOD] ?: "DIRECT",
-    cloudflareAccess = ConnectionAccessSettings(this[SettingsRepository.CF_ACCESS_CLIENT_ID].orEmpty(),
-        secretConfigured = !this[SettingsRepository.CF_ACCESS_CLIENT_SECRET].isNullOrBlank()),
+    headerProfiles = headerProfiles.toConnectionHeaderProfiles(),
     smbServers = storedSmbServers().map { ConnectionSmbSettings(it.id, it.name, it.ip, it.port, it.user,
         passwordConfigured = it.password.isNotEmpty()) },
     jellyfin = ConnectionJellyfinSettings(

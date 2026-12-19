@@ -15,7 +15,13 @@ import androidx.annotation.Keep
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import coil.imageLoader
-import com.beeregg2001.komorebi.data.ConnectionAccessSettings
+import com.beeregg2001.komorebi.data.ConnectionHeaderProfiles
+import com.beeregg2001.komorebi.data.resolve
+import com.beeregg2001.komorebi.data.network.HeaderProfileBackends
+import com.beeregg2001.komorebi.data.network.HeaderProfileBackend
+import com.beeregg2001.komorebi.data.network.HeaderProfileConfiguration
+import com.beeregg2001.komorebi.data.network.HeaderProfileSettings
+import com.beeregg2001.komorebi.data.network.HeaderProfileTarget
 import com.beeregg2001.komorebi.data.ConnectionSourcePolicy
 import com.beeregg2001.komorebi.data.JellyfinSettingsSnapshot
 import com.beeregg2001.komorebi.data.SettingsRepository
@@ -939,13 +945,14 @@ class SettingsViewModel @Inject constructor(
         val secret: String,
         val url: String,
         val deviceId: String,
-        val access: ConnectionAccessSettings?,
+        val access: ConnectionHeaderProfiles?,
     )
 
     private suspend fun jellyfinQuickRequest(
-        url: String, deviceId: String, access: ConnectionAccessSettings?, path: String, body: String? = null,
+        url: String, deviceId: String, access: ConnectionHeaderProfiles?, path: String, body: String? = null,
     ): com.google.gson.JsonObject = withContext(Dispatchers.IO) {
         val builder = Request.Builder().url(url + path)
+            .tag(HeaderProfileBackend::class.java, HeaderProfileBackend(HeaderProfileBackends.JELLYFIN))
             .tag(CloudflareAccessConfiguration::class.java, effectiveJellyfinAccessConfig(url, access))
             .header("Authorization", buildJellyfinAuthHeader(deviceId))
             .header("Accept", "application/json")
@@ -958,7 +965,7 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
-    suspend fun startJellyfinQuickConnect(rawUrl: String, access: ConnectionAccessSettings? = null): JellyfinQuickConnect {
+    suspend fun startJellyfinQuickConnect(rawUrl: String, access: ConnectionHeaderProfiles? = null): JellyfinQuickConnect {
         val url = ConnectionSourcePolicy.normalizeJellyfinUrl(rawUrl)
         require(url.isNotBlank()) { "Jellyfin サーバー URL を確認してください。" }
         val deviceId = settingsRepository.getOrCreateJellyfinDeviceId()
@@ -987,24 +994,16 @@ class SettingsViewModel @Inject constructor(
 
     private fun effectiveJellyfinAccessConfig(
         normalizedUrl: String,
-        submittedAccess: ConnectionAccessSettings? = null,
+        submittedAccess: ConnectionHeaderProfiles? = null,
     ): CloudflareAccessConfiguration {
         val base = settingsRepository.cloudflareAccessConfiguration.value
-        val jellyfinOrigin = CloudflareAccessConfiguration.origin(normalizedUrl, "443", "https")
-        val clientId = if (submittedAccess != null) {
-            submittedAccess.clientId.filterNot(Char::isWhitespace)
-        } else {
-            base.clientId
-        }
-        val clientSecret = if (submittedAccess != null) {
-            submittedAccess.clientSecret?.filterNot(Char::isWhitespace) ?: base.clientSecret
-        } else {
-            base.clientSecret
-        }
+        val config = base.headerProfiles
+        val profiles = submittedAccess?.resolve(config?.settings ?: HeaderProfileSettings())
+            ?: config?.settings ?: HeaderProfileSettings()
         return base.copy(
-            clientId = clientId,
-            clientSecret = clientSecret,
-            allowedOrigins = if (jellyfinOrigin != null) base.allowedOrigins + jellyfinOrigin else base.allowedOrigins,
+            headerProfiles = HeaderProfileConfiguration(profiles,
+                config?.targets.orEmpty().filterNot { it.backend == HeaderProfileBackends.JELLYFIN } +
+                    HeaderProfileTarget(HeaderProfileBackends.JELLYFIN, normalizedUrl)),
         )
     }
 
@@ -1020,7 +1019,7 @@ class SettingsViewModel @Inject constructor(
         username: String,
         password: String,
         apiToken: String,
-        submittedAccess: ConnectionAccessSettings? = null,
+        submittedAccess: ConnectionHeaderProfiles? = null,
     ): JellyfinAuthOutcome = withContext(Dispatchers.IO) {
         val normalizedUrl = ConnectionSourcePolicy.normalizeJellyfinUrl(serverUrl)
         require(normalizedUrl.isNotBlank()) {
@@ -1053,6 +1052,7 @@ class SettingsViewModel @Inject constructor(
                 val payload = gson.toJson(mapOf("Username" to cleanUser, "Pw" to password))
                 val request = Request.Builder()
                     .url("$normalizedUrl/Users/AuthenticateByName")
+                    .tag(HeaderProfileBackend::class.java, HeaderProfileBackend(HeaderProfileBackends.JELLYFIN))
                     .tag(CloudflareAccessConfiguration::class.java, accessConfig)
                     .header("Authorization", buildJellyfinAuthHeader(deviceId))
                     .header("Accept", "application/json")
@@ -1138,6 +1138,7 @@ class SettingsViewModel @Inject constructor(
     ): Pair<String, String> {
         val meRequest = Request.Builder()
             .url("$normalizedUrl/Users/Me")
+            .tag(HeaderProfileBackend::class.java, HeaderProfileBackend(HeaderProfileBackends.JELLYFIN))
             .tag(CloudflareAccessConfiguration::class.java, accessConfig)
             .header("Authorization", buildJellyfinAuthHeader(deviceId, token))
             .header("Accept", "application/json")
@@ -1162,6 +1163,7 @@ class SettingsViewModel @Inject constructor(
         }
         val infoRequest = Request.Builder()
             .url("$normalizedUrl/System/Info")
+            .tag(HeaderProfileBackend::class.java, HeaderProfileBackend(HeaderProfileBackends.JELLYFIN))
             .tag(CloudflareAccessConfiguration::class.java, accessConfig)
             .header("Authorization", buildJellyfinAuthHeader(deviceId, token))
             .header("Accept", "application/json")
@@ -1529,7 +1531,7 @@ class SettingsViewModel @Inject constructor(
                 username = req.username,
                 password = req.password.orEmpty(),
                 apiToken = "",
-                submittedAccess = req.cloudflareAccess,
+                submittedAccess = req.headerProfiles,
             )
         } catch (cancelled: kotlinx.coroutines.CancellationException) {
             throw cancelled
@@ -1631,7 +1633,7 @@ class SettingsViewModel @Inject constructor(
                         username = submittedJellyfin.username,
                         password = submittedPassword.orEmpty(),
                         apiToken = submittedToken.orEmpty(),
-                        submittedAccess = snapshot.cloudflareAccess,
+                        submittedAccess = snapshot.headerProfiles,
                     )
                 } catch (cancelled: kotlinx.coroutines.CancellationException) {
                     throw cancelled
@@ -1710,7 +1712,7 @@ class SettingsViewModel @Inject constructor(
                                 testJellyfin = { req -> testJellyfinConnection(req) },
                                 loginJellyfin = { req -> loginJellyfinFromSetup(req) },
                                 logoutJellyfin = { logoutJellyfinFromSetup() },
-                                startJellyfinQuick = { req -> startJellyfinQuickConnect(req.url, req.cloudflareAccess) },
+                                startJellyfinQuick = { req -> startJellyfinQuickConnect(req.url, req.headerProfiles) },
                                 pollJellyfinQuick = { quick -> pollJellyfinQuickConnect(quick) },
                             )
                             screensaverSetupRoutes(

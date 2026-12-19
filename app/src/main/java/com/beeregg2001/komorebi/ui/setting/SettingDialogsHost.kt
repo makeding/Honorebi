@@ -94,13 +94,6 @@ internal fun BoxScope.SettingDialogsHost(
             { state.onConfirm(it); onCloseDialog() },
         )
 
-        is SettingDialogState.CloudflareAccess -> CloudflareAccessDialog(
-            state.clientId,
-            state.clientSecret,
-            { onCloseDialog() },
-            { clientId, clientSecret -> state.onConfirm(clientId, clientSecret) },
-        )
-
         is SettingDialogState.JellyfinConnection -> JellyfinConnectionDialog(
             initialUrl = prefs.jellyfinUrl,
             initialUsername = prefs.jellyfinUsername,

@@ -56,5 +56,6 @@ internal fun buildRecoverableConnectionLabels(settings: Map<String, String>): Li
     if (smbRaw.isNotEmpty() && smbRaw != "[]") {
         labels += "SMB サーバー設定"
     }
+    settings["jellyfin_url"]?.trim()?.takeIf { it.isNotEmpty() }?.let { labels += "Jellyfin ($it)" }
     return labels
 }

@@ -5,13 +5,25 @@ import android.accounts.AccountManager
 import android.content.Context
 import com.beeregg2001.komorebi.data.auth.HonomiSession
 import com.beeregg2001.komorebi.util.SharedGson
+import com.beeregg2001.komorebi.data.network.HeaderProfileSettings
 
 /** The system account owns the recovery profile and session in a single atomic record. */
 class KomorebiAccount(context: Context) {
     private val manager = AccountManager.get(context)
     private val gson get() = SharedGson.instance
 
-    data class Record(val settings: Map<String, String> = emptyMap(), val session: HonomiSession? = null)
+    data class Record(
+        val settings: Map<String, String> = emptyMap(),
+        val session: HonomiSession? = null,
+        val headerProfiles: HeaderProfileSettings? = null,
+    )
+
+    fun readHeaderProfiles(): HeaderProfileSettings? =
+        read()?.headerProfiles
+
+    fun saveHeaderProfiles(profiles: HeaderProfileSettings) {
+        check(update(create = true) { it.copy(headerProfiles = profiles) })
+    }
 
     fun read(): Record? = synchronized(lock) {
         val account = manager.getAccountsByType(TYPE).firstOrNull() ?: return@synchronized null
