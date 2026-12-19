@@ -34,7 +34,7 @@ fun PlayerChannelLogo(
     var loaded by remember(logoUrl) { mutableStateOf(false) }
     Box(
         modifier.clip(RoundedCornerShape(2.dp))
-            .background(if (loaded) Color.White else Color.Transparent),
+            .background(if (loaded) Color(0xFF767676) else Color.Transparent),
         contentAlignment = Alignment.Center
     ) {
         if (!loaded) {
