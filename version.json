@@ -8,14 +8,14 @@
     "armeabi-v7a": "https://github.com/makeding/Honorebi/releases/download/v1.2.13-huggy/app-armeabi-v7a-release.apk"
   },
   "beta": {
-    "versionCode": 58,
-    "versionName": "1.3.0-beta5-huggy",
-    "releaseNotes": "Honorebi 1.3.0 beta5。ライブタブでスクロール後に右キーで番組カードへフォーカスが移動しない不具合を修正し、先頭行の上キー操作で選択中のジャンルチップへ戻るナビゲーションを改善しました。Jellyfin 音楽プレイヤー／カラオケでは、再生キューの続きから再生（レジューム）・キューのプレイリスト保存・お気に入り切替・アーティストロゴと操作UI/進捗表示を追加し、Jellyfin/SMB のフォーカス改善・ランダム並び替えと並び替え設定の永続化、Android 8+ のアプリ内更新インストール権限ハンドリング、x86_64 ビルド対応も行いました。",
-    "apkUrl": "https://github.com/makeding/Honorebi/releases/download/v1.3.0-beta5-huggy/app-universal-release.apk",
+    "versionCode": 59,
+    "versionName": "1.3.0-beta6-huggy",
+    "releaseNotes": "Honorebi 1.3.0 beta6。ホーム・ライブラリ・接続設定画面の Jellyfin アイコンを公式ロゴに統一し、Jellyfin 音楽再生・リモート再生の曲切替時にリロード管理を追加して効率と安定性を改善しました。",
+    "apkUrl": "https://github.com/makeding/Honorebi/releases/download/v1.3.0-beta6-huggy/app-universal-release.apk",
     "apkUrls": {
-      "arm64-v8a": "https://github.com/makeding/Honorebi/releases/download/v1.3.0-beta5-huggy/app-arm64-v8a-release.apk",
-      "armeabi-v7a": "https://github.com/makeding/Honorebi/releases/download/v1.3.0-beta5-huggy/app-armeabi-v7a-release.apk",
-      "x86_64": "https://github.com/makeding/Honorebi/releases/download/v1.3.0-beta5-huggy/app-x86_64-release.apk"
+      "arm64-v8a": "https://github.com/makeding/Honorebi/releases/download/v1.3.0-beta6-huggy/app-arm64-v8a-release.apk",
+      "armeabi-v7a": "https://github.com/makeding/Honorebi/releases/download/v1.3.0-beta6-huggy/app-armeabi-v7a-release.apk",
+      "x86_64": "https://github.com/makeding/Honorebi/releases/download/v1.3.0-beta6-huggy/app-x86_64-release.apk"
     }
   }
 }
