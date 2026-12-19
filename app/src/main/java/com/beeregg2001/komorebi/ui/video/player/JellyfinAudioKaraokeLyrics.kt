@@ -47,6 +47,7 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.PowerSettingsNew
 import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.RepeatOne
+import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material3.CircularProgressIndicator
@@ -700,6 +701,7 @@ fun JellyfinAudioKaraokeStage(
     hasError: Boolean = false,
     canGoPrevious: Boolean = true,
     canGoNext: Boolean = true,
+    canShuffleQueue: Boolean,
     manualNextTrack: JellyfinVodItem?,
     automaticNextTrack: JellyfinVodItem?,
     lyricOffsetMs: Long = 0L,
@@ -709,6 +711,7 @@ fun JellyfinAudioKaraokeStage(
     onShowQueue: () -> Unit,
     repeatMode: JellyfinAudioRepeatMode,
     onCycleRepeat: () -> Unit,
+    onShuffleQueueAndPlay: () -> Unit,
     variantAvailable: Boolean,
     isInstrumental: Boolean,
     onToggleVariant: () -> Unit,
@@ -812,6 +815,8 @@ fun JellyfinAudioKaraokeStage(
 
     val effectiveOffsetMs = if (activeDrawer == KaraokeDrawer.LYRIC_OFFSET) offsetDraftMs else lyricOffsetMs
     val currentPos by remember(durationMs) { derivedStateOf { positionMsProvider() } }
+    val showPreview = activeDrawer == KaraokeDrawer.QUICK_ACTIONS ||
+        (durationMs > 0L && currentPos >= (durationMs - 15_000L).coerceAtLeast(0L))
     val previewTrack = if (activeDrawer == KaraokeDrawer.QUICK_ACTIONS) {
         manualNextTrack
     } else if (durationMs > 0L && currentPos >= (durationMs - 15_000L).coerceAtLeast(0L)) {
@@ -880,7 +885,7 @@ fun JellyfinAudioKaraokeStage(
                 isPaused = isPaused,
                 lyricOffsetMs = effectiveOffsetMs,
                 accentColor = colors.accent,
-                showNextTrackPreview = previewTrack != null,
+                showNextTrackPreview = showPreview,
             )
 
             val stageModifier = Modifier
@@ -1075,6 +1080,7 @@ fun JellyfinAudioKaraokeStage(
         if (activeDrawer == KaraokeDrawer.QUICK_ACTIONS) {
             KaraokeQuickActionDrawer(
                 canGoNext = canGoNext,
+                canShuffleQueue = canShuffleQueue,
                 repeatMode = repeatMode,
                 variantAvailable = variantAvailable,
                 isInstrumental = isInstrumental,
@@ -1085,6 +1091,8 @@ fun JellyfinAudioKaraokeStage(
                 onCycleRepeat = onCycleRepeat,
                 onToggleVariant = onToggleVariant,
                 onNextTrack = onNextTrack,
+                onShuffleQueueAndPlay = onShuffleQueueAndPlay,
+                onShowQueue = { closeDrawer(); onShowQueue() },
                 onScreenOff = {
                     closeDrawer()
                     onScreenOff()
@@ -1126,15 +1134,19 @@ fun JellyfinAudioKaraokeStage(
                     .padding(end = 36.dp),
             )
         }
-        if (previewTrack != null) {
+        if (showPreview) {
             Column(
                 modifier = Modifier.align(Alignment.TopEnd).padding(top = 20.dp, end = 36.dp).widthIn(max = 220.dp),
                 horizontalAlignment = Alignment.End,
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
-                Text(text = "次の曲", style = MaterialTheme.typography.labelSmall, color = colors.accent)
-                Text(text = previewTrack.name, style = MaterialTheme.typography.titleSmall, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(text = previewTrack.displayArtist, style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.72f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (previewTrack != null) {
+                    Text(text = "次の曲", style = MaterialTheme.typography.labelSmall, color = colors.accent)
+                    Text(text = previewTrack.name, style = MaterialTheme.typography.titleSmall, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(text = previewTrack.displayArtist, style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.72f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                } else {
+                    Text(text = if (canShuffleQueue) "シャッフル再生" else "再生キュー", style = MaterialTheme.typography.titleSmall, color = Color.White)
+                }
             }
         }
     }
@@ -1534,6 +1546,7 @@ private fun KaraFinInterludeDots(
 @Composable
 private fun KaraokeQuickActionDrawer(
     canGoNext: Boolean,
+    canShuffleQueue: Boolean,
     repeatMode: JellyfinAudioRepeatMode,
     variantAvailable: Boolean,
     isInstrumental: Boolean,
@@ -1544,6 +1557,8 @@ private fun KaraokeQuickActionDrawer(
     onCycleRepeat: () -> Unit,
     onToggleVariant: () -> Unit,
     onNextTrack: () -> Unit,
+    onShuffleQueueAndPlay: () -> Unit,
+    onShowQueue: () -> Unit,
     onScreenOff: () -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
@@ -1601,9 +1616,11 @@ private fun KaraokeQuickActionDrawer(
                         true
                     }
                     Key.DirectionRight -> {
-                        if (canGoNext) {
-                            commandCommitted = true
-                            onNextTrack()
+                        commandCommitted = true
+                        when {
+                            canGoNext -> onNextTrack()
+                            canShuffleQueue -> onShuffleQueueAndPlay()
+                            else -> onShowQueue()
                         }
                         true
                     }
@@ -1644,9 +1661,8 @@ private fun KaraokeQuickActionDrawer(
             },
             right = {
                 LyricsDirectionalActionCard(
-                    label = "次の曲",
-                    icon = Icons.Default.SkipNext,
-                    enabled = canGoNext,
+                    label = if (canGoNext) "次の曲" else if (canShuffleQueue) "シャッフル再生" else "再生キュー",
+                    icon = if (canGoNext) Icons.Default.SkipNext else if (canShuffleQueue) Icons.Default.Shuffle else Icons.AutoMirrored.Filled.QueueMusic,
                     accentColor = accentColor,
                 )
             },

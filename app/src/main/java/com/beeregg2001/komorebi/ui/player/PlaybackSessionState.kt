@@ -420,6 +420,16 @@ class PlaybackSessionState {
         return true
     }
 
+    fun shuffleAudioAndPlayNext(): Boolean {
+        val current = playbackTarget as? PlaybackTarget.JellyfinAudio ?: return false
+        val activeTrack = current.currentTrack ?: return false
+        if (current.queue.size < 2) return false
+        val remaining = current.queue.toMutableList().apply { removeAt(current.currentIndex) }
+        remaining.shuffle()
+        playbackTarget = current.copy(queue = listOf(activeTrack) + remaining, currentIndex = 0, isShuffled = true)
+        return switchAudioTrack(1)
+    }
+
     fun cycleAudioRepeatMode(): AudioRepeatMode? {
         val current = playbackTarget as? PlaybackTarget.JellyfinAudio ?: return null
         val nextMode = when (current.repeatMode) {

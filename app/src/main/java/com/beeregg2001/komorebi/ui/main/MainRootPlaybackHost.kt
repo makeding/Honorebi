@@ -361,6 +361,7 @@ fun MainRootPlaybackHost(
                             }
                         },
                         onToggleShuffle = { state.playbackState.toggleAudioShuffle() },
+                        onShuffleQueueAndPlay = { state.playbackState.shuffleAudioAndPlayNext() },
                         onCycleRepeat = { state.playbackState.cycleAudioRepeatMode() },
                         onTrackEnded = {
                             if (!state.playbackState.nextAudioTrack(manual = false)) {
