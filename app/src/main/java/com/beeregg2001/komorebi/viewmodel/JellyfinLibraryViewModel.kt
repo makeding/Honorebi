@@ -1110,16 +1110,27 @@ class JellyfinLibraryViewModel @Inject constructor(
             startIndex = startIndex,
             limit = PAGE_SIZE,
         )
-        JellyfinMusicCategory.TRACKS -> jellyfinRepository.getMusicTracks(
-            config = config,
-            parentId = resolveMusicParentId(filter, category),
-            hasLyrics = if (filter is JellyfinLibraryFilter.Karaoke) true else null,
-            searchTerm = search,
-            sortBy = _sortBy.value.apiSortBy,
-            sortOrder = _sortOrder.value.apiSortOrder,
-            startIndex = startIndex,
-            limit = PAGE_SIZE,
-        )
+        JellyfinMusicCategory.TRACKS -> if (filter is JellyfinLibraryFilter.Karaoke) {
+            jellyfinRepository.getLyricAudioItems(
+                config = config,
+                parentId = null,
+                searchTerm = search,
+                sortBy = _sortBy.value.apiSortBy,
+                sortOrder = _sortOrder.value.apiSortOrder,
+                startIndex = startIndex,
+                limit = PAGE_SIZE,
+            )
+        } else {
+            jellyfinRepository.getMusicTracks(
+                config = config,
+                parentId = resolveMusicParentId(filter, category),
+                searchTerm = search,
+                sortBy = _sortBy.value.apiSortBy,
+                sortOrder = _sortOrder.value.apiSortOrder,
+                startIndex = startIndex,
+                limit = PAGE_SIZE,
+            )
+        }
     }
 
     private fun loadItems(reset: Boolean) {

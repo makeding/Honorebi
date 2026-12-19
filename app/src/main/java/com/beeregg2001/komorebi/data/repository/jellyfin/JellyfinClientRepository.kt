@@ -419,6 +419,40 @@ class JellyfinClientRepository @Inject constructor(
         limit = limit,
     )
 
+    suspend fun getLyricAudioItems(
+        config: JellyfinServerConfig,
+        parentId: String? = null,
+        searchTerm: String? = null,
+        sortBy: String = "SortName",
+        sortOrder: String = "Ascending",
+        startIndex: Int = 0,
+        limit: Int = 60,
+    ): Result<JellyfinVodPage> = runCatching {
+        val baseUrl = requireReadyConfig(config)
+        val urlBuilder = baseUrl.newBuilder()
+            .addPathSegments("HLrcLib/LyricItems")
+            .addQueryParameter("userId", config.userId)
+            .addQueryParameter("sortBy", sortBy)
+            .addQueryParameter("sortOrder", sortOrder)
+            .addQueryParameter("startIndex", startIndex.coerceAtLeast(0).toString())
+            .addQueryParameter("limit", limit.coerceIn(1, 500).toString())
+        if (!parentId.isNullOrBlank()) {
+            urlBuilder.addQueryParameter("parentId", parentId.trim())
+        }
+        if (!searchTerm.isNullOrBlank()) {
+            urlBuilder.addQueryParameter("searchTerm", searchTerm.trim())
+        }
+        val request = authorizedRequestBuilder(urlBuilder.build(), baseUrl, config)
+            .get()
+            .build()
+        val payload = executeJson<JellyfinItemsResponse>(request)
+        val items = payload.items.orEmpty().mapNotNull(::mapVodItem)
+        JellyfinVodPage(
+            items = items,
+            totalRecordCount = payload.totalRecordCount ?: items.size,
+        )
+    }
+
     suspend fun getPlaylists(
         config: JellyfinServerConfig,
         parentId: String? = null,
