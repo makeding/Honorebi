@@ -137,6 +137,7 @@ internal const val INTERLUDE_GAP_THRESHOLD_MS = 25_000L
 internal const val LYRICS_DISPLAY_LEAD_MS = 500L
 internal const val LYRICS_MAX_INFERRED_DURATION_MS = 4_000L
 internal const val INTERLUDE_DOT_TARGET_DURATION_MS = 3_000L
+internal const val INTERLUDE_PRE_LINE_DURATION_MULTIPLIER = 1.3
 internal const val KARAOKE_SEEK_FALLBACK_STEP_MS = 5_000L
 internal const val LYRIC_OFFSET_STEP_MS = 250L
 internal const val PLAIN_LYRIC_OFFSET_STEP_MS = 5_000L
@@ -380,7 +381,12 @@ fun buildKaraokeTimeline(
         } else emptyList()
         val inferredEnd = blankSpacerEnd ?: when {
             isFirstLineLongGap -> startMs + 1L
-            nearbyDurations.isNotEmpty() -> minOf(requireNotNull(nextNonBlankStart), startMs + nearbyDurations.average().toLong())
+            nearbyDurations.isNotEmpty() -> {
+                val weightedMs = (nearbyDurations.average() * INTERLUDE_PRE_LINE_DURATION_MULTIPLIER)
+                    .toLong()
+                    .coerceAtMost(INTERLUDE_GAP_THRESHOLD_MS)
+                minOf(requireNotNull(nextNonBlankStart), startMs + weightedMs)
+            }
             defaultUpperBound != null -> minOf(defaultUpperBound, startMs + LYRICS_MAX_INFERRED_DURATION_MS)
             else -> startMs + LYRICS_MAX_INFERRED_DURATION_MS
         }
