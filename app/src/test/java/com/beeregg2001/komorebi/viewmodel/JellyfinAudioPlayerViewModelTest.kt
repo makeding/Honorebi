@@ -457,9 +457,9 @@ class JellyfinAudioPlayerViewModelTest {
         val nonBlankLyrics = listOf(JellyfinLyricLine(startTicks = 10_000_000L, text = "歌い出し"))
         val blankOnlyLyrics = listOf(JellyfinLyricLine(startTicks = 10_000_000L, text = "   "))
 
-        // While loading without manual selection -> QUEUE (avoid empty black box)
+        // While loading without manual selection -> LYRICS
         assertEquals(
-            AudioSidePanelTab.QUEUE,
+            AudioSidePanelTab.LYRICS,
             resolveDefaultSidePanelTab(
                 isLyricsLoading = true,
                 lyrics = emptyList(),
@@ -467,7 +467,7 @@ class JellyfinAudioPlayerViewModelTest {
             ),
         )
         assertEquals(
-            AudioSidePanelTab.QUEUE,
+            AudioSidePanelTab.LYRICS,
             resolveDefaultSidePanelTab(
                 isLyricsLoading = true,
                 lyrics = nonBlankLyrics,

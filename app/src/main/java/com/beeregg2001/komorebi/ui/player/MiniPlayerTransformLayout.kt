@@ -47,14 +47,14 @@ fun MiniPlayerTransformLayout(
     val endpointFraction = remember {
         Animatable(if (isMiniPlayerMode) 1f else 0f)
     }
-    var measuredAtMiniEndpoint by remember { mutableStateOf(isMiniPlayerMode) }
+    var measuredAtMiniEndpoint by remember { mutableStateOf(isMiniPlayerMode && !hideMiniPlayerSurface) }
     val currentMiniMode by rememberUpdatedState(isMiniPlayerMode)
 
     LaunchedEffect(isMiniPlayerMode, animationSpec) {
         val targetFraction = if (isMiniPlayerMode) 1f else 0f
         endpointFraction.animateTo(targetFraction, animationSpec)
         if (currentMiniMode == isMiniPlayerMode && endpointFraction.value == targetFraction) {
-            measuredAtMiniEndpoint = isMiniPlayerMode
+            measuredAtMiniEndpoint = isMiniPlayerMode && !hideMiniPlayerSurface
         }
     }
 

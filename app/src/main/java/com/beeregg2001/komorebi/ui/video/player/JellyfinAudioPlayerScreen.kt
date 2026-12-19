@@ -55,7 +55,6 @@ import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Lyrics
-import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PictureInPictureAlt
@@ -179,7 +178,7 @@ fun resolveDefaultSidePanelTab(
     userSelection: AudioSidePanelTab?,
 ): AudioSidePanelTab {
     if (userSelection != null) return userSelection
-    if (isLyricsLoading) return AudioSidePanelTab.QUEUE
+    if (isLyricsLoading) return AudioSidePanelTab.LYRICS
     return if (lyrics.any { it.text.isNotBlank() }) {
         AudioSidePanelTab.LYRICS
     } else {
@@ -283,48 +282,26 @@ fun JellyfinAudioPlayerScreen(
         }
     }
     var userSelectedTabForTrack by remember(currentTrack.id) { mutableStateOf<AudioSidePanelTab?>(null) }
-    var retainedSideTab by remember { mutableStateOf(AudioSidePanelTab.LYRICS) }
-    var allowLoadingQueueFallback by remember(currentTrack.id) { mutableStateOf(false) }
-    LaunchedEffect(currentTrack.id, effectiveLyricsLoading) {
-        if (effectiveLyricsLoading) {
-            allowLoadingQueueFallback = false
-            delay(650L)
-            allowLoadingQueueFallback = true
-        } else {
-            allowLoadingQueueFallback = false
-        }
-    }
     val activeTab = remember(
         effectiveLyricsLoading,
         effectiveLyrics,
         userSelectedTabForTrack,
-        allowLoadingQueueFallback,
-        retainedSideTab,
     ) {
-        if (userSelectedTabForTrack == null && effectiveLyricsLoading && !allowLoadingQueueFallback) {
-            retainedSideTab
-        } else {
-            resolveDefaultSidePanelTab(
-                isLyricsLoading = effectiveLyricsLoading,
-                lyrics = effectiveLyrics,
-                userSelection = userSelectedTabForTrack,
-            )
-        }
-    }
-    LaunchedEffect(activeTab, effectiveLyricsLoading, userSelectedTabForTrack) {
-        if (!effectiveLyricsLoading || userSelectedTabForTrack != null) {
-            retainedSideTab = activeTab
-        }
+        resolveDefaultSidePanelTab(
+            isLyricsLoading = effectiveLyricsLoading,
+            lyrics = effectiveLyrics,
+            userSelection = userSelectedTabForTrack,
+        )
     }
 
-    var playerError by remember(currentTrack.id) { mutableStateOf<String?>(null) }
-    var isBuffering by remember(currentTrack.id) { mutableStateOf(true) }
-    var isReady by remember(currentTrack.id) { mutableStateOf(false) }
+    var playerError by remember { mutableStateOf<String?>(null) }
+    var isBuffering by remember { mutableStateOf(true) }
+    var isReady by remember { mutableStateOf(false) }
     var isPlaying by remember { mutableStateOf(false) }
     var hasReportedStart by remember(currentTrack.id) { mutableStateOf(false) }
-    var hasHandledEndForTrack by remember(currentTrack.id) { mutableStateOf(false) }
-    var durationMs by remember(currentTrack.id) { mutableLongStateOf(currentTrack.durationMs) }
-    var positionMs by remember(currentTrack.id) { mutableLongStateOf(initialPositionMs.coerceAtLeast(0L)) }
+    var hasHandledEndForTrack by remember { mutableStateOf(false) }
+    var durationMs by remember { mutableLongStateOf(currentTrack.durationMs) }
+    var positionMs by remember { mutableLongStateOf(initialPositionMs.coerceAtLeast(0L)) }
 
     val isDeviceInteractive = LocalDeviceInteractive.current
     LaunchedEffect(isDeviceInteractive, isMiniPlayerMode) {
@@ -1119,7 +1096,7 @@ private fun StandardAudioSplitContent(
                             .focusRequester(shuffleRequester)
                             .focusProperties {
                                 up = seekBarRequester
-                                down = karaokeBtnRequester
+                                down = backBtnRequester
                                 right = prevRequester
                             },
                     )
@@ -1201,7 +1178,7 @@ private fun StandardAudioSplitContent(
                             .focusRequester(repeatRequester)
                             .focusProperties {
                                 up = seekBarRequester
-                                down = screenOffBtnRequester
+                                down = stopBtnRequester
                                 left = nextRequester
                             },
                     )
@@ -1210,80 +1187,58 @@ private fun StandardAudioSplitContent(
                 Spacer(Modifier.height(10.dp))
 
                 // Quick utility actions directly beneath transport controls
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .focusGroup(),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
+                Row(
+                    modifier = Modifier.fillMaxWidth().focusGroup(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        TopBarActionButton(
-                            icon = Icons.Default.Mic,
-                            label = "カラオケ (全画面歌詞)",
-                            isHighlighted = false,
-                            enabled = !isMiniPlayerMode,
-                            onClick = onEnterKaraoke,
-                            modifier = Modifier
-                                .focusRequester(karaokeBtnRequester)
-                                .focusProperties {
-                                    up = playPauseRequester
-                                    down = backBtnRequester
-                                    right = screenOffBtnRequester
-                                },
-                        )
-                        TopBarActionButton(
-                            icon = Icons.Default.PowerSettingsNew,
-                            label = "画面オフ",
-                            enabled = !isMiniPlayerMode,
-                            onClick = onScreenOff,
-                            modifier = Modifier
-                                .focusRequester(screenOffBtnRequester)
-                                .focusProperties {
-                                    up = playPauseRequester
-                                    down = stopBtnRequester
-                                    left = karaokeBtnRequester
-                                    right = lyricsTabRequester
-                                },
-                        )
-                    }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        TopBarActionButton(
-                            icon = Icons.AutoMirrored.Filled.ArrowBack,
-                            label = "戻る",
-                            enabled = !isMiniPlayerMode,
-                            onClick = onEnterMiniPlayer,
-                            modifier = Modifier
-                                .focusRequester(backBtnRequester)
-                                .focusProperties {
-                                    up = karaokeBtnRequester
-                                    down = FocusRequester.Cancel
-                                    right = stopBtnRequester
-                                },
-                        )
-                        TopBarActionButton(
-                            icon = Icons.Default.Stop,
-                            label = "再生停止",
-                            enabled = !isMiniPlayerMode,
-                            onClick = onBackPressed,
-                            modifier = Modifier
-                                .focusRequester(stopBtnRequester)
-                                .focusProperties {
-                                    up = screenOffBtnRequester
-                                    down = FocusRequester.Cancel
-                                    left = backBtnRequester
-                                    right = lyricsTabRequester
-                                },
-                        )
-                    }
+                    AudioTransportIconButton(
+                        icon = Icons.AutoMirrored.Filled.ArrowBack,
+                        label = "戻る",
+                        enabled = !isMiniPlayerMode,
+                        onClick = onEnterMiniPlayer,
+                        modifier = Modifier.focusRequester(backBtnRequester).focusProperties {
+                            up = shuffleRequester
+                            down = FocusRequester.Cancel
+                            right = karaokeBtnRequester
+                        },
+                    )
+                    AudioTransportIconButton(
+                        icon = Icons.Default.Lyrics,
+                        label = "カラオケ (全画面歌詞)",
+                        enabled = !isMiniPlayerMode,
+                        onClick = onEnterKaraoke,
+                        modifier = Modifier.focusRequester(karaokeBtnRequester).focusProperties {
+                            up = playPauseRequester
+                            down = FocusRequester.Cancel
+                            left = backBtnRequester
+                            right = screenOffBtnRequester
+                        },
+                    )
+                    AudioTransportIconButton(
+                        icon = Icons.Default.PowerSettingsNew,
+                        label = "画面オフ",
+                        enabled = !isMiniPlayerMode,
+                        onClick = onScreenOff,
+                        modifier = Modifier.focusRequester(screenOffBtnRequester).focusProperties {
+                            up = nextRequester
+                            down = FocusRequester.Cancel
+                            left = karaokeBtnRequester
+                            right = stopBtnRequester
+                        },
+                    )
+                    AudioTransportIconButton(
+                        icon = Icons.Default.Stop,
+                        label = "再生停止",
+                        enabled = !isMiniPlayerMode,
+                        onClick = onBackPressed,
+                        modifier = Modifier.focusRequester(stopBtnRequester).focusProperties {
+                            up = repeatRequester
+                            down = FocusRequester.Cancel
+                            left = screenOffBtnRequester
+                            right = lyricsTabRequester
+                        },
+                    )
                 }
             }
 
@@ -1735,41 +1690,6 @@ private fun AnimatedEqualizerIndicator(
                     .background(barColor),
             )
         }
-    }
-}
-
-@Composable
-private fun TopBarActionButton(
-    icon: ImageVector,
-    label: String,
-    enabled: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    isHighlighted: Boolean = false,
-) {
-    val colors = KomorebiTheme.colors
-    Button(
-        onClick = onClick,
-        enabled = enabled,
-        modifier = modifier,
-        colors = ButtonDefaults.colors(
-            containerColor = if (isHighlighted) colors.accent else Color.White.copy(alpha = 0.12f),
-            contentColor = if (isHighlighted) colors.onAccent else Color.White,
-            focusedContainerColor = Color.White,
-            focusedContentColor = Color.Black,
-        ),
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            modifier = Modifier.size(16.dp),
-        )
-        Spacer(Modifier.width(6.dp))
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelLarge,
-            maxLines = 1,
-        )
     }
 }
 
