@@ -290,16 +290,12 @@ fun JellyfinLibraryScreen(
         activeDetailTitle == null &&
         activeSearchQuery.isBlank()
     val displayMusicCategory = if (isMusicViewSelected && activeDetailTitle == null) {
-        when {
-            isKaraokeFilter -> JellyfinMusicCategory.TRACKS
-            activeMusicCategory != null -> activeMusicCategory
-            activeSearchQuery.isNotBlank() -> JellyfinMusicCategory.TRACKS
-            else -> null
-        }
+        activeMusicCategory ?: if (activeSearchQuery.isNotBlank()) JellyfinMusicCategory.TRACKS else null
     } else {
         null
     }
-    val isTrackListMode = displayMusicCategory == JellyfinMusicCategory.TRACKS
+    val isTrackListMode = (isKaraokeFilter && activeDetailTitle == null) ||
+        displayMusicCategory == JellyfinMusicCategory.TRACKS
     val hasHubContent = hubRecentTracks.isNotEmpty() ||
         hubAlbums.isNotEmpty() ||
         hubPlaylists.isNotEmpty() ||
