@@ -190,6 +190,8 @@ class PlaybackSessionState {
         private set
     var jellyfinAudioLaunchSerial by mutableLongStateOf(0L)
         private set
+    var jellyfinAudioReloadSerial by mutableLongStateOf(0L)
+        private set
 
     val isPlaybackActive: Boolean get() = playbackPhase !is PlaybackPhase.Idle
     /**
@@ -273,10 +275,15 @@ class PlaybackSessionState {
         initialPositionMs: Long = 0L,
         restoredShuffled: Boolean = false,
         restoredOriginal: List<JellyfinVodItem>? = null,
+        reuseAudioPlayer: Boolean = false,
     ) {
         if (tracks.isEmpty()) return
         invalidatePlaybackOpenIntents()
-        jellyfinAudioLaunchSerial += 1L
+        if (reuseAudioPlayer && jellyfinAudioPlayback != null) {
+            jellyfinAudioReloadSerial += 1L
+        } else {
+            jellyfinAudioLaunchSerial += 1L
+        }
         val safeStartIndex = startIndex.coerceIn(0, tracks.lastIndex)
         val unshuffled = tracks.toList()
         val (queue, effectiveIndex) = if (shuffle && unshuffled.size > 1) {

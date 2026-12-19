@@ -322,7 +322,7 @@ internal fun MainRootRemotePlaybackEffects(
             state.bringRemotePlaybackToFront()
             currentOnRemotePlaybackOpened()
             if (playbackItems[index].isAudio) {
-                state.playbackState.enterJellyfinAudio(playbackItems, startIndex = index, initialPositionMs = command.positionMs)
+                state.playbackState.enterJellyfinAudio(playbackItems, startIndex = index, initialPositionMs = command.positionMs, reuseAudioPlayer = true)
             } else {
                 state.playbackState.enterJellyfin(playbackItems[index], episodes = playbackItems, initialPositionMs = command.positionMs)
             }

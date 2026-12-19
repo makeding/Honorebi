@@ -348,6 +348,7 @@ fun MainRootPlaybackHost(
                         isShuffled = target.isShuffled,
                         repeatModeName = target.repeatMode.name,
                         initialPositionMs = state.playbackState.initialPlaybackPositionMs,
+                        reloadSerial = state.playbackState.jellyfinAudioReloadSerial,
                         isMiniPlayerMode = state.playbackState.isMiniPlayerMode,
                         onEnterMiniPlayer = { state.playbackState.enterMiniPlayer() },
                         onSelectTrackIndex = { index -> state.playbackState.switchAudioTrack(index) },

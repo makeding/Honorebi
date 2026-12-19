@@ -139,6 +139,7 @@ internal const val LYRICS_MAX_INFERRED_DURATION_MS = 4_000L
 internal const val INTERLUDE_DOT_TARGET_DURATION_MS = 3_000L
 internal const val KARAOKE_SEEK_FALLBACK_STEP_MS = 5_000L
 internal const val LYRIC_OFFSET_STEP_MS = 250L
+internal const val PLAIN_LYRIC_OFFSET_STEP_MS = 5_000L
 internal const val LYRIC_OFFSET_LIMIT_MS = 10_000L
 internal const val PLAIN_LYRICS_EDGE_PADDING_MS = 10_000L
 private const val INTERLUDE_DOT_GLYPH = "●"
@@ -1151,6 +1152,7 @@ fun JellyfinAudioKaraokeStage(
         } else if (activeDrawer == KaraokeDrawer.LYRIC_OFFSET) {
             KaraokeLyricOffsetDrawer(
                 offsetMs = offsetDraftMs,
+                stepMs = if (mode == LyricsPresentationMode.PLAIN) PLAIN_LYRIC_OFFSET_STEP_MS else LYRIC_OFFSET_STEP_MS,
                 canGoPrevious = canGoPrevious,
                 accentColor = colors.accent,
                 suppressedKeyProvider = { suppressedTriggerKey },
@@ -1769,6 +1771,7 @@ private fun KaraokeQuickActionDrawer(
 @Composable
 private fun KaraokeLyricOffsetDrawer(
     offsetMs: Long,
+    stepMs: Long,
     canGoPrevious: Boolean,
     accentColor: Color,
     suppressedKeyProvider: () -> Key?,
@@ -1835,7 +1838,7 @@ private fun KaraokeLyricOffsetDrawer(
                 when (event.key) {
                     Key.DirectionUp -> {
                         if (event.type == KeyEventType.KeyDown) {
-                            beginAdjustment(Key.DirectionUp, -LYRIC_OFFSET_STEP_MS)
+                            beginAdjustment(Key.DirectionUp, -stepMs)
                         } else if (event.type == KeyEventType.KeyUp && heldKey == Key.DirectionUp) {
                             releaseAdjustment()
                         }
@@ -1843,7 +1846,7 @@ private fun KaraokeLyricOffsetDrawer(
                     }
                     Key.DirectionDown -> {
                         if (event.type == KeyEventType.KeyDown) {
-                            beginAdjustment(Key.DirectionDown, LYRIC_OFFSET_STEP_MS)
+                            beginAdjustment(Key.DirectionDown, stepMs)
                         } else if (event.type == KeyEventType.KeyUp && heldKey == Key.DirectionDown) {
                             releaseAdjustment()
                         }

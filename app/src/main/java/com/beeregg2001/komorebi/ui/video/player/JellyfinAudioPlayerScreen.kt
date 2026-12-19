@@ -200,6 +200,7 @@ fun JellyfinAudioPlayerScreen(
     isShuffled: Boolean = false,
     repeatModeName: String = "OFF",
     initialPositionMs: Long = 0L,
+    reloadSerial: Long = 0L,
     isMiniPlayerMode: Boolean = false,
     onEnterMiniPlayer: () -> Unit = {},
     onSelectTrackIndex: (Int) -> Unit = {},
@@ -442,7 +443,7 @@ fun JellyfinAudioPlayerScreen(
     }
 
     // Load stream + lyrics whenever track changes
-    LaunchedEffect(currentTrack.id, safeIndex, initialPositionMs) {
+    LaunchedEffect(currentTrack.id, safeIndex, initialPositionMs, reloadSerial) {
         playerError = null
         isBuffering = true
         isReady = false
@@ -454,7 +455,7 @@ fun JellyfinAudioPlayerScreen(
     }
 
     // Report stopped for the outgoing track when switching tracks or disposing
-    DisposableEffect(currentTrack.id, safeIndex) {
+    DisposableEffect(currentTrack.id, safeIndex, reloadSerial) {
         val trackId = currentTrack.id
         onDispose {
             val info = latestPlaybackInfo
