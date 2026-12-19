@@ -193,7 +193,6 @@ fun MainRootScreen(
     val groupedChannels by channelViewModel.groupedChannels.collectAsState()
     val isChannelLoading by channelViewModel.isLoading.collectAsState()
     val isChannelRecovering by channelViewModel.isRecovering.collectAsState()
-    val isHomeLoading by homeViewModel.isLoading.collectAsState()
     val isChannelError by channelViewModel.connectionError.collectAsState()
     val channelErrorReason by channelViewModel.channelError.collectAsState()
     val isSettingsInitialized by settingsViewModel.isSettingsInitialized.collectAsState()
@@ -376,7 +375,6 @@ fun MainRootScreen(
         tifActive = tifActive,
         groupedChannels = groupedChannels,
         isChannelLoading = isChannelLoading,
-        isHomeLoading = isHomeLoading,
         isChannelError = isChannelError,
         isSettingsInitialized = isSettingsInitialized,
         isEpgReady = isEpgReady,

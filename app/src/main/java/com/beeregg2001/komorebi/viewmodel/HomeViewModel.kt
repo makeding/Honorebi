@@ -18,6 +18,7 @@ import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinVodItem
 import com.beeregg2001.komorebi.data.api.jellyfin.isReady
 import com.beeregg2001.komorebi.data.api.jellyfin.toServerConfig
 import com.beeregg2001.komorebi.data.repository.AppContentStore
+import com.beeregg2001.komorebi.data.repository.HomeSnapshotCache
 import com.beeregg2001.komorebi.data.repository.KonomiRepository
 import com.beeregg2001.komorebi.data.repository.EpgRepository
 import com.beeregg2001.komorebi.data.repository.LauncherAppRepository
@@ -67,6 +68,7 @@ class HomeViewModel @Inject constructor(
     private val smbWatchHistoryStore: com.beeregg2001.komorebi.data.repository.SmbWatchHistoryStore,
     private val jellyfinClientRepository: JellyfinClientRepository,
     private val appContentStore: AppContentStore,
+    private val homeSnapshotCache: HomeSnapshotCache,
 ) : ViewModel() {
 
     private val _isLoading = MutableStateFlow(false)
@@ -418,6 +420,20 @@ class HomeViewModel @Inject constructor(
             val endSearch = now.plusHours(24)
 
             val types = if (backend == "TIF") listOf("GR", "BS", "CS", "TV") else listOf("GR", "BS", "CS")
+            val cacheKey = "$backend|$genre|$timeSetting|$isExcludePaid"
+
+            if (_genrePickupPrograms.value.isEmpty()) {
+                homeSnapshotCache.loadGenrePickup(cacheKey)?.let { snapshot ->
+                    val freshItems = snapshot.items.mapNotNull { item ->
+                        val start = runCatching { OffsetDateTime.parse(item.program.start_time) }.getOrNull()
+                        if (start != null && start.isAfter(now)) item.program to item.channelName else null
+                    }
+                    if (freshItems.isNotEmpty() && _genrePickupPrograms.value.isEmpty()) {
+                        _genrePickupTimeSlot.value = snapshot.timeSlot
+                        _genrePickupPrograms.value = freshItems
+                    }
+                }
+            }
 
             val genreCandidates = mutableListOf<Pair<EpgProgram, String>>()
 
@@ -439,9 +455,15 @@ class HomeViewModel @Inject constructor(
             }
 
             if (settingsRepository.backendType.first() != backend) return@launch
-            _genrePickupPrograms.value = genreCandidates
+            val picked = genreCandidates
                 .sortedBy { it.first.start_time }
                 .take(15)
+            _genrePickupPrograms.value = picked
+            homeSnapshotCache.saveGenrePickup(
+                cacheKey = cacheKey,
+                timeSlot = _genrePickupTimeSlot.value,
+                items = picked,
+            )
         }
     }
 
@@ -547,7 +569,18 @@ class HomeViewModel @Inject constructor(
                     _rawJellyfinResumeItems.value = emptyList()
                     _rawJellyfinLatestItems.value = emptyList()
                     _rawJellyfinRecentAudio.value = emptyList()
+                    homeSnapshotCache.clearJellyfinFeed()
                 } else {
+                    if (_rawJellyfinResumeItems.value.isEmpty() &&
+                        _rawJellyfinLatestItems.value.isEmpty() &&
+                        _rawJellyfinRecentAudio.value.isEmpty()
+                    ) {
+                        homeSnapshotCache.loadJellyfinFeed(config)?.let { snapshot ->
+                            _rawJellyfinResumeItems.value = snapshot.resumeItems
+                            _rawJellyfinLatestItems.value = snapshot.latestItems
+                            _rawJellyfinRecentAudio.value = snapshot.recentAudioItems
+                        }
+                    }
                     refreshJellyfinHomeContent(force = true)
                 }
             }
@@ -570,6 +603,12 @@ class HomeViewModel @Inject constructor(
                 _rawJellyfinResumeItems.value = raw.resumeItems
                 _rawJellyfinLatestItems.value = raw.latestItems
                 _rawJellyfinRecentAudio.value = raw.recentAudioItems
+                homeSnapshotCache.saveJellyfinFeed(
+                    config = config,
+                    resumeItems = raw.resumeItems,
+                    latestItems = raw.latestItems,
+                    recentAudioItems = raw.recentAudioItems,
+                )
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
                 Log.w("HomeViewModel", "Failed to refresh Jellyfin home content", e)
@@ -632,44 +671,61 @@ class HomeViewModel @Inject constructor(
         viewModelScope.launch {
             _isLoading.value = true
             try {
-                performBackendHealthCheck()
-
-                try {
-                    val backend = settingsRepository.backendType.first()
+                val backend = settingsRepository.backendType.first()
+                coroutineScope {
+                    launch { performBackendHealthCheck() }
                     if (backend == "KONOMITV" || backend == "MIRAKURUN_ONLY") {
-                        konomiRepository.getWatchHistory().onSuccess { apiHistoryList ->
-                            val programIds =
-                                apiHistoryList.mapNotNull { it.program.id.toIntOrNull() }
-                            val existingEntitiesMap =
-                                watchHistoryRepository.getHistoryEntitiesByIds(programIds)
-                                    .associateBy { it.id }
-                            val entitiesToSave = apiHistoryList.mapNotNull { history ->
-                                val programId =
-                                    history.program.id.toIntOrNull() ?: return@mapNotNull null
-                                val existingEntity = existingEntitiesMap[programId]
-                                var newEntity = KonomiDataMapper.toEntity(history)
-                                if (existingEntity != null) {
-                                    newEntity = newEntity.copy(
-                                        videoId = existingEntity.videoId,
-                                        tileColumns = existingEntity.tileColumns,
-                                        tileRows = existingEntity.tileRows,
-                                        tileInterval = existingEntity.tileInterval,
-                                        tileWidth = existingEntity.tileWidth,
-                                        tileHeight = existingEntity.tileHeight
+                        launch {
+                            try {
+                                konomiRepository.getWatchHistory().onSuccess { apiHistoryList ->
+                                    val programIds =
+                                        apiHistoryList.mapNotNull { it.program.id.toIntOrNull() }
+                                    val existingEntitiesMap =
+                                        watchHistoryRepository.getHistoryEntitiesByIds(programIds)
+                                            .associateBy { it.id }
+                                    val entitiesToSave = apiHistoryList.mapNotNull { history ->
+                                        val programId =
+                                            history.program.id.toIntOrNull() ?: return@mapNotNull null
+                                        val existingEntity = existingEntitiesMap[programId]
+                                        var newEntity = KonomiDataMapper.toEntity(history)
+                                        if (existingEntity != null) {
+                                            newEntity = newEntity.copy(
+                                                videoId = existingEntity.videoId,
+                                                tileColumns = existingEntity.tileColumns,
+                                                tileRows = existingEntity.tileRows,
+                                                tileInterval = existingEntity.tileInterval,
+                                                tileWidth = existingEntity.tileWidth,
+                                                tileHeight = existingEntity.tileHeight
+                                            )
+                                        }
+                                        newEntity
+                                    }
+                                    if (entitiesToSave.isNotEmpty()) watchHistoryRepository.saveAllToLocalHistory(
+                                        entitiesToSave
                                     )
                                 }
-                                newEntity
+                            } catch (e: Exception) {
+                                if (e is CancellationException) throw e
+                                Log.w("HomeViewModel", "Failed to sync KonomiTV watch history. Skipping.", e)
                             }
-                            if (entitiesToSave.isNotEmpty()) watchHistoryRepository.saveAllToLocalHistory(
-                                entitiesToSave
-                            )
                         }
-                        watchHistoryRepository.refreshHistoryFromApi()
-                        konomiRepository.refreshUser()
+                        launch {
+                            try {
+                                watchHistoryRepository.refreshHistoryFromApi()
+                            } catch (e: Exception) {
+                                if (e is CancellationException) throw e
+                                Log.w("HomeViewModel", "Failed to refresh synced watch history. Skipping.", e)
+                            }
+                        }
+                        launch {
+                            try {
+                                konomiRepository.refreshUser()
+                            } catch (e: Exception) {
+                                if (e is CancellationException) throw e
+                                Log.w("HomeViewModel", "Failed to refresh user profile. Skipping.", e)
+                            }
+                        }
                     }
-                } catch (e: Exception) {
-                    if (e is CancellationException) throw e
-                    Log.w("HomeViewModel", "Failed to sync KonomiTV data. Skipping.", e)
                 }
 
                 fetchAllTypeGenrePickup()

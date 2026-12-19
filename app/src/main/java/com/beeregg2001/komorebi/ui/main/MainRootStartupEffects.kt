@@ -80,7 +80,6 @@ internal fun MainRootStartupEffects(
     tifActive: Boolean,
     groupedChannels: Map<String, List<Channel>>,
     isChannelLoading: Boolean,
-    isHomeLoading: Boolean,
     isChannelError: Boolean,
     isSettingsInitialized: Boolean,
     isEpgReady: Boolean,
@@ -145,9 +144,8 @@ internal fun MainRootStartupEffects(
         homeIntentVersion,
         isSettingsInitialized,
         isChannelLoading,
-        isHomeLoading,
     ) {
-        if (homeIntentVersion == 0 && isSettingsInitialized && state.hasAppliedStartupTab && !state.hasAppliedStartupChannel && !isChannelLoading && !isHomeLoading && groupedChannels.isNotEmpty()) {
+        if (homeIntentVersion == 0 && isSettingsInitialized && state.hasAppliedStartupTab && !state.hasAppliedStartupChannel && !isChannelLoading && groupedChannels.isNotEmpty()) {
             val desiredStartupChannel = startupChannelSetting ?: return@LaunchedEffect
             val flatChannels = groupedChannels.values.flatten()
             if (flatChannels.isEmpty() || desiredStartupChannel == "OFF") {
@@ -250,6 +248,7 @@ internal fun MainRootStartupEffects(
     }
 
     var wasSettingsInitialized by remember { mutableStateOf(isSettingsInitialized) }
+    var hasTriggeredDeferredPreloads by remember { mutableStateOf(false) }
     LaunchedEffect(isSettingsInitialized) {
         if (!wasSettingsInitialized && isSettingsInitialized) {
             state.showConnectionErrorDialog = false
@@ -257,20 +256,27 @@ internal fun MainRootStartupEffects(
             state.isOfflineMode = false
             state.isDataReady = false
             state.isUiReady = false
+            hasTriggeredDeferredPreloads = false
             channelViewModel.fetchChannels()
-            epgViewModel.preloadAllEpgData()
             homeViewModel.refreshHomeData()
             recordViewModel.fetchRecentRecordings(forceRefresh = false)
-            reserveViewModel.fetchReserves()
         }
         wasSettingsInitialized = isSettingsInitialized
+    }
+
+    LaunchedEffect(isSettingsInitialized, state.isDataReady, appWakeState.isAwake) {
+        if (isSettingsInitialized && state.isDataReady && appWakeState.isAwake && !hasTriggeredDeferredPreloads) {
+            hasTriggeredDeferredPreloads = true
+            delay(600L)
+            epgViewModel.preloadAllEpgData()
+            reserveViewModel.fetchReserves()
+        }
     }
 
     LaunchedEffect(
         tif,
         isSettingsInitialized,
         isChannelLoading,
-        isHomeLoading,
         isChannelError,
         isNetworkAvailable,
         appWakeState.isAwake,
@@ -281,7 +287,7 @@ internal fun MainRootStartupEffects(
             state.isConnectionRetryPending = false
             return@LaunchedEffect
         }
-        if (appWakeState.isAwake && state.hasAppliedStartupTab && !isChannelLoading && (state.isDataReady || !isHomeLoading)) {
+        if (appWakeState.isAwake && state.hasAppliedStartupTab && !isChannelLoading) {
             if (tif) {
                 state.isOfflineMode = false
                 state.showConnectionErrorDialog = false
