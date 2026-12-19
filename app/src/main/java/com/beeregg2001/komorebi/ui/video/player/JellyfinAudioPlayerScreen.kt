@@ -966,6 +966,7 @@ private fun StandardAudioSplitContent(
 ) {
     val colors = KomorebiTheme.colors
     val context = LocalContext.current
+    val hasLyrics = remember(lyrics) { lyrics.any { it.text.isNotBlank() } }
 
     val backBtnRequester = remember { FocusRequester() }
     val stopBtnRequester = remember { FocusRequester() }
@@ -1082,9 +1083,10 @@ private fun StandardAudioSplitContent(
                         }
                     }
 
-                    if (specBadge.isNotBlank()) {
+                    if (specBadge.isNotBlank() || artistLogoUrl != null) {
                         Spacer(Modifier.height(10.dp))
-                        Box(
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                          if (specBadge.isNotBlank()) Box(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(999.dp))
                                 .background(Color.White.copy(alpha = 0.10f))
@@ -1098,6 +1100,8 @@ private fun StandardAudioSplitContent(
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
+                        }
+                          ArtistLyricsLogo(artistLogoUrl, serverConfig)
                         }
                     }
                 }
@@ -1282,13 +1286,15 @@ private fun StandardAudioSplitContent(
                 // Quick utility actions directly beneath transport controls
                 Row(
                     modifier = Modifier.fillMaxWidth().focusGroup(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.Start),
+                    horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.Start),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     AudioTransportIconButton(
                         icon = Icons.AutoMirrored.Filled.ArrowBack,
                         label = "戻る",
                         enabled = !isMiniPlayerMode,
+                        buttonSize = 36.dp,
+                        iconSize = 20.dp,
                         onClick = onEnterMiniPlayer,
                         modifier = Modifier.focusRequester(backBtnRequester).focusProperties {
                             up = shuffleRequester
@@ -1296,11 +1302,13 @@ private fun StandardAudioSplitContent(
                             right = karaokeBtnRequester
                         },
                     )
-                    Spacer(Modifier.width(6.dp))
+                    Spacer(Modifier.width(5.dp))
                     AudioTransportIconButton(
                         icon = Icons.Default.Lyrics,
                         label = "カラオケ (全画面歌詞)",
                         enabled = !isMiniPlayerMode,
+                        buttonSize = 36.dp,
+                        iconSize = 20.dp,
                         onClick = onEnterKaraoke,
                         modifier = Modifier.focusRequester(karaokeBtnRequester).focusProperties {
                             up = playPauseRequester
@@ -1313,6 +1321,8 @@ private fun StandardAudioSplitContent(
                         icon = Icons.Default.PowerSettingsNew,
                         label = "画面オフ",
                         enabled = !isMiniPlayerMode,
+                        buttonSize = 36.dp,
+                        iconSize = 20.dp,
                         onClick = onScreenOff,
                         modifier = Modifier.focusRequester(screenOffBtnRequester).focusProperties {
                             up = nextRequester
@@ -1325,12 +1335,39 @@ private fun StandardAudioSplitContent(
                         icon = Icons.Default.Stop,
                         label = "再生停止",
                         enabled = !isMiniPlayerMode,
+                        buttonSize = 36.dp,
+                        iconSize = 20.dp,
                         onClick = onBackPressed,
                         modifier = Modifier.focusRequester(stopBtnRequester).focusProperties {
                             up = repeatRequester
                             down = FocusRequester.Cancel
                             left = screenOffBtnRequester
                             right = lyricsTabRequester
+                        },
+                    )
+                    SidePanelTabButton(
+                        icon = Icons.Default.Lyrics,
+                        label = "歌詞",
+                        selected = activeTab == AudioSidePanelTab.LYRICS,
+                        enabled = !isMiniPlayerMode,
+                        showIndicatorDot = hasLyrics,
+                        onClick = { onTabChange(AudioSidePanelTab.LYRICS) },
+                        modifier = Modifier.focusRequester(lyricsTabRequester).focusProperties {
+                            left = stopBtnRequester
+                            right = queueTabRequester
+                            if (activeTab == AudioSidePanelTab.QUEUE && queue.isNotEmpty()) up = queueItemRequester
+                        },
+                    )
+                    SidePanelTabButton(
+                        icon = Icons.AutoMirrored.Filled.QueueMusic,
+                        label = "キュー (${queue.size})",
+                        selected = activeTab == AudioSidePanelTab.QUEUE,
+                        enabled = !isMiniPlayerMode,
+                        onClick = { onTabChange(AudioSidePanelTab.QUEUE) },
+                        modifier = Modifier.focusRequester(queueTabRequester).focusProperties {
+                            left = lyricsTabRequester
+                            if (activeTab == AudioSidePanelTab.QUEUE) right = saveQueueRequester
+                            if (activeTab == AudioSidePanelTab.QUEUE && queue.isNotEmpty()) up = queueItemRequester
                         },
                     )
                 }
@@ -1342,7 +1379,6 @@ private fun StandardAudioSplitContent(
                     .weight(0.58f)
                     .fillMaxHeight(),
             ) {
-                val hasLyrics = remember(lyrics) { lyrics.any { it.text.isNotBlank() } }
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1369,7 +1405,22 @@ private fun StandardAudioSplitContent(
                         }
 
                         AudioSidePanelTab.QUEUE -> {
-                            AudioQueuePanel(
+                          Column(Modifier.fillMaxSize()) {
+                            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), horizontalArrangement = Arrangement.End) {
+                                AudioTransportIconButton(
+                                    icon = Icons.Default.PlaylistAdd,
+                                    label = "キューをプレイリストに保存",
+                                    enabled = !isMiniPlayerMode && queue.isNotEmpty(),
+                                    buttonSize = 36.dp,
+                                    iconSize = 20.dp,
+                                    onClick = onSaveQueue,
+                                    modifier = Modifier.focusRequester(saveQueueRequester).focusProperties {
+                                        left = queueTabRequester
+                                        if (queue.isNotEmpty()) down = queueItemRequester
+                                    },
+                                )
+                            }
+                            Box(Modifier.weight(1f)) { AudioQueuePanel(
                                 queue = queue,
                                 currentIndex = currentIndex,
                                 isPlaying = isPlaying,
@@ -1380,56 +1431,9 @@ private fun StandardAudioSplitContent(
                                 bottomFocusTarget = queueTabRequester,
                                 leftFocusTarget = repeatRequester,
                                 getTrackArtworkUrl = getTrackArtworkUrl,
-                            )
+                            ) }
+                          }
                         }
-                    }
-                }
-                Spacer(Modifier.height(10.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    SidePanelTabButton(
-                        icon = Icons.Default.Lyrics,
-                        label = "歌詞",
-                        selected = activeTab == AudioSidePanelTab.LYRICS,
-                        enabled = !isMiniPlayerMode,
-                        showIndicatorDot = hasLyrics,
-                        onClick = { onTabChange(AudioSidePanelTab.LYRICS) },
-                        modifier = Modifier.focusRequester(lyricsTabRequester).focusProperties {
-                            left = stopBtnRequester
-                            right = queueTabRequester
-                            if (activeTab == AudioSidePanelTab.QUEUE && queue.isNotEmpty()) up = queueItemRequester
-                        },
-                    )
-                    SidePanelTabButton(
-                        icon = Icons.AutoMirrored.Filled.QueueMusic,
-                        label = "再生キュー (${queue.size})",
-                        selected = activeTab == AudioSidePanelTab.QUEUE,
-                        enabled = !isMiniPlayerMode,
-                        onClick = { onTabChange(AudioSidePanelTab.QUEUE) },
-                        modifier = Modifier.focusRequester(queueTabRequester).focusProperties {
-                            left = lyricsTabRequester
-                            if (activeTab == AudioSidePanelTab.QUEUE) right = saveQueueRequester
-                            if (activeTab == AudioSidePanelTab.QUEUE && queue.isNotEmpty()) up = queueItemRequester
-                        },
-                    )
-                    if (activeTab == AudioSidePanelTab.LYRICS) {
-                        Spacer(Modifier.weight(1f))
-                        ArtistLyricsLogo(artistLogoUrl, serverConfig)
-                    } else {
-                        SidePanelTabButton(
-                            icon = Icons.Default.PlaylistAdd,
-                            label = "保存",
-                            selected = false,
-                            enabled = !isMiniPlayerMode && queue.isNotEmpty(),
-                            onClick = onSaveQueue,
-                            modifier = Modifier.focusRequester(saveQueueRequester).focusProperties {
-                                left = queueTabRequester
-                                if (queue.isNotEmpty()) up = queueItemRequester
-                            },
-                        )
                     }
                 }
             }
@@ -1814,18 +1818,18 @@ private fun SidePanelTabButton(
         modifier = modifier.onFocusChanged { isFocused = it.isFocused },
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                modifier = Modifier.size(16.dp),
+                modifier = Modifier.size(14.dp),
             )
             Text(
                 text = label,
-                style = MaterialTheme.typography.labelLarge,
+                style = MaterialTheme.typography.labelMedium,
                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                 maxLines = 1,
             )
