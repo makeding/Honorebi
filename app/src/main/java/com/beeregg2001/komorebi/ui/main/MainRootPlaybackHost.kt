@@ -349,6 +349,7 @@ fun MainRootPlaybackHost(
                         isMiniPlayerMode = state.playbackState.isMiniPlayerMode,
                         onEnterMiniPlayer = { state.playbackState.enterMiniPlayer() },
                         onSelectTrackIndex = { index -> state.playbackState.switchAudioTrack(index) },
+                        onSwitchVariant = { item, position -> state.playbackState.switchAudioVariant(item, position) },
                         onNextTrack = {
                             if (!state.playbackState.nextAudioTrack(manual = true) && !state.playbackState.isMiniPlayerMode) {
                                 state.showToast("次の曲はありません")

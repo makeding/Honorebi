@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.beeregg2001.komorebi.data.SettingsRepository
 import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinLyricLine
+import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinAudioVariant
 import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinPlaybackMethod
 import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinQueueItem
 import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinServerConfig
@@ -116,6 +117,12 @@ class JellyfinAudioPlayerViewModel internal constructor(
 
     fun isFavorite(item: JellyfinVodItem): Boolean =
         _favoriteOverrides.value[item.id] ?: item.isFavorite
+
+    suspend fun getAudioVariant(item: JellyfinVodItem): JellyfinAudioVariant? {
+        val albumId = item.albumId ?: return null
+        val config = settingsRepository.jellyfinSettingsSnapshot().toServerConfig()
+        return jellyfinRepository.getAudioVariant(config, item.id, albumId).getOrNull()
+    }
 
     fun loadTrack(item: JellyfinVodItem, startPositionMs: Long = 0L) {
         _activeTrackId.value = item.id

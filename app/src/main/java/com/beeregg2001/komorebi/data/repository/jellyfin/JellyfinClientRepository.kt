@@ -15,6 +15,8 @@ import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinCollectionType
 import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinDeviceProfile
 import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinErrorResponse
 import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinItemsResponse
+import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinAudioVariant
+import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinAudioVariantResponse
 import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinLyricLine
 import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinLyricsResponse
 import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinRubyCapabilities
@@ -435,6 +437,17 @@ class JellyfinClientRepository @Inject constructor(
         startIndex = startIndex,
         limit = limit,
     )
+
+    suspend fun getAudioVariant(config: JellyfinServerConfig, itemId: String, albumId: String): Result<JellyfinAudioVariant> = runCatching {
+        val baseUrl = requireReadyConfig(config)
+        val url = baseUrl.newBuilder().addPathSegments("HLrcLib/AudioVariant")
+            .addQueryParameter("itemId", itemId)
+            .addQueryParameter("albumId", albumId)
+            .addQueryParameter("userId", config.userId)
+            .build()
+        val payload = executeJson<JellyfinAudioVariantResponse>(authorizedRequestBuilder(url, baseUrl, config).get().build())
+        JellyfinAudioVariant(payload.instrumental, payload.item?.let(::mapVodItem))
+    }
 
     suspend fun getLyricAudioItems(
         config: JellyfinServerConfig,

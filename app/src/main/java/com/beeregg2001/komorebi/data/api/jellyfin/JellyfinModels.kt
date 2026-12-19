@@ -273,6 +273,13 @@ data class JellyfinItemsResponse(
     @SerializedName("TotalRecordCount") val totalRecordCount: Int? = null,
 )
 
+data class JellyfinAudioVariantResponse(
+    @SerializedName("instrumental") val instrumental: Boolean,
+    @SerializedName("item") val item: JellyfinVodItemDto?,
+)
+
+data class JellyfinAudioVariant(val instrumental: Boolean, val item: JellyfinVodItem?)
+
 data class JellyfinUserDataDto(
     @SerializedName("PlaybackPositionTicks") val playbackPositionTicks: Long? = null,
     @SerializedName("PlayedPercentage") val playedPercentage: Double? = null,

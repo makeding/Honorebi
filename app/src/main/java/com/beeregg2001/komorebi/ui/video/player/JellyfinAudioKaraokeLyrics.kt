@@ -39,6 +39,8 @@ import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Lyrics
+import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.MicOff
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
@@ -697,6 +699,7 @@ fun JellyfinAudioKaraokeStage(
     lyrics: List<JellyfinLyricLine>,
     isLyricsLoading: Boolean,
     isPlaying: Boolean,
+    isPaused: Boolean,
     positionMsProvider: () -> Long,
     durationMs: Long,
     isMiniPlayerMode: Boolean,
@@ -713,6 +716,9 @@ fun JellyfinAudioKaraokeStage(
     onShowQueue: () -> Unit,
     repeatMode: JellyfinAudioRepeatMode,
     onCycleRepeat: () -> Unit,
+    variantAvailable: Boolean,
+    isInstrumental: Boolean,
+    onToggleVariant: () -> Unit,
     onScreenOff: () -> Unit,
     onPlayPauseToggle: () -> Unit,
     onPreviousTrack: () -> Unit,
@@ -870,6 +876,7 @@ fun JellyfinAudioKaraokeStage(
                 positionMs = currentPos,
                 durationMs = durationMs,
                 isPlaying = isPlaying,
+                isPaused = isPaused,
                 lyricOffsetMs = effectiveOffsetMs,
                 accentColor = colors.accent,
                 showNextTrackPreview = previewTrack != null,
@@ -1079,15 +1086,14 @@ fun JellyfinAudioKaraokeStage(
             KaraokeQuickActionDrawer(
                 canGoNext = canGoNext,
                 repeatMode = repeatMode,
+                variantAvailable = variantAvailable,
+                isInstrumental = isInstrumental,
                 accentColor = colors.accent,
                 suppressedKeyProvider = { suppressedTriggerKey },
                 onClearSuppressedKey = { suppressedTriggerKey = null },
                 focusRequester = quickDrawerRequester,
                 onCycleRepeat = onCycleRepeat,
-                onBackToPlayer = {
-                    closeDrawer()
-                    onExitKaraoke()
-                },
+                onToggleVariant = onToggleVariant,
                 onNextTrack = onNextTrack,
                 onScreenOff = {
                     closeDrawer()
@@ -1151,6 +1157,7 @@ private fun KaraFinLyricsHeader(
     positionMs: Long,
     durationMs: Long,
     isPlaying: Boolean,
+    isPaused: Boolean,
     lyricOffsetMs: Long,
     accentColor: Color,
     showNextTrackPreview: Boolean,
@@ -1265,7 +1272,7 @@ private fun KaraFinLyricsHeader(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    if (!isPlaying) {
+                    if (isPaused) {
                         Row(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(999.dp))
@@ -1529,12 +1536,14 @@ private fun KaraFinInterludeDots(
 private fun KaraokeQuickActionDrawer(
     canGoNext: Boolean,
     repeatMode: JellyfinAudioRepeatMode,
+    variantAvailable: Boolean,
+    isInstrumental: Boolean,
     accentColor: Color,
     suppressedKeyProvider: () -> Key?,
     onClearSuppressedKey: () -> Unit,
     focusRequester: FocusRequester,
     onCycleRepeat: () -> Unit,
-    onBackToPlayer: () -> Unit,
+    onToggleVariant: () -> Unit,
     onNextTrack: () -> Unit,
     onScreenOff: () -> Unit,
     onDismiss: () -> Unit,
@@ -1586,8 +1595,10 @@ private fun KaraokeQuickActionDrawer(
                         true
                     }
                     Key.DirectionLeft -> {
-                        commandCommitted = true
-                        onBackToPlayer()
+                        if (variantAvailable) {
+                            commandCommitted = true
+                            onToggleVariant()
+                        }
                         true
                     }
                     Key.DirectionRight -> {
@@ -1626,8 +1637,9 @@ private fun KaraokeQuickActionDrawer(
             },
             left = {
                 LyricsDirectionalActionCard(
-                    label = "プレイヤーに戻る",
-                    icon = Icons.AutoMirrored.Filled.ArrowBack,
+                    label = if (isInstrumental) "ボーカルあり" else "伴奏",
+                    icon = if (isInstrumental) Icons.Default.MicOff else Icons.Default.Mic,
+                    enabled = variantAvailable,
                     accentColor = accentColor,
                 )
             },

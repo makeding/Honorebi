@@ -354,6 +354,22 @@ class PlaybackSessionState {
         return true
     }
 
+    fun switchAudioVariant(item: JellyfinVodItem, positionMs: Long): Boolean {
+        val current = playbackTarget as? PlaybackTarget.JellyfinAudio ?: return false
+        val previous = current.currentTrack ?: return false
+        val queue = current.queue.toMutableList().apply { this[current.currentIndex] = item }
+        val original = current.unshuffledQueue.toMutableList()
+        val originalIndex = original.indexOfFirst { it.id == previous.id }
+        if (originalIndex >= 0) original[originalIndex] = item
+        val next = current.copy(queue = queue, unshuffledQueue = original)
+        playbackTarget = next
+        initialPlaybackPositionMs = positionMs.coerceAtLeast(0L)
+        playbackPhase = PlaybackPhase.Playing(next)
+        lastSelectedProgramId = item.id
+        lastPlayedJellyfinItemId = item.id
+        return true
+    }
+
     fun nextAudioTrack(manual: Boolean = true): Boolean {
         val current = playbackTarget as? PlaybackTarget.JellyfinAudio ?: return false
         if (current.queue.isEmpty()) return false

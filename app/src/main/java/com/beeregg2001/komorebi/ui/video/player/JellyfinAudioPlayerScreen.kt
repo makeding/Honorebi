@@ -197,6 +197,7 @@ fun JellyfinAudioPlayerScreen(
     isMiniPlayerMode: Boolean = false,
     onEnterMiniPlayer: () -> Unit = {},
     onSelectTrackIndex: (Int) -> Unit = {},
+    onSwitchVariant: (JellyfinVodItem, Long) -> Unit = { _, _ -> },
     onNextTrack: () -> Unit = {},
     onPreviousTrack: () -> Unit = {},
     onToggleShuffle: () -> Unit = {},
@@ -270,6 +271,10 @@ fun JellyfinAudioPlayerScreen(
     val isTrackLyricsSynced = activeTrackId == currentTrack.id
     val effectiveLyrics = if (isTrackLyricsSynced) lyrics else emptyList()
     val effectiveLyricsLoading = if (isTrackLyricsSynced) isLyricsLoading else true
+    var audioVariant by remember(currentTrack.id) { mutableStateOf<com.beeregg2001.komorebi.data.api.jellyfin.JellyfinAudioVariant?>(null) }
+    LaunchedEffect(currentTrack.id) {
+        audioVariant = viewModel.getAudioVariant(currentTrack)
+    }
 
     var isKaraokeMode by remember { mutableStateOf(false) }
     var focusQueueOnEntry by remember { mutableStateOf(false) }
@@ -299,6 +304,8 @@ fun JellyfinAudioPlayerScreen(
     var isBuffering by remember { mutableStateOf(true) }
     var isReady by remember { mutableStateOf(false) }
     var isPlaying by remember { mutableStateOf(false) }
+    var playWhenReady by remember { mutableStateOf(true) }
+    var variantPlayWhenReady by remember { mutableStateOf<Boolean?>(null) }
     var hasReportedStart by remember(currentTrack.id) { mutableStateOf(false) }
     var hasHandledEndForTrack by remember { mutableStateOf(false) }
     var durationMs by remember { mutableLongStateOf(currentTrack.durationMs) }
@@ -462,6 +469,10 @@ fun JellyfinAudioPlayerScreen(
                 }
             }
 
+            override fun onPlayWhenReadyChanged(playWhenReadyValue: Boolean, reason: Int) {
+                playWhenReady = playWhenReadyValue
+            }
+
             override fun onPositionDiscontinuity(oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int) {
                 if (reason == Player.DISCONTINUITY_REASON_SEEK && latestHasReportedStart) {
                     latestPlaybackInfo?.let { info ->
@@ -501,7 +512,8 @@ fun JellyfinAudioPlayerScreen(
             .setUri(info.streamUrl)
             .setMediaMetadata(metadata)
             .build()
-        playerRuntime.load(mediaItem, initialPositionMs.coerceAtLeast(0L), playWhenReady = true)
+        playerRuntime.load(mediaItem, initialPositionMs.coerceAtLeast(0L), playWhenReady = variantPlayWhenReady ?: true)
+        variantPlayWhenReady = null
     }
 
     // Report Jellyfin playback start
@@ -759,6 +771,7 @@ fun JellyfinAudioPlayerScreen(
                 lyrics = effectiveLyrics,
                 isLyricsLoading = effectiveLyricsLoading,
                 isPlaying = isPlaying,
+                isPaused = isReady && !playWhenReady,
                 positionMsProvider = { positionMs },
                 durationMs = durationMs,
                 isMiniPlayerMode = isMiniPlayerMode,
@@ -770,6 +783,14 @@ fun JellyfinAudioPlayerScreen(
                 automaticNextTrack = automaticNextTrack,
                 repeatMode = repeatMode,
                 onCycleRepeat = onCycleRepeat,
+                variantAvailable = audioVariant?.item != null,
+                isInstrumental = audioVariant?.instrumental == true,
+                onToggleVariant = {
+                    audioVariant?.item?.let { variant ->
+                        variantPlayWhenReady = player.playWhenReady
+                        onSwitchVariant(variant, currentAudioPositionMs(player, positionMs))
+                    }
+                },
                 lyricOffsetMs = currentLyricOffsetMs,
                 onLyricOffsetChange = { newOffset ->
                     lyricOffsetsByTrack[currentTrack.id] = newOffset
