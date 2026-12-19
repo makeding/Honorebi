@@ -30,7 +30,6 @@ import androidx.compose.material.icons.filled.FiberSmartRecord
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.LiveTv
-import androidx.compose.material.icons.filled.PermMedia
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.VideoLibrary
@@ -59,6 +58,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -93,12 +93,13 @@ private const val RAIL_WIDTH_ANIM_MS = 140
 private const val RAIL_LABEL_ANIM_MS = 120
 private const val RAIL_AUTO_COLLAPSE_MS = 15_000L
 
+@Composable
 private fun railIcon(tab: LauncherTab): ImageVector = when (tab) {
     LauncherTab.HOME -> Icons.Default.Home
     LauncherTab.LIVE -> Icons.Default.LiveTv
     LauncherTab.APPS -> Icons.Default.Apps
     LauncherTab.VIDEO -> Icons.Default.VideoLibrary
-    LauncherTab.JELLYFIN -> Icons.Default.PermMedia
+    LauncherTab.JELLYFIN -> ImageVector.vectorResource(R.drawable.ic_jellyfin_logo)
     LauncherTab.ON_AIR -> Icons.Default.Schedule
     LauncherTab.EPG -> Icons.Default.DateRange
     LauncherTab.RESERVE -> Icons.Default.FiberSmartRecord

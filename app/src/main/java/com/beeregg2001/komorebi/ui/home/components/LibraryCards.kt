@@ -772,6 +772,7 @@ fun JellyfinVodRowCard(
     allowNetworkImages: Boolean = true,
     cardWidth: Dp = VideoCardWidth,
     thumbHeight: Dp = VideoCardThumbHeight,
+    fillWidth: Boolean = false,
     onLongClick: (() -> Unit)? = null,
 ) {
     val colors = KomorebiTheme.colors
@@ -857,8 +858,15 @@ fun JellyfinVodRowCard(
     Surface(
         onClick = onClick,
         modifier = modifier
-            .width(resolvedCardWidth)
-            .height(thumbHeight + VideoCardMetaHeight)
+            .then(
+                if (fillWidth) {
+                    Modifier.fillMaxWidth()
+                } else {
+                    Modifier
+                        .width(resolvedCardWidth)
+                        .height(thumbHeight + VideoCardMetaHeight)
+                },
+            )
             .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
             .tvConfirmOrMenuAction(onClick = onClick, onMenuAction = onLongClick)
             .onFocusChanged {
@@ -878,11 +886,17 @@ fun JellyfinVodRowCard(
             focusedBorder = Border.None,
         ),
     ) {
-        Column(modifier = Modifier.fillMaxSize()) {
+        Column(modifier = if (fillWidth) Modifier.fillMaxWidth() else Modifier.fillMaxSize()) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(thumbHeight)
+                    .then(
+                        if (fillWidth) {
+                            Modifier.aspectRatio(if (isSquareMusicItem) 1f else 16f / 9f)
+                        } else {
+                            Modifier.height(thumbHeight)
+                        },
+                    )
                     .clip(thumbShape)
                     .background(colors.surface1)
                     .border(
