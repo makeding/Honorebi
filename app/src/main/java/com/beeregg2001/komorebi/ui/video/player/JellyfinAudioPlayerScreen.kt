@@ -802,6 +802,8 @@ fun JellyfinAudioPlayerScreen(
                 manualNextTrack = manualNextTrack,
                 automaticNextTrack = automaticNextTrack,
                 repeatMode = repeatMode,
+                isFavorite = isCurrentFavorite,
+                onToggleFavorite = { viewModel.toggleFavorite(currentTrack, onShowToast) },
                 onCycleRepeat = onCycleRepeat,
                 onShuffleQueueAndPlay = onShuffleQueueAndPlay,
                 variantAvailable = audioVariant?.item != null,

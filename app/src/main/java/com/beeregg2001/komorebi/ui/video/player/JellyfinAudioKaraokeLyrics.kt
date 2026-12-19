@@ -2,6 +2,8 @@
 
 package com.beeregg2001.komorebi.ui.video.player
 
+import android.content.Intent
+import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -38,10 +40,14 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Lyrics
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.MicOff
 import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.PowerSettingsNew
@@ -50,6 +56,7 @@ import androidx.compose.material.icons.filled.RepeatOne
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
+import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -714,6 +721,8 @@ fun JellyfinAudioKaraokeStage(
     onExitKaraoke: () -> Unit,
     onShowQueue: () -> Unit,
     repeatMode: JellyfinAudioRepeatMode,
+    isFavorite: Boolean,
+    onToggleFavorite: () -> Unit,
     onCycleRepeat: () -> Unit,
     onShuffleQueueAndPlay: () -> Unit,
     variantAvailable: Boolean,
@@ -729,6 +738,11 @@ fun JellyfinAudioKaraokeStage(
 ) {
     val colors = KomorebiTheme.colors
     val context = LocalContext.current
+    val soundSettingsIntent = remember(context) {
+        Intent(Settings.ACTION_SOUND_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).takeIf {
+            context.packageManager.resolveActivity(it, 0) != null
+        }
+    }
     val mode = remember(lyrics) { resolveLyricsPresentationMode(lyrics) }
     val timeline = remember(lyrics, durationMs, isLyricsLoading) {
         if (isLyricsLoading || mode != LyricsPresentationMode.SYNCED) null
@@ -736,6 +750,7 @@ fun JellyfinAudioKaraokeStage(
     }
 
     var activeDrawer by remember { mutableStateOf(KaraokeDrawer.NONE) }
+    var quickActionsExpanded by remember { mutableStateOf(false) }
     var offsetDraftMs by remember(track.id) { mutableLongStateOf(lyricOffsetMs) }
     var originalOffsetMs by remember(track.id) { mutableLongStateOf(lyricOffsetMs) }
     var suppressedTriggerKey by remember { mutableStateOf<Key?>(null) }
@@ -788,13 +803,14 @@ fun JellyfinAudioKaraokeStage(
             onLyricOffsetChange(originalOffsetMs)
         }
         suppressedTriggerKey = null
+        quickActionsExpanded = false
         onDrawerOpenChange(false)
         activeDrawer = KaraokeDrawer.NONE
     }
 
     // Close open overlay drawer before allowing system Back to exit Karaoke mode.
     BackHandler(enabled = !isMiniPlayerMode && !isScreenOff && !hasError && isDrawerOpen) {
-        closeDrawer(restoreOriginalOffset = true)
+        if (quickActionsExpanded) quickActionsExpanded = false else closeDrawer(restoreOriginalOffset = true)
     }
 
     // Restore passive stage focus on entry, drawer dismissal, and after Screen-Off wake.
@@ -814,7 +830,9 @@ fun JellyfinAudioKaraokeStage(
     val currentPos by remember(durationMs) { derivedStateOf { positionMsProvider() } }
     val showPreview = activeDrawer == KaraokeDrawer.QUICK_ACTIONS ||
         (durationMs > 0L && currentPos >= (durationMs - 15_000L).coerceAtLeast(0L))
-    val previewTrack = if (activeDrawer == KaraokeDrawer.QUICK_ACTIONS) {
+    val previewTrack = if (repeatMode == JellyfinAudioRepeatMode.ONE && showPreview) {
+        automaticNextTrack
+    } else if (activeDrawer == KaraokeDrawer.QUICK_ACTIONS) {
         manualNextTrack
     } else if (durationMs > 0L && currentPos >= (durationMs - 15_000L).coerceAtLeast(0L)) {
         automaticNextTrack
@@ -862,7 +880,7 @@ fun JellyfinAudioKaraokeStage(
                 if (isDrawerOpen && isBackOrEscapeKey(event)) {
                     if (event.type == KeyEventType.KeyDown && event.nativeKeyEvent.repeatCount == 0) {
                         suppressBackRelease = true
-                        closeDrawer(restoreOriginalOffset = true)
+                        if (quickActionsExpanded) quickActionsExpanded = false else closeDrawer(restoreOriginalOffset = true)
                     } else if (event.type == KeyEventType.KeyUp) {
                         suppressBackRelease = false
                     }
@@ -884,6 +902,7 @@ fun JellyfinAudioKaraokeStage(
                 showNextTrackPreview = showPreview,
                 previewTrack = previewTrack,
                 canShuffleQueue = canShuffleQueue,
+                isRepeatingTrack = repeatMode == JellyfinAudioRepeatMode.ONE,
             )
 
             val stageModifier = Modifier
@@ -1084,12 +1103,22 @@ fun JellyfinAudioKaraokeStage(
                 repeatMode = repeatMode,
                 variantAvailable = variantAvailable,
                 isInstrumental = isInstrumental,
+                expanded = quickActionsExpanded,
+                isFavorite = isFavorite,
+                soundSettingsAvailable = soundSettingsIntent != null,
                 accentColor = colors.accent,
                 suppressedKeyProvider = { suppressedTriggerKey },
                 onClearSuppressedKey = { suppressedTriggerKey = null },
                 focusRequester = quickDrawerRequester,
-                onCycleRepeat = { closeDrawer(); onCycleRepeat() },
+                onCycleRepeat = onCycleRepeat,
                 onToggleVariant = { closeDrawer(); onToggleVariant() },
+                onToggleFavorite = onToggleFavorite,
+                onExpand = { quickActionsExpanded = true },
+                onCollapse = { quickActionsExpanded = false },
+                onSoundSettings = {
+                    closeDrawer()
+                    context.startActivity(requireNotNull(soundSettingsIntent))
+                },
                 onNextTrack = { closeDrawer(); onNextTrack() },
                 onShuffleQueueAndPlay = { closeDrawer(); onShuffleQueueAndPlay() },
                 onShowQueue = { closeDrawer(); onShowQueue() },
@@ -1167,6 +1196,7 @@ private fun KaraFinLyricsHeader(
     showNextTrackPreview: Boolean,
     previewTrack: JellyfinVodItem?,
     canShuffleQueue: Boolean,
+    isRepeatingTrack: Boolean,
 ) {
     val timeFormatter = remember {
         SimpleDateFormat("HH:mm", Locale.JAPAN).apply {
@@ -1275,7 +1305,7 @@ private fun KaraFinLyricsHeader(
                     verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
                     if (previewTrack != null) {
-                        Text(text = "次の曲", style = MaterialTheme.typography.labelSmall, color = accentColor)
+                        Text(text = if (isRepeatingTrack) "1曲リピート" else "次の曲", style = MaterialTheme.typography.labelSmall, color = accentColor)
                         Text(text = previewTrack.name, style = MaterialTheme.typography.titleSmall, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(text = previewTrack.displayArtist, style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.72f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     } else {
@@ -1569,12 +1599,19 @@ private fun KaraokeQuickActionDrawer(
     repeatMode: JellyfinAudioRepeatMode,
     variantAvailable: Boolean,
     isInstrumental: Boolean,
+    expanded: Boolean,
+    isFavorite: Boolean,
+    soundSettingsAvailable: Boolean,
     accentColor: Color,
     suppressedKeyProvider: () -> Key?,
     onClearSuppressedKey: () -> Unit,
     focusRequester: FocusRequester,
     onCycleRepeat: () -> Unit,
     onToggleVariant: () -> Unit,
+    onToggleFavorite: () -> Unit,
+    onExpand: () -> Unit,
+    onCollapse: () -> Unit,
+    onSoundSettings: () -> Unit,
     onNextTrack: () -> Unit,
     onShuffleQueueAndPlay: () -> Unit,
     onShowQueue: () -> Unit,
@@ -1624,11 +1661,14 @@ private fun KaraokeQuickActionDrawer(
                 when (event.key) {
                     Key.DirectionUp -> {
                         commandCommitted = true
-                        onCycleRepeat()
+                        if (expanded) onCollapse() else onCycleRepeat()
                         true
                     }
                     Key.DirectionLeft -> {
-                        if (variantAvailable) {
+                        if (expanded) {
+                            commandCommitted = true
+                            onToggleFavorite()
+                        } else if (variantAvailable) {
                             commandCommitted = true
                             onToggleVariant()
                         }
@@ -1637,6 +1677,8 @@ private fun KaraokeQuickActionDrawer(
                     Key.DirectionRight -> {
                         commandCommitted = true
                         when {
+                            expanded && soundSettingsAvailable -> onSoundSettings()
+                            expanded -> Unit
                             canGoNext -> onNextTrack()
                             canShuffleQueue -> onShuffleQueueAndPlay()
                             else -> onShowQueue()
@@ -1645,7 +1687,7 @@ private fun KaraokeQuickActionDrawer(
                     }
                     Key.DirectionDown -> {
                         commandCommitted = true
-                        onScreenOff()
+                        if (expanded) onScreenOff() else onExpand()
                         true
                     }
                     Key.DirectionCenter, Key.Enter -> {
@@ -1661,41 +1703,42 @@ private fun KaraokeQuickActionDrawer(
         LyricsDirectionalCrossLayout(
             up = {
                 LyricsDirectionalActionCard(
-                    label = when (repeatMode) {
+                    label = if (expanded) "戻る" else when (repeatMode) {
                         JellyfinAudioRepeatMode.OFF -> "リピート: OFF"
                         JellyfinAudioRepeatMode.ALL -> "リピート: 全曲"
                         JellyfinAudioRepeatMode.ONE -> "リピート: 1曲"
                     },
-                    icon = if (repeatMode == JellyfinAudioRepeatMode.ONE) Icons.Default.RepeatOne else Icons.Default.Repeat,
+                    icon = if (expanded) Icons.Default.ExpandLess else if (repeatMode == JellyfinAudioRepeatMode.ONE) Icons.Default.RepeatOne else Icons.Default.Repeat,
                     accentColor = accentColor,
                 )
             },
             left = {
                 LyricsDirectionalActionCard(
-                    label = if (isInstrumental) "ボーカルあり" else "伴奏",
-                    icon = if (isInstrumental) Icons.Default.MicOff else Icons.Default.Mic,
-                    enabled = variantAvailable,
+                    label = if (expanded) { if (isFavorite) "お気に入り解除" else "お気に入り登録" } else if (isInstrumental) "ボーカルあり" else "伴奏",
+                    icon = if (expanded) { if (isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder } else if (isInstrumental) Icons.Default.MicOff else Icons.Default.Mic,
+                    enabled = expanded || variantAvailable,
                     accentColor = accentColor,
                 )
             },
             right = {
                 LyricsDirectionalActionCard(
-                    label = if (canGoNext) "次の曲" else if (canShuffleQueue) "シャッフル再生" else "再生キュー",
-                    icon = if (canGoNext) Icons.Default.SkipNext else if (canShuffleQueue) Icons.Default.Shuffle else Icons.AutoMirrored.Filled.QueueMusic,
+                    label = if (expanded) "音声設定" else if (canGoNext) "次の曲" else if (canShuffleQueue) "シャッフル再生" else "再生キュー",
+                    icon = if (expanded) Icons.Default.VolumeUp else if (canGoNext) Icons.Default.SkipNext else if (canShuffleQueue) Icons.Default.Shuffle else Icons.AutoMirrored.Filled.QueueMusic,
+                    enabled = !expanded || soundSettingsAvailable,
                     accentColor = accentColor,
                 )
             },
             down = {
                 LyricsDirectionalActionCard(
-                    label = "画面オフ",
-                    icon = Icons.Default.PowerSettingsNew,
+                    label = if (expanded) "画面オフ" else "その他",
+                    icon = if (expanded) Icons.Default.PowerSettingsNew else Icons.Default.MoreHoriz,
                     accentColor = accentColor,
                 )
             },
             center = {
                 LyricsCrossCenterBadge(
-                    title = "操作",
-                    subtitle = when (repeatMode) {
+                    title = if (expanded) "その他" else "操作",
+                    subtitle = if (expanded) null else when (repeatMode) {
                         JellyfinAudioRepeatMode.OFF -> "リピート OFF"
                         JellyfinAudioRepeatMode.ALL -> "全曲リピート"
                         JellyfinAudioRepeatMode.ONE -> "1曲リピート"
