@@ -21,6 +21,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
@@ -127,11 +128,21 @@ fun LiveContent(
     }
     val imageLoader = rememberChannelLogoImageLoader()
     val listState = rememberLazyListState(initialFirstVisibleItemIndex = initialScrollIndex)
-    val entryRowKey by remember {
+    val topSafePx = with(LocalDensity.current) { (if (showGenreChips) 17.dp else 68.dp).roundToPx() }
+    val bottomSafePx = with(LocalDensity.current) { 200.dp.roundToPx() }
+    val targetRowKey = remember(visibleRows, effectiveTargetChannelId) {
+        visibleRows.firstNotNullOfOrNull { row ->
+            row.channels.chunked(LIVE_GRID_COLUMNS).indexOfFirst { chunk ->
+                chunk.any { it.channel.id == effectiveTargetChannelId }
+            }.takeIf { it >= 0 }?.let { index -> "row-${row.genreId}-$index" }
+        }
+    }
+    val entryRowKey by remember(listState, topSafePx, bottomSafePx, targetRowKey) {
         derivedStateOf {
-            listState.layoutInfo.visibleItemsInfo.firstOrNull {
-                (it.key as? String)?.startsWith("row-") == true
-            }?.key
+            val layout = listState.layoutInfo
+            val rows = layout.visibleItemsInfo.filter { (it.key as? String)?.startsWith("row-") == true }
+            val safeRows = rows.filter { it.offset >= topSafePx && it.offset + it.size <= layout.viewportEndOffset - bottomSafePx }
+            (safeRows.firstOrNull { it.key == targetRowKey } ?: safeRows.firstOrNull() ?: rows.firstOrNull { it.key == targetRowKey } ?: rows.firstOrNull())?.key
         }
     }
     LaunchedEffect(contentTopRequestId) {
