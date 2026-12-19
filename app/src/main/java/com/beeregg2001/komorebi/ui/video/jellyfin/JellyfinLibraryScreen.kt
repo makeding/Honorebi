@@ -286,9 +286,7 @@ fun JellyfinLibraryScreen(
         ?: selectedArtist?.name
         ?: selectedPlaylist?.name
         ?: selectedSeries?.name
-    val isKaraokeFilter = selectedFilterId == JellyfinLibraryFilter.FILTER_MUSIC_KARAOKE_ID
     val isMusicHub = isMusicViewSelected &&
-        !isKaraokeFilter &&
         activeMusicCategory == null &&
         activeDetailTitle == null &&
         activeSearchQuery.isBlank()
@@ -297,8 +295,7 @@ fun JellyfinLibraryScreen(
     } else {
         null
     }
-    val isKaraokeCardView = isKaraokeFilter && activeDetailTitle == null
-    val isTrackListMode = displayMusicCategory == JellyfinMusicCategory.TRACKS || displayMusicCategory == JellyfinMusicCategory.FAVORITES
+    val isTrackListMode = displayMusicCategory == JellyfinMusicCategory.TRACKS || displayMusicCategory == JellyfinMusicCategory.FAVORITES || displayMusicCategory == JellyfinMusicCategory.FAVORITES_WITH_LYRICS
     val hasHubContent = hubRecentTracks.isNotEmpty() ||
         hubAlbums.isNotEmpty() ||
         hubPlaylists.isNotEmpty() ||
@@ -446,6 +443,7 @@ fun JellyfinLibraryScreen(
             }
             isMusicHub -> {
                 if (!isLoading || hasHubContent) {
+                    val focusOnEntry = entryFocusPending || isReturningFromPlayer
                     entryFocusPending = false
                     val returnAlbumId = if (isReturningFromPlayer) pendingBackFocusId else null
                     if (returnAlbumId != null) {
@@ -534,8 +532,10 @@ fun JellyfinLibraryScreen(
                         }
                         return@LaunchedEffect
                     }
-                    withFrameNanos { }
-                    musicHeroRequester.safeRequestFocusWithRetry("JellyfinMusicHubHero")
+                    if (focusOnEntry) {
+                        withFrameNanos { }
+                        musicHeroRequester.safeRequestFocusWithRetry("JellyfinMusicHubHero")
+                    }
                 } else if (errorMessage != null) {
                     withFrameNanos { }
                     retryRequester.safeRequestFocusWithRetry("JellyfinHubRetry")
@@ -748,7 +748,7 @@ fun JellyfinLibraryScreen(
     } else {
         null
     }
-    val showShuffleAction = (isTrackListMode || isKaraokeCardView) && activeDetailTitle == null && items.isNotEmpty()
+    val showShuffleAction = isTrackListMode && activeDetailTitle == null && items.isNotEmpty()
 
     Box(
         modifier = Modifier
@@ -979,7 +979,6 @@ fun JellyfinLibraryScreen(
                                     }
                                     else -> {
                                         JellyfinMusicHubContent(
-                                            showFavorites = selectedFilterId == JellyfinLibraryFilter.FILTER_MUSIC_ALL_ID,
                                             recentTracks = hubRecentTracks,
                                             albums = hubAlbums,
                                             playlists = hubPlaylists,
@@ -1110,11 +1109,10 @@ fun JellyfinLibraryScreen(
                             }
                             isMusicViewSelected -> {
                                 val minCardWidth = when {
-                                    isKaraokeCardView -> 148.dp
                                     displayMusicCategory == JellyfinMusicCategory.ARTISTS -> 108.dp
                                     else -> 114.dp
                                 }
-                                val gridHeaderOffset = if (isKaraokeCardView) 1 else 0
+                                val gridHeaderOffset = 0
                                 val gridTopRowIndices by remember(gridState, gridHeaderOffset) {
                                     derivedStateOf<Set<Int>> {
                                         if (gridState.firstVisibleItemIndex != 0 || gridState.firstVisibleItemScrollOffset > 4) {
@@ -1148,109 +1146,12 @@ fun JellyfinLibraryScreen(
                                         end = ContentVisualInset,
                                         bottom = 24.dp,
                                     ),
-                                    horizontalArrangement = Arrangement.spacedBy(if (isKaraokeCardView) 14.dp else 12.dp),
-                                    verticalArrangement = Arrangement.spacedBy(if (isKaraokeCardView) 14.dp else 12.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                    verticalArrangement = Arrangement.spacedBy(12.dp),
                                     modifier = Modifier
                                         .fillMaxSize()
                                         .graphicsLayer { clip = false },
                                 ) {
-                                    if (isKaraokeCardView) {
-                                        item(
-                                            key = "karaoke_mix_header",
-                                            span = { GridItemSpan(maxLineSpan) },
-                                        ) {
-                                            Row(
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .padding(bottom = 4.dp),
-                                                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                                verticalAlignment = Alignment.CenterVertically,
-                                            ) {
-                                                Surface(
-                                                    onClick = { onPlayAudioQueue(items, 0, true, "LIBRARY_TRACKS") },
-                                                    modifier = Modifier
-                                                        .weight(1f)
-                                                        .height(74.dp)
-                                                        .focusRequester(firstGridItemRequester)
-                                                        .focusProperties {
-                                                            left = leftNavFocusRequester
-                                                            up = topFilterOrBackRequester
-                                                        },
-                                                    shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(14.dp)),
-                                                    colors = ClickableSurfaceDefaults.colors(
-                                                        containerColor = colors.accent.copy(alpha = 0.22f),
-                                                        contentColor = colors.textPrimary,
-                                                        focusedContainerColor = colors.accent,
-                                                        focusedContentColor = if (colors.isDark) Color.Black else Color.White,
-                                                    ),
-                                                    border = ClickableSurfaceDefaults.border(
-                                                        border = Border(BorderStroke(1.dp, colors.accent.copy(alpha = 0.5f))),
-                                                        focusedBorder = Border(BorderStroke(2.dp, colors.textPrimary)),
-                                                    ),
-                                                    scale = ClickableSurfaceDefaults.scale(focusedScale = TvCardFocusScaleListRow),
-                                                ) {
-                                                    Row(
-                                                        modifier = Modifier
-                                                            .fillMaxSize()
-                                                            .padding(horizontal = 20.dp),
-                                                        verticalAlignment = Alignment.CenterVertically,
-                                                        horizontalArrangement = Arrangement.spacedBy(14.dp),
-                                                    ) {
-                                                        Icon(Icons.Default.Shuffle, contentDescription = null, modifier = Modifier.size(28.dp))
-                                                        Column {
-                                                            Text(
-                                                                text = "ランダム Mix",
-                                                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                                                                maxLines = 1,
-                                                            )
-                                                            Text(
-                                                                text = "歌詞あり ${if (totalCount > 0) totalCount else items.size}曲をシャッフル再生",
-                                                                style = MaterialTheme.typography.labelMedium.tnum,
-                                                                maxLines = 1,
-                                                                overflow = TextOverflow.Ellipsis,
-                                                            )
-                                                        }
-                                                    }
-                                                }
-                                                Surface(
-                                                    onClick = { onPlayAudioQueue(items, 0, false, "LIBRARY_TRACKS") },
-                                                    modifier = Modifier
-                                                        .height(74.dp)
-                                                        .focusProperties {
-                                                            up = topFilterOrBackRequester
-                                                            right = FocusRequester.Cancel
-                                                        },
-                                                    shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(14.dp)),
-                                                    colors = ClickableSurfaceDefaults.colors(
-                                                        containerColor = colors.surface.copy(alpha = 0.65f),
-                                                        contentColor = colors.textPrimary,
-                                                        focusedContainerColor = colors.textPrimary,
-                                                        focusedContentColor = if (colors.isDark) Color.Black else Color.White,
-                                                    ),
-                                                    border = ClickableSurfaceDefaults.border(
-                                                        border = Border(BorderStroke(1.dp, colors.borderSubtle)),
-                                                        focusedBorder = Border(BorderStroke(2.dp, colors.accent)),
-                                                    ),
-                                                    scale = ClickableSurfaceDefaults.scale(focusedScale = TvCardFocusScaleListRow),
-                                                ) {
-                                                    Row(
-                                                        modifier = Modifier
-                                                            .fillMaxHeight()
-                                                            .padding(horizontal = 22.dp),
-                                                        verticalAlignment = Alignment.CenterVertically,
-                                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                                    ) {
-                                                        Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(24.dp))
-                                                        Text(
-                                                            text = "先頭から再生",
-                                                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-                                                            maxLines = 1,
-                                                        )
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
                                     itemsIndexed(
                                         items = items,
                                         key = { _, item -> item.id },
@@ -1263,11 +1164,11 @@ fun JellyfinLibraryScreen(
                                         }
                                         val focusModifier = Modifier
                                             .focusRequester(cardRequester)
-                                            .then(if (!isKaraokeCardView && index == 0) Modifier.focusRequester(firstGridItemRequester) else Modifier)
+                                            .then(if (index == 0) Modifier.focusRequester(firstGridItemRequester) else Modifier)
                                             .then(
-                                                if ((!isKaraokeCardView && index in gridTopRowIndices) || index in gridLeftColIndices) {
+                                                if (index in gridTopRowIndices || index in gridLeftColIndices) {
                                                     Modifier.focusProperties {
-                                                        if (!isKaraokeCardView && index in gridTopRowIndices) up = topFilterOrBackRequester
+                                                        if (index in gridTopRowIndices) up = topFilterOrBackRequester
                                                         if (index in gridLeftColIndices) left = leftNavFocusRequester
                                                     }
                                                 } else {
@@ -1279,22 +1180,6 @@ fun JellyfinLibraryScreen(
                                             }
 
                                         when {
-                                            isKaraokeCardView -> {
-                                                JellyfinMusicSquareCard(
-                                                    item = item,
-                                                    imageUrl = viewModel.getImageUrl(item.effectiveArtworkItemId, "Primary", 480, 480),
-                                                    serverConfig = serverConfig,
-                                                    fallbackIcon = Icons.Default.MusicNote,
-                                                    subtitleOverride = listOfNotNull(
-                                                        item.displayArtist.takeIf { it.isNotBlank() },
-                                                        item.albumName?.takeIf { it.isNotBlank() },
-                                                    ).joinToString(" · ").ifBlank { null },
-                                                    modifier = focusModifier,
-                                                    onClick = {
-                                                        onPlayAudioQueue(items, index, false, "LIBRARY_TRACKS")
-                                                    },
-                                                )
-                                            }
                                             displayMusicCategory == JellyfinMusicCategory.ARTISTS -> {
                                                 JellyfinMusicArtistCard(
                                                     item = item,

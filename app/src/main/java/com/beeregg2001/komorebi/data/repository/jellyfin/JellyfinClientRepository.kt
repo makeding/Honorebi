@@ -439,6 +439,7 @@ class JellyfinClientRepository @Inject constructor(
     suspend fun getLyricAudioItems(
         config: JellyfinServerConfig,
         parentId: String? = null,
+        favoritesOnly: Boolean = false,
         searchTerm: String? = null,
         sortBy: String = "SortName",
         sortOrder: String = "Ascending",
@@ -449,6 +450,7 @@ class JellyfinClientRepository @Inject constructor(
         val urlBuilder = baseUrl.newBuilder()
             .addPathSegments("HLrcLib/LyricItems")
             .addQueryParameter("userId", config.userId)
+            .addQueryParameter("favoritesOnly", favoritesOnly.toString())
             .addQueryParameter("sortBy", sortBy)
             .addQueryParameter("sortOrder", sortOrder)
             .addQueryParameter("startIndex", startIndex.coerceAtLeast(0).toString())

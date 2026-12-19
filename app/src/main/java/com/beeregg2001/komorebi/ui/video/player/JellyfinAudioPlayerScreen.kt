@@ -912,6 +912,7 @@ private fun StandardAudioSplitContent(
     val repeatRequester = remember { FocusRequester() }
     val lyricsTabRequester = remember { FocusRequester() }
     val queueTabRequester = remember { FocusRequester() }
+    val queueItemRequester = remember { FocusRequester() }
 
     LaunchedEffect(isMiniPlayerMode, isKaraokeMode, isScreenOff, hasError) {
         if (!isMiniPlayerMode && !isKaraokeMode && !isScreenOff && !hasError) {
@@ -1311,6 +1312,9 @@ private fun StandardAudioSplitContent(
                                 up = FocusRequester.Cancel
                                 left = favoriteRequester
                                 right = queueTabRequester
+                                if (activeTab == AudioSidePanelTab.QUEUE && queue.isNotEmpty()) {
+                                    down = queueItemRequester
+                                }
                             },
                     )
                     SidePanelTabButton(
@@ -1324,6 +1328,9 @@ private fun StandardAudioSplitContent(
                             .focusProperties {
                                 up = FocusRequester.Cancel
                                 left = lyricsTabRequester
+                                if (activeTab == AudioSidePanelTab.QUEUE && queue.isNotEmpty()) {
+                                    down = queueItemRequester
+                                }
                             },
                     )
                     if (activeTab == AudioSidePanelTab.QUEUE && !isLyricsLoading && !hasLyrics) {
@@ -1366,7 +1373,6 @@ private fun StandardAudioSplitContent(
                         }
 
                         AudioSidePanelTab.QUEUE -> {
-                            val dummySideRequester = remember { FocusRequester() }
                             AudioQueuePanel(
                                 queue = queue,
                                 currentIndex = currentIndex,
@@ -1374,7 +1380,7 @@ private fun StandardAudioSplitContent(
                                 serverConfig = serverConfig,
                                 isMiniPlayerMode = isMiniPlayerMode,
                                 onSelectTrackIndex = onSelectTrackIndex,
-                                firstItemFocusRequester = dummySideRequester,
+                                firstItemFocusRequester = queueItemRequester,
                                 topFocusTarget = queueTabRequester,
                                 leftFocusTarget = repeatRequester,
                                 getTrackArtworkUrl = getTrackArtworkUrl,
@@ -1593,7 +1599,7 @@ private fun AudioQueuePanel(
                 ),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .then(if (index == 0) Modifier.focusRequester(firstItemFocusRequester) else Modifier)
+                    .then(if (index == currentIndex.coerceIn(queue.indices)) Modifier.focusRequester(firstItemFocusRequester) else Modifier)
                     .focusProperties {
                         canFocus = !isMiniPlayerMode
                         left = leftFocusTarget

@@ -151,7 +151,6 @@ private fun rememberJellyfinAuthImageRequest(
 
 @Composable
 internal fun JellyfinMusicHubContent(
-    showFavorites: Boolean,
     recentTracks: List<JellyfinVodItem>,
     albums: List<JellyfinVodItem>,
     playlists: List<JellyfinVodItem>,
@@ -198,6 +197,7 @@ internal fun JellyfinMusicHubContent(
     val tile2Requester = categoryTileRequesters[JellyfinMusicCategory.PLAYLISTS] ?: remember { FocusRequester() }
     val tile3Requester = categoryTileRequesters[JellyfinMusicCategory.TRACKS] ?: remember { FocusRequester() }
     val favoritesRequester = categoryTileRequesters[JellyfinMusicCategory.FAVORITES] ?: remember { FocusRequester() }
+    val lyricFavoritesRequester = categoryTileRequesters[JellyfinMusicCategory.FAVORITES_WITH_LYRICS] ?: remember { FocusRequester() }
 
     LazyColumn(
         state = hubListState,
@@ -212,7 +212,7 @@ internal fun JellyfinMusicHubContent(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(if (showFavorites) 240.dp else 156.dp)
+                    .height(240.dp)
                     .graphicsLayer { clip = false },
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
             ) {
@@ -251,7 +251,7 @@ internal fun JellyfinMusicHubContent(
                     tile2Requester = tile2Requester,
                     tile3Requester = tile3Requester,
                     favoritesRequester = favoritesRequester,
-                    showFavorites = showFavorites,
+                    lyricFavoritesRequester = lyricFavoritesRequester,
                     downTargetRequester = firstLowerZoneRequester,
                     onOpenCategory = onOpenCategory,
                     modifier = Modifier.weight(0.42f),
@@ -616,7 +616,7 @@ private fun JellyfinMusicCategoryGrid(
     tile2Requester: FocusRequester,
     tile3Requester: FocusRequester,
     favoritesRequester: FocusRequester,
-    showFavorites: Boolean,
+    lyricFavoritesRequester: FocusRequester,
     downTargetRequester: FocusRequester?,
     onOpenCategory: (JellyfinMusicCategory) -> Unit,
     modifier: Modifier = Modifier,
@@ -685,7 +685,7 @@ private fun JellyfinMusicCategoryGrid(
                         up = tile0Requester
                         left = heroRequester
                         right = tile3Requester
-                        if (showFavorites) down = favoritesRequester else if (downTargetRequester != null) down = downTargetRequester
+                        down = favoritesRequester
                     },
             )
             JellyfinMusicCategoryTile(
@@ -701,21 +701,35 @@ private fun JellyfinMusicCategoryGrid(
                         up = tile1Requester
                         left = tile2Requester
                         right = FocusRequester.Cancel
-                        if (showFavorites) down = favoritesRequester else if (downTargetRequester != null) down = downTargetRequester
+                        down = lyricFavoritesRequester
                     },
             )
         }
-        if (showFavorites) {
+        Row(modifier = Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             JellyfinMusicCategoryTile(
                 title = JellyfinMusicCategory.FAVORITES.label,
                 subtitle = null,
                 icon = Icons.Default.Favorite,
                 onClick = { onOpenCategory(JellyfinMusicCategory.FAVORITES) },
-                modifier = Modifier.fillMaxWidth().weight(1f)
+                modifier = Modifier.weight(1f).fillMaxHeight()
                     .focusRequester(favoritesRequester)
                     .focusProperties {
                         up = tile2Requester
                         left = heroRequester
+                        right = lyricFavoritesRequester
+                        if (downTargetRequester != null) down = downTargetRequester
+                    },
+            )
+            JellyfinMusicCategoryTile(
+                title = JellyfinMusicCategory.FAVORITES_WITH_LYRICS.label,
+                subtitle = null,
+                icon = Icons.Default.MusicNote,
+                onClick = { onOpenCategory(JellyfinMusicCategory.FAVORITES_WITH_LYRICS) },
+                modifier = Modifier.weight(1f).fillMaxHeight()
+                    .focusRequester(lyricFavoritesRequester)
+                    .focusProperties {
+                        up = tile3Requester
+                        left = favoritesRequester
                         right = FocusRequester.Cancel
                         if (downTargetRequester != null) down = downTargetRequester
                     },

@@ -45,11 +45,6 @@ sealed interface JellyfinLibraryFilter {
         override val label: String = "すべて"
     }
 
-    data object Karaoke : JellyfinLibraryFilter {
-        override val id: String = FILTER_MUSIC_KARAOKE_ID
-        override val label: String = "カラオケ"
-    }
-
     data class View(
         override val id: String,
         override val label: String,
@@ -60,7 +55,6 @@ sealed interface JellyfinLibraryFilter {
         const val FILTER_RESUME_ID = "__resume__"
         const val FILTER_ALL_ID = "__all__"
         const val FILTER_MUSIC_ALL_ID = "__music_all__"
-        const val FILTER_MUSIC_KARAOKE_ID = "__music_karaoke__"
     }
 }
 
@@ -82,6 +76,7 @@ enum class JellyfinMusicCategory(val label: String) {
     PLAYLISTS("プレイリスト"),
     TRACKS("すべての曲"),
     FAVORITES("お気に入り"),
+    FAVORITES_WITH_LYRICS("歌詞ありのお気に入り"),
 }
 
 enum class JellyfinLibraryBackAction {
@@ -119,7 +114,6 @@ internal fun resolveJellyfinLibraryBackAction(
 
 internal fun JellyfinLibraryFilter.isMusicOrPlaylistsFilter(): Boolean =
     this is JellyfinLibraryFilter.AllMusic ||
-        this is JellyfinLibraryFilter.Karaoke ||
         (this is JellyfinLibraryFilter.View && (
             collectionType.equals(JellyfinCollectionType.MUSIC, ignoreCase = true) ||
                 collectionType.equals(JellyfinCollectionType.PLAYLISTS, ignoreCase = true) ||
@@ -131,7 +125,6 @@ internal fun resolveMusicParentId(
     category: JellyfinMusicCategory?,
 ): String? = when (filter) {
     is JellyfinLibraryFilter.AllMusic,
-    is JellyfinLibraryFilter.Karaoke,
     -> null
     is JellyfinLibraryFilter.View -> {
         val isPlaylistsView = filter.collectionType.equals(JellyfinCollectionType.PLAYLISTS, ignoreCase = true) ||
@@ -167,7 +160,7 @@ internal fun buildJellyfinLibraryFilters(views: List<JellyfinUserViewDto>): List
     }
     val hasMusic = vodViews.any { it.isMusicOrPlaylistsFilter() }
     val musicSynthetics = if (hasMusic) {
-        listOf(JellyfinLibraryFilter.AllMusic, JellyfinLibraryFilter.Karaoke)
+        listOf(JellyfinLibraryFilter.AllMusic)
     } else {
         emptyList()
     }
@@ -186,7 +179,6 @@ internal fun itemTypesForFilter(filter: JellyfinLibraryFilter): List<String> = w
         JellyfinVodItem.TYPE_VIDEO,
     )
     is JellyfinLibraryFilter.AllMusic -> listOf(JellyfinVodItem.TYPE_MUSIC_ALBUM)
-    is JellyfinLibraryFilter.Karaoke -> listOf(JellyfinVodItem.TYPE_AUDIO)
     is JellyfinLibraryFilter.View -> when (filter.collectionType?.lowercase()) {
         JellyfinCollectionType.MOVIES -> listOf(JellyfinVodItem.TYPE_MOVIE)
         JellyfinCollectionType.TV_SHOWS -> listOf(JellyfinVodItem.TYPE_SERIES)
@@ -522,7 +514,6 @@ class JellyfinLibraryViewModel @Inject constructor(
         if (modeFilters.value.none { it.id == filterId }) return
         val current = currentFilter()
         val alreadyPopulated = if (
-            current !is JellyfinLibraryFilter.Karaoke &&
             current.isMusicOrPlaylistsFilter() &&
             _activeMusicCategory.value == null &&
             _activeSearchQuery.value.isBlank()
@@ -615,8 +606,7 @@ class JellyfinLibraryViewModel @Inject constructor(
         if (_isLoading.value || _isLoadingMore.value) return
         val currentFilter = currentFilter()
         if (currentFilter is JellyfinLibraryFilter.Resume) return
-        if (currentFilter !is JellyfinLibraryFilter.Karaoke &&
-            currentFilter.isMusicOrPlaylistsFilter() &&
+        if (currentFilter.isMusicOrPlaylistsFilter() &&
             _activeMusicCategory.value == null &&
             _activeSearchQuery.value.isBlank()
         ) return
@@ -635,11 +625,7 @@ class JellyfinLibraryViewModel @Inject constructor(
                 loadMusicCategoryPage(
                     config = config,
                     filter = currentFilter,
-                    category = if (currentFilter is JellyfinLibraryFilter.Karaoke) {
-                        JellyfinMusicCategory.TRACKS
-                    } else {
-                        _activeMusicCategory.value ?: JellyfinMusicCategory.TRACKS
-                    },
+                    category = _activeMusicCategory.value ?: JellyfinMusicCategory.TRACKS,
                     search = _activeSearchQuery.value.takeIf { it.isNotBlank() },
                     startIndex = currentItems.size,
                 )
@@ -1113,6 +1099,7 @@ class JellyfinLibraryViewModel @Inject constructor(
         )
         JellyfinMusicCategory.FAVORITES -> jellyfinRepository.getMusicTracks(
             config = config,
+            parentId = resolveMusicParentId(filter, category),
             favoritesOnly = true,
             searchTerm = search,
             sortBy = _sortBy.value.apiSortBy,
@@ -1120,18 +1107,17 @@ class JellyfinLibraryViewModel @Inject constructor(
             startIndex = startIndex,
             limit = PAGE_SIZE,
         )
-        JellyfinMusicCategory.TRACKS -> if (filter is JellyfinLibraryFilter.Karaoke) {
-            jellyfinRepository.getLyricAudioItems(
+        JellyfinMusicCategory.FAVORITES_WITH_LYRICS -> jellyfinRepository.getLyricAudioItems(
                 config = config,
-                parentId = null,
+                parentId = resolveMusicParentId(filter, category),
+                favoritesOnly = true,
                 searchTerm = search,
                 sortBy = _sortBy.value.apiSortBy,
                 sortOrder = _sortOrder.value.apiSortOrder,
                 startIndex = startIndex,
                 limit = PAGE_SIZE,
             )
-        } else {
-            jellyfinRepository.getMusicTracks(
+        JellyfinMusicCategory.TRACKS -> jellyfinRepository.getMusicTracks(
                 config = config,
                 parentId = resolveMusicParentId(filter, category),
                 searchTerm = search,
@@ -1140,7 +1126,6 @@ class JellyfinLibraryViewModel @Inject constructor(
                 startIndex = startIndex,
                 limit = PAGE_SIZE,
             )
-        }
     }
 
     private fun loadItems(reset: Boolean) {
@@ -1179,17 +1164,13 @@ class JellyfinLibraryViewModel @Inject constructor(
                     }
             } else if (filter.isMusicOrPlaylistsFilter()) {
                 val category = _activeMusicCategory.value
-                if (filter !is JellyfinLibraryFilter.Karaoke && category == null && search == null) {
+                if (category == null && search == null) {
                     loadMusicHub(config = config, filter = filter)
                 } else {
                     loadMusicCategoryPage(
                         config = config,
                         filter = filter,
-                        category = if (filter is JellyfinLibraryFilter.Karaoke) {
-                            JellyfinMusicCategory.TRACKS
-                        } else {
-                            category ?: JellyfinMusicCategory.TRACKS
-                        },
+                        category = category ?: JellyfinMusicCategory.TRACKS,
                         search = search,
                         startIndex = 0,
                     ).onSuccess { page ->
