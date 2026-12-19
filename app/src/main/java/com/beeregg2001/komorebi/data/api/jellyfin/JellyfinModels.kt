@@ -458,6 +458,11 @@ data class JellyfinVodPlaybackInfo(
 
 // --- Sessions/Playing ---
 
+data class JellyfinQueueItem(
+    @SerializedName("Id") val id: String,
+    @SerializedName("PlaylistItemId") val playlistItemId: String,
+)
+
 data class JellyfinPlaybackStartRequest(
     @SerializedName("ItemId") val itemId: String,
     @SerializedName("MediaSourceId") val mediaSourceId: String,
@@ -466,6 +471,8 @@ data class JellyfinPlaybackStartRequest(
     @SerializedName("PlayMethod") val playMethod: String,
     @SerializedName("IsPaused") val isPaused: Boolean = false,
     @SerializedName("CanSeek") val canSeek: Boolean = true,
+    @SerializedName("NowPlayingQueue") val nowPlayingQueue: List<JellyfinQueueItem>? = null,
+    @SerializedName("PlaylistItemId") val playlistItemId: String? = null,
 )
 
 data class JellyfinPlaybackProgressRequest(
@@ -477,6 +484,8 @@ data class JellyfinPlaybackProgressRequest(
     @SerializedName("PlayMethod") val playMethod: String,
     @SerializedName("CanSeek") val canSeek: Boolean = true,
     @SerializedName("EventName") val eventName: String = "TimeUpdate",
+    @SerializedName("NowPlayingQueue") val nowPlayingQueue: List<JellyfinQueueItem>? = null,
+    @SerializedName("PlaylistItemId") val playlistItemId: String? = null,
 )
 
 data class JellyfinPlaybackStopRequest(

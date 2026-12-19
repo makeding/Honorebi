@@ -81,6 +81,7 @@ enum class JellyfinMusicCategory(val label: String) {
     ARTISTS("アーティスト"),
     PLAYLISTS("プレイリスト"),
     TRACKS("すべての曲"),
+    FAVORITES("お気に入り"),
 }
 
 enum class JellyfinLibraryBackAction {
@@ -1104,6 +1105,15 @@ class JellyfinLibraryViewModel @Inject constructor(
         JellyfinMusicCategory.PLAYLISTS -> jellyfinRepository.getPlaylists(
             config = config,
             parentId = resolveMusicParentId(filter, category),
+            searchTerm = search,
+            sortBy = _sortBy.value.apiSortBy,
+            sortOrder = _sortOrder.value.apiSortOrder,
+            startIndex = startIndex,
+            limit = PAGE_SIZE,
+        )
+        JellyfinMusicCategory.FAVORITES -> jellyfinRepository.getMusicTracks(
+            config = config,
+            favoritesOnly = true,
             searchTerm = search,
             sortBy = _sortBy.value.apiSortBy,
             sortOrder = _sortOrder.value.apiSortOrder,

@@ -24,6 +24,7 @@ import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinPlaybackInfoRequest
 import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinPlaybackInfoResponse
 import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinPlaybackMethod
 import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinPlaybackProgressRequest
+import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinQueueItem
 import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinPlaybackStartRequest
 import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinPlaybackStopRequest
 import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinProgramDto
@@ -1005,6 +1006,8 @@ class JellyfinClientRepository @Inject constructor(
         positionTicks: Long,
         playMethod: JellyfinPlaybackMethod,
         isPaused: Boolean = false,
+        queue: List<JellyfinQueueItem>? = null,
+        playlistItemId: String? = null,
     ): Result<Unit> = runCatching {
         val baseUrl = requireReadyConfig(config)
         val url = baseUrl.newBuilder()
@@ -1018,6 +1021,8 @@ class JellyfinClientRepository @Inject constructor(
                 positionTicks = positionTicks.coerceAtLeast(0L),
                 playMethod = playMethod.apiValue,
                 isPaused = isPaused,
+                nowPlayingQueue = queue,
+                playlistItemId = playlistItemId,
             ),
         )
         val request = authorizedRequestBuilder(url, baseUrl, config)
@@ -1035,6 +1040,8 @@ class JellyfinClientRepository @Inject constructor(
         positionTicks: Long,
         isPaused: Boolean,
         playMethod: JellyfinPlaybackMethod,
+        queue: List<JellyfinQueueItem>? = null,
+        playlistItemId: String? = null,
     ): Result<Unit> = runCatching {
         val baseUrl = requireReadyConfig(config)
         val url = baseUrl.newBuilder()
@@ -1049,6 +1056,8 @@ class JellyfinClientRepository @Inject constructor(
                 isPaused = isPaused,
                 playMethod = playMethod.apiValue,
                 eventName = if (isPaused) "Pause" else "TimeUpdate",
+                nowPlayingQueue = queue,
+                playlistItemId = playlistItemId,
             ),
         )
         val request = authorizedRequestBuilder(url, baseUrl, config)

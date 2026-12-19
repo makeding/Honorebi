@@ -151,6 +151,7 @@ private fun rememberJellyfinAuthImageRequest(
 
 @Composable
 internal fun JellyfinMusicHubContent(
+    showFavorites: Boolean,
     recentTracks: List<JellyfinVodItem>,
     albums: List<JellyfinVodItem>,
     playlists: List<JellyfinVodItem>,
@@ -196,6 +197,7 @@ internal fun JellyfinMusicHubContent(
     val tile1Requester = categoryTileRequesters[JellyfinMusicCategory.ARTISTS] ?: remember { FocusRequester() }
     val tile2Requester = categoryTileRequesters[JellyfinMusicCategory.PLAYLISTS] ?: remember { FocusRequester() }
     val tile3Requester = categoryTileRequesters[JellyfinMusicCategory.TRACKS] ?: remember { FocusRequester() }
+    val favoritesRequester = categoryTileRequesters[JellyfinMusicCategory.FAVORITES] ?: remember { FocusRequester() }
 
     LazyColumn(
         state = hubListState,
@@ -210,7 +212,7 @@ internal fun JellyfinMusicHubContent(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(156.dp)
+                    .height(if (showFavorites) 240.dp else 156.dp)
                     .graphicsLayer { clip = false },
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
             ) {
@@ -248,6 +250,8 @@ internal fun JellyfinMusicHubContent(
                     tile1Requester = tile1Requester,
                     tile2Requester = tile2Requester,
                     tile3Requester = tile3Requester,
+                    favoritesRequester = favoritesRequester,
+                    showFavorites = showFavorites,
                     downTargetRequester = firstLowerZoneRequester,
                     onOpenCategory = onOpenCategory,
                     modifier = Modifier.weight(0.42f),
@@ -611,6 +615,8 @@ private fun JellyfinMusicCategoryGrid(
     tile1Requester: FocusRequester,
     tile2Requester: FocusRequester,
     tile3Requester: FocusRequester,
+    favoritesRequester: FocusRequester,
+    showFavorites: Boolean,
     downTargetRequester: FocusRequester?,
     onOpenCategory: (JellyfinMusicCategory) -> Unit,
     modifier: Modifier = Modifier,
@@ -679,7 +685,7 @@ private fun JellyfinMusicCategoryGrid(
                         up = tile0Requester
                         left = heroRequester
                         right = tile3Requester
-                        if (downTargetRequester != null) down = downTargetRequester
+                        if (showFavorites) down = favoritesRequester else if (downTargetRequester != null) down = downTargetRequester
                     },
             )
             JellyfinMusicCategoryTile(
@@ -694,6 +700,22 @@ private fun JellyfinMusicCategoryGrid(
                     .focusProperties {
                         up = tile1Requester
                         left = tile2Requester
+                        right = FocusRequester.Cancel
+                        if (showFavorites) down = favoritesRequester else if (downTargetRequester != null) down = downTargetRequester
+                    },
+            )
+        }
+        if (showFavorites) {
+            JellyfinMusicCategoryTile(
+                title = JellyfinMusicCategory.FAVORITES.label,
+                subtitle = null,
+                icon = Icons.Default.Favorite,
+                onClick = { onOpenCategory(JellyfinMusicCategory.FAVORITES) },
+                modifier = Modifier.fillMaxWidth().weight(1f)
+                    .focusRequester(favoritesRequester)
+                    .focusProperties {
+                        up = tile2Requester
+                        left = heroRequester
                         right = FocusRequester.Cancel
                         if (downTargetRequester != null) down = downTargetRequester
                     },

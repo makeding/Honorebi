@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.beeregg2001.komorebi.data.SettingsRepository
 import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinLyricLine
 import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinPlaybackMethod
+import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinQueueItem
 import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinServerConfig
 import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinVodItem
 import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinVodPlaybackInfo
@@ -71,6 +72,13 @@ class JellyfinAudioPlayerViewModel internal constructor(
     val favoriteOverrides: StateFlow<Map<String, Boolean>> = _favoriteOverrides.asStateFlow()
 
     private val reportScope = CoroutineScope(NonCancellable + reportDispatcher)
+    private var reportedQueue: List<JellyfinQueueItem> = emptyList()
+    private var reportedPlaylistItemId: String? = null
+
+    fun setPlaybackQueue(queue: List<JellyfinVodItem>, currentIndex: Int) {
+        reportedQueue = queue.mapIndexed { index, item -> JellyfinQueueItem(item.id, "queue-$index") }
+        reportedPlaylistItemId = reportedQueue.getOrNull(currentIndex)?.playlistItemId
+    }
 
     private val lyricsCache = object : LinkedHashMap<String, List<JellyfinLyricLine>>(32, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, List<JellyfinLyricLine>>?): Boolean =
@@ -243,6 +251,8 @@ class JellyfinAudioPlayerViewModel internal constructor(
         isPaused: Boolean = false,
     ) {
         if (!config.isReady) return
+        val queue = reportedQueue
+        val playlistItemId = reportedPlaylistItemId
         reportScope.launch {
             jellyfinRepository.reportPlaybackStarted(
                 config = config,
@@ -252,6 +262,8 @@ class JellyfinAudioPlayerViewModel internal constructor(
                 positionTicks = positionMs.coerceAtLeast(0L) * JellyfinVodItem.TICKS_PER_MS,
                 playMethod = info.playMethod,
                 isPaused = isPaused,
+                queue = queue,
+                playlistItemId = playlistItemId,
             )
         }
     }
@@ -263,6 +275,8 @@ class JellyfinAudioPlayerViewModel internal constructor(
         isPaused: Boolean,
     ) {
         if (!config.isReady) return
+        val queue = reportedQueue
+        val playlistItemId = reportedPlaylistItemId
         reportScope.launch {
             jellyfinRepository.reportPlaybackProgress(
                 config = config,
@@ -272,6 +286,8 @@ class JellyfinAudioPlayerViewModel internal constructor(
                 positionTicks = positionMs.coerceAtLeast(0L) * JellyfinVodItem.TICKS_PER_MS,
                 isPaused = isPaused,
                 playMethod = info.playMethod,
+                queue = queue,
+                playlistItemId = playlistItemId,
             )
         }
     }

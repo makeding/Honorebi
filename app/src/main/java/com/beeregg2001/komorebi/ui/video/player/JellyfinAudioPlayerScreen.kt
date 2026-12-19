@@ -70,6 +70,7 @@ import androidx.compose.material.icons.filled.Stop
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
@@ -360,6 +361,13 @@ fun JellyfinAudioPlayerScreen(
         }
     }
     val player = playerRuntime.player
+    SideEffect { viewModel.setPlaybackQueue(queue, safeIndex) }
+    LaunchedEffect(queue, safeIndex) {
+        val info = playbackInfo
+        if (hasReportedStart && info != null && info.itemId == currentTrack.id) {
+            viewModel.reportPlaybackProgress(serverConfig, info, currentAudioPositionMs(player, positionMs), !player.isPlaying)
+        }
+    }
     EnforcePlaybackLifecycle(player)
 
     val latestTrack by rememberUpdatedState(currentTrack)

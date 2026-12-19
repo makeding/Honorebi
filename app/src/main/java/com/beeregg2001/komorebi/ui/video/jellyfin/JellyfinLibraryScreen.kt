@@ -107,6 +107,7 @@ import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinServerConfig
 import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinVodItem
 import com.beeregg2001.komorebi.ui.components.LocalShowToast
 import com.beeregg2001.komorebi.ui.home.components.JellyfinVodRowCard
+import com.beeregg2001.komorebi.ui.home.TAB_RENDER_COALESCE_MS
 import com.beeregg2001.komorebi.ui.theme.KomorebiTheme
 import com.beeregg2001.komorebi.ui.theme.TvCardFocusBorderWidth
 import com.beeregg2001.komorebi.ui.theme.TvCardFocusScaleGrid
@@ -123,6 +124,7 @@ import com.beeregg2001.komorebi.viewmodel.JellyfinVodSortOrder
 import com.beeregg2001.komorebi.viewmodel.resolveJellyfinLibraryBackAction
 import com.beeregg2001.komorebi.viewmodel.shouldReturnToDeepLinkOrigin
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 
 private const val TAG = "JellyfinLibraryScreen"
 
@@ -296,7 +298,7 @@ fun JellyfinLibraryScreen(
         null
     }
     val isKaraokeCardView = isKaraokeFilter && activeDetailTitle == null
-    val isTrackListMode = displayMusicCategory == JellyfinMusicCategory.TRACKS
+    val isTrackListMode = displayMusicCategory == JellyfinMusicCategory.TRACKS || displayMusicCategory == JellyfinMusicCategory.FAVORITES
     val hasHubContent = hubRecentTracks.isNotEmpty() ||
         hubAlbums.isNotEmpty() ||
         hubPlaylists.isNotEmpty() ||
@@ -974,6 +976,7 @@ fun JellyfinLibraryScreen(
                                     }
                                     else -> {
                                         JellyfinMusicHubContent(
+                                            showFavorites = selectedFilterId == JellyfinLibraryFilter.FILTER_MUSIC_ALL_ID,
                                             recentTracks = hubRecentTracks,
                                             albums = hubAlbums,
                                             playlists = hubPlaylists,
@@ -1506,6 +1509,14 @@ private fun JellyfinTopBar(
     val showBackButton = detailTitle != null || musicCategoryTitle != null
     val showModeToggle = !showBackButton && !isSearchBarVisible && availableModes.size >= 2
     val showFilterChips = !showBackButton && !isSearchBarVisible && !(mode == JellyfinLibraryMode.MUSIC && modeFilters.size <= 1)
+    var focusedFilterId by remember(mode, showFilterChips) { mutableStateOf<String?>(null) }
+    LaunchedEffect(focusedFilterId, selectedFilterId) {
+        val focused = focusedFilterId
+        if (focused != null && focused != selectedFilterId) {
+            delay(TAB_RENDER_COALESCE_MS)
+            onSelectFilter(focused)
+        }
+    }
     val row1DownRequester = if (showFilterChips && modeFilters.any { it.id == selectedFilterId }) {
         activeFilterRequester
     } else {
@@ -1893,11 +1904,12 @@ private fun JellyfinTopBar(
                 itemsIndexed(modeFilters, key = { _, it -> it.id }) { idx, filter ->
                     val isSelected = filter.id == selectedFilterId
                     Surface(
-                        onClick = { onSelectFilter(filter.id) },
+                        onClick = { focusedFilterId = filter.id; onSelectFilter(filter.id) },
                         modifier = Modifier
                             .height(TopBarControlHeight)
                             .then(if (isSelected) Modifier.focusRequester(activeFilterRequester) else Modifier)
                             .then(if (!showModeToggle && isSelected) Modifier.focusRequester(contentFirstItemRequester) else Modifier)
+                            .onFocusChanged { if (it.isFocused) focusedFilterId = filter.id }
                             .focusProperties {
                                 if (idx == 0) left = leftNavFocusRequester
                                 if (idx == modeFilters.lastIndex) right = FocusRequester.Cancel
