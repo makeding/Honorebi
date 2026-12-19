@@ -1004,7 +1004,13 @@ class JellyfinLibraryViewModel @Inject constructor(
                     limit = HUB_ROW_LIMIT,
                 )
             }
-            val resumeDeferred = async { runCatching { restoredAudioQueue() } }
+            val resumeDeferred = async {
+                runCatching {
+                    val saved = queueResumeRepository.read(config) ?: return@runCatching null
+                    jellyfinRepository.getRemoteItem(config, saved.ids[saved.index]).getOrThrow()
+                        .copy(playbackPositionTicks = saved.positionMs * 10_000L)
+                }
+            }
             val albumsDeferred = async {
                 jellyfinRepository.getMusicAlbums(
                     config = config,
@@ -1053,7 +1059,7 @@ class JellyfinLibraryViewModel @Inject constructor(
             val artistsResult = artistsDeferred.await()
             val tracksCountResult = tracksCountDeferred.await()
 
-            _hubResumeTrack.value = savedResume?.let { (saved, tracks) -> tracks.getOrNull(saved.index)?.copy(playbackPositionTicks = saved.positionMs * 10_000L) }
+            _hubResumeTrack.value = savedResume
             recentResult.onSuccess { _hubRecentTracks.value = it }
             albumsResult.onSuccess { page ->
                 _hubAlbums.value = page.items

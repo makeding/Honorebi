@@ -315,7 +315,7 @@ fun JellyfinAudioPlayerScreen(
     var isPlaying by remember { mutableStateOf(false) }
     var playWhenReady by remember { mutableStateOf(true) }
     var variantPlayWhenReady by remember { mutableStateOf<Boolean?>(null) }
-    var hasReportedStart by remember(currentTrack.id) { mutableStateOf(false) }
+    var hasReportedStart by remember(currentTrack.id, safeIndex) { mutableStateOf(false) }
     var hasHandledEndForTrack by remember { mutableStateOf(false) }
     var durationMs by remember { mutableLongStateOf(currentTrack.durationMs) }
     var positionMs by remember { mutableLongStateOf(initialPositionMs.coerceAtLeast(0L)) }
@@ -438,7 +438,7 @@ fun JellyfinAudioPlayerScreen(
     }
 
     // Load stream + lyrics whenever track changes
-    LaunchedEffect(currentTrack.id, initialPositionMs) {
+    LaunchedEffect(currentTrack.id, safeIndex, initialPositionMs) {
         playerError = null
         isBuffering = true
         isReady = false
@@ -450,7 +450,7 @@ fun JellyfinAudioPlayerScreen(
     }
 
     // Report stopped for the outgoing track when switching tracks or disposing
-    DisposableEffect(currentTrack.id) {
+    DisposableEffect(currentTrack.id, safeIndex) {
         val trackId = currentTrack.id
         onDispose {
             val info = latestPlaybackInfo
@@ -525,9 +525,9 @@ fun JellyfinAudioPlayerScreen(
     }
 
     // Prepare ExoPlayer media item once resolved for current track
-    LaunchedEffect(playbackInfo?.streamUrl, playbackInfo?.itemId, currentTrack.id) {
+    LaunchedEffect(playbackInfo?.streamUrl, playbackInfo?.itemId, currentTrack.id, safeIndex) {
         val info = playbackInfo ?: return@LaunchedEffect
-        if (info.itemId != currentTrack.id) return@LaunchedEffect
+        if (info.itemId != currentTrack.id || viewModel.playbackInfo.value != info) return@LaunchedEffect
         playerError = null
         if (serverConfig.isReady) {
             httpFactory.setDefaultRequestProperties(
