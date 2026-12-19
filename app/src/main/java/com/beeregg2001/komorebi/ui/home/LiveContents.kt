@@ -127,6 +127,13 @@ fun LiveContent(
     }
     val imageLoader = rememberChannelLogoImageLoader()
     val listState = rememberLazyListState(initialFirstVisibleItemIndex = initialScrollIndex)
+    val entryRowKey by remember {
+        derivedStateOf {
+            listState.layoutInfo.visibleItemsInfo.firstOrNull {
+                (it.key as? String)?.startsWith("row-") == true
+            }?.key
+        }
+    }
     LaunchedEffect(contentTopRequestId) {
         if (contentTopRequestId > 0L &&
             (listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0)
@@ -384,7 +391,7 @@ fun LiveContent(
                                 horizontalArrangement = Arrangement.spacedBy(14.dp)
                             ) {
                                 chunk.forEachIndexed { colIdx, uiState ->
-                                    val isFirstCard = isFirstRow && colIdx == 0
+                                    val isFirstCard = entryRowKey == "row-${row.genreId}-$chunkIdx" && colIdx == 0
                                     val isTarget = uiState.channel.id == effectiveTargetChannelId
                                     val isRightEdge = colIdx == chunk.lastIndex
                                     val cachedLogoUrl = channelLogoUrls.logoUrlFor(uiState.channel)
