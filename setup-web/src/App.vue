@@ -23,6 +23,37 @@ function navigate(next: Page) {
 const { state, saving, saved, restoredDraft, error, expired, removeTarget, controlsLocked,
   canSave, discardDraft, load, save, removeCancelButton, cancelRemove, handleConfirmKey,
   confirmRemove, snapshot, isConfigured, jellyfinSummary } = vm;
+
+const accessSummary = computed(() => {
+  const access = snapshot.value.cloudflareAccess;
+  const secret = (access.clientSecret ?? "").trim();
+  if (access.clientId.trim() && (secret || access.secretConfigured)) return "設定済み";
+  if (access.clientId.trim() || secret) return "入力途中";
+  return "未設定";
+});
+
+const mainSystemSummary = computed(() => {
+  if (snapshot.value.mainSystem === "TIF") return "TV Input Framework";
+  return snapshot.value.sources.find((s) => s.id === snapshot.value.mainSystem)?.label ?? "未設定";
+});
+
+const livePrioritySummary = computed(() => {
+  const targetId = snapshot.value.preferredSource === "MIRAKURUN" ? "MIRAKURUN_ONLY" : snapshot.value.preferredSource;
+  if (targetId === "KONOMITV") return "メインシステムに従う";
+  return snapshot.value.sources.find((s) => s.id === targetId)?.label ?? snapshot.value.preferredSource;
+});
+
+const smbSummary = computed(() => {
+  const count = snapshot.value.smbServers.length;
+  return count > 0 ? `${count} 件登録` : "未登録";
+});
+
+const preferenceItems = computed(() => [
+  { id: "access" as const, label: "Cloudflare Access", summary: accessSummary.value },
+  { id: "main" as const, label: "メインシステム", summary: mainSystemSummary.value },
+  { id: "live" as const, label: "ライブ視聴の優先", summary: livePrioritySummary.value },
+  { id: "smb" as const, label: "SMB サーバー", summary: smbSummary.value },
+]);
 </script>
 
 <template>
@@ -31,7 +62,17 @@ const { state, saving, saved, restoredDraft, error, expired, removeTarget, contr
       <div class="brand">
         <img :src="honoRebiMark" alt="HonoRebi" /><span>HonoRebi</span>
       </div>
-      <h1 ref="pageHeading" tabindex="-1">{{ pageTitle }}</h1>
+      <div class="page-header-row">
+        <button
+          v-if="state !== 'loading' && state !== 'failure' && page !== 'overview'"
+          class="btn-ghost"
+          type="button"
+          @click="navigate('overview')"
+        >
+          <span aria-hidden="true">‹</span>設定一覧に戻る
+        </button>
+        <h1 ref="pageHeading" tabindex="-1">{{ pageTitle }}</h1>
+      </div>
     </header>
     <section class="panel" aria-live="polite" :inert="!!removeTarget">
       <div v-if="state === 'loading'" class="state-slot">
@@ -49,44 +90,58 @@ const { state, saving, saved, restoredDraft, error, expired, removeTarget, contr
         </button>
       </div>
       <template v-else>
-        <div v-if="page === 'overview'" class="source-list">
-          <button v-for="source in snapshot.sources" :key="source.id" class="source-summary source-card" type="button" :disabled="controlsLocked" @click="navigate(source.id)">
-            <span><strong>{{ source.label }}</strong><small>{{ isConfigured(source) ? `${source.host}:${source.port}` : '未設定' }}</small></span><span class="chevron">›</span>
-          </button>
-          <button class="source-summary source-card" type="button" :disabled="controlsLocked" @click="navigate('JELLYFIN')">
-            <span><strong>Jellyfin</strong><small>{{ jellyfinSummary(snapshot.jellyfin) }}</small></span><span class="chevron">›</span>
-          </button>
-          <button v-for="item in ([['access', 'Cloudflare Access'], ['main', 'メインシステム'], ['live', 'ライブ視聴の優先'], ['smb', 'SMB サーバー']] as const)" :key="item[0]" class="source-summary source-card" type="button" :disabled="controlsLocked" @click="navigate(item[0])">
-            <span><strong>{{ item[1] }}</strong></span><span class="chevron">›</span>
-          </button>
+        <div v-if="page === 'overview'" class="overview-groups">
+          <div class="overview-group">
+            <h2 class="overview-group-label">接続先</h2>
+            <div class="source-list">
+              <button v-for="source in snapshot.sources" :key="source.id" class="source-summary" type="button" :disabled="controlsLocked" @click="navigate(source.id)">
+                <span class="source-summary-body"><strong>{{ source.label }}</strong><small>{{ isConfigured(source) ? `${source.host}:${source.port}` : '未設定' }}</small></span>
+                <span class="chevron" aria-hidden="true">›</span>
+              </button>
+              <button class="source-summary" type="button" :disabled="controlsLocked" @click="navigate('JELLYFIN')">
+                <span class="source-summary-body"><strong>Jellyfin</strong><small>{{ jellyfinSummary(snapshot.jellyfin) }}</small></span>
+                <span class="chevron" aria-hidden="true">›</span>
+              </button>
+            </div>
+          </div>
+          <div class="overview-group">
+            <h2 class="overview-group-label">共通設定</h2>
+            <div class="source-list">
+              <button v-for="item in preferenceItems" :key="item.id" class="source-summary" type="button" :disabled="controlsLocked" @click="navigate(item.id)">
+                <span class="source-summary-body"><strong>{{ item.label }}</strong><small>{{ item.summary }}</small></span>
+                <span class="chevron" aria-hidden="true">›</span>
+              </button>
+            </div>
+          </div>
         </div>
         <template v-else>
-          <button class="secondary page-back" type="button" @click="navigate('overview')">設定一覧に戻る</button>
           <SourceCards v-if="page === 'KONOMITV' || page === 'EDCB' || page === 'MIRAKURUN_ONLY'" :vm="vm" :source-id="page" />
           <JellyfinCard v-else-if="page === 'JELLYFIN'" :vm="vm" />
           <SmbSettings v-else-if="page === 'smb'" :vm="vm" />
           <ConnectionPreferences v-else :vm="vm" :page="page" />
         </template>
-        <div v-if="restoredDraft" class="draft-notice">
-          未保存の設定を復元しました。<button
-            class="secondary"
-            type="button"
-            :disabled="controlsLocked"
-            @click="discardDraft"
-          >
-            破棄
+        <div class="form-footer">
+          <div v-if="restoredDraft" class="draft-notice">
+            未保存の設定を復元しました。<button
+              class="secondary"
+              type="button"
+              :disabled="controlsLocked"
+              @click="discardDraft"
+            >
+              破棄
+            </button>
+          </div>
+          <div v-if="error || saved" class="feedback-slot" aria-live="polite">
+            <p v-if="error" class="save-error" role="alert">{{ error }}</p>
+            <p v-else-if="saved" class="success" role="status">
+              テレビの接続設定を更新しました。
+            </p>
+          </div>
+          <button class="save" type="button" :disabled="!canSave" @click="save">
+            {{ saving ? "保存しています…" : "テレビに保存" }}
           </button>
         </div>
-        <div class="feedback-slot" aria-live="polite">
-          <p v-if="error" class="save-error" role="alert">{{ error }}</p>
-          <p v-else-if="saved" class="success" role="status">
-            テレビの接続設定を更新しました。
-          </p>
-        </div>
-        <button class="save" type="button" :disabled="!canSave" @click="save">
-          {{ saving ? "保存しています…" : "テレビに保存" }}
-        </button></template
-      >
+      </template>
     </section>
     <div v-if="removeTarget" class="modal-backdrop">
       <section class="confirm-dialog" role="dialog" aria-modal="true" @keydown="handleConfirmKey">
