@@ -23,6 +23,7 @@ import com.beeregg2001.komorebi.data.model.Channel
 import com.beeregg2001.komorebi.data.model.RecordedProgram
 import com.beeregg2001.komorebi.data.model.ReserveItem
 import com.beeregg2001.komorebi.data.remote.HonomiRemoteCommand
+import com.beeregg2001.komorebi.data.remote.JellyfinRemoteCommand
 import com.beeregg2001.komorebi.data.repository.NHKExclusionRepository
 import com.beeregg2001.komorebi.navigation.PlaybackOpenRequest
 import com.beeregg2001.komorebi.navigation.PlaybackOpenSource
@@ -267,6 +268,45 @@ internal fun MainRootRemotePlaybackEffects(
             state.hasAppliedStartupChannel = true
             state.playbackState.dismissPlayerOverlaysForRemoteControl()
             openPlayback(request)
+        }
+    }
+
+    LaunchedEffect(remoteControlViewModel) {
+        remoteControlViewModel.jellyfinClient.commands.collect { command ->
+            if (command !is JellyfinRemoteCommand.Open) return@collect
+            val intent = state.playbackState.beginPlaybackOpenIntent()
+            val items = try {
+                remoteControlViewModel.resolveJellyfinItems(command.itemIds)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                if (state.playbackState.failPlaybackOpenIntent(intent)) {
+                    state.showToast("Jellyfin の再生項目を開けませんでした: ${error.message}")
+                }
+                return@collect
+            }
+            if (!state.playbackState.completePlaybackOpenIntent(intent)) return@collect
+            if (items.isEmpty() || items.any { it.isAudio != items.first().isAudio }) {
+                state.showToast("Jellyfin の再生項目を開けませんでした。動画と音楽を分けて指定してください。")
+                return@collect
+            }
+            if (command.command == "PlayNext" || command.command == "PlayLast") {
+                if (state.playbackState.enqueueJellyfin(items, next = command.command == "PlayNext")) return@collect
+                if (state.playbackState.jellyfinPlayback != null || state.playbackState.jellyfinAudioPlayback != null) {
+                    state.showToast("再生中のキューには異なる種類の項目を追加できません。")
+                    return@collect
+                }
+            }
+            val index = command.startIndex.coerceIn(0, items.lastIndex)
+            state.hasAppliedStartupChannel = true
+            state.playbackState.dismissPlayerOverlaysForRemoteControl()
+            state.bringRemotePlaybackToFront()
+            currentOnRemotePlaybackOpened()
+            if (items[index].isAudio) {
+                state.playbackState.enterJellyfinAudio(items, startIndex = index, initialPositionMs = command.positionMs)
+            } else {
+                state.playbackState.enterJellyfin(items[index], episodes = items, initialPositionMs = command.positionMs)
+            }
         }
     }
 

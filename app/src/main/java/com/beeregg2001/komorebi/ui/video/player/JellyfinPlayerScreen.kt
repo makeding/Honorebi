@@ -151,6 +151,7 @@ fun JellyfinPlayerScreen(
     onShowToast: (String) -> Unit,
     isPiPMode: Boolean = false,
     onPiPRequested: () -> Unit = {},
+    onItemChanged: (String) -> Unit = {},
     settingsViewModel: SettingsViewModel,
     jellyfinPlayerViewModel: JellyfinPlayerViewModel = hiltViewModel(),
 ) {
@@ -177,6 +178,7 @@ fun JellyfinPlayerScreen(
             onSwitchEpisode = { target, startFromZero ->
                 activeItem = target
                 activeInitialPositionMs = if (startFromZero) 0L else target.playbackPositionMs
+                onItemChanged(target.id)
             },
             showControls = showControls,
             onShowControlsChange = onShowControlsChange,
@@ -371,6 +373,14 @@ private fun JellyfinPlayerContent(
                         positionMs = pos,
                         isPaused = !isPlaying,
                     )
+                }
+            }
+
+            override fun onPositionDiscontinuity(oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int) {
+                if (reason == Player.DISCONTINUITY_REASON_SEEK && hasReportedStart) {
+                    playbackInfo?.let { info ->
+                        jellyfinPlayerViewModel.reportPlaybackProgress(serverConfig, info, newPosition.positionMs, !player.isPlaying)
+                    }
                 }
             }
 
@@ -631,6 +641,8 @@ private fun JellyfinPlayerContent(
         subtitle = item.seriesName ?: "Jellyfin",
         mediaType = MediaMetadata.MEDIA_TYPE_VIDEO,
         isLoading = isResolving || isBuffering,
+        onPrevious = prevEpisode?.let { episode -> { onSwitchEpisode(episode, true) } },
+        onNext = nextEpisode?.let { episode -> { onSwitchEpisode(episode, true) } },
         onSeekRelative = { delta ->
             val target = (currentPositionMs(player, positionMs) + delta).coerceAtLeast(0L)
             player.seekTo(if (durationMs > 0L) target.coerceAtMost(durationMs) else target)

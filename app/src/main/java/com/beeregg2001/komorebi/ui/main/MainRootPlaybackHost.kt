@@ -318,6 +318,7 @@ fun MainRootPlaybackHost(
                         program = null,
                         jellyfinItem = target.item,
                         jellyfinEpisodes = target.episodes,
+                        onJellyfinItemChanged = { state.playbackState.lastPlayedJellyfinItemId = it },
                         initialPositionMs = state.playbackState.initialPlaybackPositionMs,
                         initialQuality = data.defaultVideoQuality,
                         isNetworkAvailable = data.isNetworkAvailable,

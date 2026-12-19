@@ -297,6 +297,17 @@ class JellyfinClientRepository @Inject constructor(
         }
     }
 
+    suspend fun getRemoteItem(config: JellyfinServerConfig, itemId: String): Result<JellyfinVodItem> = runCatching {
+        val baseUrl = requireReadyConfig(config)
+        val url = baseUrl.newBuilder()
+            .addPathSegments("Users/${config.userId}/Items")
+            .addPathSegment(itemId)
+            .addQueryParameter("Fields", VOD_ITEM_FIELDS)
+            .build()
+        val item = executeJson<JellyfinVodItemDto>(authorizedRequestBuilder(url, baseUrl, config).get().build())
+        requireNotNull(mapVodItem(item)) { "Jellyfin のアイテムを取得できませんでした。" }
+    }
+
     suspend fun getVodItems(
         config: JellyfinServerConfig,
         parentId: String? = null,

@@ -12,6 +12,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.platform.LocalContext
 import com.beeregg2001.komorebi.data.remote.HonomiRemoteCommand
 import com.beeregg2001.komorebi.data.remote.HonomiRemoteControlClient
+import com.beeregg2001.komorebi.data.remote.JellyfinRemoteCommand
+import com.beeregg2001.komorebi.data.remote.JellyfinRemoteControlClient
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.drop
@@ -70,6 +72,7 @@ fun RootSystemMediaSessionHost(
     remoteSeriesId: Int? = null,
     isPlaybackSwitching: Boolean,
     remoteControlClient: HonomiRemoteControlClient,
+    jellyfinRemoteControlClient: JellyfinRemoteControlClient,
     backgroundAudioPlaybackEnabled: Boolean = false,
     isDeviceInteractive: Boolean = true,
     isDeviceInteractiveFlow: StateFlow<Boolean>? = null,
@@ -250,6 +253,40 @@ fun RootSystemMediaSessionHost(
                 is HonomiRemoteCommand.OpenRecording,
                 is HonomiRemoteCommand.SetCMSkipMode,
                 is HonomiRemoteCommand.EnableTemporaryNHKHide -> Unit
+            }
+        }
+    }
+
+    LaunchedEffect(controller, jellyfinRemoteControlClient) {
+        jellyfinRemoteControlClient.commands.collect { command ->
+            when (command) {
+                is JellyfinRemoteCommand.Transport -> {
+                    val content = currentContentTypeNow?.invoke() ?: currentContentType
+                    if (content != "Jellyfin" && content != "JellyfinAudio") return@collect
+                    when (command.command) {
+                        "Stop" -> controller.stop()
+                        "Pause" -> controller.pause()
+                        "Unpause" -> controller.play()
+                        "PlayPause" -> controller.togglePlayPause()
+                        "Seek" -> command.positionMs?.let(controller::seekTo)
+                        "NextTrack" -> controller.skipToNext()
+                        "PreviousTrack" -> controller.skipToPrevious()
+                        "Rewind" -> controller.seekRelative(-10_000)
+                        "FastForward" -> controller.seekRelative(30_000)
+                    }
+                    sendCurrentState()
+                }
+                is JellyfinRemoteCommand.General -> when (command.command) {
+                    "VolumeUp" -> audioManager.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_RAISE, AudioManager.FLAG_SHOW_UI)
+                    "VolumeDown" -> audioManager.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_LOWER, AudioManager.FLAG_SHOW_UI)
+                    "ToggleMute" -> audioManager.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_TOGGLE_MUTE, AudioManager.FLAG_SHOW_UI)
+                    "Mute" -> audioManager.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_MUTE, AudioManager.FLAG_SHOW_UI)
+                    "Unmute" -> audioManager.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_UNMUTE, AudioManager.FLAG_SHOW_UI)
+                    "SetVolume" -> command.argument?.toIntOrNull()?.coerceIn(0, 100)?.let { level ->
+                        audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, level * audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC) / 100, AudioManager.FLAG_SHOW_UI)
+                    }
+                }
+                is JellyfinRemoteCommand.Open -> Unit
             }
         }
     }

@@ -24,6 +24,7 @@ fun VideoPlayerScreen(
     smbMetadata: SmbPlaybackMetadata? = smbItem?.let(SmbPlaybackMetadata::from),
     jellyfinItem: JellyfinVodItem? = null,
     jellyfinEpisodes: List<JellyfinVodItem> = emptyList(),
+    onJellyfinItemChanged: (String) -> Unit = {},
     initialPositionMs: Long = 0, initialQuality: String = "1080p-60fps", isNetworkAvailable: Boolean = true,
     showControls: Boolean, onShowControlsChange: (Boolean) -> Unit, isSubMenuOpen: Boolean,
     onSubMenuToggle: (Boolean) -> Unit, isSceneSearchOpen: Boolean, onSceneSearchToggle: (Boolean) -> Unit,
@@ -41,6 +42,7 @@ fun VideoPlayerScreen(
             JellyfinPlayerScreen(
                 item = jellyfinItem,
                 episodes = jellyfinEpisodes,
+                onItemChanged = onJellyfinItemChanged,
                 initialPositionMs = initialPositionMs,
                 showControls = showControls,
                 onShowControlsChange = onShowControlsChange,

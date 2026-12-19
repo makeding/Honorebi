@@ -476,6 +476,14 @@ fun JellyfinAudioPlayerScreen(
                 }
             }
 
+            override fun onPositionDiscontinuity(oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int) {
+                if (reason == Player.DISCONTINUITY_REASON_SEEK && latestHasReportedStart) {
+                    latestPlaybackInfo?.let { info ->
+                        viewModel.reportPlaybackProgress(latestServerConfig, info, newPosition.positionMs, !player.isPlaying)
+                    }
+                }
+            }
+
             override fun onPlayerError(error: PlaybackException) {
                 isBuffering = false
                 playerError = error.localizedMessage ?: "再生中にエラーが発生しました (${error.errorCodeName})"

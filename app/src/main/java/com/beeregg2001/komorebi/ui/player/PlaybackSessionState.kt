@@ -305,6 +305,32 @@ class PlaybackSessionState {
         isMiniPlayerMode = false
     }
 
+    fun enqueueJellyfin(items: List<JellyfinVodItem>, next: Boolean): Boolean {
+        if (items.isEmpty()) return false
+        val target = when (val current = playbackTarget) {
+            is PlaybackTarget.JellyfinAudio -> {
+                if (items.any { !it.isAudio }) return false
+                val queue = current.queue.toMutableList()
+                queue.addAll(if (next) current.currentIndex + 1 else queue.size, items)
+                val original = current.unshuffledQueue.toMutableList()
+                val originalIndex = original.indexOfFirst { it.id == current.currentTrack?.id }
+                original.addAll(if (next && originalIndex >= 0) originalIndex + 1 else original.size, items)
+                current.copy(queue = queue, unshuffledQueue = original)
+            }
+            is PlaybackTarget.Jellyfin -> {
+                if (items.any { it.isAudio }) return false
+                val episodes = current.episodes.ifEmpty { listOf(current.item) }.toMutableList()
+                val index = episodes.indexOfFirst { it.id == lastPlayedJellyfinItemId }
+                episodes.addAll(if (next && index >= 0) index + 1 else episodes.size, items)
+                current.copy(episodes = episodes)
+            }
+            else -> return false
+        }
+        playbackTarget = target
+        playbackPhase = PlaybackPhase.Playing(target)
+        return true
+    }
+
     /**
      * Switches the active track within the current [PlaybackTarget.JellyfinAudio] queue
      * without incrementing [jellyfinAudioLaunchSerial], replacing [playbackSession], or

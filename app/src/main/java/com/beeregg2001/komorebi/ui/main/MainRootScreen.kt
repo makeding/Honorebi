@@ -504,6 +504,7 @@ fun MainRootScreen(
                     remoteSeriesId = state.playbackState.recordedPlayback?.program?.seriesId,
                     isPlaybackSwitching = state.playbackState.playbackPhase is PlaybackPhase.Switching,
                     remoteControlClient = remoteControlViewModel.client,
+                    jellyfinRemoteControlClient = remoteControlViewModel.jellyfinClient,
                     backgroundAudioPlaybackEnabled = backgroundAudioPlaybackEnabled,
                     isDeviceInteractive = appWakeState.isInteractive,
                     isDeviceInteractiveFlow = appWakeState.isInteractiveFlow,

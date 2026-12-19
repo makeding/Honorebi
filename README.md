@@ -48,6 +48,10 @@
 
 Cloudflare Access では、プロファイル内の「Cloudflare Access を追加」から Service Token の Client ID と Client Secret を入力し、対象バックエンドに割り当てます。Access 側でもその Service Token を許可してください。従来の Cloudflare Access 設定は既存の接続対象を維持してプロファイルに移行します。
 
+### Jellyfin リモート再生
+
+Jellyfin にログインすると、Honorebi が Jellyfin のリモート再生先として表示されます。別の Jellyfin クライアントから動画や音楽を指定し、再生・一時停止・シーク・前後の項目への移動・音量を操作できます。指定した再生開始位置とキューを既存の Jellyfin プレイヤーに引き渡します。
+
 ---
 
 ### 本体のテレビ入力を使う
