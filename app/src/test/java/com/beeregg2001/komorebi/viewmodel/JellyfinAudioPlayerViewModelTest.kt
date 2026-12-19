@@ -408,6 +408,26 @@ class JellyfinAudioPlayerViewModelTest {
     }
 
     @Test
+    fun karaokeTimeline_firstLineWithLongGapShowsInterludeImmediatelyWithoutGuessingDuration() {
+        val lyrics = listOf(
+            JellyfinLyricLine(startTicks = 20_000_000L, text = "私の帰る家は"),           // 00:02
+            JellyfinLyricLine(startTicks = 290_000_000L, text = "あなたの声のする街角"),  // 00:29 (27s gap > 25s)
+            JellyfinLyricLine(startTicks = 340_000_000L, text = "次の行"),               // 00:34 (5s gap)
+        )
+        val timeline = buildKaraokeTimeline(lyrics, trackDurationMs = 240_000L)
+        assertNotNull(timeline)
+        timeline!!
+
+        assertEquals(2_001L, timeline.lines[0].endMs)
+        assertEquals(1, timeline.interludes.size)
+        assertEquals(2_001L, timeline.interludes[0].startMs)
+        assertEquals(28_500L, timeline.interludes[0].endMs)
+
+        val rightAfterFirstLine = computeKaraokeLyricSweepState(lyrics, positionMs = 2_500L, trackDurationMs = 240_000L)
+        assertTrue(rightAfterFirstLine.showInterludeCountdown)
+    }
+
+    @Test
     fun formatAudioSpecBadge_andRepeatModeParsing_formatExpectedStrings() {
         val flacTrack = sampleAudioTrack(
             id = "t1",

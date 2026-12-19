@@ -362,7 +362,8 @@ fun buildKaraokeTimeline(
         ).minOrNull()
 
         val longGap = nextNonBlankStart != null && nextNonBlankStart - startMs > INTERLUDE_GAP_THRESHOLD_MS
-        val nearbyDurations = if (longGap && blankSpacerEnd == null) {
+        val isFirstLineLongGap = pos == 0 && longGap && blankSpacerEnd == null
+        val nearbyDurations = if (longGap && blankSpacerEnd == null && !isFirstLineLongGap) {
             val first = (pos - 2).coerceAtLeast(0)
             val last = (pos + 2).coerceAtMost(nonBlankIndices.lastIndex - 1)
             (first..last).mapNotNull { neighbor ->
@@ -378,6 +379,7 @@ fun buildKaraokeTimeline(
             }
         } else emptyList()
         val inferredEnd = blankSpacerEnd ?: when {
+            isFirstLineLongGap -> startMs + 1L
             nearbyDurations.isNotEmpty() -> minOf(requireNotNull(nextNonBlankStart), startMs + nearbyDurations.average().toLong())
             defaultUpperBound != null -> minOf(defaultUpperBound, startMs + LYRICS_MAX_INFERRED_DURATION_MS)
             else -> startMs + LYRICS_MAX_INFERRED_DURATION_MS
