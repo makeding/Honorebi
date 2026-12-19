@@ -38,6 +38,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.zIndex
 import androidx.tv.material3.Button
 import androidx.media3.common.C
@@ -46,6 +47,7 @@ import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.text.Cue
+import androidx.media3.ui.SubtitleView
 import com.beeregg2001.komorebi.common.UserFacingFailure
 import com.beeregg2001.komorebi.common.safeRequestFocusWithRetry
 import com.beeregg2001.komorebi.data.remote.HonomiRemoteSubtitleLanguage
@@ -860,12 +862,11 @@ private fun SmbPlayerContent(
         PlayerSurface(
             player = player,
             onViewCreated = { view ->
-                view.subtitleView?.visibility = View.INVISIBLE
+                view.subtitleView?.visibility = View.GONE
             },
             onViewUpdated = { view ->
-                val targetVisibility = if (useMedia3SubtitleView) View.VISIBLE else View.INVISIBLE
-                if (view.subtitleView?.visibility != targetVisibility) {
-                    view.subtitleView?.visibility = targetVisibility
+                if (view.subtitleView?.visibility != View.GONE) {
+                    view.subtitleView?.visibility = View.GONE
                 }
             },
             modifier = Modifier
@@ -891,6 +892,20 @@ private fun SmbPlayerContent(
                         sourceRequest !is PlaybackSourceRequest.Failed
                 ),
         )
+        if (useMedia3SubtitleView) {
+            AndroidView(
+                factory = { ctx ->
+                    SubtitleView(ctx).apply {
+                        setUserDefaultStyle()
+                        setUserDefaultTextSize()
+                    }
+                },
+                update = { view ->
+                    view.setCues(embeddedCues)
+                },
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
         SmbSubtitleOverlay(
             visible = state.isSubtitleEnabled && activeSmbSubtitleTrack != null && !useMedia3SubtitleView,
             cues = activeSmbSubtitleTrack?.cues.orEmpty(),
