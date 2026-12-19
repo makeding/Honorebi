@@ -48,6 +48,8 @@ class JellyfinRemoteControlClient @Inject constructor(
     private val socketClient = client.newBuilder().pingInterval(30, TimeUnit.SECONDS).build()
     private val commandsMutable = MutableSharedFlow<JellyfinRemoteCommand>(extraBufferCapacity = 64)
     val commands = commandsMutable.asSharedFlow()
+    private val connectionsMutable = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    val connections = connectionsMutable.asSharedFlow()
 
     fun start(scope: CoroutineScope) = scope.launch(Dispatchers.IO) {
         combine(settings.jellyfinSettings, settings.cloudflareAccessConfiguration) { snapshot, network -> snapshot to network }
@@ -74,6 +76,7 @@ class JellyfinRemoteControlClient @Inject constructor(
                                 .post(caps.toRequestBody("application/json".toMediaType())).build()
                             try {
                                 socketClient.newCall(post).execute().use { check(it.isSuccessful) }
+                                connectionsMutable.tryEmit(Unit)
                                 keepAlivePeriod.collectLatest { period ->
                                     while (currentCoroutineContext().isActive && !completed.isCompleted) {
                                         delay(period)

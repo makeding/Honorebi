@@ -65,6 +65,7 @@ fun MainRootPlaybackHost(
     onLaunchSystemSettings: () -> Unit = {},
     onTriggerScreensaver: () -> Unit = {},
     onRegisterAudioTransportActions: ((togglePlayPause: () -> Unit, previous: () -> Unit, next: () -> Unit) -> Unit)? = null,
+    jellyfinConnections: kotlinx.coroutines.flow.Flow<Unit>,
 ) {
     val settingsViewModel: com.beeregg2001.komorebi.viewmodel.SettingsViewModel = hiltViewModel()
     val exclusion by settingsViewModel.nhkExclusionState.collectAsState()
@@ -362,6 +363,7 @@ fun MainRootPlaybackHost(
                         },
                         onToggleShuffle = { state.playbackState.toggleAudioShuffle() },
                         onShuffleQueueAndPlay = { state.playbackState.shuffleAudioAndPlayNext() },
+                        jellyfinConnections = jellyfinConnections,
                         onCycleRepeat = { state.playbackState.cycleAudioRepeatMode() },
                         onTrackEnded = {
                             if (!state.playbackState.nextAudioTrack(manual = false)) {

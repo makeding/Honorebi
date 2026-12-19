@@ -202,6 +202,7 @@ fun JellyfinAudioPlayerScreen(
     onPreviousTrack: () -> Unit = {},
     onToggleShuffle: () -> Unit = {},
     onShuffleQueueAndPlay: () -> Unit = {},
+    jellyfinConnections: kotlinx.coroutines.flow.Flow<Unit>,
     onCycleRepeat: () -> Unit = {},
     onTrackEnded: () -> Unit = {},
     onBackPressed: () -> Unit,
@@ -368,6 +369,17 @@ fun JellyfinAudioPlayerScreen(
     val latestOnNextTrack by rememberUpdatedState(onNextTrack)
     val latestOnPreviousTrack by rememberUpdatedState(onPreviousTrack)
     val latestHasReportedStart by rememberUpdatedState(hasReportedStart)
+
+    LaunchedEffect(jellyfinConnections, player) {
+        jellyfinConnections.collect {
+            val info = latestPlaybackInfo
+            if (latestHasReportedStart && info != null && info.itemId == latestTrack.id) {
+                viewModel.reportPlaybackStarted(
+                    latestServerConfig, info, currentAudioPositionMs(player, positionMs), !player.isPlaying,
+                )
+            }
+        }
+    }
 
     val seekToMs: (Long) -> Unit = { targetMs ->
         val clamped = if (durationMs > 0L) targetMs.coerceIn(0L, durationMs) else targetMs.coerceAtLeast(0L)
