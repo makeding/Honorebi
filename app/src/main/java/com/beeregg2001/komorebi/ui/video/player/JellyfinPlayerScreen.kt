@@ -1527,21 +1527,39 @@ private fun JellyfinProgramInfoPanel(
         ).joinToString(" · ")
     }
 
+    val metadataRows = remember(item) {
+        val durationMin = (item.durationMs / 60_000L).toInt()
+        buildList {
+            item.seriesName?.takeIf { it.isNotBlank() }?.let { add("シリーズ" to it) }
+            val epLabel = when {
+                item.parentIndexNumber != null && item.indexNumber != null ->
+                    "S${item.parentIndexNumber} E${item.indexNumber}"
+                item.indexNumber != null -> "第${item.indexNumber}話"
+                else -> null
+            }
+            epLabel?.let { add("話数" to it) }
+            item.productionYear?.let { add("公開年" to "${it}年") }
+            durationMin.takeIf { it > 0 }?.let { add("再生時間" to "${it}分") }
+            item.communityRating?.takeIf { it > 0f }?.let { add("評価" to "★ %.1f".format(it)) }
+            add("ソース" to "Jellyfin")
+        }
+    }
+
     BackHandler { onClose() }
 
     PlayerProgramPanel(
-        channelName = item.seriesName ?: item.name,
+        channelName = item.seriesName?.takeIf { it.isNotBlank() } ?: "Jellyfin",
         logoUrl = "",
         shouldCropLogo = false,
         title = titleText,
         description = item.overview,
         detail = null,
-        metadata = if (metaLine.isNotBlank()) listOf("" to metaLine) else emptyList(),
+        metadata = metadataRows,
         scrollState = scrollState,
         emptyDescriptionText = "概要情報はありません。",
         emptyDetailText = null,
         modifier = Modifier
-            .zIndex(15f)
+            .zIndex(30f)
             .onPreviewKeyEvent { event ->
                 if (event.type == KeyEventType.KeyDown) {
                     when (event.key) {
@@ -1557,26 +1575,29 @@ private fun JellyfinProgramInfoPanel(
                             }
                             true
                         }
+                        Key.Back, Key.Escape -> {
+                            onClose()
+                            true
+                        }
                         else -> false
                     }
                 } else false
             },
-        header = {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(45.dp),
-                contentAlignment = Alignment.CenterStart,
-            ) {
-                if (imageRequest != null) {
+        header = if (imageRequest != null && imageTier == 0) {
+            {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(45.dp),
+                    contentAlignment = Alignment.CenterStart,
+                ) {
                     AsyncImage(
                         model = imageRequest,
                         contentDescription = item.seriesName ?: item.name,
                         contentScale = ContentScale.Fit,
                         modifier = Modifier
                             .heightIn(max = 45.dp)
-                            .widthIn(max = 320.dp)
-                            .then(if (imageTier == 1) Modifier.clip(RoundedCornerShape(6.dp)) else Modifier),
+                            .widthIn(max = 320.dp),
                         onSuccess = { imageLoaded = true },
                         onError = {
                             imageLoaded = false
@@ -1585,8 +1606,13 @@ private fun JellyfinProgramInfoPanel(
                     )
                 }
             }
-        },
+        } else null,
         feedback = {
+            Text(
+                text = "上下キーでスクロール  ·  戻るで閉じる",
+                color = Color.White.copy(alpha = 0.8f),
+                modifier = Modifier.weight(1f),
+            )
             Button(
                 onClick = onClose,
                 modifier = Modifier
@@ -1601,11 +1627,6 @@ private fun JellyfinProgramInfoPanel(
             ) {
                 Text("閉じる")
             }
-            Text(
-                text = "上下キーでスクロール · 戻るで閉じる",
-                style = MaterialTheme.typography.labelMedium,
-                color = Color.White.copy(alpha = 0.6f),
-            )
         },
     )
 }
