@@ -208,12 +208,12 @@ internal fun JellyfinMusicHubContent(
             .fillMaxSize()
             .graphicsLayer { clip = false },
     ) {
-        // Zone 1: Resume Hero (58%) + 2x2 Category Shortcuts Grid (42%)
+        // Zone 1: Resume Hero (42%) + 3x2 Category Shortcuts Grid (58%)
         item(key = "music_hub_zone1") {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(240.dp)
+                    .height(176.dp)
                     .graphicsLayer { clip = false },
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
             ) {
@@ -229,7 +229,7 @@ internal fun JellyfinMusicHubContent(
                         }
                     },
                     modifier = Modifier
-                        .weight(0.58f)
+                        .weight(0.42f)
                         .fillMaxHeight()
                         .focusRequester(heroRequester)
                         .focusProperties {
@@ -255,7 +255,7 @@ internal fun JellyfinMusicHubContent(
                     lyricFavoritesRequester = lyricFavoritesRequester,
                     downTargetRequester = firstLowerZoneRequester,
                     onOpenCategory = onOpenCategory,
-                    modifier = Modifier.weight(0.42f),
+                    modifier = Modifier.weight(0.58f),
                 )
             }
         }
@@ -646,7 +646,7 @@ private fun JellyfinMusicCategoryGrid(
                         up = topBarRequester
                         left = heroRequester
                         right = tile1Requester
-                        down = tile2Requester
+                        down = tile3Requester
                     },
             )
             JellyfinMusicCategoryTile(
@@ -661,17 +661,10 @@ private fun JellyfinMusicCategoryGrid(
                     .focusProperties {
                         up = topBarRequester
                         left = tile0Requester
-                        right = FocusRequester.Cancel
-                        down = tile3Requester
+                        right = tile2Requester
+                        down = favoritesRequester
                     },
             )
-        }
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
             JellyfinMusicCategoryTile(
                 title = JellyfinMusicCategory.PLAYLISTS.label,
                 subtitle = if (playlistsTotal > 0) "${playlistsTotal} プレイリスト" else null,
@@ -682,12 +675,19 @@ private fun JellyfinMusicCategoryGrid(
                     .fillMaxHeight()
                     .focusRequester(tile2Requester)
                     .focusProperties {
-                        up = tile0Requester
-                        left = heroRequester
-                        right = tile3Requester
-                        down = favoritesRequester
+                        up = topBarRequester
+                        left = tile1Requester
+                        right = FocusRequester.Cancel
+                        down = lyricFavoritesRequester
                     },
             )
+        }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
             JellyfinMusicCategoryTile(
                 title = JellyfinMusicCategory.TRACKS.label,
                 subtitle = if (tracksTotal > 0) "${tracksTotal} 曲" else null,
@@ -698,24 +698,24 @@ private fun JellyfinMusicCategoryGrid(
                     .fillMaxHeight()
                     .focusRequester(tile3Requester)
                     .focusProperties {
-                        up = tile1Requester
-                        left = tile2Requester
-                        right = FocusRequester.Cancel
-                        down = lyricFavoritesRequester
+                        up = tile0Requester
+                        left = heroRequester
+                        right = favoritesRequester
+                        if (downTargetRequester != null) down = downTargetRequester
                     },
             )
-        }
-        Row(modifier = Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             JellyfinMusicCategoryTile(
                 title = JellyfinMusicCategory.FAVORITES.label,
                 subtitle = null,
                 icon = Icons.Default.Favorite,
                 onClick = { onOpenCategory(JellyfinMusicCategory.FAVORITES) },
-                modifier = Modifier.weight(1f).fillMaxHeight()
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
                     .focusRequester(favoritesRequester)
                     .focusProperties {
-                        up = tile2Requester
-                        left = heroRequester
+                        up = tile1Requester
+                        left = tile3Requester
                         right = lyricFavoritesRequester
                         if (downTargetRequester != null) down = downTargetRequester
                     },
@@ -726,10 +726,12 @@ private fun JellyfinMusicCategoryGrid(
                 subtitle = null,
                 icon = Icons.Default.MusicNote,
                 onClick = { onOpenCategory(JellyfinMusicCategory.FAVORITES_WITH_LYRICS) },
-                modifier = Modifier.weight(1f).fillMaxHeight()
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
                     .focusRequester(lyricFavoritesRequester)
                     .focusProperties {
-                        up = tile3Requester
+                        up = tile2Requester
                         left = favoritesRequester
                         right = FocusRequester.Cancel
                         if (downTargetRequester != null) down = downTargetRequester
