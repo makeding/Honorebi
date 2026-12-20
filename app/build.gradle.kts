@@ -180,6 +180,12 @@ android {
     }
     testOptions { unitTests.isIncludeAndroidResources = true }
 
+    packaging {
+        resources {
+            excludes += "org/bouncycastle/pqc/crypto/picnic/**"
+        }
+    }
+
     buildFeatures {
         compose = true
         buildConfig = true // ★ BuildConfigクラスの生成を有効化
