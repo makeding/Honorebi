@@ -8,14 +8,14 @@
     "armeabi-v7a": "https://github.com/makeding/Honorebi/releases/download/v1.2.13-huggy/app-armeabi-v7a-release.apk"
   },
   "beta": {
-    "versionCode": 61,
-    "versionName": "1.3.0-beta8-huggy",
-    "releaseNotes": "Honorebi 1.3.0 beta8。放送中・Jellyfin のカードを共通の 16:10 オーバーレイカード（MediaOverlayCard）に統一し、Jellyfin ライブラリ全分類のグリッド刷新・Backdrop 優先表示・シリーズ詳細ページの Hero 刷新と未視聴シーズン/エピソードへの自動フォーカスを追加しました。また、ホーム「続きから見る」に Jellyfin 続播項目を統合し（LastPlayedDate で時系列順に表示）、Jellyfin 音楽ハブをコンパクトな 3×2 グリッドへ調整しました。さらに、放送中の読み込み後スクロール/フォーカス奪取・確認キー入室・Jellyfin 詳細/予約一覧/EPG ジャンプメニューの Back 処理を修正し、字幕のデフォルト自動選択・位置指定字幕の SubtitleView 描画・スタイル整理（デフォルト「シンプル（縁なし）」および「ARIB 風（半透明）」追加）・文字サイズ「特大」追加、Jellyfin 番組情報パネルの ARIB 風統一も行いました。",
-    "apkUrl": "https://github.com/makeding/Honorebi/releases/download/v1.3.0-beta8-huggy/app-universal-release.apk",
+    "versionCode": 62,
+    "versionName": "1.3.0-beta9-huggy",
+    "releaseNotes": "Honorebi 1.3.0 beta9。設定画面のサイドバーを 14 から 10 項目（表示系を「画面・外観」ハブへ統合）に整理し、TV統合（Deep TV）をハブ＋3つのサブページ構成へ刷新、低頻度項目（おまけ・Jellyfin/SMB 字幕・スクリーンセーバー詳細・個別キャッシュ削除）を折りたたみ化しました（データ管理とアプリ情報は独立のまま維持）。また、字幕の縦書き・回転・位置指定（PlayResX/PlayResY）・VTT 対応と CJK 文字の上下中央揃えを改善し、デフォルト字幕スタイルを「枠線あり」へ変更しました。さらに、ホーム上部の続播ヒーローカードに Jellyfin 続播項目を統合（読み込み完了前の誤表示も防止）し、アプリ一覧キャッシュの即時表示・Pickup EPG 再走査の遅延・watchHistory 初期表示の高速化・録画シリーズ索引の増分表示・チャンネル履歴照合のインデックス化・不要な Eagerly / AI ViewModel 初期化の削減を実施。番組終了前後の左上番組切替バッジ表示とホームセクション表示切替も追加しました。",
+    "apkUrl": "https://github.com/makeding/Honorebi/releases/download/v1.3.0-beta9-huggy/app-universal-release.apk",
     "apkUrls": {
-      "arm64-v8a": "https://github.com/makeding/Honorebi/releases/download/v1.3.0-beta8-huggy/app-arm64-v8a-release.apk",
-      "armeabi-v7a": "https://github.com/makeding/Honorebi/releases/download/v1.3.0-beta8-huggy/app-armeabi-v7a-release.apk",
-      "x86_64": "https://github.com/makeding/Honorebi/releases/download/v1.3.0-beta8-huggy/app-x86_64-release.apk"
+      "arm64-v8a": "https://github.com/makeding/Honorebi/releases/download/v1.3.0-beta9-huggy/app-arm64-v8a-release.apk",
+      "armeabi-v7a": "https://github.com/makeding/Honorebi/releases/download/v1.3.0-beta9-huggy/app-armeabi-v7a-release.apk",
+      "x86_64": "https://github.com/makeding/Honorebi/releases/download/v1.3.0-beta9-huggy/app-x86_64-release.apk"
     }
   }
 }
