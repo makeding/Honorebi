@@ -1,5 +1,6 @@
 package com.beeregg2001.komorebi.ui.reserve
 
+import androidx.activity.compose.BackHandler
 import android.os.Build
 import android.util.Log
 import androidx.annotation.RequiresApi
@@ -370,6 +371,11 @@ fun ReserveListScreen(
 
             else -> {}
         }
+    }
+
+    BackHandler(enabled = !isReserveOverlayOpen && !isTopNavFocused) {
+        viewModel.clearFocusMemory()
+        onBack()
     }
 
     Column(

@@ -3,6 +3,7 @@ package com.beeregg2001.komorebi.ui.epg
 import android.os.Build
 import android.util.Log
 import androidx.annotation.RequiresApi
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -111,6 +112,8 @@ fun EpgJumpMenu(
             focusRequesters[0][0].safeRequestFocus("EpgJumpMenuFallback")
         }
     }
+
+    BackHandler(enabled = true) { onDismiss() }
 
     Box(
         modifier = Modifier
