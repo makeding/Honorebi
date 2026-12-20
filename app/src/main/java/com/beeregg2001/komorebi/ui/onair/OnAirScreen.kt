@@ -312,14 +312,19 @@ fun OnAirScreen(
     ) {
         if (!autoRequestInitialFocus || !freshEntryPrepared || isReturningFromPlayer || expanded != null || initialFocusPlaced) return@LaunchedEffect
         val day = initialDay
+        val isLoading = state.listStatus == OnAirLoadState.Loading || state.listStatus == OnAirLoadState.Idle
         if (day in 0..6 && initialSeriesId != null) {
+            if (pageFocused) {
+                initialFocusPlaced = true
+                return@LaunchedEffect
+            }
             scrollToCard(day, 0, animate = false)
             withFrameNanos { }
             initialFocusPlaced = cardFocus[initialSeriesId]?.safeRequestFocusWithRetry("OnAirInitialFocus") == true
         } else if (!state.backendSupported || (state.series.isEmpty() && state.listStatus is OnAirLoadState.Error)) {
             withFrameNanos { }
             initialFocusPlaced = emptyActionFocus.safeRequestFocusWithRetry("OnAirEmptyActionFocus")
-        } else {
+        } else if (!isLoading) {
             if (topFocusRequester != FocusRequester.Default && topFocusRequester != FocusRequester.Cancel) {
                 topFocusRequester.safeRequestFocus("OnAirInitialFallback")
             }
@@ -359,9 +364,17 @@ fun OnAirScreen(
         }
     }
 
+    var previousSeasonId by remember { mutableStateOf(state.selectedSeasonId) }
     LaunchedEffect(state.selectedSeasonId) {
-        vScroll.scrollTo(0)
-        hScroll.scrollTo(0)
+        val current = state.selectedSeasonId
+        val previous = previousSeasonId
+        previousSeasonId = current
+        // Reset scroll only when the user actually switches between two loaded seasons,
+        // not on the initial null -> currentSeasonId load (which would yank scroll away from today's column).
+        if (!previous.isNullOrBlank() && !current.isNullOrBlank() && previous != current) {
+            vScroll.scrollTo(0)
+            hScroll.scrollTo(0)
+        }
     }
 
     if (choosingSeason) {

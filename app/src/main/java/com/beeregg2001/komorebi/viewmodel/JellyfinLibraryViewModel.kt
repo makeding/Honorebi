@@ -687,7 +687,10 @@ class JellyfinLibraryViewModel @Inject constructor(
             val seasonsResult = jellyfinRepository.getSeasons(config, series.id)
             val seasonsList = seasonsResult.getOrElse { emptyList() }
             _seasons.value = seasonsList
-            val initialSeasonId = seasonsList.firstOrNull()?.id
+            val initialSeasonId = seasonsList
+                .firstOrNull { !it.played && (it.unplayedItemCount ?: 1) > 0 }
+                ?.id
+                ?: seasonsList.firstOrNull()?.id
             _selectedSeasonId.value = initialSeasonId
 
             jellyfinRepository.getEpisodes(config, series.id, initialSeasonId)

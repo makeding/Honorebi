@@ -2,6 +2,7 @@
 
 package com.beeregg2001.komorebi.ui.video.jellyfin
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -426,17 +427,17 @@ fun JellyfinLibraryScreen(
             selectedSeries != null -> {
                 if (!isSeriesLoading) {
                     entryFocusPending = false
-                    val targetId = if (isReturningFromPlayer) lastPlayedItemId else null
-                    val targetEp = targetId?.let { id -> episodes.firstOrNull { it.id == id } }
+                    val returnTargetId = if (isReturningFromPlayer) lastPlayedItemId else null
+                    val targetEp = returnTargetId?.let { id -> episodes.firstOrNull { it.id == id } }
+                        ?: episodes.firstOrNull { !it.played && (it.progressFraction ?: 0f) > 0f }
+                        ?: episodes.firstOrNull { !it.played }
+                        ?: episodes.firstOrNull()
                     if (targetEp != null) {
                         val idx = episodes.indexOf(targetEp).coerceAtLeast(0)
                         episodeListState.scrollToItem(maxOf(0, idx - 1))
                         withFrameNanos { }
-                        episodeRequesters[targetEp.id]?.safeRequestFocusWithRetry("JellyfinEpReturn")
-                        onReturnFocusConsumed()
-                    } else if (episodes.isNotEmpty()) {
-                        withFrameNanos { }
-                        firstEpisodeRequester.safeRequestFocusWithRetry("JellyfinEpFirst")
+                        (episodeRequesters[targetEp.id] ?: firstEpisodeRequester)
+                            .safeRequestFocusWithRetry("JellyfinEpTarget")
                         if (isReturningFromPlayer) onReturnFocusConsumed()
                     } else {
                         withFrameNanos { }
@@ -728,6 +729,18 @@ fun JellyfinLibraryScreen(
         }
     }
 
+    val hasLocalBackAction = isSortMenuOpen ||
+        isSearchBarVisible ||
+        activeSearchQuery.isNotBlank() ||
+        selectedSeries != null ||
+        selectedAlbum != null ||
+        selectedArtist != null ||
+        selectedPlaylist != null ||
+        activeMusicCategory != null
+    BackHandler(enabled = isCurrentSnapshot && hasLocalBackAction) {
+        handleBack()
+    }
+
     LaunchedEffect(viewModel) {
         viewModel.directAlbumPlayback.collect { request ->
             if (selectedArtist != null) {
@@ -844,6 +857,7 @@ fun JellyfinLibraryScreen(
             val isOverlayCardView = !isMusicViewSelected && activeDetailTitle == null
             val showFocusedMetaBar = !isMusicViewSelected &&
                 !isOverlayCardView &&
+                selectedSeries == null &&
                 selectedAlbum == null &&
                 selectedArtist == null &&
                 selectedPlaylist == null &&
@@ -2050,7 +2064,6 @@ private fun JellyfinOverlayCard(
         }
     }
     val progress = item.progressFraction?.takeIf { it > 0f }
-    val inProgress = progress != null && !item.played
     val topEndBadge = remember(item) {
         when {
             item.isSeries && (item.unplayedItemCount ?: 0) > 0 -> "未視聴 ${item.unplayedItemCount}話"
@@ -2073,9 +2086,9 @@ private fun JellyfinOverlayCard(
         onClick = onClick,
         onLongClick = onLongClick,
         modifier = modifier.fillMaxWidth(),
-        accentBarVisible = inProgress,
+        accentBarVisible = false,
         topEndBadge = topEndBadge,
-        topEndBadgeHighlighted = inProgress,
+        topEndBadgeHighlighted = false,
         bottomProgress = if (item.played) null else progress,
         showGradient = imageRequest != null,
         bottomEndContent = if (bottomEndText != null) {
@@ -2139,16 +2152,223 @@ private fun JellyfinSeriesDetailContent(
     val colors = KomorebiTheme.colors
     val context = LocalContext.current
     val retryRequester = remember { FocusRequester() }
+    val heroPlayRequester = remember { FocusRequester() }
+
+    val primaryActionEpisode = remember(episodes) {
+        episodes.firstOrNull { !it.played && (it.progressFraction ?: 0f) > 0f }
+            ?: episodes.firstOrNull { !it.played }
+            ?: episodes.firstOrNull()
+    }
+    val primaryActionLabel = remember(primaryActionEpisode) {
+        val ep = primaryActionEpisode ?: return@remember "再生"
+        val prefix = ep.indexNumber?.let { "第${it}話" } ?: ep.name
+        when {
+            !ep.played && (ep.progressFraction ?: 0f) > 0f -> "${prefix}の続きから"
+            !ep.played -> "${prefix}を再生"
+            else -> "最初から再生"
+        }
+    }
+
+    val backdropUrl = remember(series.id, series.hasBackdropImage, serverConfig) {
+        if (series.hasBackdropImage) getImageUrl(series.id, "Backdrop", 1280, 720) else ""
+    }
+    val posterUrl = remember(series.effectiveArtworkItemId, serverConfig) {
+        getImageUrl(series.effectiveArtworkItemId, "Primary", 360, 540)
+    }
+    val backdropRequest = remember(backdropUrl, serverConfig) {
+        if (backdropUrl.isBlank()) null else {
+            ImageRequest.Builder(context)
+                .data(backdropUrl)
+                .addHeader(JellyfinAuthHeader.HEADER_NAME, JellyfinAuthHeader.build(serverConfig))
+                .crossfade(true)
+                .build()
+        }
+    }
+    val posterRequest = remember(posterUrl, serverConfig) {
+        if (posterUrl.isBlank()) null else {
+            ImageRequest.Builder(context)
+                .data(posterUrl)
+                .addHeader(JellyfinAuthHeader.HEADER_NAME, JellyfinAuthHeader.build(serverConfig))
+                .crossfade(true)
+                .build()
+        }
+    }
+    val watchedCount = remember(episodes) { episodes.count { it.played } }
+    val seriesMetaLine = remember(series, episodes.size, watchedCount) {
+        val durationMin = (series.durationMs / 60_000L).toInt()
+        listOfNotNull(
+            series.productionYear?.toString(),
+            series.communityRating?.takeIf { it > 0f }?.let { "★ %.1f".format(it) },
+            durationMin.takeIf { it > 0 }?.let { "${it}分" },
+            when {
+                episodes.isNotEmpty() && watchedCount > 0 -> "視聴済 $watchedCount/${episodes.size}話"
+                (series.unplayedItemCount ?: 0) > 0 -> "未視聴 ${series.unplayedItemCount}話"
+                episodes.isNotEmpty() -> "全${episodes.size}話"
+                else -> null
+            },
+        ).joinToString(" · ")
+    }
 
     Column(modifier = modifier.fillMaxWidth()) {
-        if (seasons.isNotEmpty()) {
+        // Compact Series Hero Banner
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = ContentVisualInset)
+                .height(172.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .background(colors.surface.copy(alpha = 0.85f)),
+        ) {
+            if (backdropRequest != null) {
+                AsyncImage(
+                    model = backdropRequest,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                    alpha = 0.55f,
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .background(
+                        androidx.compose.ui.graphics.Brush.horizontalGradient(
+                            0f to colors.surface.copy(alpha = 0.94f),
+                            0.55f to colors.surface.copy(alpha = 0.78f),
+                            1f to colors.surface.copy(alpha = 0.35f),
+                        ),
+                    ),
+            )
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .background(
+                        androidx.compose.ui.graphics.Brush.verticalGradient(
+                            0f to Color.Transparent,
+                            0.7f to Color.Black.copy(alpha = 0.12f),
+                            1f to Color.Black.copy(alpha = 0.45f),
+                        ),
+                    ),
+            )
+
+            Row(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .width(94.dp)
+                        .fillMaxHeight()
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(colors.background.copy(alpha = 0.6f)),
+                ) {
+                    if (posterRequest != null) {
+                        AsyncImage(
+                            model = posterRequest,
+                            contentDescription = series.name,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    } else {
+                        Icon(
+                            imageVector = Icons.Default.Movie,
+                            contentDescription = null,
+                            tint = colors.textSecondary,
+                            modifier = Modifier.align(Alignment.Center).size(28.dp),
+                        )
+                    }
+                }
+                Spacer(Modifier.width(18.dp))
+                Column(
+                    modifier = Modifier.weight(1f).fillMaxHeight(),
+                    verticalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        if (seriesMetaLine.isNotBlank()) {
+                            Text(
+                                text = seriesMetaLine,
+                                style = MaterialTheme.typography.labelMedium.tnum.copy(
+                                    fontWeight = FontWeight.SemiBold,
+                                    platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                ),
+                                color = colors.accent,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        if (series.overview.isNotBlank()) {
+                            Text(
+                                text = series.overview,
+                                style = MaterialTheme.typography.bodySmall.copy(lineHeight = 18.sp),
+                                color = colors.textPrimary.copy(alpha = 0.86f),
+                                maxLines = 3,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        if (primaryActionEpisode != null) {
+                            Surface(
+                                onClick = { onEpisodeClick(primaryActionEpisode) },
+                                modifier = Modifier
+                                    .height(36.dp)
+                                    .focusRequester(heroPlayRequester)
+                                    .focusProperties {
+                                        down = if (seasons.size > 1) firstSeasonRequester else firstEpisodeRequester
+                                    },
+                                shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(8.dp)),
+                                colors = ClickableSurfaceDefaults.colors(
+                                    containerColor = colors.accent,
+                                    contentColor = if (colors.isDark) Color.Black else Color.White,
+                                    focusedContainerColor = colors.textPrimary,
+                                    focusedContentColor = if (colors.isDark) Color.Black else Color.White,
+                                ),
+                                scale = ClickableSurfaceDefaults.scale(focusedScale = TvCardFocusScaleListRow),
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxHeight().padding(horizontal = 14.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.PlayArrow,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                    Text(
+                                        text = primaryActionLabel,
+                                        style = MaterialTheme.typography.labelLarge.copy(
+                                            fontWeight = FontWeight.Bold,
+                                            platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                            lineHeightStyle = PillLineHeightStyle,
+                                        ),
+                                        maxLines = 1,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        Spacer(Modifier.height(10.dp))
+
+        // Season switcher (only show pills when multiple seasons exist; otherwise a subtle header row)
+        if (seasons.size > 1) {
             LazyRow(
                 contentPadding = PaddingValues(horizontal = ContentVisualInset, vertical = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(46.dp)
+                    .height(44.dp)
                     .graphicsLayer { clip = false },
             ) {
                 itemsIndexed(seasons, key = { _, it -> it.id }) { index, season ->
@@ -2157,10 +2377,13 @@ private fun JellyfinSeriesDetailContent(
                     Surface(
                         onClick = { onSelectSeason(season.id) },
                         modifier = Modifier
-                            .height(TopBarControlHeight)
+                            .height(34.dp)
                             .focusRequester(req)
-                            .focusProperties { down = firstEpisodeRequester },
-                        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(19.dp)),
+                            .focusProperties {
+                                up = heroPlayRequester
+                                down = firstEpisodeRequester
+                            },
+                        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(17.dp)),
                         colors = ClickableSurfaceDefaults.colors(
                             containerColor = if (isSelected) colors.accent.copy(alpha = 0.25f) else colors.surface.copy(alpha = 0.6f),
                             contentColor = if (isSelected) colors.accent else colors.textPrimary,
@@ -2176,12 +2399,12 @@ private fun JellyfinSeriesDetailContent(
                         Box(
                             modifier = Modifier
                                 .fillMaxHeight()
-                                .padding(horizontal = 16.dp),
+                                .padding(horizontal = 14.dp),
                             contentAlignment = Alignment.Center,
                         ) {
                             Text(
                                 text = season.name,
-                                style = MaterialTheme.typography.labelLarge.copy(
+                                style = MaterialTheme.typography.labelMedium.copy(
                                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                                     platformStyle = PlatformTextStyle(includeFontPadding = false),
                                     lineHeightStyle = PillLineHeightStyle,
@@ -2192,7 +2415,19 @@ private fun JellyfinSeriesDetailContent(
                     }
                 }
             }
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(6.dp))
+        } else if (seasons.isNotEmpty() || episodes.isNotEmpty()) {
+            val sectionTitle = buildString {
+                if (seasons.isNotEmpty()) append(seasons.first().name) else append("エピソード")
+                if (episodes.isNotEmpty()) append(" · ${episodes.size}話")
+            }
+            Text(
+                text = sectionTitle,
+                style = MaterialTheme.typography.labelMedium.tnum.copy(fontWeight = FontWeight.SemiBold),
+                color = colors.textSecondary,
+                modifier = Modifier.padding(horizontal = ContentVisualInset + 2.dp, vertical = 2.dp),
+            )
+            Spacer(Modifier.height(4.dp))
         }
 
         Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
@@ -2221,10 +2456,10 @@ private fun JellyfinSeriesDetailContent(
                 else -> {
                     LazyColumn(
                         state = episodeListState,
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
                         contentPadding = PaddingValues(
                             start = ContentVisualInset,
-                            top = 6.dp,
+                            top = 4.dp,
                             end = ContentVisualInset,
                             bottom = 24.dp,
                         ),
@@ -2234,6 +2469,7 @@ private fun JellyfinSeriesDetailContent(
                     ) {
                         itemsIndexed(episodes, key = { _, it -> it.id }) { index, ep ->
                             val epRequester = episodeRequesters.getOrPut(ep.id) { FocusRequester() }
+                            var isEpFocused by remember { mutableStateOf(false) }
                             val thumbUrl = getImageUrl(ep.id, "Primary", 480, 270)
                             val imageRequest = remember(thumbUrl, serverConfig) {
                                 ImageRequest.Builder(context)
@@ -2246,44 +2482,68 @@ private fun JellyfinSeriesDetailContent(
                                 onClick = { onEpisodeClick(ep) },
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(104.dp)
+                                    .height(92.dp)
                                     .focusRequester(epRequester)
                                     .then(if (index == 0) Modifier.focusRequester(firstEpisodeRequester) else Modifier)
-                                    .onFocusChanged { if (it.isFocused) onEpisodeFocus(ep) },
+                                    .onFocusChanged {
+                                        isEpFocused = it.isFocused || it.hasFocus
+                                        if (it.isFocused) onEpisodeFocus(ep)
+                                    },
                                 shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(10.dp)),
                                 colors = ClickableSurfaceDefaults.colors(
-                                    containerColor = colors.surface.copy(alpha = 0.72f),
+                                    containerColor = colors.surface.copy(alpha = 0.42f),
                                     contentColor = colors.textPrimary,
                                     focusedContainerColor = colors.surface,
                                     focusedContentColor = colors.textPrimary,
                                 ),
                                 border = ClickableSurfaceDefaults.border(
-                                    border = Border(BorderStroke(1.dp, colors.borderSubtle)),
+                                    border = Border(BorderStroke(1.dp, colors.textPrimary.copy(alpha = 0.05f))),
                                     focusedBorder = Border(BorderStroke(TvCardFocusBorderWidth, colors.accent)),
                                 ),
-                                scale = ClickableSurfaceDefaults.scale(focusedScale = 1.012f),
+                                scale = ClickableSurfaceDefaults.scale(focusedScale = 1.01f),
                             ) {
                                 Row(
                                     modifier = Modifier
                                         .fillMaxSize()
-                                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                                        .padding(horizontal = 10.dp, vertical = 8.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
                                     Box(
                                         modifier = Modifier
-                                            .width(150.dp)
+                                            .width(136.dp)
                                             .fillMaxHeight()
-                                            .clip(RoundedCornerShape(8.dp))
+                                            .clip(RoundedCornerShape(7.dp))
                                             .background(colors.background),
                                     ) {
                                         AsyncImage(
                                             model = imageRequest,
                                             contentDescription = ep.name,
                                             contentScale = ContentScale.Crop,
+                                            alpha = if (ep.played && !isEpFocused) 0.6f else 1f,
                                             modifier = Modifier.fillMaxSize(),
                                         )
+                                        if (ep.played) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .align(Alignment.TopEnd)
+                                                    .padding(4.dp)
+                                                    .background(Color.Black.copy(alpha = 0.68f), RoundedCornerShape(4.dp))
+                                                    .padding(horizontal = 5.dp, vertical = 2.dp),
+                                            ) {
+                                                Text(
+                                                    text = "視聴済",
+                                                    style = MaterialTheme.typography.labelSmall.copy(
+                                                        fontSize = 10.sp,
+                                                        lineHeight = 12.sp,
+                                                        platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                                        lineHeightStyle = PillLineHeightStyle,
+                                                    ),
+                                                    color = Color.White,
+                                                )
+                                            }
+                                        }
                                         val progress = ep.progressFraction
-                                        if (progress != null && progress > 0f) {
+                                        if (progress != null && progress > 0f && !ep.played) {
                                             JellyfinProgressBar(
                                                 progress = progress,
                                                 accentColor = colors.accent,
@@ -2291,21 +2551,24 @@ private fun JellyfinSeriesDetailContent(
                                             )
                                         }
                                     }
-                                    Spacer(Modifier.width(16.dp))
+                                    Spacer(Modifier.width(14.dp))
                                     Column(modifier = Modifier.weight(1f)) {
                                         val epPrefix = ep.indexNumber?.let { "第${it}話 " } ?: ""
                                         Text(
                                             text = "$epPrefix${ep.name}",
-                                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                                            color = colors.textPrimary,
+                                            style = MaterialTheme.typography.titleSmall.copy(
+                                                fontSize = 15.sp,
+                                                fontWeight = FontWeight.Bold,
+                                            ),
+                                            color = if (ep.played && !isEpFocused) colors.textSecondary else colors.textPrimary,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
                                         )
                                         if (ep.overview.isNotBlank()) {
-                                            Spacer(Modifier.height(4.dp))
+                                            Spacer(Modifier.height(3.dp))
                                             Text(
                                                 text = ep.overview,
-                                                style = MaterialTheme.typography.bodySmall,
+                                                style = MaterialTheme.typography.bodySmall.copy(lineHeight = 16.sp),
                                                 color = colors.textSecondary,
                                                 maxLines = 2,
                                                 overflow = TextOverflow.Ellipsis,
@@ -2318,15 +2581,25 @@ private fun JellyfinSeriesDetailContent(
                                         Text(
                                             text = "${durationMin}分",
                                             style = MaterialTheme.typography.labelMedium.tnum,
-                                            color = colors.textSecondary,
+                                            color = if (isEpFocused) colors.textPrimary else colors.textSecondary,
                                         )
                                     }
                                     Spacer(Modifier.width(10.dp))
-                                    Icon(
-                                        imageVector = Icons.Default.PlayArrow,
-                                        contentDescription = "再生",
-                                        tint = colors.accent,
-                                    )
+                                    when {
+                                        isEpFocused -> Icon(
+                                            imageVector = Icons.Default.PlayArrow,
+                                            contentDescription = "再生",
+                                            tint = colors.accent,
+                                            modifier = Modifier.size(20.dp),
+                                        )
+                                        ep.played -> Icon(
+                                            imageVector = Icons.Default.Check,
+                                            contentDescription = "視聴済",
+                                            tint = colors.textSecondary.copy(alpha = 0.7f),
+                                            modifier = Modifier.size(18.dp),
+                                        )
+                                        else -> Spacer(Modifier.size(20.dp))
+                                    }
                                 }
                             }
                         }
