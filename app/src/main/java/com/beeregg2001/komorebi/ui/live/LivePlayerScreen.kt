@@ -55,6 +55,8 @@ import com.beeregg2001.komorebi.data.model.RecordedProgram
 import com.beeregg2001.komorebi.data.model.StreamQuality
 import com.beeregg2001.komorebi.data.model.StreamSource
 import com.beeregg2001.komorebi.ui.subtitle.NativeCaptionCue
+import com.beeregg2001.komorebi.ui.player.AribSubtitleLayer
+import com.beeregg2001.komorebi.ui.video.player.playerCropTransform
 import com.beeregg2001.komorebi.ui.subtitle.NativeCaptionOverlay
 import com.beeregg2001.komorebi.ui.subtitle.rememberNativeCaptionCue
 import com.beeregg2001.komorebi.ui.player.PlayerCropMode
@@ -1249,22 +1251,7 @@ fun LivePlayerScreen(
                 player = mainPlayer,
                 resizeMode = mainResizeMode,
                 modifier = mainPlayerModifier
-                    .graphicsLayer {
-                        if (ps.crop.isEnabled) {
-                            scaleX = ps.crop.zoomPercent / 100f; scaleY = ps.crop.zoomPercent / 100f
-                            translationX = size.width * (ps.crop.xPercent / 100f); translationY =
-                                size.height * (ps.crop.yPercent / 100f)
-                            transformOrigin = when (ps.crop.origin) {
-                                PlayerZoomOrigin.TopLeft -> TransformOrigin(0f, 0f)
-                                PlayerZoomOrigin.TopRight -> TransformOrigin(1f, 0f)
-                                PlayerZoomOrigin.BottomLeft -> TransformOrigin(0f, 1f)
-                                PlayerZoomOrigin.BottomRight -> TransformOrigin(1f, 1f)
-                            }
-                        } else {
-                            scaleX = 1f; scaleY = 1f; translationX = 0f; translationY =
-                                0f; transformOrigin = TransformOrigin.Center
-                        }
-                    }
+                    .playerCropTransform(ps.crop)
                     .focusRequester(mainFocusRequester)
                     .focusable(!isPiPMode && !isMiniListOpen && !isSubMenuOpen && ps.crop.mode == PlayerCropMode.HIDDEN)
             )
@@ -1306,27 +1293,20 @@ fun LivePlayerScreen(
                 }
 
                 if (isHeavyUiReady) {
-                    NativeCaptionOverlay(
-                        cue = mainCaptionCue.value,
-                        visible = isSubtitleEnabled && !isB60CaptionSubscribed,
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .zIndex(
-                                when {
-                                    isDataBroadcastingActive -> 4f
-                                    showOverlay || isPinnedOverlay || isMiniListOpen || isManualOverlay -> 3f
-                                    else -> 0f
-                                }
-                            ),
+                    AribSubtitleLayer(
+                        caption = mainCaptionCue.value,
+                        superimpose = mainSuperimposeCue.value,
+                        captionVisible = isSubtitleEnabled && !isB60CaptionSubscribed,
                         avoidanceObstacles = subtitleAvoidanceObstacles,
                         avoidanceProgressProvider = { subtitleAvoidanceProgressState.value },
-                    )
-                }
-                if (isHeavyUiReady) {
-                    NativeCaptionOverlay(
-                        cue = mainSuperimposeCue.value,
-                        visible = true,
-                        modifier = Modifier.fillMaxSize().zIndex(if (isDataBroadcastingActive) 4f else 0f)
+                        captionModifier = Modifier.zIndex(
+                            when {
+                                isDataBroadcastingActive -> 4f
+                                showOverlay || isPinnedOverlay || isMiniListOpen || isManualOverlay -> 3f
+                                else -> 0f
+                            }
+                        ),
+                        superimposeModifier = Modifier.zIndex(if (isDataBroadcastingActive) 4f else 0f),
                     )
                 }
             }

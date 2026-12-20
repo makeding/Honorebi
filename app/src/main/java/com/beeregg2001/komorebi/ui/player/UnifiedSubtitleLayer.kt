@@ -87,20 +87,52 @@ fun AribSubtitleLayer(
     captionVisible: Boolean,
     avoidanceObstacles: List<Rect> = emptyList(),
     avoidanceProgress: Float = 0f,
+    avoidanceProgressProvider: (() -> Float)? = null,
+    captionModifier: Modifier = Modifier,
+    superimposeModifier: Modifier = Modifier,
     modifier: Modifier = Modifier,
 ) {
     Box(modifier = modifier.fillMaxSize()) {
-        NativeCaptionOverlay(
+        AribCaptionLayer(
             cue = caption,
             visible = captionVisible,
-            modifier = Modifier.fillMaxSize(),
             avoidanceObstacles = avoidanceObstacles,
             avoidanceProgress = avoidanceProgress,
+            avoidanceProgressProvider = avoidanceProgressProvider,
+            modifier = captionModifier.fillMaxSize(),
         )
         NativeCaptionOverlay(
             cue = superimpose,
             visible = true,
-            modifier = Modifier.fillMaxSize(),
+            modifier = superimposeModifier.fillMaxSize(),
+        )
+    }
+}
+
+@Composable
+fun AribCaptionLayer(
+    cue: NativeCaptionCue?,
+    visible: Boolean,
+    avoidanceObstacles: List<Rect> = emptyList(),
+    avoidanceProgress: Float = 0f,
+    avoidanceProgressProvider: (() -> Float)? = null,
+    modifier: Modifier = Modifier,
+) {
+    if (avoidanceProgressProvider != null) {
+        NativeCaptionOverlay(
+            cue = cue,
+            visible = visible,
+            modifier = modifier,
+            avoidanceObstacles = avoidanceObstacles,
+            avoidanceProgressProvider = avoidanceProgressProvider,
+        )
+    } else {
+        NativeCaptionOverlay(
+            cue = cue,
+            visible = visible,
+            modifier = modifier,
+            avoidanceObstacles = avoidanceObstacles,
+            avoidanceProgress = avoidanceProgress,
         )
     }
 }

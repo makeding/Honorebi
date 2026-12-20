@@ -72,6 +72,7 @@ import com.beeregg2001.komorebi.data.remote.HonomiRemoteSubtitleLanguage
 import com.beeregg2001.komorebi.ui.player.HdrToneMapping
 import com.beeregg2001.komorebi.ui.subtitle.NativeCaptionCue
 import com.beeregg2001.komorebi.ui.subtitle.NativeCaptionLanguage
+import com.beeregg2001.komorebi.ui.player.AribCaptionLayer
 import com.beeregg2001.komorebi.ui.subtitle.NativeCaptionOverlay
 import com.beeregg2001.komorebi.ui.video.player.policy.normalizeQuickSeriesKey
 import com.beeregg2001.komorebi.util.TitleNormalizer
@@ -169,26 +170,7 @@ internal fun BoxScope.RecordedMediaSurface(
         player = exoPlayer,
         resizeMode = resizeMode,
         modifier = videoSurfaceModifier
-            .graphicsLayer {
-                if (state.crop.isEnabled) {
-                    scaleX = state.crop.zoomPercent / 100f
-                    scaleY = state.crop.zoomPercent / 100f
-                    translationX = size.width * (state.crop.xPercent / 100f)
-                    translationY = size.height * (state.crop.yPercent / 100f)
-                    transformOrigin = when (state.crop.origin) {
-                        PlayerZoomOrigin.TopLeft -> TransformOrigin(0f, 0f)
-                        PlayerZoomOrigin.TopRight -> TransformOrigin(1f, 0f)
-                        PlayerZoomOrigin.BottomLeft -> TransformOrigin(0f, 1f)
-                        PlayerZoomOrigin.BottomRight -> TransformOrigin(1f, 1f)
-                    }
-                } else {
-                    scaleX = 1f
-                    scaleY = 1f
-                    translationX = 0f
-                    translationY = 0f
-                    transformOrigin = TransformOrigin.Center
-                }
-            }
+            .playerCropTransform(state.crop)
             .semantics {
                 contentDescription = if (renderedFrameGeneration > 0) {
                     "再生映像:$renderedFrameGeneration"
@@ -341,7 +323,7 @@ internal fun BoxScope.RecordedPlaybackOverlays(
         }
     }
     val subtitleLayer = @Composable {
-        NativeCaptionOverlay(
+        AribCaptionLayer(
             cue = subtitleCue,
             visible = state.isSubtitleEnabled,
             modifier = Modifier.fillMaxSize(),

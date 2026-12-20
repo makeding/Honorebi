@@ -37,6 +37,12 @@ fun Modifier.playerCropTransform(crop: PlayerCropState): Modifier =
                 PlayerZoomOrigin.BottomLeft -> TransformOrigin(0f, 1f)
                 PlayerZoomOrigin.BottomRight -> TransformOrigin(1f, 1f)
             }
+        } else {
+            scaleX = 1f
+            scaleY = 1f
+            translationX = 0f
+            translationY = 0f
+            transformOrigin = TransformOrigin.Center
         }
     }
 
