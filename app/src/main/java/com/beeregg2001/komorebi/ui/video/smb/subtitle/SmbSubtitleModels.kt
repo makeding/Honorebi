@@ -32,7 +32,8 @@ enum class SmbSubtitleStyle(val key: String, val label: String) {
 enum class SmbSubtitleSize(val key: String, val label: String, val fontSizeSp: Int, val lineHeightSp: Int) {
     SMALL("SMALL", "小", 22, 30),
     MEDIUM("MEDIUM", "標準", 26, 34),
-    LARGE("LARGE", "大", 32, 42);
+    LARGE("LARGE", "大", 32, 42),
+    XLARGE("XLARGE", "特大", 40, 52);
 
     fun next(): SmbSubtitleSize = entries[(ordinal + 1) % entries.size]
 

@@ -232,7 +232,7 @@ fun SmbSubtitlePanel(
                 )
                 PanelActionRow(
                     title = "文字サイズ: ${subtitleSize.label}",
-                    subtitle = "押して切り替え（小 / 標準 / 大）",
+                    subtitle = "押して切り替え（小 / 標準 / 大 / 特大）",
                     icon = Icons.Default.FormatSize,
                     enabled = true,
                     onClick = onCycleSize,

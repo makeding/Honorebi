@@ -1190,7 +1190,10 @@ fun HomeLauncherScreen(
                     ui.onTabSelected(targetIndex, onTabChange, homeViewModel)
                     if (tabController.isContentReadyFor(tab)) {
                         pendingEnterContentTab = null
-                        tabController.contentRequester(tab).safeRequestFocus(TAG)
+                        scope.launch {
+                            withFrameNanos { }
+                            tabController.contentRequester(tab).safeRequestFocusWithRetry("RailEnter_$tab")
+                        }
                     } else {
                         pendingEnterContentTab = tab
                     }

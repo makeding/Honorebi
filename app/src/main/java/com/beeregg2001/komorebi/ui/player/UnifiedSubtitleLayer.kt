@@ -68,6 +68,14 @@ fun StandardSubtitleLayer(
                     }
                 },
                 update = { view ->
+                    if (subtitleStyle == SmbSubtitleStyle.SYSTEM) {
+                        view.setUserDefaultTextSize()
+                    } else {
+                        view.setFixedTextSize(
+                            android.util.TypedValue.COMPLEX_UNIT_SP,
+                            subtitleSize.fontSizeSp.toFloat(),
+                        )
+                    }
                     when (subtitleStyle) {
                         SmbSubtitleStyle.SYSTEM -> view.setUserDefaultStyle()
                         SmbSubtitleStyle.PLAIN -> view.setStyle(
