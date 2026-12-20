@@ -12,5 +12,6 @@ internal fun purposeScopedHttpClient(
     configure: OkHttpClient.Builder.() -> Unit = {},
 ): OkHttpClient = OkHttpClient.Builder()
     .connectionPool(connectionPool)
+    .apply(LocalNetworkTls::configure)
     .apply(configure)
     .build()
