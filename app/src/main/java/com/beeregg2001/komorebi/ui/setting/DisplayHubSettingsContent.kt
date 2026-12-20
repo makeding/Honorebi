@@ -110,7 +110,7 @@ internal fun DisplayHubSettingsContent(
 
                 SettingsSection("外観・スクリーンセーバー") {
                     SettingItem(
-                        title = "テーマ・時計・スクリーンセーバー",
+                        title = "テーマ・表示",
                         value = appearanceSummary,
                         icon = Icons.Default.Palette,
                         modifier = Modifier.settingItemFocus(

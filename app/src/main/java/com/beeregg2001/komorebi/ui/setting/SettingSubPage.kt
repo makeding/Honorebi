@@ -5,6 +5,8 @@ package com.beeregg2001.komorebi.ui.setting
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
@@ -63,6 +65,35 @@ internal fun SettingSubPageBackRow(
         onClick = {
             onClick(requester)
             onBack()
+        },
+    )
+}
+
+@Composable
+internal fun SettingExpandRow(
+    title: String,
+    summary: String,
+    expanded: Boolean,
+    requester: FocusRequester,
+    sidebarR: FocusRequester,
+    upR: FocusRequester = FocusRequester.Cancel,
+    downR: FocusRequester = FocusRequester.Cancel,
+    onClick: (FocusRequester) -> Unit,
+    onToggle: () -> Unit,
+) {
+    SettingItem(
+        title = title,
+        value = if (expanded) "閉じる" else summary,
+        icon = if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+        modifier = Modifier.settingItemFocus(
+            requester = requester,
+            sidebarR = sidebarR,
+            upR = upR,
+            downR = downR,
+        ),
+        onClick = {
+            onClick(requester)
+            onToggle()
         },
     )
 }

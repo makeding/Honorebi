@@ -106,6 +106,15 @@ fun GeneralSettingsContent(
     onClick: (FocusRequester) -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(24.dp)) {
+        var extrasExpanded by remember { mutableStateOf(false) }
+        val extrasToggleR = remember { FocusRequester() }
+        val extrasEnabledCount = listOf(
+            lateNightWatchMode,
+            spoilerBlurEnabled,
+            jikkyoFestivalAlert,
+            cmPanicZapEnabled,
+        ).count { it == "ON" }
+
         Text(
             AppStrings.SETTINGS_CATEGORY_GENERAL,
             style = MaterialTheme.typography.headlineMedium,
@@ -163,7 +172,7 @@ fun GeneralSettingsContent(
                 modifier = Modifier.focusRequester(nhkExclusionR).focusProperties {
                     left = sidebarR
                     up = startupChannelR
-                    down = lateNightWatchR
+                    down = extrasToggleR
                 },
                 focusedContainerColor = Color(0xFFFFE600),
                 focusedContentColor = Color(0xFF0067A8),
@@ -172,50 +181,63 @@ fun GeneralSettingsContent(
         }
 
         SettingsSection("おまけ") {
-            SettingItem(
-                "深夜アニメ監視モード",
-                lateNightWatchMode,
-                Icons.Default.Nightlight,
-                modifier = Modifier.focusRequester(lateNightWatchR).focusProperties {
-                    left = sidebarR
-                    up = nhkExclusionR
-                    down = spoilerBlurR
-                },
-                onClick = { onClick(lateNightWatchR); onToggleLateNightWatch() },
+            SettingExpandRow(
+                title = "おまけ・実験機能",
+                summary = if (extrasEnabledCount == 0) "すべてOFF（4項目）" else "$extrasEnabledCount/4 有効",
+                expanded = extrasExpanded,
+                requester = extrasToggleR,
+                sidebarR = sidebarR,
+                upR = nhkExclusionR,
+                downR = if (extrasExpanded) lateNightWatchR else FocusRequester.Cancel,
+                onClick = onClick,
+                onToggle = { extrasExpanded = !extrasExpanded },
             )
-            SettingItem(
-                "ネタバレ回避（タイトルぼかし）",
-                spoilerBlurEnabled,
-                Icons.Default.VisibilityOff,
-                modifier = Modifier.focusRequester(spoilerBlurR).focusProperties {
-                    left = sidebarR
-                    up = lateNightWatchR
-                    down = jikkyoFestivalR
-                },
-                onClick = { onClick(spoilerBlurR); onToggleSpoilerBlur() },
-            )
-            SettingItem(
-                "実況勢いお祭り警報",
-                jikkyoFestivalAlert,
-                Icons.Default.NotificationsActive,
-                modifier = Modifier.focusRequester(jikkyoFestivalR).focusProperties {
-                    left = sidebarR
-                    up = spoilerBlurR
-                    down = cmPanicZapR
-                },
-                onClick = { onClick(jikkyoFestivalR); onToggleJikkyoFestival() },
-            )
-            SettingItem(
-                "CM緊急退避（ザッピングパニック）",
-                cmPanicZapEnabled,
-                Icons.Default.Bolt,
-                modifier = Modifier.focusRequester(cmPanicZapR).focusProperties {
-                    left = sidebarR
-                    up = jikkyoFestivalR
-                    down = FocusRequester.Cancel
-                },
-                onClick = { onClick(cmPanicZapR); onToggleCmPanicZap() },
-            )
+            if (extrasExpanded) {
+                SettingItem(
+                    "深夜アニメ監視モード",
+                    lateNightWatchMode,
+                    Icons.Default.Nightlight,
+                    modifier = Modifier.focusRequester(lateNightWatchR).focusProperties {
+                        left = sidebarR
+                        up = extrasToggleR
+                        down = spoilerBlurR
+                    },
+                    onClick = { onClick(lateNightWatchR); onToggleLateNightWatch() },
+                )
+                SettingItem(
+                    "ネタバレ回避（タイトルぼかし）",
+                    spoilerBlurEnabled,
+                    Icons.Default.VisibilityOff,
+                    modifier = Modifier.focusRequester(spoilerBlurR).focusProperties {
+                        left = sidebarR
+                        up = lateNightWatchR
+                        down = jikkyoFestivalR
+                    },
+                    onClick = { onClick(spoilerBlurR); onToggleSpoilerBlur() },
+                )
+                SettingItem(
+                    "実況勢いお祭り警報",
+                    jikkyoFestivalAlert,
+                    Icons.Default.NotificationsActive,
+                    modifier = Modifier.focusRequester(jikkyoFestivalR).focusProperties {
+                        left = sidebarR
+                        up = spoilerBlurR
+                        down = cmPanicZapR
+                    },
+                    onClick = { onClick(jikkyoFestivalR); onToggleJikkyoFestival() },
+                )
+                SettingItem(
+                    "CM緊急退避（ザッピングパニック）",
+                    cmPanicZapEnabled,
+                    Icons.Default.Bolt,
+                    modifier = Modifier.focusRequester(cmPanicZapR).focusProperties {
+                        left = sidebarR
+                        up = jikkyoFestivalR
+                        down = FocusRequester.Cancel
+                    },
+                    onClick = { onClick(cmPanicZapR); onToggleCmPanicZap() },
+                )
+            }
         }
     }
 }
@@ -359,6 +381,11 @@ fun PlaybackSettingsContent(
     onSmbSubtitleSize: () -> Unit = {},
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(24.dp)) {
+        val smbToggleR = remember { FocusRequester() }
+        val experimentalToggleR = remember { FocusRequester() }
+        var smbExpanded by remember { mutableStateOf(false) }
+        var experimentalExpanded by remember { mutableStateOf(false) }
+
         Text(
             AppStrings.SETTINGS_CATEGORY_PLAYBACK,
             style = MaterialTheme.typography.headlineMedium,
@@ -502,71 +529,97 @@ fun PlaybackSettingsContent(
                     .focusProperties {
                         left = sidebarR
                         up = autoCmSkipR
-                        down = mirakurunDualR
+                        down = smbToggleR
                     },
                 onClick = { onClick(seekStepR); onSeekStep() }
             )
         }
 
-        SettingsSection("実験的な再生機能") {
-            SettingItem(
-                title = "Mirakurun ソースの2画面同時再生・PiPを許可",
-                value = if (mirakurunDual == "ON") "有効" else "無効",
-                icon = Icons.Default.VerticalSplit,
-                modifier = Modifier.focusRequester(mirakurunDualR).focusProperties {
-                    left = sidebarR
-                    up = seekStepR
-                    down = smbTitleModeR
-                },
-                onClick = { onClick(mirakurunDualR); onToggleMirakurunDual() }
+        SettingsSection("ファイルライブラリ (SMB) 再生設定") {
+            SettingExpandRow(
+                title = "SMB タイトル・字幕設定",
+                summary = "4項目",
+                expanded = smbExpanded,
+                requester = smbToggleR,
+                sidebarR = sidebarR,
+                upR = seekStepR,
+                downR = if (smbExpanded) smbTitleModeR else experimentalToggleR,
+                onClick = onClick,
+                onToggle = { smbExpanded = !smbExpanded },
             )
+            if (smbExpanded) {
+                SettingItem(
+                    title = "動画タイトルの表示",
+                    value = if (smbTitleMode == "RAW") "ファイル名そのまま" else "フレンドリー表示（標準）",
+                    icon = Icons.Default.Subtitles,
+                    modifier = Modifier.focusRequester(smbTitleModeR).focusProperties {
+                        left = sidebarR
+                        up = smbToggleR
+                        down = smbSubtitleEnabledR
+                    },
+                    onClick = { onClick(smbTitleModeR); onSmbTitleMode() }
+                )
+                SettingItem(
+                    title = "SMB 字幕の初期表示",
+                    value = if (smbSubtitleEnabled == "ON") "表示" else "非表示（外部一致時は自動表示）",
+                    icon = Icons.Default.Subtitles,
+                    modifier = Modifier.focusRequester(smbSubtitleEnabledR).focusProperties {
+                        left = sidebarR
+                        up = smbTitleModeR
+                        down = smbSubtitleStyleR
+                    },
+                    onClick = { onClick(smbSubtitleEnabledR); onSmbSubtitleEnabled() }
+                )
+                SettingItem(
+                    title = "SMB 字幕の表示スタイル",
+                    value = com.beeregg2001.komorebi.ui.video.smb.subtitle.SmbSubtitleStyle.fromKey(smbSubtitleStyle).label,
+                    icon = Icons.Default.Subtitles,
+                    modifier = Modifier.focusRequester(smbSubtitleStyleR).focusProperties {
+                        left = sidebarR
+                        up = smbSubtitleEnabledR
+                        down = smbSubtitleSizeR
+                    },
+                    onClick = { onClick(smbSubtitleStyleR); onSmbSubtitleStyle() }
+                )
+                SettingItem(
+                    title = "SMB 字幕の文字サイズ",
+                    value = com.beeregg2001.komorebi.ui.video.smb.subtitle.SmbSubtitleSize.fromKey(smbSubtitleSize).label,
+                    icon = Icons.Default.Subtitles,
+                    modifier = Modifier.focusRequester(smbSubtitleSizeR).focusProperties {
+                        left = sidebarR
+                        up = smbSubtitleStyleR
+                        down = experimentalToggleR
+                    },
+                    onClick = { onClick(smbSubtitleSizeR); onSmbSubtitleSize() }
+                )
+            }
         }
 
-        SettingsSection("ファイルライブラリ (SMB) 再生設定") {
-            SettingItem(
-                title = "動画タイトルの表示",
-                value = if (smbTitleMode == "RAW") "ファイル名そのまま" else "フレンドリー表示（標準）",
-                icon = Icons.Default.Subtitles,
-                modifier = Modifier.focusRequester(smbTitleModeR).focusProperties {
-                    left = sidebarR
-                    up = mirakurunDualR
-                    down = smbSubtitleEnabledR
-                },
-                onClick = { onClick(smbTitleModeR); onSmbTitleMode() }
+        SettingsSection("実験的な再生機能") {
+            SettingExpandRow(
+                title = "詳細・実験機能",
+                summary = if (mirakurunDual == "ON") "1件有効" else "無効",
+                expanded = experimentalExpanded,
+                requester = experimentalToggleR,
+                sidebarR = sidebarR,
+                upR = if (smbExpanded) smbSubtitleSizeR else smbToggleR,
+                downR = if (experimentalExpanded) mirakurunDualR else FocusRequester.Cancel,
+                onClick = onClick,
+                onToggle = { experimentalExpanded = !experimentalExpanded },
             )
-            SettingItem(
-                title = "SMB 字幕の初期表示",
-                value = if (smbSubtitleEnabled == "ON") "表示" else "非表示（外部一致時は自動表示）",
-                icon = Icons.Default.Subtitles,
-                modifier = Modifier.focusRequester(smbSubtitleEnabledR).focusProperties {
-                    left = sidebarR
-                    up = smbTitleModeR
-                    down = smbSubtitleStyleR
-                },
-                onClick = { onClick(smbSubtitleEnabledR); onSmbSubtitleEnabled() }
-            )
-            SettingItem(
-                title = "SMB 字幕の表示スタイル",
-                value = com.beeregg2001.komorebi.ui.video.smb.subtitle.SmbSubtitleStyle.fromKey(smbSubtitleStyle).label,
-                icon = Icons.Default.Subtitles,
-                modifier = Modifier.focusRequester(smbSubtitleStyleR).focusProperties {
-                    left = sidebarR
-                    up = smbSubtitleEnabledR
-                    down = smbSubtitleSizeR
-                },
-                onClick = { onClick(smbSubtitleStyleR); onSmbSubtitleStyle() }
-            )
-            SettingItem(
-                title = "SMB 字幕の文字サイズ",
-                value = com.beeregg2001.komorebi.ui.video.smb.subtitle.SmbSubtitleSize.fromKey(smbSubtitleSize).label,
-                icon = Icons.Default.Subtitles,
-                modifier = Modifier.focusRequester(smbSubtitleSizeR).focusProperties {
-                    left = sidebarR
-                    up = smbSubtitleStyleR
-                    down = FocusRequester.Cancel
-                },
-                onClick = { onClick(smbSubtitleSizeR); onSmbSubtitleSize() }
-            )
+            if (experimentalExpanded) {
+                SettingItem(
+                    title = "Mirakurun ソースの2画面同時再生・PiPを許可",
+                    value = if (mirakurunDual == "ON") "有効" else "無効",
+                    icon = Icons.Default.VerticalSplit,
+                    modifier = Modifier.focusRequester(mirakurunDualR).focusProperties {
+                        left = sidebarR
+                        up = experimentalToggleR
+                        down = FocusRequester.Cancel
+                    },
+                    onClick = { onClick(mirakurunDualR); onToggleMirakurunDual() }
+                )
+            }
         }
     }
 }
@@ -1081,22 +1134,36 @@ fun DisplaySettingsContent(
                 onClick = { onClick(bangumiChineseR); onToggleShowBangumiChineseInfo() }
             )
         }
+        var screensaverDetailsExpanded by remember { mutableStateOf(false) }
+        val screensaverDetailsToggleR = remember { FocusRequester() }
         SettingsSection("スクリーンセーバー") {
             SettingItem(
                 "アプリ内スクリーンセーバー",
                 if (screensaverEnabled) "ON" else "OFF",
                 Icons.Default.PhotoLibrary,
                 modifier = Modifier.focusRequester(screensaverEnabledR).focusProperties {
-                    left = sidebarR; up = bangumiChineseR; down = screensaverTimeoutR
+                    left = sidebarR; up = bangumiChineseR; down = screensaverDetailsToggleR
                 },
                 onClick = { onClick(screensaverEnabledR); onToggleScreensaver() }
             )
+            SettingExpandRow(
+                title = "詳細設定（待ち時間・スリープ・画像管理）",
+                summary = "画像 ${screensaverImageCount} 枚",
+                expanded = screensaverDetailsExpanded,
+                requester = screensaverDetailsToggleR,
+                sidebarR = sidebarR,
+                upR = screensaverEnabledR,
+                downR = if (screensaverDetailsExpanded) screensaverTimeoutR else FocusRequester.Cancel,
+                onClick = onClick,
+                onToggle = { screensaverDetailsExpanded = !screensaverDetailsExpanded },
+            )
+            if (screensaverDetailsExpanded) {
             SettingItem(
                 "通常の待ち時間",
                 "$screensaverTimeoutMinutes 分",
                 Icons.Default.Timer,
                 modifier = Modifier.focusRequester(screensaverTimeoutR).focusProperties {
-                    left = sidebarR; up = screensaverEnabledR; down = screensaverPlayerTimeoutR
+                    left = sidebarR; up = screensaverDetailsToggleR; down = screensaverPlayerTimeoutR
                 },
                 onClick = { onClick(screensaverTimeoutR); onCycleScreensaverTimeout() }
             )
@@ -1227,6 +1294,7 @@ fun DisplaySettingsContent(
                 },
                 onClick = { onClick(playerPreviewR); onPreviewScreensaverPlayer() }
             )
+            }
         }
     }
 }
@@ -1410,6 +1478,9 @@ fun CacheManagementContent(
     onClick: (FocusRequester) -> Unit
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(24.dp)) {
+        var individualExpanded by remember { mutableStateOf(false) }
+        val individualToggleR = remember { FocusRequester() }
+
         Text(
             AppStrings.SETTINGS_CATEGORY_CACHE,
             style = MaterialTheme.typography.headlineMedium,
@@ -1427,65 +1498,78 @@ fun CacheManagementContent(
                     .focusProperties {
                         left = sidebarR
                         up = FocusRequester.Cancel
-                        down = logoR
+                        down = individualToggleR
                     },
                 onClick = { onClick(allR); onClearAll() }
             )
         }
 
         SettingsSection("個別に削除") {
-            SettingItem(
-                title = "局ロゴキャッシュを削除",
-                value = "",
-                icon = Icons.Default.LiveTv,
-                modifier = Modifier
-                    .focusRequester(logoR)
-                    .focusProperties {
-                        left = sidebarR
-                        up = allR
-                        down = thumbR
-                    },
-                onClick = { onClick(logoR); onClearChannelLogo() }
+            SettingExpandRow(
+                title = "種類別にキャッシュを削除",
+                summary = "4項目",
+                expanded = individualExpanded,
+                requester = individualToggleR,
+                sidebarR = sidebarR,
+                upR = allR,
+                downR = if (individualExpanded) logoR else channelHistoryR,
+                onClick = onClick,
+                onToggle = { individualExpanded = !individualExpanded },
             )
-            SettingItem(
-                title = "サムネイルキャッシュを削除",
-                value = "",
-                icon = Icons.Default.Image,
-                modifier = Modifier
-                    .focusRequester(thumbR)
-                    .focusProperties {
-                        left = sidebarR
-                        up = logoR
-                        down = epgR
-                    },
-                onClick = { onClick(thumbR); onClearThumbnail() }
-            )
-            SettingItem(
-                title = "番組表キャッシュを削除",
-                value = "",
-                icon = Icons.Default.GridOn,
-                modifier = Modifier
-                    .focusRequester(epgR)
-                    .focusProperties {
-                        left = sidebarR
-                        up = thumbR
-                        down = recordingR
-                    },
-                onClick = { onClick(epgR); onClearEpg() }
-            )
-            SettingItem(
-                title = "録画リストキャッシュを削除",
-                value = "",
-                icon = Icons.Default.VideoLibrary,
-                modifier = Modifier
-                    .focusRequester(recordingR)
-                    .focusProperties {
-                        left = sidebarR
-                        up = epgR
-                        down = channelHistoryR
-                    },
-                onClick = { onClick(recordingR); onClearRecording() }
-            )
+            if (individualExpanded) {
+                SettingItem(
+                    title = "局ロゴキャッシュを削除",
+                    value = "",
+                    icon = Icons.Default.LiveTv,
+                    modifier = Modifier
+                        .focusRequester(logoR)
+                        .focusProperties {
+                            left = sidebarR
+                            up = individualToggleR
+                            down = thumbR
+                        },
+                    onClick = { onClick(logoR); onClearChannelLogo() }
+                )
+                SettingItem(
+                    title = "サムネイルキャッシュを削除",
+                    value = "",
+                    icon = Icons.Default.Image,
+                    modifier = Modifier
+                        .focusRequester(thumbR)
+                        .focusProperties {
+                            left = sidebarR
+                            up = logoR
+                            down = epgR
+                        },
+                    onClick = { onClick(thumbR); onClearThumbnail() }
+                )
+                SettingItem(
+                    title = "番組表キャッシュを削除",
+                    value = "",
+                    icon = Icons.Default.GridOn,
+                    modifier = Modifier
+                        .focusRequester(epgR)
+                        .focusProperties {
+                            left = sidebarR
+                            up = thumbR
+                            down = recordingR
+                        },
+                    onClick = { onClick(epgR); onClearEpg() }
+                )
+                SettingItem(
+                    title = "録画リストキャッシュを削除",
+                    value = "",
+                    icon = Icons.Default.VideoLibrary,
+                    modifier = Modifier
+                        .focusRequester(recordingR)
+                        .focusProperties {
+                            left = sidebarR
+                            up = epgR
+                            down = channelHistoryR
+                        },
+                    onClick = { onClick(recordingR); onClearRecording() }
+                )
+            }
         }
 
         SettingsSection(AppStrings.SETTINGS_SECTION_HISTORY) {
@@ -1497,7 +1581,7 @@ fun CacheManagementContent(
                     .focusRequester(channelHistoryR)
                     .focusProperties {
                         left = sidebarR
-                        up = recordingR
+                        up = if (individualExpanded) recordingR else individualToggleR
                         down = watchHistoryR
                     },
                 onClick = { onClick(channelHistoryR); onClearChannelHistory() })

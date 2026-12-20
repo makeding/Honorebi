@@ -26,9 +26,11 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
@@ -274,6 +276,11 @@ private fun SubtitleCueItem(
         fontStyle = if (cue.isItalic) FontStyle.Italic else FontStyle.Normal,
         textDecoration = decoration,
         textAlign = textAlign,
+        platformStyle = PlatformTextStyle(includeFontPadding = false),
+        lineHeightStyle = LineHeightStyle(
+            alignment = LineHeightStyle.Alignment.Center,
+            trim = LineHeightStyle.Trim.Both,
+        ),
     )
     // ASS positive \frz rotates counter-clockwise; Compose rotationZ is clockwise.
     val rotationModifier = if (cue.rotationZDeg != 0f) {
@@ -352,7 +359,7 @@ private fun SubtitleCueItem(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
                         .background(Color.Black.copy(alpha = 0.56f), RoundedCornerShape(2.dp))
-                        .padding(horizontal = 10.dp, vertical = 3.dp),
+                        .padding(horizontal = 10.dp, vertical = 4.dp),
                 ) {
                     CueGlyphText(
                         cue = cue,
