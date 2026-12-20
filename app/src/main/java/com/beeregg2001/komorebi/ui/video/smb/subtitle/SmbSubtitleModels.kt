@@ -6,12 +6,19 @@ enum class SmbSubtitleSourceType(val badge: String) {
     EMBEDDED("内蔵"),
     EXTERNAL_ASS("外掛 ASS"),
     EXTERNAL_SRT("外掛 SRT"),
+    EXTERNAL_VTT("外掛 VTT"),
 }
 
 enum class SmbSubtitleVerticalAlign {
     TOP,
     MIDDLE,
     BOTTOM,
+}
+
+enum class SmbSubtitleHorizontalAlign {
+    LEFT,
+    CENTER,
+    RIGHT,
 }
 
 enum class SmbSubtitleStyle(val key: String, val label: String) {
@@ -48,8 +55,18 @@ data class SmbSubtitleCue(
     val endMs: Long,
     val text: String,
     val verticalAlign: SmbSubtitleVerticalAlign = SmbSubtitleVerticalAlign.BOTTOM,
+    val horizontalAlign: SmbSubtitleHorizontalAlign = SmbSubtitleHorizontalAlign.CENTER,
     val primaryColorArgb: Int? = null,
     val outlineColorArgb: Int? = null,
+    val isBold: Boolean = false,
+    val isItalic: Boolean = false,
+    val isUnderline: Boolean = false,
+    val isStrikeOut: Boolean = false,
+    val isVertical: Boolean = false,
+    val rotationZDeg: Float = 0f,
+    val fontScale: Float = 1f,
+    val posXFraction: Float? = null,
+    val posYFraction: Float? = null,
 )
 
 data class SmbSubtitleTrack(
