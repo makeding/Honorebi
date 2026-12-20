@@ -130,3 +130,21 @@ fun BoxScope.SharedVideoPlayerChromeOverlays(
         )
     }
 }
+
+/** Shared playback speed step helper for all video players. */
+fun stepVideoPlaybackSpeed(
+    state: VideoPlayerState,
+    player: Player,
+    speeds: List<Float>,
+    delta: Int,
+    onShowToast: (String) -> Unit,
+    onPersist: (Float) -> Unit,
+) {
+    if (speeds.isEmpty()) return
+    val idx = speeds.indexOf(state.currentSpeed).coerceAtLeast(0)
+    val next = speeds[(idx + delta).coerceIn(0, speeds.lastIndex)]
+    state.currentSpeed = next
+    player.setPlaybackSpeed(next)
+    onShowToast("速度: ${next}x")
+    onPersist(next)
+}

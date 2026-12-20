@@ -46,6 +46,7 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import androidx.tv.material3.Button
 import androidx.tv.material3.ButtonDefaults
 import androidx.tv.material3.ExperimentalTvMaterial3Api
@@ -62,13 +63,18 @@ fun SmbSubtitlePanel(
     tracks: List<SmbSubtitleTrack>,
     selectedTrackId: String?,
     isSubtitleEnabled: Boolean,
-    shiftMs: Long,
+    shiftMs: Long = 0L,
     subtitleStyle: SmbSubtitleStyle = SmbSubtitleStyle.SYSTEM,
     subtitleSize: SmbSubtitleSize = SmbSubtitleSize.MEDIUM,
+    title: String = "字幕設定 (SMB)",
+    showExternalPicker: Boolean = true,
+    showShiftControl: Boolean = true,
+    audioSection: (@Composable () -> Unit)? = null,
+    episodeSection: (@Composable () -> Unit)? = null,
     onSelectOff: () -> Unit,
     onSelectTrack: (SmbSubtitleTrack) -> Unit,
-    onOpenFilePicker: () -> Unit,
-    onOpenShiftHud: () -> Unit,
+    onOpenFilePicker: () -> Unit = {},
+    onOpenShiftHud: () -> Unit = {},
     onCycleStyle: () -> Unit = {},
     onCycleSize: () -> Unit = {},
     onClose: () -> Unit,
@@ -99,6 +105,7 @@ fun SmbSubtitlePanel(
     Box(
         modifier = Modifier
             .fillMaxSize()
+            .zIndex(20f)
             .background(Color.Black.copy(alpha = 0.10f))
             .onPreviewKeyEvent {
                 val code = it.nativeKeyEvent.keyCode
@@ -122,7 +129,7 @@ fun SmbSubtitlePanel(
                 Icon(Icons.Default.Subtitles, contentDescription = null, tint = Color.White)
                 Spacer(Modifier.width(12.dp))
                 Text(
-                    text = "字幕設定 (SMB)",
+                    text = title,
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
                     color = Color.White,
@@ -164,37 +171,51 @@ fun SmbSubtitlePanel(
                     )
                 }
 
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    text = "外部字幕を読み込む",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = Color.White.copy(alpha = 0.72f),
-                )
-                PanelActionRow(
-                    title = "SMB フォルダから .ass / .srt を選択…",
-                    subtitle = null,
-                    icon = Icons.Default.FolderOpen,
-                    enabled = true,
-                    onClick = onOpenFilePicker,
-                )
+                if (showExternalPicker) {
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        text = "外部字幕を読み込む",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = Color.White.copy(alpha = 0.72f),
+                    )
+                    PanelActionRow(
+                        title = "SMB フォルダから .ass / .srt を選択…",
+                        subtitle = null,
+                        icon = Icons.Default.FolderOpen,
+                        enabled = true,
+                        onClick = onOpenFilePicker,
+                    )
+                }
 
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    text = "タイミング調整 (Shift)",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = Color.White.copy(alpha = 0.72f),
-                )
-                PanelActionRow(
-                    title = "タイミングを調整（現在: ${formatSubtitleShift(shiftMs)}）",
-                    subtitle = if (canShift) {
-                        "画面を見ながらリアルタイムで微調整"
-                    } else {
-                        "外部 .ass / .srt 選択時に利用できます"
-                    },
-                    icon = Icons.Default.Schedule,
-                    enabled = canShift,
-                    onClick = onOpenShiftHud,
-                )
+                if (showShiftControl) {
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        text = "タイミング調整 (Shift)",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = Color.White.copy(alpha = 0.72f),
+                    )
+                    PanelActionRow(
+                        title = "タイミングを調整（現在: ${formatSubtitleShift(shiftMs)}）",
+                        subtitle = if (canShift) {
+                            "画面を見ながらリアルタイムで微調整"
+                        } else {
+                            "外部 .ass / .srt 選択時に利用できます"
+                        },
+                        icon = Icons.Default.Schedule,
+                        enabled = canShift,
+                        onClick = onOpenShiftHud,
+                    )
+                }
+
+                if (audioSection != null) {
+                    Spacer(Modifier.height(6.dp))
+                    audioSection()
+                }
+
+                if (episodeSection != null) {
+                    Spacer(Modifier.height(6.dp))
+                    episodeSection()
+                }
 
                 Spacer(Modifier.height(6.dp))
                 Text(

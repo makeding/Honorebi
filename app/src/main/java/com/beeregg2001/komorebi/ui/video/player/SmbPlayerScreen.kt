@@ -835,20 +835,14 @@ private fun SmbPlayerContent(
                     onSkipPreviousChapter = {},
                     onSkipNextChapter = {},
                     onSpeedUp = {
-                        val idx = PLAYBACK_SPEEDS.indexOf(state.currentSpeed).coerceAtLeast(0)
-                        val next = PLAYBACK_SPEEDS[(idx + 1).coerceAtMost(PLAYBACK_SPEEDS.lastIndex)]
-                        state.currentSpeed = next
-                        player.setPlaybackSpeed(next)
-                        onShowToast("速度: ${next}x")
-                        settingsViewModel.updateVideoPlaybackSpeed(next)
+                        stepVideoPlaybackSpeed(state, player, PLAYBACK_SPEEDS, +1, onShowToast) {
+                            settingsViewModel.updateVideoPlaybackSpeed(it)
+                        }
                     },
                     onSpeedDown = {
-                        val idx = PLAYBACK_SPEEDS.indexOf(state.currentSpeed).coerceAtLeast(0)
-                        val next = PLAYBACK_SPEEDS[(idx - 1).coerceAtLeast(0)]
-                        state.currentSpeed = next
-                        player.setPlaybackSpeed(next)
-                        onShowToast("速度: ${next}x")
-                        settingsViewModel.updateVideoPlaybackSpeed(next)
+                        stepVideoPlaybackSpeed(state, player, PLAYBACK_SPEEDS, -1, onShowToast) {
+                            settingsViewModel.updateVideoPlaybackSpeed(it)
+                        }
                     },
                 )
             },

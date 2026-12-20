@@ -16,8 +16,11 @@ import androidx.media3.common.text.CueGroup
 import androidx.media3.ui.SubtitleView
 import com.beeregg2001.komorebi.ui.player.PlayerProgramPanel
 import com.beeregg2001.komorebi.ui.player.StandardSubtitleLayer
+import com.beeregg2001.komorebi.ui.video.smb.subtitle.SmbSubtitlePanel
 import com.beeregg2001.komorebi.ui.video.smb.subtitle.SmbSubtitleSize
+import com.beeregg2001.komorebi.ui.video.smb.subtitle.SmbSubtitleSourceType
 import com.beeregg2001.komorebi.ui.video.smb.subtitle.SmbSubtitleStyle
+import com.beeregg2001.komorebi.ui.video.smb.subtitle.SmbSubtitleTrack
 import android.view.KeyEvent
 import androidx.activity.compose.BackHandler
 import androidx.annotation.RequiresApi
@@ -787,20 +790,14 @@ private fun JellyfinPlayerContent(
                         nextEpisode?.let { onSwitchEpisode(it, false) }
                     },
                     onSpeedUp = {
-                        val idx = PLAYBACK_SPEEDS.indexOf(state.currentSpeed).coerceAtLeast(0)
-                        val next = PLAYBACK_SPEEDS[(idx + 1).coerceAtMost(PLAYBACK_SPEEDS.lastIndex)]
-                        state.currentSpeed = next
-                        player.setPlaybackSpeed(next)
-                        onShowToast("速度: ${next}x")
-                        settingsViewModel.updateVideoPlaybackSpeed(next)
+                        stepVideoPlaybackSpeed(state, player, PLAYBACK_SPEEDS, +1, onShowToast) {
+                            settingsViewModel.updateVideoPlaybackSpeed(it)
+                        }
                     },
                     onSpeedDown = {
-                        val idx = PLAYBACK_SPEEDS.indexOf(state.currentSpeed).coerceAtLeast(0)
-                        val prev = PLAYBACK_SPEEDS[(idx - 1).coerceAtLeast(0)]
-                        state.currentSpeed = prev
-                        player.setPlaybackSpeed(prev)
-                        onShowToast("速度: ${prev}x")
-                        settingsViewModel.updateVideoPlaybackSpeed(prev)
+                        stepVideoPlaybackSpeed(state, player, PLAYBACK_SPEEDS, -1, onShowToast) {
+                            settingsViewModel.updateVideoPlaybackSpeed(it)
+                        }
                     },
                 )
             },
@@ -1208,207 +1205,116 @@ private fun JellyfinTrackPanel(
     onClose: () -> Unit,
 ) {
     val colors = KomorebiTheme.colors
-    val initialFocusRequester = remember { FocusRequester() }
     val isTextDisabled = player.trackSelectionParameters.disabledTrackTypes.contains(C.TRACK_TYPE_TEXT)
     val isSubtitleOff = !isSubtitleEnabled || isTextDisabled || textGroups.none { it.isSelected }
-
-    BackHandler { onClose() }
-
-    LaunchedEffect(Unit) {
-        withFrameNanos { }
-        initialFocusRequester.safeRequestFocusWithRetry(tag = TAG)
-    }
-
-    val panelShape = RoundedCornerShape(topStart = 18.dp, bottomStart = 18.dp)
-    val panelBrush = remember {
-        Brush.horizontalGradient(
-            colors = listOf(
-                Color.Black.copy(alpha = 0.36f),
-                Color.Black.copy(alpha = 0.58f),
-            ),
-        )
-    }
     val selectedTint = if (colors.isDark) colors.accent else Color.White
+    val subtitleTracks = remember(textGroups, playbackInfo) {
+        textGroups.mapIndexed { idx, group ->
+            val format = group.getTrackFormat(0)
+            val label = format.label?.takeIf { it.isNotBlank() }
+                ?: playbackInfo?.subtitleStreams?.getOrNull(idx)?.displayTitle
+                ?: format.language?.let { "字幕 ($it)" }
+                ?: "字幕 ${idx + 1}"
+            SmbSubtitleTrack(
+                id = "jf:$idx",
+                label = label,
+                sourceType = SmbSubtitleSourceType.EMBEDDED,
+                embeddedGroupIndex = idx,
+            )
+        }
+    }
+    val selectedTrackId = if (isSubtitleOff) null else textGroups.indexOfFirst { it.isSelected }.takeIf { it >= 0 }?.let { "jf:$it" }
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Color.Black.copy(alpha = 0.10f))
-            .zIndex(20f)
-            .onPreviewKeyEvent {
-                val code = it.nativeKeyEvent.keyCode
-                if (code == KeyEvent.KEYCODE_BACK || code == KeyEvent.KEYCODE_ESCAPE) {
-                    if (it.type == KeyEventType.KeyDown) onClose()
-                    true
-                } else false
-            },
-        contentAlignment = Alignment.CenterEnd,
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxHeight()
-                .width(380.dp)
-                .clip(panelShape)
-                .background(panelBrush, panelShape)
-                .border(1.dp, Color.White.copy(alpha = 0.16f), panelShape)
-                .padding(horizontal = 24.dp, vertical = 28.dp),
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Default.Subtitles, contentDescription = null, tint = Color.White)
-                Spacer(Modifier.width(12.dp))
-                Text(
-                    text = "字幕・トラック設定",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = Color.White,
-                )
-            }
-            Spacer(Modifier.height(18.dp))
-
-            Column(
-                modifier = Modifier
-                    .verticalScroll(rememberScrollState())
-                    .weight(1f),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Text(
-                    text = "字幕トラック",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = Color.White.copy(alpha = 0.72f),
-                )
-                TrackPanelRow(
-                    title = "オフ (OFF)",
-                    selected = isSubtitleOff,
-                    selectedTint = selectedTint,
-                    onClick = onSelectSubtitleOff,
-                    modifier = if (isSubtitleOff) Modifier.focusRequester(initialFocusRequester) else Modifier,
-                )
-                textGroups.forEachIndexed { idx, group ->
-                    val format = group.getTrackFormat(0)
-                    val label = format.label?.takeIf { it.isNotBlank() }
-                        ?: playbackInfo?.subtitleStreams?.getOrNull(idx)?.displayTitle
-                        ?: format.language?.let { "字幕 ($it)" }
-                        ?: "字幕 ${idx + 1}"
-                    val selected = !isSubtitleOff && group.isSelected
-                    TrackPanelRow(
-                        title = "Sub ${idx + 1} · $label",
-                        selected = selected,
-                        selectedTint = selectedTint,
-                        onClick = { onSelectSubtitleTrack(group) },
-                        modifier = if (selected) Modifier.focusRequester(initialFocusRequester) else Modifier,
+    SmbSubtitlePanel(
+        tracks = subtitleTracks,
+        selectedTrackId = selectedTrackId,
+        isSubtitleEnabled = !isSubtitleOff,
+        subtitleStyle = subtitleStyle,
+        subtitleSize = subtitleSize,
+        title = "字幕・トラック設定",
+        showExternalPicker = false,
+        showShiftControl = false,
+        onSelectOff = onSelectSubtitleOff,
+        onSelectTrack = { track ->
+            textGroups.getOrNull(track.embeddedGroupIndex)?.let(onSelectSubtitleTrack)
+        },
+        onCycleStyle = onCycleStyle,
+        onCycleSize = onCycleSize,
+        audioSection = if (audioGroups.isNotEmpty()) {
+            {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        Icons.Default.Audiotrack,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                        tint = Color.White.copy(alpha = 0.72f),
                     )
-                }
-
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    text = "スタイル設定",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = Color.White.copy(alpha = 0.72f),
-                )
-                TrackPanelActionRow(
-                    title = "表示スタイル: ${subtitleStyle.label}",
-                    subtitle = "押して切り替え",
-                    icon = Icons.Default.Palette,
-                    onClick = onCycleStyle,
-                )
-                TrackPanelActionRow(
-                    title = "文字サイズ: ${subtitleSize.label}",
-                    subtitle = "押して切り替え（小 / 標準 / 大）",
-                    icon = Icons.Default.FormatSize,
-                    onClick = onCycleSize,
-                )
-
-                if (audioGroups.isNotEmpty()) {
-                    Spacer(Modifier.height(8.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            Icons.Default.Audiotrack,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp),
-                            tint = Color.White.copy(alpha = 0.72f),
-                        )
-                        Spacer(Modifier.width(6.dp))
-                        Text(
-                            text = "音声トラック",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = Color.White.copy(alpha = 0.72f),
-                        )
-                    }
-                    audioGroups.forEachIndexed { idx, group ->
-                        val label = resolveAudioLabel(group, idx, playbackInfo)
-                        TrackPanelRow(
-                            title = label,
-                            selected = group.isSelected,
-                            selectedTint = selectedTint,
-                            onClick = { onSelectAudioTrack(group) },
-                        )
-                    }
-                }
-
-                if (prevEpisode != null || nextEpisode != null) {
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.width(6.dp))
                     Text(
-                        text = "エピソード切替",
+                        text = "音声トラック",
                         style = MaterialTheme.typography.labelLarge,
                         color = Color.White.copy(alpha = 0.72f),
                     )
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        if (prevEpisode != null) {
-                            Button(
-                                onClick = { onSwitchEpisode(prevEpisode) },
-                                modifier = Modifier.weight(1f),
-                                colors = ButtonDefaults.colors(
-                                    containerColor = Color.White.copy(alpha = 0.14f),
-                                    contentColor = Color.White,
-                                    focusedContainerColor = Color.White,
-                                    focusedContentColor = Color.Black,
-                                ),
-                            ) {
-                                Icon(Icons.Default.SkipPrevious, contentDescription = null, modifier = Modifier.size(18.dp))
-                                Spacer(Modifier.width(4.dp))
-                                Text("前の話", maxLines = 1)
-                            }
+                }
+                audioGroups.forEachIndexed { idx, group ->
+                    val label = resolveAudioLabel(group, idx, playbackInfo)
+                    TrackPanelRow(
+                        title = label,
+                        selected = group.isSelected,
+                        selectedTint = selectedTint,
+                        onClick = { onSelectAudioTrack(group) },
+                    )
+                }
+            }
+        } else null,
+        episodeSection = if (prevEpisode != null || nextEpisode != null) {
+            {
+                Text(
+                    text = "エピソード切替",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = Color.White.copy(alpha = 0.72f),
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    if (prevEpisode != null) {
+                        Button(
+                            onClick = { onSwitchEpisode(prevEpisode) },
+                            modifier = Modifier.weight(1f),
+                            colors = ButtonDefaults.colors(
+                                containerColor = Color.White.copy(alpha = 0.14f),
+                                contentColor = Color.White,
+                                focusedContainerColor = Color.White,
+                                focusedContentColor = Color.Black,
+                            ),
+                        ) {
+                            Icon(Icons.Default.SkipPrevious, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("前の話", maxLines = 1)
                         }
-                        if (nextEpisode != null) {
-                            Button(
-                                onClick = { onSwitchEpisode(nextEpisode) },
-                                modifier = Modifier.weight(1f),
-                                colors = ButtonDefaults.colors(
-                                    containerColor = Color.White.copy(alpha = 0.14f),
-                                    contentColor = Color.White,
-                                    focusedContainerColor = Color.White,
-                                    focusedContentColor = Color.Black,
-                                ),
-                            ) {
-                                Text("次の話", maxLines = 1)
-                                Spacer(Modifier.width(4.dp))
-                                Icon(Icons.Default.SkipNext, contentDescription = null, modifier = Modifier.size(18.dp))
-                            }
+                    }
+                    if (nextEpisode != null) {
+                        Button(
+                            onClick = { onSwitchEpisode(nextEpisode) },
+                            modifier = Modifier.weight(1f),
+                            colors = ButtonDefaults.colors(
+                                containerColor = Color.White.copy(alpha = 0.14f),
+                                contentColor = Color.White,
+                                focusedContainerColor = Color.White,
+                                focusedContentColor = Color.Black,
+                            ),
+                        ) {
+                            Text("次の話", maxLines = 1)
+                            Spacer(Modifier.width(4.dp))
+                            Icon(Icons.Default.SkipNext, contentDescription = null, modifier = Modifier.size(18.dp))
                         }
                     }
                 }
             }
-
-            Spacer(Modifier.height(14.dp))
-            Button(
-                onClick = onClose,
-                modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.colors(
-                    containerColor = Color.White.copy(alpha = 0.14f),
-                    contentColor = Color.White,
-                    focusedContainerColor = Color.White,
-                    focusedContentColor = Color.Black,
-                ),
-            ) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(8.dp))
-                Text("閉じる")
-            }
-        }
-    }
+        } else null,
+        onClose = onClose,
+    )
 }
 
 @Composable
