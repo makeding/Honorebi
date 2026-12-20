@@ -98,6 +98,9 @@ fun SmbListContent(
                     listState.scrollToItem(maxOf(0, index - 2))
                     awaitNextFrame()
                 }
+                if (itemFocusRequesters[focusPath] == null) {
+                    awaitNextFrame()
+                }
                 if (ticketManager.restore(FocusTicket.TARGET_ID, generation, itemFocusRequesters[focusPath], "SMB_List_Focus")) {
                     onTargetFocusConsumed()
                 }
@@ -292,6 +295,9 @@ fun SmbGridContent(
                 if (gridState.layoutInfo.visibleItemsInfo.none { it.index == index }) {
                     val targetRowFirstIndex = index - (index % 4)
                     gridState.scrollToItem(maxOf(0, targetRowFirstIndex - 4))
+                    awaitNextFrame()
+                }
+                if (itemFocusRequesters[focusPath] == null) {
                     awaitNextFrame()
                 }
                 if (ticketManager.restore(FocusTicket.TARGET_ID, generation, itemFocusRequesters[focusPath], "SMB_List_Focus")) {

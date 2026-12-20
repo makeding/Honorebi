@@ -19,6 +19,7 @@ import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.QueueMusic
+import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -756,6 +757,21 @@ fun JellyfinLibraryBannerButton(
     VideoQuickEntryPill(
         label = "Jellyfin",
         icon = ImageVector.vectorResource(com.beeregg2001.komorebi.R.drawable.ic_jellyfin_logo),
+        onClick = onClick,
+        onFocus = onFocus,
+        modifier = modifier,
+    )
+}
+
+@Composable
+fun GachaBannerButton(
+    onClick: () -> Unit,
+    onFocus: () -> Unit = {},
+    modifier: Modifier = Modifier
+) {
+    VideoQuickEntryPill(
+        label = "今夜何見る？",
+        icon = Icons.Default.Shuffle,
         onClick = onClick,
         onFocus = onFocus,
         modifier = modifier,

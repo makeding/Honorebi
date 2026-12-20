@@ -11,6 +11,7 @@ import androidx.media3.common.Player
 import androidx.media3.common.Timeline
 import androidx.media3.common.Tracks
 import androidx.media3.common.VideoSize
+import androidx.media3.common.text.CueGroup
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.MediaSource
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -57,6 +58,7 @@ class PlayerRuntime internal constructor(
         override fun onIsLoadingChanged(isLoading: Boolean) { publish(); dispatch { it.onIsLoadingChanged(isLoading) } }
         override fun onVideoSizeChanged(videoSize: VideoSize) { publish(); dispatch { it.onVideoSizeChanged(videoSize) } }
         override fun onTracksChanged(tracks: Tracks) { publish(); dispatch { it.onTracksChanged(tracks) } }
+        override fun onCues(cueGroup: CueGroup) { dispatch { it.onCues(cueGroup) } }
         override fun onPlayerError(error: PlaybackException) { publish(); dispatch { it.onPlayerError(error) } }
         override fun onMetadata(metadata: Metadata) { dispatch { it.onMetadata(metadata) } }
         override fun onPositionDiscontinuity(oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int) {

@@ -116,6 +116,19 @@ class SmbViewModel @Inject constructor(
 
     private var rootPath = ""
     private var cachedServers: List<SmbServer> = emptyList()
+    private val lastFocusedPathByDir = mutableMapOf<String, String>()
+    private var lastVisitedDirectory: String? = null
+
+    fun recordFocusedPath(directoryPath: String, itemPath: String) {
+        if (directoryPath.isNotBlank() && itemPath.isNotBlank()) {
+            lastFocusedPathByDir[directoryPath] = itemPath
+        }
+    }
+
+    fun focusedPathForDirectory(directoryPath: String): String? =
+        lastFocusedPathByDir[directoryPath]
+
+    fun lastDirectory(): String? = lastVisitedDirectory
 
     private val _drives = MutableStateFlow<List<SmbItem>>(emptyList())
     val drives: StateFlow<List<SmbItem>> = _drives
@@ -266,11 +279,17 @@ class SmbViewModel @Inject constructor(
             _drives.value = driveList
             rootPath = driveList.first().path
 
-            val targetPath = if (resumePath != null && resumePath.startsWith("smb://")) {
-                val lastSlash = resumePath.trimEnd('/').lastIndexOf('/')
-                if (lastSlash > 6) resumePath.substring(0, lastSlash + 1) else rootPath
-            } else {
-                rootPath
+            val targetPath = when {
+                resumePath != null && resumePath.startsWith("smb://") -> {
+                    val lastSlash = resumePath.trimEnd('/').lastIndexOf('/')
+                    val parent = if (lastSlash > 6) resumePath.substring(0, lastSlash + 1) else rootPath
+                    lastFocusedPathByDir[parent] = resumePath
+                    parent
+                }
+                lastVisitedDirectory != null && driveList.any { lastVisitedDirectory!!.startsWith(it.path) } -> {
+                    lastVisitedDirectory!!
+                }
+                else -> rootPath
             }
 
             loadDirectory(targetPath)
@@ -300,6 +319,7 @@ class SmbViewModel @Inject constructor(
     }
 
     fun loadDirectory(path: String) {
+        lastVisitedDirectory = path
         val generation = beginRequest(path, "")
         directoryJob = viewModelScope.launch {
 

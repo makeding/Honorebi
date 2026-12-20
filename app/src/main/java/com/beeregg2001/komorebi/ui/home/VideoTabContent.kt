@@ -849,30 +849,10 @@ fun VideoTabContent(
                     }
 
                     if (hasGachaCandidate) {
-                        val colors = KomorebiTheme.colors
-                        Surface(
-                            onClick = {
-                                val picked = com.beeregg2001.komorebi.common
-                                    .pickRandomRecentSeasonSeriesProgram(recentSeriesMap)
-                                if (picked != null) {
-                                    onProgramClick(picked.second)
-                                }
-                            },
+                        GachaBannerButton(
                             modifier = Modifier
                                 .weight(1f)
-                                .height(46.dp)
                                 .focusRequester(gachaRequester)
-                                .onFocusChanged {
-                                    if (it.isFocused) {
-                                        focusedProgramId = null
-                                        lastFocusedCard = null
-                                        homeViewModel.lastVideoCardFocus = null
-                                        focusedHeroPreview = VideoHeroPreview(
-                                            title = "今夜何見る？ガチャ",
-                                            metaLine = "今期・前期シリーズからランダム抽選",
-                                        )
-                                    }
-                                }
                                 .then(downToFirstRowModifier)
                                 .then(upToTopBarModifier)
                                 .focusProperties {
@@ -881,30 +861,23 @@ fun VideoTabContent(
                                     up = upTarget
                                 }
                                 .bottomBoundaryDown(allContentRowsEmpty, onNextTab),
-                            shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(10.dp)),
-                            colors = ClickableSurfaceDefaults.colors(
-                                containerColor = colors.surface.copy(alpha = 0.72f),
-                                contentColor = colors.textPrimary,
-                                focusedContainerColor = colors.textPrimary,
-                                focusedContentColor = if (colors.isDark) androidx.compose.ui.graphics.Color.Black else androidx.compose.ui.graphics.Color.White,
-                            ),
-                            border = ClickableSurfaceDefaults.border(
-                                border = Border(BorderStroke(1.dp, colors.borderSubtle)),
-                                focusedBorder = Border(BorderStroke(TvCardFocusBorderWidth, colors.accent)),
-                            ),
-                            scale = ClickableSurfaceDefaults.scale(focusedScale = TvCardFocusScaleListRow),
-                        ) {
-                            Box(
-                                modifier = Modifier.fillMaxSize(),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Text(
-                                    text = "今夜何見る？",
-                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                                    maxLines = 1,
+                            onClick = {
+                                val picked = com.beeregg2001.komorebi.common
+                                    .pickRandomRecentSeasonSeriesProgram(recentSeriesMap)
+                                if (picked != null) {
+                                    onProgramClick(picked.second)
+                                }
+                            },
+                            onFocus = {
+                                focusedProgramId = null
+                                lastFocusedCard = null
+                                homeViewModel.lastVideoCardFocus = null
+                                focusedHeroPreview = VideoHeroPreview(
+                                    title = "今夜何見る？ガチャ",
+                                    metaLine = "今期・前期シリーズからランダム抽選",
                                 )
-                            }
-                        }
+                            },
+                        )
                     }
                 }
             }

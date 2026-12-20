@@ -128,18 +128,26 @@ fun SmbLibraryScreen(
 
     LaunchedEffect(Unit) {
         if (isReturningFromPlayer && lastPlayedPath != null) {
+            lastFocusedPath = lastPlayedPath
             viewModel.initSmb(lastPlayedPath)
             ticketManager.issue(FocusTicket.TARGET_ID, path = lastPlayedPath)
             onReturnFocusConsumed()
         } else {
+            val rememberedDir = viewModel.lastDirectory()
+            val rememberedItem = rememberedDir?.let { viewModel.focusedPathForDirectory(it) }
             viewModel.initSmb()
-            ticketManager.issue(FocusTicket.LIST_TOP)
+            if (rememberedItem != null) {
+                lastFocusedPath = rememberedItem
+                ticketManager.issue(FocusTicket.TARGET_ID, path = rememberedItem)
+            } else {
+                ticketManager.issue(FocusTicket.LIST_TOP)
+            }
         }
     }
 
-    LaunchedEffect(ticketManager.currentTicket, ticketManager.requestGeneration, isLoading, fileList.isEmpty(), errorMessage) {
+    LaunchedEffect(ticketManager.currentTicket, ticketManager.requestGeneration, isLoading, fileList.isEmpty(), errorMessage, currentPath) {
         val ticket = ticketManager.currentTicket
-        if (!isLoading && fileList.isEmpty() && (ticket == FocusTicket.LIST_TOP || ticket == FocusTicket.TARGET_ID)) {
+        if (!isLoading && currentPath.isNotBlank() && fileList.isEmpty() && (ticket == FocusTicket.LIST_TOP || ticket == FocusTicket.TARGET_ID)) {
             ticketManager.restore(ticket, ticketManager.requestGeneration,
                 if (errorMessage != null) retryRequester else focuses.backButton, "SMB_Empty")
         }
@@ -193,10 +201,14 @@ fun SmbLibraryScreen(
             isBackButtonFocused -> onBack()
             else -> {
                 focuses.loadingSafeHouse.safeRequestFocus("Back_SafeHouse")
+                val exitedDirPath = currentPath.trimEnd('/') + "/"
                 if (!viewModel.navigateUp()) {
                     onBack()
                 } else {
-                    ticketManager.issue(FocusTicket.LIST_TOP)
+                    val parentPath = viewModel.currentPath.value
+                    val restoreTarget = viewModel.focusedPathForDirectory(parentPath) ?: exitedDirPath
+                    lastFocusedPath = restoreTarget
+                    ticketManager.issue(FocusTicket.TARGET_ID, path = restoreTarget)
                 }
             }
         }
@@ -284,10 +296,18 @@ fun SmbLibraryScreen(
                                 historyByPath = smbHistoryByPath,
                                 onItemClick = { item ->
                                     if (item.isDirectory) {
+                                        viewModel.recordFocusedPath(currentPath, item.path)
                                         focuses.loadingSafeHouse.safeRequestFocus("DirClick")
                                         viewModel.loadDirectory(item.path)
-                                        ticketManager.issue(FocusTicket.LIST_TOP)
+                                        val savedChild = viewModel.focusedPathForDirectory(item.path)
+                                        if (savedChild != null) {
+                                            lastFocusedPath = savedChild
+                                            ticketManager.issue(FocusTicket.TARGET_ID, path = savedChild)
+                                        } else {
+                                            ticketManager.issue(FocusTicket.LIST_TOP)
+                                        }
                                     } else {
+                                        viewModel.recordFocusedPath(currentPath, item.path)
                                         onFileClick(item, viewModel.resumePositionMs(item.path), true)
                                     }
                                 },
@@ -295,7 +315,10 @@ fun SmbLibraryScreen(
                                 ticketManager = ticketManager,
                                 onOpenRightMenu = { selectedItemForMenu = it; isRightMenuOpen = true },
                                 onLeftKey = { if (!isAnyOverlayOpen) focuses.navPane.safeRequestFocus("MoveToNav") },
-                                onFocusedItemChanged = { lastFocusedPath = it.path },
+                                onFocusedItemChanged = {
+                                    lastFocusedPath = it.path
+                                    viewModel.recordFocusedPath(currentPath, it.path)
+                                },
                                 isMenuOpen = isAnyOverlayOpen,
                                 onBackPress = { handleBackPress() },
                                 onTopBarDownRequesterChanged = { topBarDownRequester = it }
@@ -306,10 +329,18 @@ fun SmbLibraryScreen(
                                 historyByPath = smbHistoryByPath,
                                 onItemClick = { item ->
                                     if (item.isDirectory) {
+                                        viewModel.recordFocusedPath(currentPath, item.path)
                                         focuses.loadingSafeHouse.safeRequestFocus("GridDirClick")
                                         viewModel.loadDirectory(item.path)
-                                        ticketManager.issue(FocusTicket.LIST_TOP)
+                                        val savedChild = viewModel.focusedPathForDirectory(item.path)
+                                        if (savedChild != null) {
+                                            lastFocusedPath = savedChild
+                                            ticketManager.issue(FocusTicket.TARGET_ID, path = savedChild)
+                                        } else {
+                                            ticketManager.issue(FocusTicket.LIST_TOP)
+                                        }
                                     } else {
+                                        viewModel.recordFocusedPath(currentPath, item.path)
                                         onFileClick(item, viewModel.resumePositionMs(item.path), true)
                                     }
                                 },
@@ -317,7 +348,10 @@ fun SmbLibraryScreen(
                                 ticketManager = ticketManager,
                                 onOpenRightMenu = { selectedItemForMenu = it; isRightMenuOpen = true },
                                 onLeftKey = { if (!isAnyOverlayOpen) isLeftMenuOverlayOpen = true },
-                                onFocusedItemChanged = { lastFocusedPath = it.path },
+                                onFocusedItemChanged = {
+                                    lastFocusedPath = it.path
+                                    viewModel.recordFocusedPath(currentPath, it.path)
+                                },
                                 isMenuOpen = isAnyOverlayOpen,
                                 onBackPress = { handleBackPress() },
                                 onTopBarDownRequesterChanged = { topBarDownRequester = it }

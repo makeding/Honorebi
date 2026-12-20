@@ -483,7 +483,7 @@ class SettingsRepository @Inject constructor(
     val smbSubtitleEnabled: Flow<String> =
         context.dataStore.data.map { it[SMB_SUBTITLE_ENABLED] ?: "OFF" }
     val smbSubtitleStyle: Flow<String> =
-        context.dataStore.data.map { it[SMB_SUBTITLE_STYLE] ?: "OUTLINE" }
+        context.dataStore.data.map { it[SMB_SUBTITLE_STYLE] ?: "SYSTEM" }
     val smbSubtitleSize: Flow<String> =
         context.dataStore.data.map { it[SMB_SUBTITLE_SIZE] ?: "MEDIUM" }
     val smbTitleMode: Flow<String> =

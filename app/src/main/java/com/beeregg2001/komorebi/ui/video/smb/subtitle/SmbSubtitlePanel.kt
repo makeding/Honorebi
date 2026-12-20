@@ -63,7 +63,7 @@ fun SmbSubtitlePanel(
     selectedTrackId: String?,
     isSubtitleEnabled: Boolean,
     shiftMs: Long,
-    subtitleStyle: SmbSubtitleStyle = SmbSubtitleStyle.OUTLINE,
+    subtitleStyle: SmbSubtitleStyle = SmbSubtitleStyle.SYSTEM,
     subtitleSize: SmbSubtitleSize = SmbSubtitleSize.MEDIUM,
     onSelectOff: () -> Unit,
     onSelectTrack: (SmbSubtitleTrack) -> Unit,
