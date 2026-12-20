@@ -463,9 +463,14 @@ fun HomeContents(
                     timeFormat = timeFormat,
                     isLoading = isHomeLoading,
                     isWatchHistoryReady = isWatchHistoryReady,
+                    continueWatchEntries = continueWatchEntries,
                     onHistoryClick = {
                         clearLastClickedSection()
                         onHistoryClick(it)
+                    },
+                    onJellyfinClick = {
+                        clearLastClickedSection()
+                        onJellyfinClick(it)
                     },
                     onChannelClick = {
                         clearLastClickedSection()

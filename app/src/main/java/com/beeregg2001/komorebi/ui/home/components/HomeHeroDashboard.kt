@@ -66,6 +66,7 @@ import com.beeregg2001.komorebi.R
 import com.beeregg2001.komorebi.common.LocalSpoilerBlurEnabled
 import com.beeregg2001.komorebi.common.ProgramTimeFormatter
 import com.beeregg2001.komorebi.common.maskSpoilerTitle
+import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinVodItem
 import com.beeregg2001.komorebi.data.model.Channel
 import com.beeregg2001.komorebi.data.model.KonomiHistoryProgram
 import com.beeregg2001.komorebi.data.model.RecordedProgram
@@ -98,6 +99,15 @@ private sealed interface QuickResumeTarget {
         val history: KonomiHistoryProgram,
         val channelName: String?,
         val dateLabel: String,
+        val remainingMinutes: Int?,
+        val resumePositionLabel: String,
+        val progress: Float,
+    ) : QuickResumeTarget
+
+    data class Jellyfin(
+        val item: JellyfinVodItem,
+        val title: String,
+        val subtitle: String,
         val remainingMinutes: Int?,
         val resumePositionLabel: String,
         val progress: Float,
@@ -137,7 +147,9 @@ fun QuickResumeHeroCard(
     timeFormat: String,
     isLoading: Boolean = false,
     isWatchHistoryReady: Boolean = true,
+    continueWatchEntries: List<ContinueWatchingEntry> = emptyList(),
     onHistoryClick: (KonomiHistoryProgram) -> Unit,
+    onJellyfinClick: (JellyfinVodItem) -> Unit = {},
     onChannelClick: (Channel) -> Unit,
     onNavigateToTab: (String) -> Unit,
     onHistoryLongClick: ((KonomiHistoryProgram) -> Unit)? = null,
@@ -155,14 +167,52 @@ fun QuickResumeHeroCard(
         timeFormat,
         isLoading,
         isWatchHistoryReady,
+        continueWatchEntries,
     ) {
         val allChannels = groupedChannels.values.flatten()
-        val firstHistory = com.beeregg2001.komorebi.data.watchnext.WatchProgressPolicy
-            .filterInProgressHistory(watchHistory, recentRecordings)
-            .firstOrNull()
+        val firstEntry = continueWatchEntries.firstOrNull()
+        val firstHistory = when (firstEntry) {
+            is ContinueWatchingEntry.History -> firstEntry.item
+            is ContinueWatchingEntry.Jellyfin -> null
+            null -> com.beeregg2001.komorebi.data.watchnext.WatchProgressPolicy
+                .filterInProgressHistory(watchHistory, recentRecordings)
+                .firstOrNull()
+        }
         val firstLastWatched = lastWatchedChannels.firstOrNull()
         val firstHot = hotChannels.firstOrNull()
         when {
+            firstEntry is ContinueWatchingEntry.Jellyfin -> {
+                val item = firstEntry.item
+                val totalSec = (item.runTimeTicks ?: 0L) / 10_000_000.0
+                val posSec = item.playbackPositionTicks / 10_000_000.0
+                val progress = if (totalSec > 0.0) (posSec / totalSec).toFloat().coerceIn(0f, 1f) else 0f
+                val remainingMin = if (totalSec > 0.0) {
+                    ((totalSec - posSec).coerceAtLeast(0.0) / 60.0).toInt().takeIf { it >= 1 }
+                } else null
+                val title = item.seriesName?.takeIf { it.isNotBlank() } ?: item.name
+                val episodeLabel = if (!item.seriesName.isNullOrBlank()) {
+                    listOfNotNull(
+                        item.indexNumber?.let { "第${it}話" },
+                        item.name.takeIf { it.isNotBlank() },
+                    ).joinToString(" · ")
+                } else {
+                    ""
+                }
+                val resumeLabel = formatResumePosition(posSec)
+                val subtitle = listOfNotNull(
+                    episodeLabel.takeIf { it.isNotBlank() },
+                    resumeLabel.takeIf { posSec > 0.0 },
+                ).joinToString(" · ")
+                QuickResumeTarget.Jellyfin(
+                    item = item,
+                    title = title,
+                    subtitle = subtitle,
+                    remainingMinutes = remainingMin,
+                    resumePositionLabel = resumeLabel,
+                    progress = progress,
+                )
+            }
+
             firstHistory != null -> {
                 val program = firstHistory.program
                 val matched = recentRecordings.find { it.id.toString() == program.id }
@@ -236,12 +286,14 @@ fun QuickResumeHeroCard(
     val heroClick: () -> Unit = {
         when (target) {
             is QuickResumeTarget.Recorded -> onHistoryClick(target.history)
+            is QuickResumeTarget.Jellyfin -> onJellyfinClick(target.item)
             is QuickResumeTarget.Live -> onChannelClick(target.channel)
             QuickResumeTarget.Empty -> onNavigateToTab("ライブ")
         }
     }
     val heroLongClick: (() -> Unit)? = when (target) {
         is QuickResumeTarget.Recorded -> onHistoryLongClick?.let { cb -> { cb(target.history) } }
+        is QuickResumeTarget.Jellyfin -> null
         is QuickResumeTarget.Live -> onChannelLongClick?.let { cb -> { cb(target.channel) } }
         QuickResumeTarget.Empty -> null
     }
@@ -316,6 +368,20 @@ fun QuickResumeHeroCard(
                             }
                         }
 
+                        is QuickResumeTarget.Jellyfin -> {
+                            val rightMeta = listOfNotNull(
+                                "Jellyfin",
+                                target.remainingMinutes?.let { "残り ${it}分" },
+                            ).joinToString(" · ")
+                            Text(
+                                text = rightMeta,
+                                style = MaterialTheme.typography.labelMedium.tnum,
+                                color = colors.textSecondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+
                         is QuickResumeTarget.Live -> {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
@@ -366,6 +432,11 @@ fun QuickResumeHeroCard(
                         enabled = spoilerBlurEnabled,
                         isWatched = target.history.playback_position > 5.0,
                     )
+                    is QuickResumeTarget.Jellyfin -> maskSpoilerTitle(
+                        target.title,
+                        enabled = spoilerBlurEnabled,
+                        isWatched = target.progress > 0f,
+                    )
                     is QuickResumeTarget.Live -> target.programTitle
                     QuickResumeTarget.Empty -> "視聴履歴がありません"
                 }
@@ -374,6 +445,7 @@ fun QuickResumeHeroCard(
                         target.dateLabel.takeIf { it.isNotBlank() },
                         target.resumePositionLabel,
                     ).joinToString(" · ")
+                    is QuickResumeTarget.Jellyfin -> target.subtitle
                     is QuickResumeTarget.Live -> target.subtitle
                     QuickResumeTarget.Empty -> ""
                 }
@@ -395,8 +467,13 @@ fun QuickResumeHeroCard(
                 }
             }
 
-            // Bottom: progress bar (if recorded)
-            if (target is QuickResumeTarget.Recorded) {
+            // Bottom: progress bar (if recorded or Jellyfin)
+            val heroProgress = when (target) {
+                is QuickResumeTarget.Recorded -> target.progress
+                is QuickResumeTarget.Jellyfin -> target.progress
+                else -> null
+            }
+            if (heroProgress != null) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -406,7 +483,7 @@ fun QuickResumeHeroCard(
                 ) {
                     Box(
                         modifier = Modifier
-                            .fillMaxWidth(target.progress)
+                            .fillMaxWidth(heroProgress)
                             .fillMaxHeight()
                             .background(colors.accent)
                     )
