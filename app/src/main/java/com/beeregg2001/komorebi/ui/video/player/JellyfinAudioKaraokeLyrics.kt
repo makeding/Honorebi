@@ -1028,21 +1028,30 @@ fun JellyfinAudioKaraokeStage(
 
                     mode == LyricsPresentationMode.PLAIN -> {
                         val plainLines = remember(lyrics) { lyrics.filter { it.text.isNotEmpty() } }
-                        val scrollState = rememberScrollState()
-                        LaunchedEffect(adjustedPosMs, durationMs, plainLines.size) {
-                            if (durationMs > 0L && scrollState.maxValue > 0) {
+                        val plainListState = rememberLazyListState()
+                        val targetPlainIndex = remember(adjustedPosMs, durationMs, plainLines.size) {
+                            if (durationMs <= 0L || plainLines.isEmpty()) {
+                                0
+                            } else {
                                 val fraction = computePlainLyricsScrollFraction(adjustedPosMs, durationMs)
-                                scrollState.scrollTo((scrollState.maxValue * fraction).toInt())
+                                ((plainLines.size - 1) * fraction).toInt().coerceIn(0, plainLines.lastIndex)
                             }
                         }
-                        Column(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .verticalScroll(scrollState)
-                                .padding(vertical = 24.dp),
+                        LaunchedEffect(targetPlainIndex) {
+                            if (plainLines.isNotEmpty()) {
+                                plainListState.scrollToItem(targetPlainIndex)
+                            }
+                        }
+                        LazyColumn(
+                            state = plainListState,
+                            modifier = Modifier.fillMaxSize(),
+                            contentPadding = PaddingValues(vertical = 24.dp),
                             verticalArrangement = Arrangement.spacedBy(14.dp),
                         ) {
-                            plainLines.forEach { line ->
+                            itemsIndexed(
+                                items = plainLines,
+                                key = { index, _ -> "plain:$index" },
+                            ) { _, line ->
                                 RubyLyricText(
                                     text = line.text,
                                     spans = line.ruby,

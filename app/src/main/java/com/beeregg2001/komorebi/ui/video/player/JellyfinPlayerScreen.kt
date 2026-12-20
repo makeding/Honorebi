@@ -1698,17 +1698,13 @@ private fun JellyfinProgramInfoPanel(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(420.dp)
+                .height(440.dp)
                 .background(
                     Brush.verticalGradient(
-                        colors = listOf(
-                            Color.Transparent,
-                            Color.Black.copy(alpha = 0.88f),
-                            Color.Black.copy(alpha = 0.96f),
-                        ),
+                        listOf(Color.Transparent, Color.Black.copy(0.95f)),
                     ),
                 )
-                .padding(horizontal = 64.dp, vertical = 28.dp),
+                .padding(horizontal = 64.dp, vertical = 24.dp),
         ) {
             // Fixed-height Logo / Banner slot (stays empty placeholder when absent)
             Box(
