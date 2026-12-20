@@ -403,6 +403,8 @@ internal fun ColumnScope.SettingCategoryContentHost(
             },
             onRefreshTif = { channelViewModel.fetchChannels() },
             onClick = { controller.recordRestoreTarget(it, SettingsCategory.DEEP_TV) },
+            scrollState = mainScrollState,
+            isDialogOpen = controller.isDialogOpen,
         )
 
         SettingsCategory.PLAYBACK -> {
@@ -724,376 +726,401 @@ internal fun ColumnScope.SettingCategoryContentHost(
             onClick = { controller.recordRestoreTarget(it, SettingsCategory.DATA_BROADCASTING) },
         )
 
-        SettingsCategory.RECORDING -> RecordingSettingsContent(
-            prefs.defaultRecordListView,
-            {
-                controller.activeDialog = SettingDialogState.Selection(
-                    AppStrings.SETTINGS_ITEM_DEFAULT_RECORD_VIEW,
-                    listOf(
-                        AppStrings.SETTINGS_VALUE_VIEW_LIST to "LIST",
-                        AppStrings.SETTINGS_VALUE_VIEW_GRID to "GRID",
-                    ),
-                    prefs.defaultRecordListView,
-                ) {
-                    scope.launch {
-                        repository.saveString(
-                            SettingsRepository.DEFAULT_RECORD_LIST_VIEW,
-                            it,
-                        )
-                    }
-                }
-            },
-            prefs.postRecordingBatchList,
-            {
-                controller.activeDialog = SettingDialogState.BatchInput { n, p ->
-                    viewModel.addPostRecordingBatch(n, p)
-                }
-            },
-            { b ->
-                controller.activeDialog = SettingDialogState.ConfirmClear(
-                    "バッチの削除",
-                    "「${b.name}」を削除しますか？",
-                ) { viewModel.deletePostRecordingBatch(b) }
-            },
-            focusRequesters.itemRequesters(SettingsCategory.RECORDING)[0],
-            focusRequesters.itemRequesters(SettingsCategory.RECORDING)[1],
-            batchItemRs,
-            focusRequesters.categoryRequester(SettingsCategory.RECORDING),
-        ) { controller.recordRestoreTarget(it, SettingsCategory.RECORDING) }
-
-        SettingsCategory.HOME -> HomeDisplaySettingsContent(
-            prefs.pickupGenre,
-            prefs.pickupTime,
-            prefs.excludePaid,
-            prefs.backendType != "TIF",
-            focusRequesters.itemRequesters(SettingsCategory.HOME)[0],
-            focusRequesters.itemRequesters(SettingsCategory.HOME)[1],
-            focusRequesters.itemRequesters(SettingsCategory.HOME)[2],
-            focusRequesters.categoryRequester(SettingsCategory.HOME),
-            {
-                controller.activeDialog = SettingDialogState.Selection(
-                    AppStrings.DIALOG_PICKUP_GENRE_TITLE,
-                    listOf(
-                        "アニメ" to "アニメ",
-                        "映画" to "映画",
-                        "ドラマ" to "ドラマ",
-                        "スポーツ" to "スポーツ",
-                        "音楽" to "音楽",
-                        "バラエティ" to "バラエティ",
-                        "ドキュメンタリー" to "ドキュメンタリー",
-                    ),
-                    prefs.pickupGenre,
-                ) {
-                    scope.launch {
-                        repository.saveString(
-                            SettingsRepository.HOME_PICKUP_GENRE,
-                            it,
-                        )
-                    }
-                }
-            },
-            {
-                controller.activeDialog = SettingDialogState.Selection(
-                    AppStrings.DIALOG_PICKUP_TIME_TITLE,
-                    listOf(
-                        "自動" to "自動",
-                        "朝" to "朝",
-                        "昼" to "昼",
-                        "夜" to "夜",
-                    ),
-                    prefs.pickupTime,
-                ) {
-                    scope.launch {
-                        repository.saveString(
-                            SettingsRepository.HOME_PICKUP_TIME,
-                            it,
-                        )
-                    }
-                }
-            },
-            {
-                scope.launch {
-                    repository.saveString(
-                        SettingsRepository.EXCLUDE_PAID_BROADCASTS,
-                        if (prefs.excludePaid == "ON") "OFF" else "ON",
+        SettingsCategory.DISPLAY -> {
+            val appearanceFirstR = remember { FocusRequester() }
+            val homeSectionCount = com.beeregg2001.komorebi.data.HomeSection.entries.count {
+                prefs.homeSectionVisibility.isEnabled(it)
+            }
+            val displaySidebarR = focusRequesters.categoryRequester(SettingsCategory.DISPLAY)
+            DisplayHubSettingsContent(
+                firstRowR = focusRequesters.itemRequesters(SettingsCategory.DISPLAY)[0],
+                sidebarR = displaySidebarR,
+                scrollState = mainScrollState,
+                isDialogOpen = controller.isDialogOpen,
+                appearanceSummary = "${prefs.timeFormat}・スクリーンセーバー ${if (screensaverEnabled) "ON" else "OFF"}",
+                homeSummary = "${homeSectionCount}/${com.beeregg2001.komorebi.data.HomeSection.entries.size} セクション表示",
+                launcherSummary = if (prefs.hideAppsTab) "アプリタブ非表示" else "${prefs.launcherAppColumns}列",
+                epgSummary = "${prefs.epgColumnCount}ch・${prefs.epgVisibleHours}時間",
+                recordingSummary = "${if (prefs.defaultRecordListView == "GRID") "グリッド" else "リスト"}・バッチ ${prefs.postRecordingBatchList.size} 件",
+                onClick = { controller.recordRestoreTarget(it, SettingsCategory.DISPLAY) },
+                appearanceContent = { _, _ ->
+                    DisplaySettingsContent(
+                        isLightTheme || prefs.currentThemeName == "KOMOREBI_DAY" || prefs.currentThemeName == "KYLE_DAY",
+                        themeSeason,
+                        prefs,
+                        appearanceFirstR,
+                        focusRequesters.itemRequesters(SettingsCategory.DISPLAY)[1],
+                        focusRequesters.itemRequesters(SettingsCategory.DISPLAY)[2],
+                        focusRequesters.itemRequesters(SettingsCategory.DISPLAY)[3],
+                        displaySidebarR,
+                        {
+                            controller.activeDialog = SettingDialogState.Selection(
+                                AppStrings.SETTINGS_ITEM_BASE_THEME,
+                                listOf(
+                                    AppStrings.SETTINGS_VALUE_THEME_DARK to "DARK",
+                                    AppStrings.SETTINGS_VALUE_THEME_LIGHT to "LIGHT",
+                                    "時間連動テーマ" to "TIME_LINKED",
+                                ),
+                                if (prefs.currentThemeName.startsWith("KOMOREBI") ||
+                                    prefs.currentThemeName.startsWith("KYLE")
+                                ) {
+                                    "TIME_LINKED"
+                                } else if (isLightTheme) {
+                                    "LIGHT"
+                                } else {
+                                    "DARK"
+                                },
+                            ) {
+                                val nt = when (it) {
+                                    "TIME_LINKED" -> "KOMOREBI"
+                                    "DARK" -> getThemeFromModeAndSeason(true, "DEFAULT")
+                                    "LIGHT" -> getThemeFromModeAndSeason(false, "DEFAULT")
+                                    else -> "MONOTONE"
+                                }
+                                scope.launch {
+                                    repository.saveString(
+                                        SettingsRepository.APP_THEME,
+                                        nt,
+                                    )
+                                }
+                            }
+                        },
+                        {
+                            controller.activeDialog = SettingDialogState.Selection(
+                                AppStrings.SETTINGS_ITEM_THEME_COLOR,
+                                if (prefs.currentThemeName.startsWith("KOMOREBI") ||
+                                    prefs.currentThemeName.startsWith("KYLE")
+                                ) {
+                                    listOf(
+                                        "木漏れ日セット" to "KOMOREBI",
+                                        "カイルセット" to "KYLE",
+                                    )
+                                } else {
+                                    listOf(
+                                        AppStrings.SETTINGS_VALUE_SEASON_DEFAULT to "DEFAULT",
+                                        AppStrings.SETTINGS_VALUE_SEASON_SPRING to "SPRING",
+                                        AppStrings.SETTINGS_VALUE_SEASON_SUMMER to "SUMMER",
+                                        AppStrings.SETTINGS_VALUE_SEASON_AUTUMN to "AUTUMN",
+                                        AppStrings.SETTINGS_VALUE_SEASON_WINTER to "WINTER",
+                                        AppStrings.SETTINGS_VALUE_SEASON_BLUE to "BLUE",
+                                    )
+                                },
+                                themeSeason,
+                            ) {
+                                scope.launch {
+                                    repository.saveString(
+                                        SettingsRepository.APP_THEME,
+                                        if (it == "KOMOREBI" || it == "KYLE") {
+                                            it
+                                        } else {
+                                            getThemeFromModeAndSeason(!isLightTheme, it)
+                                        },
+                                    )
+                                }
+                            }
+                        },
+                        {
+                            controller.activeDialog = SettingDialogState.Selection(
+                                "時刻の表示形式",
+                                TIME_FORMAT_OPTIONS,
+                                prefs.timeFormat,
+                            ) { viewModel.updateTimeFormat(it) }
+                        },
+                        { viewModel.toggleHideSubChannels() },
+                        screensaverEnabled,
+                        screensaverTimeout,
+                        screensaverPlayerTimeout,
+                        screensaverPlayerStyle,
+                        playerEndSleepMinutes,
+                        screensaverInterval,
+                        screensaverTransition,
+                        screensaverImageCount,
+                        focusRequesters.itemRequesters(SettingsCategory.DISPLAY)[4],
+                        focusRequesters.itemRequesters(SettingsCategory.DISPLAY)[5],
+                        focusRequesters.itemRequesters(SettingsCategory.DISPLAY)[6],
+                        focusRequesters.itemRequesters(SettingsCategory.DISPLAY)[7],
+                        focusRequesters.itemRequesters(SettingsCategory.DISPLAY)[8],
+                        focusRequesters.itemRequesters(SettingsCategory.DISPLAY)[9],
+                        focusRequesters.itemRequesters(SettingsCategory.DISPLAY)[10],
+                        focusRequesters.itemRequesters(SettingsCategory.DISPLAY)[11],
+                        focusRequesters.itemRequesters(SettingsCategory.DISPLAY)[12],
+                        { viewModel.setScreensaverEnabled(!screensaverEnabled) },
+                        { viewModel.setScreensaverTimeoutMinutes(when (screensaverTimeout) { 1 -> 2; 2 -> 5; 5 -> 10; 10 -> 15; else -> 1 }) },
+                        { viewModel.setScreensaverPlayerTimeoutMinutes(when (screensaverPlayerTimeout) { 1 -> 2; 2 -> 5; 5 -> 10; 10 -> 15; else -> 1 }) },
+                        { viewModel.setScreensaverPlayerStyle(if (screensaverPlayerStyle == "PLAYER") "SLIDESHOW" else "PLAYER") },
+                        { viewModel.setPlayerEndSleepMinutes(when (playerEndSleepMinutes) { 0 -> 15; 15 -> 30; 30 -> 60; 60 -> 120; else -> 0 }) },
+                        { viewModel.setScreensaverIntervalSeconds(when (screensaverInterval) { 5 -> 15; 15 -> 30; 30 -> 60; else -> 5 }) },
+                        { viewModel.setScreensaverTransition(when (screensaverTransition) { "FADE" -> "SLIDE"; "SLIDE" -> "NONE"; else -> "FADE" }) },
+                        { controller.showInternalImagePicker = true },
+                        { controller.screensaverPreview = true },
+                        onClick = { controller.recordRestoreTarget(it, SettingsCategory.DISPLAY) },
+                        screensaverPlayerPreviewR = focusRequesters.screensaverPlayerPreviewRequester,
+                        onPreviewScreensaverPlayer = { controller.screensaverPlayerPreview = true },
+                        screensaverShowUpcoming = screensaverShowUpcoming,
+                        screensaverUpcomingR = focusRequesters.screensaverUpcomingRequester,
+                        onToggleScreensaverUpcoming = { viewModel.setScreensaverShowUpcoming(!screensaverShowUpcoming) },
+                        screensaverGalleryR = focusRequesters.screensaverGalleryRequester,
+                        onShowScreensaverGallery = { controller.showScreensaverGallery = true },
+                        showBangumiChineseInfoR = focusRequesters.itemRequesters(SettingsCategory.DISPLAY)[13],
+                        onToggleShowBangumiChineseInfo = { viewModel.toggleShowBangumiChineseInfo() },
+                        playerClockModeR = focusRequesters.playerClockModeRequester,
+                        onEditPlayerClockMode = {
+                            controller.activeDialog = SettingDialogState.Selection(
+                                "プレイヤーの時計",
+                                PlayerClockMode.entries.map { it.label to it.name },
+                                prefs.playerClockMode.name,
+                            ) { viewModel.updatePlayerClockMode(it) }
+                        },
+                        liveProgramTransitionR = focusRequesters.liveProgramTransitionRequester,
+                        onToggleLiveProgramTransition = { viewModel.toggleShowLiveProgramTransitionTitle() },
+                        screensaverWebUploadR = focusRequesters.screensaverWebUploadRequester,
+                        onOpenScreensaverWebUpload = {
+                            controller.activeDialog = SettingDialogState.ScreensaverWebSetup
+                        },
+                        screensaverSleepMinutes = screensaverSleepMinutes,
+                        onCycleScreensaverSleep = {
+                            viewModel.setScreensaverSleepMinutes(
+                                when (screensaverSleepMinutes) {
+                                    0 -> 10
+                                    10 -> 15
+                                    15 -> 30
+                                    30 -> 60
+                                    60 -> 120
+                                    else -> 0
+                                }
+                            )
+                        },
+                        noSignalAllowSleep = noSignalAllowSleep,
+                        onToggleNoSignalAllowSleep = {
+                            viewModel.setNoSignalAllowSleep(!noSignalAllowSleep)
+                        },
                     )
-                }
-            },
-            sectionVisibility = prefs.homeSectionVisibility,
-            sectionRs = focusRequesters.itemRequesters(SettingsCategory.HOME).drop(3),
-            onToggleSection = { section ->
-                scope.launch {
-                    repository.setHomeSectionEnabled(
-                        section,
-                        !prefs.homeSectionVisibility.isEnabled(section),
+                },
+                homeContent = { _, _ ->
+                    HomeDisplaySettingsContent(
+                        prefs.pickupGenre,
+                        prefs.pickupTime,
+                        prefs.excludePaid,
+                        prefs.backendType != "TIF",
+                        focusRequesters.homeRequesters[0],
+                        focusRequesters.homeRequesters[1],
+                        focusRequesters.homeRequesters[2],
+                        displaySidebarR,
+                        {
+                            controller.activeDialog = SettingDialogState.Selection(
+                                AppStrings.DIALOG_PICKUP_GENRE_TITLE,
+                                listOf(
+                                    "アニメ" to "アニメ",
+                                    "映画" to "映画",
+                                    "ドラマ" to "ドラマ",
+                                    "スポーツ" to "スポーツ",
+                                    "音楽" to "音楽",
+                                    "バラエティ" to "バラエティ",
+                                    "ドキュメンタリー" to "ドキュメンタリー",
+                                ),
+                                prefs.pickupGenre,
+                            ) {
+                                scope.launch {
+                                    repository.saveString(
+                                        SettingsRepository.HOME_PICKUP_GENRE,
+                                        it,
+                                    )
+                                }
+                            }
+                        },
+                        {
+                            controller.activeDialog = SettingDialogState.Selection(
+                                AppStrings.DIALOG_PICKUP_TIME_TITLE,
+                                listOf(
+                                    "自動" to "自動",
+                                    "朝" to "朝",
+                                    "昼" to "昼",
+                                    "夜" to "夜",
+                                ),
+                                prefs.pickupTime,
+                            ) {
+                                scope.launch {
+                                    repository.saveString(
+                                        SettingsRepository.HOME_PICKUP_TIME,
+                                        it,
+                                    )
+                                }
+                            }
+                        },
+                        {
+                            scope.launch {
+                                repository.saveString(
+                                    SettingsRepository.EXCLUDE_PAID_BROADCASTS,
+                                    if (prefs.excludePaid == "ON") "OFF" else "ON",
+                                )
+                            }
+                        },
+                        sectionVisibility = prefs.homeSectionVisibility,
+                        sectionRs = focusRequesters.homeRequesters.drop(3),
+                        onToggleSection = { section ->
+                            scope.launch {
+                                repository.setHomeSectionEnabled(
+                                    section,
+                                    !prefs.homeSectionVisibility.isEnabled(section),
+                                )
+                            }
+                        },
+                    ) { controller.recordRestoreTarget(it, SettingsCategory.DISPLAY) }
+                },
+                launcherContent = { _, _ ->
+                    LauncherSettingsContent(
+                        showAppsTab = !prefs.hideAppsTab,
+                        appColumns = prefs.launcherAppColumns,
+                        showAppLabels = !prefs.hideLauncherAppLabels,
+                        uiSoundEffectsMode = prefs.uiSoundEffectsMode,
+                        focusScrollMode = prefs.focusScrollMode,
+                        environment = homeEnvironment,
+                        isDefaultHome = isDefaultHome,
+                        itemRs = focusRequesters.launcherRequesters,
+                        sidebarR = displaySidebarR,
+                        onToggleAppsTab = { viewModel.toggleHideAppsTab() },
+                        onEditColumns = {
+                            controller.activeDialog = SettingDialogState.Selection(
+                                AppStrings.SETTINGS_ITEM_LAUNCHER_APP_COLUMNS,
+                                listOf(
+                                    AppStrings.SETTINGS_VALUE_LAUNCHER_COLUMNS_AUTO to "AUTO",
+                                    "4列" to "4",
+                                    "5列" to "5",
+                                    "6列" to "6",
+                                    "7列" to "7",
+                                    "8列" to "8",
+                                ),
+                                prefs.launcherAppColumns,
+                            ) { viewModel.updateLauncherAppColumns(it) }
+                        },
+                        onToggleAppLabels = {
+                            scope.launch {
+                                repository.saveBoolean(
+                                    SettingsRepository.HIDE_LAUNCHER_APP_LABELS,
+                                    !prefs.hideLauncherAppLabels,
+                                )
+                            }
+                        },
+                        onEditUiSoundEffectsMode = {
+                            controller.activeDialog = SettingDialogState.Selection(
+                                "UI マイクロ効果音",
+                                com.beeregg2001.komorebi.common.UiSoundEffectMode.entries.map {
+                                    it.label to it.name
+                                },
+                                prefs.uiSoundEffectsMode.name,
+                            ) { selected ->
+                                viewModel.updateUiSoundEffectsMode(
+                                    com.beeregg2001.komorebi.common.UiSoundEffectMode.fromPreference(selected)
+                                )
+                            }
+                        },
+                        onEditFocusScrollMode = {
+                            controller.activeDialog = SettingDialogState.Selection(
+                                "フォーカス移動時のスクロール",
+                                com.beeregg2001.komorebi.data.FocusScrollMode.entries.map {
+                                    it.label to it.name
+                                },
+                                prefs.focusScrollMode.name,
+                            ) { selected ->
+                                viewModel.updateFocusScrollMode(
+                                    com.beeregg2001.komorebi.data.FocusScrollMode.fromPreference(selected)
+                                )
+                            }
+                        },
+                        onOpenDefaultHomeGuide = {
+                            onRefreshDefaultHome()
+                            controller.activeDialog = SettingDialogState.DefaultHomeGuide
+                        },
+                        onClick = { controller.recordRestoreTarget(it, SettingsCategory.DISPLAY) },
                     )
-                }
-            },
-        ) { controller.recordRestoreTarget(it, SettingsCategory.HOME) }
-
-        SettingsCategory.LAUNCHER -> LauncherSettingsContent(
-            showAppsTab = !prefs.hideAppsTab,
-            appColumns = prefs.launcherAppColumns,
-            showAppLabels = !prefs.hideLauncherAppLabels,
-            uiSoundEffectsMode = prefs.uiSoundEffectsMode,
-            focusScrollMode = prefs.focusScrollMode,
-            environment = homeEnvironment,
-            isDefaultHome = isDefaultHome,
-            itemRs = focusRequesters.itemRequesters(SettingsCategory.LAUNCHER),
-            sidebarR = focusRequesters.categoryRequester(SettingsCategory.LAUNCHER),
-            onToggleAppsTab = { viewModel.toggleHideAppsTab() },
-            onEditColumns = {
-                controller.activeDialog = SettingDialogState.Selection(
-                    AppStrings.SETTINGS_ITEM_LAUNCHER_APP_COLUMNS,
-                    listOf(
-                        AppStrings.SETTINGS_VALUE_LAUNCHER_COLUMNS_AUTO to "AUTO",
-                        "4列" to "4",
-                        "5列" to "5",
-                        "6列" to "6",
-                        "7列" to "7",
-                        "8列" to "8",
-                    ),
-                    prefs.launcherAppColumns,
-                ) { viewModel.updateLauncherAppColumns(it) }
-            },
-            onToggleAppLabels = {
-                scope.launch {
-                    repository.saveBoolean(
-                        SettingsRepository.HIDE_LAUNCHER_APP_LABELS,
-                        !prefs.hideLauncherAppLabels,
+                },
+                epgContent = { _, _ ->
+                    EpgSettingsContent(
+                        pref = prefs,
+                        onEditColumn = {
+                            controller.activeDialog = SettingDialogState.Selection(
+                                "表示チャンネル数",
+                                listOf(
+                                    "5チャンネル" to "5",
+                                    "7チャンネル" to "7",
+                                    "9チャンネル" to "9",
+                                    "11チャンネル" to "11",
+                                ),
+                                prefs.epgColumnCount,
+                            ) { viewModel.updateEpgColumnCount(it) }
+                        },
+                        onEditHour = {
+                            controller.activeDialog = SettingDialogState.Selection(
+                                "表示時間数 (縦幅)",
+                                listOf(
+                                    "4時間" to "4",
+                                    "6時間" to "6",
+                                    "8時間" to "8",
+                                    "12時間" to "12",
+                                ),
+                                prefs.epgVisibleHours,
+                            ) { viewModel.updateEpgVisibleHours(it) }
+                        },
+                        onEditFontSize = {
+                            controller.activeDialog = SettingDialogState.Selection(
+                                "文字サイズ",
+                                listOf(
+                                    "80%" to "0.8",
+                                    "90%" to "0.9",
+                                    "100% (標準)" to "1.0",
+                                    "110%" to "1.1",
+                                    "120%" to "1.2",
+                                ),
+                                prefs.epgFontSizeScale,
+                            ) { viewModel.updateEpgFontSizeScale(it) }
+                        },
+                        colR = focusRequesters.epgRequesters[0],
+                        hourR = focusRequesters.epgRequesters[1],
+                        fontR = focusRequesters.epgRequesters[2],
+                        sidebarR = displaySidebarR,
+                        onClick = { controller.recordRestoreTarget(it, SettingsCategory.DISPLAY) },
                     )
-                }
-            },
-            onEditUiSoundEffectsMode = {
-                controller.activeDialog = SettingDialogState.Selection(
-                    "UI マイクロ効果音",
-                    com.beeregg2001.komorebi.common.UiSoundEffectMode.entries.map {
-                        it.label to it.name
-                    },
-                    prefs.uiSoundEffectsMode.name,
-                ) { selected ->
-                    viewModel.updateUiSoundEffectsMode(
-                        com.beeregg2001.komorebi.common.UiSoundEffectMode.fromPreference(selected)
-                    )
-                }
-            },
-            onEditFocusScrollMode = {
-                controller.activeDialog = SettingDialogState.Selection(
-                    "フォーカス移動時のスクロール",
-                    com.beeregg2001.komorebi.data.FocusScrollMode.entries.map {
-                        it.label to it.name
-                    },
-                    prefs.focusScrollMode.name,
-                ) { selected ->
-                    viewModel.updateFocusScrollMode(
-                        com.beeregg2001.komorebi.data.FocusScrollMode.fromPreference(selected)
-                    )
-                }
-            },
-            onOpenDefaultHomeGuide = {
-                onRefreshDefaultHome()
-                controller.activeDialog = SettingDialogState.DefaultHomeGuide
-            },
-            onClick = { controller.recordRestoreTarget(it, SettingsCategory.LAUNCHER) },
-        )
-
-        SettingsCategory.DISPLAY -> DisplaySettingsContent(
-            isLightTheme || prefs.currentThemeName == "KOMOREBI_DAY" || prefs.currentThemeName == "KYLE_DAY",
-            themeSeason,
-            prefs,
-            focusRequesters.itemRequesters(SettingsCategory.DISPLAY)[0],
-            focusRequesters.itemRequesters(SettingsCategory.DISPLAY)[1],
-            focusRequesters.itemRequesters(SettingsCategory.DISPLAY)[2],
-            focusRequesters.itemRequesters(SettingsCategory.DISPLAY)[3],
-            focusRequesters.categoryRequester(SettingsCategory.DISPLAY),
-            {
-                controller.activeDialog = SettingDialogState.Selection(
-                    AppStrings.SETTINGS_ITEM_BASE_THEME,
-                    listOf(
-                        AppStrings.SETTINGS_VALUE_THEME_DARK to "DARK",
-                        AppStrings.SETTINGS_VALUE_THEME_LIGHT to "LIGHT",
-                        "時間連動テーマ" to "TIME_LINKED",
-                    ),
-                    if (prefs.currentThemeName.startsWith("KOMOREBI") ||
-                        prefs.currentThemeName.startsWith("KYLE")
-                    ) {
-                        "TIME_LINKED"
-                    } else if (isLightTheme) {
-                        "LIGHT"
-                    } else {
-                        "DARK"
-                    },
-                ) {
-                    val nt = when (it) {
-                        "TIME_LINKED" -> "KOMOREBI"
-                        "DARK" -> getThemeFromModeAndSeason(true, "DEFAULT")
-                        "LIGHT" -> getThemeFromModeAndSeason(false, "DEFAULT")
-                        else -> "MONOTONE"
-                    }
-                    scope.launch {
-                        repository.saveString(
-                            SettingsRepository.APP_THEME,
-                            nt,
-                        )
-                    }
-                }
-            },
-            {
-                controller.activeDialog = SettingDialogState.Selection(
-                    AppStrings.SETTINGS_ITEM_THEME_COLOR,
-                    if (prefs.currentThemeName.startsWith("KOMOREBI") ||
-                        prefs.currentThemeName.startsWith("KYLE")
-                    ) {
-                        listOf(
-                            "木漏れ日セット" to "KOMOREBI",
-                            "カイルセット" to "KYLE",
-                        )
-                    } else {
-                        listOf(
-                            AppStrings.SETTINGS_VALUE_SEASON_DEFAULT to "DEFAULT",
-                            AppStrings.SETTINGS_VALUE_SEASON_SPRING to "SPRING",
-                            AppStrings.SETTINGS_VALUE_SEASON_SUMMER to "SUMMER",
-                            AppStrings.SETTINGS_VALUE_SEASON_AUTUMN to "AUTUMN",
-                            AppStrings.SETTINGS_VALUE_SEASON_WINTER to "WINTER",
-                            AppStrings.SETTINGS_VALUE_SEASON_BLUE to "BLUE",
-                        )
-                    },
-                    themeSeason,
-                ) {
-                    scope.launch {
-                        repository.saveString(
-                            SettingsRepository.APP_THEME,
-                            if (it == "KOMOREBI" || it == "KYLE") {
-                                it
-                            } else {
-                                getThemeFromModeAndSeason(!isLightTheme, it)
-                            },
-                        )
-                    }
-                }
-            },
-            {
-                controller.activeDialog = SettingDialogState.Selection(
-                    "時刻の表示形式",
-                    TIME_FORMAT_OPTIONS,
-                    prefs.timeFormat,
-                ) { viewModel.updateTimeFormat(it) }
-            },
-            { viewModel.toggleHideSubChannels() },
-            screensaverEnabled,
-            screensaverTimeout,
-            screensaverPlayerTimeout,
-            screensaverPlayerStyle,
-            playerEndSleepMinutes,
-            screensaverInterval,
-            screensaverTransition,
-            screensaverImageCount,
-            focusRequesters.itemRequesters(SettingsCategory.DISPLAY)[4],
-            focusRequesters.itemRequesters(SettingsCategory.DISPLAY)[5],
-            focusRequesters.itemRequesters(SettingsCategory.DISPLAY)[6],
-            focusRequesters.itemRequesters(SettingsCategory.DISPLAY)[7],
-            focusRequesters.itemRequesters(SettingsCategory.DISPLAY)[8],
-            focusRequesters.itemRequesters(SettingsCategory.DISPLAY)[9],
-            focusRequesters.itemRequesters(SettingsCategory.DISPLAY)[10],
-            focusRequesters.itemRequesters(SettingsCategory.DISPLAY)[11],
-            focusRequesters.itemRequesters(SettingsCategory.DISPLAY)[12],
-            { viewModel.setScreensaverEnabled(!screensaverEnabled) },
-            { viewModel.setScreensaverTimeoutMinutes(when (screensaverTimeout) { 1 -> 2; 2 -> 5; 5 -> 10; 10 -> 15; else -> 1 }) },
-            { viewModel.setScreensaverPlayerTimeoutMinutes(when (screensaverPlayerTimeout) { 1 -> 2; 2 -> 5; 5 -> 10; 10 -> 15; else -> 1 }) },
-            { viewModel.setScreensaverPlayerStyle(if (screensaverPlayerStyle == "PLAYER") "SLIDESHOW" else "PLAYER") },
-            { viewModel.setPlayerEndSleepMinutes(when (playerEndSleepMinutes) { 0 -> 15; 15 -> 30; 30 -> 60; 60 -> 120; else -> 0 }) },
-            { viewModel.setScreensaverIntervalSeconds(when (screensaverInterval) { 5 -> 15; 15 -> 30; 30 -> 60; else -> 5 }) },
-            { viewModel.setScreensaverTransition(when (screensaverTransition) { "FADE" -> "SLIDE"; "SLIDE" -> "NONE"; else -> "FADE" }) },
-            { controller.showInternalImagePicker = true },
-            { controller.screensaverPreview = true },
-            onClick = { controller.recordRestoreTarget(it, SettingsCategory.DISPLAY) },
-            screensaverPlayerPreviewR = focusRequesters.screensaverPlayerPreviewRequester,
-            onPreviewScreensaverPlayer = { controller.screensaverPlayerPreview = true },
-            screensaverShowUpcoming = screensaverShowUpcoming,
-            screensaverUpcomingR = focusRequesters.screensaverUpcomingRequester,
-            onToggleScreensaverUpcoming = { viewModel.setScreensaverShowUpcoming(!screensaverShowUpcoming) },
-            screensaverGalleryR = focusRequesters.screensaverGalleryRequester,
-            onShowScreensaverGallery = { controller.showScreensaverGallery = true },
-            showBangumiChineseInfoR = focusRequesters.itemRequesters(SettingsCategory.DISPLAY)[13],
-            onToggleShowBangumiChineseInfo = { viewModel.toggleShowBangumiChineseInfo() },
-            playerClockModeR = focusRequesters.playerClockModeRequester,
-            onEditPlayerClockMode = {
-                controller.activeDialog = SettingDialogState.Selection(
-                    "プレイヤーの時計",
-                    PlayerClockMode.entries.map { it.label to it.name },
-                    prefs.playerClockMode.name,
-                ) { viewModel.updatePlayerClockMode(it) }
-            },
-            liveProgramTransitionR = focusRequesters.liveProgramTransitionRequester,
-            onToggleLiveProgramTransition = { viewModel.toggleShowLiveProgramTransitionTitle() },
-            screensaverWebUploadR = focusRequesters.screensaverWebUploadRequester,
-            onOpenScreensaverWebUpload = {
-                controller.activeDialog = SettingDialogState.ScreensaverWebSetup
-            },
-            screensaverSleepMinutes = screensaverSleepMinutes,
-            onCycleScreensaverSleep = {
-                viewModel.setScreensaverSleepMinutes(
-                    when (screensaverSleepMinutes) {
-                        0 -> 10
-                        10 -> 15
-                        15 -> 30
-                        30 -> 60
-                        60 -> 120
-                        else -> 0
-                    }
-                )
-            },
-            noSignalAllowSleep = noSignalAllowSleep,
-            onToggleNoSignalAllowSleep = {
-                viewModel.setNoSignalAllowSleep(!noSignalAllowSleep)
-            },
-        )
-
-        SettingsCategory.EPG -> EpgSettingsContent(
-            pref = prefs,
-            onEditColumn = {
-                controller.activeDialog = SettingDialogState.Selection(
-                    "表示チャンネル数",
-                    listOf(
-                        "5チャンネル" to "5",
-                        "7チャンネル" to "7",
-                        "9チャンネル" to "9",
-                        "11チャンネル" to "11",
-                    ),
-                    prefs.epgColumnCount,
-                ) { viewModel.updateEpgColumnCount(it) }
-            },
-            onEditHour = {
-                controller.activeDialog = SettingDialogState.Selection(
-                    "表示時間数 (縦幅)",
-                    listOf(
-                        "4時間" to "4",
-                        "6時間" to "6",
-                        "8時間" to "8",
-                        "12時間" to "12",
-                    ),
-                    prefs.epgVisibleHours,
-                ) { viewModel.updateEpgVisibleHours(it) }
-            },
-            onEditFontSize = {
-                controller.activeDialog = SettingDialogState.Selection(
-                    "文字サイズ",
-                    listOf(
-                        "80%" to "0.8",
-                        "90%" to "0.9",
-                        "100% (標準)" to "1.0",
-                        "110%" to "1.1",
-                        "120%" to "1.2",
-                    ),
-                    prefs.epgFontSizeScale,
-                ) { viewModel.updateEpgFontSizeScale(it) }
-            },
-            colR = focusRequesters.itemRequesters(SettingsCategory.EPG)[0],
-            hourR = focusRequesters.itemRequesters(SettingsCategory.EPG)[1],
-            fontR = focusRequesters.itemRequesters(SettingsCategory.EPG)[2],
-            sidebarR = focusRequesters.categoryRequester(SettingsCategory.EPG),
-            onClick = { controller.recordRestoreTarget(it, SettingsCategory.EPG) },
-        )
+                },
+                recordingContent = { _, _ ->
+                    RecordingSettingsContent(
+                        prefs.defaultRecordListView,
+                        {
+                            controller.activeDialog = SettingDialogState.Selection(
+                                AppStrings.SETTINGS_ITEM_DEFAULT_RECORD_VIEW,
+                                listOf(
+                                    AppStrings.SETTINGS_VALUE_VIEW_LIST to "LIST",
+                                    AppStrings.SETTINGS_VALUE_VIEW_GRID to "GRID",
+                                ),
+                                prefs.defaultRecordListView,
+                            ) {
+                                scope.launch {
+                                    repository.saveString(
+                                        SettingsRepository.DEFAULT_RECORD_LIST_VIEW,
+                                        it,
+                                    )
+                                }
+                            }
+                        },
+                        prefs.postRecordingBatchList,
+                        {
+                            controller.activeDialog = SettingDialogState.BatchInput { n, p ->
+                                viewModel.addPostRecordingBatch(n, p)
+                            }
+                        },
+                        { b ->
+                            controller.activeDialog = SettingDialogState.ConfirmClear(
+                                "バッチの削除",
+                                "「${b.name}」を削除しますか？",
+                            ) { viewModel.deletePostRecordingBatch(b) }
+                        },
+                        focusRequesters.recordingRequesters[0],
+                        focusRequesters.recordingRequesters[1],
+                        batchItemRs,
+                        displaySidebarR,
+                    ) { controller.recordRestoreTarget(it, SettingsCategory.DISPLAY) }
+                },
+            )
+        }
 
         SettingsCategory.COMMENT -> CommentSettingsContent(
             prefs.commentDefaultDisplay,

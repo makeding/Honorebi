@@ -361,26 +361,10 @@ class SettingsViewModel @Inject constructor(
         SharingStarted.WhileSubscribed(5000),
         "OFF"
     )
-    val labAnnictIntegration: StateFlow<String> = settingsRepository.labAnnictIntegration.stateIn(
-        viewModelScope,
-        SharingStarted.WhileSubscribed(5000),
-        "OFF"
-    )
-    val labShobocalIntegration: StateFlow<String> =
-        settingsRepository.labShobocalIntegration.stateIn(
-            viewModelScope,
-            SharingStarted.WhileSubscribed(5000),
-            "OFF"
-        )
     val labAllowMirakurunDual: StateFlow<String> = settingsRepository.labAllowMirakurunDual.stateIn(
         viewModelScope,
         SharingStarted.WhileSubscribed(5000),
         "OFF"
-    )
-    val defaultPostCommand: StateFlow<String> = settingsRepository.defaultPostCommand.stateIn(
-        viewModelScope,
-        SharingStarted.WhileSubscribed(5000),
-        ""
     )
     val startupChannel: StateFlow<String> = settingsRepository.startupChannel.stateIn(
         viewModelScope,

@@ -281,10 +281,7 @@ class SettingsRepository @Inject constructor(
         val RECORDED_SEEK_STEP_SECONDS = stringPreferencesKey("recorded_seek_step_seconds")
         val PREFER_ORIGINAL_MPEG_TS = stringPreferencesKey("prefer_original_mpeg_ts")
 
-        val LAB_ANNICT_INTEGRATION = stringPreferencesKey("lab_annict_integration")
-        val LAB_SHOBOCAL_INTEGRATION = stringPreferencesKey("lab_shobocal_integration")
         val LAB_ALLOW_MIRAKURUN_DUAL = stringPreferencesKey("lab_allow_mirakurun_dual")
-        val DEFAULT_POST_COMMAND = stringPreferencesKey("default_post_command")
         val POST_RECORDING_BATCH_LIST = stringPreferencesKey("post_recording_batch_list")
         val GEMINI_API_KEY = stringPreferencesKey("gemini_api_key")
         val ENABLE_AI_NORMALIZATION = stringPreferencesKey("enable_ai_normalization")
@@ -509,14 +506,8 @@ class SettingsRepository @Inject constructor(
     }
     val preferOriginalMpegTs: Flow<String> =
         context.dataStore.data.map { it[PREFER_ORIGINAL_MPEG_TS] ?: "OFF" }
-    val labAnnictIntegration: Flow<String> =
-        context.dataStore.data.map { it[LAB_ANNICT_INTEGRATION] ?: "OFF" }
-    val labShobocalIntegration: Flow<String> =
-        context.dataStore.data.map { it[LAB_SHOBOCAL_INTEGRATION] ?: "OFF" }
     val labAllowMirakurunDual: Flow<String> =
         context.dataStore.data.map { it[LAB_ALLOW_MIRAKURUN_DUAL] ?: "OFF" }
-    val defaultPostCommand: Flow<String> =
-        context.dataStore.data.map { it[DEFAULT_POST_COMMAND] ?: "" }
     val postRecordingBatchList: Flow<String> =
         context.dataStore.data.map { it[POST_RECORDING_BATCH_LIST] ?: "[]" }
     val geminiApiKey: Flow<String> = context.dataStore.data.map { it[GEMINI_API_KEY] ?: "" }

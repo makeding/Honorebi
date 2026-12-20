@@ -23,12 +23,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.Comment
 import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.DeleteSweep
-import androidx.compose.material.icons.filled.GridOn
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Link
@@ -37,7 +35,6 @@ import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.SettingsApplications
 import androidx.compose.material.icons.filled.SettingsInputHdmi
-import androidx.compose.material.icons.filled.VideoSettings
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -93,11 +90,7 @@ internal fun buildSettingSidebarRows(showDebug: Boolean = false): List<SettingSi
                 SettingsCategory.PLAYBACK -> SettingSidebarRow(category, AppStrings.SETTINGS_CATEGORY_PLAYBACK, Icons.Default.PlayCircle)
                 SettingsCategory.DATA_BROADCASTING -> SettingSidebarRow(category, AppStrings.SETTINGS_CATEGORY_DATA_BROADCASTING, Icons.Default.LiveTv)
                 SettingsCategory.COMMENT -> SettingSidebarRow(category, AppStrings.SETTINGS_CATEGORY_COMMENT, Icons.Default.Comment)
-                SettingsCategory.DISPLAY -> SettingSidebarRow(category, AppStrings.SETTINGS_CATEGORY_DISPLAY, Icons.Default.Dashboard)
-                SettingsCategory.HOME -> SettingSidebarRow(category, AppStrings.SETTINGS_CATEGORY_HOME, Icons.Default.Home)
-                SettingsCategory.LAUNCHER -> SettingSidebarRow(category, AppStrings.SETTINGS_CATEGORY_LAUNCHER, Icons.Default.Apps)
-                SettingsCategory.RECORDING -> SettingSidebarRow(category, "録画設定", Icons.Default.VideoSettings)
-                SettingsCategory.EPG -> SettingSidebarRow(category, "番組表設定", Icons.Default.GridOn)
+                SettingsCategory.DISPLAY -> SettingSidebarRow(category, "画面・外観", Icons.Default.Dashboard)
                 SettingsCategory.CACHE -> SettingSidebarRow(category, AppStrings.SETTINGS_CATEGORY_CACHE, Icons.Default.DeleteSweep)
                 SettingsCategory.APP_INFO -> SettingSidebarRow(category, AppStrings.SETTINGS_CATEGORY_APP_INFO, Icons.Default.Info)
                 SettingsCategory.DEBUG -> SettingSidebarRow(category, AppStrings.SETTINGS_CATEGORY_DEBUG, Icons.Default.BugReport)
@@ -164,7 +157,7 @@ internal fun SettingSidebar(
                             modifier = Modifier.padding(start = 20.dp, top = 12.dp, bottom = 2.dp),
                         )
                     }
-                    val targetR = focusRequesters.itemRequesters(row.category).firstOrNull()
+                    val targetR = focusRequesters.initialContentRequester(row.category)
                         ?: FocusRequester.Default
                     val rowRequester = focusRequesters.categoryRequester(row.category)
                     CategoryItem(
@@ -223,8 +216,8 @@ internal fun SettingSidebar(
                     up = sidebarRows.lastOrNull()?.let { focusRequesters.categoryRequester(it.category) }
                         ?: FocusRequester.Default
                     down = FocusRequester.Cancel
-                    right = focusRequesters.itemRequesters(controller.activeCategory)
-                        .firstOrNull() ?: FocusRequester.Default
+                    right = focusRequesters.initialContentRequester(controller.activeCategory)
+                        ?: FocusRequester.Default
                 },
         )
     }

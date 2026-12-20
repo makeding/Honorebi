@@ -188,21 +188,21 @@ class SettingNavigationControllerTest {
         assertEquals(SettingsCategory.PLAYBACK, controller.activeCategory)
         compose.onNodeWithTag("content-PLAYBACK-0").assertIsFocused()
 
-        // Focus EPG and trigger D-pad Center click before the 200ms coalesce window elapses.
-        val epgNode = compose.onNodeWithText("番組表設定")
-        epgNode.performScrollTo()
-        epgNode.requestFocus()
+        // Focus DISPLAY and trigger D-pad Center click before the 200ms coalesce window elapses.
+        val displayNode = compose.onNodeWithText("画面・外観")
+        displayNode.performScrollTo()
+        displayNode.requestFocus()
         compose.mainClock.advanceTimeBy(50)
         assertEquals(SettingsCategory.PLAYBACK, controller.activeCategory)
 
-        epgNode.performKeyInput {
+        displayNode.performKeyInput {
             keyDown(Key.DirectionCenter)
             keyUp(Key.DirectionCenter)
         }
         compose.mainClock.advanceTimeBy(80)
         compose.waitForIdle()
-        assertEquals(SettingsCategory.EPG, controller.activeCategory)
-        compose.onNodeWithTag("content-EPG-0").assertIsFocused()
+        assertEquals(SettingsCategory.DISPLAY, controller.activeCategory)
+        compose.onNodeWithTag("content-DISPLAY-0").assertIsFocused()
     }
 
     @Test

@@ -33,17 +33,19 @@ internal class SettingFocusRequesters {
         SettingsCategory.CONNECTION to List(ConnectionItemIndex.COUNT) { FocusRequester() },
         SettingsCategory.PLAYBACK to List(12) { FocusRequester() },
         SettingsCategory.DATA_BROADCASTING to List(DataBroadcastingItemIndex.COUNT) { FocusRequester() },
-        SettingsCategory.RECORDING to List(2) { FocusRequester() },
-        SettingsCategory.EPG to List(4) { FocusRequester() },
         SettingsCategory.COMMENT to List(CommentItemIndex.COUNT) { FocusRequester() },
-        SettingsCategory.HOME to List(3 + com.beeregg2001.komorebi.data.HomeSection.entries.size) { FocusRequester() },
-        SettingsCategory.LAUNCHER to List(6) { FocusRequester() },
         SettingsCategory.DISPLAY to List(14) { FocusRequester() },
         SettingsCategory.DEEP_TV to List(DeepTvItemIndex.COUNT) { FocusRequester() },
         SettingsCategory.CACHE to List(7) { FocusRequester() },
         SettingsCategory.APP_INFO to List(AppInfoItemIndex.COUNT) { FocusRequester() },
         SettingsCategory.DEBUG to List(DebugItemIndex.COUNT) { FocusRequester() },
     )
+
+    // Sub-page requesters hosted inside DISPLAY hub
+    val recordingRequesters: List<FocusRequester> = List(2) { FocusRequester() }
+    val epgRequesters: List<FocusRequester> = List(4) { FocusRequester() }
+    val homeRequesters: List<FocusRequester> = List(3 + com.beeregg2001.komorebi.data.HomeSection.entries.size) { FocusRequester() }
+    val launcherRequesters: List<FocusRequester> = List(6) { FocusRequester() }
 
     val seekStepRequester: FocusRequester = FocusRequester()
     val playerClockModeRequester: FocusRequester = FocusRequester()
@@ -58,6 +60,11 @@ internal class SettingFocusRequesters {
 
     fun itemRequesters(category: SettingsCategory): List<FocusRequester> =
         itemFocusRequesters.getValue(category)
+
+    fun initialContentRequester(category: SettingsCategory): FocusRequester? = when (category) {
+        SettingsCategory.DEEP_TV -> itemRequesters(category)[DeepTvItemIndex.OS_PIP]
+        else -> itemRequesters(category).firstOrNull()
+    }
 
     fun focusTargetRequester(target: SettingsFocusTarget): FocusRequester = when (target) {
         SettingsFocusTarget.CONNECTION_SETUP ->
@@ -144,7 +151,7 @@ internal class SettingNavigationController(
         selectedCategory = category
         return if (activeCategory == category) {
             pendingContentFocusCategory = null
-            focusRequesters.itemRequesters(category).firstOrNull()
+            focusRequesters.initialContentRequester(category)
         } else {
             activeCategory = category
             pendingContentFocusCategory = category
@@ -155,7 +162,7 @@ internal class SettingNavigationController(
     fun consumePendingContentFocus(): FocusRequester? {
         if (pendingContentFocusCategory != activeCategory) return null
         pendingContentFocusCategory = null
-        return focusRequesters.itemRequesters(activeCategory).firstOrNull()
+        return focusRequesters.initialContentRequester(activeCategory)
     }
 
     fun recordRestoreTarget(requester: FocusRequester, category: SettingsCategory) {
@@ -275,8 +282,7 @@ internal fun SettingNavigationEffects(
     LaunchedEffect(controller, controller.activeCategory, controller.pendingContentFocusCategory) {
         if (controller.pendingContentFocusCategory == controller.activeCategory) {
             withFrameNanos { }
-            controller.focusRequesters.itemRequesters(controller.activeCategory)
-                .firstOrNull()
+            controller.focusRequesters.initialContentRequester(controller.activeCategory)
                 ?.safeRequestFocusWithRetry(
                     tag = "SettingScreen_CommitCategory",
                     maxRetries = 4,
