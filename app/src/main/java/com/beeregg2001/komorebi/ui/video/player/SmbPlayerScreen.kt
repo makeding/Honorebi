@@ -57,14 +57,13 @@ import com.beeregg2001.komorebi.ui.player.PlaybackSourceFeedback
 import com.beeregg2001.komorebi.ui.player.PlaybackSourceRequest
 import com.beeregg2001.komorebi.ui.player.PlayerCropMode
 import com.beeregg2001.komorebi.ui.player.PlayerSurface
-import com.beeregg2001.komorebi.ui.player.AribSubtitleLayer
 import com.beeregg2001.komorebi.ui.player.PlaybackMediaInfo
 import com.beeregg2001.komorebi.ui.player.PlaybackUiCapabilities
 import com.beeregg2001.komorebi.data.model.CmSkipMode
-import com.beeregg2001.komorebi.ui.player.PlayerZoomOrigin
 import com.beeregg2001.komorebi.ui.player.PlayerProgramPanel
 import com.beeregg2001.komorebi.ui.player.PlayerProgramPresentation
-import com.beeregg2001.komorebi.ui.player.StandardSubtitleLayer
+import com.beeregg2001.komorebi.ui.player.PlayerShellSubtitleLayer
+import com.beeregg2001.komorebi.ui.player.PlayerSubtitleMode
 import com.beeregg2001.komorebi.ui.subtitle.NativeCaptionLanguage
 import com.beeregg2001.komorebi.ui.subtitle.NativeCaptionOverlay
 import com.beeregg2001.komorebi.ui.subtitle.UpdateRecordedCaptionState
@@ -855,25 +854,28 @@ private fun SmbPlayerContent(
                 state.crop.mode == PlayerCropMode.HIDDEN &&
                 sourceRequest !is PlaybackSourceRequest.Failed,
         )
-        StandardSubtitleLayer(
-            visible = state.isSubtitleEnabled && activeSmbSubtitleTrack != null,
-            embeddedCues = embeddedCues,
-            isEmbeddedSelected = isEmbeddedSelected,
-            externalCues = activeSmbSubtitleTrack?.cues.orEmpty(),
-            positionMs = liveSubtitlePositionMs,
-            shiftMs = smbSubtitleShiftMs,
-            subtitleStyle = smbSubtitleStyle,
-            subtitleSize = smbSubtitleSize,
-            avoidanceObstacles = subtitleAvoidanceObstacles,
-            avoidanceProgress = subtitleAvoidanceProgress,
-            modifier = Modifier.fillMaxSize(),
-        )
-        AribSubtitleLayer(
-            caption = captions.caption.value,
-            superimpose = captions.superimpose.value,
-            captionVisible = state.isSubtitleEnabled && activeSmbSubtitleTrack == null,
-            avoidanceObstacles = subtitleAvoidanceObstacles,
-            avoidanceProgress = subtitleAvoidanceProgress,
+        PlayerShellSubtitleLayer(
+            mode = PlayerSubtitleMode.Hybrid(
+                standard = PlayerSubtitleMode.Standard(
+                    visible = state.isSubtitleEnabled && activeSmbSubtitleTrack != null,
+                    embeddedCues = embeddedCues,
+                    isEmbeddedSelected = isEmbeddedSelected,
+                    externalCues = activeSmbSubtitleTrack?.cues.orEmpty(),
+                    positionMs = liveSubtitlePositionMs,
+                    shiftMs = smbSubtitleShiftMs,
+                    subtitleStyle = smbSubtitleStyle,
+                    subtitleSize = smbSubtitleSize,
+                    avoidanceObstacles = subtitleAvoidanceObstacles,
+                    avoidanceProgress = subtitleAvoidanceProgress,
+                ),
+                arib = PlayerSubtitleMode.Arib(
+                    caption = captions.caption.value,
+                    superimpose = captions.superimpose.value,
+                    captionVisible = state.isSubtitleEnabled && activeSmbSubtitleTrack == null,
+                    avoidanceObstacles = subtitleAvoidanceObstacles,
+                    avoidanceProgress = subtitleAvoidanceProgress,
+                ),
+            ),
             modifier = Modifier.fillMaxSize(),
         )
         SmbWallClock(

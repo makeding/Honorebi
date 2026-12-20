@@ -493,29 +493,6 @@ internal fun BoxScope.RecordedPlaybackOverlays(
 }
 
 @Composable
-internal fun RecordedDataBroadcastingVirtualRemoteBar(
-    visible: Boolean,
-    isFocused: Boolean = true,
-    selectedKey: DataBroadcastingVirtualKey,
-    onKeyClick: (DataBroadcastingVirtualKey) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    AnimatedVisibility(
-        visible = visible,
-        enter = fadeIn(),
-        exit = fadeOut(),
-        modifier = Modifier.zIndex(10f)
-    ) {
-        DataBroadcastingVirtualRemoteBarOverlay(
-            selectedKey = selectedKey,
-            isFocused = isFocused,
-            onKeyClick = onKeyClick,
-            onDismiss = onDismiss
-        )
-    }
-}
-
-@Composable
 internal fun RecordedPlayerMenus(
     isModernSettingsOpen: Boolean,
     program: RecordedProgram,

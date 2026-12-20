@@ -2124,23 +2124,16 @@ internal fun RecordedPlayerScreen(
             )
         }
 
-        RecordedDataBroadcastingVirtualRemoteBar(
+        com.beeregg2001.komorebi.ui.player.SharedDataBroadcastingVirtualRemoteHost(
             visible = !isPiPMode &&
                 isDataBroadcastingActive &&
                 !isDataBroadcastingBlank &&
                 dataBroadcastingInput.isVirtualRemoteVisible,
-            isFocused = dataBroadcastingInput.isVirtualRemoteFocused,
-            selectedKey = dataBroadcastingInput.selectedVirtualKey,
-            onKeyClick = { virtualKey ->
-                dataBroadcastingInput.dispatchVirtualKey(
-                    key = virtualKey,
-                    onBack = { dispatchDataBroadcastingRemoteKey("back") },
-                    onBlank = { dispatchDataBroadcastingRemoteKey("data") },
-                    onColorKey = dispatchDataBroadcastingColorKey,
-                    onRemoteKey = dispatchDataBroadcastingRemoteKey,
-                )
-            },
-            onDismiss = dataBroadcastingInput::closeVirtualRemote
+            inputState = dataBroadcastingInput,
+            onBack = { dispatchDataBroadcastingRemoteKey("back") },
+            onBlank = { dispatchDataBroadcastingRemoteKey("data") },
+            onColorKey = dispatchDataBroadcastingColorKey,
+            onRemoteKey = dispatchDataBroadcastingRemoteKey,
         )
 
         if (!isPiPMode && entryError != null) {

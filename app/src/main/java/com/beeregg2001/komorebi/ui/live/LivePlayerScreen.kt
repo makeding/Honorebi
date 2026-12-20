@@ -55,7 +55,9 @@ import com.beeregg2001.komorebi.data.model.RecordedProgram
 import com.beeregg2001.komorebi.data.model.StreamQuality
 import com.beeregg2001.komorebi.data.model.StreamSource
 import com.beeregg2001.komorebi.ui.subtitle.NativeCaptionCue
-import com.beeregg2001.komorebi.ui.player.AribSubtitleLayer
+import com.beeregg2001.komorebi.ui.player.PlayerShellSubtitleLayer
+import com.beeregg2001.komorebi.ui.player.PlayerSubtitleMode
+import com.beeregg2001.komorebi.ui.player.SharedDataBroadcastingVirtualRemoteHost
 import com.beeregg2001.komorebi.ui.video.player.playerCropTransform
 import com.beeregg2001.komorebi.ui.subtitle.NativeCaptionOverlay
 import com.beeregg2001.komorebi.ui.subtitle.rememberNativeCaptionCue
@@ -1293,20 +1295,22 @@ fun LivePlayerScreen(
                 }
 
                 if (isHeavyUiReady) {
-                    AribSubtitleLayer(
-                        caption = mainCaptionCue.value,
-                        superimpose = mainSuperimposeCue.value,
-                        captionVisible = isSubtitleEnabled && !isB60CaptionSubscribed,
-                        avoidanceObstacles = subtitleAvoidanceObstacles,
-                        avoidanceProgressProvider = { subtitleAvoidanceProgressState.value },
-                        captionModifier = Modifier.zIndex(
-                            when {
-                                isDataBroadcastingActive -> 4f
-                                showOverlay || isPinnedOverlay || isMiniListOpen || isManualOverlay -> 3f
-                                else -> 0f
-                            }
+                    PlayerShellSubtitleLayer(
+                        mode = PlayerSubtitleMode.Arib(
+                            caption = mainCaptionCue.value,
+                            superimpose = mainSuperimposeCue.value,
+                            captionVisible = isSubtitleEnabled && !isB60CaptionSubscribed,
+                            avoidanceObstacles = subtitleAvoidanceObstacles,
+                            avoidanceProgressProvider = { subtitleAvoidanceProgressState.value },
+                            captionModifier = Modifier.zIndex(
+                                when {
+                                    isDataBroadcastingActive -> 4f
+                                    showOverlay || isPinnedOverlay || isMiniListOpen || isManualOverlay -> 3f
+                                    else -> 0f
+                                }
+                            ),
+                            superimposeModifier = Modifier.zIndex(if (isDataBroadcastingActive) 4f else 0f),
                         ),
-                        superimposeModifier = Modifier.zIndex(if (isDataBroadcastingActive) 4f else 0f),
                     )
                 }
             }
@@ -1745,33 +1749,18 @@ fun LivePlayerScreen(
             )
         }
 
-        androidx.compose.animation.AnimatedVisibility(
+        SharedDataBroadcastingVirtualRemoteHost(
             visible = !isPiPMode &&
                 !ps.isDualDisplayMode &&
                 isDataBroadcastingActive &&
                 !isDataBroadcastingBlank &&
                 dataBroadcastingInput.isVirtualRemoteVisible,
-            enter = fadeIn(),
-            exit = fadeOut(),
-            modifier = Modifier.zIndex(10f),
-        ) {
-            DataBroadcastingVirtualRemoteBarOverlay(
-                selectedKey = dataBroadcastingInput.selectedVirtualKey,
-                isFocused = dataBroadcastingInput.isVirtualRemoteFocused,
-                onKeyClick = { virtualKey ->
-                    dataBroadcastingInput.dispatchVirtualKey(
-                        key = virtualKey,
-                        onBack = dispatchDataBroadcastingBack,
-                        onBlank = { dispatchDataBroadcastingRemoteKey("data") },
-                        onColorKey = dispatchDataBroadcastingColorKey,
-                        onRemoteKey = dispatchDataBroadcastingRemoteKey,
-                    )
-                },
-                onDismiss = {
-                    dataBroadcastingInput.closeVirtualRemote()
-                }
-            )
-        }
+            inputState = dataBroadcastingInput,
+            onBack = dispatchDataBroadcastingBack,
+            onBlank = { dispatchDataBroadcastingRemoteKey("data") },
+            onColorKey = dispatchDataBroadcastingColorKey,
+            onRemoteKey = dispatchDataBroadcastingRemoteKey,
+        )
 
         if (!isPiPMode && !ps.isDualDisplayMode && ps.playerError != null) {
             LiveErrorDialog(

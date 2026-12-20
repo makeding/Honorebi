@@ -15,7 +15,8 @@ import androidx.media3.common.text.Cue
 import androidx.media3.common.text.CueGroup
 import androidx.media3.ui.SubtitleView
 import com.beeregg2001.komorebi.ui.player.PlayerProgramPanel
-import com.beeregg2001.komorebi.ui.player.StandardSubtitleLayer
+import com.beeregg2001.komorebi.ui.player.PlayerShellSubtitleLayer
+import com.beeregg2001.komorebi.ui.player.PlayerSubtitleMode
 import com.beeregg2001.komorebi.ui.video.smb.subtitle.SmbSubtitlePanel
 import com.beeregg2001.komorebi.ui.video.smb.subtitle.SmbSubtitleSize
 import com.beeregg2001.komorebi.ui.video.smb.subtitle.SmbSubtitleSourceType
@@ -810,15 +811,17 @@ private fun JellyfinPlayerContent(
                 state.crop.mode == PlayerCropMode.HIDDEN,
         )
 
-        StandardSubtitleLayer(
-            visible = state.isSubtitleEnabled,
-            embeddedCues = subtitleCues,
-            isEmbeddedSelected = true,
-            positionMs = livePlaybackPositionMs,
-            subtitleStyle = smbSubtitleStyle,
-            subtitleSize = smbSubtitleSize,
-            avoidanceObstacles = subtitleAvoidanceObstacles,
-            avoidanceProgress = subtitleAvoidanceProgress,
+        PlayerShellSubtitleLayer(
+            mode = PlayerSubtitleMode.Standard(
+                visible = state.isSubtitleEnabled,
+                embeddedCues = subtitleCues,
+                isEmbeddedSelected = true,
+                positionMs = livePlaybackPositionMs,
+                subtitleStyle = smbSubtitleStyle,
+                subtitleSize = smbSubtitleSize,
+                avoidanceObstacles = subtitleAvoidanceObstacles,
+                avoidanceProgress = subtitleAvoidanceProgress,
+            ),
             modifier = Modifier.fillMaxSize(),
         )
 
