@@ -63,7 +63,15 @@ import com.beeregg2001.komorebi.ui.components.recordedThumbnailModel
 import com.beeregg2001.komorebi.ui.player.HdrToneMapping
 import com.beeregg2001.komorebi.ui.player.PlaybackMediaInfo
 import com.beeregg2001.komorebi.ui.player.PlaybackUiCapabilities
+import com.beeregg2001.komorebi.ui.player.PlayerAudioTile
+import com.beeregg2001.komorebi.ui.player.PlayerCaptureTile
+import com.beeregg2001.komorebi.ui.player.PlayerCommentTile
+import com.beeregg2001.komorebi.ui.player.PlayerLCropTile
 import com.beeregg2001.komorebi.ui.player.PlayerMenuTile
+import com.beeregg2001.komorebi.ui.player.PlayerPiPTile
+import com.beeregg2001.komorebi.ui.player.PlayerScreenOffTile
+import com.beeregg2001.komorebi.ui.player.PlayerSubtitleLanguageTile
+import com.beeregg2001.komorebi.ui.player.PlayerSubtitleTile
 import com.beeregg2001.komorebi.ui.player.PlayerSubMenuAutoDismissMs
 import com.beeregg2001.komorebi.ui.player.RecordedPlayerMenuTileStyle
 import com.beeregg2001.komorebi.ui.player.PlayerSubMenuContainer
@@ -350,16 +358,14 @@ fun VideoTopSubMenuUI(
                     contentColor = if (thumbnailEnabled) colors.textPrimary else colors.textSecondary,
                     enabled = thumbnailEnabled
                 )
-                VideoMenuTileItem(
-                    title = "音声切替",
-                    icon = Icons.Default.Audiotrack,
+                PlayerAudioTile(
                     subtitle = if (currentAudioMode == AudioMode.MAIN) "主音声" else "副音声",
                     onClick = onAudioToggle,
+                    style = RecordedPlayerMenuTileStyle,
                     modifier = Modifier
                         .then(if (initialFocusTile == "audio") Modifier.focusRequester(focusRequester) else Modifier)
                         .focusProperties { down = FocusRequester.Cancel },
-                    contentColor = colors.textPrimary,
-                    enabled = audioEnabled
+                    enabled = audioEnabled,
                 )
                 VideoMenuTileItem(
                     title = "番組情報",
@@ -403,38 +409,32 @@ fun VideoTopSubMenuUI(
                     contentColor = colors.textPrimary,
                     enabled = speedEnabled
                 )
-                VideoMenuTileItem(
-                    title = "字幕",
-                    icon = Icons.Default.Subtitles,
+                PlayerSubtitleTile(
                     subtitle = subtitleSummary ?: if (isSubtitleEnabled) "表示" else "非表示",
                     onClick = onSubtitleSettingsClick ?: onSubtitleToggle,
+                    style = RecordedPlayerMenuTileStyle,
                     modifier = Modifier
                         .then(if (initialFocusTile == "subtitles") Modifier.focusRequester(focusRequester) else Modifier)
                         .focusProperties { down = FocusRequester.Cancel },
-                    contentColor = colors.textPrimary,
-                    enabled = subtitlesEnabled
+                    enabled = subtitlesEnabled,
                 )
                 if (onSubtitleSettingsClick == null && subtitleLanguages.size > 1 && currentSubtitleLanguage != null) {
-                    VideoMenuTileItem(
-                        title = "字幕言語",
-                        icon = Icons.Default.Translate,
+                    PlayerSubtitleLanguageTile(
                         subtitle = "第${currentSubtitleLanguage.id}言語・${currentSubtitleLanguage.displayName}",
                         onClick = onSubtitleLanguageToggle,
+                        style = RecordedPlayerMenuTileStyle,
                         modifier = Modifier.focusProperties { down = FocusRequester.Cancel },
-                        contentColor = colors.textPrimary,
-                        enabled = capabilities.subtitles && capabilities.subtitleLanguage
+                        enabled = capabilities.subtitles && capabilities.subtitleLanguage,
                     )
                 }
-                VideoMenuTileItem(
-                    title = "L字クロップ",
-                    icon = Icons.Default.Crop,
-                    subtitle = if (isLCropEnabled) "有効" else "設定",
+                PlayerLCropTile(
+                    enabledState = isLCropEnabled,
                     onClick = onLCropToggle,
+                    style = RecordedPlayerMenuTileStyle,
                     modifier = Modifier
                         .then(if (initialFocusTile == "crop") Modifier.focusRequester(focusRequester) else Modifier)
                         .focusProperties { down = FocusRequester.Cancel },
-                    contentColor = if (isLCropEnabled) colors.accent else colors.textPrimary,
-                    enabled = cropEnabled
+                    enabled = cropEnabled,
                 )
 
                 VideoMenuTileItem(
@@ -449,16 +449,14 @@ fun VideoTopSubMenuUI(
                     enabled = cmSkipEnabled
                 )
 
-                VideoMenuTileItem(
-                    title = "実況コメント",
-                    icon = Icons.Default.Chat,
-                    subtitle = if (isCommentEnabled) "表示" else "非表示",
+                PlayerCommentTile(
+                    isCommentEnabled = isCommentEnabled,
                     onClick = onCommentToggle,
+                    style = RecordedPlayerMenuTileStyle,
                     modifier = Modifier
                         .then(if (initialFocusTile == "comments") Modifier.focusRequester(focusRequester) else Modifier)
                         .focusProperties { down = FocusRequester.Cancel },
-                    contentColor = colors.textPrimary,
-                    enabled = commentsEnabled
+                    enabled = commentsEnabled,
                 )
                 if (showHdrTile) {
                     VideoMenuTileItem(
@@ -483,16 +481,11 @@ fun VideoTopSubMenuUI(
                     )
                 }
                 if (onCaptureClick != null) {
-                    VideoMenuTileItem(
-                        title = "キャプチャ",
-                        icon = Icons.Default.PhotoCamera,
-                        subtitle = "サーバー保存",
-                        onClick = {
-                            onCloseMenu()
-                            onCaptureClick()
-                        },
+                    PlayerCaptureTile(
+                        onCloseMenu = onCloseMenu,
+                        onCaptureClick = onCaptureClick,
+                        style = RecordedPlayerMenuTileStyle,
                         modifier = Modifier.focusProperties { down = FocusRequester.Cancel },
-                        contentColor = colors.textPrimary,
                     )
                 }
                 VideoMenuTileItem(
@@ -510,27 +503,17 @@ fun VideoTopSubMenuUI(
                         },
                         enabled = dataBroadcastingEnabled,
                     )
-                VideoMenuTileItem(
-                    title = "PiP",
-                    icon = Icons.Default.PictureInPictureAlt,
-                    subtitle = "小画面",
-                    onClick = {
-                        onCloseMenu()
-                        onPiPRequested()
-                    },
+                PlayerPiPTile(
+                    onCloseMenu = onCloseMenu,
+                    onPiPRequested = onPiPRequested,
+                    style = RecordedPlayerMenuTileStyle,
                     modifier = Modifier.focusProperties { down = FocusRequester.Cancel },
-                    contentColor = colors.textPrimary,
                 )
-                VideoMenuTileItem(
-                    title = "画面オフ",
-                    icon = Icons.Default.VisibilityOff,
-                    subtitle = "音声のみ",
-                    onClick = {
-                        onCloseMenu()
-                        onScreenOff()
-                    },
+                PlayerScreenOffTile(
+                    onCloseMenu = onCloseMenu,
+                    onScreenOff = onScreenOff,
+                    style = RecordedPlayerMenuTileStyle,
                     modifier = Modifier.focusProperties { down = FocusRequester.Cancel },
-                    contentColor = colors.textPrimary,
                 )
                 if (displaySettingsIntent != null) {
                     VideoMenuTileItem(

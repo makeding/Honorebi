@@ -49,8 +49,9 @@ import com.beeregg2001.komorebi.ui.components.rememberChannelLogoImageLoader
 import com.beeregg2001.komorebi.ui.components.rememberChannelLogoUrl
 import com.beeregg2001.komorebi.ui.player.PLAYER_CONTROLS_AUTO_HIDE_MS
 import com.beeregg2001.komorebi.ui.player.PlayerSurface
+import com.beeregg2001.komorebi.ui.player.PlayerShellSubtitleLayer
+import com.beeregg2001.komorebi.ui.player.PlayerSubtitleMode
 import com.beeregg2001.komorebi.ui.subtitle.NativeCaptionCue
-import com.beeregg2001.komorebi.ui.subtitle.NativeCaptionOverlay
 import com.beeregg2001.komorebi.ui.theme.KomorebiTheme
 import kotlinx.coroutines.delay
 
@@ -162,17 +163,12 @@ fun DualDisplayPlayer(
                 modifier = Modifier.align(Alignment.Center)
             )
 
-            if (isSubtitleEnabled) {
-                NativeCaptionOverlay(
-                    cue = mainCaptionCue,
-                    visible = true,
-                    modifier = Modifier.fillMaxSize()
-                )
-            }
-            NativeCaptionOverlay(
-                cue = mainSuperimposeCue,
-                visible = true,
-                modifier = Modifier.fillMaxSize()
+            PlayerShellSubtitleLayer(
+                mode = PlayerSubtitleMode.Arib(
+                    caption = mainCaptionCue,
+                    superimpose = mainSuperimposeCue,
+                    captionVisible = isSubtitleEnabled,
+                ),
             )
 
             androidx.compose.animation.AnimatedVisibility(
@@ -220,17 +216,12 @@ fun DualDisplayPlayer(
                     modifier = Modifier.align(Alignment.Center)
                 )
 
-                if (isSubtitleEnabled) {
-                    NativeCaptionOverlay(
-                        cue = dualCaptionCue,
-                        visible = true,
-                        modifier = Modifier.fillMaxSize()
-                    )
-                }
-                NativeCaptionOverlay(
-                    cue = dualSuperimposeCue,
-                    visible = true,
-                    modifier = Modifier.fillMaxSize()
+                PlayerShellSubtitleLayer(
+                    mode = PlayerSubtitleMode.Arib(
+                        caption = dualCaptionCue,
+                        superimpose = dualSuperimposeCue,
+                        captionVisible = isSubtitleEnabled,
+                    ),
                 )
 
                 androidx.compose.animation.AnimatedVisibility(

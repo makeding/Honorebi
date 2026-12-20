@@ -48,7 +48,15 @@ import com.beeregg2001.komorebi.data.model.StreamSource
 import com.beeregg2001.komorebi.ui.subtitle.NativeCaptionLanguage
 import com.beeregg2001.komorebi.ui.theme.KomorebiTheme
 import com.beeregg2001.komorebi.ui.player.LivePlayerMenuTileStyle
+import com.beeregg2001.komorebi.ui.player.PlayerAudioTile
+import com.beeregg2001.komorebi.ui.player.PlayerCaptureTile
+import com.beeregg2001.komorebi.ui.player.PlayerCommentTile
+import com.beeregg2001.komorebi.ui.player.PlayerLCropTile
 import com.beeregg2001.komorebi.ui.player.PlayerMenuTile
+import com.beeregg2001.komorebi.ui.player.PlayerPiPTile
+import com.beeregg2001.komorebi.ui.player.PlayerScreenOffTile
+import com.beeregg2001.komorebi.ui.player.PlayerSubtitleLanguageTile
+import com.beeregg2001.komorebi.ui.player.PlayerSubtitleTile
 import com.beeregg2001.komorebi.ui.player.PlayerSubMenuAutoDismissMs
 import com.beeregg2001.komorebi.ui.player.PlayerSubMenuContainer
 
@@ -396,15 +404,14 @@ fun LiveTopSubMenuUI(
                         contentColor = colors.textPrimary
                     )
 
-                    LiveMenuTileItem(
-                        title = "音声切替", icon = Icons.Default.Audiotrack,
+                    PlayerAudioTile(
                         subtitle = if (currentAudioMode == AudioMode.MAIN) "主音声" else "副音声",
                         onClick = onAudioToggle,
+                        style = LivePlayerMenuTileStyle,
                         modifier = Modifier
                             .focusRequester(audioButtonRequester)
                             .focusRequester(focusRequester)
                             .focusProperties { down = FocusRequester.Cancel },
-                        contentColor = colors.textPrimary
                     )
 
                     LiveMenuTileItem(
@@ -437,38 +444,34 @@ fun LiveTopSubMenuUI(
                         contentColor = colors.textPrimary
                     )
 
-                    LiveMenuTileItem(
-                        title = "字幕", icon = Icons.Default.Subtitles,
+                    PlayerSubtitleTile(
                         subtitle = if (isSubtitleEnabled) "表示" else "非表示",
                         onClick = onSubtitleToggle,
+                        style = LivePlayerMenuTileStyle,
                         modifier = Modifier.focusProperties { down = FocusRequester.Cancel },
-                        contentColor = colors.textPrimary
                     )
 
                     if (subtitleLanguages.size > 1 && currentSubtitleLanguage != null) {
-                        LiveMenuTileItem(
-                            title = "字幕言語", icon = Icons.Default.Translate,
+                        PlayerSubtitleLanguageTile(
                             subtitle = "第${currentSubtitleLanguage.id}言語・${currentSubtitleLanguage.displayName}",
                             onClick = onSubtitleLanguageToggle,
+                            style = LivePlayerMenuTileStyle,
                             modifier = Modifier.focusProperties { down = FocusRequester.Cancel },
-                            contentColor = colors.textPrimary
                         )
                     }
 
-                    LiveMenuTileItem(
-                        title = "L字クロップ", icon = Icons.Default.Crop,
-                        subtitle = if (isLCropEnabled) "有効" else "設定",
+                    PlayerLCropTile(
+                        enabledState = isLCropEnabled,
                         onClick = onLCropToggle,
+                        style = LivePlayerMenuTileStyle,
                         modifier = Modifier.focusProperties { down = FocusRequester.Cancel },
-                        contentColor = if (isLCropEnabled) colors.accent else colors.textPrimary
                     )
 
-                    LiveMenuTileItem(
-                        title = "実況コメント", icon = Icons.Default.Chat,
-                        subtitle = if (isCommentEnabled) "表示" else "非表示",
+                    PlayerCommentTile(
+                        isCommentEnabled = isCommentEnabled,
                         onClick = onCommentToggle,
+                        style = LivePlayerMenuTileStyle,
                         modifier = Modifier.focusProperties { down = FocusRequester.Cancel },
-                        contentColor = colors.textPrimary
                     )
 
                     LiveMenuTileItem(
@@ -505,39 +508,24 @@ fun LiveTopSubMenuUI(
                 }
 
                 if (onCaptureClick != null) {
-                    LiveMenuTileItem(
-                        title = "キャプチャ",
-                        icon = Icons.Default.PhotoCamera,
-                        subtitle = "サーバー保存",
-                        onClick = {
-                            onCloseMenu()
-                            onCaptureClick()
-                        },
+                    PlayerCaptureTile(
+                        onCloseMenu = onCloseMenu,
+                        onCaptureClick = onCaptureClick,
+                        style = LivePlayerMenuTileStyle,
                         modifier = Modifier.focusProperties { down = FocusRequester.Cancel },
-                        contentColor = colors.textPrimary,
                     )
                 }
-                LiveMenuTileItem(
-                    title = "PiP",
-                    icon = Icons.Default.PictureInPictureAlt,
-                    subtitle = "小画面",
-                    onClick = {
-                        onCloseMenu()
-                        onPiPRequested()
-                    },
+                PlayerPiPTile(
+                    onCloseMenu = onCloseMenu,
+                    onPiPRequested = onPiPRequested,
+                    style = LivePlayerMenuTileStyle,
                     modifier = Modifier.focusProperties { down = FocusRequester.Cancel },
-                    contentColor = colors.textPrimary,
                 )
-                LiveMenuTileItem(
-                    title = "画面オフ",
-                    icon = Icons.Default.VisibilityOff,
-                    subtitle = "音声のみ",
-                    onClick = {
-                        onCloseMenu()
-                        onScreenOff()
-                    },
+                PlayerScreenOffTile(
+                    onCloseMenu = onCloseMenu,
+                    onScreenOff = onScreenOff,
+                    style = LivePlayerMenuTileStyle,
                     modifier = Modifier.focusProperties { down = FocusRequester.Cancel },
-                    contentColor = colors.textPrimary,
                 )
                 if (displaySettingsIntent != null) {
                     LiveMenuTileItem(

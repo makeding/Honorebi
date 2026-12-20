@@ -8,6 +8,15 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Audiotrack
+import androidx.compose.material.icons.filled.Chat
+import androidx.compose.material.icons.filled.Crop
+import androidx.compose.material.icons.filled.PhotoCamera
+import androidx.compose.material.icons.filled.PictureInPictureAlt
+import androidx.compose.material.icons.filled.Subtitles
+import androidx.compose.material.icons.filled.Translate
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -93,4 +102,169 @@ fun PlayerMenuTile(
             }
         }
     }
+}
+
+/** Shared semantic tiles used by both LiveTopSubMenuUI and VideoTopSubMenuUI. */
+@Composable
+fun PlayerAudioTile(
+    subtitle: String,
+    onClick: () -> Unit,
+    style: PlayerMenuTileStyle,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
+    PlayerMenuTile(
+        title = "音声切替",
+        icon = Icons.Default.Audiotrack,
+        subtitle = subtitle,
+        onClick = onClick,
+        style = style,
+        modifier = modifier,
+        enabled = enabled,
+        contentColor = KomorebiTheme.colors.textPrimary,
+    )
+}
+
+@Composable
+fun PlayerSubtitleTile(
+    subtitle: String,
+    onClick: () -> Unit,
+    style: PlayerMenuTileStyle,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
+    PlayerMenuTile(
+        title = "字幕",
+        icon = Icons.Default.Subtitles,
+        subtitle = subtitle,
+        onClick = onClick,
+        style = style,
+        modifier = modifier,
+        enabled = enabled,
+        contentColor = KomorebiTheme.colors.textPrimary,
+    )
+}
+
+@Composable
+fun PlayerSubtitleLanguageTile(
+    subtitle: String,
+    onClick: () -> Unit,
+    style: PlayerMenuTileStyle,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
+    PlayerMenuTile(
+        title = "字幕言語",
+        icon = Icons.Default.Translate,
+        subtitle = subtitle,
+        onClick = onClick,
+        style = style,
+        modifier = modifier,
+        enabled = enabled,
+        contentColor = KomorebiTheme.colors.textPrimary,
+    )
+}
+
+@Composable
+fun PlayerLCropTile(
+    enabledState: Boolean,
+    onClick: () -> Unit,
+    style: PlayerMenuTileStyle,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
+    val colors = KomorebiTheme.colors
+    PlayerMenuTile(
+        title = "L字クロップ",
+        icon = Icons.Default.Crop,
+        subtitle = if (enabledState) "有効" else "設定",
+        onClick = onClick,
+        style = style,
+        modifier = modifier,
+        enabled = enabled,
+        contentColor = if (enabledState) colors.accent else colors.textPrimary,
+    )
+}
+
+@Composable
+fun PlayerCommentTile(
+    isCommentEnabled: Boolean,
+    onClick: () -> Unit,
+    style: PlayerMenuTileStyle,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
+    PlayerMenuTile(
+        title = "実況コメント",
+        icon = Icons.Default.Chat,
+        subtitle = if (isCommentEnabled) "表示" else "非表示",
+        onClick = onClick,
+        style = style,
+        modifier = modifier,
+        enabled = enabled,
+        contentColor = KomorebiTheme.colors.textPrimary,
+    )
+}
+
+@Composable
+fun PlayerCaptureTile(
+    onCloseMenu: () -> Unit,
+    onCaptureClick: () -> Unit,
+    style: PlayerMenuTileStyle,
+    modifier: Modifier = Modifier,
+) {
+    PlayerMenuTile(
+        title = "キャプチャ",
+        icon = Icons.Default.PhotoCamera,
+        subtitle = "サーバー保存",
+        onClick = {
+            onCloseMenu()
+            onCaptureClick()
+        },
+        style = style,
+        modifier = modifier,
+        contentColor = KomorebiTheme.colors.textPrimary,
+    )
+}
+
+@Composable
+fun PlayerPiPTile(
+    onCloseMenu: () -> Unit,
+    onPiPRequested: () -> Unit,
+    style: PlayerMenuTileStyle,
+    modifier: Modifier = Modifier,
+) {
+    PlayerMenuTile(
+        title = "PiP",
+        icon = Icons.Default.PictureInPictureAlt,
+        subtitle = "小画面",
+        onClick = {
+            onCloseMenu()
+            onPiPRequested()
+        },
+        style = style,
+        modifier = modifier,
+        contentColor = KomorebiTheme.colors.textPrimary,
+    )
+}
+
+@Composable
+fun PlayerScreenOffTile(
+    onCloseMenu: () -> Unit,
+    onScreenOff: () -> Unit,
+    style: PlayerMenuTileStyle,
+    modifier: Modifier = Modifier,
+) {
+    PlayerMenuTile(
+        title = "画面オフ",
+        icon = Icons.Default.VisibilityOff,
+        subtitle = "音声のみ",
+        onClick = {
+            onCloseMenu()
+            onScreenOff()
+        },
+        style = style,
+        modifier = modifier,
+        contentColor = KomorebiTheme.colors.textPrimary,
+    )
 }
