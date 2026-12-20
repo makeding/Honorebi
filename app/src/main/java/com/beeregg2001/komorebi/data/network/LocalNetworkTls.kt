@@ -10,6 +10,7 @@ import java.security.KeyStore
 import java.security.SecureRandom
 import java.security.cert.CertificateException
 import java.security.cert.X509Certificate
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.net.ssl.HostnameVerifier
 import javax.net.ssl.SSLContext
 import javax.net.ssl.SSLEngine
@@ -26,6 +27,14 @@ import javax.net.ssl.X509TrustManager
  * Public hosts always undergo standard platform trust-store and hostname verification.
  */
 internal object LocalNetworkTls {
+    private val enabled = AtomicBoolean(false)
+
+    fun isEnabled(): Boolean = enabled.get()
+
+    fun setEnabled(value: Boolean) {
+        enabled.set(value)
+    }
+
     private val platformTrustManager: X509TrustManager by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
         val factory = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm())
         factory.init(null as KeyStore?)
@@ -34,7 +43,7 @@ internal object LocalNetworkTls {
     }
 
     val trustManager: X509TrustManager by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
-        LocalNetworkTrustManager(platformTrustManager)
+        LocalNetworkTrustManager(platformTrustManager, ::isEnabled)
     }
 
     val sslSocketFactory: SSLSocketFactory by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
@@ -43,7 +52,7 @@ internal object LocalNetworkTls {
         }.socketFactory
     }
 
-    val hostnameVerifier: HostnameVerifier = LocalNetworkHostnameVerifier(OkHostnameVerifier)
+    val hostnameVerifier: HostnameVerifier = LocalNetworkHostnameVerifier(OkHostnameVerifier, ::isEnabled)
 
     fun configure(builder: OkHttpClient.Builder) {
         builder.sslSocketFactory(sslSocketFactory, trustManager)
@@ -150,6 +159,7 @@ internal object LocalNetworkTls {
 
 internal class LocalNetworkTrustManager(
     private val delegate: X509TrustManager,
+    private val isEnabled: () -> Boolean = { true },
 ) : X509ExtendedTrustManager() {
 
     override fun checkClientTrusted(chain: Array<out X509Certificate>?, authType: String?) {
@@ -197,7 +207,7 @@ internal class LocalNetworkTrustManager(
                 delegate.checkServerTrusted(chain, authType)
             }
         } catch (e: CertificateException) {
-            if (!chain.isNullOrEmpty() && LocalNetworkTls.isLocalAddress(socket?.inetAddress)) {
+            if (isEnabled() && !chain.isNullOrEmpty() && LocalNetworkTls.isLocalAddress(socket?.inetAddress)) {
                 return
             }
             throw e
@@ -216,7 +226,7 @@ internal class LocalNetworkTrustManager(
                 delegate.checkServerTrusted(chain, authType)
             }
         } catch (e: CertificateException) {
-            if (!chain.isNullOrEmpty() && LocalNetworkTls.isLocalIpLiteral(engine?.peerHost)) {
+            if (isEnabled() && !chain.isNullOrEmpty() && LocalNetworkTls.isLocalIpLiteral(engine?.peerHost)) {
                 return
             }
             throw e
@@ -228,9 +238,10 @@ internal class LocalNetworkTrustManager(
 
 internal class LocalNetworkHostnameVerifier(
     private val delegate: HostnameVerifier,
+    private val isEnabled: () -> Boolean = { true },
 ) : HostnameVerifier {
     override fun verify(hostname: String?, session: SSLSession?): Boolean {
         if (delegate.verify(hostname, session)) return true
-        return LocalNetworkTls.isLocalHostnameOrIp(hostname)
+        return isEnabled() && LocalNetworkTls.isLocalHostnameOrIp(hostname)
     }
 }

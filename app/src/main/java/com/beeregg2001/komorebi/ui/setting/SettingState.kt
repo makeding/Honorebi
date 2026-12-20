@@ -91,6 +91,7 @@ class SettingPreferences(
     val jellyfinUserId: String = "",
     val jellyfinAccessToken: String = "",
     val jellyfinDeviceId: String = "",
+    val trustLocalSelfSignedCerts: Boolean = false,
 )
 
 @Composable
@@ -192,5 +193,6 @@ fun rememberSettingPreferences(repository: SettingsRepository): SettingPreferenc
         jellyfinUserId = repository.jellyfinUserId.collectAsState(initial = "").value,
         jellyfinAccessToken = repository.jellyfinAccessToken.collectAsState(initial = "").value,
         jellyfinDeviceId = repository.jellyfinDeviceId.collectAsState(initial = "").value,
+        trustLocalSelfSignedCerts = repository.trustLocalSelfSignedCerts.collectAsState(initial = false).value,
     )
 }

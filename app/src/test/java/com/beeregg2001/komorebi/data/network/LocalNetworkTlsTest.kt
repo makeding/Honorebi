@@ -112,11 +112,16 @@ class LocalNetworkTlsTest {
             }
             override fun getAcceptedIssuers(): Array<X509Certificate> = emptyArray()
         }
-        val tm = LocalNetworkTrustManager(rejectingDelegate)
+        val tm = LocalNetworkTrustManager(rejectingDelegate, isEnabled = { true })
         val chain = arrayOf(stubCertificate())
 
         val localSocket = socketWithAddress("192.168.1.10")
         tm.checkServerTrusted(chain, "RSA", localSocket) // must not throw
+
+        val disabledTm = LocalNetworkTrustManager(rejectingDelegate, isEnabled = { false })
+        assertThrowsCertificateException {
+            disabledTm.checkServerTrusted(chain, "RSA", localSocket)
+        }
 
         val publicSocket = socketWithAddress("8.8.8.8")
         assertThrowsCertificateException {
@@ -139,7 +144,7 @@ class LocalNetworkTlsTest {
             arrayOf(SSLSession::class.java),
         ) { _, _, _ -> null } as SSLSession
 
-        val strict = LocalNetworkHostnameVerifier(rejectAll)
+        val strict = LocalNetworkHostnameVerifier(rejectAll, isEnabled = { true })
         assertTrue(strict.verify("192.168.1.10", dummySession))
         assertTrue(strict.verify("nas.local", dummySession))
         assertTrue(strict.verify("localhost", dummySession))
@@ -147,15 +152,20 @@ class LocalNetworkTlsTest {
         assertFalse(strict.verify("8.8.8.8", dummySession))
         assertFalse(strict.verify("192-168-1-10.local.konomi.tv", dummySession))
 
-        val passing = LocalNetworkHostnameVerifier(allowAll)
+        val disabled = LocalNetworkHostnameVerifier(rejectAll, isEnabled = { false })
+        assertFalse(disabled.verify("192.168.1.10", dummySession))
+        assertFalse(disabled.verify("localhost", dummySession))
+
+        val passing = LocalNetworkHostnameVerifier(allowAll, isEnabled = { false })
         assertTrue(passing.verify("example.com", dummySession))
     }
 
     @Test
-    fun purposeScopedClientUsesLocalNetworkTlsPolicy() {
+    fun purposeScopedClientUsesLocalNetworkTlsPolicyAndDefaultsOff() {
         val client = purposeScopedHttpClient(ConnectionPool())
         assertSame(LocalNetworkTls.hostnameVerifier, client.hostnameVerifier)
         assertSame(LocalNetworkTls.sslSocketFactory, client.sslSocketFactory)
+        assertFalse(LocalNetworkTls.isEnabled())
     }
 
     private fun socketWithAddress(ip: String): Socket {

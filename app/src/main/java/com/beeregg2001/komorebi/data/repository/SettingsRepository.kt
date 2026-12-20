@@ -227,6 +227,9 @@ class SettingsRepository @Inject constructor(
                 this@SettingsRepository.context.dataStore.data.collect { prefs ->
                     val config = prefs.networkConfiguration()
                     _cloudflareAccessConfiguration.value = config
+                    com.beeregg2001.komorebi.data.network.LocalNetworkTls.setEnabled(
+                        prefs[TRUST_LOCAL_SELF_SIGNED_CERTS] ?: false
+                    )
                     if (!cloudflareAccessReady.isCompleted) {
                         cloudflareAccessReady.complete(config)
                     }
@@ -322,6 +325,7 @@ class SettingsRepository @Inject constructor(
         val TAB_BOUNDARY_HINT_SEEN_COUNT = intPreferencesKey("tab_boundary_hint_seen_count")
 
         val RECEIVE_BETA_UPDATES = booleanPreferencesKey("receive_beta_updates")
+        val TRUST_LOCAL_SELF_SIGNED_CERTS = booleanPreferencesKey("trust_local_self_signed_certs")
         val HIDE_SUB_CHANNELS = booleanPreferencesKey("hide_sub_channels")
         val SHOW_BANGUMI_CHINESE_INFO = booleanPreferencesKey("show_bangumi_chinese_info")
         val TIF_INTEGRATION_ENABLED = booleanPreferencesKey("tif_integration_enabled")
@@ -618,6 +622,13 @@ class SettingsRepository @Inject constructor(
     }
     val receiveBetaUpdates: Flow<Boolean> =
         context.dataStore.data.map { it[RECEIVE_BETA_UPDATES] ?: false }
+    val trustLocalSelfSignedCerts: Flow<Boolean> =
+        context.dataStore.data.map { it[TRUST_LOCAL_SELF_SIGNED_CERTS] ?: false }
+
+    suspend fun setTrustLocalSelfSignedCerts(enabled: Boolean) {
+        com.beeregg2001.komorebi.data.network.LocalNetworkTls.setEnabled(enabled)
+        context.dataStore.edit { it[TRUST_LOCAL_SELF_SIGNED_CERTS] = enabled }
+    }
     val hideSubChannels: Flow<Boolean> =
         context.dataStore.data.map { it[HIDE_SUB_CHANNELS] ?: false }
     val tifIntegrationEnabled: Flow<Boolean> =

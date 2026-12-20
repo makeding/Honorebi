@@ -50,6 +50,7 @@ fun ConnectionSettingsContent(
     onWebSetupJellyfin: () -> Unit = { onWebSetup(null) },
     onLogoutJellyfin: () -> Unit = {},
     onSearchServers: (Boolean) -> Unit = {},
+    onToggleTrustLocalSelfSignedCerts: (Boolean) -> Unit = {},
 ) {
     var source by remember { mutableStateOf<ConnectionSource?>(null) }
     var jellyfinDetail by remember { mutableStateOf(false) }
@@ -244,9 +245,21 @@ fun ConnectionSettingsContent(
                     "",
                     Icons.Default.QrCode, itemRs[6], itemRs[8], action = onEditCloudflareAccess)
             }
+            SettingsSection("セキュリティ") {
+                row(
+                    8,
+                    "ローカルの自己署名証明書を信頼",
+                    if (prefs.trustLocalSelfSignedCerts) "ON" else "OFF",
+                    Icons.Default.Security,
+                    itemRs[7],
+                    itemRs[9],
+                ) {
+                    onToggleTrustLocalSelfSignedCerts(!prefs.trustLocalSelfSignedCerts)
+                }
+            }
             SettingsSection("ファイルライブラリ (SMB) 接続設定") {
-                row(8, "新しいSMBサーバーを追加", "", Icons.Default.Add,
-                    itemRs[7], smbItemRs.firstOrNull() ?: FocusRequester.Cancel, action = onAddSmbServer)
+                row(9, "新しいSMBサーバーを追加", "", Icons.Default.Add,
+                    itemRs[8], smbItemRs.firstOrNull() ?: FocusRequester.Cancel, action = onAddSmbServer)
                 if (prefs.smbServerList.isEmpty()) {
                     Text("登録されたSMBサーバーはありません", modifier = Modifier.padding(16.dp),
                         style = MaterialTheme.typography.bodyMedium, color = colors.textSecondary.copy(0.6f))
@@ -256,7 +269,7 @@ fun ConnectionSettingsContent(
                     SettingItem(server.name, server.ip, Icons.Default.Storage,
                         modifier = Modifier.focusRequester(requester).focusProperties {
                             left = sidebarR
-                            up = if (index == 0) itemRs[8] else smbItemRs[index - 1]
+                            up = if (index == 0) itemRs[9] else smbItemRs[index - 1]
                             down = smbItemRs.getOrNull(index + 1) ?: FocusRequester.Cancel
                         }, onClick = { onClick(requester); onSmbServerClick(server) })
                 }

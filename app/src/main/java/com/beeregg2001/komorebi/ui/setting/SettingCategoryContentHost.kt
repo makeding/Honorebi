@@ -360,6 +360,11 @@ internal fun ColumnScope.SettingCategoryContentHost(
                 viewModel.disconnectJellyfin(keepUrl = true)
                 showToast("Jellyfin からログアウトしました")
             },
+            onToggleTrustLocalSelfSignedCerts = { enabled ->
+                scope.launch {
+                    repository.setTrustLocalSelfSignedCerts(enabled)
+                }
+            },
             itemRs = focusRequesters.itemRequesters(SettingsCategory.CONNECTION),
             sidebarR = focusRequesters.categoryRequester(SettingsCategory.CONNECTION),
             scrollState = mainScrollState,
