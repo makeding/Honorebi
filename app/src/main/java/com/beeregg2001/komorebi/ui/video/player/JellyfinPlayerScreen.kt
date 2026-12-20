@@ -165,21 +165,40 @@ fun JellyfinPlayerScreen(
 ) {
     var activeItem by remember(item.id) { mutableStateOf(item) }
     var activeInitialPositionMs by remember(item.id) { mutableLongStateOf(initialPositionMs) }
+    val loadedSeriesEpisodes by jellyfinPlayerViewModel.seriesEpisodes.collectAsState()
+    val seriesId = activeItem.seriesId?.takeIf { it.isNotBlank() }
+    val shouldLoadSeriesEpisodes = episodes.size <= 1 && activeItem.isEpisode && seriesId != null
+
+    LaunchedEffect(shouldLoadSeriesEpisodes, seriesId) {
+        if (shouldLoadSeriesEpisodes) {
+            jellyfinPlayerViewModel.ensureSeriesEpisodes(seriesId)
+        }
+    }
+
+    val effectiveEpisodes = remember(episodes, loadedSeriesEpisodes, activeItem.isEpisode, seriesId) {
+        when {
+            episodes.size > 1 -> episodes
+            activeItem.isEpisode && seriesId != null && loadedSeriesEpisodes?.first == seriesId -> {
+                loadedSeriesEpisodes?.second.orEmpty().ifEmpty { episodes }
+            }
+            else -> episodes
+        }
+    }
 
     key(activeItem.id) {
-        val currentIdx = remember(activeItem.id, episodes) {
-            episodes.indexOfFirst { it.id == activeItem.id }
+        val currentIdx = remember(activeItem.id, effectiveEpisodes) {
+            effectiveEpisodes.indexOfFirst { it.id == activeItem.id }
         }
-        val prevEpisode = remember(currentIdx, episodes) {
-            if (currentIdx > 0) episodes[currentIdx - 1] else null
+        val prevEpisode = remember(currentIdx, effectiveEpisodes) {
+            if (currentIdx > 0) effectiveEpisodes[currentIdx - 1] else null
         }
-        val nextEpisode = remember(currentIdx, episodes) {
-            if (currentIdx >= 0 && currentIdx < episodes.lastIndex) episodes[currentIdx + 1] else null
+        val nextEpisode = remember(currentIdx, effectiveEpisodes) {
+            if (currentIdx >= 0 && currentIdx < effectiveEpisodes.lastIndex) effectiveEpisodes[currentIdx + 1] else null
         }
 
         JellyfinPlayerContent(
             item = activeItem,
-            episodes = episodes,
+            episodes = effectiveEpisodes,
             initialPositionMs = activeInitialPositionMs,
             prevEpisode = prevEpisode,
             nextEpisode = nextEpisode,

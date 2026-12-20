@@ -11,6 +11,7 @@ import com.beeregg2001.komorebi.data.repository.jellyfin.JellyfinClientRepositor
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -35,6 +36,11 @@ class JellyfinPlayerViewModel @Inject constructor(
 
     private val _errorMessage = MutableStateFlow<String?>(null)
     val errorMessage: StateFlow<String?> = _errorMessage.asStateFlow()
+
+    private val _seriesEpisodes = MutableStateFlow<Pair<String, List<JellyfinVodItem>>?>(null)
+    val seriesEpisodes: StateFlow<Pair<String, List<JellyfinVodItem>>?> = _seriesEpisodes.asStateFlow()
+
+    private var seriesEpisodesJob: Job? = null
 
     private val reportScope = CoroutineScope(NonCancellable + Dispatchers.IO)
 
@@ -73,6 +79,30 @@ class JellyfinPlayerViewModel @Inject constructor(
                     _errorMessage.value = err.message ?: "再生情報の取得に失敗しました。"
                 }
             _isResolving.value = false
+        }
+    }
+
+    fun ensureSeriesEpisodes(seriesId: String?) {
+        val cleanSeriesId = seriesId?.trim().orEmpty()
+        if (cleanSeriesId.isEmpty()) {
+            seriesEpisodesJob?.cancel()
+            _seriesEpisodes.value = null
+            return
+        }
+        val current = _seriesEpisodes.value
+        if (current != null && current.first == cleanSeriesId && current.second.isNotEmpty()) {
+            return
+        }
+        seriesEpisodesJob?.cancel()
+        seriesEpisodesJob = viewModelScope.launch {
+            val config = settingsRepository.jellyfinSettingsSnapshot().toServerConfig()
+            if (!config.isReady) return@launch
+            jellyfinRepository.getEpisodes(config, cleanSeriesId)
+                .onSuccess { eps ->
+                    if (eps.isNotEmpty()) {
+                        _seriesEpisodes.value = cleanSeriesId to eps
+                    }
+                }
         }
     }
 
