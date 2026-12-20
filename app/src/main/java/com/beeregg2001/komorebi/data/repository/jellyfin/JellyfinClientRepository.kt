@@ -1432,6 +1432,7 @@ class JellyfinClientRepository @Inject constructor(
             playbackPositionTicks = (dto.userData?.playbackPositionTicks ?: 0L).coerceAtLeast(0L),
             playedPercentage = dto.userData?.playedPercentage,
             played = dto.userData?.played == true,
+            lastPlayedDate = dto.userData?.lastPlayedDate?.trim()?.takeIf { it.isNotEmpty() },
             seriesId = dto.seriesId?.takeIf { it.isNotBlank() },
             seriesName = dto.seriesName?.takeIf { it.isNotBlank() },
             seasonId = dto.seasonId?.takeIf { it.isNotBlank() },

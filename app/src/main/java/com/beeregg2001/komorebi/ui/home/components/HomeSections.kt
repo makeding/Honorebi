@@ -542,10 +542,37 @@ fun HotChannelSection(
     }
 }
 
+sealed interface ContinueWatchingEntry {
+    val stableId: String
+    val sortEpochMs: Long
+
+    data class History(val item: KonomiHistoryProgram) : ContinueWatchingEntry {
+        override val stableId: String get() = item.program.id.toString()
+        override val sortEpochMs: Long
+            get() = runCatching { java.time.Instant.parse(item.last_watched_at).toEpochMilli() }
+                .getOrElse {
+                    runCatching { java.time.OffsetDateTime.parse(item.last_watched_at).toInstant().toEpochMilli() }
+                        .getOrDefault(0L)
+                }
+    }
+
+    data class Jellyfin(val item: JellyfinVodItem) : ContinueWatchingEntry {
+        override val stableId: String get() = "jf:${item.id}"
+        override val sortEpochMs: Long
+            get() = item.lastPlayedDate?.let { raw ->
+                runCatching { java.time.Instant.parse(raw).toEpochMilli() }
+                    .getOrElse {
+                        runCatching { java.time.OffsetDateTime.parse(raw).toInstant().toEpochMilli() }
+                            .getOrDefault(0L)
+                    }
+            } ?: 0L
+    }
+}
+
 @RequiresApi(Build.VERSION_CODES.O)
 @Composable
 fun WatchHistorySection(
-    watchHistory: List<KonomiHistoryProgram>,
+    entries: List<ContinueWatchingEntry>,
     recentRecordings: List<RecordedProgram>,
     konomiIp: String, konomiPort: String,
     getLogoUrl: suspend (String) -> String = { "" },
@@ -555,6 +582,8 @@ fun WatchHistorySection(
     leftEdgeFocusRequester: FocusRequester = FocusRequester.Cancel,
     onHistoryClick: (KonomiHistoryProgram) -> Unit,
     onHistoryLongClick: (KonomiHistoryProgram) -> Unit = {},
+    onJellyfinClick: (JellyfinVodItem) -> Unit = {},
+    getJellyfinImageUrl: (JellyfinVodItem) -> String = { "" },
     onUpdateHeroInfo: (HomeHeroInfo) -> Unit = {},
     homeViewModel: HomeViewModel,
     sectionId: String,
@@ -563,10 +592,10 @@ fun WatchHistorySection(
     timeFormat: String = "24H",
     onNextTab: (() -> Unit)? = null,
 ) {
-    val historyIds = watchHistory.map { it.program.id.toString() }
-    val rowState = rememberRestoredRowState(historyIds, focusMemory, sectionId)
+    val entryIds = entries.map { it.stableId }
+    val rowState = rememberRestoredRowState(entryIds, focusMemory, sectionId)
 
-    val restoreRequest = restoredRowRequest(historyIds, rowState, focusMemory, sectionId)
+    val restoreRequest = restoredRowRequest(entryIds, rowState, focusMemory, sectionId)
 
     Column(modifier = Modifier.animateContentSize()) {
         SectionHeader(
@@ -586,47 +615,21 @@ fun WatchHistorySection(
                 ),
                 horizontalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-            itemsIndexed(
-                watchHistory,
-                key = { _, it -> "hist_${it.program.id}" }) { index, history ->
-                val specificRequester = remember { FocusRequester() }
-                LaunchedEffect(restoreRequest?.id) {
-                    if (restoreRequest?.section == sectionId &&
-                        restoreRequest.itemId == history.program.id.toString()
-                    ) {
-                        if (specificRequester.safeRequestFocusWithRetry("HomeRestore_History")) {
-                            focusMemory.consume(restoreRequest.id)
+                itemsIndexed(
+                    entries,
+                    key = { _, it -> "cw_${it.stableId}" }) { index, entry ->
+                    val specificRequester = remember { FocusRequester() }
+                    LaunchedEffect(restoreRequest?.id) {
+                        if (restoreRequest?.section == sectionId &&
+                            restoreRequest.itemId == entry.stableId
+                        ) {
+                            if (specificRequester.safeRequestFocusWithRetry("HomeRestore_History")) {
+                                focusMemory.consume(restoreRequest.id)
+                            }
                         }
                     }
-                }
 
-                val matchedProgram =
-                    recentRecordings.find { it.id.toString() == history.program.id.toString() }
-
-                WatchHistoryCard(
-                    history = history,
-                    matchedProgram = matchedProgram,
-                    konomiIp = konomiIp,
-                    konomiPort = konomiPort,
-                    getLogoUrl = getLogoUrl,
-                    shouldCropLogo = shouldCropLogo,
-                    timeFormat = timeFormat,
-                    onClick = { onHistoryClick(history) },
-                    onLongClick = { onHistoryLongClick(history) },
-                    onFocus = { progressVal, thumbnailUrl ->
-                        onUpdateHeroInfo(
-                            HomeHeroInfo(
-                                title = history.program.title,
-                                subtitle = "",
-                                description = history.program.description,
-                                imageUrl = thumbnailUrl,
-                                isThumbnail = true,
-                                tag = "視聴履歴",
-                                progress = progressVal
-                            )
-                        )
-                    },
-                    modifier = Modifier
+                    val itemModifier = Modifier
                         .focusRequester(specificRequester)
                         .then(
                             if (index == 0 && contentFirstItemRequester != null) Modifier.focusRequester(
@@ -635,17 +638,60 @@ fun WatchHistorySection(
                         )
                         .focusProperties {
                             if (index == 0) left = leftEdgeFocusRequester
-                            if (index == watchHistory.size - 1) right = FocusRequester.Cancel
+                            if (index == entries.size - 1) right = FocusRequester.Cancel
                         }
                         .bottomBoundaryDown(isLastSection, onNextTab)
                         .onFocusChanged {
                             if (it.isFocused || it.hasFocus) {
                                 homeViewModel.lastClickedSection = sectionId
-                                homeViewModel.lastClickedItemId = history.program.id.toString()
+                                homeViewModel.lastClickedItemId = entry.stableId
                             }
                         }
-                )
-            }
+
+                    when (entry) {
+                        is ContinueWatchingEntry.History -> {
+                            val history = entry.item
+                            val matchedProgram =
+                                recentRecordings.find { it.id.toString() == history.program.id.toString() }
+                            WatchHistoryCard(
+                                history = history,
+                                matchedProgram = matchedProgram,
+                                konomiIp = konomiIp,
+                                konomiPort = konomiPort,
+                                getLogoUrl = getLogoUrl,
+                                shouldCropLogo = shouldCropLogo,
+                                timeFormat = timeFormat,
+                                onClick = { onHistoryClick(history) },
+                                onLongClick = { onHistoryLongClick(history) },
+                                onFocus = { progressVal, thumbnailUrl ->
+                                    onUpdateHeroInfo(
+                                        HomeHeroInfo(
+                                            title = history.program.title,
+                                            subtitle = "",
+                                            description = history.program.description,
+                                            imageUrl = thumbnailUrl,
+                                            isThumbnail = true,
+                                            tag = "視聴履歴",
+                                            progress = progressVal
+                                        )
+                                    )
+                                },
+                                modifier = itemModifier
+                            )
+                        }
+                        is ContinueWatchingEntry.Jellyfin -> {
+                            val item = entry.item
+                            JellyfinVodRowCard(
+                                item = item,
+                                imageUrl = getJellyfinImageUrl(item),
+                                onClick = { onJellyfinClick(item) },
+                                cardWidth = 220.dp,
+                                thumbHeight = 124.dp,
+                                modifier = itemModifier
+                            )
+                        }
+                    }
+                }
             }
         }
     }

@@ -160,6 +160,15 @@ fun HomeContents(
     val jellyfinResumeItems by homeViewModel.jellyfinResumeItems.collectAsState()
     val jellyfinLatestItems by homeViewModel.jellyfinLatestItems.collectAsState()
     val jellyfinRecentAudio by homeViewModel.jellyfinRecentAudio.collectAsState()
+    val continueWatchEntries = remember(continueWatchHistory, isJellyfinReady, jellyfinResumeItems) {
+        val historyEntries = continueWatchHistory.map { ContinueWatchingEntry.History(it) }
+        val jellyfinEntries = if (isJellyfinReady) {
+            jellyfinResumeItems.map { ContinueWatchingEntry.Jellyfin(it) }
+        } else {
+            emptyList()
+        }
+        (historyEntries + jellyfinEntries).sortedByDescending { it.sortEpochMs }
+    }
     val jellyfinHomeItems = remember(isJellyfinReady, jellyfinResumeItems, jellyfinLatestItems) {
         if (!isJellyfinReady) emptyList()
         else (jellyfinResumeItems + jellyfinLatestItems).distinctBy { it.id }.take(20)
@@ -175,9 +184,9 @@ fun HomeContents(
     val topBarTarget = topBarFocusRequester ?: tabFocusRequester
 
     val availableSections =
-        remember(continueWatchHistory, recentRecordings, jellyfinHomeItems, jellyfinAudioHomeItems, lastWatchedChannels, hotChannels, genrePickup, upcomingReserves) {
+        remember(continueWatchEntries, recentRecordings, jellyfinHomeItems, jellyfinAudioHomeItems, lastWatchedChannels, hotChannels, genrePickup, upcomingReserves) {
             buildList {
-                if (continueWatchHistory.isNotEmpty()) add("history")
+                if (continueWatchEntries.isNotEmpty()) add("history")
                 if (recentRecordings.isNotEmpty()) add("recentRecordings")
                 if (jellyfinHomeItems.isNotEmpty()) add("jellyfin")
                 if (jellyfinAudioHomeItems.isNotEmpty()) add("jellyfinAudio")
@@ -519,10 +528,10 @@ fun HomeContents(
         }
 
         // Zone 3+: Scrollable content rows
-        if (continueWatchHistory.isNotEmpty()) {
+        if (continueWatchEntries.isNotEmpty()) {
             item(key = "section_history") {
                 WatchHistorySection(
-                    watchHistory = continueWatchHistory,
+                    entries = continueWatchEntries,
                     recentRecordings = recentRecordings,
                     konomiIp = konomiIp,
                     konomiPort = konomiPort,
@@ -533,6 +542,15 @@ fun HomeContents(
                     onHistoryLongClick = {
                         actionMenuHistoryFromHero = false
                         actionMenuHistory = it
+                    },
+                    onJellyfinClick = onJellyfinClick,
+                    getJellyfinImageUrl = { item ->
+                        homeViewModel.getJellyfinImageUrl(
+                            itemId = item.effectiveArtworkItemId,
+                            imageType = "Primary",
+                            maxWidth = 480,
+                            maxHeight = 270,
+                        )
                     },
                     homeViewModel = homeViewModel,
                     sectionId = "history",

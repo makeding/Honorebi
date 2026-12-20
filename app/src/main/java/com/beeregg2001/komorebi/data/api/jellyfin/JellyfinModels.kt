@@ -286,6 +286,7 @@ data class JellyfinUserDataDto(
     @SerializedName("Played") val played: Boolean? = null,
     @SerializedName("IsFavorite") val isFavorite: Boolean? = null,
     @SerializedName("UnplayedItemCount") val unplayedItemCount: Int? = null,
+    @SerializedName("LastPlayedDate") val lastPlayedDate: String? = null,
 )
 
 data class JellyfinVodItemDto(
@@ -334,6 +335,7 @@ data class JellyfinVodItem(
     val playbackPositionTicks: Long = 0L,
     val playedPercentage: Double? = null,
     val played: Boolean = false,
+    val lastPlayedDate: String? = null,
     val seriesId: String? = null,
     val seriesName: String? = null,
     val seasonId: String? = null,
