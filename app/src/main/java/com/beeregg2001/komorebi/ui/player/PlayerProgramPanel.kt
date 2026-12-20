@@ -65,7 +65,10 @@ fun PlayerProgramPanel(
     scrollState: ScrollState,
     modifier: Modifier = Modifier,
     feedbackHeight: Dp = 64.dp,
+    header: (@Composable () -> Unit)? = null,
     channelAdornment: @Composable RowScope.() -> Unit = {},
+    emptyDetailText: String? = "詳細な番組情報は保存されていません。",
+    emptyDescriptionText: String = "番組の紹介は保存されていません。",
     feedback: @Composable RowScope.() -> Unit = {
         Text("番組情報  ·  上下キーでスクロール  ·  戻るで閉じる", color = Color.White.copy(0.7f))
     }
@@ -74,27 +77,34 @@ fun PlayerProgramPanel(
         Column(Modifier.fillMaxWidth().height(440.dp)
             .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(0.95f))))
             .padding(horizontal = 64.dp, vertical = 24.dp).testTag("program-panel")) {
-            Row(Modifier.fillMaxWidth().height(45.dp), verticalAlignment = Alignment.CenterVertically) {
-                PlayerChannelLogo(logoUrl, channelName, shouldCropLogo, Modifier.size(80.dp, 45.dp))
-                Spacer(Modifier.width(24.dp))
-                Text(channelName.ifBlank { "チャンネル情報なし" }, color = Color.White.copy(0.8f),
-                    style = MaterialTheme.typography.titleLarge, maxLines = 1,
-                    overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                channelAdornment()
+            if (header != null) {
+                header()
+            } else {
+                Row(Modifier.fillMaxWidth().height(45.dp), verticalAlignment = Alignment.CenterVertically) {
+                    PlayerChannelLogo(logoUrl, channelName, shouldCropLogo, Modifier.size(80.dp, 45.dp))
+                    Spacer(Modifier.width(24.dp))
+                    Text(channelName.ifBlank { "チャンネル情報なし" }, color = Color.White.copy(0.8f),
+                        style = MaterialTheme.typography.titleLarge, maxLines = 1,
+                        overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                    channelAdornment()
+                }
             }
             Text(title, color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold,
                 maxLines = 2, lineHeight = 34.sp, overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.fillMaxWidth().height(84.dp).padding(vertical = 8.dp))
             Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(scrollState).testTag("program-body")) {
                 metadata.forEach { (label, value) ->
-                    Text("$label: $value", color = Color.White.copy(0.75f),
+                    val line = if (label.isBlank()) value else "$label: $value"
+                    Text(line, color = Color.White.copy(0.75f),
                         modifier = Modifier.padding(top = 4.dp))
                 }
-                Text(description?.takeIf { it.isNotBlank() } ?: "番組の紹介は保存されていません。",
+                Text(description?.takeIf { it.isNotBlank() } ?: emptyDescriptionText,
                     color = Color.White.copy(0.9f), style = MaterialTheme.typography.bodyLarge,
                     modifier = Modifier.padding(top = 16.dp, bottom = 16.dp))
                 if (detail.isNullOrEmpty()) {
-                    Text("詳細な番組情報は保存されていません。", color = Color.White.copy(0.7f))
+                    if (emptyDetailText != null) {
+                        Text(emptyDetailText, color = Color.White.copy(0.7f))
+                    }
                 } else {
                     detail.forEach { (heading, body) ->
                         Text("◆ $heading", color = Color.White.copy(0.6f), fontWeight = FontWeight.Bold)

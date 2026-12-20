@@ -1,0 +1,106 @@
+package com.beeregg2001.komorebi.ui.player
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.media3.common.text.Cue
+import androidx.media3.ui.SubtitleView
+import com.beeregg2001.komorebi.ui.subtitle.NativeCaptionCue
+import com.beeregg2001.komorebi.ui.subtitle.NativeCaptionOverlay
+import com.beeregg2001.komorebi.ui.video.smb.subtitle.SmbSubtitleCue
+import com.beeregg2001.komorebi.ui.video.smb.subtitle.SmbSubtitleOverlay
+import com.beeregg2001.komorebi.ui.video.smb.subtitle.SmbSubtitleSize
+import com.beeregg2001.komorebi.ui.video.smb.subtitle.SmbSubtitleStyle
+
+/**
+ * Shared standard (non-ARIB) subtitle layer used by both SMB and Jellyfin players.
+ * Renders bitmap cues (PGS / VobSub / DVB) via Media3 [SubtitleView] and text / external
+ * ASS/SRT cues via [SmbSubtitleOverlay] (defaulting to the system caption style).
+ */
+@Composable
+fun StandardSubtitleLayer(
+    visible: Boolean,
+    embeddedCues: List<Cue>,
+    isEmbeddedSelected: Boolean,
+    externalCues: List<SmbSubtitleCue> = emptyList(),
+    positionMs: Long = 0L,
+    shiftMs: Long = 0L,
+    subtitleStyle: SmbSubtitleStyle = SmbSubtitleStyle.SYSTEM,
+    subtitleSize: SmbSubtitleSize = SmbSubtitleSize.MEDIUM,
+    avoidanceObstacles: List<Rect> = emptyList(),
+    avoidanceProgress: Float = 0f,
+    modifier: Modifier = Modifier,
+) {
+    val useMedia3SubtitleView = visible && isEmbeddedSelected && embeddedCues.any { it.bitmap != null }
+    val embeddedCueTexts = remember(visible, isEmbeddedSelected, useMedia3SubtitleView, embeddedCues) {
+        if (visible && isEmbeddedSelected && !useMedia3SubtitleView) {
+            embeddedCues.mapNotNull { cue ->
+                cue.text?.toString()?.trim()?.takeIf { it.isNotEmpty() }
+            }
+        } else {
+            emptyList()
+        }
+    }
+
+    Box(modifier = modifier.fillMaxSize()) {
+        if (useMedia3SubtitleView) {
+            AndroidView(
+                factory = { ctx ->
+                    SubtitleView(ctx).apply {
+                        setUserDefaultStyle()
+                        setUserDefaultTextSize()
+                    }
+                },
+                update = { view ->
+                    view.setCues(embeddedCues)
+                },
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
+        SmbSubtitleOverlay(
+            visible = visible && !useMedia3SubtitleView && (if (isEmbeddedSelected) embeddedCueTexts.isNotEmpty() else externalCues.isNotEmpty()),
+            cues = externalCues,
+            positionMs = positionMs,
+            shiftMs = shiftMs,
+            embeddedCueTexts = embeddedCueTexts,
+            isEmbeddedSelected = isEmbeddedSelected,
+            subtitleStyle = subtitleStyle,
+            subtitleSize = subtitleSize,
+            avoidanceObstacles = avoidanceObstacles,
+            avoidanceProgress = avoidanceProgress,
+            modifier = Modifier.fillMaxSize(),
+        )
+    }
+}
+
+/**
+ * Shared ARIB B24 caption + superimpose layer used by broadcast TS playback (Live / Recorded / SMB TS).
+ */
+@Composable
+fun AribSubtitleLayer(
+    caption: NativeCaptionCue?,
+    superimpose: NativeCaptionCue?,
+    captionVisible: Boolean,
+    avoidanceObstacles: List<Rect> = emptyList(),
+    avoidanceProgress: Float = 0f,
+    modifier: Modifier = Modifier,
+) {
+    Box(modifier = modifier.fillMaxSize()) {
+        NativeCaptionOverlay(
+            cue = caption,
+            visible = captionVisible,
+            modifier = Modifier.fillMaxSize(),
+            avoidanceObstacles = avoidanceObstacles,
+            avoidanceProgress = avoidanceProgress,
+        )
+        NativeCaptionOverlay(
+            cue = superimpose,
+            visible = true,
+            modifier = Modifier.fillMaxSize(),
+        )
+    }
+}

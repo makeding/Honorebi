@@ -14,7 +14,8 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.text.Cue
 import androidx.media3.common.text.CueGroup
 import androidx.media3.ui.SubtitleView
-import com.beeregg2001.komorebi.ui.video.smb.subtitle.SmbSubtitleOverlay
+import com.beeregg2001.komorebi.ui.player.PlayerProgramPanel
+import com.beeregg2001.komorebi.ui.player.StandardSubtitleLayer
 import com.beeregg2001.komorebi.ui.video.smb.subtitle.SmbSubtitleSize
 import com.beeregg2001.komorebi.ui.video.smb.subtitle.SmbSubtitleStyle
 import android.view.KeyEvent
@@ -251,14 +252,6 @@ private fun JellyfinPlayerContent(
     var livePlaybackPositionMs by remember(item.id) { mutableLongStateOf(initialPositionMs.coerceAtLeast(0L)) }
     var currentTracks by remember(item.id) { mutableStateOf(Tracks.EMPTY) }
     var subtitleCues by remember(item.id) { mutableStateOf(emptyList<Cue>()) }
-    val useMedia3SubtitleView = state.isSubtitleEnabled && subtitleCues.any { it.bitmap != null }
-    val subtitleCueTexts = if (state.isSubtitleEnabled && !useMedia3SubtitleView) {
-        subtitleCues.mapNotNull { cue ->
-            cue.text?.toString()?.trim()?.takeIf { it.isNotEmpty() }
-        }
-    } else {
-        emptyList()
-    }
     var subtitleAvoidanceObstacles by remember { mutableStateOf(emptyList<Rect>()) }
 
     var isProgramInfoOpen by remember(item.id) { mutableStateOf(false) }
@@ -812,70 +805,25 @@ private fun JellyfinPlayerContent(
                 )
             },
     ) {
-        PlayerSurface(
+        SharedVideoPlayerSurface(
             player = player,
-            onViewCreated = { view ->
-                view.subtitleView?.visibility = View.GONE
-            },
-            onViewUpdated = { view ->
-                if (view.subtitleView?.visibility != View.GONE) {
-                    view.subtitleView?.visibility = View.GONE
-                }
-            },
-            modifier = Modifier
-                .fillMaxSize()
-                .graphicsLayer {
-                    if (state.crop.isEnabled) {
-                        scaleX = state.crop.zoomPercent / 100f
-                        scaleY = state.crop.zoomPercent / 100f
-                        translationX = size.width * state.crop.xPercent / 100f
-                        translationY = size.height * state.crop.yPercent / 100f
-                        transformOrigin = when (state.crop.origin) {
-                            PlayerZoomOrigin.TopLeft -> TransformOrigin(0f, 0f)
-                            PlayerZoomOrigin.TopRight -> TransformOrigin(1f, 0f)
-                            PlayerZoomOrigin.BottomLeft -> TransformOrigin(0f, 1f)
-                            PlayerZoomOrigin.BottomRight -> TransformOrigin(1f, 1f)
-                        }
-                    }
-                }
-                .focusRequester(mainFocusRequester)
-                .focusable(
-                    !isPiPMode && !isSubOverlayOpen && activeError == null &&
-                        state.crop.mode == PlayerCropMode.HIDDEN,
-                ),
+            crop = state.crop,
+            focusRequester = mainFocusRequester,
+            canFocus = !isPiPMode && !isSubOverlayOpen && activeError == null &&
+                state.crop.mode == PlayerCropMode.HIDDEN,
         )
 
-        if (useMedia3SubtitleView) {
-            AndroidView(
-                factory = { ctx ->
-                    SubtitleView(ctx).apply {
-                        setUserDefaultStyle()
-                        setUserDefaultTextSize()
-                    }
-                },
-                update = { view ->
-                    view.setCues(subtitleCues)
-                },
-                modifier = Modifier.fillMaxSize(),
-            )
-        }
-        SmbSubtitleOverlay(
-            visible = state.isSubtitleEnabled && !useMedia3SubtitleView && subtitleCueTexts.isNotEmpty(),
-            cues = emptyList(),
-            positionMs = livePlaybackPositionMs,
-            shiftMs = 0L,
-            embeddedCueTexts = subtitleCueTexts,
+        StandardSubtitleLayer(
+            visible = state.isSubtitleEnabled,
+            embeddedCues = subtitleCues,
             isEmbeddedSelected = true,
+            positionMs = livePlaybackPositionMs,
             subtitleStyle = smbSubtitleStyle,
             subtitleSize = smbSubtitleSize,
             avoidanceObstacles = subtitleAvoidanceObstacles,
             avoidanceProgress = subtitleAvoidanceProgress,
             modifier = Modifier.fillMaxSize(),
         )
-
-        if (!isPiPMode && (isResolving || isBuffering) && activeError == null && !isSubOverlayOpen) {
-            PlaybackLoadingNotice()
-        }
 
         if (showControls && !isSubOverlayOpen && state.crop.mode == PlayerCropMode.HIDDEN && !isPiPMode && activeError == null) {
             val endTime = remember(timeFormat, player, positionMs, durationMs, state.currentSpeed) {
@@ -1164,17 +1112,19 @@ private fun JellyfinPlayerContent(
             )
         }
 
-        AnimatedVisibility(
-            visible = !isPiPMode && state.crop.mode != PlayerCropMode.HIDDEN,
-            enter = fadeIn(),
-            exit = fadeOut(),
-            modifier = Modifier.zIndex(5f),
-        ) {
-            VideoLCropOverlay(
-                state = state,
-                onClose = { closeRecordedLCrop(state) },
-            )
-        }
+        SharedVideoPlayerChromeOverlays(
+            state = state,
+            isPiPMode = isPiPMode,
+            isSubOverlayOpen = isSubOverlayOpen,
+            showLoadingNotice = !isPiPMode && (isResolving || isBuffering) && activeError == null && !isSubOverlayOpen,
+            nextEpisodeTitle = nextEpisodeTitle,
+            showNextEpisodeCountdown = showNextEpisodeCountdown,
+            nextEpisodeCountdownProgress = nextEpisodeCountdownProgress,
+            onPlayNextEpisodeNow = playNextEpisodeNow,
+            onCancelNextEpisodeCountdown = cancelNextEpisodeCountdown,
+            isScreenOff = isScreenOff,
+            onDismissScreenOff = { isScreenOff = false },
+        )
 
         if (isProgramInfoOpen && !isPiPMode) {
             val artTargetId = item.logoItemId ?: item.seriesId ?: item.id
@@ -1185,28 +1135,6 @@ private fun JellyfinPlayerContent(
                 serverConfig = serverConfig,
                 closeFocusRequester = programInfoCloseFocusRequester,
                 onClose = { isProgramInfoOpen = false },
-            )
-        }
-
-        if (nextEpisodeTitle != null) {
-            AnimatedVisibility(
-                visible = showNextEpisodeCountdown && !isSubOverlayOpen,
-                enter = fadeIn(),
-                exit = fadeOut(),
-                modifier = Modifier.align(Alignment.BottomEnd),
-            ) {
-                NextEpisodeCountdownOverlay(
-                    title = nextEpisodeTitle,
-                    progress = nextEpisodeCountdownProgress,
-                    onPlayNow = playNextEpisodeNow,
-                    onCancel = cancelNextEpisodeCountdown,
-                )
-            }
-        }
-
-        if (isScreenOff && !isPiPMode) {
-            PlayerScreenOffOverlay(
-                onDismiss = { isScreenOff = false },
             )
         }
 
@@ -1670,9 +1598,18 @@ private fun JellyfinProgramInfoPanel(
 
     BackHandler { onClose() }
 
-    Box(
+    PlayerProgramPanel(
+        channelName = item.seriesName ?: item.name,
+        logoUrl = "",
+        shouldCropLogo = false,
+        title = titleText,
+        description = item.overview,
+        detail = null,
+        metadata = if (metaLine.isNotBlank()) listOf("" to metaLine) else emptyList(),
+        scrollState = scrollState,
+        emptyDescriptionText = "概要情報はありません。",
+        emptyDetailText = null,
         modifier = Modifier
-            .fillMaxSize()
             .zIndex(15f)
             .onPreviewKeyEvent { event ->
                 if (event.type == KeyEventType.KeyDown) {
@@ -1693,24 +1630,11 @@ private fun JellyfinProgramInfoPanel(
                     }
                 } else false
             },
-        contentAlignment = Alignment.BottomCenter,
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(440.dp)
-                .background(
-                    Brush.verticalGradient(
-                        listOf(Color.Transparent, Color.Black.copy(0.95f)),
-                    ),
-                )
-                .padding(horizontal = 64.dp, vertical = 24.dp),
-        ) {
-            // Fixed-height Logo / Banner slot (stays empty placeholder when absent)
+        header = {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(54.dp),
+                    .height(45.dp),
                 contentAlignment = Alignment.CenterStart,
             ) {
                 if (imageRequest != null) {
@@ -1719,7 +1643,7 @@ private fun JellyfinProgramInfoPanel(
                         contentDescription = item.seriesName ?: item.name,
                         contentScale = ContentScale.Fit,
                         modifier = Modifier
-                            .heightIn(max = 52.dp)
+                            .heightIn(max = 45.dp)
                             .widthIn(max = 320.dp)
                             .then(if (imageTier == 1) Modifier.clip(RoundedCornerShape(6.dp)) else Modifier),
                         onSuccess = { imageLoaded = true },
@@ -1730,74 +1654,29 @@ private fun JellyfinProgramInfoPanel(
                     )
                 }
             }
-
-            Spacer(Modifier.height(10.dp))
-
-            Text(
-                text = titleText,
-                color = Color.White,
-                fontSize = 26.sp,
-                fontWeight = FontWeight.Bold,
-                maxLines = 2,
-                lineHeight = 32.sp,
-                overflow = TextOverflow.Ellipsis,
-            )
-
-            if (metaLine.isNotBlank()) {
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    text = metaLine,
-                    style = MaterialTheme.typography.labelLarge.tnum,
-                    color = colors.accent,
-                    maxLines = 1,
-                )
-            }
-
-            Spacer(Modifier.height(14.dp))
-
-            Column(
+        },
+        feedback = {
+            Button(
+                onClick = onClose,
                 modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-                    .verticalScroll(scrollState),
+                    .width(120.dp)
+                    .focusRequester(closeFocusRequester),
+                colors = ButtonDefaults.colors(
+                    containerColor = Color.White.copy(alpha = 0.14f),
+                    contentColor = Color.White,
+                    focusedContainerColor = Color.White,
+                    focusedContentColor = Color.Black,
+                ),
             ) {
-                Text(
-                    text = item.overview.takeIf { it.isNotBlank() } ?: "概要情報はありません。",
-                    color = Color.White.copy(alpha = 0.9f),
-                    style = MaterialTheme.typography.bodyLarge,
-                    lineHeight = 24.sp,
-                )
+                Text("閉じる")
             }
-
-            Spacer(Modifier.height(12.dp))
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
-            ) {
-                Button(
-                    onClick = onClose,
-                    modifier = Modifier
-                        .width(120.dp)
-                        .focusRequester(closeFocusRequester),
-                    colors = ButtonDefaults.colors(
-                        containerColor = Color.White.copy(alpha = 0.14f),
-                        contentColor = Color.White,
-                        focusedContainerColor = Color.White,
-                        focusedContentColor = Color.Black,
-                    ),
-                ) {
-                    Text("閉じる")
-                }
-                Text(
-                    text = "上下キーでスクロール · 戻るで閉じる",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = Color.White.copy(alpha = 0.6f),
-                )
-            }
-        }
-    }
+            Text(
+                text = "上下キーでスクロール · 戻るで閉じる",
+                style = MaterialTheme.typography.labelMedium,
+                color = Color.White.copy(alpha = 0.6f),
+            )
+        },
+    )
 }
 
 private fun currentPositionMs(player: Player, fallback: Long): Long =

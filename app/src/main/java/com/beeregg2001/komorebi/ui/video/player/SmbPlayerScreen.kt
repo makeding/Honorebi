@@ -57,12 +57,14 @@ import com.beeregg2001.komorebi.ui.player.PlaybackSourceFeedback
 import com.beeregg2001.komorebi.ui.player.PlaybackSourceRequest
 import com.beeregg2001.komorebi.ui.player.PlayerCropMode
 import com.beeregg2001.komorebi.ui.player.PlayerSurface
+import com.beeregg2001.komorebi.ui.player.AribSubtitleLayer
 import com.beeregg2001.komorebi.ui.player.PlaybackMediaInfo
 import com.beeregg2001.komorebi.ui.player.PlaybackUiCapabilities
 import com.beeregg2001.komorebi.data.model.CmSkipMode
 import com.beeregg2001.komorebi.ui.player.PlayerZoomOrigin
 import com.beeregg2001.komorebi.ui.player.PlayerProgramPanel
 import com.beeregg2001.komorebi.ui.player.PlayerProgramPresentation
+import com.beeregg2001.komorebi.ui.player.StandardSubtitleLayer
 import com.beeregg2001.komorebi.ui.subtitle.NativeCaptionLanguage
 import com.beeregg2001.komorebi.ui.subtitle.NativeCaptionOverlay
 import com.beeregg2001.komorebi.ui.subtitle.UpdateRecordedCaptionState
@@ -182,14 +184,6 @@ private fun SmbPlayerContent(
         if (state.isSubtitleEnabled) allSmbSubtitleTracks.firstOrNull { it.id == selectedSmbSubtitleId } else null
     }
     val isEmbeddedSelected = activeSmbSubtitleTrack?.sourceType == SmbSubtitleSourceType.EMBEDDED
-    val useMedia3SubtitleView = isEmbeddedSelected && embeddedCues.any { it.bitmap != null }
-    val embeddedCueTexts = if (isEmbeddedSelected && !useMedia3SubtitleView) {
-        embeddedCues.mapNotNull { cue ->
-            cue.text?.toString()?.trim()?.takeIf { it.isNotEmpty() }
-        }
-    } else {
-        emptyList()
-    }
     val smbSubtitleSummary = remember(state.isSubtitleEnabled, activeSmbSubtitleTrack, allSmbSubtitleTracks, smbSubtitleShiftMs) {
         if (!state.isSubtitleEnabled || activeSmbSubtitleTrack == null) {
             "OFF"
@@ -859,84 +853,35 @@ private fun SmbPlayerContent(
                 )
             },
     ) {
-        PlayerSurface(
+        SharedVideoPlayerSurface(
             player = player,
-            onViewCreated = { view ->
-                view.subtitleView?.visibility = View.GONE
-            },
-            onViewUpdated = { view ->
-                if (view.subtitleView?.visibility != View.GONE) {
-                    view.subtitleView?.visibility = View.GONE
-                }
-            },
-            modifier = Modifier
-                .fillMaxSize()
-                .graphicsLayer {
-                    if (state.crop.isEnabled) {
-                        scaleX = state.crop.zoomPercent / 100f
-                        scaleY = state.crop.zoomPercent / 100f
-                        translationX = size.width * state.crop.xPercent / 100f
-                        translationY = size.height * state.crop.yPercent / 100f
-                        transformOrigin = when (state.crop.origin) {
-                            PlayerZoomOrigin.TopLeft -> TransformOrigin(0f, 0f)
-                            PlayerZoomOrigin.TopRight -> TransformOrigin(1f, 0f)
-                            PlayerZoomOrigin.BottomLeft -> TransformOrigin(0f, 1f)
-                            PlayerZoomOrigin.BottomRight -> TransformOrigin(1f, 1f)
-                        }
-                    }
-                }
-                .focusRequester(mainFocusRequester)
-                .focusable(
-                    !isPiPMode && !isSubMenuOpen && !isModernSettingsOpen && !isProgramInfoOpen && !anySubtitleOverlayOpen &&
-                        state.crop.mode == PlayerCropMode.HIDDEN &&
-                        sourceRequest !is PlaybackSourceRequest.Failed
-                ),
+            crop = state.crop,
+            focusRequester = mainFocusRequester,
+            canFocus = !isPiPMode && !isSubMenuOpen && !isModernSettingsOpen && !isProgramInfoOpen && !anySubtitleOverlayOpen &&
+                state.crop.mode == PlayerCropMode.HIDDEN &&
+                sourceRequest !is PlaybackSourceRequest.Failed,
         )
-        if (useMedia3SubtitleView) {
-            AndroidView(
-                factory = { ctx ->
-                    SubtitleView(ctx).apply {
-                        setUserDefaultStyle()
-                        setUserDefaultTextSize()
-                    }
-                },
-                update = { view ->
-                    view.setCues(embeddedCues)
-                },
-                modifier = Modifier.fillMaxSize(),
-            )
-        }
-        SmbSubtitleOverlay(
-            visible = state.isSubtitleEnabled && activeSmbSubtitleTrack != null && !useMedia3SubtitleView,
-            cues = activeSmbSubtitleTrack?.cues.orEmpty(),
+        StandardSubtitleLayer(
+            visible = state.isSubtitleEnabled && activeSmbSubtitleTrack != null,
+            embeddedCues = embeddedCues,
+            isEmbeddedSelected = isEmbeddedSelected,
+            externalCues = activeSmbSubtitleTrack?.cues.orEmpty(),
             positionMs = liveSubtitlePositionMs,
             shiftMs = smbSubtitleShiftMs,
-            embeddedCueTexts = embeddedCueTexts,
-            isEmbeddedSelected = isEmbeddedSelected,
             subtitleStyle = smbSubtitleStyle,
             subtitleSize = smbSubtitleSize,
             avoidanceObstacles = subtitleAvoidanceObstacles,
             avoidanceProgress = subtitleAvoidanceProgress,
             modifier = Modifier.fillMaxSize(),
         )
-        NativeCaptionOverlay(
-            cue = captions.caption.value,
-            visible = state.isSubtitleEnabled && activeSmbSubtitleTrack == null,
-            modifier = Modifier.fillMaxSize(),
+        AribSubtitleLayer(
+            caption = captions.caption.value,
+            superimpose = captions.superimpose.value,
+            captionVisible = state.isSubtitleEnabled && activeSmbSubtitleTrack == null,
             avoidanceObstacles = subtitleAvoidanceObstacles,
             avoidanceProgress = subtitleAvoidanceProgress,
-        )
-        NativeCaptionOverlay(
-            cue = captions.superimpose.value,
-            visible = true,
             modifier = Modifier.fillMaxSize(),
         )
-        if (
-            buffering && sourceRequest == PlaybackSourceRequest.Ready &&
-            !isSubMenuOpen && !isModernSettingsOpen && !isProgramInfoOpen
-        ) {
-            PlaybackLoadingNotice()
-        }
         SmbWallClock(
             timeFormat = timeFormat, clockMode = playerClockMode,
             showControls = showControls && !isSubtitleShiftHudOpen, isSubMenuOpen = isSubMenuOpen || isModernSettingsOpen || isSubtitlePanelOpen || isSubtitlePickerOpen,
@@ -1158,17 +1103,20 @@ private fun SmbPlayerContent(
                 },
             )
         }
-        AnimatedVisibility(
-            visible = !isPiPMode && state.crop.mode != PlayerCropMode.HIDDEN,
-            enter = fadeIn(),
-            exit = fadeOut(),
-            modifier = Modifier.zIndex(5f),
-        ) {
-            VideoLCropOverlay(
-                state = state,
-                onClose = { closeRecordedLCrop(state) },
-            )
-        }
+        SharedVideoPlayerChromeOverlays(
+            state = state,
+            isPiPMode = isPiPMode,
+            isSubOverlayOpen = isSubOverlayOpen,
+            showLoadingNotice = buffering && sourceRequest == PlaybackSourceRequest.Ready &&
+                !isSubMenuOpen && !isModernSettingsOpen && !isProgramInfoOpen,
+            nextEpisodeTitle = nextEpisodeTitle,
+            showNextEpisodeCountdown = showNextEpisodeCountdown,
+            nextEpisodeCountdownProgress = nextEpisodeCountdownProgress,
+            onPlayNextEpisodeNow = playNextEpisodeNow,
+            onCancelNextEpisodeCountdown = cancelNextEpisodeCountdown,
+            isScreenOff = isScreenOff,
+            onDismissScreenOff = { isScreenOff = false },
+        )
         if (isProgramInfoOpen) {
             val presentation = PlayerProgramPresentation.smb(displayMetadata, "24h")
             BackHandler { isProgramInfoOpen = false }
@@ -1212,26 +1160,6 @@ private fun SmbPlayerContent(
                     player.playWhenReady = true
                 },
                 onBack = onBackPressed,
-            )
-        }
-        if (nextEpisodeTitle != null) {
-            AnimatedVisibility(
-                visible = showNextEpisodeCountdown && !isSubOverlayOpen,
-                enter = fadeIn(),
-                exit = fadeOut(),
-                modifier = Modifier.align(Alignment.BottomEnd),
-            ) {
-                NextEpisodeCountdownOverlay(
-                    title = nextEpisodeTitle,
-                    progress = nextEpisodeCountdownProgress,
-                    onPlayNow = playNextEpisodeNow,
-                    onCancel = cancelNextEpisodeCountdown,
-                )
-            }
-        }
-        if (isScreenOff && !isPiPMode) {
-            com.beeregg2001.komorebi.ui.player.PlayerScreenOffOverlay(
-                onDismiss = { isScreenOff = false },
             )
         }
     }
