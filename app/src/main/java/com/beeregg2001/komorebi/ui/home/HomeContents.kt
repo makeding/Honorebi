@@ -952,89 +952,29 @@ fun HomeContents(
     }
 
     actionMenuJellyfin?.let { item ->
-        val title = if (item.isEpisode && !item.seriesName.isNullOrBlank()) {
-            item.seriesName
-        } else {
-            item.name
-        }
-        val subtitle = when {
-            item.isAudio -> listOfNotNull(
-                item.displayArtist.takeIf { it.isNotBlank() },
-                item.albumName?.takeIf { it.isNotBlank() },
-                "音楽",
-            ).joinToString(" · ")
-            item.isMusicAlbum -> listOfNotNull(
-                item.displayArtist.takeIf { it.isNotBlank() },
-                item.productionYear?.toString(),
-                "アルバム",
-            ).joinToString(" · ")
-            item.isEpisode -> listOfNotNull(
-                item.indexNumber?.let { "第${it}話" },
-                item.name.takeIf { it.isNotBlank() && !item.seriesName.isNullOrBlank() },
-            ).joinToString(" · ")
-            item.isSeries -> listOfNotNull(
-                item.productionYear?.toString(),
-                item.unplayedItemCount?.takeIf { it > 0 }?.let { "未視聴 ${it}話" },
-                "シリーズ",
-            ).joinToString(" · ")
-            else -> listOfNotNull(item.productionYear?.toString(), "Jellyfin").joinToString(" · ")
-        }
-        val seriesTarget = resolveJellyfinSeriesTarget(item)
-        val actions = buildList {
-            if (!item.isSeries && !item.isMusicAlbum && !item.isMusicArtist && !item.isPlaylist) {
-                add(
-                    HomeActionItem(
-                        id = "play",
-                        label = if (item.playbackPositionMs > 5_000L) "続きから再生" else "再生する",
-                        icon = Icons.Default.PlayArrow,
-                        role = HomeActionRole.PRIMARY,
-                        onClick = {
-                            actionMenuJellyfin = null
-                            if (item.isAudio) {
-                                onPlayAudioQueue(listOf(item), 0, false, "HOME_RECENT_AUDIO")
-                            } else {
-                                onJellyfinClick(item)
-                            }
-                        },
-                    )
-                )
-            }
-            if (seriesTarget != null) {
-                add(
-                    HomeActionItem(
-                        id = "series",
-                        label = "シリーズを開く",
-                        subtitle = seriesTarget.name,
-                        icon = Icons.Default.VideoLibrary,
-                        role = if (item.isSeries) HomeActionRole.PRIMARY else HomeActionRole.DEFAULT,
-                        onClick = {
-                            actionMenuJellyfin = null
-                            onOpenJellyfinEntry(JellyfinLibraryEntry.Series(seriesTarget))
-                        },
-                    )
-                )
-            }
-            add(
-                HomeActionItem(
-                    id = "library",
-                    label = "Jellyfin ライブラリを開く",
-                    icon = Icons.Default.List,
-                    onClick = {
-                        actionMenuJellyfin = null
-                        val targetMode = if (item.isAudio || item.isMusicAlbum || item.isMusicArtist || item.isPlaylist) {
-                            JellyfinLibraryMode.MUSIC
-                        } else {
-                            JellyfinLibraryMode.VIDEO
-                        }
-                        onOpenJellyfinEntry(JellyfinLibraryEntry.Root(targetMode))
-                    },
-                )
-            )
-        }
-        HomeActionDialog(
-            title = title,
-            subtitle = subtitle.takeIf { it.isNotBlank() },
-            actions = actions,
+        JellyfinItemActionDialog(
+            item = item,
+            onPlay = {
+                actionMenuJellyfin = null
+                if (item.isAudio) {
+                    onPlayAudioQueue(listOf(item), 0, false, "HOME_RECENT_AUDIO")
+                } else {
+                    onJellyfinClick(item)
+                }
+            },
+            onOpenSeries = { seriesTarget ->
+                actionMenuJellyfin = null
+                onOpenJellyfinEntry(JellyfinLibraryEntry.Series(seriesTarget))
+            },
+            onOpenLibrary = {
+                actionMenuJellyfin = null
+                val targetMode = if (item.isAudio || item.isMusicAlbum || item.isMusicArtist || item.isPlaylist) {
+                    JellyfinLibraryMode.MUSIC
+                } else {
+                    JellyfinLibraryMode.VIDEO
+                }
+                onOpenJellyfinEntry(JellyfinLibraryEntry.Root(targetMode))
+            },
             onDismiss = {
                 actionMenuJellyfin = null
                 focusMemory.remember(tabIndex, actionMenuJellyfinSection, item.id)

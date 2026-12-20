@@ -106,6 +106,8 @@ import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinAuthHeader
 import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinServerConfig
 import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinVodItem
 import com.beeregg2001.komorebi.ui.components.LocalShowToast
+import com.beeregg2001.komorebi.ui.components.tvConfirmOrMenuAction
+import com.beeregg2001.komorebi.ui.home.components.JellyfinItemActionDialog
 import com.beeregg2001.komorebi.ui.home.components.JellyfinVodRowCard
 import com.beeregg2001.komorebi.ui.home.TAB_RENDER_COALESCE_MS
 import com.beeregg2001.komorebi.ui.theme.KomorebiTheme
@@ -1273,6 +1275,7 @@ fun JellyfinLibraryScreen(
                                         else -> onPlayItem(item, emptyList())
                                     }
                                 }
+                                var actionMenuItem by remember { mutableStateOf<JellyfinVodItem?>(null) }
                                 LazyVerticalGrid(
                                     columns = GridCells.Adaptive(minSize = if (isFlatCardView) 236.dp else PosterMinWidth),
                                     state = gridState,
@@ -1326,6 +1329,7 @@ fun JellyfinLibraryScreen(
                                                 ),
                                                 fillWidth = true,
                                                 onClick = { onVideoItemClick(item) },
+                                                onLongClick = { actionMenuItem = item },
                                                 onFocus = { focusedItem = item },
                                                 modifier = itemModifier,
                                             )
@@ -1336,9 +1340,32 @@ fun JellyfinLibraryScreen(
                                                 serverConfig = serverConfig,
                                                 modifier = itemModifier,
                                                 onClick = { onVideoItemClick(item) },
+                                                onLongClick = { actionMenuItem = item },
                                             )
                                         }
                                     }
+                                }
+                                actionMenuItem?.let { target ->
+                                    JellyfinItemActionDialog(
+                                        item = target,
+                                        onPlay = {
+                                            actionMenuItem = null
+                                            if (target.isAudio) {
+                                                onPlayAudioQueue(listOf(target), 0, false, "LIBRARY_TRACKS")
+                                            } else {
+                                                onPlayItem(target, emptyList())
+                                            }
+                                        },
+                                        onOpenSeries = { seriesTarget ->
+                                            actionMenuItem = null
+                                            viewModel.clearDeepLinkEntry()
+                                            viewModel.openSeries(seriesTarget)
+                                        },
+                                        onDismiss = {
+                                            actionMenuItem = null
+                                            gridItemRequesters[target.id]?.safeRequestFocus(TAG)
+                                        },
+                                    )
                                 }
                             }
                         }
@@ -1972,6 +1999,7 @@ private fun JellyfinPosterCard(
     imageUrl: String,
     serverConfig: JellyfinServerConfig,
     onClick: () -> Unit,
+    onLongClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val colors = KomorebiTheme.colors
@@ -1990,7 +2018,9 @@ private fun JellyfinPosterCard(
 
     Surface(
         onClick = onClick,
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .tvConfirmOrMenuAction(onClick = onClick, onMenuAction = onLongClick),
         shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(8.dp)),
         colors = ClickableSurfaceDefaults.colors(
             containerColor = colors.surface.copy(alpha = 0.72f),
