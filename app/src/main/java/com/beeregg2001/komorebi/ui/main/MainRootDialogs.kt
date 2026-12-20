@@ -59,7 +59,7 @@ fun MainRootDialogs(
     homeViewModel: HomeViewModel,
     recordViewModel: RecordViewModel,
     reserveViewModel: ReserveViewModel,
-    aiConciergeViewModel: AiConciergeViewModel,
+    aiConciergeViewModel: AiConciergeViewModel?,
     groupedChannels: Map<String, List<Channel>>,
     reserves: List<ReserveItem>,
     updateState: UpdateState,
@@ -128,7 +128,7 @@ fun MainRootDialogs(
                 Log.i("AI_Concierge", "🎙️ 録音完了、Geminiに送信します (${file.length()} bytes)")
                 val audioBytes = file.readBytes()
 
-                aiConciergeViewModel.sendAudioWithContext(
+                aiConciergeViewModel?.sendAudioWithContext(
                     audioBytes = audioBytes,
                     liveChannels = channelViewModel.groupedChannels.value,
                     recentRecordings = recordViewModel.recentRecordings.value,
@@ -537,32 +537,34 @@ fun MainRootDialogs(
         }
     }
 
-    AiConciergePanel(
-        isOpen = state.isAiConciergeOpen,
-        chatHistory = aiConciergeViewModel.chatHistory.collectAsState().value,
-        isSpeechSupported = isSpeechSupported,
-        isRecording = isRecordingVoice,
-        ticketManager = aiTicketManager,
-        apiKey = apiKey, // ★ 追加: 取得したAPIキーを渡す
-        onGoToSettings = onGoToSettings, // ★ 追加: 設定への誘導処理
-        onClose = { closeAiConcierge(true) },
-        onMicLongPressStart = {
-            if (ContextCompat.checkSelfPermission(
-                    context,
-                    Manifest.permission.RECORD_AUDIO
-                ) == PackageManager.PERMISSION_GRANTED
-            ) {
-                audioRecorderHelper.value.startRecording()
-                isRecordingVoice = true
-            } else {
-                permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
-            }
-        },
-        onMicLongPressEnd = { stopRecordingAndSend() },
-        onKeyboardClick = { state.showAiKeyboardInput = true }
-    )
+    if (aiConciergeViewModel != null) {
+        AiConciergePanel(
+            isOpen = state.isAiConciergeOpen,
+            chatHistory = aiConciergeViewModel.chatHistory.collectAsState().value,
+            isSpeechSupported = isSpeechSupported,
+            isRecording = isRecordingVoice,
+            ticketManager = aiTicketManager,
+            apiKey = apiKey, // ★ 追加: 取得したAPIキーを渡す
+            onGoToSettings = onGoToSettings, // ★ 追加: 設定への誘導処理
+            onClose = { closeAiConcierge(true) },
+            onMicLongPressStart = {
+                if (ContextCompat.checkSelfPermission(
+                        context,
+                        Manifest.permission.RECORD_AUDIO
+                    ) == PackageManager.PERMISSION_GRANTED
+                ) {
+                    audioRecorderHelper.value.startRecording()
+                    isRecordingVoice = true
+                } else {
+                    permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                }
+            },
+            onMicLongPressEnd = { stopRecordingAndSend() },
+            onKeyboardClick = { state.showAiKeyboardInput = true }
+        )
+    }
 
-    if (state.showAiKeyboardInput) {
+    if (state.showAiKeyboardInput && aiConciergeViewModel != null) {
         AiTextInputDialog(
             onSubmit = { text ->
                 state.showAiKeyboardInput = false

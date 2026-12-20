@@ -23,6 +23,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.withContext
@@ -39,8 +41,13 @@ class LauncherAppRepository @Inject constructor(
         context.getSharedPreferences(LAUNCHER_CACHE_PREFERENCES, Context.MODE_PRIVATE)
     private val gson get() = SharedGson.instance
 
-    fun observeLauncherApps(refreshRequests: Flow<Unit>): Flow<List<LauncherApp>> =
-        merge(packageChanges(), refreshRequests)
+    fun observeLauncherApps(refreshRequests: Flow<Unit>): Flow<List<LauncherApp>> {
+        val cachedFlow = flow {
+            val cached = readCachedLauncherApps()
+            if (cached.isNotEmpty()) emit(cached)
+        }.flowOn(Dispatchers.IO)
+
+        val liveFlow = merge(packageChanges(), refreshRequests)
             .conflate()
             .mapNotNull {
                 try {
@@ -53,7 +60,9 @@ class LauncherAppRepository @Inject constructor(
                     null
                 }
             }
-            .distinctUntilChanged()
+
+        return merge(cachedFlow, liveFlow).distinctUntilChanged()
+    }
 
     private fun packageChanges(): Flow<Unit> = callbackFlow {
         val receiver = object : BroadcastReceiver() {

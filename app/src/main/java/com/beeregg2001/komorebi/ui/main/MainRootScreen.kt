@@ -87,7 +87,7 @@ fun MainRootScreen(
     settingsViewModel: SettingsViewModel = hiltViewModel(),
     recordViewModel: RecordViewModel,
     reserveViewModel: ReserveViewModel = hiltViewModel(),
-    aiConciergeViewModel: AiConciergeViewModel = hiltViewModel(),
+    aiConciergeViewModel: AiConciergeViewModel? = if (AI_FEATURES_ENABLED) hiltViewModel() else null,
     remoteControlViewModel: RemoteControlViewModel = hiltViewModel(),
     notificationCenterViewModel: NotificationCenterViewModel = hiltViewModel(),
     homeIntentVersion: Int = 0,
@@ -153,7 +153,7 @@ fun MainRootScreen(
         navController.closeAiConcierge(
             restoreFocus = restoreFocus,
             hideAppsTab = hideAppsTab,
-            onResetAiState = aiConciergeViewModel::resetState,
+            onResetAiState = { aiConciergeViewModel?.resetState() },
             onRestoreEpgFocus = epgViewModel::triggerRestore,
             onClearEpgSearch = epgViewModel::clearSearch,
         )

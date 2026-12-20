@@ -450,10 +450,10 @@ internal fun MainRootAiConciergeEffect(
     homeViewModel: HomeViewModel,
     recordViewModel: RecordViewModel,
     reserveViewModel: ReserveViewModel,
-    aiConciergeViewModel: AiConciergeViewModel,
+    aiConciergeViewModel: AiConciergeViewModel?,
     onCloseAiConcierge: (restoreFocus: Boolean) -> Unit,
 ) {
-    if (!enabled) return
+    if (!enabled || aiConciergeViewModel == null) return
     val scope = rememberCoroutineScope()
     val currentTabs by rememberUpdatedState(tabs)
     val currentOnCloseAiConcierge by rememberUpdatedState(onCloseAiConcierge)

@@ -50,6 +50,7 @@ import javax.inject.Inject
 private val PINNED_SYSTEM_APP_PACKAGES = setOf("com.mitv.livetv")
 private val STRING_LIST_TYPE = object : TypeToken<List<String>>() {}.type
 private const val LAUNCHER_STARTUP_DEDUPE_MS = 3_000L
+private const val GENRE_PICKUP_BACKGROUND_REFRESH_DELAY_MS = 2_500L
 
 @RequiresApi(Build.VERSION_CODES.O)
 @OptIn(FlowPreview::class)
@@ -317,18 +318,35 @@ class HomeViewModel @Inject constructor(
                 _isWatchHistoryReady.value = false
                 emit(emptyList())
             }
-            emit(withContext(Dispatchers.IO) {
-                val recordedHistory = entities.mapNotNull { entity ->
-                    val recordedProgram = recordProvider.getRecordedProgram(entity.id).getOrNull()
-                    if (exclusion.isActive && (recordedProgram == null || nhkExclusionRepository.isExcluded(recordedProgram))) {
-                        null
-                    } else {
+            if (!exclusion.isActive) {
+                val fastProjection = withContext(Dispatchers.IO) {
+                    val recordedFast = entities.map { entity -> KonomiDataMapper.toUiModel(entity) }
+                    val smbHistory = smbWatchHistoryStore.toHistoryPrograms(smbItems, smbTitleMode)
+                    (recordedFast + smbHistory).sortedByDescending { it.last_watched_at }
+                }
+                emit(fastProjection)
+                emit(withContext(Dispatchers.IO) {
+                    val recordedHistory = entities.map { entity ->
+                        val recordedProgram = recordProvider.getRecordedProgram(entity.id).getOrNull()
                         KonomiDataMapper.toUiModel(entity).copy(channel = recordedProgram?.channel)
                     }
-                }
-                val smbHistory = smbWatchHistoryStore.toHistoryPrograms(smbItems, smbTitleMode)
-                (recordedHistory + smbHistory).sortedByDescending { it.last_watched_at }
-            })
+                    val smbHistory = smbWatchHistoryStore.toHistoryPrograms(smbItems, smbTitleMode)
+                    (recordedHistory + smbHistory).sortedByDescending { it.last_watched_at }
+                })
+            } else {
+                emit(withContext(Dispatchers.IO) {
+                    val recordedHistory = entities.mapNotNull { entity ->
+                        val recordedProgram = recordProvider.getRecordedProgram(entity.id).getOrNull()
+                        if (recordedProgram == null || nhkExclusionRepository.isExcluded(recordedProgram)) {
+                            null
+                        } else {
+                            KonomiDataMapper.toUiModel(entity).copy(channel = recordedProgram.channel)
+                        }
+                    }
+                    val smbHistory = smbWatchHistoryStore.toHistoryPrograms(smbItems, smbTitleMode)
+                    (recordedHistory + smbHistory).sortedByDescending { it.last_watched_at }
+                })
+            }
             lastWatchHistoryExclusionActive = exclusion.isActive
             _isWatchHistoryReady.value = true
         }
@@ -429,6 +447,7 @@ class HomeViewModel @Inject constructor(
             val types = if (backend == "TIF") listOf("GR", "BS", "CS", "TV") else listOf("GR", "BS", "CS")
             val cacheKey = "$backend|$genre|$timeSetting|$isExcludePaid"
 
+            var usedSnapshot = false
             if (_genrePickupPrograms.value.isEmpty()) {
                 homeSnapshotCache.loadGenrePickup(cacheKey)?.let { snapshot ->
                     val freshItems = snapshot.items.mapNotNull { item ->
@@ -438,8 +457,15 @@ class HomeViewModel @Inject constructor(
                     if (freshItems.isNotEmpty() && _genrePickupPrograms.value.isEmpty()) {
                         _genrePickupTimeSlot.value = snapshot.timeSlot
                         _genrePickupPrograms.value = freshItems
+                        usedSnapshot = true
                     }
                 }
+            }
+
+            // When a valid snapshot already populated Home, defer the full multi-band
+            // EPG scan so it does not compete with first-frame composition on low-end TVs.
+            if (usedSnapshot) {
+                delay(GENRE_PICKUP_BACKGROUND_REFRESH_DELAY_MS)
             }
 
             val genreCandidates = mutableListOf<Pair<EpgProgram, String>>()
