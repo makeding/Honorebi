@@ -31,8 +31,17 @@ object AppRestart {
         return processName.endsWith(RESTART_PROCESS_SUFFIX)
     }
 
-    fun buildMainRestartIntent(context: Context): Intent =
-        Intent.makeRestartActivityTask(ComponentName(context, MainActivity::class.java))
+    fun buildMainRestartIntent(context: Context): Intent {
+        val intent = Intent.makeRestartActivityTask(ComponentName(context, MainActivity::class.java))
+        val activity = context.findActivity()
+        val activityManager = context.getSystemService(ActivityManager::class.java)
+        val task = activityManager?.appTasks?.firstOrNull { it.taskInfo?.id == activity?.taskId }
+        if (task?.taskInfo?.baseIntent?.hasCategory(Intent.CATEGORY_HOME) == true) {
+            intent.removeCategory(Intent.CATEGORY_LAUNCHER)
+            intent.addCategory(Intent.CATEGORY_HOME)
+        }
+        return intent
+    }
 
     fun createPhoenixIntent(context: Context): Intent =
         Intent(context, AppRestartActivity::class.java).apply {
