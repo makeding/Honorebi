@@ -542,30 +542,31 @@ fun HotChannelSection(
     }
 }
 
+private fun parseContinueWatchingEpochMs(raw: String?): Long {
+    if (raw.isNullOrBlank()) return 0L
+    return runCatching { java.time.Instant.parse(raw).toEpochMilli() }
+        .getOrElse {
+            runCatching { java.time.OffsetDateTime.parse(raw).toInstant().toEpochMilli() }
+                .getOrDefault(0L)
+        }
+}
+
 sealed interface ContinueWatchingEntry {
     val stableId: String
     val sortEpochMs: Long
 
-    data class History(val item: KonomiHistoryProgram) : ContinueWatchingEntry {
+    data class History(
+        val item: KonomiHistoryProgram,
+        override val sortEpochMs: Long = parseContinueWatchingEpochMs(item.last_watched_at),
+    ) : ContinueWatchingEntry {
         override val stableId: String get() = item.program.id.toString()
-        override val sortEpochMs: Long
-            get() = runCatching { java.time.Instant.parse(item.last_watched_at).toEpochMilli() }
-                .getOrElse {
-                    runCatching { java.time.OffsetDateTime.parse(item.last_watched_at).toInstant().toEpochMilli() }
-                        .getOrDefault(0L)
-                }
     }
 
-    data class Jellyfin(val item: JellyfinVodItem) : ContinueWatchingEntry {
+    data class Jellyfin(
+        val item: JellyfinVodItem,
+        override val sortEpochMs: Long = parseContinueWatchingEpochMs(item.lastPlayedDate),
+    ) : ContinueWatchingEntry {
         override val stableId: String get() = "jf:${item.id}"
-        override val sortEpochMs: Long
-            get() = item.lastPlayedDate?.let { raw ->
-                runCatching { java.time.Instant.parse(raw).toEpochMilli() }
-                    .getOrElse {
-                        runCatching { java.time.OffsetDateTime.parse(raw).toInstant().toEpochMilli() }
-                            .getOrDefault(0L)
-                    }
-            } ?: 0L
     }
 }
 
@@ -592,10 +593,26 @@ fun WatchHistorySection(
     timeFormat: String = "24H",
     onNextTab: (() -> Unit)? = null,
 ) {
-    val entryIds = entries.map { it.stableId }
+    val entryIds = remember(entries) { entries.map { it.stableId } }
+    val recentById = remember(recentRecordings) { recentRecordings.associateBy { it.id.toString() } }
     val rowState = rememberRestoredRowState(entryIds, focusMemory, sectionId)
 
     val restoreRequest = restoredRowRequest(entryIds, rowState, focusMemory, sectionId)
+    val firstEntryId = entryIds.firstOrNull()
+    var lastFirstEntryId by remember { mutableStateOf(firstEntryId) }
+    var rowHasFocus by remember { mutableStateOf(false) }
+
+    // Keep the viewport anchored at index 0 when a newer item is prepended during initial
+    // async merge (LazyRow otherwise preserves scroll on the previously-first item's key).
+    LaunchedEffect(firstEntryId) {
+        val prev = lastFirstEntryId
+        lastFirstEntryId = firstEntryId
+        if (prev != null && firstEntryId != null && prev != firstEntryId &&
+            restoreRequest == null && !rowHasFocus && rowState.firstVisibleItemIndex <= 1
+        ) {
+            rowState.scrollToItem(0)
+        }
+    }
 
     Column(modifier = Modifier.animateContentSize()) {
         SectionHeader(
@@ -606,7 +623,7 @@ fun WatchHistorySection(
         ProvidePlatformBringIntoViewSpec {
             LazyRow(
                 state = rowState,
-                modifier = modifier,
+                modifier = modifier.onFocusChanged { rowHasFocus = it.hasFocus },
                 contentPadding = PaddingValues(
                     start = TvContentPaddingStart,
                     end = TvContentPaddingEnd,
@@ -651,8 +668,7 @@ fun WatchHistorySection(
                     when (entry) {
                         is ContinueWatchingEntry.History -> {
                             val history = entry.item
-                            val matchedProgram =
-                                recentRecordings.find { it.id.toString() == history.program.id.toString() }
+                            val matchedProgram = recentById[history.program.id.toString()]
                             WatchHistoryCard(
                                 history = history,
                                 matchedProgram = matchedProgram,
