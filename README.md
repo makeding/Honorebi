@@ -4,8 +4,8 @@
 
 # Honorebi
 
-**Honorebi** （Komorebi fork）は、KonomiTV、 EDCB バックエンド、Mirakurun（オプション）に対応した、Android TV 向けの高機能視聴クライアントアプリです。
-モダンな UI と直感的なリモコン操作、市販のハイエンドレコーダーを凌駕する高度なストリーミング制御を組み合わせ、これまでにない快適なテレビ視聴体験を提供します。
+**Honorebi** （Komorebi fork）は、KonomiTV、EDCB、EPGStation、Mirakurun（オプション）、Jellyfin、TV Input Framework に対応した、Android TV 向け視聴クライアントアプリです。
+モダンな UI と直感的なリモコン操作、安定したストリーミング制御を組み合わせ、快適なテレビ視聴体験を提供します。
 
 ---
 
@@ -25,7 +25,7 @@
 * **ARIB 字幕を native 側へ寄せて安定化**: libaribcaption ベースの native デコードとオーバーレイ表示に寄せ、字幕の自動消去、無期限字幕、ホットパスの JSON/base64 変換削減を調整しています。
 * **SMB も同じ動画プレイヤーへ統合**: libVLC 依存を外し、SMB 上の動画も ExoPlayer ベースの録画プレイヤーで扱えるようにしました。外部チャプターも録画再生と同じ操作体系で利用できます。
 * **オフライン・キャッシュ時の起動を改善**: サーバーに接続できない場合でも、ローカルに残っている録画情報やキャッシュを使って継続できる導線を用意しています。
-* **重い機能は日常視聴優先で整理**: `AppContentStore` による共有キャッシュで画面遷移時の待ちを減らし、AI コンシェルジュや辞書解決など、自分の利用に不要な重い機能は無効化しています。
+* **共有キャッシュで画面遷移を高速化**: `AppContentStore` による共有キャッシュで画面遷移時の待ち時間を減らしています。
 - 32bit Android TV (Sony BRAVIA) の視聴開始時クラッシュを修正 (`libaribcaption` の `FontProviderAndroid`)。
 - 流れるコメントの一瞬停止を改善 (`DanmakuView` → `DanmakuSurfaceView` 化)。
 - コメントが字幕を消す問題を修正 (SurfaceView の hole punch 対策で描画順を固定)。
@@ -63,7 +63,7 @@ Jellyfin にログインすると、Honorebi が Jellyfin のリモート再生�
 ## 💻 動作環境
 
 以下の環境で動作確認しております。Android 7.1.2、Fire OS 6以上のOSが必要です。（おおよそ2021年以降の機種であれば利用できると思います）
-機種ごとの確認報告などは作者X([@tamago0602](https://x.com/tamago0602))へご連絡いただければ、とても嬉しいです。
+機種ごとの確認報告などは作者X([@wosign](https://x.com/wosign))へご連絡いただければ、とても嬉しいです。
 
 * REGZA 55X8900K (Android TV 10)
 * Fire TV Stick 4K Max 第一世代 (Fire OS 7 Android 9ベース)
@@ -82,7 +82,6 @@ Jellyfin にログインすると、Honorebi が Jellyfin のリモート再生�
 <img width="960" height="540" alt="ホームタブ" src="assets/screenshots/01_home.png" />
 
 * **ダイナミック・ヒーローダッシュボード**: リモコンのフォーカス移動に合わせて、バックグラウンドで高速にAPIと通信し、高画質な背景画像や番組のあらすじ、視聴プログレスバーがシームレスなアニメーションとともに切り替わります。
-* **AIコンシェルジュ機能 (Gemini連携)**: 上流に含まれる番組探し支援機能ですが、この fork では日常視聴時の軽さとプレイヤー安定性を優先するため無効化しています。
 * **時間連動テーマ**: 朝・昼・夕方・夜の時間帯に合わせて、自動的にUIのカラーパレットや背景のグラデーションが美しく変化する「木漏れ日」「カイル」テーマを搭載。時間帯ごとのエモーショナルな配色で視聴体験を彩ります。
 
   ※ 設定画面→ホーム画面設定からライトテーマ、ダークテーマ、時間連動テーマの切り替えが可能です
@@ -104,6 +103,7 @@ Jellyfin にログインすると、Honorebi が Jellyfin のリモート再生�
 
 ### 🎬 ビデオタブ & 録画視聴画面 (Video Player)
 録画した膨大な番組ライブラリから見たい番組を素早く見つけて再生するためのポータル画面です。
+Jellyfin の動画は独立した Jellyfin タブから利用できます。
 
 <img width="960" height="540" alt="ビデオタブ" src="assets/screenshots/04_video.png" />
 
@@ -134,7 +134,7 @@ Jellyfin にログインすると、Honorebi が Jellyfin のリモート再生�
 
 <img width="960" height="540" alt="放送中（On Air）" src="assets/screenshots/08_onair.png" />
 
-### 📁 ファイルライブラリ (SMB) 【NEW】
+### 📁 ファイルライブラリ (SMB)
 NASや共有フォルダ上のメディアファイルを直接再生できる新機能です。
 
 * **SMBダイレクト再生**: SMB 上の動画ファイルを既存の ExoPlayer ベースの再生画面で扱えるようにし、録画再生と同じ操作体系でネットワーク越しのファイルを再生できます。
@@ -156,8 +156,6 @@ NASや共有フォルダ上のメディアファイルを直接再生できる�
 
 * EPGからのワンボタン予約に加え、除外キーワード、あいまい検索、重複回避（しない/同一/全チャンネル）、優先度設定、イベントリレー追従、録画後実行バッチの指定など、マニアックな条件をテレビ画面から直接設定できます。
 
-<img width="960" height="540" alt="録画予約タブ" src="assets/screenshots/07_reserve.png" />
-
 
 ---
 
@@ -175,7 +173,7 @@ Komorebiの視聴体験を最大化するため、以下のツールを同梱し
 * **UI**: Compose for TV (TV Material3)
 * **アーキテクチャ**: MVVM + Clean Architecture
 * **DI**: Dagger Hilt
-* **メディア再生**: Media3 (ExoPlayer) + FFmpeg Extension
+* **メディア再生**: Media3 (ExoPlayer、ローカルパッチ版 `1.11.1-komorebi7`) + `org.jellyfin.media3:media3-ffmpeg-decoder`
 * **コメント描画**: DanmakuFlameMaster のハードウェア描画（標準）、Honorebi の OpenGL ES 3.0 描画（Beta）、DanmakuFlameMaster の従来描画を設定で選択できます。OpenGL 版の配置処理は [xqq/libwtfdanmaku（405952d）](https://github.com/xqq/libwtfdanmaku/tree/405952d90f6247375f053813dea2d5a61447536a/src) の Kotlin 移植です。スクロール・上固定・下固定を別々に配置し、実況・録画の色、サイズ、改行を反映します。描画が遅れたフレームでは経過時間に応じた位置から表示し、一時停止中はコメントも停止します。
 * **バックグラウンド処理**: WorkManager
 
@@ -183,66 +181,23 @@ Komorebiの視聴体験を最大化するため、以下のツールを同梱し
 
 ## ビルド方法
 
-UI は Android のシステムフォントを使用します。字幕用の Kosugi Maru はリポジトリに同梱されているため、フォントを別途追加する必要はありません。
+UI は Android のシステムフォントを使用します。字幕用のフォント (`kosugi_maru_regular.ttf` / `rounded-mplus-1m-arib.ttf`) は `app/src/main/assets/fonts/` に同梱されているため、別途追加する必要はありません。
 
-## ビルド前の準備
+### 必要な環境
 
-### 1. media-decoder-ffmpeg のセットアップ
+* JDK 21 / Android SDK (`compileSdk = 37`, `minSdk = 24`, `targetSdk = 34`, NDK `28.2.13676358`, CMake `3.31.6`)
+* Node.js / `pnpm`（`preBuild` で `setup-web` と隣接リポジトリ `../aribdatabroadcast` をビルドします）
+* Nix を使う場合はリポジトリ直下の `flake.nix`（`nix develop`）で必要なツール一式を用意できます。
 
-FFmpeg デコーダーは以下の手順での準備が必要です。プロジェクトルート直下の `media/` に配置します（`.gitignore` に含まれています）。
+### サブモジュールと依存関係
 
-#### 1.1 AndroidX Media3 のクローン
-
-プロジェクトのルートディレクトリで実行してください。
-
-```sh
-git clone --branch 1.4.1 --depth 1 https://github.com/androidx/media.git media
-```
-
-#### 1.2 Media3 1.4.1 の不足ファイルを補完
-
-Media3 1.4.1 にはいくつかのファイルが欠落しているため、スタブを作成します。
+* Git サブモジュール（`libaribcaption` / `libaribtlv` / `tlvdemux`）を取得してください。
+* パッチ済み Media3 アーティファクト（`1.11.1-komorebi7`）は `local_repo/` に含まれており、音声用の FFmpeg デコーダーは `org.jellyfin.media3:media3-ffmpeg-decoder` を利用するため、`media/` のクローンや手動の FFmpeg クロスコンパイルは不要です。
+* `third_party/media3/` のパッチを更新して `local_repo/` を再生成する場合のみ、`scripts/build-media3-local.sh` を使用します。
 
 ```sh
-# datasource_httpengine ディレクトリが欠落しているため作成
-mkdir -p media/libraries/datasource_httpengine
-
-# 多くのモジュールで proguard-rules.txt が欠落しているため空ファイルを作成
-for dir in media/libraries/*/; do
-    [ ! -f "$dir/proguard-rules.txt" ] && touch "$dir/proguard-rules.txt"
-done
-```
-
-#### 1.3 FFmpeg のクロスコンパイル
-
-NDK のパスは環境によって異なります。Android Studio の場合は SDK Manager > SDK Tools > NDK (Side by side) からインストールでき、インストール先は以下が一般的です。
-
-| OS | 一般的なパス |
-|---|---|
-| Linux | `~/Android/Sdk/ndk/<version>` |
-| Mac | `~/Library/Android/sdk/ndk/<version>` |
-
-コマンドラインで確認する場合:
-```sh
-ls ~/Android/Sdk/ndk/        # Linux
-ls ~/Library/Android/sdk/ndk/  # Mac
-```
-
-```sh
-# FFmpeg ソースを decoder_ffmpeg が参照する場所に直接クローン
-git clone --depth 1 https://git.ffmpeg.org/ffmpeg.git media/libraries/decoder_ffmpeg/src/main/jni/ffmpeg
-
-# クロスコンパイル（NDK_PATH は自身の環境に合わせて変更してください）
-NDK_PATH=/path/to/ndk/<version>  # 例: ~/Android/Sdk/ndk/28.2.13676358
-HOST_PLATFORM=$(uname -s | tr '[:upper:]' '[:lower:]')-$(uname -m)  # linux-x86_64 / darwin-x86_64 / darwin-arm64
-MODULE_PATH=media/libraries/decoder_ffmpeg/src/main
-
-bash "${MODULE_PATH}/jni/build_ffmpeg.sh" \
-    "${MODULE_PATH}" \
-    "${NDK_PATH}" \
-    ${HOST_PLATFORM} \
-    21 \
-    vorbis opus flac mp3 ac3 eac3
+git submodule update --init --recursive
+./gradlew assembleDebug
 ```
 
 ---
@@ -259,5 +214,5 @@ bash "${MODULE_PATH}/jni/build_ffmpeg.sh" \
 
 
 ---
-**Komorebi** の最新の進化をぜひお楽しみください！
+**Honorebi** の最新の進化をぜひお楽しみください！
 さらなる改善案やバグ報告、特定のデバイスでの動作報告も、GitHub Issue や X にてお待ちしております。
