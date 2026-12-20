@@ -30,7 +30,7 @@ fun StandardSubtitleLayer(
     externalCues: List<SmbSubtitleCue> = emptyList(),
     positionMs: Long = 0L,
     shiftMs: Long = 0L,
-    subtitleStyle: SmbSubtitleStyle = SmbSubtitleStyle.PLAIN,
+    subtitleStyle: SmbSubtitleStyle = SmbSubtitleStyle.OUTLINE,
     subtitleSize: SmbSubtitleSize = SmbSubtitleSize.MEDIUM,
     avoidanceObstacles: List<Rect> = emptyList(),
     avoidanceProgress: Float = 0f,

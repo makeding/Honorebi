@@ -32,7 +32,7 @@ enum class SmbSubtitleStyle(val key: String, val label: String) {
 
     companion object {
         fun fromKey(key: String?): SmbSubtitleStyle =
-            entries.firstOrNull { it.key == key } ?: PLAIN
+            entries.firstOrNull { it.key == key } ?: OUTLINE
     }
 }
 

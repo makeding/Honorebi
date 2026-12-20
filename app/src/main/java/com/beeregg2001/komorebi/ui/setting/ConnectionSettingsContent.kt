@@ -242,7 +242,7 @@ fun ConnectionSettingsContent(
             SettingsSection("ヘッダープロファイル") {
                 row(7, "スマホで設定",
                     "",
-                    Icons.Default.Cloud, itemRs[6], itemRs[8], action = onEditCloudflareAccess)
+                    Icons.Default.QrCode, itemRs[6], itemRs[8], action = onEditCloudflareAccess)
             }
             SettingsSection("ファイルライブラリ (SMB) 接続設定") {
                 row(8, "新しいSMBサーバーを追加", "", Icons.Default.Add,

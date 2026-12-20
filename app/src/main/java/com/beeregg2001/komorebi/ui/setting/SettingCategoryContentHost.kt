@@ -630,7 +630,7 @@ internal fun ColumnScope.SettingCategoryContentHost(
             smbSubtitleStyleR = smbSubtitleStyleR,
             onSmbSubtitleStyle = {
                 controller.activeDialog = SettingDialogState.Selection(
-                    "SMB 字幕の表示スタイル",
+                    "字幕の表示スタイル（Jellyfin・SMB）",
                     com.beeregg2001.komorebi.ui.video.smb.subtitle.SmbSubtitleStyle.entries.map { it.label to it.key },
                     smbSubtitleStyle,
                 ) {
@@ -643,7 +643,7 @@ internal fun ColumnScope.SettingCategoryContentHost(
             smbSubtitleSizeR = smbSubtitleSizeR,
             onSmbSubtitleSize = {
                 controller.activeDialog = SettingDialogState.Selection(
-                    "SMB 字幕の文字サイズ",
+                    "字幕の文字サイズ（Jellyfin・SMB）",
                     com.beeregg2001.komorebi.ui.video.smb.subtitle.SmbSubtitleSize.entries.map { it.label to it.key },
                     smbSubtitleSize,
                 ) {

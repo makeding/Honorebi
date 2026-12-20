@@ -102,7 +102,7 @@ fun SmbSubtitleOverlay(
     shiftMs: Long,
     embeddedCueTexts: List<String>,
     isEmbeddedSelected: Boolean,
-    subtitleStyle: SmbSubtitleStyle = SmbSubtitleStyle.PLAIN,
+    subtitleStyle: SmbSubtitleStyle = SmbSubtitleStyle.OUTLINE,
     subtitleSize: SmbSubtitleSize = SmbSubtitleSize.MEDIUM,
     avoidanceObstacles: List<Rect>,
     avoidanceProgress: Float,

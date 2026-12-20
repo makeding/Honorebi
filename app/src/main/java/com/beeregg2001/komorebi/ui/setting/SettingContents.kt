@@ -535,9 +535,9 @@ fun PlaybackSettingsContent(
             )
         }
 
-        SettingsSection("ファイルライブラリ (SMB) 再生設定") {
+        SettingsSection("Jellyfin・SMB 再生設定") {
             SettingExpandRow(
-                title = "SMB タイトル・字幕設定",
+                title = "タイトル・字幕設定",
                 summary = "4項目",
                 expanded = smbExpanded,
                 requester = smbToggleR,
@@ -549,7 +549,7 @@ fun PlaybackSettingsContent(
             )
             if (smbExpanded) {
                 SettingItem(
-                    title = "動画タイトルの表示",
+                    title = "動画タイトルの表示（SMB）",
                     value = if (smbTitleMode == "RAW") "ファイル名そのまま" else "フレンドリー表示（標準）",
                     icon = Icons.Default.Subtitles,
                     modifier = Modifier.focusRequester(smbTitleModeR).focusProperties {
@@ -560,7 +560,7 @@ fun PlaybackSettingsContent(
                     onClick = { onClick(smbTitleModeR); onSmbTitleMode() }
                 )
                 SettingItem(
-                    title = "SMB 字幕の初期表示",
+                    title = "字幕の初期表示",
                     value = if (smbSubtitleEnabled == "ON") "表示" else "非表示（外部一致時は自動表示）",
                     icon = Icons.Default.Subtitles,
                     modifier = Modifier.focusRequester(smbSubtitleEnabledR).focusProperties {
@@ -571,7 +571,7 @@ fun PlaybackSettingsContent(
                     onClick = { onClick(smbSubtitleEnabledR); onSmbSubtitleEnabled() }
                 )
                 SettingItem(
-                    title = "SMB 字幕の表示スタイル",
+                    title = "字幕の表示スタイル",
                     value = com.beeregg2001.komorebi.ui.video.smb.subtitle.SmbSubtitleStyle.fromKey(smbSubtitleStyle).label,
                     icon = Icons.Default.Subtitles,
                     modifier = Modifier.focusRequester(smbSubtitleStyleR).focusProperties {
@@ -582,7 +582,7 @@ fun PlaybackSettingsContent(
                     onClick = { onClick(smbSubtitleStyleR); onSmbSubtitleStyle() }
                 )
                 SettingItem(
-                    title = "SMB 字幕の文字サイズ",
+                    title = "字幕の文字サイズ",
                     value = com.beeregg2001.komorebi.ui.video.smb.subtitle.SmbSubtitleSize.fromKey(smbSubtitleSize).label,
                     icon = Icons.Default.Subtitles,
                     modifier = Modifier.focusRequester(smbSubtitleSizeR).focusProperties {
