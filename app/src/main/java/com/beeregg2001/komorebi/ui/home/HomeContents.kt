@@ -453,6 +453,7 @@ fun HomeContents(
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 val isHomeLoading by homeViewModel.isLoading.collectAsState()
+                val isWatchHistoryReady by homeViewModel.isWatchHistoryReady.collectAsState()
                 QuickResumeHeroCard(
                     watchHistory = continueWatchHistory,
                     recentRecordings = recentRecordings,
@@ -461,6 +462,7 @@ fun HomeContents(
                     groupedChannels = groupedChannels,
                     timeFormat = timeFormat,
                     isLoading = isHomeLoading,
+                    isWatchHistoryReady = isWatchHistoryReady,
                     onHistoryClick = {
                         clearLastClickedSection()
                         onHistoryClick(it)

@@ -136,6 +136,7 @@ fun QuickResumeHeroCard(
     groupedChannels: Map<String, List<Channel>>,
     timeFormat: String,
     isLoading: Boolean = false,
+    isWatchHistoryReady: Boolean = true,
     onHistoryClick: (KonomiHistoryProgram) -> Unit,
     onChannelClick: (Channel) -> Unit,
     onNavigateToTab: (String) -> Unit,
@@ -153,6 +154,7 @@ fun QuickResumeHeroCard(
         groupedChannels,
         timeFormat,
         isLoading,
+        isWatchHistoryReady,
     ) {
         val allChannels = groupedChannels.values.flatten()
         val firstHistory = com.beeregg2001.komorebi.data.watchnext.WatchProgressPolicy
@@ -194,6 +196,8 @@ fun QuickResumeHeroCard(
                     progress = progress,
                 )
             }
+
+            !isWatchHistoryReady -> QuickResumeTarget.Empty
 
             firstLastWatched != null -> {
                 val liveChannel = allChannels.find { it.id == firstLastWatched.id }
