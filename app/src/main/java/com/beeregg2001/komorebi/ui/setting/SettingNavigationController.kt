@@ -36,7 +36,7 @@ internal class SettingFocusRequesters {
         SettingsCategory.RECORDING to List(2) { FocusRequester() },
         SettingsCategory.EPG to List(4) { FocusRequester() },
         SettingsCategory.COMMENT to List(CommentItemIndex.COUNT) { FocusRequester() },
-        SettingsCategory.HOME to List(3) { FocusRequester() },
+        SettingsCategory.HOME to List(3 + com.beeregg2001.komorebi.data.HomeSection.entries.size) { FocusRequester() },
         SettingsCategory.LAUNCHER to List(6) { FocusRequester() },
         SettingsCategory.DISPLAY to List(14) { FocusRequester() },
         SettingsCategory.DEEP_TV to List(DeepTvItemIndex.COUNT) { FocusRequester() },
@@ -47,6 +47,7 @@ internal class SettingFocusRequesters {
 
     val seekStepRequester: FocusRequester = FocusRequester()
     val playerClockModeRequester: FocusRequester = FocusRequester()
+    val liveProgramTransitionRequester: FocusRequester = FocusRequester()
     val screensaverUpcomingRequester: FocusRequester = FocusRequester()
     val screensaverWebUploadRequester: FocusRequester = FocusRequester()
     val screensaverGalleryRequester: FocusRequester = FocusRequester()

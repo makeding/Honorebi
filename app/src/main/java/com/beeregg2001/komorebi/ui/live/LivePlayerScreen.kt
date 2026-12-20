@@ -151,6 +151,7 @@ fun LivePlayerScreen(
     var isTifChannel by remember(currentChannelItem.id) { mutableStateOf(hasTifSource) }
 
     val playerClockMode by settingsViewModel.playerClockMode.collectAsState()
+    val showLiveProgramTransitionTitle by settingsViewModel.showLiveProgramTransitionTitle.collectAsState()
     val dataBroadcastingSettings by settingsViewModel.dataBroadcastingSettings.collectAsState()
     val mirakurunIp by settingsViewModel.mirakurunIp.collectAsState()
     val mirakurunPort by settingsViewModel.mirakurunPort.collectAsState()
@@ -1394,10 +1395,11 @@ fun LivePlayerScreen(
             SignalInfoOverlay(signalInfo)
         }
 
+        val isStatusOverlayVisible = !isPiPMode && !ps.isDualDisplayMode && ps.playerError == null &&
+            (isPinnedOverlay || (showOverlay && !isManualOverlay)) &&
+            !isMiniListOpen && !isSubMenuOpen && ps.crop.mode == PlayerCropMode.HIDDEN
         androidx.compose.animation.AnimatedVisibility(
-            visible = !isPiPMode && !ps.isDualDisplayMode && ps.playerError == null &&
-                (isPinnedOverlay || (showOverlay && !isManualOverlay)) &&
-                !isMiniListOpen && !isSubMenuOpen && ps.crop.mode == PlayerCropMode.HIDDEN,
+            visible = isStatusOverlayVisible,
             enter = fadeIn(),
             exit = fadeOut(),
         ) {
@@ -1408,6 +1410,18 @@ fun LivePlayerScreen(
                 timeFormatSetting = timeFormat,
                 isRecording = isRecording,
                 clockMode = playerClockMode,
+            )
+        }
+
+        if (showLiveProgramTransitionTitle &&
+            !isPiPMode && !ps.isDualDisplayMode && ps.playerError == null &&
+            !showOverlay && !isManualOverlay && !isMiniListOpen && !isSubMenuOpen &&
+            ps.crop.mode == PlayerCropMode.HIDDEN
+        ) {
+            LiveProgramTransitionHost(
+                channel = currentChannelItem,
+                timeFormatSetting = timeFormat,
+                clockVisible = isStatusOverlayVisible,
             )
         }
 

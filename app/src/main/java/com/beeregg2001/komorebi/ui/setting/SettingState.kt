@@ -2,6 +2,7 @@ package com.beeregg2001.komorebi.ui.setting
 
 import com.beeregg2001.komorebi.data.DataBroadcastingSettings
 import com.beeregg2001.komorebi.data.DeepTvFeatureSettings
+import com.beeregg2001.komorebi.data.HomeSectionVisibility
 import com.beeregg2001.komorebi.data.PlayerClockMode
 import com.beeregg2001.komorebi.data.StartupFocusTarget
 import com.beeregg2001.komorebi.data.TifNoSignalAccentColor
@@ -56,6 +57,7 @@ class SettingPreferences(
     val jikkyoFestivalAlert: String,
     val cmPanicZapEnabled: String,
     val pickupTime: String,
+    val homeSectionVisibility: HomeSectionVisibility = HomeSectionVisibility(),
     val startupTab: String,
     val startupFocusTarget: StartupFocusTarget = StartupFocusTarget.SIDEBAR,
     val startupChannel: String,
@@ -81,6 +83,7 @@ class SettingPreferences(
     val epgFontSizeScale: String,
     val epgVisibleHours: String,
     val playerClockMode: PlayerClockMode = PlayerClockMode.ALWAYS_ON,
+    val showLiveProgramTransitionTitle: Boolean = true,
     val tifNoSignalStyle: TifNoSignalStyle = TifNoSignalStyle.BANNER,
     val tifNoSignalAccentColor: TifNoSignalAccentColor = TifNoSignalAccentColor.RANDOM,
     val deepTvFeatures: DeepTvFeatureSettings = DeepTvFeatureSettings(),
@@ -157,10 +160,12 @@ fun rememberSettingPreferences(repository: SettingsRepository): SettingPreferenc
         jikkyoFestivalAlert = repository.jikkyoFestivalAlert.collectAsState(initial = "OFF").value,
         cmPanicZapEnabled = repository.cmPanicZapEnabled.collectAsState(initial = "OFF").value,
         pickupTime = repository.homePickupTime.collectAsState(initial = "自動").value,
+        homeSectionVisibility = repository.homeSectionVisibility.collectAsState(initial = HomeSectionVisibility()).value,
         startupTab = repository.startupTab.collectAsState(initial = "ホーム").value,
         startupFocusTarget = repository.startupFocusTarget.collectAsState(initial = StartupFocusTarget.SIDEBAR).value,
         startupChannel = repository.startupChannel.collectAsState(initial = "OFF").value,
         playerClockMode = repository.playerClockMode.collectAsState(initial = PlayerClockMode.ALWAYS_ON).value,
+        showLiveProgramTransitionTitle = repository.showLiveProgramTransitionTitle.collectAsState(initial = true).value,
         timeFormat = repository.timeFormat.collectAsState(initial = "24H").value,
         currentThemeName = repository.appTheme.collectAsState(initial = "MONOTONE").value,
         defaultRecordListView = repository.defaultRecordListView.collectAsState(initial = "LIST").value,

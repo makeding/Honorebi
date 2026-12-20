@@ -642,8 +642,17 @@ fun HomeDisplaySettingsContent(
     onG: () -> Unit,
     onTime: () -> Unit,
     onToggleExcludePaid: () -> Unit,
+    sectionVisibility: com.beeregg2001.komorebi.data.HomeSectionVisibility = com.beeregg2001.komorebi.data.HomeSectionVisibility(),
+    sectionRs: List<FocusRequester> = emptyList(),
+    onToggleSection: (com.beeregg2001.komorebi.data.HomeSection) -> Unit = {},
     onClick: (FocusRequester) -> Unit
 ) {
+    val homeSections = com.beeregg2001.komorebi.data.HomeSection.entries
+    val resolvedSectionRs = if (sectionRs.size == homeSections.size) {
+        sectionRs
+    } else {
+        remember { List(homeSections.size) { FocusRequester() } }
+    }
     Column(verticalArrangement = Arrangement.spacedBy(24.dp)) {
         Text(
             AppStrings.SETTINGS_CATEGORY_HOME,
@@ -673,7 +682,7 @@ fun HomeDisplaySettingsContent(
                     .focusProperties {
                         left = sidebarR
                         up = genreR
-                        down = if (showExcludePaid) exPaidR else FocusRequester.Cancel
+                        down = if (showExcludePaid) exPaidR else resolvedSectionRs.first()
                     },
                 onClick = { onClick(timeR); onTime() })
             if (showExcludePaid) {
@@ -686,9 +695,38 @@ fun HomeDisplaySettingsContent(
                         .focusProperties {
                             left = sidebarR
                             up = timeR
-                            down = FocusRequester.Cancel
+                            down = resolvedSectionRs.first()
                         },
                     onClick = { onClick(exPaidR); onToggleExcludePaid() })
+            }
+        }
+        SettingsSection("表示するセクション") {
+            homeSections.forEachIndexed { index, section ->
+                val itemR = resolvedSectionRs[index]
+                val prevR = if (index == 0) {
+                    if (showExcludePaid) exPaidR else timeR
+                } else {
+                    resolvedSectionRs[index - 1]
+                }
+                val nextR = if (index == homeSections.lastIndex) {
+                    FocusRequester.Cancel
+                } else {
+                    resolvedSectionRs[index + 1]
+                }
+                val enabled = sectionVisibility.isEnabled(section)
+                SettingItem(
+                    title = section.label,
+                    value = if (enabled) "ON" else "OFF",
+                    icon = if (enabled) Icons.Default.Visibility else Icons.Default.VisibilityOff,
+                    modifier = Modifier
+                        .focusRequester(itemR)
+                        .focusProperties {
+                            left = sidebarR
+                            up = prevR
+                            down = nextR
+                        },
+                    onClick = { onClick(itemR); onToggleSection(section) },
+                )
             }
         }
     }
@@ -870,6 +908,8 @@ fun DisplaySettingsContent(
     onShowScreensaverGallery: () -> Unit = {},
     playerClockModeR: FocusRequester? = null,
     onEditPlayerClockMode: () -> Unit = {},
+    liveProgramTransitionR: FocusRequester? = null,
+    onToggleLiveProgramTransition: () -> Unit = {},
     screensaverWebUploadR: FocusRequester? = null,
     onOpenScreensaverWebUpload: () -> Unit = {},
     showBangumiChineseInfoR: FocusRequester? = null,
@@ -881,6 +921,7 @@ fun DisplaySettingsContent(
 ) {
     val isTimeLinked = themeSeason == "KOMOREBI" || themeSeason == "KYLE"
     val clockR = playerClockModeR ?: remember { FocusRequester() }
+    val transitionR = liveProgramTransitionR ?: remember { FocusRequester() }
     val upcomingR = screensaverUpcomingR ?: remember { FocusRequester() }
     val galleryR = screensaverGalleryR ?: remember { FocusRequester() }
     val webUploadR = screensaverWebUploadR ?: remember { FocusRequester() }
@@ -997,9 +1038,19 @@ fun DisplaySettingsContent(
             SettingItem(
                 "プレイヤーの時計", preferences.playerClockMode.label, Icons.Default.Schedule,
                 modifier = Modifier.focusRequester(clockR).focusProperties {
-                    left = sidebarR; up = timeFormatR; down = hideSubChannelsR
+                    left = sidebarR; up = timeFormatR; down = transitionR
                 },
                 onClick = { onClick(clockR); onEditPlayerClockMode() },
+            )
+
+            SettingItem(
+                title = "番組切替時のタイトル表示",
+                value = if (preferences.showLiveProgramTransitionTitle) "ON" else "OFF",
+                icon = Icons.Default.LiveTv,
+                modifier = Modifier.focusRequester(transitionR).focusProperties {
+                    left = sidebarR; up = clockR; down = hideSubChannelsR
+                },
+                onClick = { onClick(transitionR); onToggleLiveProgramTransition() },
             )
 
             SettingItem(
@@ -1010,7 +1061,7 @@ fun DisplaySettingsContent(
                     .focusRequester(hideSubChannelsR)
                     .focusProperties {
                         left = sidebarR
-                        up = clockR
+                        up = transitionR
                         down = bangumiChineseR
                     },
                 onClick = { onClick(hideSubChannelsR); onToggleHideSubChannels() }

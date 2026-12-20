@@ -202,6 +202,113 @@ fun StatusOverlay(
 }
 
 @Composable
+fun LiveProgramTransitionHost(
+    channel: Channel,
+    timeFormatSetting: String = "24H",
+    clockVisible: Boolean = true,
+    now: () -> ZonedDateTime = { ZonedDateTime.now() },
+) {
+    val present = channel.programPresent
+    val following = channel.programFollowing
+    val currentNow by rememberUpdatedState(now)
+    var notice by remember(present, following, timeFormatSetting) {
+        val current = currentNow()
+        mutableStateOf(
+            resolveProgramTransitionNotice(
+                present = present,
+                following = following,
+                now = current.toInstant(),
+                timeFormatSetting = timeFormatSetting,
+                zoneId = current.zone,
+            )
+        )
+    }
+
+    LaunchedEffect(present, following, timeFormatSetting) {
+        if (LiveProgramTimeline.from(present) == null) {
+            notice = null
+            return@LaunchedEffect
+        }
+        while (true) {
+            val current = currentNow()
+            val latest = resolveProgramTransitionNotice(
+                present = present,
+                following = following,
+                now = current.toInstant(),
+                timeFormatSetting = timeFormatSetting,
+                zoneId = current.zone,
+            )
+            if (latest != notice) notice = latest
+            delay(1_000)
+        }
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(
+                start = 24.dp,
+                top = if (clockVisible) 88.dp else 24.dp,
+            ),
+        contentAlignment = Alignment.TopStart,
+    ) {
+        androidx.compose.animation.AnimatedVisibility(
+            visible = notice != null,
+            enter = androidx.compose.animation.fadeIn(),
+            exit = androidx.compose.animation.fadeOut(),
+        ) {
+            val currentNotice = notice ?: return@AnimatedVisibility
+            ProgramTransitionBadge(currentNotice)
+        }
+    }
+}
+
+@Composable
+private fun ProgramTransitionBadge(notice: ProgramTransitionNotice) {
+    val colors = KomorebiTheme.colors
+    val badgeColor = if (notice.isNextProgram) colors.accent else Color(0xFF66BB6A)
+    Row(
+        modifier = Modifier
+            .widthIn(max = 460.dp)
+            .background(Color.Black.copy(alpha = 0.78f), RoundedCornerShape(8.dp))
+            .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(8.dp))
+            .padding(horizontal = 12.dp, vertical = 8.dp)
+            .testTag("live-program-transition-badge"),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(
+            text = notice.label,
+            color = Color.White,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier
+                .background(badgeColor.copy(alpha = 0.9f), RoundedCornerShape(4.dp))
+                .padding(horizontal = 6.dp, vertical = 2.dp),
+            maxLines = 1,
+        )
+        if (!notice.startTimeText.isNullOrBlank()) {
+            Text(
+                text = notice.startTimeText,
+                color = Color.White.copy(alpha = 0.85f),
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+                style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                maxLines = 1,
+            )
+        }
+        Text(
+            text = notice.title,
+            color = Color.White,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 2,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+        )
+    }
+}
+
+@Composable
 fun LiveOverlayUI(
     channel: Channel,
     programTitle: String,

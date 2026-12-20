@@ -819,6 +819,16 @@ internal fun ColumnScope.SettingCategoryContentHost(
                     )
                 }
             },
+            sectionVisibility = prefs.homeSectionVisibility,
+            sectionRs = focusRequesters.itemRequesters(SettingsCategory.HOME).drop(3),
+            onToggleSection = { section ->
+                scope.launch {
+                    repository.setHomeSectionEnabled(
+                        section,
+                        !prefs.homeSectionVisibility.isEnabled(section),
+                    )
+                }
+            },
         ) { controller.recordRestoreTarget(it, SettingsCategory.HOME) }
 
         SettingsCategory.LAUNCHER -> LauncherSettingsContent(
@@ -1014,6 +1024,8 @@ internal fun ColumnScope.SettingCategoryContentHost(
                     prefs.playerClockMode.name,
                 ) { viewModel.updatePlayerClockMode(it) }
             },
+            liveProgramTransitionR = focusRequesters.liveProgramTransitionRequester,
+            onToggleLiveProgramTransition = { viewModel.toggleShowLiveProgramTransitionTitle() },
             screensaverWebUploadR = focusRequesters.screensaverWebUploadRequester,
             onOpenScreensaverWebUpload = {
                 controller.activeDialog = SettingDialogState.ScreensaverWebSetup

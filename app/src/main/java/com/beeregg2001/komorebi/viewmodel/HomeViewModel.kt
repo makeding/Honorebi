@@ -364,6 +364,13 @@ class HomeViewModel @Inject constructor(
     val pickupTimeSetting = settingsRepository.homePickupTime
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), "自動")
 
+    val homeSectionVisibility = settingsRepository.homeSectionVisibility
+        .stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(5000),
+            com.beeregg2001.komorebi.data.HomeSectionVisibility(),
+        )
+
     private val _genrePickupPrograms = MutableStateFlow<List<Pair<EpgProgram, String>>>(emptyList())
     val genrePickupPrograms: StateFlow<List<Pair<EpgProgram, String>>> = combine(
         _genrePickupPrograms, nhkExclusionRepository.state,

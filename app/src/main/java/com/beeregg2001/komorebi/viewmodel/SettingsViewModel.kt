@@ -390,6 +390,10 @@ class SettingsViewModel @Inject constructor(
     val playerClockMode = settingsRepository.playerClockMode.stateIn(
         viewModelScope, SharingStarted.WhileSubscribed(5000), PlayerClockMode.ALWAYS_ON
     )
+    val showLiveProgramTransitionTitle: StateFlow<Boolean> =
+        settingsRepository.showLiveProgramTransitionTitle.stateIn(
+            viewModelScope, SharingStarted.WhileSubscribed(5000), true
+        )
     val dataBroadcastingSettings = settingsRepository.dataBroadcastingSettings.stateIn(
         viewModelScope,
         SharingStarted.WhileSubscribed(5000),
@@ -1353,6 +1357,13 @@ class SettingsViewModel @Inject constructor(
 
     fun updatePlayerClockMode(value: String) = viewModelScope.launch(Dispatchers.IO) {
         settingsRepository.saveString(SettingsRepository.PLAYER_CLOCK_MODE, PlayerClockMode.fromPreference(value).name)
+    }
+
+    fun toggleShowLiveProgramTransitionTitle() = viewModelScope.launch(Dispatchers.IO) {
+        settingsRepository.saveBoolean(
+            SettingsRepository.SHOW_LIVE_PROGRAM_TRANSITION_TITLE,
+            !settingsRepository.showLiveProgramTransitionTitle.first()
+        )
     }
 
     fun updateTimeFormat(value: String) = viewModelScope.launch(Dispatchers.IO) {

@@ -160,6 +160,7 @@ fun HomeContents(
     val jellyfinResumeItems by homeViewModel.jellyfinResumeItems.collectAsState()
     val jellyfinLatestItems by homeViewModel.jellyfinLatestItems.collectAsState()
     val jellyfinRecentAudio by homeViewModel.jellyfinRecentAudio.collectAsState()
+    val sectionVisibility by homeViewModel.homeSectionVisibility.collectAsState()
     val continueWatchEntries = remember(continueWatchHistory, isJellyfinReady, jellyfinResumeItems) {
         val historyEntries = continueWatchHistory.map { ContinueWatchingEntry.History(it) }
         val jellyfinEntries = if (isJellyfinReady) {
@@ -183,17 +184,35 @@ fun HomeContents(
     val showQuickApps = !hideAppsTab && quickApps.isNotEmpty()
     val topBarTarget = topBarFocusRequester ?: tabFocusRequester
 
+    val showHistorySection = sectionVisibility.showHistory && continueWatchEntries.isNotEmpty()
+    val showRecentRecordingsSection = sectionVisibility.showRecentRecordings && recentRecordings.isNotEmpty()
+    val showJellyfinSection = sectionVisibility.showJellyfinVideos && jellyfinHomeItems.isNotEmpty()
+    val showJellyfinAudioSection = sectionVisibility.showJellyfinAudio && jellyfinAudioHomeItems.isNotEmpty()
+    val showLastWatchedSection = sectionVisibility.showLastWatched && lastWatchedChannels.isNotEmpty()
+    val showHotSection = sectionVisibility.showHotChannels && hotChannels.isNotEmpty()
+    val showPickupSection = sectionVisibility.showPickup && genrePickup.isNotEmpty()
+    val showUpcomingSection = sectionVisibility.showUpcomingReserves && upcomingReserves.isNotEmpty()
+
     val availableSections =
-        remember(continueWatchEntries, recentRecordings, jellyfinHomeItems, jellyfinAudioHomeItems, lastWatchedChannels, hotChannels, genrePickup, upcomingReserves) {
+        remember(
+            showHistorySection,
+            showRecentRecordingsSection,
+            showJellyfinSection,
+            showJellyfinAudioSection,
+            showLastWatchedSection,
+            showHotSection,
+            showPickupSection,
+            showUpcomingSection,
+        ) {
             buildList {
-                if (continueWatchEntries.isNotEmpty()) add("history")
-                if (recentRecordings.isNotEmpty()) add("recentRecordings")
-                if (jellyfinHomeItems.isNotEmpty()) add("jellyfin")
-                if (jellyfinAudioHomeItems.isNotEmpty()) add("jellyfinAudio")
-                if (lastWatchedChannels.isNotEmpty()) add("lastWatched")
-                if (hotChannels.isNotEmpty()) add("hot")
-                if (genrePickup.isNotEmpty()) add("pickup")
-                if (upcomingReserves.isNotEmpty()) add("upcoming")
+                if (showHistorySection) add("history")
+                if (showRecentRecordingsSection) add("recentRecordings")
+                if (showJellyfinSection) add("jellyfin")
+                if (showJellyfinAudioSection) add("jellyfinAudio")
+                if (showLastWatchedSection) add("lastWatched")
+                if (showHotSection) add("hot")
+                if (showPickupSection) add("pickup")
+                if (showUpcomingSection) add("upcoming")
             }
         }
     val lastSectionId = availableSections.lastOrNull()
@@ -528,7 +547,7 @@ fun HomeContents(
         }
 
         // Zone 3+: Scrollable content rows
-        if (continueWatchEntries.isNotEmpty()) {
+        if (showHistorySection) {
             item(key = "section_history") {
                 WatchHistorySection(
                     entries = continueWatchEntries,
@@ -562,7 +581,7 @@ fun HomeContents(
             }
         }
 
-        if (recentRecordings.isNotEmpty()) {
+        if (showRecentRecordingsSection) {
             item(key = "section_recent_recordings") {
                 RecentRecordingsSection(
                     recentRecordings = recentRecordings,
@@ -585,7 +604,7 @@ fun HomeContents(
             }
         }
 
-        if (jellyfinHomeItems.isNotEmpty()) {
+        if (showJellyfinSection) {
             item(key = "section_jellyfin") {
                 JellyfinHomeSection(
                     items = jellyfinHomeItems,
@@ -621,7 +640,7 @@ fun HomeContents(
             }
         }
 
-        if (jellyfinAudioHomeItems.isNotEmpty()) {
+        if (showJellyfinAudioSection) {
             item(key = "section_jellyfin_audio") {
                 JellyfinRecentAudioSection(
                     items = jellyfinAudioHomeItems,
@@ -649,7 +668,7 @@ fun HomeContents(
             }
         }
 
-        if (lastWatchedChannels.isNotEmpty()) {
+        if (showLastWatchedSection) {
             item(key = "section_last_watched") {
                 LastWatchedSection(
                     channels = lastWatchedChannels,
@@ -671,7 +690,7 @@ fun HomeContents(
             }
         }
 
-        if (hotChannels.isNotEmpty()) {
+        if (showHotSection) {
             item(key = "section_hot") {
                 HotChannelSection(
                     hotChannels = hotChannels,
@@ -689,7 +708,7 @@ fun HomeContents(
             }
         }
 
-        if (genrePickup.isNotEmpty()) {
+        if (showPickupSection) {
             item(key = "section_pickup") {
                 GenrePickupSection(
                     genrePickup = genrePickup,
@@ -711,7 +730,7 @@ fun HomeContents(
             }
         }
 
-        if (upcomingReserves.isNotEmpty()) {
+        if (showUpcomingSection) {
             item(key = "section_upcoming") {
                 UpcomingReserveSection(
                     upcomingReserves = upcomingReserves,

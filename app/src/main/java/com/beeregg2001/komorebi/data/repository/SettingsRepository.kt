@@ -302,6 +302,15 @@ class SettingsRepository @Inject constructor(
         val STARTUP_FOCUS_TARGET = stringPreferencesKey("startup_focus_target")
         val STARTUP_CHANNEL = stringPreferencesKey("startup_channel")
         val PLAYER_CLOCK_MODE = stringPreferencesKey("player_clock_mode")
+        val SHOW_LIVE_PROGRAM_TRANSITION_TITLE = booleanPreferencesKey("show_live_program_transition_title")
+        val HOME_SHOW_HISTORY = booleanPreferencesKey("home_show_history")
+        val HOME_SHOW_RECENT_RECORDINGS = booleanPreferencesKey("home_show_recent_recordings")
+        val HOME_SHOW_JELLYFIN_VIDEOS = booleanPreferencesKey("home_show_jellyfin_videos")
+        val HOME_SHOW_JELLYFIN_AUDIO = booleanPreferencesKey("home_show_jellyfin_audio")
+        val HOME_SHOW_LAST_WATCHED = booleanPreferencesKey("home_show_last_watched")
+        val HOME_SHOW_HOT_CHANNELS = booleanPreferencesKey("home_show_hot_channels")
+        val HOME_SHOW_PICKUP = booleanPreferencesKey("home_show_pickup")
+        val HOME_SHOW_UPCOMING_RESERVES = booleanPreferencesKey("home_show_upcoming_reserves")
         val TIME_FORMAT = stringPreferencesKey("time_format")
         val APP_THEME = stringPreferencesKey("app_theme")
         val DEFAULT_RECORD_LIST_VIEW = stringPreferencesKey("default_record_list_view")
@@ -549,6 +558,35 @@ class SettingsRepository @Inject constructor(
     val startupChannel: Flow<String> = context.dataStore.data.map { it[STARTUP_CHANNEL] ?: "OFF" }
     val playerClockMode: Flow<PlayerClockMode> = context.dataStore.data.map {
         PlayerClockMode.fromPreference(it[PLAYER_CLOCK_MODE])
+    }
+    val showLiveProgramTransitionTitle: Flow<Boolean> = context.dataStore.data.map {
+        it[SHOW_LIVE_PROGRAM_TRANSITION_TITLE] ?: true
+    }
+    val homeSectionVisibility: Flow<HomeSectionVisibility> = context.dataStore.data.map { prefs ->
+        HomeSectionVisibility(
+            showHistory = prefs[HOME_SHOW_HISTORY] ?: HomeSection.HISTORY.defaultEnabled,
+            showRecentRecordings = prefs[HOME_SHOW_RECENT_RECORDINGS] ?: HomeSection.RECENT_RECORDINGS.defaultEnabled,
+            showJellyfinVideos = prefs[HOME_SHOW_JELLYFIN_VIDEOS] ?: HomeSection.JELLYFIN_VIDEOS.defaultEnabled,
+            showJellyfinAudio = prefs[HOME_SHOW_JELLYFIN_AUDIO] ?: HomeSection.JELLYFIN_AUDIO.defaultEnabled,
+            showLastWatched = prefs[HOME_SHOW_LAST_WATCHED] ?: HomeSection.LAST_WATCHED.defaultEnabled,
+            showHotChannels = prefs[HOME_SHOW_HOT_CHANNELS] ?: HomeSection.HOT_CHANNELS.defaultEnabled,
+            showPickup = prefs[HOME_SHOW_PICKUP] ?: HomeSection.PICKUP.defaultEnabled,
+            showUpcomingReserves = prefs[HOME_SHOW_UPCOMING_RESERVES] ?: HomeSection.UPCOMING_RESERVES.defaultEnabled,
+        )
+    }
+
+    suspend fun setHomeSectionEnabled(section: HomeSection, enabled: Boolean) {
+        val key = when (section) {
+            HomeSection.HISTORY -> HOME_SHOW_HISTORY
+            HomeSection.RECENT_RECORDINGS -> HOME_SHOW_RECENT_RECORDINGS
+            HomeSection.JELLYFIN_VIDEOS -> HOME_SHOW_JELLYFIN_VIDEOS
+            HomeSection.JELLYFIN_AUDIO -> HOME_SHOW_JELLYFIN_AUDIO
+            HomeSection.LAST_WATCHED -> HOME_SHOW_LAST_WATCHED
+            HomeSection.HOT_CHANNELS -> HOME_SHOW_HOT_CHANNELS
+            HomeSection.PICKUP -> HOME_SHOW_PICKUP
+            HomeSection.UPCOMING_RESERVES -> HOME_SHOW_UPCOMING_RESERVES
+        }
+        saveBoolean(key, enabled)
     }
     val timeFormat: Flow<String> = context.dataStore.data.map { it[TIME_FORMAT] ?: "24H" }
     val appTheme: Flow<String> = context.dataStore.data.map { it[APP_THEME] ?: "MONOTONE" }
