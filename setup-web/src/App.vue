@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useConnectionSetup } from "./useConnectionSetup";
-import { computed, nextTick, ref } from "vue";
-import type { SourceId } from "./connection";
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from "vue";
+import { sourceIds, type SourceId } from "./connection";
 import SourceCards from "./components/SourceCards.vue";
 import JellyfinCard from "./components/JellyfinCard.vue";
 import ConnectionPreferences from "./components/ConnectionPreferences.vue";
@@ -9,17 +9,64 @@ import SmbSettings from "./components/SmbSettings.vue";
 import honoRebiMark from "../../app/src/main/res/drawable/honorebi_mark.png";
 const vm = useConnectionSetup();
 type Page = "overview" | SourceId | "JELLYFIN" | "access" | "main" | "live" | "smb";
-const page = ref<Page>(vm.openId.value ?? "overview");
+const validPages: ReadonlyArray<Page> = ["overview", ...sourceIds, "JELLYFIN", "access", "main", "live", "smb"];
+function parsePageFromLocation(): Page | null {
+  const param = new URLSearchParams(window.location.search).get("page");
+  if (param && (validPages as ReadonlyArray<string>).includes(param)) {
+    return param as Page;
+  }
+  return null;
+}
+function urlForPage(next: Page): string {
+  const url = new URL(window.location.href);
+  if (next === "overview") {
+    url.searchParams.delete("page");
+  } else {
+    url.searchParams.set("page", next);
+  }
+  return `${url.pathname}${url.search}${url.hash}`;
+}
+const page = ref<Page>(parsePageFromLocation() ?? vm.openId.value ?? "overview");
 const pageTitle = computed(() => {
   const source = vm.snapshot.value.sources.find((item) => item.id === page.value);
   if (source) return source.label;
   return ({ overview: "接続設定", JELLYFIN: "Jellyfin", access: "ヘッダープロファイル", main: "メインシステム", live: "ライブ視聴の優先", smb: "SMB サーバー" } as Partial<Record<Page, string>>)[page.value] ?? "接続設定";
 });
 const pageHeading = ref<HTMLElement | null>(null);
-function navigate(next: Page) {
+let pushedDepth = 0;
+function applyPage(next: Page) {
   page.value = next;
   void nextTick(() => pageHeading.value?.focus());
 }
+function navigate(next: Page) {
+  if (next === page.value) {
+    void nextTick(() => pageHeading.value?.focus());
+    return;
+  }
+  if (next === "overview" && pushedDepth > 0) {
+    window.history.back();
+    return;
+  }
+  window.history.pushState({ page: next }, "", urlForPage(next));
+  pushedDepth += 1;
+  applyPage(next);
+}
+function handlePopState(event: PopStateEvent) {
+  const statePage = event.state?.page;
+  const resolved =
+    typeof statePage === "string" && (validPages as ReadonlyArray<string>).includes(statePage)
+      ? (statePage as Page)
+      : (parsePageFromLocation() ?? "overview");
+  if (pushedDepth > 0) pushedDepth -= 1;
+  applyPage(resolved);
+}
+onMounted(() => {
+  window.history.replaceState({ page: page.value }, "", urlForPage(page.value));
+  window.addEventListener("popstate", handlePopState);
+});
+onBeforeUnmount(() => {
+  window.removeEventListener("popstate", handlePopState);
+});
 const { state, saving, saved, restoredDraft, error, expired, removeTarget, controlsLocked,
   canSave, discardDraft, load, save, removeCancelButton, cancelRemove, handleConfirmKey,
   confirmRemove, snapshot, isConfigured, jellyfinSummary } = vm;
