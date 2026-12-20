@@ -41,7 +41,7 @@ sealed interface PlayerSubtitleMode {
         val externalCues: List<SmbSubtitleCue> = emptyList(),
         val positionMs: Long = 0L,
         val shiftMs: Long = 0L,
-        val subtitleStyle: SmbSubtitleStyle = SmbSubtitleStyle.SYSTEM,
+        val subtitleStyle: SmbSubtitleStyle = SmbSubtitleStyle.PLAIN,
         val subtitleSize: SmbSubtitleSize = SmbSubtitleSize.MEDIUM,
         val avoidanceObstacles: List<Rect> = emptyList(),
         val avoidanceProgress: Float = 0f,

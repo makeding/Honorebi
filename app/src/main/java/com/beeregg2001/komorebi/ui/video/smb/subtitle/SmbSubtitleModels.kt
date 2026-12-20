@@ -15,16 +15,17 @@ enum class SmbSubtitleVerticalAlign {
 }
 
 enum class SmbSubtitleStyle(val key: String, val label: String) {
-    SYSTEM("SYSTEM", "システム設定に従う"),
     PLAIN("PLAIN", "シンプル（縁なし）"),
     OUTLINE("OUTLINE", "枠線あり"),
+    ARIB("ARIB", "ARIB 風（縁取り・半透明背景）"),
+    SYSTEM("SYSTEM", "システム設定に従う"),
     BOX("BOX", "背景ボックス");
 
     fun next(): SmbSubtitleStyle = entries[(ordinal + 1) % entries.size]
 
     companion object {
         fun fromKey(key: String?): SmbSubtitleStyle =
-            entries.firstOrNull { it.key == key } ?: SYSTEM
+            entries.firstOrNull { it.key == key } ?: PLAIN
     }
 }
 

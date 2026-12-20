@@ -64,7 +64,7 @@ fun SmbSubtitlePanel(
     selectedTrackId: String?,
     isSubtitleEnabled: Boolean,
     shiftMs: Long = 0L,
-    subtitleStyle: SmbSubtitleStyle = SmbSubtitleStyle.SYSTEM,
+    subtitleStyle: SmbSubtitleStyle = SmbSubtitleStyle.PLAIN,
     subtitleSize: SmbSubtitleSize = SmbSubtitleSize.MEDIUM,
     title: String = "字幕設定 (SMB)",
     showExternalPicker: Boolean = true,

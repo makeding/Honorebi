@@ -87,7 +87,7 @@ fun SmbSubtitleOverlay(
     shiftMs: Long,
     embeddedCueTexts: List<String>,
     isEmbeddedSelected: Boolean,
-    subtitleStyle: SmbSubtitleStyle = SmbSubtitleStyle.SYSTEM,
+    subtitleStyle: SmbSubtitleStyle = SmbSubtitleStyle.PLAIN,
     subtitleSize: SmbSubtitleSize = SmbSubtitleSize.MEDIUM,
     avoidanceObstacles: List<Rect>,
     avoidanceProgress: Float,
@@ -263,6 +263,28 @@ private fun SubtitleCueStack(
                         Text(
                             text = cue.text,
                             color = primaryColor,
+                            style = baseStyle,
+                        )
+                    }
+                }
+                SmbSubtitleStyle.ARIB -> {
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .background(Color.Black.copy(alpha = 0.56f), RoundedCornerShape(2.dp))
+                            .padding(horizontal = 10.dp, vertical = 3.dp),
+                    ) {
+                        Text(
+                            text = cue.text,
+                            color = Color.Black,
+                            style = baseStyle.copy(
+                                drawStyle = Stroke(width = 4f),
+                                shadow = Shadow(color = Color.Black.copy(alpha = 0.9f), blurRadius = 2f),
+                            ),
+                        )
+                        Text(
+                            text = cue.text,
+                            color = Color.White,
                             style = baseStyle,
                         )
                     }

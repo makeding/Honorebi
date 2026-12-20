@@ -30,7 +30,7 @@ fun StandardSubtitleLayer(
     externalCues: List<SmbSubtitleCue> = emptyList(),
     positionMs: Long = 0L,
     shiftMs: Long = 0L,
-    subtitleStyle: SmbSubtitleStyle = SmbSubtitleStyle.SYSTEM,
+    subtitleStyle: SmbSubtitleStyle = SmbSubtitleStyle.PLAIN,
     subtitleSize: SmbSubtitleSize = SmbSubtitleSize.MEDIUM,
     avoidanceObstacles: List<Rect> = emptyList(),
     avoidanceProgress: Float = 0f,
@@ -62,7 +62,25 @@ fun StandardSubtitleLayer(
             AndroidView(
                 factory = { ctx ->
                     SubtitleView(ctx).apply {
-                        setStyle(
+                        setApplyEmbeddedStyles(true)
+                        setApplyEmbeddedFontSizes(false)
+                        setUserDefaultTextSize()
+                    }
+                },
+                update = { view ->
+                    when (subtitleStyle) {
+                        SmbSubtitleStyle.SYSTEM -> view.setUserDefaultStyle()
+                        SmbSubtitleStyle.PLAIN -> view.setStyle(
+                            CaptionStyleCompat(
+                                android.graphics.Color.WHITE,
+                                android.graphics.Color.TRANSPARENT,
+                                android.graphics.Color.TRANSPARENT,
+                                CaptionStyleCompat.EDGE_TYPE_NONE,
+                                android.graphics.Color.TRANSPARENT,
+                                null,
+                            )
+                        )
+                        SmbSubtitleStyle.OUTLINE -> view.setStyle(
                             CaptionStyleCompat(
                                 android.graphics.Color.WHITE,
                                 android.graphics.Color.TRANSPARENT,
@@ -72,12 +90,27 @@ fun StandardSubtitleLayer(
                                 null,
                             )
                         )
-                        setApplyEmbeddedStyles(true)
-                        setApplyEmbeddedFontSizes(false)
-                        setUserDefaultTextSize()
+                        SmbSubtitleStyle.ARIB -> view.setStyle(
+                            CaptionStyleCompat(
+                                android.graphics.Color.WHITE,
+                                0x8F000000.toInt(),
+                                android.graphics.Color.TRANSPARENT,
+                                CaptionStyleCompat.EDGE_TYPE_OUTLINE,
+                                android.graphics.Color.BLACK,
+                                null,
+                            )
+                        )
+                        SmbSubtitleStyle.BOX -> view.setStyle(
+                            CaptionStyleCompat(
+                                android.graphics.Color.WHITE,
+                                0xAD000000.toInt(),
+                                android.graphics.Color.TRANSPARENT,
+                                CaptionStyleCompat.EDGE_TYPE_DROP_SHADOW,
+                                android.graphics.Color.BLACK,
+                                null,
+                            )
+                        )
                     }
-                },
-                update = { view ->
                     view.setCues(filteredEmbeddedCues)
                 },
                 modifier = Modifier.fillMaxSize(),
