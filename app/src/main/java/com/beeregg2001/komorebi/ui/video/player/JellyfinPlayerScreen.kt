@@ -450,16 +450,19 @@ private fun JellyfinPlayerContent(
     LaunchedEffect(playbackInfo?.streamUrl, item.id) {
         val info = playbackInfo ?: return@LaunchedEffect
         playerError = null
-        val subtitleConfigs = info.subtitleStreams
-            .filter { !it.externalUrl.isNullOrBlank() }
-            .map { sub ->
-                MediaItem.SubtitleConfiguration.Builder(Uri.parse(sub.externalUrl!!))
-                    .setMimeType(subtitleMimeType(sub.codec, sub.externalUrl))
-                    .setLanguage(sub.language)
-                    .setLabel(sub.displayTitle)
-                    .setSelectionFlags(if (sub.isDefault) C.SELECTION_FLAG_DEFAULT else 0)
-                    .build()
-            }
+        val externalSubs = info.subtitleStreams.filter { !it.externalUrl.isNullOrBlank() }
+        val hasExplicitDefaultSub = externalSubs.any { it.isDefault }
+        val subtitleConfigs = externalSubs.mapIndexed { index, sub ->
+            // External sidecar subtitles (e.g. "未定義 - ASS - 外部") often lack a default flag
+            // or language tag, so promote the first one to DEFAULT when none is explicitly marked.
+            val shouldDefault = sub.isDefault || (!hasExplicitDefaultSub && index == 0)
+            MediaItem.SubtitleConfiguration.Builder(Uri.parse(sub.externalUrl!!))
+                .setMimeType(subtitleMimeType(sub.codec, sub.externalUrl))
+                .setLanguage(sub.language)
+                .setLabel(sub.displayTitle)
+                .setSelectionFlags(if (shouldDefault) C.SELECTION_FLAG_DEFAULT else 0)
+                .build()
+        }
         val mediaItem = MediaItem.Builder()
             .setUri(info.streamUrl)
             .setSubtitleConfigurations(subtitleConfigs)

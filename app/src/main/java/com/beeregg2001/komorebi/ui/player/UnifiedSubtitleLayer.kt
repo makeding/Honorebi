@@ -35,7 +35,14 @@ fun StandardSubtitleLayer(
     avoidanceProgress: Float = 0f,
     modifier: Modifier = Modifier,
 ) {
-    val useMedia3SubtitleView = visible && isEmbeddedSelected && embeddedCues.any { it.bitmap != null }
+    // Route bitmap cues (PGS/DVB) and explicitly positioned cues (e.g. ASS/SSA \pos or \an)
+    // to Media3 SubtitleView so cue.position / cue.line / cue.textAlignment are respected.
+    val hasPositionedCue = embeddedCues.any {
+        it.position != Cue.DIMEN_UNSET ||
+            (it.line != Cue.DIMEN_UNSET && it.lineType == Cue.LINE_TYPE_FRACTION)
+    }
+    val useMedia3SubtitleView = visible && isEmbeddedSelected &&
+        (embeddedCues.any { it.bitmap != null } || hasPositionedCue)
     val embeddedCueTexts = remember(visible, isEmbeddedSelected, useMedia3SubtitleView, embeddedCues) {
         if (visible && isEmbeddedSelected && !useMedia3SubtitleView) {
             embeddedCues.mapNotNull { cue ->
