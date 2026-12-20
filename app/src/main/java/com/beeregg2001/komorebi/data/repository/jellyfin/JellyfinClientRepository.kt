@@ -1410,6 +1410,7 @@ class JellyfinClientRepository @Inject constructor(
         val hasOwnLogo = !dto.imageTags?.get("Logo").isNullOrBlank()
         val hasParentLogo = !dto.parentLogoImageTag.isNullOrBlank()
         val hasOwnBanner = !dto.imageTags?.get("Banner").isNullOrBlank()
+        val hasOwnBackdrop = dto.backdropImageTags?.any { it.isNotBlank() } == true
         val resolvedLogoItemId = when {
             hasOwnLogo -> id
             hasParentLogo -> dto.parentLogoItemId?.takeIf { it.isNotBlank() }
@@ -1423,6 +1424,7 @@ class JellyfinClientRepository @Inject constructor(
             overview = dto.overview.orEmpty(),
             primaryImageAspectRatio = dto.primaryImageAspectRatio,
             hasPrimaryImage = primaryImageTag != null,
+            hasBackdropImage = hasOwnBackdrop,
             hasLogoImage = hasOwnLogo || hasParentLogo,
             hasBannerImage = hasOwnBanner,
             logoItemId = resolvedLogoItemId,

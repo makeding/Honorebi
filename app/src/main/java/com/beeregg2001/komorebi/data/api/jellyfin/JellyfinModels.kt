@@ -326,6 +326,7 @@ data class JellyfinVodItem(
     val overview: String = "",
     val primaryImageAspectRatio: Double? = null,
     val hasPrimaryImage: Boolean = false,
+    val hasBackdropImage: Boolean = false,
     val hasLogoImage: Boolean = false,
     val hasBannerImage: Boolean = false,
     val logoItemId: String? = null,

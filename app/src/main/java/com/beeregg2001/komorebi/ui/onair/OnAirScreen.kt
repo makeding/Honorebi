@@ -51,6 +51,7 @@ import com.beeregg2001.komorebi.common.safeRequestFocusWithRetry
 import com.beeregg2001.komorebi.data.model.OnAirSeries
 import com.beeregg2001.komorebi.data.model.RecordedProgram
 import com.beeregg2001.komorebi.ui.components.ChannelLogoBadge
+import com.beeregg2001.komorebi.ui.components.MediaOverlayCard
 import com.beeregg2001.komorebi.ui.theme.KomorebiTheme
 import com.beeregg2001.komorebi.ui.theme.TvContentPaddingEnd
 import com.beeregg2001.komorebi.ui.theme.TvContentPaddingStart
@@ -866,109 +867,48 @@ private fun OnAirCard(
     val colors = KomorebiTheme.colors
     val thumbs = remember(series.id, series.thumbnailRecordedProgramIds) { series.thumbnailRecordedProgramIds.take(1) }
     val hasImage = thumbs.isNotEmpty()
+    val hasIssue = series.missingEpisodesCount > 0 || series.partiallyRecordedEpisodesCount > 0
+    val subtitleText = buildString {
+        append(if (series.recordedEpisodesCount > 0) "${series.recordedEpisodesCount}話" else "話数情報なし")
+        if (series.missingEpisodesCount > 0) append("・${series.missingEpisodesCount}話未録画")
+        if (series.partiallyRecordedEpisodesCount > 0) append("・${series.partiallyRecordedEpisodesCount}話部分録画")
+    }
 
-    Surface(
+    MediaOverlayCard(
+        title = series.title,
+        subtitle = subtitleText,
+        subtitleColor = if (hasIssue) OnAirWarningColor else Color.White,
         onClick = onClick,
-        modifier = modifier.aspectRatio(16f / 10f),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.02f),
-        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(8.dp)),
-        colors = ClickableSurfaceDefaults.colors(
-            containerColor = colors.surface,
-            contentColor = colors.textPrimary,
-            focusedContainerColor = colors.surface,
-            focusedContentColor = colors.textPrimary,
-        ),
-        border = ClickableSurfaceDefaults.border(
-            border = Border(BorderStroke(1.dp, colors.textPrimary.copy(alpha = 0.10f))),
-            focusedBorder = Border(BorderStroke(2.5.dp, colors.accent)),
-        ),
-    ) {
-        Box(Modifier.fillMaxSize().clip(RoundedCornerShape(8.dp))) {
-            if (hasImage) {
-                // 1 枚のサムネイルで全面表示。TV の小さいカードでは複数枚の重ねはノイズになる。
-                CrossfadeImage(thumbnailUrl(ip, port, thumbs[0]), Modifier.fillMaxSize())
-                // 下端を暗くしてタイトル・メタ情報を読みやすくする（HonomiTV の shade: 8% → 88%）。
-                Box(
-                    Modifier.matchParentSize().background(
-                        Brush.verticalGradient(
-                            0f to Color.Transparent,
-                            0.38f to Color.Black.copy(alpha = 0.12f),
-                            1f to Color.Black.copy(alpha = 0.90f),
-                        )
+        modifier = modifier,
+        accentBarVisible = attention,
+        topEndBadge = displayBroadcastTime(series.broadcastTime, timeFormat),
+        topEndBadgeHighlighted = attention,
+        topEndBadgeFontSize = 14.sp,
+        showGradient = hasImage,
+        bottomEndContent = if (series.channelIds.isNotEmpty()) {
+            {
+                series.channelIds.take(2).forEach { channel ->
+                    ChannelLogoBadge(
+                        logoUrl = UrlBuilder.getKonomiTvLogoUrl(ip, port, channel),
+                        width = 30.dp,
+                        height = 18.dp,
+                        modifier = Modifier.clip(RoundedCornerShape(3.dp)),
+                        crop = true,
                     )
-                )
-            } else {
-                Text(
-                    "サムネイルなし",
-                    color = colors.textSecondary,
-                    fontSize = 12.sp,
-                    modifier = Modifier.align(Alignment.Center),
-                )
-            }
-
-            // 本日の夜の枠は HonomiTV 同様に上部バーと time バッジで強調する。
-            if (attention) {
-                Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().height(4.dp).background(colors.accent))
-            }
-            Text(
-                displayBroadcastTime(series.broadcastTime, timeFormat),
-                color = if (attention) onAccentColor(colors.accent) else Color.White,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Bold,
-                style = TextStyle(shadow = Shadow(Color.Black.copy(alpha = 0.55f), Offset(0f, 1f), 4f)),
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(top = 8.dp, end = 9.dp)
-                    .background(if (attention) colors.accent else Color.Black.copy(alpha = 0.58f), RoundedCornerShape(4.dp))
-                    .padding(horizontal = 6.dp, vertical = 3.dp),
-            )
-
-            // 左下: タイトル・話数 / 右下: チャンネルロゴ
-            Column(
-                Modifier
-                    .align(Alignment.BottomStart)
-                    .fillMaxWidth()
-                    .padding(horizontal = 9.dp, vertical = 8.dp)
-            ) {
-                Text(
-                    series.title,
-                    color = Color.White,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Bold,
-                    lineHeight = 17.sp,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    style = TextStyle(shadow = Shadow(Color.Black.copy(alpha = 0.85f), Offset(0f, 1f), 5f)),
-                )
-                Spacer(Modifier.height(4.dp))
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        buildString {
-                            append(if (series.recordedEpisodesCount > 0) "${series.recordedEpisodesCount}話" else "話数情報なし")
-                            if (series.missingEpisodesCount > 0) append("・${series.missingEpisodesCount}話未録画")
-                            if (series.partiallyRecordedEpisodesCount > 0) append("・${series.partiallyRecordedEpisodesCount}話部分録画")
-                        },
-                        color = if (series.missingEpisodesCount > 0 || series.partiallyRecordedEpisodesCount > 0) OnAirWarningColor else Color.White,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        style = TextStyle(shadow = Shadow(Color.Black.copy(alpha = 0.9f), Offset(0f, 1f), 4f)),
-                        modifier = Modifier.weight(1f),
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                        series.channelIds.take(2).forEach { channel ->
-                            ChannelLogoBadge(
-                                logoUrl = UrlBuilder.getKonomiTvLogoUrl(ip, port, channel),
-                                width = 30.dp,
-                                height = 18.dp,
-                                modifier = Modifier.clip(RoundedCornerShape(3.dp)),
-                                crop = true,
-                            )
-                        }
-                    }
                 }
             }
+        } else null,
+    ) {
+        if (hasImage) {
+            // 1 枚のサムネイルで全面表示。TV の小さいカードでは複数枚の重ねはノイズになる。
+            CrossfadeImage(thumbnailUrl(ip, port, thumbs[0]), Modifier.fillMaxSize())
+        } else {
+            Text(
+                "サムネイルなし",
+                color = colors.textSecondary,
+                fontSize = 12.sp,
+                modifier = Modifier.align(Alignment.Center),
+            )
         }
     }
 }

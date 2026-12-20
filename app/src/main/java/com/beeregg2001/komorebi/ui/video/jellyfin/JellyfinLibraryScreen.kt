@@ -106,9 +106,10 @@ import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinAuthHeader
 import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinServerConfig
 import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinVodItem
 import com.beeregg2001.komorebi.ui.components.LocalShowToast
+import com.beeregg2001.komorebi.ui.components.MediaOverlayCard
 import com.beeregg2001.komorebi.ui.components.tvConfirmOrMenuAction
 import com.beeregg2001.komorebi.ui.home.components.JellyfinItemActionDialog
-import com.beeregg2001.komorebi.ui.home.components.JellyfinVodRowCard
+import com.beeregg2001.komorebi.ui.home.components.formatDurationBadge
 import com.beeregg2001.komorebi.ui.home.TAB_RENDER_COALESCE_MS
 import com.beeregg2001.komorebi.ui.theme.KomorebiTheme
 import com.beeregg2001.komorebi.ui.theme.TvCardFocusBorderWidth
@@ -134,7 +135,7 @@ private val ScreenHorizontalPadding = 20.dp
 private val ContentVisualInset = 8.dp
 private val TopBarControlHeight = 38.dp
 private val FocusedMetaBarHeight = 36.dp
-private val PosterMinWidth = 98.dp
+private val OverlayCardMinWidth = 196.dp
 private val PillLineHeightStyle = LineHeightStyle(
     alignment = LineHeightStyle.Alignment.Center,
     trim = LineHeightStyle.Trim.Both,
@@ -840,12 +841,9 @@ fun JellyfinLibraryScreen(
                     ),
             )
 
-            val isFlatCardView = !isMusicViewSelected &&
-                activeDetailTitle == null &&
-                (selectedFilterId == JellyfinLibraryFilter.FILTER_RESUME_ID ||
-                    selectedFilterId == JellyfinLibraryFilter.FILTER_ALL_ID)
+            val isOverlayCardView = !isMusicViewSelected && activeDetailTitle == null
             val showFocusedMetaBar = !isMusicViewSelected &&
-                !isFlatCardView &&
+                !isOverlayCardView &&
                 selectedAlbum == null &&
                 selectedArtist == null &&
                 selectedPlaylist == null &&
@@ -1277,16 +1275,16 @@ fun JellyfinLibraryScreen(
                                 }
                                 var actionMenuItem by remember { mutableStateOf<JellyfinVodItem?>(null) }
                                 LazyVerticalGrid(
-                                    columns = GridCells.Adaptive(minSize = if (isFlatCardView) 236.dp else PosterMinWidth),
+                                    columns = GridCells.Adaptive(minSize = OverlayCardMinWidth),
                                     state = gridState,
                                     contentPadding = PaddingValues(
                                         start = ContentVisualInset,
-                                        top = if (isFlatCardView) 10.dp else 6.dp,
+                                        top = 8.dp,
                                         end = ContentVisualInset,
                                         bottom = 24.dp,
                                     ),
-                                    horizontalArrangement = Arrangement.spacedBy(if (isFlatCardView) 16.dp else 12.dp),
-                                    verticalArrangement = Arrangement.spacedBy(if (isFlatCardView) 16.dp else 14.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                    verticalArrangement = Arrangement.spacedBy(10.dp),
                                     modifier = Modifier
                                         .fillMaxSize()
                                         .graphicsLayer { clip = false },
@@ -1317,32 +1315,41 @@ fun JellyfinLibraryScreen(
                                             .onFocusChanged {
                                                 if (it.isFocused || it.hasFocus) focusedItem = item
                                             }
-                                        if (isFlatCardView) {
-                                            val isSquareMusic = item.isAudio || item.isMusicAlbum || item.isMusicArtist || item.isPlaylist
-                                            JellyfinVodRowCard(
-                                                item = item,
-                                                imageUrl = viewModel.getImageUrl(
-                                                    itemId = item.effectiveArtworkItemId,
-                                                    imageType = "Primary",
-                                                    maxWidth = 480,
-                                                    maxHeight = if (isSquareMusic) 480 else 270,
-                                                ),
-                                                fillWidth = true,
-                                                onClick = { onVideoItemClick(item) },
-                                                onLongClick = { actionMenuItem = item },
-                                                onFocus = { focusedItem = item },
-                                                modifier = itemModifier,
+                                        val isSquareMusic = item.isAudio || item.isMusicAlbum || item.isMusicArtist || item.isPlaylist
+                                        val imageUrl = if (item.hasBackdropImage && !isSquareMusic) {
+                                            viewModel.getImageUrl(
+                                                itemId = item.id,
+                                                imageType = "Backdrop",
+                                                maxWidth = 480,
+                                                maxHeight = 300,
                                             )
                                         } else {
-                                            JellyfinPosterCard(
-                                                item = item,
-                                                imageUrl = viewModel.getImageUrl(item.effectiveArtworkItemId),
-                                                serverConfig = serverConfig,
-                                                modifier = itemModifier,
-                                                onClick = { onVideoItemClick(item) },
-                                                onLongClick = { actionMenuItem = item },
+                                            viewModel.getImageUrl(
+                                                itemId = item.effectiveArtworkItemId,
+                                                imageType = "Primary",
+                                                maxWidth = 480,
+                                                maxHeight = if (isSquareMusic) 480 else 300,
                                             )
                                         }
+                                        val fallbackUrl = if (item.hasBackdropImage && !isSquareMusic) {
+                                            viewModel.getImageUrl(
+                                                itemId = item.effectiveArtworkItemId,
+                                                imageType = "Primary",
+                                                maxWidth = 480,
+                                                maxHeight = 300,
+                                            )
+                                        } else {
+                                            ""
+                                        }
+                                        JellyfinOverlayCard(
+                                            item = item,
+                                            imageUrl = imageUrl,
+                                            fallbackImageUrl = fallbackUrl,
+                                            serverConfig = serverConfig,
+                                            onClick = { onVideoItemClick(item) },
+                                            onLongClick = { actionMenuItem = item },
+                                            modifier = itemModifier,
+                                        )
                                     }
                                 }
                                 actionMenuItem?.let { target ->
@@ -1994,9 +2001,10 @@ private fun JellyfinProgressBar(
 }
 
 @Composable
-private fun JellyfinPosterCard(
+private fun JellyfinOverlayCard(
     item: JellyfinVodItem,
     imageUrl: String,
+    fallbackImageUrl: String = "",
     serverConfig: JellyfinServerConfig,
     onClick: () -> Unit,
     onLongClick: (() -> Unit)? = null,
@@ -2004,133 +2012,104 @@ private fun JellyfinPosterCard(
 ) {
     val colors = KomorebiTheme.colors
     val context = LocalContext.current
-    val imageRequest = remember(imageUrl, serverConfig) {
-        if (imageUrl.isBlank()) {
+    var activeImageUrl by remember(item.id, imageUrl) { mutableStateOf(imageUrl) }
+
+    val imageRequest = remember(activeImageUrl, serverConfig) {
+        if (activeImageUrl.isBlank()) {
             null
         } else {
             ImageRequest.Builder(context)
-                .data(imageUrl)
+                .data(activeImageUrl)
                 .addHeader(JellyfinAuthHeader.HEADER_NAME, JellyfinAuthHeader.build(serverConfig))
                 .crossfade(true)
                 .build()
         }
     }
 
-    Surface(
+    val displayTitle = remember(item) {
+        if (item.isEpisode && !item.seriesName.isNullOrBlank()) {
+            item.seriesName
+        } else {
+            item.name
+        }
+    }
+    val durationBadge = remember(item.durationMs) {
+        if (item.durationMs > 0L) formatDurationBadge(item.durationMs / 1000.0) else ""
+    }
+    val subtitleText = remember(item, durationBadge) {
+        when {
+            item.isEpisode -> listOfNotNull(
+                item.indexNumber?.let { "第${it}話" },
+                item.name.takeIf { it.isNotBlank() && !item.seriesName.isNullOrBlank() },
+            ).joinToString(" · ")
+            item.isSeries -> item.productionYear?.toString().orEmpty()
+            else -> listOfNotNull(
+                item.productionYear?.toString(),
+                durationBadge.takeIf { it.isNotBlank() },
+            ).joinToString(" · ")
+        }
+    }
+    val progress = item.progressFraction?.takeIf { it > 0f }
+    val inProgress = progress != null && !item.played
+    val topEndBadge = remember(item) {
+        when {
+            item.isSeries && (item.unplayedItemCount ?: 0) > 0 -> "未視聴 ${item.unplayedItemCount}話"
+            item.isEpisode && item.indexNumber != null && !item.played -> "第${item.indexNumber}話"
+            item.played -> "視聴済"
+            else -> null
+        }
+    }
+    val bottomEndText = remember(item, durationBadge) {
+        when {
+            item.isEpisode && durationBadge.isNotBlank() -> durationBadge
+            item.isSeries && (item.communityRating ?: 0f) > 0f -> "★ %.1f".format(item.communityRating)
+            else -> null
+        }
+    }
+
+    MediaOverlayCard(
+        title = displayTitle,
+        subtitle = subtitleText,
         onClick = onClick,
-        modifier = modifier
-            .fillMaxWidth()
-            .tvConfirmOrMenuAction(onClick = onClick, onMenuAction = onLongClick),
-        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(8.dp)),
-        colors = ClickableSurfaceDefaults.colors(
-            containerColor = colors.surface.copy(alpha = 0.72f),
-            contentColor = colors.textPrimary,
-            focusedContainerColor = colors.surface,
-            focusedContentColor = colors.textPrimary,
-        ),
-        border = ClickableSurfaceDefaults.border(
-            border = Border(BorderStroke(1.dp, colors.borderSubtle)),
-            focusedBorder = Border(BorderStroke(TvCardFocusBorderWidth, colors.accent)),
-        ),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = TvCardFocusScaleGrid),
-    ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .aspectRatio(2f / 3f)
-                    .background(colors.surface.copy(alpha = 0.9f)),
-            ) {
-                if (imageRequest != null) {
-                    AsyncImage(
-                        model = imageRequest,
-                        contentDescription = item.name,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                } else {
-                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = Icons.Default.Movie,
-                            contentDescription = null,
-                            tint = colors.textSecondary,
-                            modifier = Modifier.size(28.dp),
-                        )
-                    }
-                }
-
-                val badgeText = when {
-                    item.isSeries && (item.unplayedItemCount ?: 0) > 0 -> "${item.unplayedItemCount}"
-                    item.played -> "視聴済"
-                    else -> null
-                }
-                if (badgeText != null) {
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.TopEnd)
-                            .padding(6.dp)
-                            .background(Color.Black.copy(alpha = 0.76f), RoundedCornerShape(4.dp))
-                            .padding(horizontal = 5.dp, vertical = 2.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            text = badgeText,
-                            style = MaterialTheme.typography.labelSmall.tnum.copy(
-                                fontSize = 10.sp,
-                                lineHeight = 12.sp,
-                                platformStyle = PlatformTextStyle(includeFontPadding = false),
-                                lineHeightStyle = PillLineHeightStyle,
-                            ),
-                            color = Color.White,
-                            maxLines = 1,
-                        )
-                    }
-                }
-
-                val progress = item.progressFraction
-                if (progress != null && progress > 0f) {
-                    JellyfinProgressBar(
-                        progress = progress,
-                        accentColor = colors.accent,
-                        modifier = Modifier.align(Alignment.BottomCenter),
-                    )
-                }
-            }
-
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 8.dp, vertical = 5.dp),
-            ) {
+        onLongClick = onLongClick,
+        modifier = modifier.fillMaxWidth(),
+        accentBarVisible = inProgress,
+        topEndBadge = topEndBadge,
+        topEndBadgeHighlighted = inProgress,
+        bottomProgress = if (item.played) null else progress,
+        showGradient = imageRequest != null,
+        bottomEndContent = if (bottomEndText != null) {
+            {
                 Text(
-                    text = item.name,
-                    style = MaterialTheme.typography.labelMedium.copy(
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 12.sp,
-                        lineHeight = 15.sp,
-                        platformStyle = PlatformTextStyle(includeFontPadding = false),
-                    ),
-                    color = colors.textPrimary,
+                    text = bottomEndText,
+                    color = Color.White.copy(alpha = 0.88f),
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Medium,
+                    style = MaterialTheme.typography.labelSmall.tnum,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
                 )
-                Spacer(Modifier.height(2.dp))
-                val sub = when {
-                    item.isEpisode && item.seriesName != null -> item.seriesName
-                    item.productionYear != null -> item.productionYear.toString()
-                    item.isSeries -> "シリーズ"
-                    else -> ""
-                }
-                Text(
-                    text = sub.ifBlank { " " },
-                    style = MaterialTheme.typography.labelSmall.tnum.copy(
-                        fontSize = 11.sp,
-                        lineHeight = 13.sp,
-                        platformStyle = PlatformTextStyle(includeFontPadding = false),
-                    ),
-                    color = colors.textSecondary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+            }
+        } else null,
+    ) {
+        if (imageRequest != null) {
+            AsyncImage(
+                model = imageRequest,
+                contentDescription = displayTitle,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+                onError = {
+                    if (activeImageUrl == imageUrl && fallbackImageUrl.isNotBlank() && fallbackImageUrl != imageUrl) {
+                        activeImageUrl = fallbackImageUrl
+                    }
+                },
+            )
+        } else {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Icon(
+                    imageVector = Icons.Default.Movie,
+                    contentDescription = null,
+                    tint = colors.textSecondary,
+                    modifier = Modifier.size(28.dp),
                 )
             }
         }
