@@ -104,7 +104,7 @@ class EpgViewModel @OptIn(UnstableApi::class)
         _searchResults, nhkExclusionRepository.state,
     ) { results, exclusion ->
         if (!exclusion.isLoaded) emptyList() else results.filterNot { nhkExclusionRepository.isExcluded(it.channel) }
-    }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     private val _isSearching = MutableStateFlow(false)
     val isSearching: StateFlow<Boolean> = _isSearching.asStateFlow()

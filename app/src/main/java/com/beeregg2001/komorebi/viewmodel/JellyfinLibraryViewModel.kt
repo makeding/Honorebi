@@ -237,12 +237,12 @@ class JellyfinLibraryViewModel @Inject constructor(
 
     val availableModes: StateFlow<List<JellyfinLibraryMode>> = _filters
         .map(::availableModes)
-        .stateIn(viewModelScope, SharingStarted.Eagerly, listOf(JellyfinLibraryMode.VIDEO))
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), listOf(JellyfinLibraryMode.VIDEO))
 
     val modeFilters: StateFlow<List<JellyfinLibraryFilter>> = combine(_filters, _mode, ::filtersForMode)
         .stateIn(
             viewModelScope,
-            SharingStarted.Eagerly,
+            SharingStarted.WhileSubscribed(5000),
             listOf(JellyfinLibraryFilter.Resume, JellyfinLibraryFilter.All),
         )
 
@@ -260,7 +260,7 @@ class JellyfinLibraryViewModel @Inject constructor(
 
     val isMusicViewSelected: StateFlow<Boolean> = combine(_filters, _selectedFilterId) { filters, id ->
         filters.firstOrNull { it.id == id }?.isMusicOrPlaylistsFilter() == true
-    }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
 
     private val _activeMusicCategory = MutableStateFlow<JellyfinMusicCategory?>(null)
     val activeMusicCategory: StateFlow<JellyfinMusicCategory?> = _activeMusicCategory.asStateFlow()

@@ -814,6 +814,24 @@ class RecordViewModel @Inject constructor(
                         grouped.getOrPut(majorGenre) { mutableListOf() }.add(visibleSeries)
                     }
                     loaded += seriesList.size
+                    val isFinalPage = seriesList.isEmpty() || loaded >= response.total
+                    if (page == 1 && !isFinalPage && seriesList.isNotEmpty()) {
+                        val partialGrouped = grouped.mapValues { (_, list) ->
+                            list.distinctBy { it.seriesId ?: it.displayTitle }.sortedBy { it.displayTitle }
+                        }.filterValues { it.isNotEmpty() }
+                        val partialRaw = rawSeries.toList()
+                        withContext(Dispatchers.Main.immediate) {
+                            if (isActive && exclusion == nhkExclusionRepository.state.value) {
+                                newGroupedChannels?.let {
+                                    rawGroupedChannels = it
+                                    publishVisibleChannels()
+                                }
+                                rawOnlineSeries = partialRaw
+                                rawGroupedSeries = partialGrouped
+                                publishVisibleSeries()
+                            }
+                        }
+                    }
                     page += 1
                 } while (seriesList.isNotEmpty() && loaded < response.total)
 

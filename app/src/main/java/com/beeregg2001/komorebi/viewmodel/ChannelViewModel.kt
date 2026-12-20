@@ -37,12 +37,17 @@ class ChannelViewModel @Inject constructor(
      */
     val lastWatchedChannels: StateFlow<List<Channel>> =
         combine(watchHistoryRepository.getLastChannels(), groupedChannels, nhkExclusionRepository.state) { history, grouped, exclusion ->
+            if (!exclusion.isLoaded) return@combine emptyList()
             val liveChannels = grouped.values.flatten()
-            if (!exclusion.isLoaded) emptyList() else history.mapNotNull { entity ->
-                liveChannels.firstOrNull { channel ->
-                    if (entity.channelId.startsWith("tif:")) channel.id == entity.channelId
-                    else channel.networkId == entity.networkId && channel.serviceId == entity.serviceId
-                } ?: if (entity.channelId.startsWith("tif:")) null else Channel(
+            val byId = liveChannels.associateBy { it.id }
+            val byNetworkService = liveChannels.associateBy { it.networkId to it.serviceId }
+            history.mapNotNull { entity ->
+                val matched = if (entity.channelId.startsWith("tif:")) {
+                    byId[entity.channelId]
+                } else {
+                    byNetworkService[entity.networkId to entity.serviceId]
+                }
+                matched ?: if (entity.channelId.startsWith("tif:")) null else Channel(
                     id = entity.channelId,
                     displayChannelId = entity.channelId,
                     name = entity.name,

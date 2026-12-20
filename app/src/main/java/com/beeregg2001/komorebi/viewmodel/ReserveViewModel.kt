@@ -127,7 +127,7 @@ class ReserveViewModel @Inject constructor(
     private val _reserves = MutableStateFlow<List<ReserveItem>>(emptyList())
     val reserves: StateFlow<List<ReserveItem>> = combine(_reserves, nhkExclusionRepository.state) { reservations, exclusion ->
         if (!exclusion.isLoaded) emptyList() else reservations.filterNot(nhkExclusionRepository::isExcluded)
-    }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     // バックエンド（EDCBなど）の自動予約によって生成された予約（EPG自動予約）を除外し、
     // 手動で登録した「単発予約」のみを抽出したリスト。UIの「単発予約タブ」で表示します。
