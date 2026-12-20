@@ -93,7 +93,7 @@ fun StandardSubtitleLayer(
                         SmbSubtitleStyle.ARIB -> view.setStyle(
                             CaptionStyleCompat(
                                 android.graphics.Color.WHITE,
-                                0x8F000000.toInt(),
+                                if (hasPositionedCue) android.graphics.Color.TRANSPARENT else 0x8F000000.toInt(),
                                 android.graphics.Color.TRANSPARENT,
                                 CaptionStyleCompat.EDGE_TYPE_OUTLINE,
                                 android.graphics.Color.BLACK,
@@ -103,9 +103,9 @@ fun StandardSubtitleLayer(
                         SmbSubtitleStyle.BOX -> view.setStyle(
                             CaptionStyleCompat(
                                 android.graphics.Color.WHITE,
-                                0xAD000000.toInt(),
+                                if (hasPositionedCue) android.graphics.Color.TRANSPARENT else 0xAD000000.toInt(),
                                 android.graphics.Color.TRANSPARENT,
-                                CaptionStyleCompat.EDGE_TYPE_DROP_SHADOW,
+                                if (hasPositionedCue) CaptionStyleCompat.EDGE_TYPE_OUTLINE else CaptionStyleCompat.EDGE_TYPE_DROP_SHADOW,
                                 android.graphics.Color.BLACK,
                                 null,
                             )

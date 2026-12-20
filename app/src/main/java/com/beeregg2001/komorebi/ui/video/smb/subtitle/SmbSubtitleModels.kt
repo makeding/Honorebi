@@ -17,7 +17,7 @@ enum class SmbSubtitleVerticalAlign {
 enum class SmbSubtitleStyle(val key: String, val label: String) {
     PLAIN("PLAIN", "シンプル（縁なし）"),
     OUTLINE("OUTLINE", "枠線あり"),
-    ARIB("ARIB", "ARIB 風（縁取り・半透明背景）"),
+    ARIB("ARIB", "ARIB 風（半透明）"),
     SYSTEM("SYSTEM", "システム設定に従う"),
     BOX("BOX", "背景ボックス");
 
