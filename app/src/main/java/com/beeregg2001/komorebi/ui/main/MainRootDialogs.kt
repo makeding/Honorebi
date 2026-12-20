@@ -457,7 +457,7 @@ fun MainRootDialogs(
         )
     }
 
-    val setupViewModel: SettingsViewModel = androidx.hilt.navigation.compose.hiltViewModel()
+    val setupViewModel: SettingsViewModel = androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel()
     val accountRecoveryState by setupViewModel.accountRecoveryState.collectAsState()
     var initialQrOpen by remember { mutableStateOf(false) }
     LaunchedEffect(isSettingsInitialized, accountRecoveryState.isPending, state.isSettingsOpen, state.isSplashFinished) {
@@ -517,7 +517,7 @@ fun MainRootDialogs(
     }
 
     if (updateState is UpdateState.UpdateAvailable) {
-        val available = updateState as UpdateState.UpdateAvailable
+        val available = updateState
         RobustUpdateDialog(
             versionName = available.versionName, releaseNotes = available.releaseNotes,
             onConfirm = { homeViewModel.startUpdateDownload(available.apkUrl) },
