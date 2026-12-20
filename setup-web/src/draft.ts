@@ -18,6 +18,7 @@ export function editableSettings(snapshot: ConnectionSnapshot) {
     mainSystem: snapshot.mainSystem,
     preferredSource: snapshot.preferredSource,
     edcbRecordPlayMethod: snapshot.edcbRecordPlayMethod,
+    trustLocalSelfSignedCerts: snapshot.trustLocalSelfSignedCerts,
     headerProfiles: JSON.parse(JSON.stringify(snapshot.headerProfiles)) as ConnectionSnapshot["headerProfiles"],
     smbServers: snapshot.smbServers.map(
       ({ id, name, ip, port, user, password }) => ({
@@ -96,6 +97,11 @@ export function applyDraft(
     changed(current.edcbRecordPlayMethod, base?.edcbRecordPlayMethod)
   )
     result.edcbRecordPlayMethod = current.edcbRecordPlayMethod;
+  if (
+    typeof current.trustLocalSelfSignedCerts === "boolean" &&
+    changed(current.trustLocalSelfSignedCerts, base?.trustLocalSelfSignedCerts)
+  )
+    result.trustLocalSelfSignedCerts = current.trustLocalSelfSignedCerts;
   if (current.headerProfiles && changed(current.headerProfiles, base?.headerProfiles)) {
     result.headerProfiles = current.headerProfiles;
   }

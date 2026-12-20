@@ -63,6 +63,7 @@ export interface ConnectionSnapshot {
   smbServers: SmbServer[];
   jellyfin: JellyfinSettings;
   account: { userName: string | null };
+  trustLocalSelfSignedCerts: boolean;
 }
 type ConnectionResponse = Omit<
   Partial<ConnectionSnapshot>,
@@ -118,6 +119,7 @@ export function blankSnapshot(): ConnectionSnapshot {
       tokenConfigured: false,
     },
     account: { userName: null },
+    trustLocalSelfSignedCerts: false,
   };
 }
 export function isPort(value: string): boolean {
@@ -212,6 +214,7 @@ export function normalizeSnapshot(
           ? input.account.userName
           : null,
     },
+    trustLocalSelfSignedCerts: input.trustLocalSelfSignedCerts === true,
   };
 }
 export function resolveMainSystem(

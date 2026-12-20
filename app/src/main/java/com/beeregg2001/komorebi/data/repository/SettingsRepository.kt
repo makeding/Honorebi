@@ -929,6 +929,8 @@ class SettingsRepository @Inject constructor(
             it[BACKEND_TYPE] = ConnectionSourcePolicy.resolve(snapshot.mainSystem, configured)
             it[PREFERRED_STREAM_SOURCE] = snapshot.preferredSource
             it[EDCB_RECORD_PLAY_METHOD] = snapshot.edcbRecordPlayMethod
+            it[TRUST_LOCAL_SELF_SIGNED_CERTS] = snapshot.trustLocalSelfSignedCerts
+            com.beeregg2001.komorebi.data.network.LocalNetworkTls.setEnabled(snapshot.trustLocalSelfSignedCerts)
             it[SMB_SERVER_LIST] = SharedGson.instance.toJson(smb)
             if (!jellyfin.enabled && jellyfinRawUrl.isEmpty()) {
                 it[JELLYFIN_ENABLED] = false

@@ -89,6 +89,7 @@ data class ConnectionSettingsSnapshot(
     val smbServers: List<ConnectionSmbSettings> = emptyList(),
     val jellyfin: ConnectionJellyfinSettings = ConnectionJellyfinSettings(),
     val account: ConnectionAccountSettings? = null,
+    val trustLocalSelfSignedCerts: Boolean = false,
 )
 
 internal fun ConnectionSettingsSnapshot.recordCacheIdentity(): String? =
@@ -153,4 +154,5 @@ internal fun Preferences.connectionSettingsSnapshot(headerProfiles: HeaderProfil
         username = this[SettingsRepository.JELLYFIN_USERNAME].orEmpty(),
         tokenConfigured = !this[SettingsRepository.JELLYFIN_ACCESS_TOKEN].isNullOrBlank(),
     ),
+    trustLocalSelfSignedCerts = this[SettingsRepository.TRUST_LOCAL_SELF_SIGNED_CERTS] ?: false,
 )

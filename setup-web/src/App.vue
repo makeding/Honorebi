@@ -8,8 +8,8 @@ import ConnectionPreferences from "./components/ConnectionPreferences.vue";
 import SmbSettings from "./components/SmbSettings.vue";
 import honoRebiMark from "../../app/src/main/res/drawable/honorebi_mark.png";
 const vm = useConnectionSetup();
-type Page = "overview" | SourceId | "JELLYFIN" | "access" | "main" | "live" | "smb";
-const validPages: ReadonlyArray<Page> = ["overview", ...sourceIds, "JELLYFIN", "access", "main", "live", "smb"];
+type Page = "overview" | SourceId | "JELLYFIN" | "access" | "main" | "live" | "smb" | "security";
+const validPages: ReadonlyArray<Page> = ["overview", ...sourceIds, "JELLYFIN", "access", "main", "live", "smb", "security"];
 function parsePageFromLocation(): Page | null {
   const param = new URLSearchParams(window.location.search).get("page");
   if (param && (validPages as ReadonlyArray<string>).includes(param)) {
@@ -30,7 +30,7 @@ const page = ref<Page>(parsePageFromLocation() ?? vm.openId.value ?? "overview")
 const pageTitle = computed(() => {
   const source = vm.snapshot.value.sources.find((item) => item.id === page.value);
   if (source) return source.label;
-  return ({ overview: "接続設定", JELLYFIN: "Jellyfin", access: "ヘッダープロファイル", main: "メインシステム", live: "ライブ視聴の優先", smb: "SMB サーバー" } as Partial<Record<Page, string>>)[page.value] ?? "接続設定";
+  return ({ overview: "接続設定", JELLYFIN: "Jellyfin", access: "ヘッダープロファイル", main: "メインシステム", live: "ライブ視聴の優先", smb: "SMB サーバー", security: "セキュリティ" } as Partial<Record<Page, string>>)[page.value] ?? "接続設定";
 });
 const pageHeading = ref<HTMLElement | null>(null);
 let pushedDepth = 0;
@@ -97,6 +97,7 @@ const preferenceItems = computed(() => [
   { id: "main" as const, label: "メインシステム", summary: mainSystemSummary.value },
   { id: "live" as const, label: "ライブ視聴の優先", summary: livePrioritySummary.value },
   { id: "smb" as const, label: "SMB サーバー", summary: smbSummary.value },
+  { id: "security" as const, label: "セキュリティ", summary: snapshot.value.trustLocalSelfSignedCerts ? "自己署名証明書: ON" : "自己署名証明書: OFF" },
 ]);
 </script>
 
