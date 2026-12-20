@@ -8,6 +8,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.text.Cue
+import androidx.media3.ui.CaptionStyleCompat
 import androidx.media3.ui.SubtitleView
 import com.beeregg2001.komorebi.ui.subtitle.NativeCaptionCue
 import com.beeregg2001.komorebi.ui.subtitle.NativeCaptionOverlay
@@ -35,17 +36,20 @@ fun StandardSubtitleLayer(
     avoidanceProgress: Float = 0f,
     modifier: Modifier = Modifier,
 ) {
+    val filteredEmbeddedCues = remember(embeddedCues) {
+        embeddedCues.filter { it.bitmap != null || !it.text.isNullOrBlank() }
+    }
     // Route bitmap cues (PGS/DVB) and explicitly positioned cues (e.g. ASS/SSA \pos or \an)
     // to Media3 SubtitleView so cue.position / cue.line / cue.textAlignment are respected.
-    val hasPositionedCue = embeddedCues.any {
+    val hasPositionedCue = filteredEmbeddedCues.any {
         it.position != Cue.DIMEN_UNSET ||
             (it.line != Cue.DIMEN_UNSET && it.lineType == Cue.LINE_TYPE_FRACTION)
     }
     val useMedia3SubtitleView = visible && isEmbeddedSelected &&
-        (embeddedCues.any { it.bitmap != null } || hasPositionedCue)
-    val embeddedCueTexts = remember(visible, isEmbeddedSelected, useMedia3SubtitleView, embeddedCues) {
+        (filteredEmbeddedCues.any { it.bitmap != null } || hasPositionedCue)
+    val embeddedCueTexts = remember(visible, isEmbeddedSelected, useMedia3SubtitleView, filteredEmbeddedCues) {
         if (visible && isEmbeddedSelected && !useMedia3SubtitleView) {
-            embeddedCues.mapNotNull { cue ->
+            filteredEmbeddedCues.mapNotNull { cue ->
                 cue.text?.toString()?.trim()?.takeIf { it.isNotEmpty() }
             }
         } else {
@@ -58,12 +62,23 @@ fun StandardSubtitleLayer(
             AndroidView(
                 factory = { ctx ->
                     SubtitleView(ctx).apply {
-                        setUserDefaultStyle()
+                        setStyle(
+                            CaptionStyleCompat(
+                                android.graphics.Color.WHITE,
+                                android.graphics.Color.TRANSPARENT,
+                                android.graphics.Color.TRANSPARENT,
+                                CaptionStyleCompat.EDGE_TYPE_OUTLINE,
+                                android.graphics.Color.BLACK,
+                                null,
+                            )
+                        )
+                        setApplyEmbeddedStyles(true)
+                        setApplyEmbeddedFontSizes(false)
                         setUserDefaultTextSize()
                     }
                 },
                 update = { view ->
-                    view.setCues(embeddedCues)
+                    view.setCues(filteredEmbeddedCues)
                 },
                 modifier = Modifier.fillMaxSize(),
             )
