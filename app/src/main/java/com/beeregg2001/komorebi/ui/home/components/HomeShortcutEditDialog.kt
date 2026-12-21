@@ -73,30 +73,162 @@ import kotlinx.coroutines.delay
 
 @Composable
 fun HomeShortcutChannelDialog(channels: List<Channel>, onSelect: (Channel) -> Unit, onDismiss: () -> Unit) {
+    val colors = KomorebiTheme.colors
     val requester = remember { FocusRequester() }
+    var isClosing by remember { mutableStateOf(false) }
     LaunchedEffect(channels) {
         if (channels.isNotEmpty()) {
             delay(80)
             requester.safeRequestFocusWithRetry("HomeShortcutChannel")
         }
     }
-    Dialog(onDismissRequest = onDismiss) {
-        ThemedDialogSurface(width = 520.dp) {
-            Text(stringResource(R.string.home_ui_16), style = MaterialTheme.typography.headlineSmall)
-            Spacer(Modifier.height(14.dp))
-            if (channels.isEmpty()) {
-                Text(stringResource(R.string.home_ui_13))
-            } else {
-                LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 300.dp)) {
-                    itemsIndexed(channels, key = { _, channel -> channel.id }) { index, channel ->
-                        Surface(
-                            onClick = { onSelect(channel) },
-                            modifier = Modifier.fillMaxWidth().then(if (index == 0) Modifier.focusRequester(requester) else Modifier),
-                        ) {
-                            Text(channel.name, modifier = Modifier.padding(16.dp))
+    Dialog(
+        onDismissRequest = {
+            isClosing = true
+            onDismiss()
+        },
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false,
+        ),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(DialogBackdropScrim)
+                .focusProperties {
+                    exit = { if (isClosing) FocusRequester.Default else FocusRequester.Cancel }
+                }
+                .focusGroup()
+                .ignoreUnpairedConfirmKeyUp(),
+            contentAlignment = Alignment.Center,
+        ) {
+            ThemedDialogSurface(width = 560.dp) {
+                Text(
+                    text = stringResource(R.string.home_ui_16),
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = colors.textPrimary,
+                    fontWeight = FontWeight.Bold,
+                )
+                Spacer(Modifier.height(14.dp))
+                if (channels.isEmpty()) {
+                    Text(
+                        text = stringResource(R.string.home_ui_13),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colors.textSecondary,
+                    )
+                } else {
+                    LazyColumn(
+                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 360.dp),
+                    ) {
+                        itemsIndexed(channels, key = { _, channel -> channel.id }) { index, channel ->
+                            ShortcutChannelOptionRow(
+                                channel = channel,
+                                onClick = {
+                                    isClosing = true
+                                    onSelect(channel)
+                                },
+                                modifier = if (index == 0) Modifier.focusRequester(requester) else Modifier,
+                            )
                         }
                     }
                 }
+                Spacer(Modifier.height(16.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    DialogActionButton(
+                        role = DialogActionRole.Secondary,
+                        onClick = {
+                            isClosing = true
+                            onDismiss()
+                        },
+                    ) {
+                        Text(stringResource(R.string.home_ui_4))
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ShortcutChannelOptionRow(
+    channel: Channel,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = KomorebiTheme.colors
+    val interactionSource = remember { MutableInteractionSource() }
+    val isFocused by interactionSource.collectIsFocusedAsState()
+    val shape = RoundedCornerShape(TvCardRadiusListRow)
+    val channelBadge = channel.channelNumber.takeIf { it.isNotBlank() }
+        ?: channel.displayChannelId.takeIf { it.isNotBlank() }
+        ?: "—"
+
+    Surface(
+        onClick = onClick,
+        modifier = modifier.fillMaxWidth(),
+        interactionSource = interactionSource,
+        shape = ClickableSurfaceDefaults.shape(shape),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.0f),
+        colors = ClickableSurfaceDefaults.colors(
+            containerColor = colors.surface1,
+            focusedContainerColor = colors.surface2,
+            contentColor = colors.textPrimary,
+            focusedContentColor = colors.textPrimary,
+        ),
+        border = ClickableSurfaceDefaults.border(
+            border = Border.None,
+            focusedBorder = Border(BorderStroke(TvCardFocusBorderWidth, colors.accent), shape = shape),
+        ),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .width(56.dp)
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(if (isFocused) colors.accentSoft else colors.surface2)
+                    .padding(horizontal = 6.dp, vertical = 4.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = channelBadge,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = if (isFocused) colors.accent else colors.textSecondary,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Clip,
+                )
+            }
+            Text(
+                text = channel.name,
+                style = MaterialTheme.typography.titleSmall,
+                color = colors.textPrimary,
+                fontWeight = if (isFocused) FontWeight.SemiBold else FontWeight.Medium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            if (channel.type.isNotBlank()) {
+                Text(
+                    text = channel.type,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = colors.textMuted,
+                    maxLines = 1,
+                )
             }
         }
     }
