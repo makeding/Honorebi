@@ -115,6 +115,11 @@ fun MainRootScreen(
         aiFeaturesEnabled = AI_FEATURES_ENABLED,
     )
 
+    var remotePlaybackActive by remember { mutableStateOf(false) }
+    LaunchedEffect(state.playbackState.isPlaybackActive) {
+        if (!state.playbackState.isPlaybackActive) remotePlaybackActive = false
+    }
+
     MainRootRemotePlaybackEffects(
         state = state,
         channelViewModel = channelViewModel,
@@ -124,7 +129,11 @@ fun MainRootScreen(
         remoteControlViewModel = remoteControlViewModel,
         launchedFromDeepLink = launchedFromDeepLink,
         deepLinkRequests = deepLinkRequests,
-        onRemotePlaybackOpened = onRemotePlaybackOpened,
+        onRemotePlaybackOpened = { remote ->
+            remotePlaybackActive = remote
+            onRemotePlaybackOpened()
+        },
+        onRemotePlaybackInteraction = { remotePlaybackActive = true },
     )
 
     // =========================================================================================
@@ -294,6 +303,12 @@ fun MainRootScreen(
     )
 
     val updateState by homeViewModel.updateState.collectAsState()
+    val dismissRemoteUpdate = shouldDismissAutomaticUpdateForRemotePlayback(updateState, remotePlaybackActive)
+    LaunchedEffect(updateState, remotePlaybackActive) {
+        val available = updateState as? UpdateState.UpdateAvailable
+        if (dismissRemoteUpdate && available != null) homeViewModel.dismissAutomaticUpdate(available)
+    }
+    val visibleUpdateState = if (dismissRemoteUpdate) UpdateState.Idle else updateState
     val autoReserveKeywords = remember(conditions) {
         conditions.map { it.programSearchCondition.keyword }.filter { it.isNotBlank() }
     }
@@ -418,7 +433,7 @@ fun MainRootScreen(
             var showExitDialog by remember { mutableStateOf(false) }
             val hostModals = RootHostModalState(
                 hasSyncError = hasSyncError,
-                isUpdateDialogVisible = updateState is UpdateState.UpdateAvailable,
+                isUpdateDialogVisible = visibleUpdateState is UpdateState.UpdateAvailable,
                 isScreensaverVisible = screensaverHostState.isVisible,
                 isExitDialogVisible = showExitDialog,
             )
@@ -750,7 +765,7 @@ fun MainRootScreen(
                             aiConciergeViewModel = aiConciergeViewModel,
                             groupedChannels = groupedChannels,
                             reserves = reserves,
-                            updateState = updateState,
+                            updateState = visibleUpdateState,
                             timeFormat = timeFormat,
                             isSettingsInitialized = isSettingsInitialized,
                             hasSyncError = hasSyncError,

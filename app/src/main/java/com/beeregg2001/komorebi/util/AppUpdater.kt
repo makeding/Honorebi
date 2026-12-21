@@ -33,7 +33,8 @@ sealed class UpdateState {
     data class UpdateAvailable(
         val versionName: String,
         val releaseNotes: String,
-        val apkUrl: String
+        val apkUrl: String,
+        val userInitiated: Boolean = false,
     ) : UpdateState()
 
     data class Downloading(val progressPercentage: Int) : UpdateState()
@@ -107,7 +108,7 @@ class AppUpdater @Inject constructor(
 
                 if (latestVersionCode > currentVersionCode) {
                     _updateState.value =
-                        UpdateState.UpdateAvailable(latestVersionName, releaseNotes, apkUrl)
+                        UpdateState.UpdateAvailable(latestVersionName, releaseNotes, apkUrl, userInitiated)
                 } else {
                     _updateState.value = UpdateState.UpToDate
                 }
@@ -368,6 +369,10 @@ class AppUpdater @Inject constructor(
             installPreferences.edit().remove("error").remove("result").apply()
             _updateState.value = UpdateState.Idle
         }
+    }
+
+    fun dismissAutomaticUpdate(update: UpdateState.UpdateAvailable) {
+        _updateState.compareAndSet(update, UpdateState.Idle)
     }
 
     internal companion object {

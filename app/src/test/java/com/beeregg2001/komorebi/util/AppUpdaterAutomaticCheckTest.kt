@@ -19,6 +19,33 @@ class AppUpdaterAutomaticCheckTest {
     private val context get() = RuntimeEnvironment.getApplication()
     private val preferences get() = context.getSharedPreferences("update_install", 0)
 
+    @Test fun manualCheckMarksAvailableUpdateAsUserInitiated() = runBlocking {
+        preferences.edit().clear().commit()
+        MockWebServer().use { server ->
+            val updater = AppUpdater(context, server.url("/version.json").toString())
+            server.enqueue(MockResponse().setBody("""
+                {"versionCode":999,"versionName":"test","releaseNotes":"notes","apkUrl":"https://example.test/app.apk"}
+            """.trimIndent()))
+            updater.checkForUpdates(userInitiated = true)
+            assertTrue((updater.updateState.value as UpdateState.UpdateAvailable).userInitiated)
+        }
+    }
+
+    @Test fun dismissingAnOlderAutomaticPromptKeepsANewerManualCheck() = runBlocking {
+        preferences.edit().clear().commit()
+        MockWebServer().use { server ->
+            val updater = AppUpdater(context, server.url("/version.json").toString())
+            val manifest = """{"versionCode":999,"versionName":"test","releaseNotes":"notes","apkUrl":"https://example.test/app.apk"}"""
+            server.enqueue(MockResponse().setBody(manifest))
+            updater.checkForUpdates()
+            val automatic = updater.updateState.value as UpdateState.UpdateAvailable
+            server.enqueue(MockResponse().setBody(manifest))
+            updater.checkForUpdates(userInitiated = true)
+            updater.dismissAutomaticUpdate(automatic)
+            assertTrue((updater.updateState.value as UpdateState.UpdateAvailable).userInitiated)
+        }
+    }
+
     @Test fun automaticCheckCanRetryAfterNetworkFailureAndOnlyReportsTheManifest() = runBlocking {
         preferences.edit().clear().commit()
         MockWebServer().use { server ->

@@ -132,11 +132,13 @@ internal fun MainRootRemotePlaybackEffects(
     remoteControlViewModel: RemoteControlViewModel,
     launchedFromDeepLink: Boolean,
     deepLinkRequests: Flow<PlaybackOpenRequest>,
-    onRemotePlaybackOpened: () -> Unit,
+    onRemotePlaybackOpened: (Boolean) -> Unit,
+    onRemotePlaybackInteraction: () -> Unit,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val currentOnRemotePlaybackOpened by rememberUpdatedState(onRemotePlaybackOpened)
+    val currentOnRemotePlaybackInteraction by rememberUpdatedState(onRemotePlaybackInteraction)
 
     val hideEmptyInputs by settingsViewModel.tifHideEmptyInputs.collectAsState()
     val integrationActive by settingsViewModel.tifIntegrationActive.collectAsState()
@@ -228,7 +230,7 @@ internal fun MainRootRemotePlaybackEffects(
                         }
                         state.playbackState.completePlaybackOpenIntent(intent) -> {
                             state.bringRemotePlaybackToFront()
-                            currentOnRemotePlaybackOpened()
+                            currentOnRemotePlaybackOpened(request.source == PlaybackOpenSource.Remote)
                             state.playbackState.enterLive(channel)
                             homeViewModel.saveLastChannel(channel)
                         }
@@ -244,7 +246,7 @@ internal fun MainRootRemotePlaybackEffects(
                                 state.playbackState.failPlaybackOpenIntent(intent)
                             } else if (state.playbackState.completePlaybackOpenIntent(intent)) {
                                 state.bringRemotePlaybackToFront()
-                                currentOnRemotePlaybackOpened()
+                                currentOnRemotePlaybackOpened(request.source == PlaybackOpenSource.Remote)
                                 val positionMs = (positionSeconds * 1_000).toLong().coerceAtLeast(0L)
                                 if (!state.playbackState.beginRecordedSwitch(program, positionMs, PlaybackSwitchReason.RemoteOpen)) {
                                     state.playbackState.enterRecorded(program, positionMs)
@@ -288,7 +290,7 @@ internal fun MainRootRemotePlaybackEffects(
                     state.hasAppliedStartupChannel = true
                     state.playbackState.dismissPlayerOverlaysForRemoteControl()
                     state.bringRemotePlaybackToFront()
-                    currentOnRemotePlaybackOpened()
+                    currentOnRemotePlaybackOpened(true)
                     state.playbackState.switchAudioTrack(index, command.positionMs)
                     return
                 }
@@ -320,7 +322,7 @@ internal fun MainRootRemotePlaybackEffects(
             state.hasAppliedStartupChannel = true
             state.playbackState.dismissPlayerOverlaysForRemoteControl()
             state.bringRemotePlaybackToFront()
-            currentOnRemotePlaybackOpened()
+            currentOnRemotePlaybackOpened(true)
             if (playbackItems[index].isAudio) {
                 state.playbackState.enterJellyfinAudio(playbackItems, startIndex = index, initialPositionMs = command.positionMs, reuseAudioPlayer = true)
             } else {
@@ -328,6 +330,9 @@ internal fun MainRootRemotePlaybackEffects(
             }
         }
         remoteControlViewModel.jellyfinClient.commands.collect { command ->
+            if (command !is JellyfinRemoteCommand.Open && state.playbackState.isPlaybackActive) {
+                currentOnRemotePlaybackInteraction()
+            }
             if (command !is JellyfinRemoteCommand.Open) return@collect
             if (command.command == "PlayNow") {
                 pendingPlay?.cancel()
@@ -344,6 +349,10 @@ internal fun MainRootRemotePlaybackEffects(
     // 再生開始後の操作は既存の Android MediaSession / Cast 経路へ任せ、独自制御を重複実装しない。
     LaunchedEffect(remoteControlViewModel) {
         remoteControlViewModel.client.commands.collect { command ->
+            if (state.playbackState.isPlaybackActive && command !is HonomiRemoteCommand.OpenLive &&
+                command !is HonomiRemoteCommand.OpenRecording && command !is HonomiRemoteCommand.SelectSource) {
+                currentOnRemotePlaybackInteraction()
+            }
             // 視聴者はテレビの前にいないので、再生を動かすコマンドが来たら開きっぱなしのメニューを畳む。
             // 特に再生終了後のおすすめメニューは自動では消えず、Web UI から再生を再開しても
             // 本編がメニューに隠れたままになってしまう。
@@ -369,7 +378,7 @@ internal fun MainRootRemotePlaybackEffects(
                             remoteControlViewModel.client.sendState(contentType = contentType, title = channel.name, isBuffering = true)
                             remoteControlViewModel.client.reportInputSignal(channel.id, "Loading", null)
                             state.bringRemotePlaybackToFront()
-                            currentOnRemotePlaybackOpened()
+                            currentOnRemotePlaybackOpened(true)
                             state.playbackState.enterLive(channel)
                             homeViewModel.saveLastChannel(channel)
                             remoteControlViewModel.client.reportSourceResult(command.commandId, true, null)

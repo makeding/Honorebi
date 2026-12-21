@@ -665,6 +665,10 @@ class HomeViewModel @Inject constructor(
         appUpdater.resetState()
     }
 
+    fun dismissAutomaticUpdate(update: UpdateState.UpdateAvailable) {
+        appUpdater.dismissAutomaticUpdate(update)
+    }
+
     fun isHonomiLoggedIn(): Boolean = watchHistoryRepository.isHonomiLoggedIn()
 
     fun clearAllWatchHistory(
