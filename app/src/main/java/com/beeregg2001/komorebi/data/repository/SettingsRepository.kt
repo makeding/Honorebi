@@ -191,6 +191,17 @@ internal fun resolveSettingsRepository(context: Context): SettingsRepository {
 }
 
 @Singleton
+enum class JellyfinAudioAutoKaraokeMode(val prefValue: String) {
+    OFF("OFF"),
+    AFTER_5S("AFTER_5S"),
+    IMMEDIATE("IMMEDIATE");
+
+    companion object {
+        fun fromPreference(raw: String?): JellyfinAudioAutoKaraokeMode =
+            entries.firstOrNull { it.prefValue == raw } ?: OFF
+    }
+}
+
 class SettingsRepository @Inject constructor(
     @ApplicationContext context: Context
 ) {
@@ -352,6 +363,7 @@ class SettingsRepository @Inject constructor(
         val TIF_INTEGRATION_ENABLED = booleanPreferencesKey("tif_integration_enabled")
         val TIF_HIDE_EMPTY_INPUTS = booleanPreferencesKey("tif_hide_empty_inputs")
         val CAST_ACCESS_MODE = stringPreferencesKey("cast_access_mode")
+        val JELLYFIN_AUDIO_AUTO_KARAOKE_MODE = stringPreferencesKey("jellyfin_audio_auto_karaoke_mode")
         val TIF_SHOW_TUNER_INPUTS = booleanPreferencesKey("tif_show_tuner_inputs")
         val TIF_NO_SIGNAL_STYLE = stringPreferencesKey("tif_no_signal_style")
         val TIF_NO_SIGNAL_ACCENT_COLOR = stringPreferencesKey("tif_no_signal_accent_color")
@@ -660,6 +672,10 @@ class SettingsRepository @Inject constructor(
         context.dataStore.data.map {
             it[CAST_ACCESS_MODE]?.let(com.beeregg2001.komorebi.data.remote.CastAccessMode::valueOf)
                 ?: com.beeregg2001.komorebi.data.remote.CastAccessMode.ACCOUNT
+        }
+    val jellyfinAudioAutoKaraokeMode: Flow<JellyfinAudioAutoKaraokeMode> =
+        context.dataStore.data.map {
+            JellyfinAudioAutoKaraokeMode.fromPreference(it[JELLYFIN_AUDIO_AUTO_KARAOKE_MODE])
         }
     val tifHideEmptyInputs: Flow<Boolean> =
         context.dataStore.data.map { it[TIF_HIDE_EMPTY_INPUTS] ?: true }

@@ -174,8 +174,12 @@ class HonomiRemoteControlClientTest {
             parseHonomiRemoteCommand(gson, """{"type":"Command","command":{"type":"CyclePlaybackSpeed"}}"""),
         )
         assertEquals(
-            HonomiRemoteCommand.ToggleLCrop,
-            parseHonomiRemoteCommand(gson, """{"type":"Command","command":{"type":"ToggleLCrop"}}"""),
+            HonomiRemoteCommand.NextTrack,
+            parseHonomiRemoteCommand(gson, """{"type":"Command","command":{"type":"NextTrack"}}"""),
+        )
+        assertEquals(
+            HonomiRemoteCommand.PreviousTrack,
+            parseHonomiRemoteCommand(gson, """{"type":"Command","command":{"type":"PreviousTrack"}}"""),
         )
         listOf("data", "red", "green", "yellow", "blue", "up", "down", "left", "right", "enter", "back").forEach { key ->
             assertEquals(

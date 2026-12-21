@@ -308,6 +308,10 @@
     <string name="setting_text_1b7867f00d6b">隐藏（匹配外部字幕时自动显示）</string>
     <string name="setting_text_f6a2cdd9f512">字幕默认样式</string>
     <string name="setting_text_767a4ec1e712">字幕文字大小</string>
+    <string name="setting_jellyfin_audio_auto_karaoke">音乐自动进入卡拉OK模式</string>
+    <string name="setting_jellyfin_audio_auto_karaoke_off">关闭</string>
+    <string name="setting_jellyfin_audio_auto_karaoke_5s">5秒后</string>
+    <string name="setting_jellyfin_audio_auto_karaoke_immediate">立即进入</string>
     <string name="setting_text_13d0c6ddf84b">实验性播放功能</string>
     <string name="setting_text_6567f5570f0b">高级与实验功能</string>
     <string name="setting_text_f6ded1669137">1 项启用</string>

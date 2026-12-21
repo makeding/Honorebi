@@ -308,6 +308,10 @@
     <string name="setting_text_1b7867f00d6b">非表示（外部一致時は自動表示）</string>
     <string name="setting_text_f6a2cdd9f512">字幕の標準スタイル</string>
     <string name="setting_text_767a4ec1e712">字幕の文字サイズ</string>
+    <string name="setting_jellyfin_audio_auto_karaoke">音楽カラオケ自動表示</string>
+    <string name="setting_jellyfin_audio_auto_karaoke_off">オフ</string>
+    <string name="setting_jellyfin_audio_auto_karaoke_5s">5秒後</string>
+    <string name="setting_jellyfin_audio_auto_karaoke_immediate">すぐ表示</string>
     <string name="setting_text_13d0c6ddf84b">実験的な再生機能</string>
     <string name="setting_text_6567f5570f0b">詳細・実験機能</string>
     <string name="setting_text_f6ded1669137">1件有効</string>

@@ -444,6 +444,7 @@ internal fun MainRootRemotePlaybackEffects(
                 HonomiRemoteCommand.CycleSubtitleLanguage,
                 is HonomiRemoteCommand.SetPlaybackSpeed,
                 HonomiRemoteCommand.CyclePlaybackSpeed,
+                HonomiRemoteCommand.ToggleKaraoke,
                 is HonomiRemoteCommand.DataBroadcastKey -> Unit
             }
         }

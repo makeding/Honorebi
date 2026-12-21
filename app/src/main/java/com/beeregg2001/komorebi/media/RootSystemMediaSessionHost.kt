@@ -54,6 +54,7 @@ internal fun shouldDispatchRemoteTransport(
             remoteContentType == "Smb" ||
             remoteContentType == "JellyfinAudio"
         )
+    HonomiRemoteCommand.ToggleKaraoke -> !isPlaybackSwitching && remoteContentType == "JellyfinAudio"
     is HonomiRemoteCommand.DataBroadcastKey -> !isPlaybackSwitching && (remoteContentType == "Live" || remoteContentType == "Recorded")
     HonomiRemoteCommand.VolumeUp,
     HonomiRemoteCommand.VolumeDown,
@@ -160,6 +161,7 @@ fun RootSystemMediaSessionHost(
             canChangeSpeed = state?.canChangeSpeed == true,
             isDataBroadcastingAvailable = state?.isDataBroadcastingAvailable == true,
             isDataBroadcastingActive = state?.isDataBroadcastingActive == true,
+            isKaraokeEnabled = state?.isKaraokeEnabled == true,
             hasPrevious = state?.hasPrevious == true,
             hasNext = state?.hasNext == true,
         )
@@ -238,6 +240,7 @@ fun RootSystemMediaSessionHost(
                 HonomiRemoteCommand.CycleSubtitleLanguage -> controller.cycleSubtitleLanguage()
                 is HonomiRemoteCommand.SetPlaybackSpeed -> controller.setPlaybackSpeed(command.speed)
                 HonomiRemoteCommand.CyclePlaybackSpeed -> controller.cyclePlaybackSpeed()
+                HonomiRemoteCommand.ToggleKaraoke -> controller.toggleKaraoke()
                 is HonomiRemoteCommand.DataBroadcastKey -> controller.dispatchDataBroadcastKey(command.key)
                 HonomiRemoteCommand.VolumeUp -> audioManager.adjustStreamVolume(
                     AudioManager.STREAM_MUSIC,

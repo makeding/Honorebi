@@ -392,7 +392,8 @@ class PlaybackSessionStateTest {
             HonomiRemoteCommand.CycleSubtitleLanguage,
             HonomiRemoteCommand.SetPlaybackSpeed(1.5f),
             HonomiRemoteCommand.CyclePlaybackSpeed,
-            HonomiRemoteCommand.ToggleLCrop,
+            HonomiRemoteCommand.NextTrack,
+            HonomiRemoteCommand.PreviousTrack,
             HonomiRemoteCommand.DataBroadcastKey("data"),
         )
         preserving.forEach { assertFalse(it.toString(), shouldDismissPlayerOverlaysForRemoteCommand(it)) }

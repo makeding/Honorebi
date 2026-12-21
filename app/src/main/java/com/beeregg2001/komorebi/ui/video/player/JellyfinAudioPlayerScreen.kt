@@ -293,6 +293,11 @@ fun JellyfinAudioPlayerScreen(
     }
 
     var isKaraokeMode by remember { mutableStateOf(false) }
+    var autoKaraokeDoneForSession by remember { mutableStateOf(false) }
+    val settingsRepository = remember(context) { com.beeregg2001.komorebi.data.resolveSettingsRepository(context) }
+    val autoKaraokeMode by settingsRepository.jellyfinAudioAutoKaraokeMode.collectAsState(
+        initial = com.beeregg2001.komorebi.data.JellyfinAudioAutoKaraokeMode.OFF,
+    )
     var focusQueueOnEntry by remember { mutableStateOf(false) }
     var isKaraokeDrawerOpen by remember { mutableStateOf(false) }
     var isScreenOff by remember { mutableStateOf(false) }
@@ -626,6 +631,26 @@ fun JellyfinAudioPlayerScreen(
         }
     }
 
+    LaunchedEffect(autoKaraokeMode, isMiniPlayerMode, isScreenOff, isKaraokeMode, playerError, autoKaraokeDoneForSession) {
+        if (autoKaraokeDoneForSession || isMiniPlayerMode || isScreenOff || isKaraokeMode || playerError != null) {
+            return@LaunchedEffect
+        }
+        when (autoKaraokeMode) {
+            com.beeregg2001.komorebi.data.JellyfinAudioAutoKaraokeMode.OFF -> Unit
+            com.beeregg2001.komorebi.data.JellyfinAudioAutoKaraokeMode.IMMEDIATE -> {
+                isKaraokeMode = true
+                autoKaraokeDoneForSession = true
+            }
+            com.beeregg2001.komorebi.data.JellyfinAudioAutoKaraokeMode.AFTER_5S -> {
+                delay(5_000L)
+                if (!autoKaraokeDoneForSession && !isMiniPlayerMode && !isScreenOff && playerError == null) {
+                    isKaraokeMode = true
+                    autoKaraokeDoneForSession = true
+                }
+            }
+        }
+    }
+
     SystemMediaSession(
         player = player,
         title = currentTrack.name,
@@ -641,7 +666,12 @@ fun JellyfinAudioPlayerScreen(
         onStop = onBackPressed,
         remoteCapabilities = RemotePlaybackCapabilities(
             seekTo = seekToMs,
+            toggleKaraoke = {
+                autoKaraokeDoneForSession = true
+                isKaraokeMode = !isKaraokeMode
+            },
             canChangeSpeed = false,
+            isKaraokeEnabled = isKaraokeMode,
         ),
     )
 

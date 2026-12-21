@@ -308,6 +308,10 @@
     <string name="setting_text_1b7867f00d6b">Hidden (auto-show matching external)</string>
     <string name="setting_text_f6a2cdd9f512">Default subtitle style</string>
     <string name="setting_text_767a4ec1e712">Subtitle text size</string>
+    <string name="setting_jellyfin_audio_auto_karaoke">Auto-enter karaoke mode</string>
+    <string name="setting_jellyfin_audio_auto_karaoke_off">Off</string>
+    <string name="setting_jellyfin_audio_auto_karaoke_5s">After 5 seconds</string>
+    <string name="setting_jellyfin_audio_auto_karaoke_immediate">Immediately</string>
     <string name="setting_text_13d0c6ddf84b">Experimental playback</string>
     <string name="setting_text_6567f5570f0b">Advanced &amp; Experimental</string>
     <string name="setting_text_f6ded1669137">1 enabled</string>

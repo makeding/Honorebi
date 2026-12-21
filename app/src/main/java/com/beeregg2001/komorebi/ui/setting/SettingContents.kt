@@ -21,6 +21,7 @@ import androidx.compose.material.icons.automirrored.filled.Launch
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.*
 import androidx.compose.runtime.*
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
@@ -600,6 +601,13 @@ fun PlaybackSettingsContent(
             )
         }
 
+    val autoKaraokeModeR = remember { FocusRequester() }
+    val settingsRepository = remember(context) { com.beeregg2001.komorebi.data.resolveSettingsRepository(context) }
+    val autoKaraokeMode by settingsRepository.jellyfinAudioAutoKaraokeMode.collectAsState(
+        initial = com.beeregg2001.komorebi.data.JellyfinAudioAutoKaraokeMode.OFF,
+    )
+    val autoKaraokeScope = rememberCoroutineScope()
+
         SettingsSection(context.getString(R.string.setting_text_3814429c26f1)) {
             SettingExpandRow(
                 title = context.getString(R.string.setting_text_7042a09f3fcb),
@@ -653,9 +661,34 @@ fun PlaybackSettingsContent(
                     modifier = Modifier.focusRequester(smbSubtitleSizeR).focusProperties {
                         left = sidebarR
                         up = smbSubtitleStyleR
-                        down = experimentalToggleR
+                        down = autoKaraokeModeR
                     },
                     onClick = { onClick(smbSubtitleSizeR); onSmbSubtitleSize() }
+                )
+                SettingItem(
+                    title = context.getString(R.string.setting_jellyfin_audio_auto_karaoke),
+                    value = when (autoKaraokeMode) {
+                        com.beeregg2001.komorebi.data.JellyfinAudioAutoKaraokeMode.OFF -> context.getString(R.string.setting_jellyfin_audio_auto_karaoke_off)
+                        com.beeregg2001.komorebi.data.JellyfinAudioAutoKaraokeMode.AFTER_5S -> context.getString(R.string.setting_jellyfin_audio_auto_karaoke_5s)
+                        com.beeregg2001.komorebi.data.JellyfinAudioAutoKaraokeMode.IMMEDIATE -> context.getString(R.string.setting_jellyfin_audio_auto_karaoke_immediate)
+                    },
+                    icon = Icons.Default.MusicNote,
+                    modifier = Modifier.focusRequester(autoKaraokeModeR).focusProperties {
+                        left = sidebarR
+                        up = smbSubtitleSizeR
+                        down = experimentalToggleR
+                    },
+                    onClick = {
+                        onClick(autoKaraokeModeR)
+                        autoKaraokeScope.launch {
+                            val values = com.beeregg2001.komorebi.data.JellyfinAudioAutoKaraokeMode.entries
+                            val next = values[(autoKaraokeMode.ordinal + 1) % values.size]
+                            settingsRepository.saveString(
+                                com.beeregg2001.komorebi.data.SettingsRepository.JELLYFIN_AUDIO_AUTO_KARAOKE_MODE,
+                                next.prefValue,
+                            )
+                        }
+                    },
                 )
             }
         }
@@ -667,7 +700,7 @@ fun PlaybackSettingsContent(
                 expanded = experimentalExpanded,
                 requester = experimentalToggleR,
                 sidebarR = sidebarR,
-                upR = if (smbExpanded) smbSubtitleSizeR else smbToggleR,
+                upR = if (smbExpanded) autoKaraokeModeR else smbToggleR,
                 downR = if (experimentalExpanded) mirakurunDualR else FocusRequester.Cancel,
                 onClick = onClick,
                 onToggle = { experimentalExpanded = !experimentalExpanded },
