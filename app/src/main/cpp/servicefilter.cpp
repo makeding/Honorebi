@@ -287,7 +287,7 @@ std::vector<PMT_REF>::const_iterator CServiceFilter::FindTargetPmtRef(const std:
         }
         return pmt.end();
     }
-    return std::find_if(pmt.begin(), pmt.end(), [=](const PMT_REF &a) { return a.program_number == m_programNumberOrIndex; });
+    return std::find_if(pmt.begin(), pmt.end(), [this](const PMT_REF &a) { return a.program_number == m_programNumberOrIndex; });
 }
 
 void CServiceFilter::AddPat(int transportStreamID, int programNumber, bool addNit)

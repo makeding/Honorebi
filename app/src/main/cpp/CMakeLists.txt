@@ -52,6 +52,7 @@ set(FRIBIDI_SOURCES
 )
 list(TRANSFORM FRIBIDI_SOURCES PREPEND "${fribidi_SOURCE_DIR}/lib/")
 add_library(fribidi STATIC ${FRIBIDI_SOURCES})
+target_compile_options(fribidi PRIVATE -Wno-enum-conversion)
 target_include_directories(fribidi PUBLIC "${fribidi_SOURCE_DIR}/lib" "${CMAKE_CURRENT_BINARY_DIR}")
 target_compile_definitions(fribidi PRIVATE HAVE_STDLIB_H=1 HAVE_STRING_H=1 HAVE_STRINGIZE=1 STDC_HEADERS=1)
 
