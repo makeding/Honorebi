@@ -531,4 +531,8 @@
     <string name="setting_time_format_28h">28 小時制 (24:00–27:59)</string>
     <string name="setting_time_format_24h">24 小時制</string>
     <string name="setting_time_format_12h">12 小時制 (AM/PM)</string>
+    <string name="setting_startup_focus_sidebar">側邊欄（摺疊）</string>
+    <string name="setting_startup_focus_content">內容首項</string>
+    <string name="setting_self_signed_warning_title">【警告】確定要信任自簽憑證嗎？</string>
+    <string name="setting_self_signed_warning_message">開啟後將不再驗證區域網路中的自簽憑證。\n請僅在可信的家庭區網內使用，否則會增加通訊被竊聽或遭受中間人攻擊的風險。</string>
 </resources>

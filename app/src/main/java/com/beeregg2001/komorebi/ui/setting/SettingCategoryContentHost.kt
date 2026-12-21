@@ -160,10 +160,20 @@ internal fun ColumnScope.SettingCategoryContentHost(
         }
     }
 
+    val startupTabOptions = listOf(
+        context.getString(R.string.setting_text_ed28cf13bde2) to "ホーム",
+        context.getString(R.string.setting_text_5a7f3c7a75e2) to "ライブ",
+        context.getString(R.string.setting_text_c6ae2b3d5bc2) to "アプリ",
+        context.getString(R.string.setting_text_22eacaa76e4f) to "放送中",
+        context.getString(R.string.setting_text_6f08bb70da36) to "ビデオ",
+        context.getString(R.string.setting_text_6659858f019b) to "番組表",
+        context.getString(R.string.setting_text_da3cf305c474) to "録画予約",
+    )
+
     when (activeCategory) {
         SettingsCategory.GENERAL -> GeneralSettingsContent(
-            prefs.startupTab,
-            prefs.startupFocusTarget.label,
+            startupTabOptions.firstOrNull { it.second == prefs.startupTab }?.first ?: prefs.startupTab,
+            context.getString(prefs.startupFocusTarget.labelRes),
             when (prefs.startupChannel) {
                 "OFF" -> context.getString(R.string.appstrings_settings_value_startup_off)
                 "LAST_WATCHED" -> context.getString(R.string.appstrings_settings_value_startup_last)
@@ -176,15 +186,7 @@ internal fun ColumnScope.SettingCategoryContentHost(
             {
                 controller.activeDialog = SettingDialogState.Selection(
                     context.getString(R.string.appstrings_settings_item_startup_tab),
-                    listOf(
-                        context.getString(R.string.setting_text_ed28cf13bde2) to "ホーム",
-                        context.getString(R.string.setting_text_5a7f3c7a75e2) to "ライブ",
-                        context.getString(R.string.setting_text_c6ae2b3d5bc2) to "アプリ",
-                        context.getString(R.string.setting_text_22eacaa76e4f) to "放送中",
-                        context.getString(R.string.setting_text_6f08bb70da36) to "ビデオ",
-                        context.getString(R.string.setting_text_6659858f019b) to "番組表",
-                        context.getString(R.string.setting_text_da3cf305c474) to "録画予約",
-                    ),
+                    startupTabOptions,
                     prefs.startupTab,
                 ) {
                     scope.launch {
@@ -198,7 +200,7 @@ internal fun ColumnScope.SettingCategoryContentHost(
             {
                 controller.activeDialog = SettingDialogState.Selection(
                     context.getString(R.string.appstrings_settings_item_startup_focus_target),
-                    StartupFocusTarget.entries.map { it.label to it.name },
+                    StartupFocusTarget.entries.map { context.getString(it.labelRes) to it.name },
                     prefs.startupFocusTarget.name,
                 ) { viewModel.updateStartupFocusTarget(it) }
             },
@@ -415,8 +417,20 @@ internal fun ColumnScope.SettingCategoryContentHost(
                 showToast(context.getString(R.string.setting_text_fa76a3a5c517))
             },
             onToggleTrustLocalSelfSignedCerts = { enabled ->
-                scope.launch {
-                    repository.setTrustLocalSelfSignedCerts(enabled)
+                if (enabled) {
+                    controller.activeDialog = SettingDialogState.ConfirmClear(
+                        context.getString(R.string.setting_self_signed_warning_title),
+                        context.getString(R.string.setting_self_signed_warning_message),
+                        confirmButtonText = context.getString(R.string.setting_text_3a2bb8c35fca),
+                    ) {
+                        scope.launch {
+                            repository.setTrustLocalSelfSignedCerts(true)
+                        }
+                    }
+                } else {
+                    scope.launch {
+                        repository.setTrustLocalSelfSignedCerts(false)
+                    }
                 }
             },
             itemRs = focusRequesters.itemRequesters(SettingsCategory.CONNECTION),

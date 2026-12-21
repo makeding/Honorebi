@@ -531,4 +531,8 @@
     <string name="setting_time_format_28h">28時間表記 (24:00–27:59)</string>
     <string name="setting_time_format_24h">24時間表記</string>
     <string name="setting_time_format_12h">12時間表記 (AM/PM)</string>
+    <string name="setting_startup_focus_sidebar">サイドバー（折りたたみ）</string>
+    <string name="setting_startup_focus_content">コンテンツ先頭</string>
+    <string name="setting_self_signed_warning_title">【警告】自己署名証明書を信頼しますか？</string>
+    <string name="setting_self_signed_warning_message">この設定を有効にすると、ローカルネットワーク内の自己署名証明書を検証せずに信頼します。\n信頼できる自宅 LAN でのみ使用してください。中間者攻撃や通信の盗聴・改ざんのリスクが高まります。</string>
 </resources>

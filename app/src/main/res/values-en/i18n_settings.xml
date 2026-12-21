@@ -531,4 +531,8 @@
     <string name="setting_time_format_28h">28-hour (24:00–27:59)</string>
     <string name="setting_time_format_24h">24-hour</string>
     <string name="setting_time_format_12h">12-hour (AM/PM)</string>
+    <string name="setting_startup_focus_sidebar">Sidebar (collapsed)</string>
+    <string name="setting_startup_focus_content">First content item</string>
+    <string name="setting_self_signed_warning_title">[Warning] Trust self-signed certificates?</string>
+    <string name="setting_self_signed_warning_message">Enabling this trusts self-signed certificates on your local network without standard verification.\nOnly use this on a trusted home LAN, as it increases the risk of interception or man-in-the-middle attacks.</string>
 </resources>

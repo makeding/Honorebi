@@ -531,4 +531,8 @@
     <string name="setting_time_format_28h">28 小时制 (24:00–27:59)</string>
     <string name="setting_time_format_24h">24 小时制</string>
     <string name="setting_time_format_12h">12 小时制 (AM/PM)</string>
+    <string name="setting_startup_focus_sidebar">侧边栏（折叠）</string>
+    <string name="setting_startup_focus_content">内容首项</string>
+    <string name="setting_self_signed_warning_title">【警告】确定要信任自签名证书吗？</string>
+    <string name="setting_self_signed_warning_message">开启后将不再校验本地网络中的自签名证书。\n请仅在可信的家庭局域网内使用，否则会增加通信被窃听或遭受中间人攻击的风险。</string>
 </resources>
