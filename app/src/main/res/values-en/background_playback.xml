@@ -1,0 +1,5 @@
+<resources>
+    <string name="background_playback_off">Off</string>
+    <string name="background_playback_pip">Picture-in-picture</string>
+    <string name="background_playback_audio_only">Background audio playback</string>
+</resources>

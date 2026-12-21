@@ -239,7 +239,7 @@ class DeepTvIntegrationSettingsTest {
         remoteKeys.performKeyInput { pressKey(Key.DirectionDown) }
         numberTuning.assertIsFocused().assertTextContains("ON")
         numberTuning.performKeyInput { pressKey(Key.DirectionDown) }
-        bgPlayback.assertIsFocused().assertTextContains(BackgroundPlaybackMode.PIP.label)
+        bgPlayback.assertIsFocused().assertTextContains(ApplicationProvider.getApplicationContext<Application>().getString(BackgroundPlaybackMode.PIP.labelRes))
         bgPlayback.performKeyInput { pressKey(Key.DirectionDown) }
         tifToggle.assertIsFocused().assertTextContains("非対応")
 
@@ -345,7 +345,7 @@ class DeepTvIntegrationSettingsTest {
 
         bgPlayback
             .assertIsEnabled()
-            .assertTextContains(BackgroundPlaybackMode.OFF.label)
+            .assertTextContains(ApplicationProvider.getApplicationContext<Application>().getString(BackgroundPlaybackMode.OFF.labelRes))
 
         numberTuning.requestFocus().assertIsFocused()
         numberTuning.performKeyInput { pressKey(Key.DirectionDown) }

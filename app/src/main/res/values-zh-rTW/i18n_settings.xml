@@ -273,10 +273,10 @@
     <string name="setting_text_e4d370f74e66">啟動行為</string>
     <string name="setting_text_940099dd6879">觀看</string>
     <string name="setting_text_2a8f5a815a91">N〇K 排除模式</string>
-    <string name="setting_text_751e90252ee2">彩蛋</string>
-    <string name="setting_text_61e920cfc22e">彩蛋與實驗功能</string>
-    <string name="setting_text_635344ab4e4f">全部關閉（4 項）</string>
-    <string name="setting_text_86096bd47da9">%1$s/4 啟用</string>
+    <string name="setting_text_751e90252ee2">Omake</string>
+    <string name="setting_text_61e920cfc22e">Omake 與實驗功能</string>
+    <string name="setting_text_635344ab4e4f">全部關閉（5 項）</string>
+    <string name="setting_text_86096bd47da9">%1$s/5 啟用</string>
     <string name="setting_text_64a1c484e704">深夜動畫監視模式</string>
     <string name="setting_text_1b87f6666e35">防劇透（模糊標題）</string>
     <string name="setting_text_235965770e6c">彈幕熱度狂歡警報</string>

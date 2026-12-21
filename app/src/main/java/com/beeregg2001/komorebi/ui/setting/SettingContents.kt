@@ -101,6 +101,9 @@ fun GeneralSettingsContent(
     cmPanicZapEnabled: String,
     cmPanicZapR: FocusRequester,
     onToggleCmPanicZap: () -> Unit,
+    commentWordCounter: String,
+    commentWordCounterR: FocusRequester,
+    onToggleWordCounter: () -> Unit,
     languageLabel: String,
     languageR: FocusRequester,
     onEditLanguage: () -> Unit,
@@ -119,6 +122,7 @@ fun GeneralSettingsContent(
             spoilerBlurEnabled,
             jikkyoFestivalAlert,
             cmPanicZapEnabled,
+            commentWordCounter,
         ).count { it == "ON" }
 
         Text(
@@ -266,9 +270,20 @@ fun GeneralSettingsContent(
                     modifier = Modifier.focusRequester(cmPanicZapR).focusProperties {
                         left = sidebarR
                         up = jikkyoFestivalR
-                        down = FocusRequester.Cancel
+                        down = commentWordCounterR
                     },
                     onClick = { onClick(cmPanicZapR); onToggleCmPanicZap() },
+                )
+                SettingItem(
+                    context.getString(R.string.setting_text_8b941a1d2d41),
+                    commentWordCounter,
+                    Icons.Default.BarChart,
+                    modifier = Modifier.focusRequester(commentWordCounterR).focusProperties {
+                        left = sidebarR
+                        up = cmPanicZapR
+                        down = FocusRequester.Cancel
+                    },
+                    onClick = { onClick(commentWordCounterR); onToggleWordCounter() },
                 )
             }
         }
@@ -1331,10 +1346,8 @@ fun CommentSettingsContent(
     max: String,
     layerOrder: String,
     commentEngine: String,
-    commentWordCounter: String,
     onLayer: () -> Unit,
     onEngine: () -> Unit,
-    onToggleWordCounter: () -> Unit,
     onEdit: (String, String) -> Unit,
     onT: () -> Unit,
     defR: FocusRequester,
@@ -1344,7 +1357,6 @@ fun CommentSettingsContent(
     mxR: FocusRequester,
     layerR: FocusRequester,
     engineR: FocusRequester,
-    wordCounterR: FocusRequester,
     sidebarR: FocusRequester,
     onClick: (FocusRequester) -> Unit
 ) {
@@ -1463,20 +1475,9 @@ fun CommentSettingsContent(
                     .focusRequester(engineR).focusProperties {
                     left = sidebarR
                     up = layerR
-                    down = wordCounterR
-                },
-                onClick = { onClick(engineR); onEngine() },
-            )
-            SettingItem(
-                context.getString(R.string.setting_text_8b941a1d2d41),
-                commentWordCounter,
-                Icons.Default.BarChart,
-                modifier = Modifier.focusRequester(wordCounterR).focusProperties {
-                    left = sidebarR
-                    up = engineR
                     down = FocusRequester.Cancel
                 },
-                onClick = { onClick(wordCounterR); onToggleWordCounter() },
+                onClick = { onClick(engineR); onEngine() },
             )
         }
     }

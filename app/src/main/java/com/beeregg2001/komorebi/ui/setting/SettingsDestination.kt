@@ -72,8 +72,7 @@ internal object CommentItemIndex {
     const val MAX_LINES = 4
     const val LAYER_ORDER = 5
     const val COMMENT_ENGINE = 6
-    const val WORD_COUNTER = 7
-    const val COUNT = 8
+    const val COUNT = 7
 }
 
 internal object AppInfoItemIndex {

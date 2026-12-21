@@ -261,6 +261,16 @@ internal fun ColumnScope.SettingCategoryContentHost(
                     )
                 }
             },
+            prefs.commentWordCounter,
+            focusRequesters.itemRequesters(SettingsCategory.GENERAL)[10],
+            {
+                scope.launch {
+                    repository.saveString(
+                        SettingsRepository.COMMENT_WORD_COUNTER,
+                        if (prefs.commentWordCounter == "ON") "OFF" else "ON",
+                    )
+                }
+            },
             languageOptions.firstOrNull { it.second == appLanguage }?.first ?: context.getString(R.string.setting_language_system),
             focusRequesters.itemRequesters(SettingsCategory.GENERAL)[8],
             {
@@ -1170,17 +1180,8 @@ internal fun ColumnScope.SettingCategoryContentHost(
             prefs.commentMaxLines,
             prefs.subtitleCommentLayer,
             prefs.commentEngine,
-            prefs.commentWordCounter,
             openCommentLayerDialog,
             openCommentEngineDialog,
-            {
-                scope.launch {
-                    repository.saveString(
-                        SettingsRepository.COMMENT_WORD_COUNTER,
-                        if (prefs.commentWordCounter == "ON") "OFF" else "ON",
-                    )
-                }
-            },
             { t, v ->
                 controller.activeDialog = SettingDialogState.Input(t, v) {
                     scope.launch {
@@ -1211,7 +1212,6 @@ internal fun ColumnScope.SettingCategoryContentHost(
             focusRequesters.itemRequesters(SettingsCategory.COMMENT)[CommentItemIndex.MAX_LINES],
             focusRequesters.itemRequesters(SettingsCategory.COMMENT)[CommentItemIndex.LAYER_ORDER],
             focusRequesters.itemRequesters(SettingsCategory.COMMENT)[CommentItemIndex.COMMENT_ENGINE],
-            focusRequesters.itemRequesters(SettingsCategory.COMMENT)[CommentItemIndex.WORD_COUNTER],
             focusRequesters.categoryRequester(SettingsCategory.COMMENT),
         ) { controller.recordRestoreTarget(it, SettingsCategory.COMMENT) }
 

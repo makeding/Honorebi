@@ -177,7 +177,7 @@ fun DeepTvIntegrationSettingsContent(
                 SettingsSection(stringResource(R.string.setting_text_355c14b75ae3)) {
                     SettingItem(
                         title = stringResource(R.string.setting_text_281da7dce794),
-                        value = effectiveBgMode.label,
+                        value = stringResource(effectiveBgMode.labelRes),
                         icon = Icons.Default.PictureInPictureAlt,
                         modifier = Modifier.settingItemFocus(
                             requester = itemRs[DeepTvItemIndex.OS_PIP],

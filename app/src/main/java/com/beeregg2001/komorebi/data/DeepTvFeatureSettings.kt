@@ -1,5 +1,8 @@
 package com.beeregg2001.komorebi.data
 
+import androidx.annotation.StringRes
+import com.beeregg2001.komorebi.R
+
 enum class DeepTvFeature {
     WATCH_NEXT,
     WATCH_NEXT_NEXT_EPISODE,
@@ -12,11 +15,11 @@ enum class DeepTvFeature {
 
 enum class BackgroundPlaybackMode(
     val preferenceValue: String,
-    val label: String,
+    @StringRes val labelRes: Int,
 ) {
-    OFF("OFF", "OFF"),
-    PIP("PIP", "ピクチャー・イン・ピクチャー"),
-    AUDIO_ONLY("AUDIO_ONLY", "バックグラウンド音声再生");
+    OFF("OFF", R.string.background_playback_off),
+    PIP("PIP", R.string.background_playback_pip),
+    AUDIO_ONLY("AUDIO_ONLY", R.string.background_playback_audio_only);
 
     fun next(pipSupported: Boolean): BackgroundPlaybackMode = when (this) {
         OFF -> if (pipSupported) PIP else AUDIO_ONLY

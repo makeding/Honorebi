@@ -1,0 +1,5 @@
+<resources>
+    <string name="background_playback_off">关闭</string>
+    <string name="background_playback_pip">画中画</string>
+    <string name="background_playback_audio_only">后台音频播放</string>
+</resources>
