@@ -571,7 +571,7 @@ fun PlaybackSettingsContent(
                     onClick = { onClick(smbSubtitleEnabledR); onSmbSubtitleEnabled() }
                 )
                 SettingItem(
-                    title = "字幕の表示スタイル",
+                    title = "字幕の標準スタイル",
                     value = com.beeregg2001.komorebi.ui.video.smb.subtitle.SmbSubtitleStyle.fromKey(smbSubtitleStyle).label,
                     icon = Icons.Default.Subtitles,
                     modifier = Modifier.focusRequester(smbSubtitleStyleR).focusProperties {

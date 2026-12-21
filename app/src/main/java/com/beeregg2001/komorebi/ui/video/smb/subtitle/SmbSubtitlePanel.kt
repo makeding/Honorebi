@@ -224,8 +224,8 @@ fun SmbSubtitlePanel(
                     color = Color.White.copy(alpha = 0.72f),
                 )
                 PanelActionRow(
-                    title = "表示スタイル: ${subtitleStyle.label}",
-                    subtitle = "押して切り替え",
+                    title = "字幕の標準スタイル: ${subtitleStyle.label}",
+                    subtitle = "一部の字幕は元のスタイルを優先",
                     icon = Icons.Default.Palette,
                     enabled = true,
                     onClick = onCycleStyle,
