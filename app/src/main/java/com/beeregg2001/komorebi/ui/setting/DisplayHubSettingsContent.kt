@@ -41,6 +41,7 @@ internal enum class DisplayHubSubPage {
 @Composable
 internal fun DisplayHubSettingsContent(
     firstRowR: FocusRequester,
+    appearanceFirstR: FocusRequester,
     sidebarR: FocusRequester,
     scrollState: ScrollState,
     isDialogOpen: Boolean,
@@ -195,7 +196,7 @@ internal fun DisplayHubSettingsContent(
                     title = "画面・外観に戻る",
                     requester = backRowR,
                     sidebarR = sidebarR,
-                    downR = firstRowR,
+                    downR = appearanceFirstR,
                     onClick = onClick,
                     onBack = ::returnToRoot,
                 )

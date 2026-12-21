@@ -917,6 +917,7 @@ fun DisplaySettingsContent(
     themeSeason: String,
     preferences: SettingPreferences,
     modeR: FocusRequester,
+    backR: FocusRequester,
     colorR: FocusRequester,
     timeFormatR: FocusRequester,
     hideSubChannelsR: FocusRequester,
@@ -1052,7 +1053,7 @@ fun DisplaySettingsContent(
                     .focusRequester(modeR)
                     .focusProperties {
                         left = sidebarR
-                        up = FocusRequester.Cancel
+                        up = backR
                         down = colorR
                     },
                 onClick = { onClick(modeR); onMode() })

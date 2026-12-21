@@ -739,6 +739,7 @@ internal fun ColumnScope.SettingCategoryContentHost(
             val displaySidebarR = focusRequesters.categoryRequester(SettingsCategory.DISPLAY)
             DisplayHubSettingsContent(
                 firstRowR = focusRequesters.itemRequesters(SettingsCategory.DISPLAY)[0],
+                appearanceFirstR = appearanceFirstR,
                 sidebarR = displaySidebarR,
                 scrollState = mainScrollState,
                 isDialogOpen = controller.isDialogOpen,
@@ -748,12 +749,13 @@ internal fun ColumnScope.SettingCategoryContentHost(
                 epgSummary = "${prefs.epgColumnCount}ch・${prefs.epgVisibleHours}時間",
                 recordingSummary = "${if (prefs.defaultRecordListView == "GRID") "グリッド" else "リスト"}・バッチ ${prefs.postRecordingBatchList.size} 件",
                 onClick = { controller.recordRestoreTarget(it, SettingsCategory.DISPLAY) },
-                appearanceContent = { _, _ ->
+                appearanceContent = { backR, _ ->
                     DisplaySettingsContent(
                         isLightTheme || prefs.currentThemeName == "KOMOREBI_DAY" || prefs.currentThemeName == "KYLE_DAY",
                         themeSeason,
                         prefs,
                         appearanceFirstR,
+                        backR,
                         focusRequesters.itemRequesters(SettingsCategory.DISPLAY)[1],
                         focusRequesters.itemRequesters(SettingsCategory.DISPLAY)[2],
                         focusRequesters.itemRequesters(SettingsCategory.DISPLAY)[3],
