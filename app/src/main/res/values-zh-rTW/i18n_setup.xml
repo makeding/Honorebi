@@ -1,0 +1,14 @@
+<resources>
+    <string name="setup_expired">請在電視上重新開啟「用手機設定」，並掃描顯示的 QR 碼開啟此頁面。</string>
+    <string name="setup_invalid_input">請檢查輸入內容。</string>
+    <string name="setup_invalid_retry">請檢查輸入內容後重新送出。</string>
+    <string name="setup_save_failed">無法將設定套用至電視，請檢查連線後重試。</string>
+    <string name="setup_smb_unsupported">不支援 SMB 連線測試。</string>
+    <string name="setup_jellyfin_unsupported">不支援 Jellyfin 連線測試。</string>
+    <string name="setup_jellyfin_login_unsupported">不支援 Jellyfin 登入。</string>
+    <string name="setup_input_too_long">輸入內容過長。</string>
+    <string name="setup_smb_address_required">請輸入 SMB 伺服器位址。</string>
+    <string name="setup_port_invalid">連接埠號請輸入 1–65535。</string>
+    <string name="setup_jellyfin_url_invalid">請正確輸入 Jellyfin 伺服器 URL（例: http://192.168.1.10:8096）。</string>
+    <string name="setup_username_required">請輸入使用者名稱。</string>
+</resources>

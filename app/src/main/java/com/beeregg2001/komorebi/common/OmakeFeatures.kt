@@ -12,6 +12,7 @@ import kotlin.random.Random
 
 val LocalLateNightWatchEnabled = staticCompositionLocalOf { false }
 val LocalSpoilerBlurEnabled = staticCompositionLocalOf { false }
+val LocalRandomGachaEnabled = staticCompositionLocalOf { true }
 
 data class JikkyoFestivalAlert(
     val channel: Channel,

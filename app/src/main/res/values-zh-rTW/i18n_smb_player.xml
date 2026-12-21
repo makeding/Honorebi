@@ -1,0 +1,20 @@
+<resources>
+    <string name="smb_player_now_playing">正在播放</string>
+    <string name="smb_player_folder">資料夾內</string>
+    <string name="smb_player_embedded_subtitle">內嵌字幕 %1$d</string>
+    <string name="smb_player_speed">速度: %1$sx</string>
+    <string name="smb_player_all_seasons">全部季 / 集數</string>
+    <string name="smb_player_folder_list">資料夾清單</string>
+    <string name="smb_player_subtitles_off">字幕: OFF</string>
+    <string name="smb_player_subtitle_selected">字幕: %1$s</string>
+    <string name="smb_player_subtitle_loaded">已載入字幕: %1$s</string>
+    <string name="smb_player_external_subtitle">外部字幕</string>
+    <string name="smb_player_loading">正在載入檔案…</string>
+    <string name="smb_player_failed">無法播放檔案。</string>
+    <string name="smb_player_error_network">無法與 SMB 伺服器通訊，請檢查連線後重試。</string>
+    <string name="smb_player_error_missing">找不到檔案，請檢查存放位置。</string>
+    <string name="smb_player_error_permission">沒有讀取檔案的權限，請檢查 SMB 連線設定。</string>
+    <string name="smb_player_error_decode">無法解碼此影像或音訊。</string>
+    <string name="smb_player_error_format">無法解析此檔案格式。</string>
+    <string name="smb_player_error_general">檔案播放失敗，請重試或返回清單。</string>
+</resources>

@@ -271,6 +271,16 @@ internal fun ColumnScope.SettingCategoryContentHost(
                     )
                 }
             },
+            prefs.randomGachaEnabled,
+            focusRequesters.itemRequesters(SettingsCategory.GENERAL)[11],
+            {
+                scope.launch {
+                    repository.saveString(
+                        SettingsRepository.RANDOM_GACHA_ENABLED,
+                        if (prefs.randomGachaEnabled == "ON") "OFF" else "ON",
+                    )
+                }
+            },
             languageOptions.firstOrNull { it.second == appLanguage }?.first ?: context.getString(R.string.setting_language_system),
             focusRequesters.itemRequesters(SettingsCategory.GENERAL)[8],
             {

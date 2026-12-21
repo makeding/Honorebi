@@ -1,0 +1,12 @@
+<resources>
+    <string name="edcb_resolver_http_error">HTTP Error %1$d\n存取 resolver.lua 失敗。\n請確認檔案是否已正確放置。</string>
+    <string name="edcb_resolver_invalid_json">resolver.lua 回傳了無效回應(非 JSON)。\n請確認檔案是否已正確放置。\n[詳情]: %1$s</string>
+    <string name="edcb_resolver_detected_path">\nEDCB 上的實際路徑: %1$s\n(請檢查設定中的錄影資料夾對應設定)</string>
+    <string name="edcb_resolver_error">Komorebi Resolver 錯誤:\n%1$s</string>
+    <string name="edcb_original_direct">原始畫質 (Direct)</string>
+    <string name="edcb_connection_failed">與 EDCB 通訊失敗。</string>
+    <string name="edcb_record_invalid">找不到錄影資訊，或開始時間無效。</string>
+    <string name="edcb_jikkyo_unsupported">此頻道不支援彈幕(歷史紀錄)。</string>
+    <string name="edcb_jikkyo_http_error">NX-Jikkyo API 錯誤: HTTP %1$d</string>
+    <string name="edcb_jikkyo_api_error">NX-Jikkyo API 錯誤: %1$s</string>
+</resources>

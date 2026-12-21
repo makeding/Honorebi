@@ -37,6 +37,7 @@ import androidx.media3.common.util.UnstableApi
 import com.beeregg2001.komorebi.BuildConfig
 import com.beeregg2001.komorebi.common.LocalLateNightWatchEnabled
 import com.beeregg2001.komorebi.common.LocalSpoilerBlurEnabled
+import com.beeregg2001.komorebi.common.LocalRandomGachaEnabled
 import com.beeregg2001.komorebi.common.detectJikkyoFestival
 import com.beeregg2001.komorebi.data.BackgroundPlaybackMode
 import com.beeregg2001.komorebi.media.RootSystemMediaSessionHost
@@ -420,6 +421,7 @@ fun MainRootScreen(
     val spoilerBlurEnabled by settingsViewModel.spoilerBlurEnabled.collectAsState()
     val jikkyoFestivalAlert by settingsViewModel.jikkyoFestivalAlert.collectAsState()
     val cmPanicZapEnabled by settingsViewModel.cmPanicZapEnabled.collectAsState()
+    val randomGachaEnabled by settingsViewModel.randomGachaEnabled.collectAsState()
 
     JikkyoFestivalAlertEffect(
         enabled = jikkyoFestivalAlert == "ON" && !state.isSettingsOpen,
@@ -431,6 +433,7 @@ fun MainRootScreen(
     CompositionLocalProvider(
         LocalLateNightWatchEnabled provides (lateNightWatchMode == "ON"),
         LocalSpoilerBlurEnabled provides (spoilerBlurEnabled == "ON"),
+        LocalRandomGachaEnabled provides (randomGachaEnabled == "ON"),
     ) {
         KomorebiTheme(theme = currentTheme) {
             var showExitDialog by remember { mutableStateOf(false) }

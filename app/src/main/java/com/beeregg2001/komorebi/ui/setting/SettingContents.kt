@@ -104,6 +104,9 @@ fun GeneralSettingsContent(
     commentWordCounter: String,
     commentWordCounterR: FocusRequester,
     onToggleWordCounter: () -> Unit,
+    randomGachaEnabled: String,
+    randomGachaR: FocusRequester,
+    onToggleRandomGacha: () -> Unit,
     languageLabel: String,
     languageR: FocusRequester,
     onEditLanguage: () -> Unit,
@@ -123,6 +126,7 @@ fun GeneralSettingsContent(
             jikkyoFestivalAlert,
             cmPanicZapEnabled,
             commentWordCounter,
+            randomGachaEnabled,
         ).count { it == "ON" }
 
         Text(
@@ -281,9 +285,20 @@ fun GeneralSettingsContent(
                     modifier = Modifier.focusRequester(commentWordCounterR).focusProperties {
                         left = sidebarR
                         up = cmPanicZapR
-                        down = FocusRequester.Cancel
+                        down = randomGachaR
                     },
                     onClick = { onClick(commentWordCounterR); onToggleWordCounter() },
+                )
+                SettingItem(
+                    context.getString(R.string.home_extra_9),
+                    randomGachaEnabled,
+                    Icons.Default.Casino,
+                    modifier = Modifier.focusRequester(randomGachaR).focusProperties {
+                        left = sidebarR
+                        up = commentWordCounterR
+                        down = FocusRequester.Cancel
+                    },
+                    onClick = { onClick(randomGachaR); onToggleRandomGacha() },
                 )
             }
         }

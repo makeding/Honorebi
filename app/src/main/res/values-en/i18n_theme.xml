@@ -1,0 +1,28 @@
+<resources>
+    <string name="theme_monotone">Monotone</string>
+    <string name="theme_hightone">High Tone</string>
+    <string name="theme_winter_dark">Winter (Holy Night) - Winter Dark</string>
+    <string name="theme_winter_light">Winter (Festival) - Winter Light</string>
+    <string name="theme_spring">Spring (Night Sakura) - Spring Dark</string>
+    <string name="theme_spring_light">Spring (Day Sakura) - Spring Light</string>
+    <string name="theme_summer">Summer (Night Sea) - Summer Dark</string>
+    <string name="theme_summer_light">Summer (Blue Sky) - Summer Light</string>
+    <string name="theme_autumn">Autumn (Long Night) - Autumn Dark</string>
+    <string name="theme_autumn_light">Autumn (Maple) - Autumn Light</string>
+    <string name="theme_epg_blue">Blue (EPGStation Style) - Blue Dark</string>
+    <string name="theme_epg_blue_light">Blue (EPGStation Style) - Blue Light</string>
+    <string name="theme_komorebi">Time-Synced (Komorebi)</string>
+    <string name="theme_kyle">Time-Synced (Kyle by the Sea)</string>
+    <string name="theme_komorebi_day">Day (Komorebi)</string>
+    <string name="theme_komorebi_night">Night (Moonlight)</string>
+    <string name="theme_kyle_day">Day (Kyle by the Sea)</string>
+    <string name="theme_kyle_night">Night (Deep Sea Kyle)</string>
+    <string name="theme_dynamic_morning_komorebi">Dawn</string>
+    <string name="theme_dynamic_day_komorebi">Komorebi</string>
+    <string name="theme_dynamic_evening_komorebi">Sunset</string>
+    <string name="theme_dynamic_night_komorebi">Moonlight</string>
+    <string name="theme_dynamic_morning_kyle">Kyle of Morning Calm</string>
+    <string name="theme_dynamic_day_kyle">Kyle by the Sea</string>
+    <string name="theme_dynamic_evening_kyle">Kyle of Evening Calm</string>
+    <string name="theme_dynamic_night_kyle">Deep Sea Kyle</string>
+</resources>

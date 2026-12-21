@@ -714,6 +714,11 @@ class SettingsViewModel @Inject constructor(
         SharingStarted.WhileSubscribed(5000),
         "OFF"
     )
+    val randomGachaEnabled: StateFlow<String> = settingsRepository.randomGachaEnabled.stateIn(
+        viewModelScope,
+        SharingStarted.WhileSubscribed(5000),
+        "ON"
+    )
 
     val geminiApiKey: StateFlow<String> = settingsRepository.geminiApiKey.stateIn(
         viewModelScope,

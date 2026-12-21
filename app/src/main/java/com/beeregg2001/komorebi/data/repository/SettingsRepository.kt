@@ -298,6 +298,7 @@ class SettingsRepository @Inject constructor(
         val SPOILER_BLUR_ENABLED = stringPreferencesKey("spoiler_blur_enabled")
         val JIKKYO_FESTIVAL_ALERT = stringPreferencesKey("jikkyo_festival_alert")
         val CM_PANIC_ZAP_ENABLED = stringPreferencesKey("cm_panic_zap_enabled")
+        val RANDOM_GACHA_ENABLED = stringPreferencesKey("random_gacha_enabled")
         val NHK_EXCLUSION_MODE = stringPreferencesKey("nhk_exclusion_mode")
         val NHK_EXCLUSION_EXPIRES_AT = longPreferencesKey("nhk_exclusion_expires_at")
         val HOME_PICKUP_TIME = stringPreferencesKey("home_pickup_time")
@@ -549,6 +550,8 @@ class SettingsRepository @Inject constructor(
         context.dataStore.data.map { it[JIKKYO_FESTIVAL_ALERT] ?: "OFF" }
     val cmPanicZapEnabled: Flow<String> =
         context.dataStore.data.map { it[CM_PANIC_ZAP_ENABLED] ?: "OFF" }
+    val randomGachaEnabled: Flow<String> =
+        context.dataStore.data.map { it[RANDOM_GACHA_ENABLED] ?: "ON" }
     val nhkExclusionPreferences: Flow<NHKExclusionState> = context.dataStore.data.map {
         NHKExclusionState(
             mode = NHKExclusionMode.fromPreference(it[NHK_EXCLUSION_MODE]),

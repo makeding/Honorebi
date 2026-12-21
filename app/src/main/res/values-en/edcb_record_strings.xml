@@ -1,0 +1,12 @@
+<resources>
+    <string name="edcb_resolver_http_error">HTTP Error %1$d\nFailed to access resolver.lua.\nPlease verify the file is placed correctly.</string>
+    <string name="edcb_resolver_invalid_json">Invalid response from resolver.lua (non-JSON).\nPlease verify the file is placed correctly.\n[Details]: %1$s</string>
+    <string name="edcb_resolver_detected_path">\nActual path on EDCB: %1$s\n(Check recording folder mapping in Settings)</string>
+    <string name="edcb_resolver_error">Komorebi Resolver error:\n%1$s</string>
+    <string name="edcb_original_direct">Original (Direct)</string>
+    <string name="edcb_connection_failed">Failed to communicate with EDCB.</string>
+    <string name="edcb_record_invalid">Recording info not found or start time is invalid.</string>
+    <string name="edcb_jikkyo_unsupported">Past live comments are not supported on this channel.</string>
+    <string name="edcb_jikkyo_http_error">NX-Jikkyo API error: HTTP %1$d</string>
+    <string name="edcb_jikkyo_api_error">NX-Jikkyo API error: %1$s</string>
+</resources>

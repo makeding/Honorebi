@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.tv.material3.*
 import com.beeregg2001.komorebi.common.LocalSpoilerBlurEnabled
+import com.beeregg2001.komorebi.common.LocalRandomGachaEnabled
 import com.beeregg2001.komorebi.common.ProgramTimeFormatter
 import com.beeregg2001.komorebi.common.maskSpoilerTitle
 import com.beeregg2001.komorebi.common.safeRequestFocus
@@ -396,6 +397,7 @@ fun VideoTabContent(
 
     val showToast = LocalShowToast.current
     val spoilerBlurEnabled = LocalSpoilerBlurEnabled.current
+    val randomGachaEnabled = LocalRandomGachaEnabled.current
     var actionMenuHistory by remember { mutableStateOf<KonomiHistoryProgram?>(null) }
     var actionMenuJellyfin by remember { mutableStateOf<JellyfinVodItem?>(null) }
     var pendingHistoryRestoreTick by remember { mutableIntStateOf(0) }
@@ -665,8 +667,9 @@ fun VideoTabContent(
     val recentSeriesMap = remember(recentItems) {
         recentItems.groupBy { com.beeregg2001.komorebi.util.TitleNormalizer.extractDisplayTitle(it.title) }
     }
-    val hasGachaCandidate = remember(recentSeriesMap) {
-        com.beeregg2001.komorebi.common.pickRandomRecentSeasonSeriesProgram(recentSeriesMap) != null
+    val hasGachaCandidate = remember(recentSeriesMap, randomGachaEnabled) {
+        randomGachaEnabled &&
+            com.beeregg2001.komorebi.common.pickRandomRecentSeasonSeriesProgram(recentSeriesMap) != null
     }
 
     Column(modifier = Modifier.fillMaxSize()) {

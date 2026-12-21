@@ -1,0 +1,20 @@
+<resources>
+    <string name="smb_player_now_playing">Now Playing</string>
+    <string name="smb_player_folder">In Folder</string>
+    <string name="smb_player_embedded_subtitle">Embedded Subtitles %1$d</string>
+    <string name="smb_player_speed">Speed: %1$sx</string>
+    <string name="smb_player_all_seasons">All Seasons / Episodes</string>
+    <string name="smb_player_folder_list">Folder Contents</string>
+    <string name="smb_player_subtitles_off">Subtitles: OFF</string>
+    <string name="smb_player_subtitle_selected">Subtitles: %1$s</string>
+    <string name="smb_player_subtitle_loaded">Loaded subtitles: %1$s</string>
+    <string name="smb_player_external_subtitle">External Subtitles</string>
+    <string name="smb_player_loading">Loading file…</string>
+    <string name="smb_player_failed">Unable to play file.</string>
+    <string name="smb_player_error_network">Cannot communicate with the SMB server. Check your connection and try again.</string>
+    <string name="smb_player_error_missing">File not found. Check its location.</string>
+    <string name="smb_player_error_permission">No permission to read this file. Check your SMB connection settings.</string>
+    <string name="smb_player_error_decode">Unable to decode this video or audio.</string>
+    <string name="smb_player_error_format">Unable to parse this file format.</string>
+    <string name="smb_player_error_general">Playback failed. Retry or return to the list.</string>
+</resources>

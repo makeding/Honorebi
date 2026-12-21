@@ -1,0 +1,28 @@
+<resources>
+    <string name="theme_monotone">单色</string>
+    <string name="theme_hightone">高亮色</string>
+    <string name="theme_winter_dark">冬 (圣夜) - Winter Dark</string>
+    <string name="theme_winter_light">冬 (庆典) - Winter Light</string>
+    <string name="theme_spring">春 (夜樱) - Spring Dark</string>
+    <string name="theme_spring_light">春 (昼樱) - Spring Light</string>
+    <string name="theme_summer">夏 (夜海) - Summer Dark</string>
+    <string name="theme_summer_light">夏 (晴空) - Summer Light</string>
+    <string name="theme_autumn">秋 (夜长) - Autumn Dark</string>
+    <string name="theme_autumn_light">秋 (红叶) - Autumn Light</string>
+    <string name="theme_epg_blue">蓝色 (EPGStation 风) - Blue Dark</string>
+    <string name="theme_epg_blue_light">蓝色 (EPGStation 风) - Blue Light</string>
+    <string name="theme_komorebi">随时间联动 (木漏れ日)</string>
+    <string name="theme_kyle">随时间联动 (海边凯尔)</string>
+    <string name="theme_komorebi_day">昼 (木漏れ日)</string>
+    <string name="theme_komorebi_night">夜 (月光)</string>
+    <string name="theme_kyle_day">昼 (海边凯尔)</string>
+    <string name="theme_kyle_night">夜 (深海凯尔)</string>
+    <string name="theme_dynamic_morning_komorebi">朝霞</string>
+    <string name="theme_dynamic_day_komorebi">木漏れ日</string>
+    <string name="theme_dynamic_evening_komorebi">晚霞</string>
+    <string name="theme_dynamic_night_komorebi">月光</string>
+    <string name="theme_dynamic_morning_kyle">朝凪凯尔</string>
+    <string name="theme_dynamic_day_kyle">海边凯尔</string>
+    <string name="theme_dynamic_evening_kyle">夕凪凯尔</string>
+    <string name="theme_dynamic_night_kyle">深海凯尔</string>
+</resources>

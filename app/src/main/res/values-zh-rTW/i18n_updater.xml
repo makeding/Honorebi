@@ -1,0 +1,22 @@
+<resources>
+    <string name="updater_check_failed">取得更新資訊失敗</string>
+    <string name="updater_network_error">發生網路錯誤</string>
+    <string name="updater_download_http">APK 下載失敗 (HTTP %1$d)</string>
+    <string name="updater_download_empty">下載的 APK 是空的</string>
+    <string name="updater_download_incomplete">APK 下載未完成</string>
+    <string name="updater_save_failed">無法儲存安裝資訊</string>
+    <string name="updater_unknown_error">未知錯誤</string>
+    <string name="updater_prepare_failed">準備更新失敗: %1$s。請重新檢查更新 [UPDATE_PREPARE]</string>
+    <string name="updater_restore_failed">無法還原更新確認畫面。請重新檢查更新 [INSTALL_RESTORE]</string>
+    <string name="updater_interrupted">無法確認更新是否完成。請重新檢查更新 [INSTALL_INTERRUPTED]</string>
+    <string name="updater_confirmation_open_failed">無法開啟確認畫面</string>
+    <string name="updater_confirmation_missing">缺少確認畫面</string>
+    <string name="updater_storage">可用儲存空間不足</string>
+    <string name="updater_conflict">與已安裝應用程式的簽章等不一致</string>
+    <string name="updater_incompatible">此 APK 不相容於目前裝置</string>
+    <string name="updater_invalid">無法驗證 APK</string>
+    <string name="updater_blocked">已被裝置設定或原則封鎖</string>
+    <string name="updater_android_failed">Android 未能完成安裝</string>
+    <string name="updater_install_failed">無法安裝更新。%1$s。請重新檢查更新 [INSTALL_STATUS_%2$d]</string>
+    <string name="updater_confirmation_failed">無法啟動更新。%1$s。請重新檢查更新 [INSTALL_CONFIRMATION]</string>
+</resources>

@@ -1,0 +1,14 @@
+<resources>
+    <string name="setup_expired">Reopen &quot;Set Up on Phone&quot; on your TV and scan the new QR code to open this page.</string>
+    <string name="setup_invalid_input">Please check your input.</string>
+    <string name="setup_invalid_retry">Please check your input and submit again.</string>
+    <string name="setup_save_failed">Could not apply settings to the TV. Check your connection and try again.</string>
+    <string name="setup_smb_unsupported">SMB connection test is not supported.</string>
+    <string name="setup_jellyfin_unsupported">Jellyfin connection test is not supported.</string>
+    <string name="setup_jellyfin_login_unsupported">Jellyfin sign-in is not supported.</string>
+    <string name="setup_input_too_long">Input is too long.</string>
+    <string name="setup_smb_address_required">Enter the SMB server address.</string>
+    <string name="setup_port_invalid">Enter a port number between 1 and 65535.</string>
+    <string name="setup_jellyfin_url_invalid">Enter a valid Jellyfin server URL (e.g., http://192.168.1.10:8096).</string>
+    <string name="setup_username_required">Enter a username.</string>
+</resources>

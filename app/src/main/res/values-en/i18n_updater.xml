@@ -1,0 +1,22 @@
+<resources>
+    <string name="updater_check_failed">Failed to fetch update info</string>
+    <string name="updater_network_error">A network error occurred</string>
+    <string name="updater_download_http">Failed to download APK (HTTP %1$d)</string>
+    <string name="updater_download_empty">Downloaded APK is empty</string>
+    <string name="updater_download_incomplete">APK download did not complete</string>
+    <string name="updater_save_failed">Failed to save installation info</string>
+    <string name="updater_unknown_error">Unknown error</string>
+    <string name="updater_prepare_failed">Failed to prepare update: %1$s. Please check for updates again [UPDATE_PREPARE]</string>
+    <string name="updater_restore_failed">Unable to restore the update confirmation prompt. Please check for updates again [INSTALL_RESTORE]</string>
+    <string name="updater_interrupted">Could not confirm update completion. Please check for updates again [INSTALL_INTERRUPTED]</string>
+    <string name="updater_confirmation_open_failed">Unable to open confirmation screen</string>
+    <string name="updater_confirmation_missing">Confirmation screen is unavailable</string>
+    <string name="updater_storage">Insufficient storage space</string>
+    <string name="updater_conflict">Signature mismatch with installed app</string>
+    <string name="updater_incompatible">This APK is not compatible with this device</string>
+    <string name="updater_invalid">Unable to verify APK</string>
+    <string name="updater_blocked">Blocked by device settings or policy</string>
+    <string name="updater_android_failed">Android could not complete the installation</string>
+    <string name="updater_install_failed">Failed to install update. %1$s. Please check for updates again [INSTALL_STATUS_%2$d]</string>
+    <string name="updater_confirmation_failed">Failed to start update. %1$s. Please check for updates again [INSTALL_CONFIRMATION]</string>
+</resources>
