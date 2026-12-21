@@ -29,12 +29,12 @@ internal class SettingFocusRequesters {
 
     // カテゴリごとの項目フォーカスリクエスタ
     val itemFocusRequesters: Map<SettingsCategory, List<FocusRequester>> = mapOf(
-        SettingsCategory.GENERAL to List(9) { FocusRequester() },
+        SettingsCategory.GENERAL to List(10) { FocusRequester() },
         SettingsCategory.CONNECTION to List(ConnectionItemIndex.COUNT) { FocusRequester() },
         SettingsCategory.PLAYBACK to List(12) { FocusRequester() },
         SettingsCategory.DATA_BROADCASTING to List(DataBroadcastingItemIndex.COUNT) { FocusRequester() },
         SettingsCategory.COMMENT to List(CommentItemIndex.COUNT) { FocusRequester() },
-        SettingsCategory.DISPLAY to List(14) { FocusRequester() },
+        SettingsCategory.DISPLAY to List(13) { FocusRequester() },
         SettingsCategory.DEEP_TV to List(DeepTvItemIndex.COUNT) { FocusRequester() },
         SettingsCategory.CACHE to List(7) { FocusRequester() },
         SettingsCategory.APP_INFO to List(AppInfoItemIndex.COUNT) { FocusRequester() },

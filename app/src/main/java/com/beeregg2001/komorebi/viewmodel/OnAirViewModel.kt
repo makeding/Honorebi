@@ -83,7 +83,7 @@ class OnAirViewModel private constructor(
     private val onAirProvider: OnAirProvider,
     private val backendConfigurations: Flow<OnAirBackendConfiguration>,
     private val nhkExclusionRepository: NHKExclusionRepository?,
-    showBangumiChineseInfoFlow: Flow<Boolean> = flowOf(true),
+    showBangumiChineseInfoFlow: Flow<Boolean> = flowOf(SettingsRepository.defaultShowBangumiChineseInfo()),
 ) : ViewModel() {
     @Inject
     constructor(
@@ -110,7 +110,7 @@ class OnAirViewModel private constructor(
     val showBangumiChineseInfo: StateFlow<Boolean> = showBangumiChineseInfoFlow.stateIn(
         viewModelScope,
         SharingStarted.WhileSubscribed(5000),
-        true,
+        SettingsRepository.defaultShowBangumiChineseInfo(),
     )
     private val _uiState = MutableStateFlow(OnAirUiState())
     val uiState: StateFlow<OnAirUiState> = _uiState.asStateFlow()

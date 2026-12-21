@@ -987,7 +987,7 @@ class SettingsViewModel @Inject constructor(
     ): CloudflareAccessConfiguration {
         val base = settingsRepository.cloudflareAccessConfiguration.value
         val config = base.headerProfiles
-        val profiles = submittedAccess?.resolve(config?.settings ?: HeaderProfileSettings())
+        val profiles = submittedAccess?.resolve(config?.settings ?: HeaderProfileSettings(), context)
             ?: config?.settings ?: HeaderProfileSettings()
         return base.copy(
             headerProfiles = HeaderProfileConfiguration(profiles,

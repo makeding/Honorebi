@@ -60,6 +60,7 @@ internal fun EpisodeCellContent(
     modifier: Modifier = Modifier,
 ) {
     val colors = KomorebiTheme.colors
+    val context = LocalContext.current
     Box(
         modifier
             .clip(RoundedCornerShape(6.dp))

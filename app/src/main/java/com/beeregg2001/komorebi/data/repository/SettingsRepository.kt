@@ -2,7 +2,9 @@ package com.beeregg2001.komorebi.data
 
 import com.beeregg2001.komorebi.R
 import android.content.Context
+import android.content.res.Resources
 import android.util.Log
+import java.util.Locale
 import com.beeregg2001.komorebi.common.UrlBuilder
 import com.beeregg2001.komorebi.util.SharedGson
 import com.google.gson.reflect.TypeToken
@@ -329,6 +331,23 @@ class SettingsRepository @Inject constructor(
         val TRUST_LOCAL_SELF_SIGNED_CERTS = booleanPreferencesKey("trust_local_self_signed_certs")
         val HIDE_SUB_CHANNELS = booleanPreferencesKey("hide_sub_channels")
         val SHOW_BANGUMI_CHINESE_INFO = booleanPreferencesKey("show_bangumi_chinese_info")
+
+        fun defaultShowBangumiChineseInfo(
+            systemLocale: Locale? = resolveSystemLocale(),
+        ): Boolean {
+            val language = systemLocale?.language?.lowercase(Locale.ROOT) ?: return false
+            return language == "zh"
+        }
+
+        private fun resolveSystemLocale(): Locale? {
+            val systemConfig = Resources.getSystem()?.configuration
+            val systemLocales = systemConfig?.locales
+            return if (systemLocales != null && !systemLocales.isEmpty) {
+                systemLocales[0]
+            } else {
+                Locale.getDefault()
+            }
+        }
         val TIF_INTEGRATION_ENABLED = booleanPreferencesKey("tif_integration_enabled")
         val TIF_HIDE_EMPTY_INPUTS = booleanPreferencesKey("tif_hide_empty_inputs")
         val CAST_ACCESS_MODE = stringPreferencesKey("cast_access_mode")
@@ -599,7 +618,7 @@ class SettingsRepository @Inject constructor(
     val hideAppsTab: Flow<Boolean> =
         context.dataStore.data.map { it[HIDE_APPS_TAB] ?: false }
     val showBangumiChineseInfo: Flow<Boolean> =
-        context.dataStore.data.map { it[SHOW_BANGUMI_CHINESE_INFO] ?: true }
+        context.dataStore.data.map { it[SHOW_BANGUMI_CHINESE_INFO] ?: defaultShowBangumiChineseInfo() }
     val launcherAppColumns: Flow<String> =
         context.dataStore.data.map { it[LAUNCHER_APP_COLUMNS] ?: "AUTO" }
     val uiSoundEffectsMode: Flow<com.beeregg2001.komorebi.common.UiSoundEffectMode> =

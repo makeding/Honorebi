@@ -104,6 +104,9 @@ fun GeneralSettingsContent(
     languageLabel: String,
     languageR: FocusRequester,
     onEditLanguage: () -> Unit,
+    showBangumiChineseInfo: Boolean,
+    showBangumiChineseInfoR: FocusRequester,
+    onToggleShowBangumiChineseInfo: () -> Unit,
     sidebarR: FocusRequester,
     onClick: (FocusRequester) -> Unit,
 ) {
@@ -191,9 +194,22 @@ fun GeneralSettingsContent(
                 modifier = Modifier.focusRequester(languageR).focusProperties {
                     left = sidebarR
                     up = nhkExclusionR
-                    down = extrasToggleR
+                    down = showBangumiChineseInfoR
                 },
                 onClick = { onClick(languageR); onEditLanguage() },
+            )
+            SettingItem(
+                title = context.getString(R.string.setting_text_018e099c74a6),
+                value = if (showBangumiChineseInfo) "ON" else "OFF",
+                icon = Icons.Default.Translate,
+                modifier = Modifier
+                    .focusRequester(showBangumiChineseInfoR)
+                    .focusProperties {
+                        left = sidebarR
+                        up = languageR
+                        down = extrasToggleR
+                    },
+                onClick = { onClick(showBangumiChineseInfoR); onToggleShowBangumiChineseInfo() },
             )
         }
 
@@ -204,7 +220,7 @@ fun GeneralSettingsContent(
                 expanded = extrasExpanded,
                 requester = extrasToggleR,
                 sidebarR = sidebarR,
-                upR = languageR,
+                upR = showBangumiChineseInfoR,
                 downR = if (extrasExpanded) lateNightWatchR else FocusRequester.Cancel,
                 onClick = onClick,
                 onToggle = { extrasExpanded = !extrasExpanded },
@@ -988,8 +1004,6 @@ fun DisplaySettingsContent(
     onToggleLiveProgramTransition: () -> Unit = {},
     screensaverWebUploadR: FocusRequester? = null,
     onOpenScreensaverWebUpload: () -> Unit = {},
-    showBangumiChineseInfoR: FocusRequester? = null,
-    onToggleShowBangumiChineseInfo: () -> Unit = {},
     screensaverSleepMinutes: Int = 0,
     onCycleScreensaverSleep: () -> Unit = {},
     noSignalAllowSleep: Boolean = false,
@@ -1003,7 +1017,6 @@ fun DisplaySettingsContent(
     val galleryR = screensaverGalleryR ?: remember { FocusRequester() }
     val webUploadR = screensaverWebUploadR ?: remember { FocusRequester() }
     val playerPreviewR = screensaverPlayerPreviewR ?: remember { FocusRequester() }
-    val bangumiChineseR = showBangumiChineseInfoR ?: remember { FocusRequester() }
     val screensaverSleepR = remember { FocusRequester() }
     val noSignalSleepR = remember { FocusRequester() }
     val baseThemeLabel =
@@ -1139,23 +1152,9 @@ fun DisplaySettingsContent(
                     .focusProperties {
                         left = sidebarR
                         up = transitionR
-                        down = bangumiChineseR
-                    },
-                onClick = { onClick(hideSubChannelsR); onToggleHideSubChannels() }
-            )
-
-            SettingItem(
-                title = context.getString(R.string.setting_text_018e099c74a6),
-                value = if (preferences.showBangumiChineseInfo) "ON" else "OFF",
-                icon = Icons.Default.Translate,
-                modifier = Modifier
-                    .focusRequester(bangumiChineseR)
-                    .focusProperties {
-                        left = sidebarR
-                        up = hideSubChannelsR
                         down = screensaverEnabledR
                     },
-                onClick = { onClick(bangumiChineseR); onToggleShowBangumiChineseInfo() }
+                onClick = { onClick(hideSubChannelsR); onToggleHideSubChannels() }
             )
         }
         var screensaverDetailsExpanded by remember { mutableStateOf(false) }
@@ -1166,7 +1165,7 @@ fun DisplaySettingsContent(
                 if (screensaverEnabled) "ON" else "OFF",
                 Icons.Default.PhotoLibrary,
                 modifier = Modifier.focusRequester(screensaverEnabledR).focusProperties {
-                    left = sidebarR; up = bangumiChineseR; down = screensaverDetailsToggleR
+                    left = sidebarR; up = hideSubChannelsR; down = screensaverDetailsToggleR
                 },
                 onClick = { onClick(screensaverEnabledR); onToggleScreensaver() }
             )

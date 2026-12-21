@@ -268,6 +268,9 @@ internal fun ColumnScope.SettingCategoryContentHost(
                     context.getString(R.string.setting_language), languageOptions, appLanguage,
                 ) { AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(it)) }
             },
+            prefs.showBangumiChineseInfo,
+            focusRequesters.itemRequesters(SettingsCategory.GENERAL)[9],
+            { viewModel.toggleShowBangumiChineseInfo() },
             focusRequesters.categoryRequester(SettingsCategory.GENERAL),
         ) { controller.recordRestoreTarget(it, SettingsCategory.GENERAL) }
 
@@ -900,8 +903,6 @@ internal fun ColumnScope.SettingCategoryContentHost(
                         onToggleScreensaverUpcoming = { viewModel.setScreensaverShowUpcoming(!screensaverShowUpcoming) },
                         screensaverGalleryR = focusRequesters.screensaverGalleryRequester,
                         onShowScreensaverGallery = { controller.showScreensaverGallery = true },
-                        showBangumiChineseInfoR = focusRequesters.itemRequesters(SettingsCategory.DISPLAY)[13],
-                        onToggleShowBangumiChineseInfo = { viewModel.toggleShowBangumiChineseInfo() },
                         playerClockModeR = focusRequesters.playerClockModeRequester,
                         onEditPlayerClockMode = {
                             controller.activeDialog = SettingDialogState.Selection(
