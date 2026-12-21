@@ -25,6 +25,7 @@ class AssTrackController(context: Context) : AutoCloseable {
     val revision = changes.asStateFlow()
 
     @Synchronized fun header(data: ByteArray) { native.setAssHeader(handle, data); changes.value++ }
+    @Synchronized fun resetTrack() { native.resetAssTrack(handle); changes.value++ }
     @Synchronized fun font(name: String, data: ByteArray) { native.addAssFont(handle, name, data); changes.value++ }
     @Synchronized fun data(data: ByteArray) { native.setAssData(handle, data); changes.value++ }
     @Synchronized fun sample(data: ByteArray, startMs: Long, durationMs: Long) {
@@ -56,13 +57,12 @@ class AssTrackRenderer(private val controller: AssTrackController) : BaseRendere
         this.offsetUs = offsetUs
         val initialization = formats[0].initializationData
         matroska = initialization.size >= 2
-        if (matroska) controller.header(initialization[1])
+        if (matroska) controller.header(initialization[1]) else controller.resetTrack()
         controller.setSelected(true)
     }
 
     override fun onPositionReset(positionUs: Long, joining: Boolean, sampleStreamIsResetToKeyFrame: Boolean) {
         ended = false
-        if (matroska) controller.flush()
     }
 
     override fun onDisabled() {

@@ -52,6 +52,7 @@ class NativeLib {
     external fun addAssFont(handle: Long, name: String, data: ByteArray)
     external fun setAssData(handle: Long, data: ByteArray)
     external fun setAssHeader(handle: Long, data: ByteArray)
+    external fun resetAssTrack(handle: Long)
     external fun addAssSample(handle: Long, data: ByteArray, startMs: Long, durationMs: Long)
     external fun flushAss(handle: Long)
     external fun setAssStyle(handle: Long, scale: Float, styleMode: Int)

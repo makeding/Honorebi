@@ -59,6 +59,13 @@ Java_com_beeregg2001_komorebi_NativeLib_setAssHeader(JNIEnv *env, jobject, jlong
 }
 
 extern "C" JNIEXPORT void JNICALL
+Java_com_beeregg2001_komorebi_NativeLib_resetAssTrack(JNIEnv *, jobject, jlong handle) {
+    auto *ctx = reinterpret_cast<AssRenderer *>(handle);
+    ass_free_track(ctx->track);
+    ctx->track = ass_new_track(ctx->library);
+}
+
+extern "C" JNIEXPORT void JNICALL
 Java_com_beeregg2001_komorebi_NativeLib_addAssSample(JNIEnv *env, jobject, jlong handle, jbyteArray data, jlong startMs, jlong durationMs) {
     auto *ctx = reinterpret_cast<AssRenderer *>(handle);
     jbyte *bytes = env->GetByteArrayElements(data, nullptr);
