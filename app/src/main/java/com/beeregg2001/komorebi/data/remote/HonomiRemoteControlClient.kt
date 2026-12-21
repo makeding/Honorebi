@@ -70,6 +70,8 @@ sealed interface HonomiRemoteCommand {
     data object Play : HonomiRemoteCommand
     data object Pause : HonomiRemoteCommand
     data object Stop : HonomiRemoteCommand
+    data object NextTrack : HonomiRemoteCommand
+    data object PreviousTrack : HonomiRemoteCommand
     data class SeekRelative(val deltaSeconds: Double) : HonomiRemoteCommand
     data class SeekTo(val positionSeconds: Double) : HonomiRemoteCommand
     data class SkipChapter(val direction: HonomiRemoteSkipDirection) : HonomiRemoteCommand
@@ -84,7 +86,6 @@ sealed interface HonomiRemoteCommand {
     data object CycleSubtitleLanguage : HonomiRemoteCommand
     data class SetPlaybackSpeed(val speed: Float) : HonomiRemoteCommand
     data object CyclePlaybackSpeed : HonomiRemoteCommand
-    data object ToggleLCrop : HonomiRemoteCommand
     data class DataBroadcastKey(val key: String) : HonomiRemoteCommand
 }
 
@@ -119,6 +120,8 @@ internal fun parseHonomiRemoteCommand(gson: Gson, text: String): HonomiRemoteCom
         "Play" -> HonomiRemoteCommand.Play
         "Pause" -> HonomiRemoteCommand.Pause
         "Stop" -> HonomiRemoteCommand.Stop
+        "NextTrack" -> HonomiRemoteCommand.NextTrack
+        "PreviousTrack" -> HonomiRemoteCommand.PreviousTrack
         "SeekRelative" -> HonomiRemoteCommand.SeekRelative(command.get("delta_seconds").asDouble)
         "SeekTo" -> HonomiRemoteCommand.SeekTo(command.get("position_seconds").asDouble.coerceAtLeast(0.0))
         // 未知の direction / mode は黙って落とす。壊れた値で意図しないシークを起こすより無視する方が安全。
@@ -153,7 +156,6 @@ internal fun parseHonomiRemoteCommand(gson: Gson, text: String): HonomiRemoteCom
             } else null
         }
         "CyclePlaybackSpeed" -> HonomiRemoteCommand.CyclePlaybackSpeed
-        "ToggleLCrop" -> HonomiRemoteCommand.ToggleLCrop
         "DataBroadcastKey" -> {
             val key = command.get("key")?.asString
             if (key != null && key in VALID_DATA_BROADCAST_KEYS) {
@@ -368,9 +370,10 @@ class HonomiRemoteControlClient @Inject constructor(
         subtitleLanguageId: Int? = null,
         subtitleLanguages: List<HonomiRemoteSubtitleLanguage> = emptyList(),
         canChangeSpeed: Boolean = false,
-        isLCropEnabled: Boolean = false,
         isDataBroadcastingAvailable: Boolean = false,
         isDataBroadcastingActive: Boolean = false,
+        hasPrevious: Boolean = false,
+        hasNext: Boolean = false,
     ) {
         synchronized(stateLock) {
             val state = JsonObject().apply {
@@ -381,11 +384,12 @@ class HonomiRemoteControlClient @Inject constructor(
                     add("commands", JsonArray().apply {
                         listOf(
                             "OpenLive", "OpenRecording", "Play", "Pause", "Stop",
+                            "NextTrack", "PreviousTrack",
                             "SeekRelative", "SeekTo", "SkipChapter", "SkipCM", "SetCMSkipMode",
                             "EnableTemporaryNHKHide", "VolumeUp", "VolumeDown", "VolumeMute",
                             "SelectSource", "CycleAudioTrack", "ToggleSubtitle",
                             "CycleSubtitleLanguage", "SetPlaybackSpeed", "CyclePlaybackSpeed",
-                            "ToggleLCrop", "DataBroadcastKey",
+                            "DataBroadcastKey",
                         ).forEach { add(it) }
                     })
                 })
@@ -424,9 +428,10 @@ class HonomiRemoteControlClient @Inject constructor(
                     })
                 }
                 addProperty("can_change_speed", canChangeSpeed)
-                addProperty("is_l_crop_enabled", isLCropEnabled)
                 addProperty("is_data_broadcasting_available", isDataBroadcastingAvailable)
                 addProperty("is_data_broadcasting_active", isDataBroadcastingActive)
+                addProperty("has_previous", hasPrevious)
+                addProperty("has_next", hasNext)
                 // チャプターが空の録画 (CM 判定なし) では、進捗バー側で「チャプターあり」と誤認しないよう配列ごと省く。
                 if (chapters.isNotEmpty()) {
                     add("chapters", JsonArray().apply {

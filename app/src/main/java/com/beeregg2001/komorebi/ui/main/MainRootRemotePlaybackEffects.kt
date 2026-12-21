@@ -430,6 +430,8 @@ internal fun MainRootRemotePlaybackEffects(
                 HonomiRemoteCommand.Play,
                 HonomiRemoteCommand.Pause,
                 HonomiRemoteCommand.Stop,
+                HonomiRemoteCommand.NextTrack,
+                HonomiRemoteCommand.PreviousTrack,
                 is HonomiRemoteCommand.SeekRelative,
                 is HonomiRemoteCommand.SeekTo,
                 is HonomiRemoteCommand.SkipChapter,
@@ -442,7 +444,6 @@ internal fun MainRootRemotePlaybackEffects(
                 HonomiRemoteCommand.CycleSubtitleLanguage,
                 is HonomiRemoteCommand.SetPlaybackSpeed,
                 HonomiRemoteCommand.CyclePlaybackSpeed,
-                HonomiRemoteCommand.ToggleLCrop,
                 is HonomiRemoteCommand.DataBroadcastKey -> Unit
             }
         }

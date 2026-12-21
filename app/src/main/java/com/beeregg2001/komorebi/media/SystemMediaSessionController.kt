@@ -278,12 +278,6 @@ internal class SystemMediaSessionController(context: Context) {
         playbackStateChangedListener?.invoke()
     }
 
-    fun toggleLCrop() {
-        requireMainLooper()
-        remoteCapabilities()?.toggleLCrop?.invoke()
-        playbackStateChangedListener?.invoke()
-    }
-
     fun dispatchDataBroadcastKey(key: String) {
         requireMainLooper()
         remoteCapabilities()?.dispatchDataBroadcastKey?.invoke(key)
@@ -317,7 +311,6 @@ internal class SystemMediaSessionController(context: Context) {
             subtitleLanguageId = capabilities?.subtitleLanguageId,
             subtitleLanguages = capabilities?.subtitleLanguages ?: emptyList(),
             canChangeSpeed = capabilities?.canChangeSpeed == true,
-            isLCropEnabled = capabilities?.isLCropEnabled == true,
             isDataBroadcastingAvailable = capabilities?.isDataBroadcastingAvailable == true,
             isDataBroadcastingActive = capabilities?.isDataBroadcastingActive == true,
             hasPrevious = player.hasPreviousMediaItem(),
@@ -370,7 +363,6 @@ data class RemotePlaybackCapabilities(
     val cycleSubtitleLanguage: (() -> Unit)? = null,
     val setPlaybackSpeed: ((Float) -> Unit)? = null,
     val cyclePlaybackSpeed: (() -> Unit)? = null,
-    val toggleLCrop: (() -> Unit)? = null,
     val dispatchDataBroadcastKey: ((String) -> Unit)? = null,
     // 追いかけ再生では ExoPlayer の duration が使えないため、再生画面が算出した長さを渡す
     val durationOverrideMs: Long? = null,
@@ -382,7 +374,6 @@ data class RemotePlaybackCapabilities(
     val subtitleLanguageId: Int? = null,
     val subtitleLanguages: List<HonomiRemoteSubtitleLanguage> = emptyList(),
     val canChangeSpeed: Boolean = false,
-    val isLCropEnabled: Boolean = false,
     val isDataBroadcastingAvailable: Boolean = false,
     val isDataBroadcastingActive: Boolean = false,
     val hasPrevious: Boolean = false,
@@ -408,7 +399,6 @@ internal data class RemotePlaybackState(
     val subtitleLanguageId: Int? = null,
     val subtitleLanguages: List<HonomiRemoteSubtitleLanguage> = emptyList(),
     val canChangeSpeed: Boolean = false,
-    val isLCropEnabled: Boolean = false,
     val isDataBroadcastingAvailable: Boolean = false,
     val isDataBroadcastingActive: Boolean = false,
     val hasPrevious: Boolean = false,

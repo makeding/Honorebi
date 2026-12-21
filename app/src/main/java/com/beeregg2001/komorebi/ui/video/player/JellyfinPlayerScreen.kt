@@ -703,17 +703,9 @@ private fun JellyfinPlayerContent(
                 cycleRecordedPlaybackSpeed(state, player, onShowToast)
                 settingsViewModel.updateVideoPlaybackSpeed(state.currentSpeed)
             },
-            toggleLCrop = {
-                toggleRecordedLCrop(state) {
-                    isModernSettingsOpen = false
-                    onSubMenuToggle(false)
-                    onShowControlsChange(false)
-                }
-            },
             audioMode = state.currentAudioMode.name,
             isSubtitleEnabled = state.isSubtitleEnabled,
             canChangeSpeed = true,
-            isLCropEnabled = state.crop.isEnabled,
         ),
     )
 

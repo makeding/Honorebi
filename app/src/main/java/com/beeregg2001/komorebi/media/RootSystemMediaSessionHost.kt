@@ -31,6 +31,10 @@ internal fun shouldDispatchRemoteTransport(
     HonomiRemoteCommand.Stop -> true
     HonomiRemoteCommand.Play,
     HonomiRemoteCommand.Pause -> !isPlaybackSwitching && remoteContentType != "Input"
+    HonomiRemoteCommand.NextTrack,
+    HonomiRemoteCommand.PreviousTrack -> !isPlaybackSwitching && (
+        remoteContentType == "JellyfinAudio" || remoteContentType == "Jellyfin"
+    )
     // シーク系は録画・SMB・Jellyfin音楽再生画面 (追いかけ再生を含む) が受け付ける。
     // 純ライブはシークがストリーム URL の再解決を伴い再生が一度途切れるため、ここでは対象外にしている。
     is HonomiRemoteCommand.SeekRelative,
@@ -43,8 +47,7 @@ internal fun shouldDispatchRemoteTransport(
     HonomiRemoteCommand.SkipCM -> !isPlaybackSwitching && remoteContentType == "Recorded"
     HonomiRemoteCommand.CycleAudioTrack,
     HonomiRemoteCommand.ToggleSubtitle,
-    HonomiRemoteCommand.CycleSubtitleLanguage,
-    HonomiRemoteCommand.ToggleLCrop -> !isPlaybackSwitching && (remoteContentType == "Live" || remoteContentType == "Recorded" || remoteContentType == "Smb")
+    HonomiRemoteCommand.CycleSubtitleLanguage -> !isPlaybackSwitching && (remoteContentType == "Live" || remoteContentType == "Recorded" || remoteContentType == "Smb")
     is HonomiRemoteCommand.SetPlaybackSpeed,
     HonomiRemoteCommand.CyclePlaybackSpeed -> !isPlaybackSwitching && (
         remoteContentType == "Recorded" ||
@@ -155,9 +158,10 @@ fun RootSystemMediaSessionHost(
             subtitleLanguageId = state?.subtitleLanguageId,
             subtitleLanguages = state?.subtitleLanguages ?: emptyList(),
             canChangeSpeed = state?.canChangeSpeed == true,
-            isLCropEnabled = state?.isLCropEnabled == true,
             isDataBroadcastingAvailable = state?.isDataBroadcastingAvailable == true,
             isDataBroadcastingActive = state?.isDataBroadcastingActive == true,
+            hasPrevious = state?.hasPrevious == true,
+            hasNext = state?.hasNext == true,
         )
     }
 
@@ -219,6 +223,8 @@ fun RootSystemMediaSessionHost(
                 HonomiRemoteCommand.Play -> controller.play()
                 HonomiRemoteCommand.Pause -> controller.pause()
                 HonomiRemoteCommand.Stop -> controller.stop()
+                HonomiRemoteCommand.NextTrack -> controller.skipToNext()
+                HonomiRemoteCommand.PreviousTrack -> controller.skipToPrevious()
                 // シーク系の「録画再生中か」の判定は上の shouldDispatchRemoteTransport() に一本化している。
                 // この collect は LaunchedEffect のキーが変わらない限り作り直されないため、
                 // ここで引数の remoteContentType を読むと画面を開く前の古い値のまま固定されてしまう
@@ -232,7 +238,6 @@ fun RootSystemMediaSessionHost(
                 HonomiRemoteCommand.CycleSubtitleLanguage -> controller.cycleSubtitleLanguage()
                 is HonomiRemoteCommand.SetPlaybackSpeed -> controller.setPlaybackSpeed(command.speed)
                 HonomiRemoteCommand.CyclePlaybackSpeed -> controller.cyclePlaybackSpeed()
-                HonomiRemoteCommand.ToggleLCrop -> controller.toggleLCrop()
                 is HonomiRemoteCommand.DataBroadcastKey -> controller.dispatchDataBroadcastKey(command.key)
                 HonomiRemoteCommand.VolumeUp -> audioManager.adjustStreamVolume(
                     AudioManager.STREAM_MUSIC,

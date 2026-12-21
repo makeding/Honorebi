@@ -130,7 +130,8 @@ internal fun shouldDismissPlayerOverlaysForRemoteCommand(command: HonomiRemoteCo
     HonomiRemoteCommand.CycleSubtitleLanguage,
     is HonomiRemoteCommand.SetPlaybackSpeed,
     HonomiRemoteCommand.CyclePlaybackSpeed,
-    HonomiRemoteCommand.ToggleLCrop,
+    HonomiRemoteCommand.NextTrack,
+    HonomiRemoteCommand.PreviousTrack,
     is HonomiRemoteCommand.DataBroadcastKey -> false
 }
 
