@@ -303,6 +303,10 @@ private fun JellyfinPlayerContent(
         jellyfinPlayerViewModel.resolvePlayback(item, initialPositionMs)
     }
 
+    val assController = remember(item.id, serverConfig.accessToken, serverConfig.deviceId) {
+        com.beeregg2001.komorebi.ui.subtitle.AssTrackController(context)
+    }
+    val assActive by assController.active.collectAsState()
     val playerRuntime = remember(item.id, serverConfig.accessToken, serverConfig.deviceId) {
         val httpFactory = playbackHttpDataSourceFactory(context).apply {
             if (serverConfig.isReady) {
@@ -311,7 +315,9 @@ private fun JellyfinPlayerContent(
                 )
             }
         }
-        val mediaSourceFactory = DefaultMediaSourceFactory(httpFactory)
+        val mediaSourceFactory = DefaultMediaSourceFactory(httpFactory,
+            com.beeregg2001.komorebi.ui.subtitle.AssExtractorsFactory(assController))
+            .experimentalParseSubtitlesDuringExtraction(false)
         PlayerRuntime(
             context = context,
             profile = PlayerProfile(
@@ -321,6 +327,7 @@ private fun JellyfinPlayerContent(
                     bufferForPlaybackMs = 1_500,
                     bufferForPlaybackAfterRebufferMs = 3_000,
                 ),
+                assController = assController,
             ),
             mediaSourceFactory = mediaSourceFactory,
         )
@@ -443,6 +450,7 @@ private fun JellyfinPlayerContent(
             }
             removeListener()
             playerRuntime.release()
+            assController.close()
         }
     }
 
@@ -835,7 +843,7 @@ private fun JellyfinPlayerContent(
 
         PlayerShellSubtitleLayer(
             mode = PlayerSubtitleMode.Standard(
-                visible = state.isSubtitleEnabled,
+                visible = state.isSubtitleEnabled && !assActive,
                 embeddedCues = subtitleCues,
                 isEmbeddedSelected = true,
                 positionMs = livePlaybackPositionMs,
@@ -846,6 +854,14 @@ private fun JellyfinPlayerContent(
             ),
             modifier = Modifier.fillMaxSize(),
         )
+        if (assActive && state.isSubtitleEnabled) {
+            com.beeregg2001.komorebi.ui.subtitle.AssEmbeddedSubtitleOverlay(
+                controller = assController, player = player, fontScale = smbSubtitleSize.fontSizeSp / 26f,
+                style = smbSubtitleStyle,
+                obstacles = subtitleAvoidanceObstacles,
+                progress = subtitleAvoidanceProgress, modifier = Modifier.fillMaxSize(),
+            )
+        }
 
         if (showControls && !isSubOverlayOpen && state.crop.mode == PlayerCropMode.HIDDEN && !isPiPMode && activeError == null) {
             val endTime = remember(timeFormat, player, positionMs, durationMs, state.currentSpeed) {

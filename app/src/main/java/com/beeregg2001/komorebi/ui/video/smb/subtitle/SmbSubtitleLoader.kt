@@ -32,7 +32,6 @@ object SmbSubtitleLoader {
                     }
                     buffer
                 }
-                val cues = SmbSubtitleParser.parse(fileName, bytes)
                 val sourceType = when (fileName.substringAfterLast('.', "").lowercase()) {
                     "srt" -> SmbSubtitleSourceType.EXTERNAL_SRT
                     "vtt" -> SmbSubtitleSourceType.EXTERNAL_VTT
@@ -43,7 +42,10 @@ object SmbSubtitleLoader {
                     label = fileName,
                     sourceType = sourceType,
                     path = path,
-                    cues = cues,
+                    cues = if (sourceType == SmbSubtitleSourceType.EXTERNAL_ASS) emptyList()
+                        else SmbSubtitleParser.parse(fileName, bytes),
+                    assData = if (sourceType == SmbSubtitleSourceType.EXTERNAL_ASS)
+                        SmbSubtitleParser.decodeBytes(bytes).toByteArray(Charsets.UTF_8) else null,
                 )
             }
         } finally {

@@ -4,6 +4,7 @@ package com.beeregg2001.komorebi.ui.player
 
 import android.content.Context
 import android.os.Handler
+import android.os.Looper
 import android.util.Log
 import androidx.media3.common.Format
 import androidx.media3.common.VideoGraph
@@ -19,13 +20,28 @@ import androidx.media3.exoplayer.video.MediaCodecVideoRenderer
 import androidx.media3.exoplayer.video.PlaybackVideoGraphWrapper
 import androidx.media3.exoplayer.video.VideoFrameReleaseControl
 import androidx.media3.exoplayer.video.VideoRendererEventListener
+import androidx.media3.exoplayer.text.TextOutput
+import androidx.media3.exoplayer.text.TextRenderer
+import com.beeregg2001.komorebi.ui.subtitle.AssTrackController
+import com.beeregg2001.komorebi.ui.subtitle.AssTrackRenderer
 import java.nio.ByteBuffer
 
 open class LibaribtlvToneMappingRenderersFactory(
     context: Context,
     private val colorLut: HlgToSdrColorLut?,
     private val recoverLateVideoFrames: Boolean = false,
+    private val assController: AssTrackController? = null,
 ) : DefaultRenderersFactory(context) {
+
+    override fun buildTextRenderers(context: Context, output: TextOutput, outputLooper: Looper,
+        extensionRendererMode: Int, out: ArrayList<Renderer>) {
+        assController?.let { out.add(AssTrackRenderer(it)) }
+        val firstStandard = out.size
+        super.buildTextRenderers(context, output, outputLooper, extensionRendererMode, out)
+        if (assController != null) {
+            (out[firstStandard] as TextRenderer).experimentalSetLegacyDecodingEnabled(true)
+        }
+    }
 
     override fun buildVideoRenderers(
         context: Context,

@@ -45,7 +45,7 @@ private val VERTICAL_ROTATE_CHARS = setOf(
     '(', ')', '[', ']', '{', '}', '-', '=',
 )
 
-private data class ResolvedSystemCaptionStyle(
+internal data class ResolvedSystemCaptionStyle(
     val enabled: Boolean,
     val foregroundColor: Color?,
     val backgroundColor: Color?,
@@ -55,7 +55,7 @@ private data class ResolvedSystemCaptionStyle(
 )
 
 @Composable
-private fun rememberSystemCaptionStyle(): ResolvedSystemCaptionStyle {
+internal fun rememberSystemCaptionStyle(): ResolvedSystemCaptionStyle {
     val context = LocalContext.current
     val manager = remember(context) {
         context.getSystemService(CaptioningManager::class.java)

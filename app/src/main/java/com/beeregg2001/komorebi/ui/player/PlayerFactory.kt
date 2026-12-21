@@ -14,6 +14,7 @@ import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.exoplayer.source.MediaSource
+import com.beeregg2001.komorebi.ui.subtitle.AssTrackController
 
 /** Construction differences are data; every playback slot uses the same factory. */
 data class PlayerBufferProfile(
@@ -38,6 +39,7 @@ data class PlayerProfile(
     val recoverLateVideoFrames: Boolean = false,
     /** Only raw TS needs the gain already applied by HonomiTV's transcoder. */
     val boostOriginalTsAudio: Boolean = false,
+    val assController: AssTrackController? = null,
 )
 
 internal object PlayerFactory {
@@ -45,10 +47,10 @@ internal object PlayerFactory {
         val toneMapping = profile.enableHdrToSdrToneMapping
         val renderers = if (profile.audioOutputMode == null && !profile.boostOriginalTsAudio) {
             LibaribtlvToneMappingRenderersFactory(context, if (toneMapping) HdrToneMapping.colorLut else null,
-                profile.recoverLateVideoFrames)
+                profile.recoverLateVideoFrames, profile.assController)
         } else {
             object : LibaribtlvToneMappingRenderersFactory(context, if (toneMapping) HdrToneMapping.colorLut else null,
-                profile.recoverLateVideoFrames) {
+                profile.recoverLateVideoFrames, profile.assController) {
                 override fun buildAudioSink(ctx: Context, enableFloat: Boolean, enableParams: Boolean): DefaultAudioSink {
                     val processors = if (profile.audioOutputMode == null || profile.audioOutputMode == "PASSTHROUGH") emptyArray<AudioProcessor>() else {
                         arrayOf<AudioProcessor>(ChannelMixingAudioProcessor().apply {

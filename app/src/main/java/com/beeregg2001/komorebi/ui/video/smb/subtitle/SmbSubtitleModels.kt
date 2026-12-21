@@ -77,6 +77,7 @@ data class SmbSubtitleTrack(
     val embeddedGroupIndex: Int = -1,
     val embeddedTrackIndex: Int = -1,
     val cues: List<SmbSubtitleCue> = emptyList(),
+    val assData: ByteArray? = null,
 )
 
 fun formatSubtitleShift(shiftMs: Long): String {

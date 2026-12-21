@@ -48,6 +48,17 @@ class NativeLib {
     external fun flushCaptionDecoder(handle: Long)
     external fun closeCaptionDecoder(handle: Long)
 
+    external fun openAssRenderer(fontPath: String): Long
+    external fun addAssFont(handle: Long, name: String, data: ByteArray)
+    external fun setAssData(handle: Long, data: ByteArray)
+    external fun setAssHeader(handle: Long, data: ByteArray)
+    external fun addAssSample(handle: Long, data: ByteArray, startMs: Long, durationMs: Long)
+    external fun flushAss(handle: Long)
+    external fun setAssStyle(handle: Long, scale: Float, styleMode: Int)
+    external fun assRegions(handle: Long, width: Int, height: Int, timeMs: Long): IntArray
+    external fun renderAss(handle: Long, bitmap: android.graphics.Bitmap, timeMs: Long, offsets: IntArray)
+    external fun closeAssRenderer(handle: Long)
+
     external fun openTlvDemuxer(
         callback: NativeTlvDemuxer.Callback,
         preferredVideoPacketId: Int,

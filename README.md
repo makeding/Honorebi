@@ -38,7 +38,7 @@ KonomiTV 系バックエンドとの相性、録画・追いかけ再生、字�
 
 ### 📁 SMB ファイルライブラリ
 * **ExoPlayer 統合と外部チャプター**: libVLC 依存を外して録画プレイヤーと同じ操作体系へ統合し、`.chapter` / `.chapter.txt` 外部チャプターの自動読み込み・競合解決・ピン留めに対応しています。
-* **字幕機能の強化**: 内蔵字幕および `.ass` / `.ssa` / `.srt` 外部字幕の自動マッチング・手動選択、タイミング調整 HUD、スタイル・文字サイズ設定、OSD 回避アニメーションに対応しています。
+* **字幕機能の強化**: 内蔵字幕および `.ass` / `.ssa` / `.srt` 外部字幕の自動マッチング・手動選択、タイミング調整 HUD、スタイル・文字サイズ設定、OSD 回避アニメーションに対応しています。SMB と Jellyfin の ASS / SSA は libass で描画し、字幕領域ごとに共通の OSD 回避処理を適用します。
 * **視聴履歴・プライバシー・接続**: SMB 視聴履歴と自動サムネイル取得、フォルダ単位の「視聴履歴を記録しない」設定（サブフォルダ継承）、タイトル表示モード切替（フレンドリー／ファイル名そのまま）、`setup-web`／アプリからの接続テストに対応しています。
 
 ### 📺 TV Input Framework (TIF)・HDMI・無信号画面
@@ -234,6 +234,7 @@ git submodule update --init --recursive
 
 * **[tsreadex](https://github.com/xtne6f/tsreadex)**: TS ストリーム解析および読み込み処理の基盤。
 * **[libaribcaption](https://github.com/xqq/libaribcaption)**: ARIB STD-B24 字幕デコード処理の提供。
+* **[libass](https://github.com/libass/libass)**: ASS / SSA 字幕の描画。
 * **[KonomiTV](https://github.com/tsukumijima/KonomiTV)**: 強力な API バックエンドおよび配信プラットフォーム。
 * **[Mirakurun](https://github.com/Chinachu/Mirakurun)**: チューナー管理および配信 API。
 * **[DanmakuFlameMaster](https://github.com/bilibili/DanmakuFlameMaster)**: ニコニコ実況およびNX-Jikkyoのコメント表示。|-> 作者の方は逝去されています。長年の貢献に感謝し、心よりご冥福をお祈りいたします。R.I.P.

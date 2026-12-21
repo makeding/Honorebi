@@ -407,6 +407,7 @@ internal fun buildRecordedExtractorsFactory(
     onRawMmtsSubtitleData: (com.beeregg2001.komorebi.util.mmts.B62SubtitleSample) -> Unit,
     dataBroadcastingCallback: B60DataBroadcastingCallback?,
     seekResolutionRef: AtomicReference<RecordedSeekResolution?>? = null,
+    assController: com.beeregg2001.komorebi.ui.subtitle.AssTrackController? = null,
 ): ExtractorsFactory = object : ExtractorsFactory {
     override fun createExtractors(): Array<Extractor> = create(false)
 
@@ -447,13 +448,21 @@ internal fun buildRecordedExtractorsFactory(
         )
     } else {
         DefaultExtractorsFactory().apply {
+            if (assController != null) setSubtitleParserFactory(com.beeregg2001.komorebi.ui.subtitle.AssSubtitleParserFactory)
             setTsExtractorFlags(
                 DefaultTsPayloadReaderFactory.FLAG_ALLOW_NON_IDR_KEYFRAMES or
                     DefaultTsPayloadReaderFactory.FLAG_DETECT_ACCESS_UNITS
             )
             setTsExtractorMode(TsExtractor.MODE_SINGLE_PMT)
             if (!allowCuesSeek) setMatroskaExtractorFlags(MatroskaExtractor.FLAG_DISABLE_SEEK_FOR_CUES)
-        }.createExtractors()
+        }.createExtractors().map {
+            if (it is MatroskaExtractor && assController != null) {
+                com.beeregg2001.komorebi.ui.subtitle.AssMatroskaExtractor(
+                    assController, com.beeregg2001.komorebi.ui.subtitle.AssSubtitleParserFactory,
+                    if (!allowCuesSeek) MatroskaExtractor.FLAG_DISABLE_SEEK_FOR_CUES else 0,
+                )
+            } else it
+        }.toTypedArray()
     }
 
     val tsSeekDurationUs = if (constructionKey.isOriginalMpegTsPlayback &&

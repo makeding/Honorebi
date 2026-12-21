@@ -13,6 +13,13 @@ import java.util.TreeMap
 @RunWith(RobolectricTestRunner::class)
 @Config(manifest = Config.NONE, sdk = [28])
 class NativeCaptionOverlayTest {
+    @Test fun `ass layers share obstacle displacement and animate independently of clear regions`() {
+        val bounds = intArrayOf(100, 850, 40, 50, 145, 850, 40, 50, 500, 850, 100, 50)
+        val obstacles = listOf(Rect(100f, 870f, 140f, 1000f))
+        org.junit.Assert.assertArrayEquals(intArrayOf(0, 0, 0), assAvoidanceOffsets(bounds, obstacles, 0f))
+        org.junit.Assert.assertArrayEquals(intArrayOf(15, 15, 0), assAvoidanceOffsets(bounds, obstacles, 0.5f))
+        org.junit.Assert.assertArrayEquals(intArrayOf(30, 30, 0), assAvoidanceOffsets(bounds, obstacles, 1f))
+    }
     private fun region(x: Int, y: Int, w: Int = 100, h: Int = 50) = NativeCaptionRegion(x, y, w, h)
     private fun offsets(regions: List<NativeCaptionRegion>, obstacles: List<Rect>) =
         calculateCaptionObstacleOffsets(regions.map { listOf(it) }, obstacles).flatten()

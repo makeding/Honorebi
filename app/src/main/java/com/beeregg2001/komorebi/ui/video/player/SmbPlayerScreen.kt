@@ -326,6 +326,8 @@ private fun SmbPlayerContent(
             }
         }
     }
+    val assController = remember(item.path) { com.beeregg2001.komorebi.ui.subtitle.AssTrackController(appContext) }
+    val assActive by assController.active.collectAsState()
     val player = rememberManagedExoPlayer(
         program = null,
         recordedPlaybackFence = fence,
@@ -393,7 +395,9 @@ private fun SmbPlayerContent(
         },
         onPausedAfterStandby = { onShowControlsChange(true) },
         settingsViewModel = settingsViewModel,
+        assController = assController,
     )
+    DisposableEffect(assController) { onDispose { assController.close() } }
     com.beeregg2001.komorebi.ui.screensaver.TrackPlayerIdle(player, metadata.title, metadata.location)
 
     LaunchedEffect(player, metadata.stableId, initialPositionMs) {
@@ -857,7 +861,8 @@ private fun SmbPlayerContent(
         PlayerShellSubtitleLayer(
             mode = PlayerSubtitleMode.Hybrid(
                 standard = PlayerSubtitleMode.Standard(
-                    visible = state.isSubtitleEnabled && activeSmbSubtitleTrack != null,
+                    visible = state.isSubtitleEnabled && activeSmbSubtitleTrack != null &&
+                        activeSmbSubtitleTrack.assData == null && !(assActive && isEmbeddedSelected),
                     embeddedCues = embeddedCues,
                     isEmbeddedSelected = isEmbeddedSelected,
                     externalCues = activeSmbSubtitleTrack?.cues.orEmpty(),
@@ -878,6 +883,26 @@ private fun SmbPlayerContent(
             ),
             modifier = Modifier.fillMaxSize(),
         )
+        activeSmbSubtitleTrack?.assData?.let { data ->
+            com.beeregg2001.komorebi.ui.subtitle.AssSubtitleOverlay(
+                data = data,
+                player = player,
+                shiftMs = smbSubtitleShiftMs,
+                fontScale = smbSubtitleSize.fontSizeSp / 26f,
+                style = smbSubtitleStyle,
+                obstacles = subtitleAvoidanceObstacles,
+                progress = subtitleAvoidanceProgress,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
+        if (assActive && state.isSubtitleEnabled && isEmbeddedSelected) {
+            com.beeregg2001.komorebi.ui.subtitle.AssEmbeddedSubtitleOverlay(
+                controller = assController, player = player, fontScale = smbSubtitleSize.fontSizeSp / 26f,
+                style = smbSubtitleStyle,
+                obstacles = subtitleAvoidanceObstacles,
+                progress = subtitleAvoidanceProgress, modifier = Modifier.fillMaxSize(),
+            )
+        }
         SmbWallClock(
             timeFormat = timeFormat, clockMode = playerClockMode,
             showControls = showControls && !isSubtitleShiftHudOpen, isSubMenuOpen = isSubMenuOpen || isModernSettingsOpen || isSubtitlePanelOpen || isSubtitlePickerOpen,

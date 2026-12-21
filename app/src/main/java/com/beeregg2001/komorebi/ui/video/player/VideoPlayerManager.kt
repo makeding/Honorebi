@@ -185,6 +185,7 @@ fun rememberManagedExoPlayer(
     onStopOrDispose: (ExoPlayer) -> Unit,
     onPausedAfterStandby: () -> Unit = {},
     settingsViewModel: SettingsViewModel,
+    assController: com.beeregg2001.komorebi.ui.subtitle.AssTrackController? = null,
 ): ExoPlayer {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -389,6 +390,7 @@ fun rememberManagedExoPlayer(
         captionQuality,
         smbServerList,
         dataBroadcastingCallback,
+        assController,
     ) {
         Log.i(TAG, "Building recorded ExoPlayer: $constructionKey")
         val httpDataSourceFactory = playbackHttpDataSourceFactory(context)
@@ -440,6 +442,7 @@ fun rememberManagedExoPlayer(
             },
             dataBroadcastingCallback = dataBroadcastingCallback,
             seekResolutionRef = seekResolutionRef,
+            assController = assController,
         )
 
         val mediaSourceFactory = DefaultMediaSourceFactory(dataSourceFactory, customExtractorsFactory)
@@ -462,6 +465,7 @@ fun rememberManagedExoPlayer(
                 enableHdrToSdrToneMapping = enableHdrToSdrToneMapping,
                 recoverLateVideoFrames = isOriginalMpegTsPlayback,
                 boostOriginalTsAudio = isOriginalMpegTsPlayback,
+                assController = assController,
             ),
             mediaSourceFactory = mediaSourceFactory,
         )
