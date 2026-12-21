@@ -139,6 +139,7 @@ fun RootSystemMediaSessionHost(
             title = state?.title,
             subtitle = state?.subtitle,
             artworkUrl = state?.artworkUrl,
+            artworkData = state?.artworkData,
             isPlaying = isPlaying,
             isBuffering = livePlaybackSwitching || state?.isBuffering == true,
             positionSeconds = state?.positionSeconds,

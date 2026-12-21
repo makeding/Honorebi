@@ -3,9 +3,12 @@ package com.beeregg2001.komorebi.data.remote
 import android.content.Context
 import dagger.hilt.android.qualifiers.ApplicationContext
 import com.beeregg2001.komorebi.data.repository.NHKExclusionRepository
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.media.AudioManager
 import android.os.Build
 import android.provider.Settings
+import android.util.Base64
 import androidx.media3.common.util.Log
 import com.beeregg2001.komorebi.data.auth.HonomiSessionStore
 import com.beeregg2001.komorebi.data.model.CmSkipMode
@@ -36,6 +39,8 @@ import okhttp3.Response
 import okhttp3.WebSocket
 import okhttp3.WebSocketListener
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import java.io.ByteArrayOutputStream
+import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
 
 /** チャプター送り・戻しの方向。HonomiTV 側の direction フィールドと 1 対 1 で対応する。 */
@@ -89,6 +94,7 @@ private val VALID_DATA_BROADCAST_KEYS = setOf(
 
 internal sealed interface HonomiRemoteServerEvent {
     data object RequestState : HonomiRemoteServerEvent
+    data class RequestArtwork(val artworkHash: String) : HonomiRemoteServerEvent
     data class Command(val command: HonomiRemoteCommand) : HonomiRemoteServerEvent
 }
 
@@ -162,6 +168,9 @@ internal fun parseHonomiRemoteServerEvent(gson: Gson, text: String): HonomiRemot
     val envelope = gson.fromJson(text, JsonObject::class.java)
     when (envelope.get("type")?.asString) {
         "RequestState" -> HonomiRemoteServerEvent.RequestState
+        "RequestArtwork" -> envelope.get("artwork_hash")?.asString
+            ?.takeIf { it.isNotBlank() }
+            ?.let(HonomiRemoteServerEvent::RequestArtwork)
         "Command" -> parseHonomiRemoteCommand(gson, text)?.let(HonomiRemoteServerEvent::Command)
         else -> null
     }
@@ -188,6 +197,9 @@ class HonomiRemoteControlClient @Inject constructor(
     private val stateLock = Any()
     private var activeWebSocket: WebSocket? = null
     private var latestStateJson: String? = null
+    private var lastRawArtworkData: ByteArray? = null
+    private var cachedArtworkHash: String? = null
+    private var cachedArtworkDataUrl: String? = null
     private var inputSources: JsonArray? = null
     private var accessMode = CastAccessMode.ACCOUNT
     private var sourceCommandResult: JsonObject? = null
@@ -285,12 +297,62 @@ class HonomiRemoteControlClient @Inject constructor(
     // stateLock 下で連番をインクリメントし、再接続時の再送と競合しないようにする。
     private var stateSequence: Long = 0L
 
+    private fun updateArtworkCache(artworkData: ByteArray?): String? {
+        if (artworkData == null || artworkData.isEmpty()) {
+            lastRawArtworkData = null
+            cachedArtworkHash = null
+            cachedArtworkDataUrl = null
+            return null
+        }
+        val previous = lastRawArtworkData
+        if (previous != null && (previous === artworkData || previous.contentEquals(artworkData))) {
+            return cachedArtworkHash
+        }
+        val dataUrl = encodeArtworkThumbnailDataUrl(artworkData)
+        if (dataUrl == null) {
+            lastRawArtworkData = artworkData
+            cachedArtworkHash = null
+            cachedArtworkDataUrl = null
+            return null
+        }
+        val digest = MessageDigest.getInstance("SHA-256").digest(dataUrl.toByteArray(Charsets.UTF_8))
+        val hash = digest.take(8).joinToString("") { "%02x".format(it) }
+        lastRawArtworkData = artworkData
+        cachedArtworkHash = hash
+        cachedArtworkDataUrl = dataUrl
+        return hash
+    }
+
+    private fun encodeArtworkThumbnailDataUrl(rawBytes: ByteArray): String? = runCatching {
+        val decoded = BitmapFactory.decodeByteArray(rawBytes, 0, rawBytes.size) ?: return@runCatching null
+        val maxDimension = MAX_ARTWORK_DIMENSION_PX
+        val scale = minOf(1f, maxDimension.toFloat() / maxOf(decoded.width, decoded.height).toFloat())
+        val targetWidth = (decoded.width * scale).toInt().coerceAtLeast(1)
+        val targetHeight = (decoded.height * scale).toInt().coerceAtLeast(1)
+        val bitmap = if (scale < 1f) {
+            Bitmap.createScaledBitmap(decoded, targetWidth, targetHeight, true)
+        } else {
+            decoded
+        }
+        try {
+            val out = ByteArrayOutputStream()
+            if (!bitmap.compress(Bitmap.CompressFormat.JPEG, ARTWORK_JPEG_QUALITY, out)) return@runCatching null
+            val jpegBytes = out.toByteArray()
+            if (jpegBytes.size > MAX_ARTWORK_JPEG_BYTES) return@runCatching null
+            "data:image/jpeg;base64," + Base64.encodeToString(jpegBytes, Base64.NO_WRAP)
+        } finally {
+            if (bitmap !== decoded) bitmap.recycle()
+            decoded.recycle()
+        }
+    }.getOrNull()
+
     /** 現在の再生状態を HonomiTV の接続先選択・操作メニューへ通知する。 */
     fun sendState(
         contentType: String,
         title: String? = null,
         subtitle: String? = null,
         artworkUrl: String? = null,
+        artworkData: ByteArray? = null,
         isPlaying: Boolean = false,
         isBuffering: Boolean = false,
         positionSeconds: Double? = null,
@@ -334,6 +396,7 @@ class HonomiRemoteControlClient @Inject constructor(
                 title?.let { addProperty("title", it) }
                 subtitle?.let { addProperty("subtitle", it) }
                 artworkUrl?.let { addProperty("artwork_url", it) }
+                updateArtworkCache(artworkData)?.let { addProperty("artwork_hash", it) }
                 addProperty("is_playing", isPlaying)
                 addProperty("is_buffering", isBuffering)
                 addProperty("can_seek", canSeek)
@@ -446,6 +509,18 @@ class HonomiRemoteControlClient @Inject constructor(
                                 HonomiRemoteServerEvent.RequestState -> synchronized(stateLock) {
                                     latestStateJson?.let(webSocket::send)
                                 }
+                                is HonomiRemoteServerEvent.RequestArtwork -> synchronized(stateLock) {
+                                    val hash = cachedArtworkHash
+                                    val dataUrl = cachedArtworkDataUrl
+                                    if (hash == event.artworkHash && dataUrl != null) {
+                                        val payload = JsonObject().apply {
+                                            addProperty("type", "Artwork")
+                                            addProperty("artwork_hash", hash)
+                                            addProperty("artwork_data_url", dataUrl)
+                                        }
+                                        webSocket.send(gson.toJson(payload))
+                                    }
+                                }
                                 is HonomiRemoteServerEvent.Command -> {
                                     val mode = synchronized(stateLock) { accessMode }
                                     if (mode != CastAccessMode.OFF) _commands.tryEmit(event.command)
@@ -484,5 +559,8 @@ class HonomiRemoteControlClient @Inject constructor(
     private companion object {
         const val TAG = "HonomiRemoteControl"
         const val RECONNECT_DELAY_MILLISECONDS = 3_000L
+        const val MAX_ARTWORK_DIMENSION_PX = 256
+        const val ARTWORK_JPEG_QUALITY = 75
+        const val MAX_ARTWORK_JPEG_BYTES = 300 * 1024
     }
 }
