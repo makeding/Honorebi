@@ -1,0 +1,9 @@
+<!-- Monochrome adaptation of HonomiTV/client/public/assets/images/icon.svg. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="298.341" android:viewportHeight="242.402">
+    <group android:translateX="-106.659" android:translateY="-139.085">
+        <path android:fillColor="#FFFFFFFF" android:fillType="evenOdd"
+            android:pathData="M106.659,176.378a37.293,37.293 0,0 1,37.292 -37.293H367.707A37.293,37.293 0,0 1,405 176.378V306.9A37.292,37.292 0,0 1,367.707 344.2H143.951A37.292,37.292 0,0 1,106.659 306.9ZM143.951,157.732a18.646,18.646 0,0 0,-18.646 18.646V306.9a18.646,18.646 0,0 0,18.646 18.647H367.707a18.646,18.646 0,0 0,18.647 -18.647V176.378a18.646,18.646 0,0 0,-18.647 -18.646ZM162.6,372.165a9.324,9.324 0,0 1,9.323 -9.324H339.738a9.324,9.324 0,0 1,0 18.647H171.921a9.324,9.324 0,0 1,-9.321 -9.323ZM369,297.046V185.954A9.983,9.983 0,0 0,359.046 176H154.954A9.983,9.983 0,0 0,145 185.954V297.046A9.983,9.983 0,0 0,154.954 307H359.046A9.983,9.983 0,0 0,369 297.046Z" />
+    </group>
+</vector>

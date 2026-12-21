@@ -191,7 +191,11 @@ fun ConnectionSettingsContent(
             SettingsSection("接続先") {
                 ConnectionSource.entries.filter { it != ConnectionSource.TIF }.forEachIndexed { index, entry ->
                     row(index + 1, entry.label, if (entry in configured) "設定済み" else AppStrings.SETTINGS_VALUE_UNSET,
-                        Icons.Default.Dns,
+                        when (entry) {
+                            ConnectionSource.KONOMITV -> ImageVector.vectorResource(com.beeregg2001.komorebi.R.drawable.ic_konomitv_logo)
+                            ConnectionSource.MIRAKURUN -> ImageVector.vectorResource(com.beeregg2001.komorebi.R.drawable.ic_mirakurun_logo)
+                            ConnectionSource.EDCB, ConnectionSource.TIF -> Icons.Default.Dns
+                        },
                         itemRs[index],
                         itemRs[index + 2]) {
                         origin = index + 1; source = entry; navigating = true
