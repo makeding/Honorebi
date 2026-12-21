@@ -8,14 +8,14 @@
     "armeabi-v7a": "https://github.com/makeding/Honorebi/releases/download/v1.2.13-huggy/app-armeabi-v7a-release.apk"
   },
   "beta": {
-    "versionCode": 63,
-    "versionName": "1.3.0-beta10-huggy",
-    "releaseNotes": "Honorebi 1.3.0 beta10。libass による ASS / SSA 字幕描画に対応し、SMB 外部字幕および Jellyfin・SMB の MKV 内蔵 ASS 字幕でトラック切り替えやスタイル再現（リセット処理を含む）を行えるようにしました。字幕設定・パネルの表記も「字幕の標準スタイル」へ統一しています。また、接続設定と setup-web にローカル自己署名証明書の信頼オプション（LocalNetworkTls）を追加し、KonomiTV / Mirakurun のロゴアイコンを表示するようにしました。さらに、リモート再生中の自動更新ダイアログ抑止、Jellyfin 視聴履歴カードでの「視聴済」バッジ非表示、設定「画面・外観」やホーム・放送中タブのフォーカス移動改善、不要リソース（Bouncy Castle Picnic リソース・未使用 tv_banner 画像）の削除による APK 軽量化を行いました。",
-    "apkUrl": "https://github.com/makeding/Honorebi/releases/download/v1.3.0-beta10-huggy/app-universal-release.apk",
+    "versionCode": 64,
+    "versionName": "1.3.0-beta11-huggy",
+    "releaseNotes": "Honorebi 1.3.0 beta11。日本語・英語・簡体字中国語・繁体字中国語の多言語対応（i18n）を追加し、設定の「一般 ＞ 言語」からアプリ内言語を切り替えられるようにしました（XML リソースも全言語で i18n_ 接頭辞に統一）。あわせて、Bangumi 中国語タイトル・あらすじ表示を言語設定直下へ移動し、端末のシステム言語が中国語の場合のみデフォルト ON・その他は OFF としました。また、おまけ（Omake）設定の表記を全言語で統一し、実況ワードカウンター（草・ｷﾀ━）および「今夜何見る？ガチャ」の ON/OFF 切替（デフォルト ON）を集約（計 6 項目）。さらに、ローカル自己署名証明書の信頼を有効にする際のセキュリティ警告ダイアログ追加、起動時タブ・起動時フォーカス項目の翻訳漏れ修正、Jellyfin 音楽ライブラリで「お気に入り／歌詞ありのお気に入り」を 1 列目へ配置、ホームショートカットのチャンネル選択ダイアログの UI 刷新（チャンネル番号・放送波種別バッジとフォーカス枠の改善）、手動チャプター選択追加と自動 CM スキップの改善、fribidi ビルド警告の抑制と FindTargetPmtRef のラムダ改善を行いました。",
+    "apkUrl": "https://github.com/makeding/Honorebi/releases/download/v1.3.0-beta11-huggy/app-universal-release.apk",
     "apkUrls": {
-      "arm64-v8a": "https://github.com/makeding/Honorebi/releases/download/v1.3.0-beta10-huggy/app-arm64-v8a-release.apk",
-      "armeabi-v7a": "https://github.com/makeding/Honorebi/releases/download/v1.3.0-beta10-huggy/app-armeabi-v7a-release.apk",
-      "x86_64": "https://github.com/makeding/Honorebi/releases/download/v1.3.0-beta10-huggy/app-x86_64-release.apk"
+      "arm64-v8a": "https://github.com/makeding/Honorebi/releases/download/v1.3.0-beta11-huggy/app-arm64-v8a-release.apk",
+      "armeabi-v7a": "https://github.com/makeding/Honorebi/releases/download/v1.3.0-beta11-huggy/app-armeabi-v7a-release.apk",
+      "x86_64": "https://github.com/makeding/Honorebi/releases/download/v1.3.0-beta11-huggy/app-x86_64-release.apk"
     }
   }
 }
