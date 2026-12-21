@@ -245,7 +245,7 @@ fun LiveContent(
         if ((isReturningFromPlayer || aiFocusReturnTick > 0 || overlayReturnFocusTick > 0) &&
             liveRows.isNotEmpty() && contentEntryReady
         ) {
-            val fallback = if (isReturningFromPlayer) topNavFocusRequester else contentFirstItemRequester
+            val fallback = contentFirstItemRequester
             fun consumeReturn() {
                 when {
                     isReturningFromPlayer -> onReturnFocusConsumed()

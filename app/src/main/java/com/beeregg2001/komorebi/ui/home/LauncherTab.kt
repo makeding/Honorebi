@@ -335,7 +335,7 @@ internal fun resolveTabReturnFocus(
             if (lastClickedSection != null && lastClickedItemId != null) {
                 TabFocusAction.FocusItem(tab, tabIndex, lastClickedSection, lastClickedItemId)
             } else {
-                TabFocusAction.FocusTab(tab, tabIndex)
+                TabFocusAction.FocusContentTop(tab, tabIndex)
             }
         }
 
