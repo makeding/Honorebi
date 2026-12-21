@@ -1045,10 +1045,14 @@ internal fun RecordedPlayerScreen(
                 !tiledThumbnailUrl.isNullOrBlank() &&
                 totalDurationForControls > 0L
 
+    var manuallySelectedCm by remember(recordedPlaybackToken) { mutableStateOf<ChapterInfo?>(null) }
     val performSeek: (Long) -> Unit = seek@ { targetMs: Long ->
         if (!currentPlaybackFence.accepts()) return@seek
         // プレイリスト未取得時に推測した位置へシークしない。
         if (isRecordingChasePlayback && totalDurationForControls <= 0L) return@seek
+        manuallySelectedCm = chapters.firstOrNull {
+            it.isCm && targetMs >= it.startTimeMs && targetMs < it.endTimeMs
+        }
         if (usesExtractorByteSeek && !exoPlayer.isCurrentMediaItemSeekable) {
             if (!lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return@seek
             deferredSeek.request(targetMs.coerceIn(0L,
@@ -1181,17 +1185,30 @@ internal fun RecordedPlayerScreen(
         cmSkipMode,
         chapters,
         isActuallyPlaying,
+        showControls,
+        isSeekingPreviewVisible,
+        vs.directionalSeek.isHolding,
+        vs.pendingSeekPositionMs,
+        deferredSeek.targetMs,
     ) {
-        if (!shouldRunAutoCmSkipPolling(cmSkipMode, chapters, isActuallyPlaying)) {
+        if (!shouldRunAutoCmSkipPolling(cmSkipMode, chapters, isActuallyPlaying) ||
+            showControls || isSeekingPreviewVisible || vs.directionalSeek.isHolding ||
+            vs.pendingSeekPositionMs != null || deferredSeek.targetMs != null) {
             return@LaunchedEffect
         }
         while (isActive && exoPlayer.isPlaying) {
             val cooldownRemainingMs = autoCmSkipCooldownUntilMs - SystemClock.elapsedRealtime()
             if (cooldownRemainingMs > 0L) delay(cooldownRemainingMs)
             if (!exoPlayer.isPlaying) return@LaunchedEffect
-            val targetMs = autoCmSkipTargetMs(getCurrentPositionMs(), chapters)
+            val positionMs = getCurrentPositionMs()
+            val selectedCm = manuallySelectedCm
+            if (selectedCm != null && positionMs !in selectedCm.startTimeMs until selectedCm.endTimeMs) {
+                manuallySelectedCm = null
+            }
+            val targetMs = if (manuallySelectedCm == null) autoCmSkipTargetMs(positionMs, chapters) else null
             if (targetMs != null) {
                 currentAutoCmSeek(targetMs)
+                manuallySelectedCm = null
                 currentAutoCmToast(context.getString(com.beeregg2001.komorebi.R.string.video_cm_skipped))
                 autoCmSkipCooldownUntilMs = SystemClock.elapsedRealtime() + 3_500L
             } else {
