@@ -68,6 +68,31 @@ internal fun shouldDispatchRemoteTransport(
     is HonomiRemoteCommand.EnableTemporaryNHKHide -> false
 }
 
+internal fun shouldDispatchJellyfinTransport(
+    command: String,
+    remoteContentType: String,
+    isPlaybackSwitching: Boolean,
+): Boolean = when (command) {
+    "Stop" -> true
+    "Pause",
+    "Unpause",
+    "PlayPause" -> !isPlaybackSwitching && remoteContentType != "Input"
+    "Seek",
+    "Rewind",
+    "FastForward" -> !isPlaybackSwitching && (
+        remoteContentType == "Jellyfin" ||
+            remoteContentType == "JellyfinAudio" ||
+            remoteContentType == "Recorded" ||
+            remoteContentType == "Smb"
+        )
+    "NextTrack",
+    "PreviousTrack" -> !isPlaybackSwitching && (
+        remoteContentType == "Jellyfin" ||
+            remoteContentType == "JellyfinAudio"
+        )
+    else -> false
+}
+
 /** Provides one media-session owner for the current root playback epoch. */
 @Composable
 fun RootSystemMediaSessionHost(
@@ -271,7 +296,8 @@ fun RootSystemMediaSessionHost(
             when (command) {
                 is JellyfinRemoteCommand.Transport -> {
                     val content = currentContentTypeNow?.invoke() ?: currentContentType
-                    if (content != "Jellyfin" && content != "JellyfinAudio") return@collect
+                    val switching = isPlaybackSwitchingNow?.invoke() ?: currentPlaybackSwitching
+                    if (!shouldDispatchJellyfinTransport(command.command, content, switching)) return@collect
                     when (command.command) {
                         "Stop" -> controller.stop()
                         "Pause" -> controller.pause()

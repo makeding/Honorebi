@@ -89,4 +89,26 @@ class RemoteTransportGateTest {
         assertFalse(shouldDispatchRemoteTransport(HonomiRemoteCommand.DataBroadcastKey("data"), "JellyfinAudio", false))
         assertFalse(shouldDispatchRemoteTransport(HonomiRemoteCommand.SeekRelative(10.0), "JellyfinAudio", true))
     }
+
+    @Test
+    fun jellyfinTransportAllowsHonomiTVPlaybackWithExistingSafetyGates() {
+        assertTrue(shouldDispatchJellyfinTransport("Pause", "Recorded", false))
+        assertTrue(shouldDispatchJellyfinTransport("Unpause", "Live", false))
+        assertTrue(shouldDispatchJellyfinTransport("PlayPause", "Recorded", false))
+        assertTrue(shouldDispatchJellyfinTransport("Stop", "Live", true))
+        assertFalse(shouldDispatchJellyfinTransport("Pause", "Recorded", true))
+        assertFalse(shouldDispatchJellyfinTransport("PlayPause", "Input", false))
+
+        assertTrue(shouldDispatchJellyfinTransport("Seek", "Recorded", false))
+        assertTrue(shouldDispatchJellyfinTransport("Rewind", "Smb", false))
+        assertTrue(shouldDispatchJellyfinTransport("FastForward", "Jellyfin", false))
+        assertFalse(shouldDispatchJellyfinTransport("Seek", "Live", false))
+        assertFalse(shouldDispatchJellyfinTransport("Rewind", "Live", false))
+        assertFalse(shouldDispatchJellyfinTransport("FastForward", "Recorded", true))
+
+        assertTrue(shouldDispatchJellyfinTransport("NextTrack", "Jellyfin", false))
+        assertTrue(shouldDispatchJellyfinTransport("PreviousTrack", "JellyfinAudio", false))
+        assertFalse(shouldDispatchJellyfinTransport("NextTrack", "Recorded", false))
+        assertFalse(shouldDispatchJellyfinTransport("PreviousTrack", "Live", false))
+    }
 }
