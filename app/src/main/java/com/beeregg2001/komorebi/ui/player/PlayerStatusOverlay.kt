@@ -64,10 +64,11 @@ fun PlayerWallClock(
     val currentNow by rememberUpdatedState(now)
     val currentSecondaryText by rememberUpdatedState(secondaryText)
     val lateNightWatchEnabled = LocalLateNightWatchEnabled.current
+    val context = androidx.compose.ui.platform.LocalContext.current
     fun read(): Pair<String, String> {
         val current = currentNow()
         val secondary = currentSecondaryText(current).ifBlank {
-            if (lateNightWatchEnabled) lateNightWatchMessage(current).orEmpty() else ""
+            if (lateNightWatchEnabled) lateNightWatchMessage(current)?.let(context::getString).orEmpty() else ""
         }
         return formatPlayerWallClock(current, timeFormat) to secondary
     }

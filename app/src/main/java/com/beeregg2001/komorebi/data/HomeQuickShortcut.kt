@@ -1,77 +1,78 @@
 package com.beeregg2001.komorebi.data
+import com.beeregg2001.komorebi.R
 
 import com.beeregg2001.komorebi.util.SharedGson
 import com.google.gson.reflect.TypeToken
 
 enum class HomeQuickShortcut(
-    val title: String,
-    val description: String,
+    val titleRes: Int,
+    val descriptionRes: Int,
     val supportsTif: Boolean = true,
     val requiresAppsTab: Boolean = false,
     val requiresInputSource: Boolean = false,
 ) {
     LIVE(
-        title = "ライブ",
-        description = "ライブ視聴タブを開く",
+        titleRes = R.string.shortcut_live_title,
+        descriptionRes = R.string.shortcut_live_description,
     ),
-    CHANNEL(title = "チャンネル", description = "チャンネルを直接開く"),
+    CHANNEL(titleRes = R.string.shortcut_channel_title, descriptionRes = R.string.shortcut_channel_description),
     ON_AIR(
-        title = "放送中",
-        description = "現在放送中の番組一覧",
+        titleRes = R.string.shortcut_on_air_title,
+        descriptionRes = R.string.shortcut_on_air_description,
         supportsTif = false,
     ),
     RECORDINGS(
-        title = "録画リスト",
-        description = "録画済み番組の一覧",
+        titleRes = R.string.shortcut_recordings_title,
+        descriptionRes = R.string.shortcut_recordings_description,
         supportsTif = false,
     ),
     EPG(
-        title = "番組表",
-        description = "テレビ番組表を開く",
+        titleRes = R.string.shortcut_epg_title,
+        descriptionRes = R.string.shortcut_epg_description,
     ),
     RESERVE(
-        title = "録画予約",
-        description = "録画予約・自動予約を確認",
+        titleRes = R.string.shortcut_reserve_title,
+        descriptionRes = R.string.shortcut_reserve_description,
         supportsTif = false,
     ),
     SERIES(
-        title = "シリーズ",
-        description = "録画番組のシリーズ一覧",
+        titleRes = R.string.shortcut_series_title,
+        descriptionRes = R.string.shortcut_series_description,
         supportsTif = false,
     ),
     VIDEO(
-        title = "ビデオ",
-        description = "ビデオタブを開く",
+        titleRes = R.string.shortcut_video_title,
+        descriptionRes = R.string.shortcut_video_description,
     ),
     SMB_LIBRARY(
-        title = "ファイル",
-        description = "SMB 共有フォルダを開く",
+        titleRes = R.string.shortcut_smb_library_title,
+        descriptionRes = R.string.shortcut_smb_library_description,
     ),
     JELLYFIN_LIBRARY(
-        title = "Jellyfin",
-        description = "Jellyfin ビデオライブラリを開く",
+        titleRes = R.string.shortcut_jellyfin_library_title,
+        descriptionRes = R.string.shortcut_jellyfin_library_description,
     ),
     APPS(
-        title = "アプリ",
-        description = "アプリランチャーを開く",
+        titleRes = R.string.shortcut_apps_title,
+        descriptionRes = R.string.shortcut_apps_description,
         requiresAppsTab = true,
     ),
     TV_INPUTS(
-        title = "入力切替",
-        description = "HDMI・外部入力へ切り替える",
+        titleRes = R.string.shortcut_tv_inputs_title,
+        descriptionRes = R.string.shortcut_tv_inputs_description,
         requiresInputSource = true,
     ),
     NOTIFICATIONS(
-        title = "通知センター",
-        description = "メディア・通知ドロワーを開く",
+        titleRes = R.string.shortcut_notifications_title,
+        descriptionRes = R.string.shortcut_notifications_description,
     ),
     SCREENSAVER(
-        title = "スクリーンセーバー",
-        description = "スクリーンセーバーを起動",
+        titleRes = R.string.shortcut_screensaver_title,
+        descriptionRes = R.string.shortcut_screensaver_description,
     ),
     SETTINGS(
-        title = "設定",
-        description = "Komorebi の設定を開く",
+        titleRes = R.string.shortcut_settings_title,
+        descriptionRes = R.string.shortcut_settings_description,
     );
 
     fun isAvailable(

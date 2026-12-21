@@ -227,7 +227,7 @@ fun RecordListItem(
                 verticalArrangement = Arrangement.Center
             ) {
                 Text(
-                    text = maskSpoilerTitle(
+                    text = maskSpoilerTitle(androidx.compose.ui.platform.LocalContext.current, 
                         program.title,
                         enabled = LocalSpoilerBlurEnabled.current,
                         isWatched = program.playbackPosition > 5.0,

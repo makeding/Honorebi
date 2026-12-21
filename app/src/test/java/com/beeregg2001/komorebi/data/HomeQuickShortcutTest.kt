@@ -162,8 +162,8 @@ class HomeQuickShortcutTest {
 
     @Test
     fun jellyfinLibraryShortcut_roundTripsAndHasExpectedLabels() {
-        assertEquals("Jellyfin", HomeQuickShortcut.JELLYFIN_LIBRARY.title)
-        assertEquals("Jellyfin ビデオライブラリを開く", HomeQuickShortcut.JELLYFIN_LIBRARY.description)
+        assertEquals(com.beeregg2001.komorebi.R.string.shortcut_jellyfin_library_title, HomeQuickShortcut.JELLYFIN_LIBRARY.titleRes)
+        assertEquals(com.beeregg2001.komorebi.R.string.shortcut_jellyfin_library_description, HomeQuickShortcut.JELLYFIN_LIBRARY.descriptionRes)
 
         val custom = listOf(
             HomeQuickShortcut.LIVE,

@@ -33,7 +33,6 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.*
-import com.beeregg2001.komorebi.common.AppStrings
 import com.beeregg2001.komorebi.common.safeRequestFocusWithRetry
 import com.beeregg2001.komorebi.data.model.Channel
 import com.beeregg2001.komorebi.data.model.decorateLiveProgramTitle
@@ -536,7 +535,7 @@ fun LiveErrorDialog(
                         .padding(bottom = 16.dp)
                 )
                 Text(
-                    text = AppStrings.LIVE_PLAYER_ERROR_TITLE,
+                    text = stringResource(R.string.appstrings_live_player_error_title),
                     style = MaterialTheme.typography.headlineSmall,
                     color = Color(0xFFFF5252),
                     fontWeight = FontWeight.Bold
@@ -572,7 +571,7 @@ fun LiveErrorDialog(
                         onClick = onBack,
                         modifier = Modifier.weight(1f)
                     ) {
-                        Text(AppStrings.BUTTON_BACK)
+                        Text(stringResource(R.string.appstrings_button_back))
                     }
                     DialogActionButton(
                         role = DialogActionRole.Primary,
@@ -581,7 +580,7 @@ fun LiveErrorDialog(
                             .weight(1f)
                             .focusRequester(retryButtonFocusRequester)
                     ) {
-                        Text(AppStrings.BUTTON_RETRY)
+                        Text(stringResource(R.string.appstrings_button_retry))
                     }
                 }
             }

@@ -10,6 +10,7 @@ import android.net.Uri
 import android.os.Build
 import android.util.Log
 import androidx.core.graphics.drawable.toBitmap
+import com.beeregg2001.komorebi.R
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -113,11 +114,11 @@ class AppUpdater @Inject constructor(
                     _updateState.value = UpdateState.UpToDate
                 }
             } else {
-                _updateState.value = UpdateState.Error("アップデート情報の取得に失敗しました")
+                _updateState.value = UpdateState.Error(context.getString(R.string.updater_check_failed))
             }
         } catch (e: Exception) {
             Log.e("AppUpdater", "Update check failed", e)
-            _updateState.value = UpdateState.Error("ネットワークエラーが発生しました")
+            _updateState.value = UpdateState.Error(context.getString(R.string.updater_network_error))
         } finally {
             checkMutex.unlock()
         }
@@ -134,8 +135,8 @@ class AppUpdater @Inject constructor(
             _updateState.value = UpdateState.Downloading(0)
             installPreferences.edit().remove("error").remove("result").apply()
             client.newCall(Request.Builder().url(apkUrl).build()).execute().use { response ->
-                check(response.isSuccessful) { "APKのダウンロードに失敗しました (HTTP ${response.code})" }
-                val body = checkNotNull(response.body) { "ダウンロードしたAPKが空です" }
+                check(response.isSuccessful) { context.getString(R.string.updater_download_http, response.code) }
+                val body = checkNotNull(response.body) { context.getString(R.string.updater_download_empty) }
                 val length = body.contentLength()
                 val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
                     setAppPackageName(context.packageName)
@@ -168,10 +169,10 @@ class AppUpdater @Inject constructor(
                         }
                         session.fsync(output)
                     }
-                    check(copied > 0 && (length <= 0 || copied == length)) { "APKのダウンロードが完了していません" }
+                    check(copied > 0 && (length <= 0 || copied == length)) { context.getString(R.string.updater_download_incomplete) }
                     check(installPreferences.edit().putInt("session_id", sessionId)
                         .putLong("previous_version", getCurrentVersionCode()).remove("confirmation").remove("result").commit()) {
-                        "インストール情報を保存できませんでした"
+                        context.getString(R.string.updater_save_failed)
                     }
                     _updateState.value = UpdateState.ReadyToInstall
                     val callback = Intent(context, UpdateInstallReceiver::class.java).apply {
@@ -190,7 +191,7 @@ class AppUpdater @Inject constructor(
             throw e
         } catch (e: Exception) {
             Log.e("AppUpdater", "Update staging failed", e)
-            setInstallError("更新の準備に失敗しました: ${e.localizedMessage ?: "不明なエラー"}。更新を再確認してください [UPDATE_PREPARE]")
+            setInstallError(context.getString(R.string.updater_prepare_failed, e.localizedMessage ?: context.getString(R.string.updater_unknown_error)))
         } finally {
             if (!committed && sessionId >= 0) {
                 runCatching { installer.abandonSession(sessionId) }
@@ -216,7 +217,7 @@ class AppUpdater @Inject constructor(
                 UpdateState.AwaitingInstallConfirmation(Intent.parseUri(it, 0))
             } catch (e: Exception) {
                 UpdateState.Error(
-                    "更新の確認画面を復元できませんでした。更新を再確認してください [INSTALL_RESTORE]",
+                    context.getString(R.string.updater_restore_failed),
                     installationFailure = true
                 )
             }
@@ -224,7 +225,7 @@ class AppUpdater @Inject constructor(
         if (sessionId >= 0) {
             if (context.packageManager.packageInstaller.getSessionInfo(sessionId) != null) return UpdateState.Installing
             // A missing session alone never establishes success. A late callback may still replace this error.
-            val error = "更新が完了したことを確認できませんでした。更新を再確認してください [INSTALL_INTERRUPTED]"
+            val error = context.getString(R.string.updater_interrupted)
             installPreferences.edit().putString("error", error).commit()
             return UpdateState.Error(error, installationFailure = true)
         }
@@ -264,7 +265,7 @@ class AppUpdater @Inject constructor(
         } catch (e: Exception) {
             Log.e("AppUpdater", "Install confirmation failed", e)
             lastConfirmationIntent = null
-            failConfirmation(sessionId, "確認画面を開けませんでした")
+            failConfirmation(sessionId, context.getString(R.string.updater_confirmation_open_failed))
         }
     }
 
@@ -298,7 +299,7 @@ class AppUpdater @Inject constructor(
                 @Suppress("DEPRECATION")
                 val confirmation = intent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
                 if (confirmation == null) {
-                    failConfirmation(sessionId, "確認画面がありません")
+                    failConfirmation(sessionId, context.getString(R.string.updater_confirmation_missing))
                     return
                 }
                 installPreferences.edit().putString("confirmation", confirmation.toUri(0)).commit()
@@ -317,15 +318,15 @@ class AppUpdater @Inject constructor(
                     }
                     else -> {
                         val reason = when (status) {
-                            PackageInstaller.STATUS_FAILURE_STORAGE -> "空き容量が不足しています"
-                            PackageInstaller.STATUS_FAILURE_CONFLICT -> "インストール済みアプリと署名などが一致しません"
-                            PackageInstaller.STATUS_FAILURE_INCOMPATIBLE -> "この端末に対応していないAPKです"
-                            PackageInstaller.STATUS_FAILURE_INVALID -> "APKを検証できませんでした"
-                            PackageInstaller.STATUS_FAILURE_BLOCKED -> "端末の設定またはポリシーでブロックされました"
-                            else -> "Androidがインストールを完了できませんでした"
+                            PackageInstaller.STATUS_FAILURE_STORAGE -> context.getString(R.string.updater_storage)
+                            PackageInstaller.STATUS_FAILURE_CONFLICT -> context.getString(R.string.updater_conflict)
+                            PackageInstaller.STATUS_FAILURE_INCOMPATIBLE -> context.getString(R.string.updater_incompatible)
+                            PackageInstaller.STATUS_FAILURE_INVALID -> context.getString(R.string.updater_invalid)
+                            PackageInstaller.STATUS_FAILURE_BLOCKED -> context.getString(R.string.updater_blocked)
+                            else -> context.getString(R.string.updater_android_failed)
                         }
                         Log.w("AppUpdater", "Install failed ($status): ${intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)}")
-                        setInstallError("更新をインストールできませんでした。$reason。更新を再確認してください [INSTALL_STATUS_$status]")
+                        setInstallError(context.getString(R.string.updater_install_failed, reason, status))
                     }
                 }
             }
@@ -335,7 +336,7 @@ class AppUpdater @Inject constructor(
     private fun failConfirmation(sessionId: Int, reason: String) {
         runCatching { context.packageManager.packageInstaller.abandonSession(sessionId) }
         installPreferences.edit().remove("session_id").remove("confirmation").commit()
-        setInstallError("更新を開始できませんでした。$reason。更新を再確認してください [INSTALL_CONFIRMATION]")
+        setInstallError(context.getString(R.string.updater_confirmation_failed, reason))
     }
 
     private fun setInstallError(message: String) {

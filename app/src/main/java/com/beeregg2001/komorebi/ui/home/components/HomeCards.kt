@@ -482,7 +482,7 @@ fun WatchHistoryCard(
                 verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
                 Text(
-                    text = maskSpoilerTitle(
+                    text = maskSpoilerTitle(androidx.compose.ui.platform.LocalContext.current, 
                         program.title,
                         enabled = LocalSpoilerBlurEnabled.current,
                         isWatched = history.playback_position > 5.0,

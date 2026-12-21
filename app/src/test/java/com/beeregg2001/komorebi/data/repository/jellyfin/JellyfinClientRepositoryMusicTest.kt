@@ -19,6 +19,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
+@org.junit.runner.RunWith(org.robolectric.RobolectricTestRunner::class)
+@org.robolectric.annotation.Config(application = android.app.Application::class, sdk = [28])
 class JellyfinClientRepositoryMusicTest {
 
     private lateinit var server: MockWebServer
@@ -30,6 +32,7 @@ class JellyfinClientRepositoryMusicTest {
         server = MockWebServer()
         server.start()
         repository = JellyfinClientRepository(
+            context = androidx.test.core.app.ApplicationProvider.getApplicationContext(),
             okHttpClient = OkHttpClient(),
             gson = Gson(),
         )

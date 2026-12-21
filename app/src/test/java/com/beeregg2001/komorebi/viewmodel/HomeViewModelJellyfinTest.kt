@@ -17,6 +17,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
+@org.junit.runner.RunWith(org.robolectric.RobolectricTestRunner::class)
+@org.robolectric.annotation.Config(application = android.app.Application::class, sdk = [28])
 class HomeViewModelJellyfinTest {
 
     private lateinit var server: MockWebServer
@@ -27,6 +29,7 @@ class HomeViewModelJellyfinTest {
         server = MockWebServer()
         server.start()
         repository = JellyfinClientRepository(
+            context = androidx.test.core.app.ApplicationProvider.getApplicationContext(),
             okHttpClient = OkHttpClient(),
             gson = SharedGson.instance,
         )

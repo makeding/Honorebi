@@ -48,7 +48,7 @@ class ScreensaverSetupHttpTest {
         var session: ConnectionSetupSession? = ConnectionSetupSession("screensaver-token", source = "SCREENSAVER")
         val server = embeddedServer(CIO, host = "127.0.0.1", port = 0) {
             routing {
-                connectionSetupRoutes(
+                connectionSetupRoutes(ApplicationProvider.getApplicationContext<Application>(), 
                     session = { session },
                     read = { repository.connectionSettings() },
                     save = { it: ConnectionSettingsSnapshot -> repository.saveConnectionSettings(it) },

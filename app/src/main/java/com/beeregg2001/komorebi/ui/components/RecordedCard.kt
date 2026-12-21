@@ -230,7 +230,7 @@ fun RecordedCard(
                     .padding(horizontal = 8.dp, vertical = 4.dp)
             ) {
                 Text(
-                    text = maskSpoilerTitle(
+                    text = maskSpoilerTitle(androidx.compose.ui.platform.LocalContext.current, 
                         program.title,
                         enabled = LocalSpoilerBlurEnabled.current,
                         isWatched = currentPosition > 5,

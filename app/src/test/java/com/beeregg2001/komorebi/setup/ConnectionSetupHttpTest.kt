@@ -32,7 +32,7 @@ class ConnectionSetupHttpTest {
         var logouts = 0
         val server = embeddedServer(CIO, host = "127.0.0.1", port = 0) {
             routing {
-                connectionAccountRoutes({ active }, { ConnectionAccountSettings(user) }, { "https://tv.example.org:443" },
+                connectionAccountRoutes(ApplicationProvider.getApplicationContext<Application>(), { active }, { ConnectionAccountSettings(user) }, { "https://tv.example.org:443" },
                     {
                         creates++
                         com.beeregg2001.komorebi.data.model.DeviceAuthRequest("private-device-code", "USERCODE",
@@ -84,11 +84,11 @@ class ConnectionSetupHttpTest {
         val browserFinished = java.util.concurrent.CountDownLatch(1)
         val server = embeddedServer(CIO, host = "127.0.0.1", port = if (browserPreview) 8081 else 0) {
             routing {
-                connectionSetupRoutes({ session }, { repository.connectionSettings() },
+                connectionSetupRoutes(ApplicationProvider.getApplicationContext<Application>(), { session }, { repository.connectionSettings() },
                     { repository.saveConnectionSettings(it) },
                     { path -> context.assets.open(path).use { it.readBytes() } })
                 if (browserPreview) {
-                    connectionAccountRoutes({ session }, { ConnectionAccountSettings() }, { "https://changed.example.org:443" },
+                    connectionAccountRoutes(ApplicationProvider.getApplicationContext<Application>(), { session }, { ConnectionAccountSettings() }, { "https://changed.example.org:443" },
                         { error("Browser acceptance does not contact a provider") }, { _, _ -> ConnectionAccountSettings() }, {})
                     post("/__test__/finish") {
                         if (session?.accepts(call.request.headers["X-Setup-Token"]) == true) {
@@ -220,7 +220,7 @@ class ConnectionSetupHttpTest {
         var lastPassword: String? = null
         val server = embeddedServer(CIO, host = "127.0.0.1", port = 0) {
             routing {
-                connectionSetupRoutes(
+                connectionSetupRoutes(ApplicationProvider.getApplicationContext<Application>(), 
                     session = { session },
                     read = { repository.connectionSettings() },
                     save = { repository.saveConnectionSettings(it) },
@@ -290,7 +290,7 @@ class ConnectionSetupHttpTest {
         var lastRequest: JellyfinConnectionTestRequest? = null
         val server = embeddedServer(CIO, host = "127.0.0.1", port = 0) {
             routing {
-                connectionSetupRoutes(
+                connectionSetupRoutes(ApplicationProvider.getApplicationContext<Application>(), 
                     session = { session },
                     read = { repository.connectionSettings() },
                     save = { repository.saveConnectionSettings(it) },
@@ -356,7 +356,7 @@ class ConnectionSetupHttpTest {
         var lastLoginReq: JellyfinLoginRequest? = null
         val server = embeddedServer(CIO, host = "127.0.0.1", port = 0) {
             routing {
-                connectionSetupRoutes(
+                connectionSetupRoutes(ApplicationProvider.getApplicationContext<Application>(), 
                     session = { session },
                     read = { repository.connectionSettings() },
                     save = { repository.saveConnectionSettings(it) },

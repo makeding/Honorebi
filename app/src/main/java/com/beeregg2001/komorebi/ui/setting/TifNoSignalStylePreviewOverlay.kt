@@ -218,7 +218,7 @@ internal fun TifNoSignalStylePreviewOverlay(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         Text(
-                            text = previewStyle.label,
+                            text = stringResource(previewStyle.labelRes),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                             color = Color.White,
@@ -242,7 +242,7 @@ internal fun TifNoSignalStylePreviewOverlay(
                                         .border(1.dp, Color.White.copy(alpha = 0.6f), CircleShape),
                                 )
                                 Text(
-                                    text = stringResource(R.string.setting_text_0f57a097ff4b , previewAccentColor.label),
+                                    text = stringResource(R.string.setting_text_0f57a097ff4b , stringResource(previewAccentColor.labelRes)),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = Color.White.copy(alpha = 0.90f),
                                     maxLines = 1,
@@ -268,7 +268,7 @@ internal fun TifNoSignalStylePreviewOverlay(
                     }
 
                     Text(
-                        text = previewStyle.description,
+                        text = stringResource(previewStyle.descriptionRes),
                         style = MaterialTheme.typography.bodySmall,
                         color = Color.White.copy(alpha = 0.80f),
                         textAlign = TextAlign.Center,

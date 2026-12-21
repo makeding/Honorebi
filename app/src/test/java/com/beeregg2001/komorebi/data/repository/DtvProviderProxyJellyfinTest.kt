@@ -75,6 +75,7 @@ class DtvProviderProxyJellyfinTest {
             context = context,
         )
         jellyfinRepository = JellyfinClientRepository(
+            context = androidx.test.core.app.ApplicationProvider.getApplicationContext(),
             okHttpClient = okHttp,
             gson = gson,
         )

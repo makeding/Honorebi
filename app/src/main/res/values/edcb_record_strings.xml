@@ -1,0 +1,12 @@
+<resources>
+    <string name="edcb_resolver_http_error">HTTP Error %1$d\nresolver.lua へのアクセスに失敗しました。\nファイルが正しく配置されているか確認してください。</string>
+    <string name="edcb_resolver_invalid_json">resolver.lua の応答が不正(非JSON)です。\nファイルが正しく配置されているか確認してください。\n[詳細]: %1$s</string>
+    <string name="edcb_resolver_detected_path">\nEDCB上の実際のパス: %1$s\n(設定画面の録画フォルダのマッピング設定を確認してください)</string>
+    <string name="edcb_resolver_error">Komorebi Resolver エラー:\n%1$s</string>
+    <string name="edcb_original_direct">オリジナル (Direct)</string>
+    <string name="edcb_connection_failed">EDCBとの通信に失敗しました。</string>
+    <string name="edcb_record_invalid">録画情報が見つからないか、開始時刻が不正です。</string>
+    <string name="edcb_jikkyo_unsupported">このチャンネルは実況(過去ログ)に対応していません。</string>
+    <string name="edcb_jikkyo_http_error">NX-Jikkyo APIエラー: HTTP %1$d</string>
+    <string name="edcb_jikkyo_api_error">NX-Jikkyo APIエラー: %1$s</string>
+</resources>

@@ -21,7 +21,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
-import com.beeregg2001.komorebi.common.AppStrings
 import com.beeregg2001.komorebi.common.safeRequestFocus
 import com.beeregg2001.komorebi.data.ConnectionSource
 import com.beeregg2001.komorebi.data.ConnectionSourcePolicy
@@ -104,7 +103,7 @@ fun ConnectionSettingsContent(
             when {
                 source != null -> context.getString(R.string.setting_text_5579e5bd41bb , source!!.label)
                 jellyfinDetail -> context.getString(R.string.setting_text_d292aa21d26b)
-                else -> AppStrings.SETTINGS_CATEGORY_CONNECTION
+                else -> context.getString(R.string.appstrings_settings_category_connection)
             },
             style = MaterialTheme.typography.headlineMedium, color = colors.textPrimary,
             fontWeight = FontWeight.Bold)
@@ -119,7 +118,7 @@ fun ConnectionSettingsContent(
                     modifier = Modifier.focusRequester(discoveryFocus).focusProperties {
                         left = sidebarR; up = itemRs[1]; down = itemRs[2]
                     }, onClick = { onClick(discoveryFocus); onSearchServers(true) })
-                row(2, context.getString(R.string.setting_text_9b5458c5d63d), prefs.jellyfinUrl.ifBlank { AppStrings.SETTINGS_VALUE_UNSET }, Icons.Default.Link,
+                row(2, context.getString(R.string.setting_text_9b5458c5d63d), prefs.jellyfinUrl.ifBlank { context.getString(R.string.appstrings_settings_value_unset) }, Icons.Default.Link,
                     discoveryFocus, itemRs[3]) { onEdit("Jellyfin (サーバー URL)", prefs.jellyfinUrl) }
             }
             SettingsSection(context.getString(R.string.setting_text_ae3ae477dde2)) {
@@ -163,7 +162,7 @@ fun ConnectionSettingsContent(
                     ConnectionSource.MIRAKURUN -> prefs.mirakurunPort
                     ConnectionSource.TIF -> error("TV input has no network port")
                 }
-                row(2, context.getString(R.string.setting_text_b2197f34b8dd), host.ifBlank { AppStrings.SETTINGS_VALUE_UNSET }, Icons.Default.Link,
+                row(2, context.getString(R.string.setting_text_b2197f34b8dd), host.ifBlank { context.getString(R.string.appstrings_settings_value_unset) }, Icons.Default.Link,
                     if (detail == ConnectionSource.KONOMITV) discoveryFocus else itemRs[1], itemRs[3]) { onEdit("${detail.label} (IPアドレス)", host) }
                 val portKey = if (detail == ConnectionSource.EDCB) "TCPポート" else "ポート"
                 val portTitle = context.getString(if (detail == ConnectionSource.EDCB) R.string.setting_connection_tcp_label else R.string.setting_connection_port_label)
@@ -195,7 +194,7 @@ fun ConnectionSettingsContent(
             row(0, context.getString(R.string.setting_text_8b8e9508a75e), "", Icons.Default.QrCode, FocusRequester.Cancel, itemRs[1]) { onWebSetup(null) }
             SettingsSection(context.getString(R.string.setting_text_e9f5741c1c36)) {
                 ConnectionSource.entries.filter { it != ConnectionSource.TIF }.forEachIndexed { index, entry ->
-                    row(index + 1, entry.label, if (entry in configured) context.getString(R.string.setting_text_d438a5e4cc65) else AppStrings.SETTINGS_VALUE_UNSET,
+                    row(index + 1, entry.label, if (entry in configured) context.getString(R.string.setting_text_d438a5e4cc65) else context.getString(R.string.appstrings_settings_value_unset),
                         when (entry) {
                             ConnectionSource.KONOMITV -> ImageVector.vectorResource(com.beeregg2001.komorebi.R.drawable.ic_konomitv_logo)
                             ConnectionSource.MIRAKURUN -> ImageVector.vectorResource(com.beeregg2001.komorebi.R.drawable.ic_mirakurun_logo)
@@ -219,7 +218,7 @@ fun ConnectionSettingsContent(
                         }
                     }
                     prefs.jellyfinUrl.isNotBlank() -> context.getString(R.string.setting_text_8a85b6ca081a)
-                    else -> AppStrings.SETTINGS_VALUE_UNSET
+                    else -> context.getString(R.string.appstrings_settings_value_unset)
                 }
                 row(4, "Jellyfin", jellyfinStatus,
                     ImageVector.vectorResource(com.beeregg2001.komorebi.R.drawable.ic_jellyfin_logo), itemRs[3], itemRs[5]) {
@@ -229,7 +228,7 @@ fun ConnectionSettingsContent(
             val selected = ConnectionSourcePolicy.resolve(prefs.backendType, selectable)
             SettingsSection(context.getString(R.string.setting_text_38c8f72777e6)) {
                 row(5, context.getString(R.string.setting_text_38c8f72777e6),
-                    selectable.firstOrNull { it.backend == selected }?.label ?: AppStrings.SETTINGS_VALUE_UNSET,
+                    selectable.firstOrNull { it.backend == selected }?.label ?: context.getString(R.string.appstrings_settings_value_unset),
                     Icons.Default.CheckCircle, itemRs[4],
                     if (selected == ConnectionSource.TIF.backend) tifFirst else itemRs[6], enabled = canSelectMain) {
                     onSelectBackend(selectable)

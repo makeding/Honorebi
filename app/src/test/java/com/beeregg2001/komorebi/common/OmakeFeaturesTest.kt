@@ -7,9 +7,13 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import java.time.ZoneId
 import java.time.ZonedDateTime
 
+@RunWith(RobolectricTestRunner::class)
 class OmakeFeaturesTest {
 
     private fun testChannel(
@@ -46,58 +50,58 @@ class OmakeFeaturesTest {
     fun maskSpoilerTitle_masksQuotedAndEpisodeSubtitlesForUnwatchedOnly() {
         assertEquals(
             "作品名 第12話「██████」",
-            maskSpoilerTitle("作品名 第12話「主人公死す！」", enabled = true, isWatched = false),
+            maskSpoilerTitle(RuntimeEnvironment.getApplication(), "作品名 第12話「主人公死す！」", enabled = true, isWatched = false),
         )
         assertEquals(
             "作品名 第12話（ネタバレ防止中）",
-            maskSpoilerTitle("作品名 第12話 衝撃の最終回", enabled = true, isWatched = false),
+            maskSpoilerTitle(RuntimeEnvironment.getApplication(), "作品名 第12話 衝撃の最終回", enabled = true, isWatched = false),
         )
         assertEquals(
             "作品名 第12話（ネタバレ防止中） [終]",
-            maskSpoilerTitle("作品名 第12話 衝撃の最終回 [終]", enabled = true, isWatched = false),
+            maskSpoilerTitle(RuntimeEnvironment.getApplication(), "作品名 第12話 衝撃の最終回 [終]", enabled = true, isWatched = false),
         )
         assertEquals(
             "FX戦士くるみちゃん #12 [終]",
-            maskSpoilerTitle("FX戦士くるみちゃん #12 [終]", enabled = true, isWatched = false),
+            maskSpoilerTitle(RuntimeEnvironment.getApplication(), "FX戦士くるみちゃん #12 [終]", enabled = true, isWatched = false),
         )
         assertEquals(
             "FX戦士くるみちゃん #12 [終][無]",
-            maskSpoilerTitle("FX戦士くるみちゃん #12 [終][無]", enabled = true, isWatched = false),
+            maskSpoilerTitle(RuntimeEnvironment.getApplication(), "FX戦士くるみちゃん #12 [終][無]", enabled = true, isWatched = false),
         )
         assertEquals(
             "FX戦士くるみちゃん #12 (再)",
-            maskSpoilerTitle("FX戦士くるみちゃん #12 (再)", enabled = true, isWatched = false),
+            maskSpoilerTitle(RuntimeEnvironment.getApplication(), "FX戦士くるみちゃん #12 (再)", enabled = true, isWatched = false),
         )
         assertEquals(
             "FX戦士くるみちゃん #12 🈡",
-            maskSpoilerTitle("FX戦士くるみちゃん #12 🈡", enabled = true, isWatched = false),
+            maskSpoilerTitle(RuntimeEnvironment.getApplication(), "FX戦士くるみちゃん #12 🈡", enabled = true, isWatched = false),
         )
         assertEquals(
             "作品名 第12話「主人公死す！」",
-            maskSpoilerTitle("作品名 第12話「主人公死す！」", enabled = true, isWatched = true),
+            maskSpoilerTitle(RuntimeEnvironment.getApplication(), "作品名 第12話「主人公死す！」", enabled = true, isWatched = true),
         )
         assertEquals(
             "作品名 第12話「主人公死す！」",
-            maskSpoilerTitle("作品名 第12話「主人公死す！」", enabled = false, isWatched = false),
+            maskSpoilerTitle(RuntimeEnvironment.getApplication(), "作品名 第12話「主人公死す！」", enabled = false, isWatched = false),
         )
         assertEquals(
             "第12話（ネタバレ防止中）",
-            maskSpoilerSubtitle("衝撃の最終回", episodeNumber = "12", enabled = true, isWatched = false),
+            maskSpoilerSubtitle(RuntimeEnvironment.getApplication(), "衝撃の最終回", episodeNumber = "12", enabled = true, isWatched = false),
         )
         assertEquals(
             "（ネタバレ防止中）",
-            maskSpoilerSubtitle("衝撃の最終回", episodeNumber = null, enabled = true, isWatched = false),
+            maskSpoilerSubtitle(RuntimeEnvironment.getApplication(), "衝撃の最終回", episodeNumber = null, enabled = true, isWatched = false),
         )
         assertEquals(
             "衝撃の最終回",
-            maskSpoilerSubtitle("衝撃の最終回", episodeNumber = "12", enabled = true, isWatched = true),
+            maskSpoilerSubtitle(RuntimeEnvironment.getApplication(), "衝撃の最終回", episodeNumber = "12", enabled = true, isWatched = true),
         )
         assertNull(
-            maskSpoilerSubtitle(" ", episodeNumber = "12", enabled = true, isWatched = false),
+            maskSpoilerSubtitle(RuntimeEnvironment.getApplication(), " ", episodeNumber = "12", enabled = true, isWatched = false),
         )
         assertEquals(
             "[終]",
-            maskSpoilerSubtitle("[終]", episodeNumber = "12", enabled = true, isWatched = false),
+            maskSpoilerSubtitle(RuntimeEnvironment.getApplication(), "[終]", episodeNumber = "12", enabled = true, isWatched = false),
         )
     }
 
@@ -181,7 +185,7 @@ class OmakeFeaturesTest {
         val summary = summarizeUnwatchedBacklog(listOf(p1, p2, p3))
         assertNotNull(summary)
         assertEquals(2, summary!!.count)
-        assertEquals("未視聴 2本 · 合計 1時間30分", summary.label)
+        assertEquals("未視聴 2本 · 合計 1時間30分", summary.label(RuntimeEnvironment.getApplication()))
     }
 
     @Test
@@ -221,13 +225,13 @@ class OmakeFeaturesTest {
     @Test
     fun jikkyoWordCounter_countsKusaAndKita() {
         val counter = JikkyoWordCounter()
-        assertNull(counter.formatSummary())
+        assertNull(counter.formatSummary(RuntimeEnvironment.getApplication()))
         counter.record("草生える")
         counter.record("ｗｗｗ")
         counter.record("ｷﾀ━━━━━━(ﾟ∀ﾟ)━━━━━━!!!!")
         counter.record("普通のコメント")
         assertEquals(2, counter.kusaCount)
         assertEquals(1, counter.kitaCount)
-        assertEquals("実況戦績: 草 2回 · ｷﾀ━ 1回", counter.formatSummary())
+        assertEquals("実況戦績: 草 2回 · ｷﾀ━ 1回", counter.formatSummary(RuntimeEnvironment.getApplication()))
     }
 }

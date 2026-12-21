@@ -364,7 +364,7 @@ private fun SmbPlayerContent(
         },
         onPlayerErrorRecovery = { failedPlayer, error ->
             positionMs = currentPositionMs(failedPlayer, positionMs)
-            val failure = smbPlaybackFailure(error)
+            val failure = smbPlaybackFailure(appContext, error)
             when (recoveryPolicy.onPlayerError()) {
                 SmbPlaybackRecoveryDecision.Reprepare -> {
                     sourceRequest = PlaybackSourceRequest.Pending(failure)
@@ -502,7 +502,7 @@ private fun SmbPlayerContent(
                                 QuickSwitchEpisodeItem(
                                     id = video.path,
                                     title = SmbTitleFormatter.formatTitle(video.name, titleMode),
-                                    subtitle = if (video.path == item.path) "再生中" else "",
+                                    subtitle = if (video.path == item.path) appContext.getString(R.string.smb_player_now_playing) else "",
                                     isCurrent = video.path == item.path,
                                     onSelect = {
                                         if (video.path != item.path) {
@@ -532,12 +532,12 @@ private fun SmbPlayerContent(
             if (sortedVideos.size > 1) {
                 listOf(
                     QuickSwitchSection(
-                        title = currentFolderName.ifBlank { "フォルダ内" },
+                        title = currentFolderName.ifBlank { appContext.getString(R.string.smb_player_folder) },
                         items = sortedVideos.map { video ->
                             QuickSwitchEpisodeItem(
                                 id = video.path,
                                 title = SmbTitleFormatter.formatTitle(video.name, titleMode),
-                                subtitle = if (video.path == item.path) "再生中" else "",
+                                subtitle = if (video.path == item.path) appContext.getString(R.string.smb_player_now_playing) else "",
                                 isCurrent = video.path == item.path,
                                 onSelect = {
                                     if (video.path != item.path) {
@@ -644,7 +644,7 @@ private fun SmbPlayerContent(
                         val format = group.getTrackFormat(trackIdx)
                         val label = format.label?.takeIf { it.isNotBlank() }
                             ?: format.language?.takeIf { it.isNotBlank() && it != C.LANGUAGE_UNDETERMINED }
-                            ?: "内蔵字幕 ${trackIdx + 1}"
+                            ?: appContext.getString(R.string.smb_player_embedded_subtitle, trackIdx + 1)
                         SmbSubtitleTrack(
                             id = "emb:$groupIdx:$trackIdx",
                             label = label,
@@ -739,7 +739,7 @@ private fun SmbPlayerContent(
                 val clamped = PLAYBACK_SPEEDS.minByOrNull { kotlin.math.abs(it - speed) } ?: 1.0f
                 state.currentSpeed = clamped
                 player.setPlaybackSpeed(clamped)
-                onShowToast("速度: ${clamped}x")
+                onShowToast(appContext.getString(R.string.smb_player_speed, clamped))
                 settingsViewModel.updateVideoPlaybackSpeed(clamped)
             },
             cyclePlaybackSpeed = {
@@ -953,7 +953,7 @@ private fun SmbPlayerContent(
             seriesPrograms = emptyList(),
             quickPrograms = emptyList(),
             quickSwitchSections = smbQuickSwitchSections,
-            quickSelectionSubtitle = if (smbQuickSwitchSections.size > 1) "全シーズン / 話数" else "フォルダ内一覧",
+            quickSelectionSubtitle = stringResource(if (smbQuickSwitchSections.size > 1) R.string.smb_player_all_seasons else R.string.smb_player_folder_list),
             backendType = "",
             konomiIp = "",
             konomiPort = "",
@@ -1068,13 +1068,13 @@ private fun SmbPlayerContent(
                 onSelectOff = {
                     state.isSubtitleEnabled = false
                     settingsViewModel.updateSmbSubtitleEnabled(false)
-                    onShowToast("字幕: OFF")
+                    onShowToast(appContext.getString(R.string.smb_player_subtitles_off))
                 },
                 onSelectTrack = { track ->
                     selectedSmbSubtitleId = track.id
                     state.isSubtitleEnabled = true
                     settingsViewModel.updateSmbSubtitleEnabled(true)
-                    onShowToast("字幕: ${track.label}")
+                    onShowToast(appContext.getString(R.string.smb_player_subtitle_selected, track.label))
                 },
                 onOpenFilePicker = {
                     isSubtitlePickerOpen = true
@@ -1108,7 +1108,7 @@ private fun SmbPlayerContent(
                     state.isSubtitleEnabled = true
                     settingsViewModel.updateSmbSubtitleEnabled(true)
                     isSubtitlePickerOpen = false
-                    onShowToast("字幕を読み込みました: ${loaded.label}")
+                    onShowToast(appContext.getString(R.string.smb_player_subtitle_loaded, loaded.label))
                 },
                 onDismiss = { isSubtitlePickerOpen = false },
             )
@@ -1117,7 +1117,7 @@ private fun SmbPlayerContent(
             SmbSubtitleShiftHud(
                 shiftMs = smbSubtitleShiftMs,
                 isPlaying = state.isPlayerPlaying,
-                trackLabel = activeSmbSubtitleTrack?.label ?: "外部字幕",
+                trackLabel = activeSmbSubtitleTrack?.label ?: stringResource(R.string.smb_player_external_subtitle),
                 onShiftChange = { smbSubtitleShiftMs = it },
                 onTogglePlayPause = {
                     if (player.isPlaying) player.pause() else player.play()
@@ -1170,8 +1170,8 @@ private fun SmbPlayerContent(
             PlaybackSourceFeedback(
                 request = sourceRequest,
                 modifier = Modifier.align(Alignment.Center),
-                loadingText = "ファイルを読み込んでいます…",
-                failureText = "ファイルを再生できませんでした。",
+                loadingText = stringResource(R.string.smb_player_loading),
+                failureText = stringResource(R.string.smb_player_failed),
                 onRetry = retry@{
                     val failure = (sourceRequest as? PlaybackSourceRequest.Failed)?.failure
                         ?: return@retry
@@ -1195,23 +1195,23 @@ private fun currentPositionMs(player: Player, fallback: Long): Long =
 private fun smbSeekTarget(targetMs: Long, durationMs: Long): Long =
     if (durationMs > 0L) targetMs.coerceIn(0L, durationMs) else targetMs.coerceAtLeast(0L)
 
-internal fun smbPlaybackFailure(error: PlaybackException): UserFacingFailure {
-    val message = when (error.errorCode) {
+internal fun smbPlaybackFailure(context: android.content.Context, error: PlaybackException): UserFacingFailure {
+    val message = context.getString(when (error.errorCode) {
         PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED,
         PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT ->
-            "SMB サーバーと通信できません。接続を確認して再試行してください。"
+            R.string.smb_player_error_network
         PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND ->
-            "ファイルが見つかりません。保存場所を確認してください。"
+            R.string.smb_player_error_missing
         PlaybackException.ERROR_CODE_IO_NO_PERMISSION ->
-            "ファイルを読み取る権限がありません。SMB の接続設定を確認してください。"
+            R.string.smb_player_error_permission
         PlaybackException.ERROR_CODE_DECODING_FAILED,
         PlaybackException.ERROR_CODE_DECODER_INIT_FAILED,
         PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED ->
-            "この映像または音声をデコードできません。"
+            R.string.smb_player_error_decode
         PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED,
         PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED ->
-            "このファイル形式を解析できません。"
-        else -> "ファイルの再生に失敗しました。再試行するか、一覧に戻ってください。"
-    }
+            R.string.smb_player_error_format
+        else -> R.string.smb_player_error_general
+    })
     return UserFacingFailure(message, "SMB_${error.errorCodeName}")
 }

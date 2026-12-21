@@ -54,7 +54,7 @@ internal fun NextEpisodeCountdownOverlay(
     onCancel: () -> Unit
 ) {
     NextEpisodeCountdownOverlay(
-        title = maskSpoilerTitle(
+        title = maskSpoilerTitle(androidx.compose.ui.platform.LocalContext.current, 
             program.title,
             enabled = LocalSpoilerBlurEnabled.current,
             isWatched = program.playbackPosition > 5.0,

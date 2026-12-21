@@ -79,6 +79,7 @@ private inline fun <T> runJellyfinRequest(block: () -> T): Result<T> =
 
 @Singleton
 class JellyfinClientRepository @Inject constructor(
+    @dagger.hilt.android.qualifiers.ApplicationContext private val context: android.content.Context,
     @Named("access") private val okHttpClient: OkHttpClient,
     private val gson: Gson,
 ) {
@@ -91,7 +92,7 @@ class JellyfinClientRepository @Inject constructor(
         val baseUrl = parseBaseUrl(serverUrl)
         val trimmedUser = username.trim()
         if (trimmedUser.isEmpty()) {
-            throw JellyfinApiException("Jellyfin のユーザー名が入力されていません。")
+            throw JellyfinApiException(context.getString(com.beeregg2001.komorebi.R.string.jellyfin_username_missing))
         }
 
         val url = baseUrl.newBuilder()
@@ -108,11 +109,11 @@ class JellyfinClientRepository @Inject constructor(
             .post(bodyJson.toRequestBody(JSON_MEDIA_TYPE))
             .build()
 
-        val payload = executeJson<JellyfinAuthResponse>(request, authErrorMessage = "Jellyfin のユーザー名またはパスワードが正しくありません。")
+        val payload = executeJson<JellyfinAuthResponse>(request, authErrorMessage = context.getString(com.beeregg2001.komorebi.R.string.jellyfin_invalid_credentials))
         val accessToken = payload.accessToken?.takeIf { it.isNotBlank() }
-            ?: throw JellyfinApiException("Jellyfin の認証応答が不正です。")
+            ?: throw JellyfinApiException(context.getString(com.beeregg2001.komorebi.R.string.jellyfin_auth_invalid_response))
         val userId = payload.user?.id?.takeIf { it.isNotBlank() }
-            ?: throw JellyfinApiException("Jellyfin の認証応答にユーザー ID が含まれていません。")
+            ?: throw JellyfinApiException(context.getString(com.beeregg2001.komorebi.R.string.jellyfin_auth_user_id_missing))
 
         JellyfinAuthResult(
             userId = userId,
@@ -180,7 +181,7 @@ class JellyfinClientRepository @Inject constructor(
 
             val pageResponse = executeJson<JellyfinProgramsResponse>(request)
             val page = pageResponse.items
-                ?: throw JellyfinApiException("Jellyfin の番組表応答が不正です。")
+                ?: throw JellyfinApiException(context.getString(com.beeregg2001.komorebi.R.string.jellyfin_invalid_guide_response))
             collected.addAll(page)
 
             val total = pageResponse.totalRecordCount
@@ -232,7 +233,7 @@ class JellyfinClientRepository @Inject constructor(
         val baseUrl = requireReadyConfig(config)
         val upstreamId = stripChannelPrefix(upstreamOrPrefixedChannelId)
         if (upstreamId.isBlank()) {
-            throw JellyfinApiException("Jellyfin のチャンネル ID が不正です。")
+            throw JellyfinApiException(context.getString(com.beeregg2001.komorebi.R.string.jellyfin_invalid_channel_id))
         }
 
         val url = baseUrl.newBuilder()
@@ -250,15 +251,15 @@ class JellyfinClientRepository @Inject constructor(
 
         val payload = executeJson<JellyfinPlaybackInfoResponse>(request)
         val mediaSource = payload.mediaSources?.firstOrNull()
-            ?: throw JellyfinApiException("Jellyfin が再生可能な Live TV ストリームを返しませんでした。")
+            ?: throw JellyfinApiException(context.getString(com.beeregg2001.komorebi.R.string.jellyfin_no_live_stream))
 
         val rawStreamUrl = mediaSource.transcodingUrl?.takeIf { it.isNotBlank() }
             ?: mediaSource.directStreamUrl?.takeIf { it.isNotBlank() }
             ?: mediaSource.path?.takeIf { it.isNotBlank() }
-            ?: throw JellyfinApiException("Jellyfin の再生 URL を取得できませんでした。")
+            ?: throw JellyfinApiException(context.getString(com.beeregg2001.komorebi.R.string.jellyfin_playback_url_missing))
 
         val resolvedUrl = baseUrl.resolve(rawStreamUrl)
-            ?: throw JellyfinApiException("Jellyfin の再生 URL を解決できませんでした。")
+            ?: throw JellyfinApiException(context.getString(com.beeregg2001.komorebi.R.string.jellyfin_playback_url_resolve_failed))
 
         val pathLower = resolvedUrl.encodedPath.lowercase()
         val streamType = if (pathLower.contains(".m3u8") || pathLower.contains("hls")) {
@@ -314,7 +315,7 @@ class JellyfinClientRepository @Inject constructor(
             .addQueryParameter("Fields", VOD_ITEM_FIELDS)
             .build()
         val item = executeJson<JellyfinVodItemDto>(authorizedRequestBuilder(url, baseUrl, config).get().build())
-        requireNotNull(mapVodItem(item)) { "Jellyfin のアイテムを取得できませんでした。" }
+        requireNotNull(mapVodItem(item)) { context.getString(com.beeregg2001.komorebi.R.string.jellyfin_item_fetch_failed) }
     }
 
     suspend fun getRemoteItems(config: JellyfinServerConfig, itemIds: List<String>): Result<List<JellyfinVodItem>> = runJellyfinRequest {
@@ -331,7 +332,7 @@ class JellyfinClientRepository @Inject constructor(
             val response = executeJson<JellyfinItemsResponse>(authorizedRequestBuilder(url, baseUrl, config).get().build())
             response.items.orEmpty().mapNotNull(::mapVodItem)
         }.associateBy { it.id }
-        itemIds.map { requireNotNull(items[it]) { "Jellyfin のアイテムを取得できませんでした。" } }
+        itemIds.map { requireNotNull(items[it]) { context.getString(com.beeregg2001.komorebi.R.string.jellyfin_item_fetch_failed) } }
     }
 
     suspend fun getVodItems(
@@ -532,7 +533,7 @@ class JellyfinClientRepository @Inject constructor(
     ): Result<List<JellyfinVodItem>> = runCatching {
         val cleanAlbumId = albumId.trim()
         if (cleanAlbumId.isEmpty()) {
-            throw JellyfinApiException("Jellyfin のアルバム ID が不正です。")
+            throw JellyfinApiException(context.getString(com.beeregg2001.komorebi.R.string.jellyfin_invalid_album_id))
         }
         queryUserItems(
             config = config,
@@ -553,7 +554,7 @@ class JellyfinClientRepository @Inject constructor(
     ): Result<List<JellyfinVodItem>> = runCatching {
         val cleanArtistId = artistId.trim()
         if (cleanArtistId.isEmpty()) {
-            throw JellyfinApiException("Jellyfin のアーティスト ID が不正です。")
+            throw JellyfinApiException(context.getString(com.beeregg2001.komorebi.R.string.jellyfin_invalid_artist_id))
         }
         queryUserItems(
             config = config,
@@ -584,7 +585,7 @@ class JellyfinClientRepository @Inject constructor(
         val baseUrl = requireReadyConfig(config)
         val cleanPlaylistId = playlistId.trim()
         if (cleanPlaylistId.isEmpty()) {
-            throw JellyfinApiException("Jellyfin のプレイリスト ID が不正です。")
+            throw JellyfinApiException(context.getString(com.beeregg2001.komorebi.R.string.jellyfin_invalid_playlist_id))
         }
         val url = baseUrl.newBuilder()
             .addPathSegments("Playlists/$cleanPlaylistId/Items")
@@ -627,7 +628,7 @@ class JellyfinClientRepository @Inject constructor(
         val baseUrl = requireReadyConfig(config)
         val cleanItemId = itemId.trim()
         if (cleanItemId.isEmpty()) {
-            throw JellyfinApiException("Jellyfin のアイテム ID が不正です。")
+            throw JellyfinApiException(context.getString(com.beeregg2001.komorebi.R.string.jellyfin_invalid_item_id))
         }
         val url = baseUrl.newBuilder()
             .addPathSegments("Audio/$cleanItemId/Lyrics")
@@ -651,7 +652,7 @@ class JellyfinClientRepository @Inject constructor(
         val response = try {
             gson.fromJson(rawBody, JellyfinLyricsResponse::class.java)
         } catch (e: Exception) {
-            throw JellyfinApiException("Jellyfin の歌詞データ解析に失敗しました。", cause = e)
+            throw JellyfinApiException(context.getString(com.beeregg2001.komorebi.R.string.jellyfin_lyrics_parse_failed), cause = e)
         } ?: return@runCatching emptyList()
 
         response.lyrics.orEmpty().mapNotNull { line ->
@@ -675,9 +676,9 @@ class JellyfinClientRepository @Inject constructor(
             val request = authorizedRequestBuilder(rubyUrl, baseUrl, config)
                 .post(body.toRequestBody(JSON_MEDIA_TYPE)).build()
             val ruby = executeJson<JellyfinRubyResponse>(request).lines
-            require(ruby.size == batch.size) { "HLrcLib の歌詞注音応答が不正です。" }
+            require(ruby.size == batch.size) { context.getString(com.beeregg2001.komorebi.R.string.jellyfin_ruby_invalid_response) }
             batch.zip(ruby) { line, spans ->
-                require(spans.joinToString("") { it.text } == line.text) { "HLrcLib の歌詞注音が原文と一致しません。" }
+                require(spans.joinToString("") { it.text } == line.text) { context.getString(com.beeregg2001.komorebi.R.string.jellyfin_ruby_mismatch) }
                 line.copy(ruby = spans)
             }
         }
@@ -691,7 +692,7 @@ class JellyfinClientRepository @Inject constructor(
         val baseUrl = requireReadyConfig(config)
         val cleanItemId = itemId.trim()
         if (cleanItemId.isEmpty()) {
-            throw JellyfinApiException("Jellyfin のアイテム ID が不正です。")
+            throw JellyfinApiException(context.getString(com.beeregg2001.komorebi.R.string.jellyfin_invalid_item_id))
         }
         val url = baseUrl.newBuilder()
             .addPathSegments("Users/${config.userId}/FavoriteItems/$cleanItemId")
@@ -836,7 +837,7 @@ class JellyfinClientRepository @Inject constructor(
         val baseUrl = requireReadyConfig(config)
         val cleanSeriesId = seriesId.trim()
         if (cleanSeriesId.isEmpty()) {
-            throw JellyfinApiException("Jellyfin のシリーズ ID が不正です。")
+            throw JellyfinApiException(context.getString(com.beeregg2001.komorebi.R.string.jellyfin_invalid_series_id))
         }
         val url = baseUrl.newBuilder()
             .addPathSegments("Shows/$cleanSeriesId/Seasons")
@@ -862,7 +863,7 @@ class JellyfinClientRepository @Inject constructor(
         val baseUrl = requireReadyConfig(config)
         val cleanSeriesId = seriesId.trim()
         if (cleanSeriesId.isEmpty()) {
-            throw JellyfinApiException("Jellyfin のシリーズ ID が不正です。")
+            throw JellyfinApiException(context.getString(com.beeregg2001.komorebi.R.string.jellyfin_invalid_series_id))
         }
         val urlBuilder = baseUrl.newBuilder()
             .addPathSegments("Shows/$cleanSeriesId/Episodes")
@@ -920,7 +921,7 @@ class JellyfinClientRepository @Inject constructor(
         val baseUrl = requireReadyConfig(config)
         val cleanItemId = itemId.trim()
         if (cleanItemId.isEmpty()) {
-            throw JellyfinApiException("Jellyfin のアイテム ID が不正です。")
+            throw JellyfinApiException(context.getString(com.beeregg2001.komorebi.R.string.jellyfin_invalid_item_id))
         }
         val safeStartTicks = startPositionTicks.coerceAtLeast(0L)
         val url = baseUrl.newBuilder()
@@ -955,7 +956,7 @@ class JellyfinClientRepository @Inject constructor(
             }
         }
         val mediaSource = payload.mediaSources?.firstOrNull()
-            ?: throw JellyfinApiException("Jellyfin が再生可能なメディアソースを返しませんでした。")
+            ?: throw JellyfinApiException(context.getString(com.beeregg2001.komorebi.R.string.jellyfin_no_media_source))
 
         val mediaSourceId = mediaSource.id?.takeIf { it.isNotBlank() } ?: cleanItemId
         val playSessionId = payload.playSessionId?.takeIf { it.isNotBlank() } ?: UUID.randomUUID().toString()
@@ -981,11 +982,11 @@ class JellyfinClientRepository @Inject constructor(
                 val directPath = "/$staticStreamBasePath/$cleanItemId/stream?Static=true&MediaSourceId=$mediaSourceId&PlaySessionId=$playSessionId"
                 directPath to JellyfinPlaybackMethod.DIRECT_PLAY
             }
-            else -> throw JellyfinApiException("Jellyfin の再生 URL を取得できませんでした。")
+            else -> throw JellyfinApiException(context.getString(com.beeregg2001.komorebi.R.string.jellyfin_playback_url_missing))
         }
 
         val resolvedUrl = baseUrl.resolve(rawStreamUrl)
-            ?: throw JellyfinApiException("Jellyfin の再生 URL を解決できませんでした。")
+            ?: throw JellyfinApiException(context.getString(com.beeregg2001.komorebi.R.string.jellyfin_playback_url_resolve_failed))
 
         val resolvedPathLower = resolvedUrl.encodedPath.lowercase()
         val isHls = resolvedPathLower.contains(".m3u8") ||
@@ -1002,7 +1003,7 @@ class JellyfinClientRepository @Inject constructor(
                     displayTitle = stream.displayTitle?.takeIf { it.isNotBlank() }
                         ?: stream.title?.takeIf { it.isNotBlank() }
                         ?: stream.language?.takeIf { it.isNotBlank() }
-                        ?: "音声 ${stream.index}",
+                        ?: context.getString(com.beeregg2001.komorebi.R.string.jellyfin_audio_number, stream.index),
                     codec = stream.codec?.takeIf { it.isNotBlank() },
                     channels = stream.channels,
                     isDefault = stream.isDefault == true,
@@ -1022,7 +1023,7 @@ class JellyfinClientRepository @Inject constructor(
                     displayTitle = stream.displayTitle?.takeIf { it.isNotBlank() }
                         ?: stream.title?.takeIf { it.isNotBlank() }
                         ?: stream.language?.takeIf { it.isNotBlank() }
-                        ?: "字幕 ${stream.index}",
+                        ?: context.getString(com.beeregg2001.komorebi.R.string.jellyfin_subtitle_number, stream.index),
                     codec = stream.codec?.takeIf { it.isNotBlank() },
                     isDefault = stream.isDefault == true,
                     isForced = stream.isForced == true,
@@ -1205,22 +1206,22 @@ class JellyfinClientRepository @Inject constructor(
 
     private suspend inline fun <reified T> executeJson(
         request: Request,
-        authErrorMessage: String = "Jellyfin の認証に失敗しました。",
+        authErrorMessage: String = context.getString(com.beeregg2001.komorebi.R.string.jellyfin_auth_failed),
     ): T {
         val body = executeRaw(request, authErrorMessage)
         return try {
             gson.fromJson(body, T::class.java)
-                ?: throw JellyfinApiException("Jellyfin の応答が空です。")
+                ?: throw JellyfinApiException(context.getString(com.beeregg2001.komorebi.R.string.jellyfin_empty_response))
         } catch (e: JellyfinApiException) {
             throw e
         } catch (e: Exception) {
-            throw JellyfinApiException("Jellyfin の応答解析に失敗しました。", cause = e)
+            throw JellyfinApiException(context.getString(com.beeregg2001.komorebi.R.string.jellyfin_invalid_response), cause = e)
         }
     }
 
     private suspend fun executeRaw(
         request: Request,
-        authErrorMessage: String = "Jellyfin の認証に失敗しました。",
+        authErrorMessage: String = context.getString(com.beeregg2001.komorebi.R.string.jellyfin_auth_failed),
     ): String = suspendCancellableCoroutine { continuation ->
         val call = okHttpClient.newCall(request)
         continuation.invokeOnCancellation { call.cancel() }
@@ -1228,7 +1229,7 @@ class JellyfinClientRepository @Inject constructor(
             override fun onFailure(call: Call, e: IOException) {
                 if (!continuation.isActive) return
                 continuation.resumeWithException(
-                    JellyfinApiException("Jellyfin に接続できません。URL とサーバーの状態を確認してください。", cause = e),
+                    JellyfinApiException(context.getString(com.beeregg2001.komorebi.R.string.jellyfin_connection_failed), cause = e),
                 )
             }
 
@@ -1246,7 +1247,7 @@ class JellyfinClientRepository @Inject constructor(
                         val message = when (res.code) {
                             401, 403 -> authErrorMessage
                             else -> detail?.let { "Jellyfin API HTTP ${res.code}: $it" }
-                                ?: "Jellyfin API が HTTP ${res.code} を返しました。"
+                                ?: context.getString(com.beeregg2001.komorebi.R.string.jellyfin_http_error, res.code)
                         }
                         if (continuation.isActive) {
                             continuation.resumeWithException(
@@ -1279,11 +1280,11 @@ class JellyfinClientRepository @Inject constructor(
 
     private fun requireReadyConfig(config: JellyfinServerConfig): HttpUrl {
         if (!config.enabled) {
-            throw JellyfinApiException("Jellyfin 連携が設定で無効になっています。")
+            throw JellyfinApiException(context.getString(com.beeregg2001.komorebi.R.string.jellyfin_disabled))
         }
         val baseUrl = parseBaseUrl(config.normalizedUrl)
         if (config.userId.isBlank() || config.accessToken.isBlank()) {
-            throw JellyfinApiException("Jellyfin の認証情報が設定されていません。")
+            throw JellyfinApiException(context.getString(com.beeregg2001.komorebi.R.string.jellyfin_missing_credentials))
         }
         return baseUrl
     }
@@ -1291,9 +1292,9 @@ class JellyfinClientRepository @Inject constructor(
     private fun parseBaseUrl(rawUrl: String): HttpUrl {
         val trimmed = rawUrl.trim().trimEnd('/')
         val parsed = trimmed.toHttpUrlOrNull()
-            ?: throw JellyfinApiException("Jellyfin のサーバー URL が不正です。")
+            ?: throw JellyfinApiException(context.getString(com.beeregg2001.komorebi.R.string.jellyfin_invalid_server_url))
         if (parsed.scheme != "http" && parsed.scheme != "https") {
-            throw JellyfinApiException("Jellyfin のサーバー URL は http または https である必要があります。")
+            throw JellyfinApiException(context.getString(com.beeregg2001.komorebi.R.string.jellyfin_invalid_url_scheme))
         }
         return parsed
     }
@@ -1311,7 +1312,7 @@ class JellyfinClientRepository @Inject constructor(
         return Channel(
             id = prefixedId,
             displayChannelId = prefixedId,
-            name = dto.name?.takeIf { it.isNotBlank() } ?: "名称未設定",
+            name = dto.name?.takeIf { it.isNotBlank() } ?: context.getString(com.beeregg2001.komorebi.R.string.jellyfin_unnamed),
             channelNumber = dto.number?.takeIf { it.isNotBlank() }
                 ?: dto.sortName?.takeIf { it.isNotBlank() }
                 ?: "--",
@@ -1353,7 +1354,7 @@ class JellyfinClientRepository @Inject constructor(
 
         return Program(
             id = "$JELLYFIN_ID_PREFIX$programId",
-            title = dto.name?.takeIf { it.isNotBlank() } ?: "番組情報なし",
+            title = dto.name?.takeIf { it.isNotBlank() } ?: context.getString(com.beeregg2001.komorebi.R.string.jellyfin_no_program_info),
             description = dto.overview.orEmpty(),
             detail = null,
             startTime = dto.startDate!!,
@@ -1382,7 +1383,7 @@ class JellyfinClientRepository @Inject constructor(
         return EpgProgram(
             id = "$JELLYFIN_ID_PREFIX$programId",
             channel_id = prefixedChannelId,
-            title = dto.name?.takeIf { it.isNotBlank() } ?: "番組情報なし",
+            title = dto.name?.takeIf { it.isNotBlank() } ?: context.getString(com.beeregg2001.komorebi.R.string.jellyfin_no_program_info),
             description = dto.overview.orEmpty(),
             detail = null,
             start_time = dto.startDate!!,
@@ -1419,7 +1420,7 @@ class JellyfinClientRepository @Inject constructor(
         }
         return JellyfinVodItem(
             id = id,
-            name = dto.name?.takeIf { it.isNotBlank() } ?: "名称未設定",
+            name = dto.name?.takeIf { it.isNotBlank() } ?: context.getString(com.beeregg2001.komorebi.R.string.jellyfin_unnamed),
             type = type,
             overview = dto.overview.orEmpty(),
             primaryImageAspectRatio = dto.primaryImageAspectRatio,

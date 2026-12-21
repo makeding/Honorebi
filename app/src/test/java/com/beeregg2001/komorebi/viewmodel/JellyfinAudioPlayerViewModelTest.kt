@@ -77,6 +77,7 @@ class JellyfinAudioPlayerViewModelTest {
             )
         }
         jellyfinRepository = JellyfinClientRepository(
+            context = androidx.test.core.app.ApplicationProvider.getApplicationContext(),
             okHttpClient = OkHttpClient(),
             gson = SharedGson.instance,
         )

@@ -1,4 +1,6 @@
 package com.beeregg2001.komorebi.common
+import android.content.Context
+import com.beeregg2001.komorebi.R
 
 import androidx.compose.runtime.staticCompositionLocalOf
 import com.beeregg2001.komorebi.data.model.Channel
@@ -15,17 +17,17 @@ data class JikkyoFestivalAlert(
     val channel: Channel,
     val force: Int,
 ) {
-    val bannerText: String
-        get() = "【速報】${channel.name} で実況お祭り発生中（勢い $force/分）"
+    fun bannerText(context: Context): String =
+        context.getString(R.string.omake_festival, channel.name, force)
 }
 
 /**
  * 深夜2時〜4時台の視聴時に、時計横へ控えめな夜更かしツッコミを返す。
  */
-fun lateNightWatchMessage(now: ZonedDateTime): String? = when (now.hour) {
-    2 -> "深夜2時…あと1話だけ？"
-    3 -> "深夜3時です。明日の自分、大丈夫？"
-    4 -> "まもなく朝です…そろそろ寝よう"
+fun lateNightWatchMessage(now: ZonedDateTime): Int? = when (now.hour) {
+    2 -> R.string.omake_late_2
+    3 -> R.string.omake_late_3
+    4 -> R.string.omake_late_4
     else -> null
 }
 
@@ -42,7 +44,7 @@ private val TRAILING_BROADCAST_MARKS_REGEX = Regex("""^(.*?)((?:\s*(?:${BROADCAS
 /**
  * 未視聴の録画タイトルからネタバレになりやすいサブタイトル部分を伏せ字にする。
  */
-fun maskSpoilerTitle(title: String, enabled: Boolean, isWatched: Boolean): String {
+fun maskSpoilerTitle(context: Context, title: String, enabled: Boolean, isWatched: Boolean): String {
     if (!enabled || isWatched || title.isBlank()) return title
     var masked = title
     var changed = false
@@ -61,7 +63,7 @@ fun maskSpoilerTitle(title: String, enabled: Boolean, isWatched: Boolean): Strin
                     ?.groupValues?.get(2)?.trim()?.takeIf { it.isNotEmpty() }
                 val suffix = if (trailingMarks != null) " $trailingMarks" else ""
                 masked = masked.substring(0, epMatch.range.first) +
-                    "${epMatch.groupValues[1]}（ネタバレ防止中）$suffix"
+                    context.getString(R.string.omake_spoiler_title, epMatch.groupValues[1], suffix)
             }
         }
     }
@@ -72,6 +74,7 @@ fun maskSpoilerTitle(title: String, enabled: Boolean, isWatched: Boolean): Strin
  * 未視聴エピソードの単独サブタイトル（話数セル等）を伏せ字にする。
  */
 fun maskSpoilerSubtitle(
+    context: Context,
     subtitle: String?,
     episodeNumber: String?,
     enabled: Boolean,
@@ -80,10 +83,10 @@ fun maskSpoilerSubtitle(
     val raw = subtitle?.takeIf { it.isNotBlank() } ?: return null
     if (!enabled || isWatched) return raw
     if (BROADCAST_MARK_REGEX.replace(raw, "").isBlank()) return raw
-    val maskedTitle = maskSpoilerTitle(raw, enabled = true, isWatched = false)
+    val maskedTitle = maskSpoilerTitle(context, raw, enabled = true, isWatched = false)
     if (maskedTitle != raw) return maskedTitle
-    return episodeNumber?.takeIf { it.isNotBlank() }?.let { "第${it}話（ネタバレ防止中）" }
-        ?: "（ネタバレ防止中）"
+    return episodeNumber?.takeIf { it.isNotBlank() }?.let { context.getString(R.string.omake_spoiler_episode, it) }
+        ?: context.getString(R.string.omake_spoiler_hidden)
 }
 
 /**
@@ -129,17 +132,16 @@ data class UnwatchedBacklogSummary(
     val count: Int,
     val totalSeconds: Long,
 ) {
-    val label: String
-        get() {
+    fun label(context: Context): String {
             val totalMinutes = (totalSeconds / 60L).coerceAtLeast(0L)
             val hours = totalMinutes / 60L
             val mins = totalMinutes % 60L
             val durationText = when {
-                hours > 0 && mins > 0 -> "${hours}時間${mins}分"
-                hours > 0 -> "${hours}時間"
-                else -> "${mins}分"
+                hours > 0 && mins > 0 -> context.getString(R.string.omake_hours_minutes, hours, mins)
+                hours > 0 -> context.getString(R.string.omake_hours, hours)
+                else -> context.getString(R.string.omake_minutes, mins)
             }
-            return "未視聴 ${count}本 · 合計 $durationText"
+            return context.getString(R.string.omake_backlog, count, durationText)
         }
 }
 
@@ -231,11 +233,11 @@ class JikkyoWordCounter {
         kitaCount = 0
     }
 
-    fun formatSummary(): String? {
+    fun formatSummary(context: Context): String? {
         val parts = buildList {
-            if (kusaCount > 0) add("草 ${kusaCount}回")
-            if (kitaCount > 0) add("ｷﾀ━ ${kitaCount}回")
+            if (kusaCount > 0) add(context.getString(R.string.omake_kusa, kusaCount))
+            if (kitaCount > 0) add(context.getString(R.string.omake_kita, kitaCount))
         }
-        return if (parts.isEmpty()) null else "実況戦績: ${parts.joinToString(" · ")}"
+        return if (parts.isEmpty()) null else context.getString(R.string.omake_summary, parts.joinToString(" · "))
     }
 }

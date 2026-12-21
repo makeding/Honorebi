@@ -8,7 +8,6 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
-import com.beeregg2001.komorebi.common.AppStrings
 import com.beeregg2001.komorebi.common.UserFacingFailure
 import com.beeregg2001.komorebi.data.model.EpgProgram
 import com.beeregg2001.komorebi.ui.epg.ProgramDetailMode
@@ -39,7 +38,7 @@ class ReservationFeedbackTest {
                     onConfirm = { requests++; pending.value = true }, onCancel = {})
             }
         }
-        val confirm = compose.onNodeWithText(AppStrings.BUTTON_DELETE)
+        val confirm = compose.onNodeWithText(org.robolectric.RuntimeEnvironment.getApplication().getString(com.beeregg2001.komorebi.R.string.appstrings_button_delete))
         confirm.requestFocus()
         confirm.assertIsFocused()
         val bounds = confirm.getUnclippedBoundsInRoot()

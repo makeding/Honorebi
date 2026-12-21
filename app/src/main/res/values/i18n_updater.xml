@@ -1,0 +1,22 @@
+<resources>
+    <string name="updater_check_failed">アップデート情報の取得に失敗しました</string>
+    <string name="updater_network_error">ネットワークエラーが発生しました</string>
+    <string name="updater_download_http">APKのダウンロードに失敗しました (HTTP %1$d)</string>
+    <string name="updater_download_empty">ダウンロードしたAPKが空です</string>
+    <string name="updater_download_incomplete">APKのダウンロードが完了していません</string>
+    <string name="updater_save_failed">インストール情報を保存できませんでした</string>
+    <string name="updater_unknown_error">不明なエラー</string>
+    <string name="updater_prepare_failed">更新の準備に失敗しました: %1$s。更新を再確認してください [UPDATE_PREPARE]</string>
+    <string name="updater_restore_failed">更新の確認画面を復元できませんでした。更新を再確認してください [INSTALL_RESTORE]</string>
+    <string name="updater_interrupted">更新が完了したことを確認できませんでした。更新を再確認してください [INSTALL_INTERRUPTED]</string>
+    <string name="updater_confirmation_open_failed">確認画面を開けませんでした</string>
+    <string name="updater_confirmation_missing">確認画面がありません</string>
+    <string name="updater_storage">空き容量が不足しています</string>
+    <string name="updater_conflict">インストール済みアプリと署名などが一致しません</string>
+    <string name="updater_incompatible">この端末に対応していないAPKです</string>
+    <string name="updater_invalid">APKを検証できませんでした</string>
+    <string name="updater_blocked">端末の設定またはポリシーでブロックされました</string>
+    <string name="updater_android_failed">Androidがインストールを完了できませんでした</string>
+    <string name="updater_install_failed">更新をインストールできませんでした。%1$s。更新を再確認してください [INSTALL_STATUS_%2$d]</string>
+    <string name="updater_confirmation_failed">更新を開始できませんでした。%1$s。更新を再確認してください [INSTALL_CONFIRMATION]</string>
+</resources>

@@ -196,21 +196,21 @@ class TifNoSignalStyleSettingsTest {
         noSignalRow.performKeyInput { pressKey(Key.DirectionCenter) }
         advanceAndSettle()
         overlay.assertExists().assertIsFocused()
-        previewLabel.assertTextEquals(styles.first().label)
+        previewLabel.assertTextEquals(RuntimeEnvironment.getApplication().getString(styles.first().labelRes))
         previewCounter.assertTextEquals("1 / ${styles.size}")
         appliedBadge.assertExists()
 
         // 2. Wrap-around Left from first -> last
         overlay.performKeyInput { pressKey(Key.DirectionLeft) }
         advanceAndSettle()
-        previewLabel.assertTextEquals(styles.last().label)
+        previewLabel.assertTextEquals(RuntimeEnvironment.getApplication().getString(styles.last().labelRes))
         previewCounter.assertTextEquals("${styles.size} / ${styles.size}")
         appliedBadge.assertDoesNotExist()
 
         // 3. Wrap-around Right from last -> first
         overlay.performKeyInput { pressKey(Key.DirectionRight) }
         advanceAndSettle()
-        previewLabel.assertTextEquals(styles.first().label)
+        previewLabel.assertTextEquals(RuntimeEnvironment.getApplication().getString(styles.first().labelRes))
         previewCounter.assertTextEquals("1 / ${styles.size}")
         appliedBadge.assertExists()
 
@@ -221,7 +221,7 @@ class TifNoSignalStyleSettingsTest {
             overlay.performKeyInput { pressKey(Key.DirectionRight) }
             advanceAndSettle()
         }
-        previewLabel.assertTextEquals(targetStyle.label)
+        previewLabel.assertTextEquals(RuntimeEnvironment.getApplication().getString(targetStyle.labelRes))
         previewCounter.assertTextEquals("${targetIndex + 1} / ${styles.size}")
 
         overlay.performKeyInput { pressKey(Key.DirectionCenter) }
@@ -231,19 +231,19 @@ class TifNoSignalStyleSettingsTest {
             noSignalRow.fetchSemanticsNode().config.getOrNull(SemanticsProperties.Focused) == true
         }
         overlay.assertDoesNotExist()
-        noSignalRow.assertIsFocused().assertTextContains(targetStyle.label)
+        noSignalRow.assertIsFocused().assertTextContains(RuntimeEnvironment.getApplication().getString(targetStyle.labelRes))
         assertEquals(targetStyle, runBlocking { repository.tifNoSignalStyle.first() })
 
         // 5. Re-open, navigate Right (to ANALOG_STATIC), then cancel with Key.Back -> discards change & restores focus
         noSignalRow.performKeyInput { pressKey(Key.DirectionCenter) }
         advanceAndSettle()
         overlay.assertExists().assertIsFocused()
-        previewLabel.assertTextEquals(targetStyle.label)
+        previewLabel.assertTextEquals(RuntimeEnvironment.getApplication().getString(targetStyle.labelRes))
         appliedBadge.assertExists()
 
         overlay.performKeyInput { pressKey(Key.DirectionRight) }
         advanceAndSettle()
-        previewLabel.assertTextEquals(styles[targetIndex + 1].label)
+        previewLabel.assertTextEquals(RuntimeEnvironment.getApplication().getString(styles[targetIndex + 1].labelRes))
         appliedBadge.assertDoesNotExist()
 
         overlay.performKeyInput { pressKey(Key.Back) }
@@ -253,7 +253,7 @@ class TifNoSignalStyleSettingsTest {
             noSignalRow.fetchSemanticsNode().config.getOrNull(SemanticsProperties.Focused) == true
         }
         overlay.assertDoesNotExist()
-        noSignalRow.assertIsFocused().assertTextContains(targetStyle.label)
+        noSignalRow.assertIsFocused().assertTextContains(RuntimeEnvironment.getApplication().getString(targetStyle.labelRes))
         assertEquals(targetStyle, runBlocking { repository.tifNoSignalStyle.first() })
     }
 }

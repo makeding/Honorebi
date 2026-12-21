@@ -1,5 +1,6 @@
 package com.beeregg2001.komorebi.viewmodel
 
+import com.beeregg2001.komorebi.R
 import com.beeregg2001.komorebi.BuildConfig
 import com.beeregg2001.komorebi.data.DeepTvFeature
 import com.beeregg2001.komorebi.data.DeepTvFeatureSettings
@@ -947,7 +948,7 @@ class SettingsViewModel @Inject constructor(
         if (body != null) builder.post(body.toRequestBody("application/json; charset=utf-8".toMediaType()))
         accessOkHttpClient.newCall(builder.build()).execute().use { response ->
             val responseBody = response.body.string()
-            if (!response.isSuccessful) throw IllegalStateException("Quick Connect に失敗しました (HTTP ${response.code})。サーバー設定を確認してください。")
+            if (!response.isSuccessful) throw IllegalStateException(androidx.core.content.ContextCompat.getContextForLanguage(context).getString(R.string.settings_quick_connect_http_error , response.code))
             ensureNotHtmlResponse(response.header("Content-Type").orEmpty(), responseBody, url)
             gson.fromJson(responseBody, com.google.gson.JsonObject::class.java)
         }
@@ -955,7 +956,7 @@ class SettingsViewModel @Inject constructor(
 
     suspend fun startJellyfinQuickConnect(rawUrl: String, access: ConnectionHeaderProfiles? = null): JellyfinQuickConnect {
         val url = ConnectionSourcePolicy.normalizeJellyfinUrl(rawUrl)
-        require(url.isNotBlank()) { "Jellyfin サーバー URL を確認してください。" }
+        require(url.isNotBlank()) { androidx.core.content.ContextCompat.getContextForLanguage(context).getString(R.string.settings_jellyfin_url_missing) }
         val deviceId = settingsRepository.getOrCreateJellyfinDeviceId()
         val result = jellyfinQuickRequest(url, deviceId, access, "/QuickConnect/Initiate", "{}")
         return JellyfinQuickConnect(result.get("Code").asString, result.get("Secret").asString, url, deviceId, access)
@@ -998,7 +999,7 @@ class SettingsViewModel @Inject constructor(
     private fun ensureNotHtmlResponse(contentType: String, body: String, normalizedUrl: String) {
         if (contentType.contains("text/html", ignoreCase = true) || body.trimStart().startsWith("<")) {
             Log.w("SettingsViewModel", "Jellyfin returned HTML instead of JSON for $normalizedUrl (possible Cloudflare Access redirect)")
-            throw IllegalStateException("Jellyfin サーバーから HTML が返されました（Cloudflare Access などの認証画面にリダイレクトされた可能性があります）。")
+            throw IllegalStateException(androidx.core.content.ContextCompat.getContextForLanguage(context).getString(R.string.settings_jellyfin_html_response))
         }
     }
 
@@ -1011,12 +1012,12 @@ class SettingsViewModel @Inject constructor(
     ): JellyfinAuthOutcome = withContext(Dispatchers.IO) {
         val normalizedUrl = ConnectionSourcePolicy.normalizeJellyfinUrl(serverUrl)
         require(normalizedUrl.isNotBlank()) {
-            "Jellyfin サーバーの URL を正しく入力してください（例: http://192.168.1.10:8096）。"
+            androidx.core.content.ContextCompat.getContextForLanguage(context).getString(R.string.settings_jellyfin_invalid_url_example)
         }
         val cleanToken = apiToken.trim()
         val cleanUser = username.trim()
         require(cleanToken.isNotBlank() || cleanUser.isNotBlank()) {
-            "ユーザー名または API トークンを入力してください。"
+            androidx.core.content.ContextCompat.getContextForLanguage(context).getString(R.string.settings_jellyfin_missing_credentials)
         }
         val deviceId = settingsRepository.getOrCreateJellyfinDeviceId()
         val accessConfig = effectiveJellyfinAccessConfig(normalizedUrl, submittedAccess)
@@ -1051,9 +1052,9 @@ class SettingsViewModel @Inject constructor(
                         Log.w("SettingsViewModel", "Jellyfin AuthenticateByName failed: HTTP ${response.code} for $normalizedUrl")
                         throw IllegalStateException(
                             when (response.code) {
-                                400, 401, 403 -> "ユーザー名またはパスワードが正しくありません。"
-                                404 -> "Jellyfin サーバーが見つかりません。URL を確認してください。"
-                                else -> "Jellyfin サーバーに接続できませんでした (HTTP ${response.code})。"
+                                400, 401, 403 -> androidx.core.content.ContextCompat.getContextForLanguage(context).getString(R.string.settings_jellyfin_invalid_credentials)
+                                404 -> androidx.core.content.ContextCompat.getContextForLanguage(context).getString(R.string.settings_jellyfin_server_not_found)
+                                else -> androidx.core.content.ContextCompat.getContextForLanguage(context).getString(R.string.settings_jellyfin_http_error , response.code)
                             }
                         )
                     }
@@ -1062,10 +1063,10 @@ class SettingsViewModel @Inject constructor(
                     ensureNotHtmlResponse(contentType, body, normalizedUrl)
                     val mapType = object : TypeToken<Map<String, Any?>>() {}.type
                     val parsed = gson.fromJson<Map<String, Any?>>(body, mapType)
-                        ?: throw IllegalStateException("Jellyfin からの応答を解析できませんでした。")
+                        ?: throw IllegalStateException(androidx.core.content.ContextCompat.getContextForLanguage(context).getString(R.string.settings_jellyfin_invalid_response))
                     val accessToken = (parsed["AccessToken"] as? String)?.trim().orEmpty()
                     if (accessToken.isBlank()) {
-                        throw IllegalStateException("Jellyfin からアクセストークンを取得できませんでした。")
+                        throw IllegalStateException(androidx.core.content.ContextCompat.getContextForLanguage(context).getString(R.string.settings_jellyfin_missing_access_token))
                     }
                     @Suppress("UNCHECKED_CAST")
                     val userMap = parsed["User"] as? Map<String, Any?>
@@ -1088,13 +1089,13 @@ class SettingsViewModel @Inject constructor(
             throw e
         } catch (e: com.google.gson.JsonSyntaxException) {
             Log.w("SettingsViewModel", "Jellyfin response JSON parse failed for $normalizedUrl", e)
-            throw IllegalStateException("Jellyfin からの応答を解析できませんでした。")
+            throw IllegalStateException(androidx.core.content.ContextCompat.getContextForLanguage(context).getString(R.string.settings_jellyfin_invalid_response))
         } catch (e: java.io.IOException) {
             Log.w("SettingsViewModel", "Jellyfin I/O error for $normalizedUrl", e)
-            throw IllegalStateException("Jellyfin サーバーへ接続できませんでした。URL やネットワーク接続を確認してください。")
+            throw IllegalStateException(androidx.core.content.ContextCompat.getContextForLanguage(context).getString(R.string.settings_jellyfin_network_error))
         } catch (e: Exception) {
             Log.w("SettingsViewModel", "Jellyfin unexpected auth error for $normalizedUrl", e)
-            throw IllegalStateException("Jellyfin の接続に失敗しました。")
+            throw IllegalStateException(androidx.core.content.ContextCompat.getContextForLanguage(context).getString(R.string.settings_jellyfin_connect_error))
         }
     }
 
@@ -1146,7 +1147,7 @@ class SettingsViewModel @Inject constructor(
             }
             if (response.code == 401 || response.code == 403) {
                 Log.w("SettingsViewModel", "Jellyfin /Users/Me rejected token: HTTP ${response.code} for $normalizedUrl")
-                throw IllegalStateException("API トークンが無効です。")
+                throw IllegalStateException(androidx.core.content.ContextCompat.getContextForLanguage(context).getString(R.string.settings_jellyfin_invalid_api_token))
             }
         }
         val infoRequest = Request.Builder()
@@ -1162,9 +1163,9 @@ class SettingsViewModel @Inject constructor(
                 Log.w("SettingsViewModel", "Jellyfin /System/Info failed: HTTP ${response.code} for $normalizedUrl")
                 throw IllegalStateException(
                     when (response.code) {
-                        401, 403 -> "API トークンが無効です。"
-                        404 -> "Jellyfin サーバーが見つかりません。URL を確認してください。"
-                        else -> "Jellyfin サーバーに接続できませんでした (HTTP ${response.code})。"
+                        401, 403 -> androidx.core.content.ContextCompat.getContextForLanguage(context).getString(R.string.settings_jellyfin_invalid_api_token)
+                        404 -> androidx.core.content.ContextCompat.getContextForLanguage(context).getString(R.string.settings_jellyfin_server_not_found)
+                        else -> androidx.core.content.ContextCompat.getContextForLanguage(context).getString(R.string.settings_jellyfin_http_error , response.code)
                     }
                 )
             }
@@ -1445,7 +1446,7 @@ class SettingsViewModel @Inject constructor(
         _connectionSetupState.value.session?.revoke()
         _connectionSetupState.value = ConnectionSetupUiState(ConnectionSetupSession(source = source))
         startGeminiLocalServer(
-            errorMessage = "設定ページを開けませんでした。ネットワーク接続を確認して再試行してください。"
+            errorMessage = androidx.core.content.ContextCompat.getContextForLanguage(context).getString(R.string.settings_setup_page_open_error)
         )
     }
 
@@ -1453,7 +1454,7 @@ class SettingsViewModel @Inject constructor(
         _connectionSetupState.value.session?.revoke()
         _connectionSetupState.value = ConnectionSetupUiState(ConnectionSetupSession(source = "SCREENSAVER"))
         startGeminiLocalServer(
-            errorMessage = "画像管理ページを開けませんでした。ネットワーク接続を確認して再試行してください。"
+            errorMessage = androidx.core.content.ContextCompat.getContextForLanguage(context).getString(R.string.settings_screensaver_page_open_error)
         )
     }
 
@@ -1465,7 +1466,7 @@ class SettingsViewModel @Inject constructor(
             return@withContext com.beeregg2001.komorebi.setup.JellyfinConnectionTestResult(
                 ok = false,
                 code = "INVALID_URL",
-                message = "Jellyfin サーバーの URL を正しく入力してください（例: http://192.168.1.10:8096）。",
+                message = androidx.core.content.ContextCompat.getContextForLanguage(context).getString(R.string.settings_jellyfin_invalid_url_example),
             )
         }
         val hasNewSecret = !req.apiToken.isNullOrBlank() || req.password != null
@@ -1483,7 +1484,7 @@ class SettingsViewModel @Inject constructor(
                 com.beeregg2001.komorebi.setup.JellyfinConnectionTestResult(
                     ok = true,
                     username = outcome.username,
-                    message = "接続に成功しました（${outcome.username}）。",
+                    message = androidx.core.content.ContextCompat.getContextForLanguage(context).getString(R.string.settings_jellyfin_connection_success , outcome.username),
                 )
             } else if (existingMatches) {
                 val deviceId = settingsRepository.getOrCreateJellyfinDeviceId()
@@ -1497,13 +1498,13 @@ class SettingsViewModel @Inject constructor(
                 com.beeregg2001.komorebi.setup.JellyfinConnectionTestResult(
                     ok = true,
                     username = resolvedUser,
-                    message = "接続に成功しました（$resolvedUser）。",
+                    message = androidx.core.content.ContextCompat.getContextForLanguage(context).getString(R.string.settings_jellyfin_connection_success_resolved , resolvedUser),
                 )
             } else {
                 com.beeregg2001.komorebi.setup.JellyfinConnectionTestResult(
                     ok = false,
                     code = "CREDENTIALS_REQUIRED",
-                    message = "ユーザー名または API トークンを入力してください。",
+                    message = androidx.core.content.ContextCompat.getContextForLanguage(context).getString(R.string.settings_jellyfin_missing_credentials),
                 )
             }
         } catch (cancelled: kotlinx.coroutines.CancellationException) {
@@ -1512,7 +1513,7 @@ class SettingsViewModel @Inject constructor(
             com.beeregg2001.komorebi.setup.JellyfinConnectionTestResult(
                 ok = false,
                 code = "JELLYFIN_AUTH_FAILED",
-                message = e.message ?: "Jellyfin への接続に失敗しました。",
+                message = e.message ?: androidx.core.content.ContextCompat.getContextForLanguage(context).getString(R.string.settings_jellyfin_connection_failed),
             )
         }
     }
@@ -1531,7 +1532,7 @@ class SettingsViewModel @Inject constructor(
         } catch (cancelled: kotlinx.coroutines.CancellationException) {
             throw cancelled
         } catch (e: Exception) {
-            throw IllegalArgumentException(e.message ?: "Jellyfin への接続に失敗しました。")
+            throw IllegalArgumentException(e.message ?: androidx.core.content.ContextCompat.getContextForLanguage(context).getString(R.string.settings_jellyfin_connection_failed))
         }
         val active = _connectionSetupState.value.session ?: throw SetupExpiredException()
         if (!active.accepts(active.token) || _connectionSetupState.value.session !== active) {
@@ -1586,7 +1587,7 @@ class SettingsViewModel @Inject constructor(
         } else {
             val normalizedUrl = ConnectionSourcePolicy.normalizeJellyfinUrl(jellyfinRawUrl)
             require(normalizedUrl.isNotBlank()) {
-                "Jellyfin サーバーの URL を正しく入力してください（例: http://192.168.1.10:8096）。"
+                androidx.core.content.ContextCompat.getContextForLanguage(context).getString(R.string.settings_jellyfin_invalid_url_example)
             }
             val submittedToken = submittedJellyfin.apiToken?.trim()
             val submittedPassword = submittedJellyfin.password
@@ -1633,7 +1634,7 @@ class SettingsViewModel @Inject constructor(
                 } catch (cancelled: kotlinx.coroutines.CancellationException) {
                     throw cancelled
                 } catch (e: Exception) {
-                    throw IllegalArgumentException(e.message ?: "Jellyfin への接続に失敗しました。")
+                    throw IllegalArgumentException(e.message ?: androidx.core.content.ContextCompat.getContextForLanguage(context).getString(R.string.settings_jellyfin_connection_failed))
                 }
                 resolvedJellyfinUserId = outcome.userId
                 preparedSnapshot = snapshot.copy(
@@ -1678,7 +1679,7 @@ class SettingsViewModel @Inject constructor(
     }
 
     fun startGeminiLocalServer(
-        errorMessage: String = "設定ページを開けませんでした。ネットワーク接続を確認して再試行してください。"
+        errorMessage: String = androidx.core.content.ContextCompat.getContextForLanguage(context).getString(R.string.settings_setup_page_open_error)
     ) {
         val session = _connectionSetupState.value.session
             ?: ConnectionSetupSession().also { _connectionSetupState.value = ConnectionSetupUiState(it) }
@@ -1694,6 +1695,7 @@ class SettingsViewModel @Inject constructor(
                     ktorServer = embeddedServer(CIO, port = 8081) {
                         routing {
                             connectionSetupRoutes(
+                                context = context,
                                 session = { _connectionSetupState.value.session },
                                 read = { settingsRepository.connectionSettings().copy(account = com.beeregg2001.komorebi.data.ConnectionAccountSettings(honomiSession.value?.userName)) },
                                 save = { saveWebConnectionSettings(it) },
@@ -1718,7 +1720,7 @@ class SettingsViewModel @Inject constructor(
                             get("/") { call.respondText(getSetupHtml(), ContentType.Text.Html) }
                             post("/submit") {
                                 val active = _connectionSetupState.value.session
-                                if (active == null) { call.setupExpired(); return@post }
+                                if (active == null) { call.setupExpired(context); return@post }
                                 try {
                                     active.authorized(call.request.headers["X-Setup-Token"]) {
                                         val form = call.receiveParameters()
@@ -1728,9 +1730,10 @@ class SettingsViewModel @Inject constructor(
                                         settingsRepository.saveString(SettingsRepository.GEMINI_API_KEY, key)
                                     }
                                     call.respondText("保存しました。", ContentType.Text.Plain)
-                                } catch (error: Exception) { call.setupFailure(error) }
+                                } catch (error: Exception) { call.setupFailure(context, error) }
                             }
                             connectionAccountRoutes(
+                                context = context,
                                 session = { _connectionSetupState.value.session },
                                 account = { com.beeregg2001.komorebi.data.ConnectionAccountSettings(honomiSession.value?.userName) },
                                 origin = {

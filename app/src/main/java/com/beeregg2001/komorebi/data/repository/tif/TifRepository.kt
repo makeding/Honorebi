@@ -9,6 +9,7 @@ import android.media.tv.TvInputManager
 import android.net.Uri
 import android.os.Build
 import android.util.Log
+import com.beeregg2001.komorebi.R
 import com.beeregg2001.komorebi.data.model.*
 import com.beeregg2001.komorebi.data.repository.*
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -212,7 +213,7 @@ class TifRepository @Inject constructor(
         )
         val cursor = context.contentResolver.query(
             TvContract.Channels.CONTENT_URI, projection, null, null, null
-        ) ?: error("TvProviderがchannel queryにnullを返しました。")
+        ) ?: error(context.getString(R.string.tif_channel_query_failed))
         return cursor.use {
             val out = mutableListOf<ChannelRow>()
             while (it.moveToNext()) {
@@ -276,7 +277,7 @@ class TifRepository @Inject constructor(
             TvContract.buildProgramsUriForChannel(
                 rowId, now, Long.MAX_VALUE
             ), columns.toTypedArray(), null, null, null
-        ) ?: error("TvProviderがライブ用program queryにnullを返しました。")
+        ) ?: error(context.getString(R.string.tif_live_program_query_failed))
         return cursor.use { rows ->
             var presentPosition = -1
             var nextPosition = -1
@@ -345,7 +346,7 @@ class TifRepository @Inject constructor(
         val cursor = context.contentResolver.query(
             TvContract.buildProgramsUriForChannel(rowId, start, end),
             columns.toTypedArray(), null, null, null
-        ) ?: error("TvProviderがprogram queryにnullを返しました。")
+        ) ?: error(context.getString(R.string.tif_program_query_failed))
         return cursor.use {
             val result = mutableListOf<ProgramRow>()
             while (it.moveToNext()) {
@@ -438,7 +439,7 @@ class TifRepository @Inject constructor(
     ): Channel = Channel(
         id = TifInput.channelId(inputId, id),
         displayChannelId = number.ifBlank { sid.toString() },
-        name = displayName.ifBlank { "TVチャンネル " + id },
+        name = displayName.ifBlank { context.getString(R.string.tif_channel_fallback, id) },
         channelNumber = number.ifBlank { sid.toString() },
         networkId = onid, serviceId = sid, transportStreamId = tsid,
         type = category, isWatchable = true, is_subchannel = false,
@@ -454,7 +455,7 @@ class TifRepository @Inject constructor(
             val label = TifInput.label(context, info)
             val duplicates = byLabel[label].orEmpty().sortedBy { it.id }
             val name = if (duplicates.size > 1)
-                "【入力${duplicates.indexOfFirst { it.id == info.id } + 1}】$label" else label
+                context.getString(R.string.tif_duplicate_input, duplicates.indexOfFirst { it.id == info.id } + 1, label) else label
             info.toPassthroughChannel(name)
         }
     }
@@ -468,7 +469,7 @@ class TifRepository @Inject constructor(
             val ids = collision.map { it.inputId }.distinct().sorted()
             val label = inputNames[row.inputId] ?: row.inputId
             row.id to if (collision.size > 1) {
-                val prefix = if (ids.size > 1) "【入力${ids.indexOf(row.inputId) + 1}】" else ""
+                val prefix = if (ids.size > 1) context.getString(R.string.tif_input_prefix, ids.indexOf(row.inputId) + 1) else ""
                 prefix + row.name + "（" + label + "）"
             } else row.name
         }
@@ -554,7 +555,7 @@ class TifRepository @Inject constructor(
 
     // TIFのchannel URIはMedia3が受け取るストリームURLではない。
     override suspend fun getLiveStreamUrl(channelId: String, quality: String, streamNumber: Int): String =
-        throw UnsupportedOperationException("TIFはTvView.tune()によって視聴します。")
+        throw UnsupportedOperationException(context.getString(R.string.tif_tune_required))
     override suspend fun getChannelLogoUrl(channelId: String): String {
         if (!channelId.startsWith("tif:channel:")) return ""
         val rowId = channelId.removePrefix("tif:channel:").substringBefore(':').toLong()
@@ -640,7 +641,7 @@ class TifRepository @Inject constructor(
 
     // 汎用TIFの録画対応可否と、Komorebiの録画UI実装可否は別問題。
     // このAdapterは視聴専用であり、他のネットワークバックエンドへ誤転送しない。
-    private fun unsupported() = UnsupportedOperationException("TIFでの録画・予約はKomorebi側で未実装です。")
+    private fun unsupported() = UnsupportedOperationException(context.getString(R.string.tif_recording_unsupported))
 
     override suspend fun getRecordedPrograms(page: Int, order: String, channelId: String?, genre: String?) = RecordedApiResponse(0, emptyList())
     override suspend fun getRecordedProgram(videoId: Int): Result<RecordedProgram> = Result.failure(unsupported())

@@ -82,7 +82,7 @@ fun WatchHistoryActionDialog(
         title = {
             Column {
                 Text(
-                    text = maskSpoilerTitle(
+                    text = maskSpoilerTitle(androidx.compose.ui.platform.LocalContext.current, 
                         history.program.title,
                         enabled = LocalSpoilerBlurEnabled.current,
                         isWatched = history.playback_position > 5.0,

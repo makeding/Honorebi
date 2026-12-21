@@ -7,7 +7,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.type
-import com.beeregg2001.komorebi.common.AppStrings
 import com.beeregg2001.komorebi.data.model.AudioMode
 import com.beeregg2001.komorebi.data.model.Channel
 import com.beeregg2001.komorebi.data.model.StreamQuality
@@ -52,9 +51,9 @@ class LivePlayerState(
     var playerError by mutableStateOf<String?>(null)
     var isPlayerPlaying by mutableStateOf(false)
     var sseStatus by mutableStateOf("Standby")
-    var sseDetail by mutableStateOf(AppStrings.SSE_CONNECTING)
+    var sseDetail by mutableStateOf(context.getString(R.string.appstrings_sse_connecting))
     var dualSseStatus by mutableStateOf("Standby")
-    var dualSseDetail by mutableStateOf(AppStrings.SSE_CONNECTING)
+    var dualSseDetail by mutableStateOf(context.getString(R.string.appstrings_sse_connecting))
 
     var retryKey by mutableIntStateOf(0)
     var isSignalInfoVisible by mutableStateOf(false)

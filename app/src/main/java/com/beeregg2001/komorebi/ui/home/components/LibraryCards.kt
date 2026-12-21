@@ -398,7 +398,7 @@ fun VideoRecentRecordCard(
             }
             val watchedPos = history?.playback_position ?: program.playbackPosition
             BelowCardMetadata(
-                title = maskSpoilerTitle(
+                title = maskSpoilerTitle(androidx.compose.ui.platform.LocalContext.current, 
                     program.title,
                     enabled = LocalSpoilerBlurEnabled.current,
                     isWatched = watchedPos > 5.0,
@@ -559,7 +559,7 @@ fun VideoWatchHistoryCard(
                 }
             }
             BelowCardMetadata(
-                title = maskSpoilerTitle(
+                title = maskSpoilerTitle(androidx.compose.ui.platform.LocalContext.current, 
                     historyItem.program.title,
                     enabled = LocalSpoilerBlurEnabled.current,
                     isWatched = historyItem.playback_position > 5.0,

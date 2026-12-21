@@ -501,7 +501,7 @@ class DeepTvIntegrationSettingsTest {
                     if (dialog) {
                         SelectionDialog(
                             title = "TV入力の信号なし表示",
-                            options = TifNoSignalStyle.entries.map { it.label to it.name },
+                            options = TifNoSignalStyle.entries.map { org.robolectric.RuntimeEnvironment.getApplication().getString(it.labelRes) to it.name },
                             current = prefs.tifNoSignalStyle.name,
                             onDismiss = { dialog = false },
                             onSelect = { value ->
@@ -522,7 +522,7 @@ class DeepTvIntegrationSettingsTest {
         val noSignalRow = compose.onNode(hasText("TV入力の信号なし表示") and hasClickAction())
         noSignalRow.requestFocus().assertIsFocused().performKeyInput { pressKey(Key.DirectionCenter) }
         compose.mainClock.advanceTimeBy(300)
-        compose.onAllNodes(hasText(TifNoSignalStyle.DVD_BOUNCE.label) and hasClickAction())
+        compose.onAllNodes(hasText(org.robolectric.RuntimeEnvironment.getApplication().getString(TifNoSignalStyle.DVD_BOUNCE.labelRes)) and hasClickAction())
             .onLast()
             .requestFocus()
             .performKeyInput { pressKey(Key.DirectionCenter) }
@@ -531,7 +531,7 @@ class DeepTvIntegrationSettingsTest {
         compose.waitUntil(3000) {
             noSignalRow.fetchSemanticsNode().config.getOrNull(SemanticsProperties.Focused) == true
         }
-        noSignalRow.assertIsFocused().assertTextContains(TifNoSignalStyle.DVD_BOUNCE.label)
+        noSignalRow.assertIsFocused().assertTextContains(org.robolectric.RuntimeEnvironment.getApplication().getString(TifNoSignalStyle.DVD_BOUNCE.labelRes))
         assertEquals(TifNoSignalStyle.DVD_BOUNCE, runBlocking { repository.tifNoSignalStyle.first() })
     }
 }

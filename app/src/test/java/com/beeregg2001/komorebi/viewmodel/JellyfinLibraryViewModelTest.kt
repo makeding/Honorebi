@@ -22,7 +22,7 @@ class JellyfinLibraryViewModelTest {
             JellyfinUserViewDto(id = "v-shows", name = "アニメ", collectionType = JellyfinCollectionType.TV_SHOWS),
         )
 
-        val filters = buildJellyfinLibraryFilters(views)
+        val filters = buildJellyfinLibraryFilters(views, "ライブラリ")
 
         assertEquals(
             listOf(
@@ -37,8 +37,8 @@ class JellyfinLibraryViewModelTest {
             filters.map { it.id },
         )
         assertEquals(
-            listOf("続きから", "すべて", "すべて", "Music", "Playlists", "映画", "アニメ"),
-            filters.map { it.label },
+            listOf("Music", "Playlists", "映画", "アニメ"),
+            filters.filterIsInstance<JellyfinLibraryFilter.View>().map { it.label },
         )
     }
 

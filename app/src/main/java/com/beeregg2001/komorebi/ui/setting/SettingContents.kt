@@ -42,7 +42,6 @@ import androidx.compose.ui.unit.dp
 import androidx.tv.material3.*
 import com.beeregg2001.komorebi.BuildConfig
 import com.beeregg2001.komorebi.R
-import com.beeregg2001.komorebi.common.AppStrings
 import com.beeregg2001.komorebi.data.model.StreamQuality
 import com.beeregg2001.komorebi.ui.home.UpgradeTourTargetId
 import com.beeregg2001.komorebi.ui.home.upgradeSpotlightTarget
@@ -120,7 +119,7 @@ fun GeneralSettingsContent(
         ).count { it == "ON" }
 
         Text(
-            AppStrings.SETTINGS_CATEGORY_GENERAL,
+            context.getString(R.string.appstrings_settings_category_general),
             style = MaterialTheme.typography.headlineMedium,
             color = KomorebiTheme.colors.textPrimary,
             fontWeight = FontWeight.Bold
@@ -128,7 +127,7 @@ fun GeneralSettingsContent(
 
         SettingsSection(context.getString(R.string.setting_text_e4d370f74e66)) {
             SettingItem(
-                title = AppStrings.SETTINGS_ITEM_STARTUP_TAB,
+                title = context.getString(R.string.appstrings_settings_item_startup_tab),
                 value = startupTab,
                 icon = Icons.AutoMirrored.Filled.Launch,
                 modifier = Modifier
@@ -141,7 +140,7 @@ fun GeneralSettingsContent(
                 onClick = { onClick(startupTabR); onEditStartupTab() }
             )
             SettingItem(
-                title = AppStrings.SETTINGS_ITEM_STARTUP_FOCUS_TARGET,
+                title = context.getString(R.string.appstrings_settings_item_startup_focus_target),
                 value = startupFocusTargetLabel,
                 icon = Icons.Default.CenterFocusStrong,
                 modifier = Modifier
@@ -154,7 +153,7 @@ fun GeneralSettingsContent(
                 onClick = { onClick(startupFocusTargetR); onEditStartupFocusTarget() }
             )
             SettingItem(
-                title = AppStrings.SETTINGS_ITEM_STARTUP_CHANNEL,
+                title = context.getString(R.string.appstrings_settings_item_startup_channel),
                 value = startupChannelName,
                 icon = Icons.Default.LiveTv,
                 modifier = Modifier
@@ -284,10 +283,10 @@ fun RecordingSettingsContent(
             fontWeight = FontWeight.Bold
         )
 
-        SettingsSection(AppStrings.SETTINGS_SECTION_RECORD_LIST) {
+        SettingsSection(context.getString(R.string.appstrings_settings_section_record_list)) {
             SettingItem(
-                AppStrings.SETTINGS_ITEM_DEFAULT_RECORD_VIEW,
-                if (defaultRecordListView == "GRID") AppStrings.SETTINGS_VALUE_VIEW_GRID else AppStrings.SETTINGS_VALUE_VIEW_LIST,
+                context.getString(R.string.appstrings_settings_item_default_record_view),
+                if (defaultRecordListView == "GRID") context.getString(R.string.appstrings_settings_value_view_grid) else context.getString(R.string.appstrings_settings_value_view_list),
                 Icons.Default.GridView,
                 modifier = Modifier
                     .focusRequester(recordViewR)
@@ -407,14 +406,14 @@ fun PlaybackSettingsContent(
         var experimentalExpanded by remember { mutableStateOf(false) }
 
         Text(
-            AppStrings.SETTINGS_CATEGORY_PLAYBACK,
+            context.getString(R.string.appstrings_settings_category_playback),
             style = MaterialTheme.typography.headlineMedium,
             color = KomorebiTheme.colors.textPrimary,
             fontWeight = FontWeight.Bold
         )
-        SettingsSection(AppStrings.SETTINGS_SECTION_QUALITY) {
+        SettingsSection(context.getString(R.string.appstrings_settings_section_quality)) {
             SettingItem(
-                AppStrings.SETTINGS_ITEM_LIVE_QUALITY,
+                context.getString(R.string.appstrings_settings_item_live_quality),
                 availableQualities.find { it.value == liveQ }?.label
                     ?: availableQualities.firstOrNull()?.label ?: "Unknown",
                 Icons.Default.LiveTv,
@@ -427,7 +426,7 @@ fun PlaybackSettingsContent(
                     },
                 onClick = { onClick(liveR); onL() })
             SettingItem(
-                AppStrings.SETTINGS_ITEM_VIDEO_QUALITY,
+                context.getString(R.string.appstrings_settings_item_video_quality),
                 availableQualities.find { it.value == videoQ }?.label
                     ?: availableQualities.firstOrNull()?.label ?: "Unknown",
                 Icons.Default.VideoFile,
@@ -456,9 +455,9 @@ fun PlaybackSettingsContent(
                 }
             )
         }
-        SettingsSection(AppStrings.SETTINGS_SECTION_SUBTITLE_AUDIO) {
+        SettingsSection(context.getString(R.string.appstrings_settings_section_subtitle_audio)) {
             SettingItem(
-                AppStrings.SETTINGS_ITEM_LIVE_SUBTITLE_DEFAULT,
+                context.getString(R.string.appstrings_settings_item_live_subtitle_default),
                 liveSub,
                 Icons.Default.Subtitles,
                 modifier = Modifier
@@ -470,7 +469,7 @@ fun PlaybackSettingsContent(
                     },
                 onClick = { onClick(liveSubR); onLiveSub() })
             SettingItem(
-                AppStrings.SETTINGS_ITEM_VIDEO_SUBTITLE_DEFAULT,
+                context.getString(R.string.appstrings_settings_item_video_subtitle_default),
                 videoSub,
                 Icons.Default.ClosedCaption,
                 modifier = Modifier
@@ -482,8 +481,8 @@ fun PlaybackSettingsContent(
                     },
                 onClick = { onClick(videoSubR); onVideoSub() })
             SettingItem(
-                AppStrings.SETTINGS_ITEM_SUBTITLE_FONT,
-                if (subtitleFont == "arib") AppStrings.SETTINGS_VALUE_FONT_ARIB else AppStrings.SETTINGS_VALUE_FONT_DEFAULT,
+                context.getString(R.string.appstrings_settings_item_subtitle_font),
+                if (subtitleFont == "arib") context.getString(R.string.appstrings_settings_value_font_arib) else context.getString(R.string.appstrings_settings_value_font_default),
                 Icons.Default.TextFields,
                 modifier = Modifier
                     .focusRequester(subtitleFontR)
@@ -494,8 +493,8 @@ fun PlaybackSettingsContent(
                     },
                 onClick = { onClick(subtitleFontR); onSubtitleFont() })
             SettingItem(
-                AppStrings.SETTINGS_ITEM_AUDIO_OUTPUT_MODE,
-                if (audioMode == "DOWNMIX") AppStrings.SETTINGS_VALUE_AUDIO_DOWNMIX else AppStrings.SETTINGS_VALUE_AUDIO_PASSTHROUGH,
+                context.getString(R.string.appstrings_settings_item_audio_output_mode),
+                if (audioMode == "DOWNMIX") context.getString(R.string.appstrings_settings_value_audio_downmix) else context.getString(R.string.appstrings_settings_value_audio_passthrough),
                 Icons.Default.AudioFile,
                 modifier = Modifier
                     .focusRequester(audioR)
@@ -730,14 +729,14 @@ fun HomeDisplaySettingsContent(
     }
     Column(verticalArrangement = Arrangement.spacedBy(24.dp)) {
         Text(
-            AppStrings.SETTINGS_CATEGORY_HOME,
+            context.getString(R.string.appstrings_settings_category_home),
             style = MaterialTheme.typography.headlineMedium,
             color = KomorebiTheme.colors.textPrimary,
             fontWeight = FontWeight.Bold
         )
-        SettingsSection(AppStrings.SETTINGS_SECTION_HOME_PICKUP) {
+        SettingsSection(context.getString(R.string.appstrings_settings_section_home_pickup)) {
             SettingItem(
-                AppStrings.SETTINGS_ITEM_PICKUP_GENRE,
+                context.getString(R.string.appstrings_settings_item_pickup_genre),
                 genre,
                 Icons.Default.AutoAwesome,
                 modifier = Modifier
@@ -749,7 +748,7 @@ fun HomeDisplaySettingsContent(
                     },
                 onClick = { onClick(genreR); onG() })
             SettingItem(
-                AppStrings.SETTINGS_ITEM_PICKUP_TIME,
+                context.getString(R.string.appstrings_settings_item_pickup_time),
                 pickupTime,
                 Icons.Default.Schedule,
                 modifier = Modifier
@@ -762,7 +761,7 @@ fun HomeDisplaySettingsContent(
                 onClick = { onClick(timeR); onTime() })
             if (showExcludePaid) {
                 SettingItem(
-                    AppStrings.SETTINGS_ITEM_EXCLUDE_PAID,
+                    context.getString(R.string.appstrings_settings_item_exclude_paid),
                     excludePaid,
                     Icons.Default.Lock,
                     modifier = Modifier
@@ -835,15 +834,15 @@ fun LauncherSettingsContent(
 
     Column(verticalArrangement = Arrangement.spacedBy(24.dp)) {
         Text(
-            AppStrings.SETTINGS_CATEGORY_LAUNCHER,
+            context.getString(R.string.appstrings_settings_category_launcher),
             style = MaterialTheme.typography.headlineMedium,
             color = KomorebiTheme.colors.textPrimary,
             fontWeight = FontWeight.Bold
         )
 
-        SettingsSection(AppStrings.SETTINGS_SECTION_LAUNCHER_TABS) {
+        SettingsSection(context.getString(R.string.appstrings_settings_section_launcher_tabs)) {
             SettingItem(
-                title = AppStrings.SETTINGS_ITEM_SHOW_APPS_TAB,
+                title = context.getString(R.string.appstrings_settings_item_show_apps_tab),
                 value = if (showAppsTab) "ON" else "OFF",
                 icon = Icons.Default.Apps,
                 modifier = Modifier
@@ -857,10 +856,10 @@ fun LauncherSettingsContent(
             )
         }
 
-        SettingsSection(AppStrings.SETTINGS_SECTION_LAUNCHER_APPS) {
+        SettingsSection(context.getString(R.string.appstrings_settings_section_launcher_apps)) {
             SettingItem(
-                title = AppStrings.SETTINGS_ITEM_LAUNCHER_APP_COLUMNS,
-                value = if (appColumns == "AUTO") AppStrings.SETTINGS_VALUE_LAUNCHER_COLUMNS_AUTO else context.getString(R.string.setting_text_947afd3fb553 , appColumns),
+                title = context.getString(R.string.appstrings_settings_item_launcher_app_columns),
+                value = if (appColumns == "AUTO") context.getString(R.string.appstrings_settings_value_launcher_columns_auto) else context.getString(R.string.setting_text_947afd3fb553 , appColumns),
                 icon = Icons.Default.GridView,
                 modifier = Modifier
                     .focusRequester(itemRs[1])
@@ -872,7 +871,7 @@ fun LauncherSettingsContent(
                 onClick = { onClick(itemRs[1]); onEditColumns() }
             )
             SettingItem(
-                title = AppStrings.SETTINGS_ITEM_LAUNCHER_APP_LABELS,
+                title = context.getString(R.string.appstrings_settings_item_launcher_app_labels),
                 value = if (showAppLabels) "ON" else "OFF",
                 icon = Icons.Default.TextFields,
                 modifier = Modifier
@@ -886,10 +885,10 @@ fun LauncherSettingsContent(
             )
         }
 
-        SettingsSection(AppStrings.SETTINGS_SECTION_LAUNCHER_DEFAULT_HOME) {
+        SettingsSection(context.getString(R.string.appstrings_settings_section_launcher_default_home)) {
             SettingItem(
-                title = AppStrings.SETTINGS_ITEM_DEFAULT_HOME,
-                value = "$environmentLabel / " + (if (isDefaultHome) AppStrings.SETTINGS_VALUE_DEFAULT_HOME_ON else AppStrings.SETTINGS_VALUE_DEFAULT_HOME_OFF),
+                title = context.getString(R.string.appstrings_settings_item_default_home),
+                value = "$environmentLabel / " + (if (isDefaultHome) context.getString(R.string.appstrings_settings_value_default_home_on) else context.getString(R.string.appstrings_settings_value_default_home_off)),
                 icon = Icons.Default.Home,
                 modifier = Modifier
                     .focusRequester(itemRs[3])
@@ -1008,7 +1007,7 @@ fun DisplaySettingsContent(
     val screensaverSleepR = remember { FocusRequester() }
     val noSignalSleepR = remember { FocusRequester() }
     val baseThemeLabel =
-        if (isTimeLinked) context.getString(R.string.setting_text_e45e4c9b21c1) else if (!isDarkMode) AppStrings.SETTINGS_VALUE_THEME_DARK else AppStrings.SETTINGS_VALUE_THEME_LIGHT
+        if (isTimeLinked) context.getString(R.string.setting_text_e45e4c9b21c1) else if (!isDarkMode) context.getString(R.string.appstrings_settings_value_theme_dark) else context.getString(R.string.appstrings_settings_value_theme_light)
 
     var currentTime by remember { mutableStateOf(LocalTime.now()) }
     LaunchedEffect(Unit) {
@@ -1027,7 +1026,7 @@ fun DisplaySettingsContent(
     }
 
     val colorSettingTitle =
-        if (isTimeLinked) context.getString(R.string.setting_text_2f1bd5c9c225) else AppStrings.SETTINGS_ITEM_THEME_COLOR
+        if (isTimeLinked) context.getString(R.string.setting_text_2f1bd5c9c225) else context.getString(R.string.appstrings_settings_item_theme_color)
     val detailThemeLabel = if (isTimeLinked) {
         when (themeSeason) {
             "KOMOREBI" -> when (timeZoneName) {
@@ -1048,29 +1047,29 @@ fun DisplaySettingsContent(
         }
     } else {
         when (themeSeason) {
-            "SPRING" -> AppStrings.SETTINGS_VALUE_SEASON_SPRING
-            "SUMMER" -> AppStrings.SETTINGS_VALUE_SEASON_SUMMER
-            "AUTUMN" -> AppStrings.SETTINGS_VALUE_SEASON_AUTUMN
-            "WINTER" -> AppStrings.SETTINGS_VALUE_SEASON_WINTER
-            "BLUE" -> AppStrings.SETTINGS_VALUE_SEASON_BLUE
+            "SPRING" -> context.getString(R.string.appstrings_settings_value_season_spring)
+            "SUMMER" -> context.getString(R.string.appstrings_settings_value_season_summer)
+            "AUTUMN" -> context.getString(R.string.appstrings_settings_value_season_autumn)
+            "WINTER" -> context.getString(R.string.appstrings_settings_value_season_winter)
+            "BLUE" -> context.getString(R.string.appstrings_settings_value_season_blue)
             "KOMOREBI_DAY" -> context.getString(R.string.setting_text_251daae05f2f)
             "KOMOREBI_NIGHT" -> context.getString(R.string.setting_text_946070fabdff)
             "KYLE_DAY" -> context.getString(R.string.setting_text_a576b9fed3ab)
             "KYLE_NIGHT" -> context.getString(R.string.setting_text_c5cea2421f76)
-            else -> AppStrings.SETTINGS_VALUE_SEASON_DEFAULT
+            else -> context.getString(R.string.appstrings_settings_value_season_default)
         }
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(24.dp)) {
         Text(
-            AppStrings.SETTINGS_CATEGORY_DISPLAY,
+            context.getString(R.string.appstrings_settings_category_display),
             style = MaterialTheme.typography.headlineMedium,
             color = KomorebiTheme.colors.textPrimary,
             fontWeight = FontWeight.Bold
         )
-        SettingsSection(AppStrings.SETTINGS_SECTION_THEME) {
+        SettingsSection(context.getString(R.string.appstrings_settings_section_theme)) {
             SettingItem(
-                AppStrings.SETTINGS_ITEM_BASE_THEME,
+                context.getString(R.string.appstrings_settings_item_base_theme),
                 baseThemeLabel,
                 Icons.Default.Brightness4,
                 modifier = Modifier
@@ -1095,7 +1094,7 @@ fun DisplaySettingsContent(
                     },
                 onClick = { onClick(colorR); onColor() })
         }
-        SettingsSection(AppStrings.SETTINGS_SECTION_UI_CUSTOM) {
+        SettingsSection(context.getString(R.string.appstrings_settings_section_ui_custom)) {
             SettingItem(
                 context.getString(R.string.setting_text_9a9524297949),
                 when (preferences.timeFormat) {
@@ -1353,14 +1352,14 @@ fun CommentSettingsContent(
     val context = LocalContext.current
     Column(verticalArrangement = Arrangement.spacedBy(24.dp)) {
         Text(
-            AppStrings.SETTINGS_CATEGORY_COMMENT,
+            context.getString(R.string.appstrings_settings_category_comment),
             style = MaterialTheme.typography.headlineMedium,
             color = KomorebiTheme.colors.textPrimary,
             fontWeight = FontWeight.Bold
         )
-        SettingsSection(AppStrings.SETTINGS_SECTION_COMMENT_DISPLAY) {
+        SettingsSection(context.getString(R.string.appstrings_settings_section_comment_display)) {
             SettingItem(
-                AppStrings.SETTINGS_ITEM_DEFAULT_DISPLAY,
+                context.getString(R.string.appstrings_settings_item_default_display),
                 def,
                 Icons.Default.Visibility,
                 modifier = Modifier
@@ -1372,7 +1371,7 @@ fun CommentSettingsContent(
                     },
                 onClick = { onClick(defR); onT() })
             SettingItem(
-                AppStrings.SETTINGS_ITEM_COMMENT_SPEED,
+                context.getString(R.string.appstrings_settings_item_comment_speed),
                 "${speed}x",
                 Icons.Default.Speed,
                 modifier = Modifier
@@ -1384,12 +1383,12 @@ fun CommentSettingsContent(
                     },
                 onClick = {
                     onClick(spR); onEdit(
-                    AppStrings.SETTINGS_INPUT_COMMENT_SPEED,
+                    context.getString(R.string.appstrings_settings_input_comment_speed),
                     speed
                 )
                 })
             SettingItem(
-                AppStrings.SETTINGS_ITEM_COMMENT_SIZE,
+                context.getString(R.string.appstrings_settings_item_comment_size),
                 "${size}x",
                 Icons.Default.TextFormat,
                 modifier = Modifier
@@ -1401,12 +1400,12 @@ fun CommentSettingsContent(
                     },
                 onClick = {
                     onClick(szR); onEdit(
-                    AppStrings.SETTINGS_INPUT_COMMENT_SIZE,
+                    context.getString(R.string.appstrings_settings_input_comment_size),
                     size
                 )
                 })
             SettingItem(
-                AppStrings.SETTINGS_ITEM_COMMENT_OPACITY,
+                context.getString(R.string.appstrings_settings_item_comment_opacity),
                 opacity,
                 Icons.Default.Opacity,
                 modifier = Modifier
@@ -1418,12 +1417,12 @@ fun CommentSettingsContent(
                     },
                 onClick = {
                     onClick(opR); onEdit(
-                    AppStrings.SETTINGS_INPUT_COMMENT_OPACITY,
+                    context.getString(R.string.appstrings_settings_input_comment_opacity),
                     opacity
                 )
                 })
             SettingItem(
-                AppStrings.SETTINGS_ITEM_COMMENT_MAX_LINES,
+                context.getString(R.string.appstrings_settings_item_comment_max_lines),
                 max,
                 Icons.Default.VerticalAlignTop,
                 modifier = Modifier
@@ -1435,15 +1434,15 @@ fun CommentSettingsContent(
                     },
                 onClick = {
                     onClick(mxR); onEdit(
-                    AppStrings.SETTINGS_INPUT_COMMENT_MAX_LINES,
+                    context.getString(R.string.appstrings_settings_input_comment_max_lines),
                     max
                 )
                 })
         }
-        SettingsSection(AppStrings.SETTINGS_SECTION_COMMENT_LAYER) {
+        SettingsSection(context.getString(R.string.appstrings_settings_section_comment_layer)) {
             SettingItem(
-                AppStrings.SETTINGS_ITEM_SUBTITLE_COMMENT_LAYER,
-                if (layerOrder == "CommentOnTop") AppStrings.DIALOG_LAYER_COMMENT_TOP else AppStrings.DIALOG_LAYER_SUBTITLE_TOP,
+                context.getString(R.string.appstrings_settings_item_subtitle_comment_layer),
+                if (layerOrder == "CommentOnTop") context.getString(R.string.appstrings_dialog_layer_comment_top) else context.getString(R.string.appstrings_dialog_layer_subtitle_top),
                 Icons.Default.Layers,
                 modifier = Modifier.focusRequester(layerR).focusProperties {
                     left = sidebarR
@@ -1453,11 +1452,11 @@ fun CommentSettingsContent(
                 onClick = { onClick(layerR); onLayer() },
             )
             SettingItem(
-                AppStrings.SETTINGS_ITEM_COMMENT_ENGINE,
+                context.getString(R.string.appstrings_settings_item_comment_engine),
                 when {
-                    commentEngine.equals("DFM", ignoreCase = true) -> AppStrings.DIALOG_COMMENT_ENGINE_DFM
-                    commentEngine.equals("GLES", ignoreCase = true) -> AppStrings.DIALOG_COMMENT_ENGINE_GLES
-                    else -> AppStrings.DIALOG_COMMENT_ENGINE_DFM_HARDWARE
+                    commentEngine.equals("DFM", ignoreCase = true) -> context.getString(R.string.appstrings_dialog_comment_engine_dfm)
+                    commentEngine.equals("GLES", ignoreCase = true) -> context.getString(R.string.appstrings_dialog_comment_engine_gles)
+                    else -> context.getString(R.string.appstrings_dialog_comment_engine_dfm_hardware)
                 },
                 Icons.Default.Memory,
                 modifier = Modifier
@@ -1509,7 +1508,7 @@ fun CacheManagementContent(
         val individualToggleR = remember { FocusRequester() }
 
         Text(
-            AppStrings.SETTINGS_CATEGORY_CACHE,
+            context.getString(R.string.appstrings_settings_category_cache),
             style = MaterialTheme.typography.headlineMedium,
             color = KomorebiTheme.colors.textPrimary,
             fontWeight = FontWeight.Bold
@@ -1599,9 +1598,9 @@ fun CacheManagementContent(
             }
         }
 
-        SettingsSection(AppStrings.SETTINGS_SECTION_HISTORY) {
+        SettingsSection(context.getString(R.string.appstrings_settings_section_history)) {
             SettingItem(
-                AppStrings.SETTINGS_ITEM_CLEAR_CHANNEL_HISTORY,
+                context.getString(R.string.appstrings_settings_item_clear_channel_history),
                 "",
                 Icons.Default.History,
                 modifier = Modifier
@@ -1613,7 +1612,7 @@ fun CacheManagementContent(
                     },
                 onClick = { onClick(channelHistoryR); onClearChannelHistory() })
             SettingItem(
-                AppStrings.SETTINGS_ITEM_CLEAR_WATCH_HISTORY,
+                context.getString(R.string.appstrings_settings_item_clear_watch_history),
                 "",
                 Icons.Default.DeleteSweep,
                 modifier = Modifier
@@ -1833,7 +1832,7 @@ fun AppInfoContent(
         Spacer(Modifier.height(24.dp))
 
         SettingItem(
-            AppStrings.SETTINGS_ITEM_PROJECT_GITHUB,
+            context.getString(R.string.appstrings_settings_item_project_github),
             "",
             Icons.Default.Code,
             modifier = Modifier
@@ -1849,7 +1848,7 @@ fun AppInfoContent(
         Spacer(Modifier.height(12.dp))
 
         SettingItem(
-            AppStrings.SETTINGS_ITEM_OSS_LICENSES,
+            context.getString(R.string.appstrings_settings_item_oss_licenses),
             "",
             Icons.Default.Info,
             modifier = Modifier
@@ -1865,7 +1864,7 @@ fun AppInfoContent(
         Spacer(Modifier.height(24.dp))
 
         SettingItem(
-            title = AppStrings.SETTINGS_ITEM_RESTART_APP,
+            title = context.getString(R.string.appstrings_settings_item_restart_app),
             value = "",
             icon = Icons.Default.RestartAlt,
             modifier = Modifier
@@ -1892,7 +1891,7 @@ fun DebugSettingsContent(
     val context = LocalContext.current
     Column(verticalArrangement = Arrangement.spacedBy(24.dp)) {
         Text(
-            AppStrings.SETTINGS_CATEGORY_DEBUG,
+            context.getString(R.string.appstrings_settings_category_debug),
             style = MaterialTheme.typography.headlineMedium,
             color = KomorebiTheme.colors.textPrimary,
             fontWeight = FontWeight.Bold

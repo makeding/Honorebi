@@ -93,7 +93,7 @@ internal fun EpisodeCellContent(
             )
         }
         Text(
-            episodeCaption(program, timeFormat, LocalSpoilerBlurEnabled.current),
+            episodeCaption(context, program, timeFormat, LocalSpoilerBlurEnabled.current),
             style = TextStyle(shadow = Shadow(Color.Black.copy(alpha = .85f), Offset(0f, 1f), 3f)),
             color = Color.White,
             fontSize = 12.sp,
@@ -110,12 +110,13 @@ internal fun EpisodeCellContent(
 
 /** HonomiTV と同じくサブタイトルを優先し、無ければ開始日時を表記する。 */
 internal fun episodeCaption(
+    context: android.content.Context,
     program: RecordedProgram,
     timeFormat: String = "24H",
     spoilerBlurEnabled: Boolean = false,
 ): String {
     val isWatched = program.playbackPosition > 5.0
-    return maskSpoilerSubtitle(
+    return maskSpoilerSubtitle(context, 
         subtitle = program.subtitle,
         episodeNumber = program.episodeNumber,
         enabled = spoilerBlurEnabled,
@@ -123,5 +124,5 @@ internal fun episodeCaption(
     ) ?: runCatching {
         val start = OffsetDateTime.parse(program.startTime).toZonedDateTime()
         ProgramTimeFormatter.formatDateTime(start, timeFormat, "yyyy/M/d (E)")
-    }.getOrDefault(maskSpoilerTitle(program.title, enabled = spoilerBlurEnabled, isWatched = isWatched))
+    }.getOrDefault(maskSpoilerTitle(context, program.title, enabled = spoilerBlurEnabled, isWatched = isWatched))
 }

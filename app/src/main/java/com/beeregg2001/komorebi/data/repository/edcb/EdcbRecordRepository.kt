@@ -3,6 +3,7 @@ package com.beeregg2001.komorebi.data.repository.edcb
 import android.content.Context
 import android.os.Build
 import android.util.Log
+import com.beeregg2001.komorebi.R
 import androidx.annotation.RequiresApi
 import com.beeregg2001.komorebi.data.SettingsRepository
 import com.beeregg2001.komorebi.data.api.edcb.*
@@ -99,7 +100,7 @@ class EdcbRecordRepository @Inject constructor(
                     // ★ 修正: JSONパースの前に、HTTPステータスコードを最優先でチェックする
                     // 404等でHTMLが返ってきている場合に即座に例外を投げるための防波堤
                     if (!response.isSuccessful) {
-                        throw Exception("HTTP Error ${response.code}\nresolver.lua へのアクセスに失敗しました。\nファイルが正しく配置されているか確認してください。")
+                        throw Exception(context.getString(R.string.edcb_resolver_http_error, response.code))
                     }
 
                     val jsonStr = response.body?.string() ?: return@withContext null
@@ -108,7 +109,7 @@ class EdcbRecordRepository @Inject constructor(
                     val json = try {
                         JSONObject(jsonStr)
                     } catch (e: Exception) {
-                        throw Exception("resolver.lua の応答が不正(非JSON)です。\nファイルが正しく配置されているか確認してください。\n[詳細]: ${e.message}")
+                        throw Exception(context.getString(R.string.edcb_resolver_invalid_json, e.message))
                     }
 
                     // 既存: resolver.luaからのエラー(フェールセーフ含む)をキャッチ
@@ -122,13 +123,12 @@ class EdcbRecordRepository @Inject constructor(
                             append(errMsg)
                             if (errDetail.isNotBlank()) append("\n").append(errDetail)
                             if (detectedPath.isNotBlank()) {
-                                append("\nEDCB上の実際のパス: ").append(detectedPath)
-                                append("\n(設定画面の録画フォルダのマッピング設定を確認してください)")
+                                append(context.getString(R.string.edcb_resolver_detected_path, detectedPath))
                             }
                         }
                         Log.e(TAG, "Resolver Lua Error: $fullMsg")
                         // 例外をスローして上位へ伝搬させる
-                        throw Exception("Komorebi Resolver エラー:\n$fullMsg")
+                        throw Exception(context.getString(R.string.edcb_resolver_error, fullMsg))
                     }
 
                     val ctokObj = json.optJSONObject("ctok")
@@ -166,7 +166,7 @@ class EdcbRecordRepository @Inject constructor(
             val playMethod = settingsRepository.edcbRecordPlayMethod.first()
             if (playMethod == "DIRECT") {
                 return@withContext listOf(
-                    StreamQuality(label = "オリジナル (Direct)", value = "direct", isRawTs = true)
+                    StreamQuality(label = context.getString(R.string.edcb_original_direct), value = "direct", isRawTs = true)
                 )
             }
 
@@ -196,7 +196,7 @@ class EdcbRecordRepository @Inject constructor(
 
                     // ★ 修正: JSONパースの前にHTTPステータスコードをチェック
                     if (!response.isSuccessful) {
-                        throw Exception("HTTP Error ${response.code}\nresolver.lua へのアクセスに失敗しました。\nファイルが正しく配置されているか確認してください。")
+                        throw Exception(context.getString(R.string.edcb_resolver_http_error, response.code))
                     }
 
                     val jsonStr = response.body?.string() ?: return@withContext null
@@ -205,7 +205,7 @@ class EdcbRecordRepository @Inject constructor(
                     val json = try {
                         JSONObject(jsonStr)
                     } catch (e: Exception) {
-                        throw Exception("resolver.lua の応答が不正(非JSON)です。\nファイルが正しく配置されているか確認してください。\n[詳細]: ${e.message}")
+                        throw Exception(context.getString(R.string.edcb_resolver_invalid_json, e.message))
                     }
 
                     // 既存: resolver.luaからのエラー(フェールセーフ含む)をキャッチ
@@ -219,13 +219,12 @@ class EdcbRecordRepository @Inject constructor(
                             append(errMsg)
                             if (errDetail.isNotBlank()) append("\n").append(errDetail)
                             if (detectedPath.isNotBlank()) {
-                                append("\nEDCB上の実際のパス: ").append(detectedPath)
-                                append("\n(設定画面の録画フォルダのマッピング設定を確認してください)")
+                                append(context.getString(R.string.edcb_resolver_detected_path, detectedPath))
                             }
                         }
                         Log.e(TAG, "Resolver Lua Error for ID $videoId: $fullMsg")
                         // 例外をスローして上位へ伝搬させる
-                        throw Exception("Komorebi Resolver エラー:\n$fullMsg")
+                        throw Exception(context.getString(R.string.edcb_resolver_error, fullMsg))
                     }
 
                     return@withContext KomorebiResolverUrls(
@@ -288,7 +287,7 @@ class EdcbRecordRepository @Inject constructor(
                             // 従来通り例外を静かにログするだけなので、ここで例外化しても
                             // バックグラウンド更新でダイアログが乱発することはない)。
                             throw result.exceptionOrNull()
-                                ?: Exception("EDCBとの通信に失敗しました。")
+                                ?: Exception(context.getString(R.string.edcb_connection_failed))
                         }
                     }
 
@@ -633,11 +632,11 @@ class EdcbRecordRepository @Inject constructor(
                 val info = cachedRecInfos?.find { it.id == v } ?: EdcbApi(ip, port).getRecInfo(v)
                     .getOrNull()
                 if (info == null || info.startTime.isNullOrBlank()) {
-                    return@withContext Result.failure(Exception("録画情報が見つからないか、開始時刻が不正です。"))
+                    return@withContext Result.failure(Exception(context.getString(R.string.edcb_record_invalid)))
                 }
 
                 val jikkyoId = liveRepository.getJikkyoId(info.onid, info.sid)
-                    ?: return@withContext Result.failure(Exception("このチャンネルは実況(過去ログ)に対応していません。"))
+                    ?: return@withContext Result.failure(Exception(context.getString(R.string.edcb_jikkyo_unsupported)))
 
                 val formatter = DateTimeFormatter.ofPattern("yyyy/MM/dd HH:mm:ss")
                 val startLdt = LocalDateTime.parse(info.startTime, formatter)
@@ -658,7 +657,7 @@ class EdcbRecordRepository @Inject constructor(
 
                 client.newCall(request).execute().use { response ->
                     if (!response.isSuccessful) {
-                        return@withContext Result.failure(Exception("NX-Jikkyo APIエラー: HTTP ${response.code}"))
+                        return@withContext Result.failure(Exception(context.getString(R.string.edcb_jikkyo_http_error, response.code)))
                     }
 
                     val responseJson = response.body?.string() ?: ""
@@ -667,11 +666,7 @@ class EdcbRecordRepository @Inject constructor(
                     if (jsonObject.has("error")) {
                         return@withContext Result.failure(
                             Exception(
-                                "NX-Jikkyo APIエラー: ${
-                                    jsonObject.getString(
-                                        "error"
-                                    )
-                                }"
+                                context.getString(R.string.edcb_jikkyo_api_error, jsonObject.getString("error"))
                             )
                         )
                     }

@@ -1,24 +1,27 @@
 package com.beeregg2001.komorebi.data
 
+import androidx.annotation.StringRes
+import com.beeregg2001.komorebi.R
+
 enum class TifNoSignalStyle(
-    val label: String,
-    val description: String,
+    @StringRes val labelRes: Int,
+    @StringRes val descriptionRes: Int,
 ) {
-    BANNER("標準バナー", "中央にシンプルなステータスバナーを表示"),
-    SCREENSAVER("スクリーンセーバー", "設定済みのスクリーンセーバーを表示"),
-    NOK_CALLSIGN("N〇K", "コールサイン（▲▼でカラー変更）"),
-    DVD_BOUNCE("DVD風バウンス", "懐かしのロゴが画面端で跳ね返る演出"),
-    HONOREBI_BOUNCE("Honorebi バウンス", "Honorebi ロゴが光りながらバウンス"),
-    ARIB_COLOR_BARS("ARIB カラーバー", "地デジ試験電波風の静止カラーバー"),
-    ARIB_COLOR_BARS_SCROLL("ARIB スクロールバー", "深夜放送の試験電波風スクロールカラーバー"),
-    ANALOG_STATIC("アナログ砂嵐", "レトロなCRTブラウン管の砂嵐とOSD"),
-    SIGNAL_WAVE("シグナルウェーブ", "信号待機を示すオシロスコープ波形"),
-    MINIMAL_CLOCK("ミニマル時計", "焼き付き防止シフト付きの省電力時計"),
-    AURORA_AMBIENT("オーロラ", "深く穏やかに揺らぐアンビエント光彩"),
-    DOT_MATRIX("ドットマトリクス", "LEDドット表示と呼吸ステータスランプ"),
-    STARFIELD("スターフィールド", "漆黒の宇宙を漂うスターフィールド"),
-    CRAYON_TITLE("クレヨンタイトル", "ポップな手描き風タイトルカード演出"),
-    PRECURE_SPARKLE("プリキュア風", "キラキラ輝く魔法少女タイトルカード");
+    BANNER(R.string.tif_style_banner, R.string.tif_style_banner_description),
+    SCREENSAVER(R.string.tif_style_screensaver, R.string.tif_style_screensaver_description),
+    NOK_CALLSIGN(R.string.tif_style_nok_callsign, R.string.tif_style_nok_callsign_description),
+    DVD_BOUNCE(R.string.tif_style_dvd_bounce, R.string.tif_style_dvd_bounce_description),
+    HONOREBI_BOUNCE(R.string.tif_style_honorebi_bounce, R.string.tif_style_honorebi_bounce_description),
+    ARIB_COLOR_BARS(R.string.tif_style_arib_color_bars, R.string.tif_style_arib_color_bars_description),
+    ARIB_COLOR_BARS_SCROLL(R.string.tif_style_arib_color_bars_scroll, R.string.tif_style_arib_color_bars_scroll_description),
+    ANALOG_STATIC(R.string.tif_style_analog_static, R.string.tif_style_analog_static_description),
+    SIGNAL_WAVE(R.string.tif_style_signal_wave, R.string.tif_style_signal_wave_description),
+    MINIMAL_CLOCK(R.string.tif_style_minimal_clock, R.string.tif_style_minimal_clock_description),
+    AURORA_AMBIENT(R.string.tif_style_aurora_ambient, R.string.tif_style_aurora_ambient_description),
+    DOT_MATRIX(R.string.tif_style_dot_matrix, R.string.tif_style_dot_matrix_description),
+    STARFIELD(R.string.tif_style_starfield, R.string.tif_style_starfield_description),
+    CRAYON_TITLE(R.string.tif_style_crayon_title, R.string.tif_style_crayon_title_description),
+    PRECURE_SPARKLE(R.string.tif_style_precure_sparkle, R.string.tif_style_precure_sparkle_description);
     // AIPRI_LIVE("アイプリ風", "ひみつのライブステージ風バズリウム演出");
 
     companion object {
@@ -28,18 +31,18 @@ enum class TifNoSignalStyle(
 }
 
 enum class TifNoSignalAccentColor(
-    val label: String,
+    @StringRes val labelRes: Int,
     val deepArgb: Long,
     val mainArgb: Long,
     val ribbonArgb: Long,
 ) {
-    RANDOM("ランダム", 0xFFB51B0B, 0xFFC94121, 0xFFF29A86),
-    CRIMSON("G（紅）", 0xFFB51B0B, 0xFFC94121, 0xFFF29A86),
-    EMERALD("E（翠）", 0xFF0E6B47, 0xFF1A8A5E, 0xFF86DFB8),
-    COBALT("BS（藍）", 0xFF0F3B82, 0xFF1D56B3, 0xFF8CB6F5),
-    VIOLET("BSP4K（紫）", 0xFF3D1566, 0xFF5B2396, 0xFFC39BF0),
-    SLATE("BS8K（黒）", 0xFF0B0D11, 0xFF191D24, 0xFF7A8290),
-    GRAY("灰", 0xFF525D69, 0xFF6E7B88, 0xFFB8C4D0);
+    RANDOM(R.string.tif_accent_random, 0xFFB51B0B, 0xFFC94121, 0xFFF29A86),
+    CRIMSON(R.string.tif_accent_crimson, 0xFFB51B0B, 0xFFC94121, 0xFFF29A86),
+    EMERALD(R.string.tif_accent_emerald, 0xFF0E6B47, 0xFF1A8A5E, 0xFF86DFB8),
+    COBALT(R.string.tif_accent_cobalt, 0xFF0F3B82, 0xFF1D56B3, 0xFF8CB6F5),
+    VIOLET(R.string.tif_accent_violet, 0xFF3D1566, 0xFF5B2396, 0xFFC39BF0),
+    SLATE(R.string.tif_accent_slate, 0xFF0B0D11, 0xFF191D24, 0xFF7A8290),
+    GRAY(R.string.tif_accent_gray, 0xFF525D69, 0xFF6E7B88, 0xFFB8C4D0);
 
     companion object {
         val concreteEntries: List<TifNoSignalAccentColor> = entries.filter { it != RANDOM }

@@ -60,7 +60,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.tv.material3.*
-import com.beeregg2001.komorebi.common.AppStrings
 import com.beeregg2001.komorebi.common.safeRequestFocus
 import com.beeregg2001.komorebi.common.safeRequestFocusWithRetry
 import com.beeregg2001.komorebi.ui.focus.awaitNextFrame
@@ -156,7 +155,7 @@ sealed class SettingDialogState {
     data class ConfirmClear(
         val title: String,
         val message: String,
-        val confirmButtonText: String = AppStrings.BUTTON_DELETE,
+        val confirmButtonText: String? = null,
         val confirmRole: DialogActionRole = DialogActionRole.Destructive,
         val onConfirm: () -> Unit,
     ) : SettingDialogState()
@@ -647,7 +646,7 @@ fun LinkQrDialog(
                     fontWeight = FontWeight.Bold
                 )
                 Text(
-                    AppStrings.DIALOG_LINK_HINT,
+                    stringResource(R.string.appstrings_dialog_link_hint),
                     style = MaterialTheme.typography.bodyMedium,
                     color = colors.textSecondary,
                     textAlign = TextAlign.Center
@@ -728,14 +727,14 @@ fun DefaultHomeGuideDialog(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        AppStrings.DIALOG_DEFAULT_HOME_TITLE,
+                        stringResource(R.string.appstrings_dialog_default_home_title),
                         style = MaterialTheme.typography.headlineSmall,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.weight(1f),
                     )
                     Text(
-                        "$environmentLabel ・ " + if (isDefaultHome) AppStrings.SETTINGS_VALUE_DEFAULT_HOME_ON
-                        else AppStrings.SETTINGS_VALUE_DEFAULT_HOME_OFF,
+                        "$environmentLabel ・ " + stringResource(if (isDefaultHome) R.string.appstrings_settings_value_default_home_on
+                        else R.string.appstrings_settings_value_default_home_off),
                         style = MaterialTheme.typography.labelLarge,
                         color = if (isDefaultHome) colors.accent else colors.textSecondary,
                         fontWeight = FontWeight.Bold,
@@ -1494,7 +1493,7 @@ fun MultiSelectionDialogItem(
 fun ConfirmClearDialog(
     title: String,
     message: String,
-    confirmButtonText: String = AppStrings.BUTTON_DELETE,
+    confirmButtonText: String? = null,
     confirmRole: DialogActionRole = DialogActionRole.Destructive,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit
@@ -1530,12 +1529,12 @@ fun ConfirmClearDialog(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
-                    DialogActionButton(DialogActionRole.Secondary, onDismiss, Modifier.weight(1f)) { Text(AppStrings.BUTTON_CANCEL) }
+                    DialogActionButton(DialogActionRole.Secondary, onDismiss, Modifier.weight(1f)) { Text(stringResource(R.string.appstrings_button_cancel)) }
                     DialogActionButton(
                         confirmRole,
                         onConfirm,
                         Modifier.weight(1f).focusRequester(focusRequester),
-                    ) { Text(confirmButtonText) }
+                    ) { Text(confirmButtonText ?: stringResource(R.string.appstrings_button_delete)) }
                 }
             }
         }

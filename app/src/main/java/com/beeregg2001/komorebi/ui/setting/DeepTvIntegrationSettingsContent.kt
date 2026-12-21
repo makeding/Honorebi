@@ -34,7 +34,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
-import com.beeregg2001.komorebi.common.AppStrings
 import com.beeregg2001.komorebi.common.safeRequestFocus
 import com.beeregg2001.komorebi.data.BackgroundPlaybackMode
 import com.beeregg2001.komorebi.data.DeepTvFeature
@@ -163,7 +162,7 @@ fun DeepTvIntegrationSettingsContent(
     ) {
         Text(
             text = when (subPage) {
-                DeepTvSubPage.ROOT -> AppStrings.SETTINGS_CATEGORY_DEEP_TV
+                DeepTvSubPage.ROOT -> stringResource(R.string.appstrings_settings_category_deep_tv)
                 DeepTvSubPage.HOME_CHANNELS -> stringResource(R.string.setting_text_9f1693672a06)
                 DeepTvSubPage.REMOTE -> stringResource(R.string.setting_text_d5b4aa33f748)
                 DeepTvSubPage.TIF -> stringResource(R.string.setting_text_ef373d9a022a)
@@ -454,7 +453,7 @@ fun DeepTvIntegrationSettingsContent(
                         )
                         SettingItem(
                             title = stringResource(R.string.setting_text_115ef1f8bee5),
-                            value = noSignalStyle.label,
+                            value = stringResource(noSignalStyle.labelRes),
                             icon = Icons.Default.Tv,
                             modifier = Modifier.settingItemFocus(
                                 requester = itemRs[DeepTvItemIndex.TIF_NO_SIGNAL],

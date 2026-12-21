@@ -1,7 +1,9 @@
 package com.beeregg2001.komorebi.ui.theme
 
 import android.os.Build
+import android.content.Context
 import androidx.annotation.RequiresApi
+import androidx.annotation.StringRes
 import androidx.compose.runtime.*
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -12,7 +14,7 @@ import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.darkColorScheme
 import androidx.tv.material3.lightColorScheme
-import com.beeregg2001.komorebi.common.AppStrings
+import com.beeregg2001.komorebi.R
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import java.time.LocalTime
@@ -32,49 +34,49 @@ fun getTimeZone(time: LocalTime): TimeZone {
 }
 
 @RequiresApi(Build.VERSION_CODES.O)
-fun getDynamicThemeLabel(theme: AppTheme, time: LocalTime = LocalTime.now()): String {
+fun getDynamicThemeLabel(context: Context, theme: AppTheme, time: LocalTime = LocalTime.now()): String {
     val timeZone = getTimeZone(time)
-    return when (theme) {
+    return context.getString(when (theme) {
         AppTheme.KOMOREBI -> when (timeZone) {
-            TimeZone.MORNING -> AppStrings.THEME_NAME_MORNING_KOMOREBI
-            TimeZone.DAY -> AppStrings.THEME_NAME_DAY_KOMOREBI
-            TimeZone.EVENING -> AppStrings.THEME_NAME_EVENING_KOMOREBI
-            TimeZone.NIGHT -> AppStrings.THEME_NAME_NIGHT_KOMOREBI
+            TimeZone.MORNING -> R.string.theme_dynamic_morning_komorebi
+            TimeZone.DAY -> R.string.theme_dynamic_day_komorebi
+            TimeZone.EVENING -> R.string.theme_dynamic_evening_komorebi
+            TimeZone.NIGHT -> R.string.theme_dynamic_night_komorebi
         }
         AppTheme.KYLE -> when (timeZone) {
-            TimeZone.MORNING -> AppStrings.THEME_NAME_MORNING_KYLE
-            TimeZone.DAY -> AppStrings.THEME_NAME_DAY_KYLE
-            TimeZone.EVENING -> AppStrings.THEME_NAME_EVENING_KYLE
-            TimeZone.NIGHT -> AppStrings.THEME_NAME_NIGHT_KYLE
+            TimeZone.MORNING -> R.string.theme_dynamic_morning_kyle
+            TimeZone.DAY -> R.string.theme_dynamic_day_kyle
+            TimeZone.EVENING -> R.string.theme_dynamic_evening_kyle
+            TimeZone.NIGHT -> R.string.theme_dynamic_night_kyle
         }
         else -> theme.label
-    }
+    })
 }
 
 // 1. テーマの種類を定義
-enum class AppTheme(val label: String) {
-    MONOTONE("モノトーン"),
-    HIGHTONE("ハイトーン"),
-    WINTER_DARK("冬 (聖夜) - Winter Dark"),
-    WINTER_LIGHT("冬 (祝祭) - Winter Light"),
-    SPRING("春 (夜桜) - Spring Dark"),
-    SPRING_LIGHT("春 (昼桜) - Spring Light"),
-    SUMMER("夏 (夜海) - Summer Dark"),
-    SUMMER_LIGHT("夏 (青空) - Summer Light"),
-    AUTUMN("秋 (夜長) - Autumn Dark"),
-    AUTUMN_LIGHT("秋 (紅葉) - Autumn Light"),
+enum class AppTheme(@StringRes val label: Int) {
+    MONOTONE(R.string.theme_monotone),
+    HIGHTONE(R.string.theme_hightone),
+    WINTER_DARK(R.string.theme_winter_dark),
+    WINTER_LIGHT(R.string.theme_winter_light),
+    SPRING(R.string.theme_spring),
+    SPRING_LIGHT(R.string.theme_spring_light),
+    SUMMER(R.string.theme_summer),
+    SUMMER_LIGHT(R.string.theme_summer_light),
+    AUTUMN(R.string.theme_autumn),
+    AUTUMN_LIGHT(R.string.theme_autumn_light),
 
     // EPGStation 風の青系テーマ
-    EPG_BLUE("ブルー (EPGStation風) - Blue Dark"),
-    EPG_BLUE_LIGHT("ブルー (EPGStation風) - Blue Light"),
+    EPG_BLUE(R.string.theme_epg_blue),
+    EPG_BLUE_LIGHT(R.string.theme_epg_blue_light),
 
     // ★ 統合された時間連動テーマ
-    KOMOREBI("時間連動 (木漏れ日)"),
-    KYLE("時間連動 (海辺のカイル)"),
+    KOMOREBI(R.string.theme_komorebi),
+    KYLE(R.string.theme_kyle),
 
     // (互換性維持用)
-    KOMOREBI_DAY("昼 (木漏れ日)"), KOMOREBI_NIGHT("夜 (月光)"),
-    KYLE_DAY("昼 (海辺のカイル)"), KYLE_NIGHT("夜 (深海のカイル)")
+    KOMOREBI_DAY(R.string.theme_komorebi_day), KOMOREBI_NIGHT(R.string.theme_komorebi_night),
+    KYLE_DAY(R.string.theme_kyle_day), KYLE_NIGHT(R.string.theme_kyle_night)
 }
 
 private val DefaultDarkOnAccentInk = Color(0xFF0B0E14)

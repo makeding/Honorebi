@@ -43,7 +43,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.tv.material3.*
-import com.beeregg2001.komorebi.common.AppStrings
 import com.beeregg2001.komorebi.common.LocalSpoilerBlurEnabled
 import com.beeregg2001.komorebi.common.ProgramTimeFormatter
 import com.beeregg2001.komorebi.common.maskSpoilerTitle
@@ -116,7 +115,7 @@ private fun buildRecordedHeroPreview(
     }
 
     return VideoHeroPreview(
-        title = maskSpoilerTitle(
+        title = maskSpoilerTitle(context, 
             program.title,
             enabled = spoilerBlurEnabled,
             isWatched = playbackPos > 5.0,
@@ -165,7 +164,7 @@ private fun buildHistoryHeroPreview(
         .ifBlank { "00:00" }
 
     return VideoHeroPreview(
-        title = maskSpoilerTitle(
+        title = maskSpoilerTitle(context, 
             historyItem.program.title,
             enabled = spoilerBlurEnabled,
             isWatched = historyItem.playback_position > 5.0,
@@ -739,7 +738,7 @@ fun VideoTabContent(
                             homeViewModel.lastVideoBannerFocus = VideoBannerFocus.RECORDINGS
                             focusedHeroPreview = VideoHeroPreview(
                                 title = context.getString(R.string.home_extra_7),
-                                metaLine = unwatchedBacklog?.label.orEmpty(),
+                                metaLine = unwatchedBacklog?.label(context).orEmpty(),
                             )
                         },
                     )
@@ -1238,7 +1237,7 @@ fun VideoTabContent(
                 homeViewModel.lastVideoCardFocus = lastFocusedCard
                 homeViewModel.deleteWatchHistoryItem(target)
                 actionMenuHistory = null
-                showToast(AppStrings.TOAST_WATCH_HISTORY_DELETED)
+                showToast(context.getString(R.string.appstrings_toast_watch_history_deleted))
                 pendingHistoryRestoreTick++
             },
             onClearAll = {

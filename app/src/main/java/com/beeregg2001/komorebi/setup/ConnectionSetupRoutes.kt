@@ -1,5 +1,7 @@
 package com.beeregg2001.komorebi.setup
 
+import android.content.Context
+import com.beeregg2001.komorebi.R
 import com.beeregg2001.komorebi.data.ConnectionSettingsSnapshot
 import com.beeregg2001.komorebi.data.ConnectionSourcePolicy
 import com.beeregg2001.komorebi.util.SharedGson
@@ -18,21 +20,21 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.sync.withLock
 import io.ktor.server.application.ApplicationCall
 
-internal suspend fun ApplicationCall.setupExpired() {
+internal suspend fun ApplicationCall.setupExpired(context: Context) {
     response.headers.append("Cache-Control", "no-store")
-    respondText("""{"code":"SETUP_EXPIRED","message":"テレビで「スマホで設定」を開き直し、表示されたQRコードからこのページを開いてください。"}""",
+    respondText(SharedGson.instance.toJson(mapOf("code" to "SETUP_EXPIRED", "message" to context.getString(R.string.setup_expired))),
         ContentType.Application.Json, HttpStatusCode.Unauthorized)
 }
 
-internal suspend fun ApplicationCall.setupFailure(error: Exception, code: String = "SAVE_FAILED") {
+internal suspend fun ApplicationCall.setupFailure(context: Context, error: Exception, code: String = "SAVE_FAILED") {
     if (error is CancellationException) throw error
-    if (error is SetupExpiredException) { setupExpired(); return }
+    if (error is SetupExpiredException) { setupExpired(context); return }
     val invalid = error is IllegalArgumentException || error is com.google.gson.JsonParseException || error is NullPointerException
     val message = if (error is IllegalArgumentException && error !is com.google.gson.JsonParseException)
-        error.message ?: "入力内容を確認してください。"
-        else if (invalid) "入力内容を確認して再送信してください。"
+        error.message ?: context.getString(R.string.setup_invalid_input)
+        else if (invalid) context.getString(R.string.setup_invalid_retry)
         else error.message?.takeIf { it.matches(Regex(".*\\(HTTP [0-9]{3}\\).*")) }
-            ?: "テレビに設定を反映できませんでした。接続を確認して再試行してください。"
+            ?: context.getString(R.string.setup_save_failed)
     respondText(SharedGson.instance.toJson(mapOf("code" to if (invalid) "INVALID_CONNECTION" else code, "message" to message)),
         ContentType.Application.Json, if (invalid) HttpStatusCode.BadRequest else HttpStatusCode.InternalServerError)
 }
@@ -102,18 +104,19 @@ data class JellyfinLoginRequest(
 )
 
 fun Route.connectionSetupRoutes(
+    context: Context,
     session: () -> ConnectionSetupSession?,
     read: suspend () -> ConnectionSettingsSnapshot,
     save: suspend (ConnectionSettingsSnapshot) -> ConnectionSettingsSnapshot,
     readAsset: (String) -> ByteArray,
     testSmb: suspend (SmbConnectionTestRequest) -> SmbConnectionTestResult = {
-        SmbConnectionTestResult(ok = false, code = "UNSUPPORTED", message = "SMB 接続テストに対応していません。")
+        SmbConnectionTestResult(ok = false, code = "UNSUPPORTED", message = context.getString(R.string.setup_smb_unsupported))
     },
     testJellyfin: suspend (JellyfinConnectionTestRequest) -> JellyfinConnectionTestResult = {
-        JellyfinConnectionTestResult(ok = false, code = "UNSUPPORTED", message = "Jellyfin 接続テストに対応していません。")
+        JellyfinConnectionTestResult(ok = false, code = "UNSUPPORTED", message = context.getString(R.string.setup_jellyfin_unsupported))
     },
     loginJellyfin: suspend (JellyfinLoginRequest) -> com.beeregg2001.komorebi.data.ConnectionJellyfinSettings = {
-        throw IllegalStateException("Jellyfin ログインに対応していません。")
+        throw IllegalStateException(context.getString(R.string.setup_jellyfin_login_unsupported))
     },
     logoutJellyfin: suspend () -> com.beeregg2001.komorebi.data.ConnectionJellyfinSettings = {
         com.beeregg2001.komorebi.data.ConnectionJellyfinSettings()
@@ -151,107 +154,107 @@ fun Route.connectionSetupRoutes(
     get("/api/connections") {
         val current = session()
         call.response.headers.append("Cache-Control", "no-store")
-        if (current == null) { call.setupExpired(); return@get }
+        if (current == null) { call.setupExpired(context); return@get }
         try {
             val snapshot = current.authorized(call.request.headers["X-Setup-Token"]) { read() }
             call.respondText(gson.toJson(snapshot), ContentType.Application.Json)
-        } catch (error: Exception) { call.setupFailure(error) }
+        } catch (error: Exception) { call.setupFailure(context, error) }
     }
     get("/api/connections/discovery/{type}") {
         val current = session()
-        if (current == null) { call.setupExpired(); return@get }
+        if (current == null) { call.setupExpired(context); return@get }
         try {
             if (!current.accepts(call.request.headers["X-Setup-Token"])) throw SetupExpiredException()
             val type = call.parameters["type"]
             require(type == "JELLYFIN" || type == "HONOMITV")
             call.respondText(gson.toJson(discoverServers(type)), ContentType.Application.Json)
-        } catch (error: Exception) { call.setupFailure(error, code = "DISCOVERY_FAILED") }
+        } catch (error: Exception) { call.setupFailure(context, error, code = "DISCOVERY_FAILED") }
     }
     post("/api/connections") {
         val current = session()
         call.response.headers.append("Cache-Control", "no-store")
-        if (current == null) { call.setupExpired(); return@post }
+        if (current == null) { call.setupExpired(context); return@post }
         try {
             val saved = current.authorized(call.request.headers["X-Setup-Token"]) {
                 val body = call.receiveText()
-                require(body.length <= 65536) { "入力内容が長すぎます。" }
+                require(body.length <= 65536) { context.getString(R.string.setup_input_too_long) }
                 val payload = requireNotNull(gson.fromJson(body, ConnectionSettingsSnapshot::class.java)) {
-                    "入力内容を確認してください。"
+                    context.getString(R.string.setup_invalid_input)
                 }
                 save(payload)
             }
             call.respondText(gson.toJson(saved), ContentType.Application.Json)
-        } catch (error: Exception) { call.setupFailure(error) }
+        } catch (error: Exception) { call.setupFailure(context, error) }
     }
     post("/api/connections/smb/test") {
         val current = session()
         call.response.headers.append("Cache-Control", "no-store")
-        if (current == null) { call.setupExpired(); return@post }
+        if (current == null) { call.setupExpired(context); return@post }
         try {
             if (!current.accepts(call.request.headers["X-Setup-Token"])) throw SetupExpiredException()
             val body = call.receiveText()
-            require(body.length <= 8192) { "入力内容が長すぎます。" }
+            require(body.length <= 8192) { context.getString(R.string.setup_input_too_long) }
             val payload = requireNotNull(gson.fromJson(body, SmbConnectionTestRequest::class.java)) {
-                "入力内容を確認してください。"
+                context.getString(R.string.setup_invalid_input)
             }
             val ip = payload.ip.trim()
             require(ip.isNotEmpty() && ip.none(Char::isWhitespace)) {
-                "SMB サーバーのアドレスを入力してください。"
+                context.getString(R.string.setup_smb_address_required)
             }
             val port = payload.port.trim().ifEmpty { "445" }
             require(port.toIntOrNull() in 1..65535) {
-                "ポート番号は 1〜65535 で入力してください。"
+                context.getString(R.string.setup_port_invalid)
             }
             val result = testSmb(payload.copy(ip = ip, port = port))
             call.respondText(gson.toJson(result), ContentType.Application.Json)
-        } catch (error: Exception) { call.setupFailure(error, code = "SMB_TEST_FAILED") }
+        } catch (error: Exception) { call.setupFailure(context, error, code = "SMB_TEST_FAILED") }
     }
     post("/api/connections/jellyfin/test") {
         val current = session()
         call.response.headers.append("Cache-Control", "no-store")
-        if (current == null) { call.setupExpired(); return@post }
+        if (current == null) { call.setupExpired(context); return@post }
         try {
             if (!current.accepts(call.request.headers["X-Setup-Token"])) throw SetupExpiredException()
             val body = call.receiveText()
-            require(body.length <= 8192) { "入力内容が長すぎます。" }
+            require(body.length <= 8192) { context.getString(R.string.setup_input_too_long) }
             val payload = requireNotNull(gson.fromJson(body, JellyfinConnectionTestRequest::class.java)) {
-                "入力内容を確認してください。"
+                context.getString(R.string.setup_invalid_input)
             }
             val normalizedUrl = ConnectionSourcePolicy.normalizeJellyfinUrl(payload.url)
             require(normalizedUrl.isNotBlank()) {
-                "Jellyfin サーバーの URL を正しく入力してください（例: http://192.168.1.10:8096）。"
+                context.getString(R.string.setup_jellyfin_url_invalid)
             }
             val result = testJellyfin(payload.copy(url = normalizedUrl))
             call.respondText(gson.toJson(result), ContentType.Application.Json)
-        } catch (error: Exception) { call.setupFailure(error, code = "JELLYFIN_TEST_FAILED") }
+        } catch (error: Exception) { call.setupFailure(context, error, code = "JELLYFIN_TEST_FAILED") }
     }
     post("/api/connections/jellyfin/login") {
         val current = session()
         call.response.headers.append("Cache-Control", "no-store")
-        if (current == null) { call.setupExpired(); return@post }
+        if (current == null) { call.setupExpired(context); return@post }
         try {
             val saved = current.authorized(call.request.headers["X-Setup-Token"]) {
                 val body = call.receiveText()
-                require(body.length <= 8192) { "入力内容が長すぎます。" }
+                require(body.length <= 8192) { context.getString(R.string.setup_input_too_long) }
                 val payload = requireNotNull(gson.fromJson(body, JellyfinLoginRequest::class.java)) {
-                    "入力内容を確認してください。"
+                    context.getString(R.string.setup_invalid_input)
                 }
                 val normalizedUrl = ConnectionSourcePolicy.normalizeJellyfinUrl(payload.url)
                 require(normalizedUrl.isNotBlank()) {
-                    "Jellyfin サーバーの URL を正しく入力してください（例: http://192.168.1.10:8096）。"
+                    context.getString(R.string.setup_jellyfin_url_invalid)
                 }
                 val username = payload.username.trim()
                 require(username.isNotBlank()) {
-                    "ユーザー名を入力してください。"
+                    context.getString(R.string.setup_username_required)
                 }
                 loginJellyfin(payload.copy(url = normalizedUrl, username = username))
             }
             call.respondText(gson.toJson(saved), ContentType.Application.Json)
-        } catch (error: Exception) { call.setupFailure(error, code = "JELLYFIN_LOGIN_FAILED") }
+        } catch (error: Exception) { call.setupFailure(context, error, code = "JELLYFIN_LOGIN_FAILED") }
     }
     post("/api/connections/jellyfin/quick-connect") {
         val current = session()
-        if (current == null) { call.setupExpired(); return@post }
+        if (current == null) { call.setupExpired(context); return@post }
         try {
             val code = current.authorized(call.request.headers["X-Setup-Token"]) {
                 val payload = gson.fromJson(call.receiveText(), JellyfinLoginRequest::class.java)
@@ -262,12 +265,12 @@ fun Route.connectionSetupRoutes(
             call.respondText(gson.toJson(mapOf("code" to code)), ContentType.Application.Json)
         } catch (error: Exception) {
             if (error is CancellationException) throw error
-            call.setupFailure(if (error is SetupExpiredException) error else IllegalArgumentException(error.message, error), "JELLYFIN_QUICK_CONNECT_FAILED")
+            call.setupFailure(context, if (error is SetupExpiredException) error else IllegalArgumentException(error.message, error), "JELLYFIN_QUICK_CONNECT_FAILED")
         }
     }
     get("/api/connections/jellyfin/quick-connect") {
         val current = session()
-        if (current == null) { call.setupExpired(); return@get }
+        if (current == null) { call.setupExpired(context); return@get }
         try {
             val connected = current.authorized(call.request.headers["X-Setup-Token"]) {
                 val quick = requireNotNull(current.jellyfinQuickConnect)
@@ -278,18 +281,18 @@ fun Route.connectionSetupRoutes(
             call.respondText(gson.toJson(mapOf("connected" to connected)), ContentType.Application.Json)
         } catch (error: Exception) {
             if (error is CancellationException) throw error
-            call.setupFailure(if (error is SetupExpiredException) error else IllegalArgumentException(error.message, error), "JELLYFIN_QUICK_CONNECT_FAILED")
+            call.setupFailure(context, if (error is SetupExpiredException) error else IllegalArgumentException(error.message, error), "JELLYFIN_QUICK_CONNECT_FAILED")
         }
     }
     post("/api/connections/jellyfin/logout") {
         val current = session()
         call.response.headers.append("Cache-Control", "no-store")
-        if (current == null) { call.setupExpired(); return@post }
+        if (current == null) { call.setupExpired(context); return@post }
         try {
             val saved = current.authorized(call.request.headers["X-Setup-Token"]) {
                 logoutJellyfin()
             }
             call.respondText(gson.toJson(saved), ContentType.Application.Json)
-        } catch (error: Exception) { call.setupFailure(error, code = "JELLYFIN_LOGOUT_FAILED") }
+        } catch (error: Exception) { call.setupFailure(context, error, code = "JELLYFIN_LOGOUT_FAILED") }
     }
 }

@@ -1,5 +1,6 @@
 package com.beeregg2001.komorebi.setup
 
+import android.content.Context
 import com.beeregg2001.komorebi.data.ConnectionAccountSettings
 import com.beeregg2001.komorebi.data.model.DeviceAuthRequest
 import com.google.gson.GsonBuilder
@@ -15,6 +16,7 @@ import io.ktor.server.routing.post
 
 /** Provider device codes stay on the TV; the browser receives only the verification link/code. */
 fun Route.connectionAccountRoutes(
+    context: Context,
     session: () -> ConnectionSetupSession?,
     account: () -> ConnectionAccountSettings,
     origin: suspend () -> String,
@@ -42,13 +44,13 @@ fun Route.connectionAccountRoutes(
     suspend fun guarded(call: io.ktor.server.application.ApplicationCall, action: suspend (ConnectionSetupSession) -> Any) {
         call.response.headers.append("Cache-Control", "no-store")
         val current = session()
-        if (current == null) { call.setupExpired(); return }
+        if (current == null) { call.setupExpired(context); return }
         try {
             val result = current.authorized(call.request.headers["X-Setup-Token"]) {
                 routeMutex.withLock { action(current) }
             }
             call.respondText(gson.toJson(result), ContentType.Application.Json)
-        } catch (error: Exception) { call.setupFailure(error, "ACCOUNT_FAILED") }
+        } catch (error: Exception) { call.setupFailure(context, error, "ACCOUNT_FAILED") }
     }
 
     get("/api/connections/account") { guarded(call) { current -> status(current) } }

@@ -22,7 +22,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
-import com.beeregg2001.komorebi.common.AppStrings
 import com.beeregg2001.komorebi.common.safeRequestFocusWithRetry
 import com.beeregg2001.komorebi.ui.components.DialogActionButton
 import com.beeregg2001.komorebi.ui.components.DialogActionRole
@@ -46,7 +45,7 @@ fun HonomiLogoutDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
                     DialogActionRole.Secondary,
                     onDismiss,
                     Modifier.weight(1f).focusRequester(cancelFocus),
-                ) { Text(AppStrings.BUTTON_CANCEL) }
+                ) { Text(stringResource(R.string.appstrings_button_cancel)) }
                 DialogActionButton(
                     DialogActionRole.Destructive,
                     onClick = {

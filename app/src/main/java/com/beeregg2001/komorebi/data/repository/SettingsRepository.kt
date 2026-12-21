@@ -1,5 +1,6 @@
 package com.beeregg2001.komorebi.data
 
+import com.beeregg2001.komorebi.R
 import android.content.Context
 import android.util.Log
 import com.beeregg2001.komorebi.common.UrlBuilder
@@ -149,23 +150,23 @@ internal fun normalizeStartupTab(value: String?): String =
 
 internal fun normalizeCmSkipMode(value: String?): String = CmSkipMode.fromPreference(value).name
 
-internal fun ConnectionHeaderProfiles.resolve(previous: HeaderProfileSettings): HeaderProfileSettings {
-    require(profiles.map { it.id }.toSet().size == profiles.size) { "プロファイルが重複しています。" }
+internal fun ConnectionHeaderProfiles.resolve(previous: HeaderProfileSettings, context: Context): HeaderProfileSettings {
+    require(profiles.map { it.id }.toSet().size == profiles.size) { androidx.core.content.ContextCompat.getContextForLanguage(context).getString(R.string.settings_header_profile_duplicate) }
     val resolved = profiles.map { profile ->
-        require(profile.id.isNotBlank() && profile.name.isNotBlank()) { "プロファイル名を入力してください。" }
+        require(profile.id.isNotBlank() && profile.name.isNotBlank()) { androidx.core.content.ContextCompat.getContextForLanguage(context).getString(R.string.settings_header_profile_name_required) }
         val old = previous.profiles.firstOrNull { it.id == profile.id }
         require(profile.headers.map { it.name.lowercase() }.toSet().size == profile.headers.size) {
-            "同じヘッダー名を複数指定できません。"
+            androidx.core.content.ContextCompat.getContextForLanguage(context).getString(R.string.settings_header_duplicate_name)
         }
         HeaderProfile(profile.id, profile.name.trim(), profile.headers.map { header ->
             val value = header.value ?: old?.headers?.firstOrNull { it.name.equals(header.name, true) }?.value
-                ?: throw IllegalArgumentException("ヘッダー値を入力してください。")
+                ?: throw IllegalArgumentException(androidx.core.content.ContextCompat.getContextForLanguage(context).getString(R.string.settings_header_value_required))
             okhttp3.Headers.Builder().add(header.name, value)
             HeaderOverride(header.name, value)
         }, migratedCloudflareScope = old?.migratedCloudflareScope == true)
     }
     require(assignments.keys.all { it in HeaderProfileBackends.all } &&
-        assignments.values.all { id -> resolved.any { it.id == id } }) { "プロファイルの割り当てを確認してください。" }
+        assignments.values.all { id -> resolved.any { it.id == id } }) { androidx.core.content.ContextCompat.getContextForLanguage(context).getString(R.string.settings_header_profile_invalid_assignment) }
     return HeaderProfileSettings(resolved, assignments)
 }
 
@@ -733,7 +734,7 @@ class SettingsRepository @Inject constructor(
 
     suspend fun setDataBroadcastingZipcode(zipcode: String) {
         val normalized = DataBroadcastingSettings.normalizeZipcode(zipcode)
-            ?: throw IllegalArgumentException("郵便番号は「000-0000」の形式で入力してください。")
+            ?: throw IllegalArgumentException(androidx.core.content.ContextCompat.getContextForLanguage(context).getString(R.string.settings_broadcast_zipcode_invalid))
         context.dataStore.edit { settings ->
             if (normalized.isEmpty()) {
                 settings.remove(DATA_BROADCASTING_ZIPCODE)
@@ -865,21 +866,21 @@ class SettingsRepository @Inject constructor(
         jellyfinUserId: String? = null,
         beforeCommit: () -> Unit = {},
     ): ConnectionSettingsSnapshot = networkSettingsMutex.withLock {
-        val sources = requireNotNull(snapshot.sources) { "接続先を入力してください。" }
+        val sources = requireNotNull(snapshot.sources) { androidx.core.content.ContextCompat.getContextForLanguage(context).getString(R.string.settings_connection_sources_required) }
         val networkSources = ConnectionSource.entries.filter { it != ConnectionSource.TIF }
         require(sources.size == networkSources.size &&
             sources.map { it.id }.toSet() == networkSources.map { it.backend }.toSet()) {
-            "接続先の種類が不正です。ページを開き直してください。"
+            androidx.core.content.ContextCompat.getContextForLanguage(context).getString(R.string.settings_connection_source_invalid)
         }
         fun port(value: String?, http: Boolean = false): String {
             val numeric = if (http) value?.trim()?.removeSuffix("s") else value?.trim()
-            require(numeric?.toIntOrNull() in 1..65535) { "ポート番号は 1〜65535 で入力してください。" }
+            require(numeric?.toIntOrNull() in 1..65535) { androidx.core.content.ContextCompat.getContextForLanguage(context).getString(R.string.settings_connection_port_invalid) }
             return value!!.trim()
         }
         val normalized = sources.associate { source ->
-            val host = requireNotNull(source.host) { "IPアドレスを確認してください。" }.trim()
+            val host = requireNotNull(source.host) { androidx.core.content.ContextCompat.getContextForLanguage(context).getString(R.string.settings_connection_host_required) }.trim()
             require(host.none(Char::isWhitespace) && host != ConnectionSourcePolicy.KONOMI_PLACEHOLDER) {
-                "IPアドレスまたはURLを確認してください。"
+                androidx.core.content.ContextCompat.getContextForLanguage(context).getString(R.string.settings_connection_host_invalid)
             }
             source.id to ConnectionSourceSettings(source.id, ConnectionSource.entries.first { it.backend == source.id }.label,
                 host = host, port = port(source.port),
@@ -893,29 +894,29 @@ class SettingsRepository @Inject constructor(
         val jellyfinRawUrl = jellyfin.url.trim()
         val jellyfinNormalizedUrl = ConnectionSourcePolicy.normalizeJellyfinUrl(jellyfinRawUrl)
         if (jellyfin.enabled || jellyfinRawUrl.isNotEmpty()) {
-            require(jellyfinNormalizedUrl.isNotBlank()) { "Jellyfin サーバーの URL を正しく入力してください（例: http://192.168.1.10:8096）。" }
+            require(jellyfinNormalizedUrl.isNotBlank()) { androidx.core.content.ContextCompat.getContextForLanguage(context).getString(R.string.settings_connection_jellyfin_url_example) }
         }
-        require(configured.isNotEmpty() || snapshot.mainSystem == "TIF" || jellyfin.enabled) { "少なくとも1つの接続先を入力してください。" }
+        require(configured.isNotEmpty() || snapshot.mainSystem == "TIF" || jellyfin.enabled) { androidx.core.content.ContextCompat.getContextForLanguage(context).getString(R.string.settings_connection_source_required) }
         require(
             snapshot.mainSystem == "TIF" ||
                 configured.size == 1 ||
                 configured.any { it.backend == snapshot.mainSystem } ||
                 (configured.isEmpty() && jellyfin.enabled),
         ) {
-            "設定済みの接続先からメインシステムを選んでください。"
+            androidx.core.content.ContextCompat.getContextForLanguage(context).getString(R.string.settings_connection_main_source_invalid)
         }
-        require(snapshot.preferredSource in listOf("KONOMITV", "EDCB", "MIRAKURUN")) { "ライブ視聴の優先ソースを確認してください。" }
-        require(snapshot.edcbRecordPlayMethod in listOf("DIRECT", "API")) { "録画ファイルの再生方式を確認してください。" }
-        require(snapshot.smbServers.map { it.id }.toSet().size == snapshot.smbServers.size) { "SMBサーバーが重複しています。" }
+        require(snapshot.preferredSource in listOf("KONOMITV", "EDCB", "MIRAKURUN")) { androidx.core.content.ContextCompat.getContextForLanguage(context).getString(R.string.settings_connection_preferred_source_invalid) }
+        require(snapshot.edcbRecordPlayMethod in listOf("DIRECT", "API")) { androidx.core.content.ContextCompat.getContextForLanguage(context).getString(R.string.settings_connection_recording_method_invalid) }
+        require(snapshot.smbServers.map { it.id }.toSet().size == snapshot.smbServers.size) { androidx.core.content.ContextCompat.getContextForLanguage(context).getString(R.string.settings_connection_smb_duplicate) }
         snapshot.smbServers.forEach {
             require(it.id.isNotBlank() && it.name.isNotBlank() && it.ip.isNotBlank() && it.ip.none(Char::isWhitespace)) {
-                "SMBサーバーの表示名とアドレスを入力してください。"
+                androidx.core.content.ContextCompat.getContextForLanguage(context).getString(R.string.settings_connection_smb_fields_required)
             }
             port(it.port)
         }
         val account = KomorebiAccount(context)
         val previousProfiles = account.readHeaderProfiles() ?: HeaderProfileSettings()
-        val profiles = snapshot.headerProfiles.resolve(previousProfiles)
+        val profiles = snapshot.headerProfiles.resolve(previousProfiles, context)
         val saved = context.dataStore.edit {
             val oldSmb = it.storedSmbServers().associateBy { server -> server.id }
             val smb = snapshot.smbServers.map { server ->
@@ -1011,9 +1012,9 @@ class SettingsRepository @Inject constructor(
         enabled: Boolean = true,
     ): JellyfinSettingsSnapshot = networkSettingsMutex.withLock {
         val normalizedUrl = ConnectionSourcePolicy.normalizeJellyfinUrl(url)
-        require(normalizedUrl.isNotBlank()) { "Jellyfin サーバーの URL を正しく入力してください。" }
+        require(normalizedUrl.isNotBlank()) { androidx.core.content.ContextCompat.getContextForLanguage(context).getString(R.string.settings_jellyfin_url_invalid) }
         val cleanToken = accessToken.trim()
-        require(cleanToken.isNotBlank()) { "アクセストークンが空です。" }
+        require(cleanToken.isNotBlank()) { androidx.core.content.ContextCompat.getContextForLanguage(context).getString(R.string.settings_jellyfin_token_empty) }
         lateinit var snapshot: JellyfinSettingsSnapshot
         val saved = context.dataStore.edit { settings ->
             val resolvedDeviceId = deviceId?.trim()?.takeIf { it.isNotBlank() }
@@ -1047,7 +1048,7 @@ class SettingsRepository @Inject constructor(
             }.networkConfiguration()
         } else {
             val normalizedUrl = ConnectionSourcePolicy.normalizeJellyfinUrl(trimmed)
-            require(normalizedUrl.isNotBlank()) { "Jellyfin サーバーの URL を正しく入力してください（例: http://192.168.1.10:8096）。" }
+            require(normalizedUrl.isNotBlank()) { androidx.core.content.ContextCompat.getContextForLanguage(context).getString(R.string.settings_connection_jellyfin_url_example) }
             context.dataStore.edit { settings ->
                 val previousUrl = ConnectionSourcePolicy.normalizeJellyfinUrl(settings[JELLYFIN_URL].orEmpty())
                 settings[JELLYFIN_URL] = normalizedUrl

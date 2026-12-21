@@ -30,26 +30,22 @@ import javax.inject.Inject
 
 sealed interface JellyfinLibraryFilter {
     val id: String
-    val label: String
 
     data object Resume : JellyfinLibraryFilter {
         override val id: String = FILTER_RESUME_ID
-        override val label: String = "続きから"
     }
 
     data object All : JellyfinLibraryFilter {
         override val id: String = FILTER_ALL_ID
-        override val label: String = "すべて"
     }
 
     data object AllMusic : JellyfinLibraryFilter {
         override val id: String = FILTER_MUSIC_ALL_ID
-        override val label: String = "すべて"
     }
 
     data class View(
         override val id: String,
-        override val label: String,
+        val label: String,
         val collectionType: String? = null,
     ) : JellyfinLibraryFilter
 
@@ -60,17 +56,17 @@ sealed interface JellyfinLibraryFilter {
     }
 }
 
-enum class JellyfinVodSortBy(val label: String, val apiSortBy: String) {
-    NAME("名前順", "SortName"),
-    DATE_ADDED("追加日順", "DateCreated"),
-    PREMIERE_DATE("公開日順", "PremiereDate"),
-    RATING("評価順", "CommunityRating"),
-    RANDOM("ランダム", "SortName"),
+enum class JellyfinVodSortBy(val label: Int, val apiSortBy: String) {
+    NAME(com.beeregg2001.komorebi.R.string.jellyfin_sort_name, "SortName"),
+    DATE_ADDED(com.beeregg2001.komorebi.R.string.jellyfin_sort_added, "DateCreated"),
+    PREMIERE_DATE(com.beeregg2001.komorebi.R.string.jellyfin_sort_premiere, "PremiereDate"),
+    RATING(com.beeregg2001.komorebi.R.string.jellyfin_sort_rating, "CommunityRating"),
+    RANDOM(com.beeregg2001.komorebi.R.string.jellyfin_sort_random, "SortName"),
 }
 
-enum class JellyfinVodSortOrder(val label: String, val apiSortOrder: String) {
-    ASC("昇順", "Ascending"),
-    DESC("降順", "Descending"),
+enum class JellyfinVodSortOrder(val label: Int, val apiSortOrder: String) {
+    ASC(com.beeregg2001.komorebi.R.string.jellyfin_sort_ascending, "Ascending"),
+    DESC(com.beeregg2001.komorebi.R.string.jellyfin_sort_descending, "Descending"),
 }
 
 enum class JellyfinMusicCategory(val label: Int) {
@@ -148,7 +144,7 @@ internal fun resolveMusicParentId(
     else -> null
 }
 
-internal fun buildJellyfinLibraryFilters(views: List<JellyfinUserViewDto>): List<JellyfinLibraryFilter> {
+internal fun buildJellyfinLibraryFilters(views: List<JellyfinUserViewDto>, libraryLabel: String): List<JellyfinLibraryFilter> {
     val vodViews = views.mapNotNull { dto ->
         val id = dto.id?.trim()?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
         val type = dto.collectionType?.lowercase()
@@ -157,7 +153,7 @@ internal fun buildJellyfinLibraryFilters(views: List<JellyfinUserViewDto>): List
         }
         JellyfinLibraryFilter.View(
             id = id,
-            label = dto.name?.takeIf { it.isNotBlank() } ?: "ライブラリ",
+            label = dto.name?.takeIf { it.isNotBlank() } ?: libraryLabel,
             collectionType = dto.collectionType,
         )
     }
@@ -214,6 +210,7 @@ data class JellyfinDirectAlbumPlayback(
 
 @HiltViewModel
 class JellyfinLibraryViewModel @Inject constructor(
+    @dagger.hilt.android.qualifiers.ApplicationContext private val context: android.content.Context,
     private val jellyfinRepository: JellyfinClientRepository,
     private val settingsRepository: SettingsRepository,
     private val sortPreferences: JellyfinSortPreferences,
@@ -408,7 +405,7 @@ class JellyfinLibraryViewModel @Inject constructor(
             val config = settingsRepository.jellyfinSettingsSnapshot().toServerConfig()
             _serverConfig.value = config
             if (!config.isReady) {
-                _errorMessage.value = "Jellyfin の接続設定が完了していません。"
+                _errorMessage.value = context.getString(com.beeregg2001.komorebi.R.string.jellyfin_connection_not_configured)
                 _isLoading.value = false
                 return@launch
             }
@@ -417,7 +414,7 @@ class JellyfinLibraryViewModel @Inject constructor(
             }
             jellyfinRepository.getUserViews(config)
                 .onSuccess { views ->
-                    val built = buildJellyfinLibraryFilters(views)
+                    val built = buildJellyfinLibraryFilters(views, context.getString(com.beeregg2001.komorebi.R.string.jellyfin_library))
                     _filters.value = built
                     viewsLoadedForConfig = config
                     val modes = availableModes(built)
@@ -680,7 +677,7 @@ class JellyfinLibraryViewModel @Inject constructor(
             _isSeriesLoading.value = true
             val config = ensureConfig()
             if (!config.isReady) {
-                _seriesErrorMessage.value = "Jellyfin の接続設定が完了していません。"
+                _seriesErrorMessage.value = context.getString(com.beeregg2001.komorebi.R.string.jellyfin_connection_not_configured)
                 _isSeriesLoading.value = false
                 return@launch
             }
@@ -699,7 +696,7 @@ class JellyfinLibraryViewModel @Inject constructor(
                     _seriesErrorMessage.value = null
                 }
                 .onFailure { err ->
-                    _seriesErrorMessage.value = err.message ?: "エピソードの取得に失敗しました。"
+                    _seriesErrorMessage.value = err.message ?: context.getString(com.beeregg2001.komorebi.R.string.jellyfin_episode_fetch_failed)
                 }
             _isSeriesLoading.value = false
         }
@@ -721,7 +718,7 @@ class JellyfinLibraryViewModel @Inject constructor(
                     _seriesErrorMessage.value = null
                 }
                 .onFailure { err ->
-                    _seriesErrorMessage.value = err.message ?: "エピソードの取得に失敗しました。"
+                    _seriesErrorMessage.value = err.message ?: context.getString(com.beeregg2001.komorebi.R.string.jellyfin_episode_fetch_failed)
                 }
             _isSeriesLoading.value = false
         }
@@ -757,7 +754,7 @@ class JellyfinLibraryViewModel @Inject constructor(
             if (!config.isReady) {
                 _selectedAlbum.value = album
                 _albumTracks.value = emptyList()
-                _albumErrorMessage.value = "Jellyfin の接続設定が完了していません。"
+                _albumErrorMessage.value = context.getString(com.beeregg2001.komorebi.R.string.jellyfin_connection_not_configured)
                 _isAlbumLoading.value = false
                 return@launch
             }
@@ -781,7 +778,7 @@ class JellyfinLibraryViewModel @Inject constructor(
                 .onFailure { err ->
                     _selectedAlbum.value = album
                     _albumTracks.value = emptyList()
-                    _albumErrorMessage.value = err.message ?: "アルバムの曲一覧を取得できませんでした。"
+                    _albumErrorMessage.value = err.message ?: context.getString(com.beeregg2001.komorebi.R.string.jellyfin_album_tracks_failed)
                 }
             _isAlbumLoading.value = false
         }
@@ -807,7 +804,7 @@ class JellyfinLibraryViewModel @Inject constructor(
             _isArtistLoading.value = true
             val config = ensureConfig()
             if (!config.isReady) {
-                _artistErrorMessage.value = "Jellyfin の接続設定が完了していません。"
+                _artistErrorMessage.value = context.getString(com.beeregg2001.komorebi.R.string.jellyfin_connection_not_configured)
                 _isArtistLoading.value = false
                 return@launch
             }
@@ -827,7 +824,7 @@ class JellyfinLibraryViewModel @Inject constructor(
                     tracksResult.onSuccess { _artistTracks.value = it.items }
                     if (albumsResult.isFailure && tracksResult.isFailure) {
                         _artistErrorMessage.value = albumsResult.exceptionOrNull()?.message
-                            ?: "アーティスト情報の取得に失敗しました。"
+                            ?: context.getString(com.beeregg2001.komorebi.R.string.jellyfin_artist_info_failed)
                     } else {
                         _artistErrorMessage.value = null
                     }
@@ -857,10 +854,10 @@ class JellyfinLibraryViewModel @Inject constructor(
                 if (matched != null) {
                     openArtist(matched)
                 } else {
-                    _toastMessage.tryEmit("アーティスト「$cleanName」が見つかりませんでした")
+                    _toastMessage.tryEmit(context.getString(com.beeregg2001.komorebi.R.string.jellyfin_artist_not_found, cleanName))
                 }
             }.onFailure {
-                _toastMessage.tryEmit("アーティスト情報の取得に失敗しました")
+                _toastMessage.tryEmit(context.getString(com.beeregg2001.komorebi.R.string.jellyfin_artist_info_failed_short))
             }
         }
     }
@@ -884,7 +881,7 @@ class JellyfinLibraryViewModel @Inject constructor(
             _isPlaylistLoading.value = true
             val config = ensureConfig()
             if (!config.isReady) {
-                _playlistErrorMessage.value = "Jellyfin の接続設定が完了していません。"
+                _playlistErrorMessage.value = context.getString(com.beeregg2001.komorebi.R.string.jellyfin_connection_not_configured)
                 _isPlaylistLoading.value = false
                 return@launch
             }
@@ -894,7 +891,7 @@ class JellyfinLibraryViewModel @Inject constructor(
                     _playlistErrorMessage.value = null
                 }
                 .onFailure { err ->
-                    _playlistErrorMessage.value = err.message ?: "プレイリストの曲一覧を取得できませんでした。"
+                    _playlistErrorMessage.value = err.message ?: context.getString(com.beeregg2001.komorebi.R.string.jellyfin_playlist_tracks_failed)
                 }
             _isPlaylistLoading.value = false
         }
@@ -918,12 +915,12 @@ class JellyfinLibraryViewModel @Inject constructor(
                 .onSuccess { confirmed ->
                     applyFavoriteState(item.id, confirmed)
                     _toastMessage.tryEmit(
-                        if (confirmed) "お気に入りに追加しました" else "お気に入りから削除しました"
+                        if (confirmed) context.getString(com.beeregg2001.komorebi.R.string.jellyfin_favorite_added) else context.getString(com.beeregg2001.komorebi.R.string.jellyfin_favorite_removed)
                     )
                 }
                 .onFailure {
                     applyFavoriteState(item.id, item.isFavorite)
-                    _toastMessage.tryEmit("お気に入りの更新に失敗しました")
+                    _toastMessage.tryEmit(context.getString(com.beeregg2001.komorebi.R.string.jellyfin_favorite_update_failed))
                 }
         }
     }
@@ -1055,7 +1052,7 @@ class JellyfinLibraryViewModel @Inject constructor(
 
             val recentResult = recentDeferred.await()
             val savedResumeResult = resumeDeferred.await()
-            savedResumeResult.exceptionOrNull()?.let { _toastMessage.tryEmit("再生キューを取得できませんでした: ${it.message}") }
+            savedResumeResult.exceptionOrNull()?.let { _toastMessage.tryEmit(context.getString(com.beeregg2001.komorebi.R.string.jellyfin_queue_fetch_failed, it.message)) }
             val savedResume = savedResumeResult.getOrNull()
             val albumsResult = albumsDeferred.await()
             val playlistsResult = playlistsDeferred.await()
@@ -1088,7 +1085,7 @@ class JellyfinLibraryViewModel @Inject constructor(
             if (allFailed) {
                 _errorMessage.value = albumsResult.exceptionOrNull()?.message
                     ?: recentResult.exceptionOrNull()?.message
-                    ?: "音楽ライブラリの取得に失敗しました。"
+                    ?: context.getString(com.beeregg2001.komorebi.R.string.jellyfin_music_library_fetch_failed)
             } else {
                 _errorMessage.value = null
             }
@@ -1170,7 +1167,7 @@ class JellyfinLibraryViewModel @Inject constructor(
         loadJob = viewModelScope.launch {
             val config = ensureConfig()
             if (!config.isReady) {
-                _errorMessage.value = "Jellyfin の接続設定が完了していません。"
+                _errorMessage.value = context.getString(com.beeregg2001.komorebi.R.string.jellyfin_connection_not_configured)
                 _isLoading.value = false
                 return@launch
             }
@@ -1196,7 +1193,7 @@ class JellyfinLibraryViewModel @Inject constructor(
                     }
                     .onFailure { err ->
                         resumeAutoFallback = false
-                        _errorMessage.value = err.message ?: "再生中のアイテムを取得できませんでした。"
+                        _errorMessage.value = err.message ?: context.getString(com.beeregg2001.komorebi.R.string.jellyfin_current_item_fetch_failed)
                     }
             } else if (_sortBy.value == JellyfinVodSortBy.RANDOM &&
                 (!filter.isMusicOrPlaylistsFilter() || _activeMusicCategory.value != null || search != null)) {
@@ -1228,7 +1225,7 @@ class JellyfinLibraryViewModel @Inject constructor(
                 } catch (cancelled: kotlinx.coroutines.CancellationException) {
                     throw cancelled
                 } catch (error: Exception) {
-                    _errorMessage.value = error.message ?: "ライブラリの取得に失敗しました。"
+                    _errorMessage.value = error.message ?: context.getString(com.beeregg2001.komorebi.R.string.jellyfin_library_fetch_failed)
                 }
             } else if (filter.isMusicOrPlaylistsFilter()) {
                 val category = _activeMusicCategory.value
@@ -1246,7 +1243,7 @@ class JellyfinLibraryViewModel @Inject constructor(
                         _totalCount.value = page.totalRecordCount
                         _errorMessage.value = null
                     }.onFailure { err ->
-                        _errorMessage.value = err.message ?: "音楽ライブラリの取得に失敗しました。"
+                        _errorMessage.value = err.message ?: context.getString(com.beeregg2001.komorebi.R.string.jellyfin_music_library_fetch_failed)
                     }
                 }
             } else {
@@ -1265,7 +1262,7 @@ class JellyfinLibraryViewModel @Inject constructor(
                     _totalCount.value = page.totalRecordCount
                     _errorMessage.value = null
                 }.onFailure { err ->
-                    _errorMessage.value = err.message ?: "ライブラリの取得に失敗しました。"
+                    _errorMessage.value = err.message ?: context.getString(com.beeregg2001.komorebi.R.string.jellyfin_library_fetch_failed)
                 }
             }
             _isLoading.value = false

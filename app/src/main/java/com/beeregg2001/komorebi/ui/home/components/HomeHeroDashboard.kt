@@ -432,12 +432,12 @@ fun QuickResumeHeroCard(
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 val spoilerBlurEnabled = LocalSpoilerBlurEnabled.current
                 val mainTitle = when (target) {
-                    is QuickResumeTarget.Recorded -> maskSpoilerTitle(
+                    is QuickResumeTarget.Recorded -> maskSpoilerTitle(androidx.compose.ui.platform.LocalContext.current, 
                         target.history.program.title,
                         enabled = spoilerBlurEnabled,
                         isWatched = target.history.playback_position > 5.0,
                     )
-                    is QuickResumeTarget.Jellyfin -> maskSpoilerTitle(
+                    is QuickResumeTarget.Jellyfin -> maskSpoilerTitle(androidx.compose.ui.platform.LocalContext.current, 
                         target.title,
                         enabled = spoilerBlurEnabled,
                         isWatched = target.progress > 0f,
@@ -570,7 +570,7 @@ fun QuickShortcutsGrid(
                 else -> null
             }
             QuickShortcutTile(
-                title = if (shortcut == HomeQuickShortcut.CHANNEL) channelNames.getOrNull(slotIndex) ?: shortcut.title else shortcut.title,
+                title = if (shortcut == HomeQuickShortcut.CHANNEL) channelNames.getOrNull(slotIndex) ?: stringResource(shortcut.titleRes) else stringResource(shortcut.titleRes),
                 subtitle = subtitle,
                 icon = homeShortcutIcon(shortcut),
                 badgeText = badgeText,

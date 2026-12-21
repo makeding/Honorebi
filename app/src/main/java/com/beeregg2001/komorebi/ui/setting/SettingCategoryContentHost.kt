@@ -125,10 +125,10 @@ internal fun ColumnScope.SettingCategoryContentHost(
 
     val openCommentLayerDialog = {
         controller.activeDialog = SettingDialogState.Selection(
-            AppStrings.DIALOG_LAYER_ORDER_TITLE,
+            context.getString(R.string.appstrings_dialog_layer_order_title),
             listOf(
-                AppStrings.DIALOG_LAYER_COMMENT_TOP to "CommentOnTop",
-                AppStrings.DIALOG_LAYER_SUBTITLE_TOP to "SubtitleOnTop",
+                context.getString(R.string.appstrings_dialog_layer_comment_top) to "CommentOnTop",
+                context.getString(R.string.appstrings_dialog_layer_subtitle_top) to "SubtitleOnTop",
             ),
             prefs.subtitleCommentLayer,
         ) {
@@ -143,11 +143,11 @@ internal fun ColumnScope.SettingCategoryContentHost(
 
     val openCommentEngineDialog = {
         controller.activeDialog = SettingDialogState.Selection(
-            AppStrings.DIALOG_COMMENT_ENGINE_TITLE,
+            context.getString(R.string.appstrings_dialog_comment_engine_title),
             listOf(
-                AppStrings.DIALOG_COMMENT_ENGINE_DFM_HARDWARE to "DFM_HARDWARE",
-                AppStrings.DIALOG_COMMENT_ENGINE_GLES to "GLES",
-                AppStrings.DIALOG_COMMENT_ENGINE_DFM to "DFM",
+                context.getString(R.string.appstrings_dialog_comment_engine_dfm_hardware) to "DFM_HARDWARE",
+                context.getString(R.string.appstrings_dialog_comment_engine_gles) to "GLES",
+                context.getString(R.string.appstrings_dialog_comment_engine_dfm) to "DFM",
             ),
             DanmakuEngineMode.fromId(prefs.commentEngine).id,
         ) {
@@ -165,8 +165,8 @@ internal fun ColumnScope.SettingCategoryContentHost(
             prefs.startupTab,
             prefs.startupFocusTarget.label,
             when (prefs.startupChannel) {
-                "OFF" -> AppStrings.SETTINGS_VALUE_STARTUP_OFF
-                "LAST_WATCHED" -> AppStrings.SETTINGS_VALUE_STARTUP_LAST
+                "OFF" -> context.getString(R.string.appstrings_settings_value_startup_off)
+                "LAST_WATCHED" -> context.getString(R.string.appstrings_settings_value_startup_last)
                 else -> flatChannels.find { it.id == prefs.startupChannel }?.name
                     ?: prefs.startupChannel
             },
@@ -175,7 +175,7 @@ internal fun ColumnScope.SettingCategoryContentHost(
             focusRequesters.itemRequesters(SettingsCategory.GENERAL)[2],
             {
                 controller.activeDialog = SettingDialogState.Selection(
-                    AppStrings.SETTINGS_ITEM_STARTUP_TAB,
+                    context.getString(R.string.appstrings_settings_item_startup_tab),
                     listOf(
                         context.getString(R.string.setting_text_ed28cf13bde2) to "ホーム",
                         context.getString(R.string.setting_text_5a7f3c7a75e2) to "ライブ",
@@ -197,17 +197,17 @@ internal fun ColumnScope.SettingCategoryContentHost(
             },
             {
                 controller.activeDialog = SettingDialogState.Selection(
-                    AppStrings.SETTINGS_ITEM_STARTUP_FOCUS_TARGET,
+                    context.getString(R.string.appstrings_settings_item_startup_focus_target),
                     StartupFocusTarget.entries.map { it.label to it.name },
                     prefs.startupFocusTarget.name,
                 ) { viewModel.updateStartupFocusTarget(it) }
             },
             {
                 controller.activeDialog = SettingDialogState.Selection(
-                    AppStrings.DIALOG_STARTUP_CHANNEL_TITLE,
+                    context.getString(R.string.appstrings_dialog_startup_channel_title),
                     (listOf(
-                        AppStrings.SETTINGS_VALUE_STARTUP_OFF to "OFF",
-                        AppStrings.SETTINGS_VALUE_STARTUP_LAST to "LAST_WATCHED",
+                        context.getString(R.string.appstrings_settings_value_startup_off) to "OFF",
+                        context.getString(R.string.appstrings_settings_value_startup_last) to "LAST_WATCHED",
                     ) + flatChannels.map { it.name to it.id }),
                     prefs.startupChannel,
                 ) { viewModel.updateStartupChannel(it) }
@@ -361,7 +361,7 @@ internal fun ColumnScope.SettingCategoryContentHost(
             onRefreshTif = { channelViewModel.fetchChannels() },
             onSelectSrc = {
                 controller.activeDialog = SettingDialogState.Selection(
-                    AppStrings.SETTINGS_ITEM_PREFERRED_SOURCE,
+                    context.getString(R.string.appstrings_settings_item_preferred_source),
                     listOf(
                         context.getString(R.string.setting_text_21d8a7da1640) to "KONOMITV",
                         context.getString(R.string.setting_text_b51d54cba36b) to "MIRAKURUN",
@@ -479,7 +479,7 @@ internal fun ColumnScope.SettingCategoryContentHost(
             focusRequesters.categoryRequester(SettingsCategory.PLAYBACK),
             {
                 controller.activeDialog = SettingDialogState.Selection(
-                    AppStrings.DIALOG_QUALITY_TITLE,
+                    context.getString(R.string.appstrings_dialog_quality_title),
                     availableQualities.map { it.label to it.value },
                     if (availableQualities.any { it.value == prefs.liveQuality }) prefs.liveQuality else availableQualities.firstOrNull()?.value
                         ?: "",
@@ -494,7 +494,7 @@ internal fun ColumnScope.SettingCategoryContentHost(
             },
             {
                 controller.activeDialog = SettingDialogState.Selection(
-                    AppStrings.DIALOG_QUALITY_TITLE,
+                    context.getString(R.string.appstrings_dialog_quality_title),
                     availableQualities.map { it.label to it.value },
                     if (availableQualities.any { it.value == prefs.videoQuality }) prefs.videoQuality else availableQualities.firstOrNull()?.value
                         ?: "",
@@ -525,10 +525,10 @@ internal fun ColumnScope.SettingCategoryContentHost(
             },
             {
                 controller.activeDialog = SettingDialogState.Selection(
-                    AppStrings.DIALOG_SUBTITLE_FONT_TITLE,
+                    context.getString(R.string.appstrings_dialog_subtitle_font_title),
                     listOf(
-                        AppStrings.SETTINGS_VALUE_FONT_DEFAULT to "default",
-                        AppStrings.SETTINGS_VALUE_FONT_ARIB to "arib",
+                        context.getString(R.string.appstrings_settings_value_font_default) to "default",
+                        context.getString(R.string.appstrings_settings_value_font_arib) to "arib",
                     ),
                     prefs.subtitleFont,
                 ) {
@@ -542,10 +542,10 @@ internal fun ColumnScope.SettingCategoryContentHost(
             },
             {
                 controller.activeDialog = SettingDialogState.Selection(
-                    AppStrings.DIALOG_AUDIO_OUTPUT_TITLE,
+                    context.getString(R.string.appstrings_dialog_audio_output_title),
                     listOf(
-                        AppStrings.SETTINGS_VALUE_AUDIO_DOWNMIX_DESC to "DOWNMIX",
-                        AppStrings.SETTINGS_VALUE_AUDIO_PASSTHROUGH_DESC to "PASSTHROUGH",
+                        context.getString(R.string.appstrings_settings_value_audio_downmix_desc) to "DOWNMIX",
+                        context.getString(R.string.appstrings_settings_value_audio_passthrough_desc) to "PASSTHROUGH",
                     ),
                     prefs.audioOutputMode,
                 ) {
@@ -715,7 +715,7 @@ internal fun ColumnScope.SettingCategoryContentHost(
             onEditPrefecture = {
                 controller.activeDialog = SettingDialogState.Selection(
                     title = context.getString(R.string.setting_text_e600d2c0226d),
-                    options = DataBroadcastingPrefectures.selectionOptions(),
+                    options = DataBroadcastingPrefectures.selectionOptions(context),
                     current = prefs.dataBroadcasting.prefectureCode?.toString()
                         ?: DataBroadcastingPrefectures.UNSET_PREFERENCE_VALUE,
                 ) { selected ->
@@ -733,7 +733,7 @@ internal fun ColumnScope.SettingCategoryContentHost(
             onEditVirtualRemoteMode = {
                 controller.activeDialog = SettingDialogState.Selection(
                     title = context.getString(R.string.setting_text_499d27d1f0b5),
-                    options = DataBroadcastingVirtualRemoteMode.entries.map { it.label to it.preferenceValue },
+                    options = DataBroadcastingVirtualRemoteMode.entries.map { context.getString(it.label) to it.preferenceValue },
                     current = prefs.dataBroadcasting.virtualRemoteMode.preferenceValue,
                 ) { selected ->
                     scope.launch {
@@ -794,10 +794,10 @@ internal fun ColumnScope.SettingCategoryContentHost(
                         displaySidebarR,
                         {
                             controller.activeDialog = SettingDialogState.Selection(
-                                AppStrings.SETTINGS_ITEM_BASE_THEME,
+                                context.getString(R.string.appstrings_settings_item_base_theme),
                                 listOf(
-                                    AppStrings.SETTINGS_VALUE_THEME_DARK to "DARK",
-                                    AppStrings.SETTINGS_VALUE_THEME_LIGHT to "LIGHT",
+                                    context.getString(R.string.appstrings_settings_value_theme_dark) to "DARK",
+                                    context.getString(R.string.appstrings_settings_value_theme_light) to "LIGHT",
                                     context.getString(R.string.setting_text_e45e4c9b21c1) to "TIME_LINKED",
                                 ),
                                 if (prefs.currentThemeName.startsWith("KOMOREBI") ||
@@ -826,7 +826,7 @@ internal fun ColumnScope.SettingCategoryContentHost(
                         },
                         {
                             controller.activeDialog = SettingDialogState.Selection(
-                                AppStrings.SETTINGS_ITEM_THEME_COLOR,
+                                context.getString(R.string.appstrings_settings_item_theme_color),
                                 if (prefs.currentThemeName.startsWith("KOMOREBI") ||
                                     prefs.currentThemeName.startsWith("KYLE")
                                 ) {
@@ -836,12 +836,12 @@ internal fun ColumnScope.SettingCategoryContentHost(
                                     )
                                 } else {
                                     listOf(
-                                        AppStrings.SETTINGS_VALUE_SEASON_DEFAULT to "DEFAULT",
-                                        AppStrings.SETTINGS_VALUE_SEASON_SPRING to "SPRING",
-                                        AppStrings.SETTINGS_VALUE_SEASON_SUMMER to "SUMMER",
-                                        AppStrings.SETTINGS_VALUE_SEASON_AUTUMN to "AUTUMN",
-                                        AppStrings.SETTINGS_VALUE_SEASON_WINTER to "WINTER",
-                                        AppStrings.SETTINGS_VALUE_SEASON_BLUE to "BLUE",
+                                        context.getString(R.string.appstrings_settings_value_season_default) to "DEFAULT",
+                                        context.getString(R.string.appstrings_settings_value_season_spring) to "SPRING",
+                                        context.getString(R.string.appstrings_settings_value_season_summer) to "SUMMER",
+                                        context.getString(R.string.appstrings_settings_value_season_autumn) to "AUTUMN",
+                                        context.getString(R.string.appstrings_settings_value_season_winter) to "WINTER",
+                                        context.getString(R.string.appstrings_settings_value_season_blue) to "BLUE",
                                     )
                                 },
                                 themeSeason,
@@ -947,7 +947,7 @@ internal fun ColumnScope.SettingCategoryContentHost(
                         displaySidebarR,
                         {
                             controller.activeDialog = SettingDialogState.Selection(
-                                AppStrings.DIALOG_PICKUP_GENRE_TITLE,
+                                context.getString(R.string.appstrings_dialog_pickup_genre_title),
                                 listOf(
                                     context.getString(R.string.setting_text_70092af8e575) to "アニメ",
                                     context.getString(R.string.setting_text_675d287d3ed0) to "映画",
@@ -969,7 +969,7 @@ internal fun ColumnScope.SettingCategoryContentHost(
                         },
                         {
                             controller.activeDialog = SettingDialogState.Selection(
-                                AppStrings.DIALOG_PICKUP_TIME_TITLE,
+                                context.getString(R.string.appstrings_dialog_pickup_time_title),
                                 listOf(
                                     context.getString(R.string.setting_text_9a0688084617) to "自動",
                                     context.getString(R.string.setting_text_695aad811ab9) to "朝",
@@ -1020,9 +1020,9 @@ internal fun ColumnScope.SettingCategoryContentHost(
                         onToggleAppsTab = { viewModel.toggleHideAppsTab() },
                         onEditColumns = {
                             controller.activeDialog = SettingDialogState.Selection(
-                                AppStrings.SETTINGS_ITEM_LAUNCHER_APP_COLUMNS,
+                                context.getString(R.string.appstrings_settings_item_launcher_app_columns),
                                 listOf(
-                                    AppStrings.SETTINGS_VALUE_LAUNCHER_COLUMNS_AUTO to "AUTO",
+                                    context.getString(R.string.appstrings_settings_value_launcher_columns_auto) to "AUTO",
                                     context.getString(R.string.setting_text_904f39d17246) to "4",
                                     context.getString(R.string.setting_text_1d38b523889a) to "5",
                                     context.getString(R.string.setting_text_cf15286fe694) to "6",
@@ -1125,10 +1125,10 @@ internal fun ColumnScope.SettingCategoryContentHost(
                         prefs.defaultRecordListView,
                         {
                             controller.activeDialog = SettingDialogState.Selection(
-                                AppStrings.SETTINGS_ITEM_DEFAULT_RECORD_VIEW,
+                                context.getString(R.string.appstrings_settings_item_default_record_view),
                                 listOf(
-                                    AppStrings.SETTINGS_VALUE_VIEW_LIST to "LIST",
-                                    AppStrings.SETTINGS_VALUE_VIEW_GRID to "GRID",
+                                    context.getString(R.string.appstrings_settings_value_view_list) to "LIST",
+                                    context.getString(R.string.appstrings_settings_value_view_grid) to "GRID",
                                 ),
                                 prefs.defaultRecordListView,
                             ) {
@@ -1185,9 +1185,9 @@ internal fun ColumnScope.SettingCategoryContentHost(
                     scope.launch {
                         repository.saveString(
                             when (t) {
-                                AppStrings.SETTINGS_INPUT_COMMENT_SPEED -> SettingsRepository.COMMENT_SPEED
-                                AppStrings.SETTINGS_INPUT_COMMENT_SIZE -> SettingsRepository.COMMENT_FONT_SIZE
-                                AppStrings.SETTINGS_INPUT_COMMENT_OPACITY -> SettingsRepository.COMMENT_OPACITY
+                                context.getString(R.string.appstrings_settings_input_comment_speed) -> SettingsRepository.COMMENT_SPEED
+                                context.getString(R.string.appstrings_settings_input_comment_size) -> SettingsRepository.COMMENT_FONT_SIZE
+                                context.getString(R.string.appstrings_settings_input_comment_opacity) -> SettingsRepository.COMMENT_OPACITY
                                 else -> SettingsRepository.COMMENT_MAX_LINES
                             },
                             it,
@@ -1263,8 +1263,8 @@ internal fun ColumnScope.SettingCategoryContentHost(
             // 履歴の削除はキャッシュ一括削除とは独立。グローバル削除では消さない。
             onClearChannelHistory = {
                 controller.activeDialog = SettingDialogState.ConfirmClear(
-                    AppStrings.DIALOG_CLEAR_HISTORY_TITLE,
-                    AppStrings.DIALOG_CLEAR_CHANNEL_HISTORY_MSG,
+                    context.getString(R.string.appstrings_dialog_clear_history_title),
+                    context.getString(R.string.appstrings_dialog_clear_channel_history_msg),
                 ) { onClearLastChannel() }
             },
             onClearWatchHistory = {
@@ -1301,7 +1301,7 @@ internal fun ColumnScope.SettingCategoryContentHost(
             onScrollToTop = { scope.launch { mainScrollState.animateScrollTo(0) } },
             onShowProject = {
                 controller.activeDialog = SettingDialogState.LinkQr(
-                    AppStrings.DIALOG_LINK_TITLE,
+                    context.getString(R.string.appstrings_dialog_link_title),
                     AppStrings.PROJECT_GITHUB_URL,
                 )
             },
@@ -1310,9 +1310,9 @@ internal fun ColumnScope.SettingCategoryContentHost(
             onOpenWhatsNew = onOpenWhatsNew,
             onRestartApp = {
                 controller.activeDialog = SettingDialogState.ConfirmClear(
-                    title = AppStrings.DIALOG_RESTART_APP_TITLE,
-                    message = AppStrings.DIALOG_RESTART_APP_MSG,
-                    confirmButtonText = AppStrings.BUTTON_RESTART,
+                    title = context.getString(R.string.appstrings_dialog_restart_app_title),
+                    message = context.getString(R.string.appstrings_dialog_restart_app_msg),
+                    confirmButtonText = context.getString(R.string.appstrings_button_restart),
                     confirmRole = DialogActionRole.Primary,
                 ) {
                     AppRestart.restart(context)

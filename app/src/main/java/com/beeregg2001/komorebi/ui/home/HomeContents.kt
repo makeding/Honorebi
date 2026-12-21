@@ -35,7 +35,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.tv.material3.*
-import com.beeregg2001.komorebi.common.AppStrings
 import com.beeregg2001.komorebi.common.LocalSpoilerBlurEnabled
 import com.beeregg2001.komorebi.common.ProgramTimeFormatter
 import com.beeregg2001.komorebi.common.maskSpoilerTitle
@@ -842,7 +841,7 @@ fun HomeContents(
                 }
                 homeViewModel.deleteWatchHistoryItem(target)
                 actionMenuHistory = null
-                showToast(AppStrings.TOAST_WATCH_HISTORY_DELETED)
+                showToast(context.getString(R.string.appstrings_toast_watch_history_deleted))
                 if (actionMenuHistoryFromHero) {
                     actionMenuHistoryFromHero = false
                     externalFocusRequester.safeRequestFocus("HomeHeroHistoryDeletedFallback")
@@ -890,7 +889,7 @@ fun HomeContents(
     actionMenuRecording?.let { program ->
         val matchedHistory = watchHistory.firstOrNull { it.program.id == program.id.toString() }
         val watchedPos = matchedHistory?.playback_position ?: program.playbackPosition
-        val spoilerTitle = maskSpoilerTitle(
+        val spoilerTitle = maskSpoilerTitle(androidx.compose.ui.platform.LocalContext.current, 
             program.title,
             enabled = LocalSpoilerBlurEnabled.current,
             isWatched = watchedPos > 5.0,

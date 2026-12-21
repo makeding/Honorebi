@@ -66,7 +66,6 @@ import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
-import com.beeregg2001.komorebi.common.AppStrings
 import com.beeregg2001.komorebi.common.safeRequestFocus
 import com.beeregg2001.komorebi.ui.home.LocalUpgradeTourActive
 import com.beeregg2001.komorebi.ui.home.UpgradeTourTargetId
@@ -75,7 +74,7 @@ import com.beeregg2001.komorebi.ui.theme.KomorebiTheme
 
 internal data class SettingSidebarRow(
     val category: SettingsCategory,
-    val title: String,
+    val titleRes: Int,
     val icon: ImageVector,
 )
 
@@ -86,16 +85,16 @@ internal fun buildSettingSidebarRows(showDebug: Boolean = false): List<SettingSi
         .filter { it != SettingsCategory.DEBUG || showDebug }
         .map { category ->
             when (category) {
-                SettingsCategory.GENERAL -> SettingSidebarRow(category, AppStrings.SETTINGS_CATEGORY_GENERAL, Icons.Default.SettingsApplications)
-                SettingsCategory.CONNECTION -> SettingSidebarRow(category, AppStrings.SETTINGS_CATEGORY_CONNECTION, Icons.Default.Link)
-                SettingsCategory.DEEP_TV -> SettingSidebarRow(category, AppStrings.SETTINGS_CATEGORY_DEEP_TV, Icons.Default.SettingsInputHdmi)
-                SettingsCategory.PLAYBACK -> SettingSidebarRow(category, AppStrings.SETTINGS_CATEGORY_PLAYBACK, Icons.Default.PlayCircle)
-                SettingsCategory.DATA_BROADCASTING -> SettingSidebarRow(category, AppStrings.SETTINGS_CATEGORY_DATA_BROADCASTING, Icons.Default.LiveTv)
-                SettingsCategory.COMMENT -> SettingSidebarRow(category, AppStrings.SETTINGS_CATEGORY_COMMENT, Icons.AutoMirrored.Filled.Comment)
-                SettingsCategory.DISPLAY -> SettingSidebarRow(category, "画面・外観", Icons.Default.Dashboard)
-                SettingsCategory.CACHE -> SettingSidebarRow(category, AppStrings.SETTINGS_CATEGORY_CACHE, Icons.Default.DeleteSweep)
-                SettingsCategory.APP_INFO -> SettingSidebarRow(category, AppStrings.SETTINGS_CATEGORY_APP_INFO, Icons.Default.Info)
-                SettingsCategory.DEBUG -> SettingSidebarRow(category, AppStrings.SETTINGS_CATEGORY_DEBUG, Icons.Default.BugReport)
+                SettingsCategory.GENERAL -> SettingSidebarRow(category, R.string.appstrings_settings_category_general, Icons.Default.SettingsApplications)
+                SettingsCategory.CONNECTION -> SettingSidebarRow(category, R.string.appstrings_settings_category_connection, Icons.Default.Link)
+                SettingsCategory.DEEP_TV -> SettingSidebarRow(category, R.string.appstrings_settings_category_deep_tv, Icons.Default.SettingsInputHdmi)
+                SettingsCategory.PLAYBACK -> SettingSidebarRow(category, R.string.appstrings_settings_category_playback, Icons.Default.PlayCircle)
+                SettingsCategory.DATA_BROADCASTING -> SettingSidebarRow(category, R.string.appstrings_settings_category_data_broadcasting, Icons.Default.LiveTv)
+                SettingsCategory.COMMENT -> SettingSidebarRow(category, R.string.appstrings_settings_category_comment, Icons.AutoMirrored.Filled.Comment)
+                SettingsCategory.DISPLAY -> SettingSidebarRow(category, R.string.setting_text_0edaedbe0739, Icons.Default.Dashboard)
+                SettingsCategory.CACHE -> SettingSidebarRow(category, R.string.appstrings_settings_category_cache, Icons.Default.DeleteSweep)
+                SettingsCategory.APP_INFO -> SettingSidebarRow(category, R.string.appstrings_settings_category_app_info, Icons.Default.Info)
+                SettingsCategory.DEBUG -> SettingSidebarRow(category, R.string.appstrings_settings_category_debug, Icons.Default.BugReport)
             }
         }
 
@@ -133,7 +132,7 @@ internal fun SettingSidebar(
             )
             Spacer(Modifier.width(14.dp))
             Text(
-                AppStrings.SETTINGS_TITLE,
+                stringResource(R.string.appstrings_settings_title),
                 style = MaterialTheme.typography.headlineMedium,
                 fontSize = 28.sp,
                 lineHeight = 36.sp,
@@ -153,7 +152,7 @@ internal fun SettingSidebar(
                 key(row.category) {
                     if (row.category.isUiGroupChild && (index == 0 || !sidebarRows[index - 1].category.isUiGroupChild)) {
                         Text(
-                            text = AppStrings.SETTINGS_CATEGORY_UI,
+                            text = stringResource(R.string.appstrings_settings_category_ui),
                             style = MaterialTheme.typography.labelLarge,
                             color = colors.textSecondary,
                             modifier = Modifier.padding(start = 20.dp, top = 12.dp, bottom = 2.dp),
@@ -163,7 +162,7 @@ internal fun SettingSidebar(
                         ?: FocusRequester.Default
                     val rowRequester = focusRequesters.categoryRequester(row.category)
                     CategoryItem(
-                        title = if (row.category == SettingsCategory.DISPLAY) stringResource(R.string.setting_text_0edaedbe0739) else row.title,
+                        title = stringResource(row.titleRes),
                         icon = row.icon,
                         isSelected = controller.selectedCategory == row.category,
                         onFocused = {
@@ -205,7 +204,7 @@ internal fun SettingSidebar(
         }
         Spacer(Modifier.height(16.dp))
         CategoryItem(
-            title = AppStrings.SETTINGS_BACK_TO_HOME,
+            title = stringResource(R.string.appstrings_settings_back_to_home),
             icon = Icons.Default.Home,
             isSelected = false,
             onFocused = { },

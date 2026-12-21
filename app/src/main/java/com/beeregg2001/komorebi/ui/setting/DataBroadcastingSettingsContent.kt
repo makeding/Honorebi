@@ -16,6 +16,7 @@ import androidx.compose.material.icons.filled.SettingsRemote
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
@@ -24,7 +25,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
-import com.beeregg2001.komorebi.common.AppStrings
 import com.beeregg2001.komorebi.data.DataBroadcastingSettings
 import com.beeregg2001.komorebi.ui.theme.KomorebiTheme
 
@@ -51,6 +51,7 @@ fun DataBroadcastingSettingsContent(
     onResetStorage: () -> Unit,
     onClick: (FocusRequester) -> Unit,
 ) {
+    val context = LocalContext.current
     val colors = KomorebiTheme.colors
 
     fun itemModifier(index: Int): Modifier = Modifier
@@ -74,7 +75,7 @@ fun DataBroadcastingSettingsContent(
 
     Column(verticalArrangement = Arrangement.spacedBy(24.dp)) {
         Text(
-            text = AppStrings.SETTINGS_CATEGORY_DATA_BROADCASTING,
+            text = stringResource(R.string.appstrings_settings_category_data_broadcasting),
             style = MaterialTheme.typography.headlineMedium,
             color = colors.textPrimary,
             fontWeight = FontWeight.Bold,
@@ -83,7 +84,7 @@ fun DataBroadcastingSettingsContent(
         SettingsSection(stringResource(R.string.setting_text_0098314f5d83)) {
             SettingItem(
                 title = stringResource(R.string.setting_text_ab60dbf02869),
-                value = settings.displayZipcode,
+                value = settings.displayZipcode(context),
                 icon = Icons.Default.LocationOn,
                 modifier = itemModifier(DataBroadcastingItemIndex.ZIPCODE),
                 onClick = {
@@ -93,7 +94,7 @@ fun DataBroadcastingSettingsContent(
             )
             SettingItem(
                 title = stringResource(R.string.setting_text_e600d2c0226d),
-                value = settings.displayPrefecture,
+                value = settings.displayPrefecture(context),
                 icon = Icons.Default.Map,
                 modifier = itemModifier(DataBroadcastingItemIndex.PREFECTURE),
                 onClick = {
@@ -121,7 +122,7 @@ fun DataBroadcastingSettingsContent(
         SettingsSection(stringResource(R.string.setting_text_1554e0288c4f)) {
             SettingItem(
                 title = stringResource(R.string.setting_text_499d27d1f0b5),
-                value = settings.virtualRemoteMode.label,
+                value = context.getString(settings.virtualRemoteMode.label),
                 icon = Icons.Default.SettingsRemote,
                 modifier = itemModifier(DataBroadcastingItemIndex.VIRTUAL_REMOTE_MODE),
                 onClick = {

@@ -861,6 +861,7 @@ private fun JikkyoFestivalAlertEffect(
     onAlert: (String) -> Unit,
 ) {
     if (!enabled) return
+    val context = LocalContext.current
     val liveRows by channelViewModel.liveRows.collectAsState()
     val alertedAt = remember { mutableMapOf<String, Long>() }
     val currentOnAlert by rememberUpdatedState(onAlert)
@@ -874,7 +875,7 @@ private fun JikkyoFestivalAlertEffect(
         )
         if (alert != null) {
             alertedAt[alert.channel.id] = nowMillis
-            currentOnAlert(alert.bannerText)
+            currentOnAlert(alert.bannerText(context))
         }
     }
 }

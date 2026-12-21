@@ -1820,7 +1820,7 @@ private fun JellyfinTopBar(
                             Icon(Icons.Default.Sort, contentDescription = stringResource(R.string.video_library_c39159201743), modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(6.dp))
                             Text(
-                                text = if (sortBy == JellyfinVodSortBy.RANDOM) sortBy.label else "${sortBy.label} (${if (sortOrder == JellyfinVodSortOrder.ASC) "↑" else "↓"})",
+                                text = if (sortBy == JellyfinVodSortBy.RANDOM) stringResource(sortBy.label) else "${stringResource(sortBy.label)} (${if (sortOrder == JellyfinVodSortOrder.ASC) "↑" else "↓"})",
                                 style = centeredLabelMedium,
                                 maxLines = 1,
                             )
@@ -1887,7 +1887,11 @@ private fun JellyfinTopBar(
                             contentAlignment = Alignment.Center,
                         ) {
                             Text(
-                                text = filter.label,
+                                text = when (filter) {
+                                    JellyfinLibraryFilter.Resume -> stringResource(R.string.jellyfin_filter_resume)
+                                    JellyfinLibraryFilter.All, JellyfinLibraryFilter.AllMusic -> stringResource(R.string.jellyfin_filter_all)
+                                    is JellyfinLibraryFilter.View -> filter.label
+                                },
                                 style = centeredLabelLarge.copy(
                                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                                 ),
@@ -2718,14 +2722,14 @@ private fun JellyfinSortDialog(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(
-                                text = option.label,
+                                text = stringResource(option.label),
                                 style = MaterialTheme.typography.bodyLarge,
                                 modifier = Modifier.weight(1f),
                             )
                             if (isSelected) {
                                 if (option != JellyfinVodSortBy.RANDOM) {
                                     Text(
-                                        text = currentSortOrder.label,
+                                        text = stringResource(currentSortOrder.label),
                                         style = MaterialTheme.typography.labelMedium,
                                     )
                                     Spacer(Modifier.width(8.dp))

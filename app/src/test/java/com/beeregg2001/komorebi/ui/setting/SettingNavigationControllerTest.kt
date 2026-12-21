@@ -37,7 +37,6 @@ import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Button
 import androidx.tv.material3.Text
-import com.beeregg2001.komorebi.common.AppStrings
 import com.beeregg2001.komorebi.common.safeRequestFocus
 import com.beeregg2001.komorebi.ui.home.LocalUpgradeTourActive
 import com.beeregg2001.komorebi.ui.theme.KomorebiTheme
@@ -104,12 +103,12 @@ class SettingNavigationControllerTest {
         assertEquals(SettingsCategory.GENERAL, controller.activeCategory)
 
         // Rapid scrub GENERAL -> CONNECTION -> DEEP_TV within 100ms.
-        compose.onNodeWithText(AppStrings.SETTINGS_CATEGORY_CONNECTION).requestFocus()
+        compose.onNodeWithText(org.robolectric.RuntimeEnvironment.getApplication().getString(com.beeregg2001.komorebi.R.string.appstrings_settings_category_connection)).requestFocus()
         compose.mainClock.advanceTimeBy(50)
         assertEquals(SettingsCategory.CONNECTION, controller.selectedCategory)
         assertEquals(SettingsCategory.GENERAL, controller.activeCategory)
 
-        compose.onNodeWithText(AppStrings.SETTINGS_CATEGORY_DEEP_TV).requestFocus()
+        compose.onNodeWithText(org.robolectric.RuntimeEnvironment.getApplication().getString(com.beeregg2001.komorebi.R.string.appstrings_settings_category_deep_tv)).requestFocus()
         compose.mainClock.advanceTimeBy(150)
         assertEquals(SettingsCategory.DEEP_TV, controller.selectedCategory)
         assertEquals(SettingsCategory.GENERAL, controller.activeCategory)
@@ -121,7 +120,7 @@ class SettingNavigationControllerTest {
         assertFalse(SettingsCategory.CONNECTION in renderedCategories)
 
         // During Upgrade Tour, category switch bypasses the 200ms coalesce delay.
-        compose.onNodeWithText(AppStrings.SETTINGS_CATEGORY_COMMENT).requestFocus()
+        compose.onNodeWithText(org.robolectric.RuntimeEnvironment.getApplication().getString(com.beeregg2001.komorebi.R.string.appstrings_settings_category_comment)).requestFocus()
         compose.mainClock.advanceTimeBy(50)
         assertEquals(SettingsCategory.COMMENT, controller.selectedCategory)
         assertEquals(SettingsCategory.DEEP_TV, controller.activeCategory)
@@ -174,7 +173,7 @@ class SettingNavigationControllerTest {
         compose.waitForIdle()
 
         // Focus PLAYBACK and press D-pad Right before the 200ms coalesce window elapses.
-        val playbackNode = compose.onNodeWithText(AppStrings.SETTINGS_CATEGORY_PLAYBACK)
+        val playbackNode = compose.onNodeWithText(org.robolectric.RuntimeEnvironment.getApplication().getString(com.beeregg2001.komorebi.R.string.appstrings_settings_category_playback))
         playbackNode.requestFocus()
         compose.mainClock.advanceTimeBy(50)
         assertEquals(SettingsCategory.GENERAL, controller.activeCategory)
@@ -245,7 +244,7 @@ class SettingNavigationControllerTest {
         compose.waitForIdle()
 
         // Commit into GENERAL content pane via D-pad Center on the focused sidebar row.
-        val generalSidebar = compose.onNodeWithText(AppStrings.SETTINGS_CATEGORY_GENERAL)
+        val generalSidebar = compose.onNodeWithText(org.robolectric.RuntimeEnvironment.getApplication().getString(com.beeregg2001.komorebi.R.string.appstrings_settings_category_general))
         generalSidebar.assertIsFocused()
         generalSidebar.performKeyInput {
             keyDown(Key.DirectionCenter)
@@ -381,7 +380,7 @@ class SettingNavigationControllerTest {
         compose.mainClock.advanceTimeBy(600)
         compose.waitForIdle()
         assertFalse(controller.isRestoringFocus)
-        compose.onNodeWithText(AppStrings.SETTINGS_CATEGORY_GENERAL).assertIsFocused()
+        compose.onNodeWithText(org.robolectric.RuntimeEnvironment.getApplication().getString(com.beeregg2001.komorebi.R.string.appstrings_settings_category_general)).assertIsFocused()
     }
 
     @Test
@@ -469,7 +468,7 @@ class SettingNavigationControllerTest {
         compose.mainClock.advanceTimeBy(500)
         compose.waitForIdle()
         assertEquals(SettingsCategory.DEEP_TV, controller.activeCategory)
-        compose.onNodeWithText(AppStrings.SETTINGS_CATEGORY_DEEP_TV).assertIsFocused()
+        compose.onNodeWithText(org.robolectric.RuntimeEnvironment.getApplication().getString(com.beeregg2001.komorebi.R.string.appstrings_settings_category_deep_tv)).assertIsFocused()
 
         // 2. SettingsDestination.Item(COMMENT_ENGINE) during Upgrade Tour then after tour dismissal
         compose.runOnIdle {

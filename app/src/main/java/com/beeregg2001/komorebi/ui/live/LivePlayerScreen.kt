@@ -44,7 +44,6 @@ import com.beeregg2001.komorebi.data.remote.HonomiRemoteSubtitleLanguage
 import com.beeregg2001.komorebi.media.RemotePlaybackCapabilities
 import com.beeregg2001.komorebi.media.SystemMediaSession
 import androidx.tv.material3.*
-import com.beeregg2001.komorebi.common.AppStrings
 import com.beeregg2001.komorebi.data.SettingsRepository
 import com.beeregg2001.komorebi.viewmodel.*
 import com.beeregg2001.komorebi.common.safeRequestFocus
@@ -593,8 +592,8 @@ fun LivePlayerScreen(
         subtitleEnabledState.value = !subtitleEnabledState.value
         onShowToast(
             String.format(
-                AppStrings.TOAST_SUBTITLE_CHANGED,
-                if (subtitleEnabledState.value) AppStrings.STATE_SHOW else AppStrings.STATE_HIDE
+                uiContext.getString(R.string.appstrings_toast_subtitle_changed),
+                if (subtitleEnabledState.value) uiContext.getString(R.string.appstrings_state_show) else uiContext.getString(R.string.appstrings_state_hide)
             )
         )
     }
@@ -818,7 +817,7 @@ fun LivePlayerScreen(
     DisposableEffect(Unit) {
         onDispose {
             if (commentWordCounterEnabled) {
-                jikkyoWordCounter.formatSummary()?.let { currentOnShowToast(it) }
+                jikkyoWordCounter.formatSummary(uiContext)?.let { currentOnShowToast(it) }
             }
         }
     }
@@ -1361,7 +1360,7 @@ fun LivePlayerScreen(
                 isBuffering = isMainBuffering,
                 hasRenderedFirstFrame = hasMainRenderedFirstFrame,
                 isPlaybackReady = mainPlaybackState == Player.STATE_READY,
-                statusLoadingText = AppStrings.STATUS_LOADING,
+                statusLoadingText = uiContext.getString(R.string.appstrings_status_loading),
                 decodingText = uiContext.getString(R.string.live_screen_decoding),
                 waitingText = uiContext.getString(R.string.live_screen_waiting),
             )
@@ -1437,7 +1436,7 @@ fun LivePlayerScreen(
             LiveOverlayUI(
                 channel = currentChannelItem,
                 programTitle = currentChannelItem.programPresent?.title
-                    ?: AppStrings.PROGRAM_INFO_NONE,
+                    ?: uiContext.getString(R.string.appstrings_program_info_none),
                 logoUrl = sharedCurrentLogoUrl,
                 shouldCropLogo = shouldCropLogo,
                 showDesc = isManualOverlay,
@@ -1717,7 +1716,7 @@ fun LivePlayerScreen(
                                 if (switchedInPlace) {
                                     uiContext.getString(R.string.live_screen_switch_to, it.label)
                                 } else {
-                                    String.format(AppStrings.TOAST_QUALITY_CHANGED, it.label)
+                                    String.format(uiContext.getString(R.string.appstrings_toast_quality_changed), it.label)
                                 }
                             )
                         } else {
@@ -1730,8 +1729,8 @@ fun LivePlayerScreen(
                     isCommentEnabled = !isCommentEnabled
                     onShowToast(
                         String.format(
-                            AppStrings.TOAST_COMMENT_CHANGED,
-                            if (isCommentEnabled) AppStrings.STATE_SHOW else AppStrings.STATE_HIDE
+                            uiContext.getString(R.string.appstrings_toast_comment_changed),
+                            if (isCommentEnabled) uiContext.getString(R.string.appstrings_state_show) else uiContext.getString(R.string.appstrings_state_hide)
                         )
                     )
                 },

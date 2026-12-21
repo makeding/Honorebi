@@ -1,0 +1,20 @@
+<resources>
+    <string name="smb_player_now_playing">再生中</string>
+    <string name="smb_player_folder">フォルダ内</string>
+    <string name="smb_player_embedded_subtitle">内蔵字幕 %1$d</string>
+    <string name="smb_player_speed">速度: %1$sx</string>
+    <string name="smb_player_all_seasons">全シーズン / 話数</string>
+    <string name="smb_player_folder_list">フォルダ内一覧</string>
+    <string name="smb_player_subtitles_off">字幕: OFF</string>
+    <string name="smb_player_subtitle_selected">字幕: %1$s</string>
+    <string name="smb_player_subtitle_loaded">字幕を読み込みました: %1$s</string>
+    <string name="smb_player_external_subtitle">外部字幕</string>
+    <string name="smb_player_loading">ファイルを読み込んでいます…</string>
+    <string name="smb_player_failed">ファイルを再生できませんでした。</string>
+    <string name="smb_player_error_network">SMB サーバーと通信できません。接続を確認して再試行してください。</string>
+    <string name="smb_player_error_missing">ファイルが見つかりません。保存場所を確認してください。</string>
+    <string name="smb_player_error_permission">ファイルを読み取る権限がありません。SMB の接続設定を確認してください。</string>
+    <string name="smb_player_error_decode">この映像または音声をデコードできません。</string>
+    <string name="smb_player_error_format">このファイル形式を解析できません。</string>
+    <string name="smb_player_error_general">ファイルの再生に失敗しました。再試行するか、一覧に戻ってください。</string>
+</resources>

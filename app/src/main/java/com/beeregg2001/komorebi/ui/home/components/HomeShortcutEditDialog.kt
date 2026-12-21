@@ -192,7 +192,7 @@ fun HomeShortcutEditDialog(
                     text = if (currentShortcut == null) {
                         stringResource(R.string.home_shortcut_select, slotIndex + 1)
                     } else {
-                        stringResource(R.string.home_shortcut_current, slotIndex + 1, currentShortcut.title)
+                        stringResource(R.string.home_shortcut_current, slotIndex + 1, stringResource(currentShortcut.titleRes))
                     },
                     style = MaterialTheme.typography.bodyMedium,
                     color = colors.textSecondary,
@@ -328,7 +328,7 @@ private fun ShortcutOptionRow(
             )
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = shortcut.title,
+                    text = stringResource(shortcut.titleRes),
                     style = MaterialTheme.typography.titleSmall,
                     color = colors.textPrimary,
                     fontWeight = if (isSelected || isFocused) FontWeight.SemiBold else FontWeight.Medium,
@@ -336,7 +336,7 @@ private fun ShortcutOptionRow(
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    text = shortcut.description,
+                    text = stringResource(shortcut.descriptionRes),
                     style = MaterialTheme.typography.labelMedium,
                     color = colors.textSecondary,
                     maxLines = 1,

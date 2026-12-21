@@ -3,6 +3,7 @@
 package com.beeregg2001.komorebi.ui.live
 
 import android.content.Context
+import com.beeregg2001.komorebi.R
 import android.net.ConnectivityManager
 import android.os.Build
 import android.os.Looper
@@ -17,7 +18,6 @@ import androidx.media3.datasource.HttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.extractor.metadata.id3.PrivFrame
 import com.beeregg2001.komorebi.NativeLib
-import com.beeregg2001.komorebi.common.AppStrings
 import com.beeregg2001.komorebi.common.UrlBuilder
 import com.beeregg2001.komorebi.data.SettingsRepository
 import com.beeregg2001.komorebi.data.model.BackendConfig
@@ -199,7 +199,7 @@ class LivePlayerViewModel @Inject constructor(
     private val _mainSseStatus = MutableStateFlow("Standby")
     val mainSseStatus: StateFlow<String> = _mainSseStatus.asStateFlow()
 
-    private val _mainSseDetail = MutableStateFlow(AppStrings.SSE_CONNECTING)
+    private val _mainSseDetail = MutableStateFlow(context.getString(R.string.appstrings_sse_connecting))
     val mainSseDetail: StateFlow<String> = _mainSseDetail.asStateFlow()
 
     private val _mainSignalInfo = MutableStateFlow(SignalMetadata())
@@ -211,7 +211,7 @@ class LivePlayerViewModel @Inject constructor(
     private val _dualSseStatus = MutableStateFlow("Standby")
     val dualSseStatus: StateFlow<String> = _dualSseStatus.asStateFlow()
 
-    private val _dualSseDetail = MutableStateFlow(AppStrings.SSE_CONNECTING)
+    private val _dualSseDetail = MutableStateFlow(context.getString(R.string.appstrings_sse_connecting))
     val dualSseDetail: StateFlow<String> = _dualSseDetail.asStateFlow()
 
     private val _mainSubtitleEvents = MutableSharedFlow<NativeCaptionCue>(
@@ -408,7 +408,7 @@ class LivePlayerViewModel @Inject constructor(
                 val currentLive = settingsRepository.liveQuality.first()
                 _availableQualities.value = listOf(
                     StreamQuality(
-                        label = "設定値 ($currentLive)",
+                        label = context.getString(R.string.live_vm_configured_quality, currentLive),
                         value = currentLive,
                         isRawTs = false
                     )
@@ -483,7 +483,7 @@ class LivePlayerViewModel @Inject constructor(
         _mainSubtitleLanguages.value = emptyList()
 
         if (!preserveTerminalStatus) {
-            _mainSseStatus.value = "Standby"; _mainSseDetail.value = AppStrings.SSE_CONNECTING
+            _mainSseStatus.value = "Standby"; _mainSseDetail.value = context.getString(R.string.appstrings_sse_connecting)
         }
         liveJikkyoManager.stopJikkyo()
         if (endSession) {
@@ -517,7 +517,7 @@ class LivePlayerViewModel @Inject constructor(
         clearDualRuntimeState()
 
         if (!preserveTerminalStatus) {
-            _dualSseStatus.value = "Standby"; _dualSseDetail.value = AppStrings.SSE_CONNECTING
+            _dualSseStatus.value = "Standby"; _dualSseDetail.value = context.getString(R.string.appstrings_sse_connecting)
         }
         if (endSession) {
             endChannelSession(LivePlaybackSlot.DUAL)
@@ -566,7 +566,7 @@ class LivePlayerViewModel @Inject constructor(
         _mainPlayerError.value = null
         _mainPlayerErrorIsCapabilityRelated.value = false
         _mainSseStatus.value = "Offline"
-        _mainSseDetail.value = "ネットワーク接続を確認しています…"
+        _mainSseDetail.value = context.getString(R.string.live_vm_network_check)
         stopMainPlaybackSafely("main_waiting_for_network", endSession = false, releaseSlot = false,
             preserveTerminalStatus = true)
     }
@@ -576,7 +576,7 @@ class LivePlayerViewModel @Inject constructor(
         run.blockPlaybackInstallation()
         dualPlaybackHealth.reset()
         _dualSseStatus.value = "Offline"
-        _dualSseDetail.value = "ネットワーク接続を確認しています…"
+        _dualSseDetail.value = context.getString(R.string.live_vm_network_check)
         stopDualPlaybackSafely("dual_waiting_for_network", endSession = false, releaseSlot = false,
             preserveTerminalStatus = true)
     }
@@ -670,7 +670,7 @@ class LivePlayerViewModel @Inject constructor(
             if (isEdcbTranscode && is404 && mainAutoRetryCount < 5) {
                 mainAutoRetryCount++
                 Log.w(TAG, "EDCB HLS 404: Retrying prepare... ($mainAutoRetryCount/5)")
-                _mainSseDetail.value = "ストリームを準備しています…"
+                _mainSseDetail.value = context.getString(R.string.live_vm_stream_preparing)
                 delay(2500)
                 if (channelSessions.isCurrent(token) && run.isCurrent()) {
                     mainSlot.currentRuntime()?.reprepare(playWhenReady = liveAudioFocus.playbackAllowed)
@@ -685,9 +685,9 @@ class LivePlayerViewModel @Inject constructor(
                 Log.w(TAG, "main recovery attempt=$mainAutoRetryCount token=${token.epoch} error=${error.errorCode}", error)
                 stopMainPlaybackSafely("main_player_error_retry", endSession = false, releaseSlot = false)
                 _mainSseDetail.value = if (retryTransiently) {
-                    "$errorMsg\nライブストリームを自動復旧しています…"
+                    context.getString(R.string.live_vm_auto_recovery, errorMsg, context.getString(R.string.live_vm_auto_recovery_suffix))
                 } else {
-                    "通信を復旧しています…"
+                    context.getString(R.string.live_vm_network_recovering)
                 }
                 delay(if (retryTransiently) LiveStreamRecoveryPolicy.retryDelayMs(mainAutoRetryCount) else 2000L)
                 if (!channelSessions.isCurrent(token) || !run.isCurrent()) return@launchRecovery
@@ -740,7 +740,7 @@ class LivePlayerViewModel @Inject constructor(
 
             if (isEdcbTranscode && is404 && dualAutoRetryCount < 5) {
                 dualAutoRetryCount++; _dualSseDetail.value =
-                    "ストリームを準備しています…"
+                    context.getString(R.string.live_vm_stream_preparing)
                 delay(2500)
                 if (channelSessions.isCurrent(token) && run.isCurrent()) {
                     dualSlot.currentRuntime()?.reprepare(playWhenReady = liveAudioFocus.playbackAllowed)
@@ -755,9 +755,9 @@ class LivePlayerViewModel @Inject constructor(
                 Log.w(TAG, "dual recovery attempt=$dualAutoRetryCount token=${token.epoch} error=${error.errorCode}", error)
                 stopDualPlaybackSafely("dual_player_error_retry", endSession = false, releaseSlot = false)
                 _dualSseDetail.value = if (retryTransiently) {
-                    "$errorMsg\nライブストリームを自動復旧しています…"
+                    context.getString(R.string.live_vm_auto_recovery, errorMsg, context.getString(R.string.live_vm_auto_recovery_suffix))
                 } else {
-                    "通信を復旧しています…"
+                    context.getString(R.string.live_vm_network_recovering)
                 }
                 delay(if (retryTransiently) LiveStreamRecoveryPolicy.retryDelayMs(dualAutoRetryCount) else 2000L)
                 if (!channelSessions.isCurrent(token) || !run.isCurrent()) return@launchRecovery
@@ -792,9 +792,7 @@ class LivePlayerViewModel @Inject constructor(
                     HdrToneMapping.RENDER_MODE_ORIGINAL
                 )
                 _playbackNotices.emit(
-                    "SDR 変換に失敗しました（HDR_TONE_MAPPING_UNSUPPORTED）。" +
-                        "テレビのデコーダーが変換要求を受け付けなかったため、" +
-                        "HLG そのままに戻して再生します。"
+                    context.getString(R.string.live_vm_hdr_failed)
                 )
                 if (!channelSessions.isCurrent(token)) return@launch
                 mainCurrentChannel?.let { channel ->
@@ -883,8 +881,8 @@ class LivePlayerViewModel @Inject constructor(
                         mainCurrentChannel = channel
                         dataBroadcastingStore.beginSession(channel.id)
                         _mainSseStatus.value = "Standby"
-                        if (!isAutoRetry || !_mainSseDetail.value.contains("自動復旧")) {
-                            _mainSseDetail.value = "ストリームを準備中..."
+                        if (!isAutoRetry || !(_mainSseDetail.value.contains("自動復旧") || _mainSseDetail.value.endsWith(context.getString(R.string.live_vm_auto_recovery_suffix)))) {
+                            _mainSseDetail.value = context.getString(R.string.live_vm_stream_preparing_ellipsis)
                         }
                     }
                 }
@@ -953,7 +951,7 @@ class LivePlayerViewModel @Inject constructor(
                 withContext(Dispatchers.Main) {
                     if (channelSessions.isCurrent(token) && mainRun.isCurrent()) {
                         handleMainError(
-                            PlaybackException("ストリームの作成がタイムアウトしました", e, PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT),
+                            PlaybackException(context.getString(R.string.live_vm_stream_timeout), e, PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT),
                             token, mainRun
                         )
                     }
@@ -999,8 +997,8 @@ class LivePlayerViewModel @Inject constructor(
                         if (!channelSessions.isCurrent(token)) return@withContext
                         stopDualPlaybackSafely(endSession = false, releaseSlot = false); _dualSseStatus.value =
                         "Standby"
-                        if (!isAutoRetry || !_dualSseDetail.value.contains("自動復旧")) {
-                            _dualSseDetail.value = "ストリームを準備中..."
+                        if (!isAutoRetry || !(_dualSseDetail.value.contains("自動復旧") || _dualSseDetail.value.endsWith(context.getString(R.string.live_vm_auto_recovery_suffix)))) {
+                            _dualSseDetail.value = context.getString(R.string.live_vm_stream_preparing_ellipsis)
                         }
                     }
                 }
@@ -1064,7 +1062,7 @@ class LivePlayerViewModel @Inject constructor(
                 withContext(Dispatchers.Main) {
                     if (channelSessions.isCurrent(token) && dualRun.isCurrent()) {
                         handleDualError(
-                            PlaybackException("ストリームの作成がタイムアウトしました", e, PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT),
+                            PlaybackException(context.getString(R.string.live_vm_stream_timeout), e, PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT),
                             token, dualRun
                         )
                     }
@@ -1338,7 +1336,7 @@ class LivePlayerViewModel @Inject constructor(
                 if (playbackState == Player.STATE_ENDED && source == StreamSource.KONOMITV &&
                     channelSessions.isCurrent(token) && run.isCurrent()) {
                     handleMainError(PlaybackException(
-                        "ライブストリームが切断されました", null, PlaybackException.ERROR_CODE_IO_UNSPECIFIED
+                        context.getString(R.string.live_vm_stream_disconnected), null, PlaybackException.ERROR_CODE_IO_UNSPECIFIED
                     ), token, run)
                 }
             }
@@ -1389,7 +1387,7 @@ class LivePlayerViewModel @Inject constructor(
                 if (playbackState == Player.STATE_ENDED && source == StreamSource.KONOMITV &&
                     channelSessions.isCurrent(token) && run.isCurrent()) {
                     handleDualError(PlaybackException(
-                        "ライブストリームが切断されました", null, PlaybackException.ERROR_CODE_IO_UNSPECIFIED
+                        context.getString(R.string.live_vm_stream_disconnected), null, PlaybackException.ERROR_CODE_IO_UNSPECIFIED
                     ), token, run)
                 }
             }
@@ -1451,7 +1449,7 @@ class LivePlayerViewModel @Inject constructor(
         if (acceptsCurrentSession()) {
             val playbackAllowed = liveAudioFocus.acquire()
             if (!playbackAllowed && !liveAudioFocus.isAwaitingGain) {
-                throw IOException("他のアプリが音声を使用しているため再生を開始できません (AUDIO_FOCUS_DENIED)")
+                throw IOException(context.getString(R.string.live_vm_audio_focus_denied))
             }
             runtime.load(mediaSource, playWhenReady = playbackAllowed)
         }
@@ -1490,7 +1488,7 @@ class LivePlayerViewModel @Inject constructor(
                 try {
                     val json = JSONObject(data)
                     val status = json.optString("status", "Unknown")
-                    val detail = json.optString("detail", AppStrings.STATUS_LOADING)
+                    val detail = json.optString("detail", context.getString(R.string.appstrings_status_loading))
                     Log.i(TAG, "$label SSE status=$status detail=$detail clients=${json.optInt("client_count", -1)} " +
                         "channel=$channelId quality=$quality token=${token.epoch} " +
                         "mediaState=${slot.currentRuntime()?.player?.playbackState}")
@@ -1506,7 +1504,7 @@ class LivePlayerViewModel @Inject constructor(
                         }
                     } else if (status == "Error" || (status == "Offline" &&
                         (detail.contains("失敗") || detail.contains("エラー")))) {
-                        fail(PlaybackException(detail.ifEmpty { AppStrings.ERR_TUNER_START_FAILED },
+                        fail(PlaybackException(detail.ifEmpty { context.getString(R.string.appstrings_err_tuner_start_failed) },
                             null, PlaybackException.ERROR_CODE_UNSPECIFIED))
                     } else {
                         val runtime = slot.currentRuntime()
@@ -1516,7 +1514,7 @@ class LivePlayerViewModel @Inject constructor(
                             LiveBroadcastStreamAction.PAUSE -> runtime?.pause()
                             LiveBroadcastStreamAction.RECOVER_OFFLINE -> {
                                 val reason = detail.takeUnless { it.isBlank() || it == "ライブストリームは Offline です。" }
-                                    ?: "放送ストリームが停止しました"
+                                    ?: context.getString(R.string.live_vm_broadcast_stopped)
                                 Log.w(TAG, "$label established stream went Offline; reopening media token=${token.epoch}")
                                 fail(PlaybackException(reason, LiveStreamStatusException(reason, null, null),
                                     PlaybackException.ERROR_CODE_IO_UNSPECIFIED))
@@ -1528,7 +1526,7 @@ class LivePlayerViewModel @Inject constructor(
                                 else reopenDualAfterServerRestart(token, run)
                             }
                             LiveBroadcastStreamAction.RECOVER_INVALID_MEDIA -> fail(PlaybackException(
-                                "ライブストリームが切断されました", null,
+                                context.getString(R.string.live_vm_stream_disconnected), null,
                                 PlaybackException.ERROR_CODE_IO_UNSPECIFIED,
                             ))
                             LiveBroadcastStreamAction.PLAY -> if (liveAudioFocus.playbackAllowed) runtime?.play()
@@ -1540,8 +1538,8 @@ class LivePlayerViewModel @Inject constructor(
                 }
             },
             onExhausted = { cause, code ->
-                val reason = if (code != null) "放送状態の取得に失敗しました (HTTP $code)"
-                    else "放送状態の接続が切断されました"
+                val reason = if (code != null) context.getString(R.string.live_vm_status_http_error, code)
+                    else context.getString(R.string.live_vm_status_disconnected)
                 fail(PlaybackException(reason, LiveStreamStatusException(reason, cause, code),
                     PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED))
             },
@@ -1596,7 +1594,7 @@ class LivePlayerViewModel @Inject constructor(
             audioChannels = if (aFormat != null) "${if (aFormat.channelCount == 6) "5.1" else aFormat.channelCount.toString()}.0ch" else "-",
             audioSampleRate = if (aFormat != null) "${aFormat.sampleRate / 1000} kHz" else "-",
             bufferDuration = String.format(
-                "%.1f 秒",
+                context.getString(R.string.live_vm_buffer_seconds),
                 (player.bufferedPosition - player.currentPosition).coerceAtLeast(0L) / 1000f
             ),
             droppedFrames = vCounters?.droppedBufferCount?.toString() ?: "0"
@@ -1676,32 +1674,32 @@ class LivePlayerViewModel @Inject constructor(
     private fun analyzePlayerError(error: PlaybackException): String {
         val cause = error.cause
         val message = when {
-            cause is LiveStreamStatusException -> "${cause.message}。再試行してください。"
-            cause is TimeoutCancellationException -> "ストリームの作成がタイムアウトしました。再試行してください。"
+            cause is LiveStreamStatusException -> context.getString(R.string.live_vm_retry_cause, cause.message)
+            cause is TimeoutCancellationException -> context.getString(R.string.live_vm_stream_timeout_retry)
             cause is retrofit2.HttpException -> when (cause.code()) {
-                401, 403 -> "ネットテレビへのアクセスが拒否されました。接続設定とログイン状態を確認してください。"
-                404 -> "選択したネットテレビのチャンネルが見つかりません。チャンネル一覧を更新してください。"
-                422 -> "ネットテレビの再生要求を受け付けられませんでした。別のチャンネルを選ぶか再試行してください。"
-                else -> "ネットテレビのサーバーに接続できませんでした。再試行してください。"
+                401, 403 -> context.getString(R.string.live_vm_network_tv_denied)
+                404 -> context.getString(R.string.live_vm_network_tv_missing)
+                422 -> context.getString(R.string.live_vm_network_tv_invalid)
+                else -> context.getString(R.string.live_vm_network_tv_unavailable)
             }
             cause is HttpDataSource.InvalidResponseCodeException -> when (cause.responseCode) {
-                404 -> AppStrings.ERR_CHANNEL_NOT_FOUND
-                503 -> AppStrings.ERR_TUNER_FULL
-                422 -> "サーバーエラー (HTTP 422)\nCSRFトークンの不一致"
-                else -> String.format(AppStrings.ERR_SERVER_HTTP, cause.responseCode)
+                404 -> context.getString(R.string.appstrings_err_channel_not_found)
+                503 -> context.getString(R.string.appstrings_err_tuner_full)
+                422 -> context.getString(R.string.live_vm_csrf_error)
+                else -> String.format(context.getString(R.string.appstrings_err_server_http), cause.responseCode)
             }
 
             cause is HttpDataSource.HttpDataSourceException -> when (cause.cause) {
-                is java.net.ConnectException -> AppStrings.ERR_CONNECTION_REFUSED
-                is java.net.SocketTimeoutException -> AppStrings.ERR_TIMEOUT
-                else -> AppStrings.ERR_NETWORK
+                is java.net.ConnectException -> context.getString(R.string.appstrings_err_connection_refused)
+                is java.net.SocketTimeoutException -> context.getString(R.string.appstrings_err_timeout)
+                else -> context.getString(R.string.appstrings_err_network)
             }
 
-            cause is IOException -> String.format(AppStrings.ERR_DATA_READ, cause.message)
+            cause is IOException -> String.format(context.getString(R.string.appstrings_err_data_read), cause.message)
             // ★ 修正: DtvProviderProxy.getLiveStreamUrl() が EDCB 側の具体的な失敗理由を
             // 例外として伝搬するようになったため、その message をそのまま表示する。
             !error.message.isNullOrBlank() -> error.message!!
-            else -> "${AppStrings.ERR_UNKNOWN}\n(${error.errorCodeName})"
+            else -> "${context.getString(R.string.appstrings_err_unknown)}\n(${error.errorCodeName})"
         }
         val safeCode = (cause as? HttpDataSource.InvalidResponseCodeException)
             ?.let { "HTTP_${it.responseCode}" }

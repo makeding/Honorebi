@@ -209,7 +209,7 @@ fun RecordMylistContent(
                         verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
                         Text(
-                            text = maskSpoilerTitle(
+                            text = maskSpoilerTitle(androidx.compose.ui.platform.LocalContext.current, 
                                 program.title,
                                 enabled = spoilerBlur,
                                 isWatched = program.playbackPosition > 5.0,

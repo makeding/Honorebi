@@ -19,7 +19,7 @@ class SmbPlaybackFailureTest {
             PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED,
         )
 
-        val failure = smbPlaybackFailure(error)
+        val failure = smbPlaybackFailure(org.robolectric.RuntimeEnvironment.getApplication(), error)
 
         assertTrue(failure.message.contains("接続を確認"))
         assertEquals("SMB_ERROR_CODE_IO_NETWORK_CONNECTION_FAILED", failure.code)
@@ -34,7 +34,7 @@ class SmbPlaybackFailureTest {
             PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED,
         )
 
-        val failure = smbPlaybackFailure(error)
+        val failure = smbPlaybackFailure(org.robolectric.RuntimeEnvironment.getApplication(), error)
 
         assertTrue(failure.message.contains("ファイル形式"))
         assertEquals("SMB_ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED", failure.code)

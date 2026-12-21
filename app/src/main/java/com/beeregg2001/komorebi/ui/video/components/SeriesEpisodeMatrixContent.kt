@@ -323,13 +323,13 @@ private fun EpisodeCell(
             )
             val spoilerBlurEnabled = LocalSpoilerBlurEnabled.current
             val isWatched = program.playbackPosition > 5.0
-            val caption = maskSpoilerSubtitle(
+            val caption = maskSpoilerSubtitle(androidx.compose.ui.platform.LocalContext.current, 
                 subtitle = program.subtitle,
                 episodeNumber = program.episodeNumber,
                 enabled = spoilerBlurEnabled,
                 isWatched = isWatched,
             ) ?: program.episodeNumber?.let { stringResource(R.string.video_episode_number, it) }
-                ?: maskSpoilerTitle(program.title, enabled = spoilerBlurEnabled, isWatched = isWatched)
+                ?: maskSpoilerTitle(androidx.compose.ui.platform.LocalContext.current, program.title, enabled = spoilerBlurEnabled, isWatched = isWatched)
             Text(
                 text = caption,
                 modifier = Modifier.align(Alignment.BottomStart).padding(8.dp),

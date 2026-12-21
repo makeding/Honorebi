@@ -16,7 +16,6 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.tv.material3.Button
 import androidx.tv.material3.Text
-import com.beeregg2001.komorebi.common.AppStrings
 import com.beeregg2001.komorebi.ui.components.DialogActionRole
 import com.beeregg2001.komorebi.ui.components.GlobalToast
 import com.beeregg2001.komorebi.ui.components.LocalShowToast
@@ -265,9 +264,9 @@ class AppInfoUpdateFocusTest {
                     )
                     if (showConfirm) {
                         ConfirmClearDialog(
-                            title = AppStrings.DIALOG_RESTART_APP_TITLE,
-                            message = AppStrings.DIALOG_RESTART_APP_MSG,
-                            confirmButtonText = AppStrings.BUTTON_RESTART,
+                            title = org.robolectric.RuntimeEnvironment.getApplication().getString(com.beeregg2001.komorebi.R.string.appstrings_dialog_restart_app_title),
+                            message = org.robolectric.RuntimeEnvironment.getApplication().getString(com.beeregg2001.komorebi.R.string.appstrings_dialog_restart_app_msg),
+                            confirmButtonText = org.robolectric.RuntimeEnvironment.getApplication().getString(com.beeregg2001.komorebi.R.string.appstrings_button_restart),
                             confirmRole = DialogActionRole.Primary,
                             onConfirm = {
                                 restartConfirmed++
@@ -280,8 +279,8 @@ class AppInfoUpdateFocusTest {
             }
         }
 
-        val licenses = compose.onNodeWithText(AppStrings.SETTINGS_ITEM_OSS_LICENSES)
-        val restart = compose.onNodeWithText(AppStrings.SETTINGS_ITEM_RESTART_APP)
+        val licenses = compose.onNodeWithText(org.robolectric.RuntimeEnvironment.getApplication().getString(com.beeregg2001.komorebi.R.string.appstrings_settings_item_oss_licenses))
+        val restart = compose.onNodeWithText(org.robolectric.RuntimeEnvironment.getApplication().getString(com.beeregg2001.komorebi.R.string.appstrings_settings_item_restart_app))
 
         licenses.requestFocus().assertIsFocused()
         licenses.performKeyInput {
@@ -304,8 +303,8 @@ class AppInfoUpdateFocusTest {
             keyUp(Key.DirectionCenter)
         }
         compose.mainClock.advanceTimeBy(200)
-        compose.onNodeWithText(AppStrings.DIALOG_RESTART_APP_MSG).assertExists()
-        compose.onNodeWithText(AppStrings.BUTTON_RESTART).assertIsFocused().performKeyInput {
+        compose.onNodeWithText(org.robolectric.RuntimeEnvironment.getApplication().getString(com.beeregg2001.komorebi.R.string.appstrings_dialog_restart_app_msg)).assertExists()
+        compose.onNodeWithText(org.robolectric.RuntimeEnvironment.getApplication().getString(com.beeregg2001.komorebi.R.string.appstrings_button_restart)).assertIsFocused().performKeyInput {
             keyDown(Key.DirectionCenter)
             keyUp(Key.DirectionCenter)
         }

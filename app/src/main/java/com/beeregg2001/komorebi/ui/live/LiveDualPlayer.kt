@@ -4,6 +4,8 @@
 )
 
 package com.beeregg2001.komorebi.ui.live
+import androidx.compose.ui.res.stringResource
+import com.beeregg2001.komorebi.R
 
 import android.os.Build
 import androidx.annotation.RequiresApi
@@ -40,7 +42,6 @@ import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import coil.compose.AsyncImage
-import com.beeregg2001.komorebi.common.AppStrings
 import com.beeregg2001.komorebi.data.model.Channel
 import com.beeregg2001.komorebi.data.model.decorateLiveProgramTitle
 import com.beeregg2001.komorebi.ui.components.PaidProgramBadge
@@ -240,7 +241,7 @@ fun DualDisplayPlayer(
             } else {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Text(
-                        if (isMiniListOpen) AppStrings.DUAL_RIGHT_SELECTING else AppStrings.DUAL_RIGHT_UNSELECTED,
+                        if (isMiniListOpen) stringResource(R.string.appstrings_dual_right_selecting) else stringResource(R.string.appstrings_dual_right_unselected),
                         color = Color.White.copy(alpha = 0.5f),
                         style = MaterialTheme.typography.headlineSmall
                     )
@@ -261,7 +262,7 @@ internal fun LiveSlotStatus(
         if (error != null && focusRetry) retryFocus.requestFocus()
     }
     if (error == null && loading) {
-        PlaybackLoadingNotice(message.ifBlank { AppStrings.STATUS_LOADING }, modifier = modifier)
+        PlaybackLoadingNotice(message.ifBlank { stringResource(R.string.appstrings_status_loading) }, modifier = modifier)
     }
     if (error != null) {
         Column(
@@ -275,7 +276,7 @@ internal fun LiveSlotStatus(
                 style = MaterialTheme.typography.bodyLarge
             )
             if (error != null) {
-                androidx.tv.material3.Button(onClick = onRetry, modifier = Modifier.focusRequester(retryFocus)) { Text(AppStrings.BUTTON_RETRY_TV) }
+                androidx.tv.material3.Button(onClick = onRetry, modifier = Modifier.focusRequester(retryFocus)) { Text(stringResource(R.string.appstrings_button_retry_tv)) }
             }
         }
     }
@@ -344,7 +345,7 @@ fun DualDisplayMock(
         ) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Text(
-                    AppStrings.DUAL_MOCK_LEFT,
+                    stringResource(R.string.appstrings_dual_mock_left),
                     color = Color.White.copy(alpha = 0.5f),
                     textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                     style = MaterialTheme.typography.headlineSmall
@@ -385,9 +386,9 @@ fun DualDisplayMock(
         ) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 val rightText = when {
-                    state.activeDualPlayerIndex == 1 && isMiniListOpen -> AppStrings.DUAL_MOCK_RIGHT_SELECTING
-                    state.dualRightChannel != null -> AppStrings.DUAL_MOCK_RIGHT_SELECTED
-                    else -> AppStrings.DUAL_MOCK_RIGHT_UNSELECTED
+                    state.activeDualPlayerIndex == 1 && isMiniListOpen -> stringResource(R.string.appstrings_dual_mock_right_selecting)
+                    state.dualRightChannel != null -> stringResource(R.string.appstrings_dual_mock_right_selected)
+                    else -> stringResource(R.string.appstrings_dual_mock_right_unselected)
                 }
                 Text(
                     rightText,
@@ -491,7 +492,7 @@ fun DualChannelInfoOverlay(
             androidx.tv.material3.Text(
                 text = channel.programPresent?.let {
                     decorateLiveProgramTitle(it.title, it, channel.hasPaidProgram)
-                } ?: AppStrings.PROGRAM_INFO_NONE,
+                } ?: stringResource(R.string.appstrings_program_info_none),
                 style = androidx.tv.material3.MaterialTheme.typography.bodyMedium,
                 color = Color.White.copy(alpha = 0.9f),
                 maxLines = 1,

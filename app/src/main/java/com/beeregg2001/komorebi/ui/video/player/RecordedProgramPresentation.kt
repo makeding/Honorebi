@@ -19,7 +19,6 @@ import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Button
 import androidx.tv.material3.Text
 import com.beeregg2001.komorebi.data.api.interceptor.BackendApiException
-import com.beeregg2001.komorebi.common.AppStrings
 import com.beeregg2001.komorebi.common.safeRequestFocusWithRetry
 import com.beeregg2001.komorebi.data.model.RecordedProgram
 import com.beeregg2001.komorebi.ui.player.PlayerChannelStatus
@@ -132,7 +131,7 @@ internal fun ProgramInfoOverlay(
             Box(Modifier.width(120.dp)) {
                 if (request.error != null && !request.loading) {
                     Button(onClick = presentation.retry, modifier = Modifier.width(120.dp)) {
-                        Text(AppStrings.BUTTON_RETRY_TV)
+                        Text(context.getString(R.string.appstrings_button_retry_tv))
                     }
                 }
             }
