@@ -1,0 +1,29 @@
+<resources>
+    <string name="epg_more_1">Edit Auto-Record Rule</string>
+    <string name="epg_more_2">Enable This Rule</string>
+    <string name="epg_more_3">Tracking Keywords</string>
+    <string name="epg_more_4">Tracking Criteria (Time Filter)</string>
+    <string name="epg_more_5">Open Advanced Settings</string>
+    <string name="epg_more_6">Delete</string>
+    <string name="epg_more_7">Cancel</string>
+    <string name="epg_more_8">Save</string>
+    <string name="epg_more_9">No matching program to schedule</string>
+    <string name="epg_more_10">Unknown time</string>
+    <string name="epg_more_11">Delete Rule</string>
+    <string name="epg_more_12">Also delete related scheduled recordings</string>
+    <string name="epg_more_13">Delete Permanently</string>
+    <string name="epg_more_14">Select Hour</string>
+    <string name="epg_more_15">Select Minute</string>
+    <string name="epg_more_16">EPG Rule (Keyword Auto-Record)</string>
+    <string name="epg_more_17">Schedule with This Rule</string>
+    <string name="epg_more_18">Back</string>
+    <string name="epg_more_19">Search Guide</string>
+    <string name="epg_more_20">Close</string>
+    <string name="epg_more_21">Enter upcoming title or cast…</string>
+    <string name="epg_more_22">Search</string>
+    <string name="epg_more_23">All Schedules</string>
+    <string name="epg_more_24">Manual</string>
+    <string name="epg_more_25">Auto-Record Rules</string>
+    <string name="epg_more_26">No programs are currently scheduled.</string>
+    <string name="epg_more_27">No programs are currently scheduled manually.</string>
+</resources>

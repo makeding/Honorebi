@@ -1,0 +1,4 @@
+<resources>
+    <string name="setting_language">语言</string>
+    <string name="setting_language_system">跟随系统</string>
+</resources>

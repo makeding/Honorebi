@@ -1,0 +1,6 @@
+<resources>
+    <string name="preview_live_name">On Air (Live)</string>
+    <string name="preview_live_description">Watch currently airing TV programs right away</string>
+    <string name="preview_recordings_name">Recent Recordings</string>
+    <string name="preview_recordings_description">Play recently recorded programs directly from the home screen</string>
+</resources>

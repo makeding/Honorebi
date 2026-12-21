@@ -1,0 +1,4 @@
+<resources>
+    <string name="setting_language">Language</string>
+    <string name="setting_language_system">Follow system</string>
+</resources>

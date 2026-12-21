@@ -102,6 +102,9 @@ fun GeneralSettingsContent(
     cmPanicZapEnabled: String,
     cmPanicZapR: FocusRequester,
     onToggleCmPanicZap: () -> Unit,
+    languageLabel: String,
+    languageR: FocusRequester,
+    onEditLanguage: () -> Unit,
     sidebarR: FocusRequester,
     onClick: (FocusRequester) -> Unit,
 ) {
@@ -173,11 +176,25 @@ fun GeneralSettingsContent(
                 modifier = Modifier.focusRequester(nhkExclusionR).focusProperties {
                     left = sidebarR
                     up = startupChannelR
-                    down = extrasToggleR
+                    down = languageR
                 },
                 focusedContainerColor = Color(0xFFFFE600),
                 focusedContentColor = Color(0xFF0067A8),
                 onClick = { onClick(nhkExclusionR); onEditNHKExclusion() },
+            )
+        }
+
+        SettingsSection(context.getString(R.string.setting_language)) {
+            SettingItem(
+                title = context.getString(R.string.setting_language),
+                value = languageLabel,
+                icon = Icons.Default.Language,
+                modifier = Modifier.focusRequester(languageR).focusProperties {
+                    left = sidebarR
+                    up = nhkExclusionR
+                    down = extrasToggleR
+                },
+                onClick = { onClick(languageR); onEditLanguage() },
             )
         }
 
@@ -188,7 +205,7 @@ fun GeneralSettingsContent(
                 expanded = extrasExpanded,
                 requester = extrasToggleR,
                 sidebarR = sidebarR,
-                upR = nhkExclusionR,
+                upR = languageR,
                 downR = if (extrasExpanded) lateNightWatchR else FocusRequester.Cancel,
                 onClick = onClick,
                 onToggle = { extrasExpanded = !extrasExpanded },
@@ -575,7 +592,7 @@ fun PlaybackSettingsContent(
                 )
                 SettingItem(
                     title = context.getString(R.string.setting_text_f6a2cdd9f512),
-                    value = com.beeregg2001.komorebi.ui.video.smb.subtitle.SmbSubtitleStyle.fromKey(smbSubtitleStyle).label,
+                    value = context.getString(com.beeregg2001.komorebi.ui.video.smb.subtitle.SmbSubtitleStyle.fromKey(smbSubtitleStyle).label),
                     icon = Icons.Default.Subtitles,
                     modifier = Modifier.focusRequester(smbSubtitleStyleR).focusProperties {
                         left = sidebarR
@@ -586,7 +603,7 @@ fun PlaybackSettingsContent(
                 )
                 SettingItem(
                     title = context.getString(R.string.setting_text_767a4ec1e712),
-                    value = com.beeregg2001.komorebi.ui.video.smb.subtitle.SmbSubtitleSize.fromKey(smbSubtitleSize).label,
+                    value = context.getString(com.beeregg2001.komorebi.ui.video.smb.subtitle.SmbSubtitleSize.fromKey(smbSubtitleSize).label),
                     icon = Icons.Default.Subtitles,
                     modifier = Modifier.focusRequester(smbSubtitleSizeR).focusProperties {
                         left = sidebarR

@@ -191,7 +191,7 @@ internal fun TifChannelDebugDialog(onDismiss: () -> Unit) {
                 }
 
                 result!!.isFailure -> Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    Text(stringResource(R.string.setting_tif_debug_error, result!!.exceptionOrNull()?.message), color = colors.danger)
+                    Text(stringResource(R.string.setting_tif_debug_error, result!!.exceptionOrNull()?.message.toString()), color = colors.danger)
                 }
 
                 channels.isEmpty() -> Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {

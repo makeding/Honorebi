@@ -20,7 +20,7 @@ import android.util.Rational
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.annotation.SuppressLint
-import androidx.activity.ComponentActivity
+import androidx.appcompat.app.AppCompatActivity
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
 import androidx.annotation.RequiresApi
@@ -48,7 +48,7 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.launch
 
 @AndroidEntryPoint
-class MainActivity : ComponentActivity() {
+class MainActivity : AppCompatActivity() {
 
     @Inject lateinit var appUpdater: AppUpdater
     @Inject lateinit var deepLinkDispatcher: DeepLinkDispatcher

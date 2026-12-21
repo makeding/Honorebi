@@ -1,0 +1,27 @@
+<resources>
+    <string name="live_screen_decoding">Decoding video…</string>
+    <string name="live_screen_waiting">Waiting for video data…</string>
+    <string name="live_screen_audio">Audio: %1$s</string>
+    <string name="live_screen_subtitle_language">Subtitle Language: Language %1$d</string>
+    <string name="live_screen_subtitle_language_name"> · %1$s</string>
+    <string name="live_screen_switch_to">Switching to %1$s</string>
+    <string name="live_screen_quality_reset">Selected broadcast quality is no longer available; reverted to Auto</string>
+    <string name="live_screen_remote_hint">Long-press Back for virtual remote bar; press Back twice for TV screen</string>
+    <string name="live_screen_switched_konomi">Switched to KonomiTV source to reduce load</string>
+    <string name="live_screen_restored_source">Restored original streaming source</string>
+    <string name="live_screen_audio_unavailable">Selected audio track is not available for this broadcast</string>
+    <string name="live_screen_data_unavailable">Data broadcast is not available on this channel</string>
+    <string name="live_screen_checking">Checking recording…</string>
+    <string name="live_screen_recording_unavailable">No playable recording yet. You can retry</string>
+    <string name="live_screen_recording_external">This recording cannot be stopped here. [RECORDING_MANAGED_EXTERNALLY]</string>
+    <string name="live_screen_program_unavailable">Cannot schedule recording because current program info is unavailable. [PROGRAM_UNAVAILABLE]</string>
+    <string name="live_screen_reservation_processing">Processing recording schedule…</string>
+    <string name="live_screen_reservation_cancelled">Recording schedule cancelled</string>
+    <string name="live_screen_reservation_added">Recording scheduled</string>
+    <string name="live_screen_hdr_checking">HDR Display: Checking hardware SDR conversion</string>
+    <string name="live_screen_hdr_hlg">HDR Display: Keep HLG</string>
+    <string name="live_screen_capture_failed">Failed to capture screenshot</string>
+    <string name="live_screen_capture_saved">Screenshot saved to server</string>
+    <string name="live_screen_capture_save_failed">Failed to save screenshot</string>
+    <string name="live_screen_switch_not_ready">Audio/video switching is not ready yet. Please try again shortly</string>
+</resources>

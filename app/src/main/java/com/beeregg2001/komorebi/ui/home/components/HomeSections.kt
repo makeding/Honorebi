@@ -365,6 +365,7 @@ fun LastWatchedSection(
     isLastSection: Boolean = false,
     onNextTab: (() -> Unit)? = null,
 ) {
+    val context = LocalContext.current
     val channelIds = channels.map { it.id }
     val rowState = rememberRestoredRowState(channelIds, focusMemory, sectionId)
 
@@ -419,7 +420,7 @@ fun LastWatchedSection(
                                 description = liveChannel?.programPresent?.description ?: "",
                                 channelId = channel.id,
                                 isThumbnail = false,
-                                tag = stringResource(R.string.home_detail_13)
+                                tag = context.getString(R.string.home_detail_13)
                             )
                         )
                     },
@@ -466,6 +467,7 @@ fun HotChannelSection(
     isLastSection: Boolean = false,
     onNextTab: (() -> Unit)? = null,
 ) {
+    val context = LocalContext.current
     val hotChannelIds = hotChannels.map { it.channel.id }
     val rowState = rememberRestoredRowState(hotChannelIds, focusMemory, sectionId)
 
@@ -515,7 +517,7 @@ fun HotChannelSection(
                                 description = uiState.channel.programPresent?.description ?: "",
                                 channelId = uiState.channel.id,
                                 isThumbnail = false,
-                                tag = stringResource(R.string.home_detail_14)
+                                tag = context.getString(R.string.home_detail_14)
                             )
                         )
                     },
@@ -595,6 +597,7 @@ fun WatchHistorySection(
     timeFormat: String = "24H",
     onNextTab: (() -> Unit)? = null,
 ) {
+    val context = LocalContext.current
     val entryIds = remember(entries) { entries.map { it.stableId } }
     val recentById = remember(recentRecordings) { recentRecordings.associateBy { it.id.toString() } }
     val rowState = rememberRestoredRowState(entryIds, focusMemory, sectionId)
@@ -689,7 +692,7 @@ fun WatchHistorySection(
                                             description = history.program.description,
                                             imageUrl = thumbnailUrl,
                                             isThumbnail = true,
-                                            tag = stringResource(R.string.home_extra_kanji_12),
+                                            tag = context.getString(R.string.home_extra_kanji_12),
                                             progress = progressVal
                                         )
                                     )
@@ -832,6 +835,7 @@ fun UpcomingReserveSection(
     isLastSection: Boolean = false,
     onNextTab: (() -> Unit)? = null,
 ) {
+    val context = LocalContext.current
     val reserveIds = upcomingReserves.map { it.id.toString() }
     val rowState = rememberRestoredRowState(reserveIds, focusMemory, sectionId)
 
@@ -879,7 +883,7 @@ fun UpcomingReserveSection(
                                 description = reserve.program.description ?: "",
                                 channelId = reserve.channel.id,
                                 isThumbnail = false,
-                                tag = stringResource(R.string.home_extra_kanji_13)
+                                tag = context.getString(R.string.home_extra_kanji_13)
                             )
                         )
                     },
@@ -938,6 +942,7 @@ fun GenrePickupSection(
     isLastSection: Boolean = false,
     onNextTab: (() -> Unit)? = null,
 ) {
+    val context = LocalContext.current
     val pickupIds = genrePickup.map { it.first.id }
     val rowState = rememberRestoredRowState(pickupIds, focusMemory, sectionId)
 
@@ -992,7 +997,7 @@ fun GenrePickupSection(
                                 description = program.description,
                                 channelId = program.channel_id,
                                 isThumbnail = false,
-                                tag = stringResource(R.string.home_detail_16)
+                                tag = context.getString(R.string.home_detail_16)
                             )
                         )
                     },
@@ -1042,6 +1047,7 @@ fun LauncherAppSection(
     sectionId: String,
     focusMemory: FocusMemory
 ) {
+    val context = LocalContext.current
     val appIds = apps.map { it.stableId }
     val rowState = rememberRestoredRowState(appIds, focusMemory, sectionId)
 
@@ -1085,7 +1091,7 @@ fun LauncherAppSection(
                         onUpdateHeroInfo(
                             HomeHeroInfo(
                                 title = app.label,
-                                subtitle = stringResource(R.string.home_detail_18),
+                                subtitle = context.getString(R.string.home_detail_18),
                                 description = app.packageName,
                                 tag = "App"
                             )

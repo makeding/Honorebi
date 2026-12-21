@@ -419,8 +419,9 @@ fun VideoTabContent(
     val genreFocus = rememberVideoRowFocus(genreList.map { it ?: "All" }, genreRowState)
     val seriesFocus = rememberVideoRowFocus(seriesPreviewItems.map { it.displayTitle }, seriesRowState)
 
-    val railHeroPreview = remember {
-        VideoHeroPreview(title = stringResource(R.string.home_extra_6))
+    val videoTitle = stringResource(R.string.home_extra_6)
+    val railHeroPreview = remember(videoTitle) {
+        VideoHeroPreview(title = videoTitle)
     }
 
     var focusedHeroPreview by remember { mutableStateOf<VideoHeroPreview?>(null) }
@@ -737,7 +738,7 @@ fun VideoTabContent(
                             lastFocusedBanner = VideoBannerFocus.RECORDINGS
                             homeViewModel.lastVideoBannerFocus = VideoBannerFocus.RECORDINGS
                             focusedHeroPreview = VideoHeroPreview(
-                                title = stringResource(R.string.home_extra_7),
+                                title = context.getString(R.string.home_extra_7),
                                 metaLine = unwatchedBacklog?.label.orEmpty(),
                             )
                         },
@@ -769,7 +770,7 @@ fun VideoTabContent(
                             lastFocusedBanner = VideoBannerFocus.ON_AIR
                             homeViewModel.lastVideoBannerFocus = VideoBannerFocus.ON_AIR
                             focusedHeroPreview = VideoHeroPreview(
-                                title = stringResource(R.string.home_extra_kanji_5),
+                                title = context.getString(R.string.home_extra_kanji_5),
                             )
                         },
                     )
@@ -803,7 +804,7 @@ fun VideoTabContent(
                             lastFocusedBanner = VideoBannerFocus.SMB
                             homeViewModel.lastVideoBannerFocus = VideoBannerFocus.SMB
                             focusedHeroPreview = VideoHeroPreview(
-                                title = stringResource(R.string.home_extra_8),
+                                title = context.getString(R.string.home_extra_8),
                             )
                         },
                     )
@@ -833,8 +834,8 @@ fun VideoTabContent(
                                 lastFocusedCard = null
                                 homeViewModel.lastVideoCardFocus = null
                                 focusedHeroPreview = VideoHeroPreview(
-                                    title = stringResource(R.string.home_extra_9),
-                                    metaLine = stringResource(R.string.home_random_series),
+                                    title = context.getString(R.string.home_extra_9),
+                                    metaLine = context.getString(R.string.home_random_series),
                                 )
                             },
                         )
@@ -1154,7 +1155,7 @@ fun VideoTabContent(
                                         focusedProgramId = null
                                         focusedHeroPreview = VideoHeroPreview(
                                             title = series.displayTitle,
-                                            metaLine = stringResource(R.string.home_episode_count, series.programCount),
+                                            metaLine = context.getString(R.string.home_episode_count, series.programCount),
                                             description = series.description,
                                         )
                                     },

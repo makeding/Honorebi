@@ -18,6 +18,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.appcompat.app.AppCompatDelegate
+import androidx.core.os.LocaleListCompat
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import com.beeregg2001.komorebi.common.AppStrings
 import com.beeregg2001.komorebi.data.DataBroadcastingPrefectures
@@ -106,6 +109,15 @@ internal fun ColumnScope.SettingCategoryContentHost(
 ) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
+    LocalConfiguration.current
+    val appLanguage = AppCompatDelegate.getApplicationLocales().toLanguageTags()
+    val languageOptions = listOf(
+        context.getString(R.string.setting_language_system) to "",
+        "日本語" to "ja",
+        "English" to "en",
+        "简体中文" to "zh-CN",
+        "繁體中文" to "zh-TW",
+    )
     val showToast = LocalShowToast.current
     val focusRequesters = controller.focusRequesters
     val themeSeason = resolveSettingThemeSeason(prefs.currentThemeName)
@@ -248,6 +260,13 @@ internal fun ColumnScope.SettingCategoryContentHost(
                         if (prefs.cmPanicZapEnabled == "ON") "OFF" else "ON",
                     )
                 }
+            },
+            languageOptions.firstOrNull { it.second == appLanguage }?.first ?: context.getString(R.string.setting_language_system),
+            focusRequesters.itemRequesters(SettingsCategory.GENERAL)[8],
+            {
+                controller.activeDialog = SettingDialogState.Selection(
+                    context.getString(R.string.setting_language), languageOptions, appLanguage,
+                ) { AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(it)) }
             },
             focusRequesters.categoryRequester(SettingsCategory.GENERAL),
         ) { controller.recordRestoreTarget(it, SettingsCategory.GENERAL) }
@@ -649,7 +668,7 @@ internal fun ColumnScope.SettingCategoryContentHost(
             onSmbSubtitleStyle = {
                 controller.activeDialog = SettingDialogState.Selection(
                     context.getString(R.string.setting_text_83286de850a1),
-                    com.beeregg2001.komorebi.ui.video.smb.subtitle.SmbSubtitleStyle.entries.map { it.label to it.key },
+                    com.beeregg2001.komorebi.ui.video.smb.subtitle.SmbSubtitleStyle.entries.map { context.getString(it.label) to it.key },
                     smbSubtitleStyle,
                 ) {
                     scope.launch {
@@ -662,7 +681,7 @@ internal fun ColumnScope.SettingCategoryContentHost(
             onSmbSubtitleSize = {
                 controller.activeDialog = SettingDialogState.Selection(
                     context.getString(R.string.setting_text_c419436b2cf1),
-                    com.beeregg2001.komorebi.ui.video.smb.subtitle.SmbSubtitleSize.entries.map { it.label to it.key },
+                    com.beeregg2001.komorebi.ui.video.smb.subtitle.SmbSubtitleSize.entries.map { context.getString(it.label) to it.key },
                     smbSubtitleSize,
                 ) {
                     scope.launch {

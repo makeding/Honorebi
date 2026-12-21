@@ -1,0 +1,11 @@
+<resources>
+    <string name="service_background_playback">Background Playback</string>
+    <string name="service_background_playback_controls">Background Playback Controls</string>
+    <string name="service_background_playing">Playing in Background</string>
+    <string name="service_previous">Previous</string>
+    <string name="service_pause">Pause</string>
+    <string name="service_play">Play</string>
+    <string name="service_next">Next</string>
+    <string name="service_stop">Stop</string>
+    <string name="service_now_playing">Now Playing</string>
+</resources>

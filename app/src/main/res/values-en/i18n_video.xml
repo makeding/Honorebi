@@ -1,0 +1,22 @@
+<resources>
+    <string name="video_text_060196ad8646">No matching subtitle files (.ass / .srt) found</string>
+    <string name="video_text_20bb205d62eb">Remove from My List</string>
+    <string name="video_text_265f5d386d2e">Shuffle</string>
+    <string name="video_text_29e492fe512a">Skip forward 30s</string>
+    <string name="video_text_2e66c3576bf9">Now</string>
+    <string name="video_text_47d7ef1e56b2">No matching recordings</string>
+    <string name="video_text_5cbb7d0698e3">Save Queue as Playlist</string>
+    <string name="video_text_6dc96d99ab72">Loading…</string>
+    <string name="video_text_836809e0dca9">Next Episode</string>
+    <string name="video_text_8fc7f899161b">Back</string>
+    <string name="video_text_9cd4ab3e4e5b">No recorded programs</string>
+    <string name="video_text_a1059caa95f5">Change Quality</string>
+    <string name="video_text_a3030bf8f16d">Save</string>
+    <string name="video_text_bca84ea5c65f">Cancel</string>
+    <string name="video_text_d25e1490afd4">Play</string>
+    <string name="video_text_d3c7bf8db474">No anime currently airing</string>
+    <string name="video_text_ead269ebf3aa">Previous Episode</string>
+    <string name="video_text_f03965da469f">Playlist Name</string>
+    <string name="video_text_f6c244f98893">Close</string>
+    <string name="video_text_fb6cc190949d">Retry</string>
+</resources>

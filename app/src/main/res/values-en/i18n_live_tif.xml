@@ -1,0 +1,46 @@
+<resources>
+    <string name="live_tif_audio_track">Audio Track %1$d</string>
+    <string name="live_tif_tuning">Tuning…</string>
+    <string name="live_tif_weak_signal">Weak or no signal</string>
+    <string name="live_tif_buffering">Loading…</string>
+    <string name="live_tif_audio_only">Audio-only broadcast</string>
+    <string name="live_tif_no_video_signal">No video signal (reason=%1$d)</string>
+    <string name="live_tif_video_unavailable">Video unavailable (reason=%1$d)</string>
+    <string name="live_tif_check_error">Failed to check TV input: %1$s</string>
+    <string name="live_tif_subtitle_error">Failed to set subtitles: %1$s. Toggle subtitles or retune.</string>
+    <string name="live_tif_tune_error">Failed to tune TV input: %1$s</string>
+    <string name="live_tif_audio_error">Failed to switch audio: %1$s</string>
+    <string name="live_tif_starting">Starting video reception…</string>
+    <string name="live_tif_detecting">Detecting signal…</string>
+    <string name="live_tif_input_standby">Input device is in standby</string>
+    <string name="live_tif_input_disconnected">Input device is disconnected</string>
+    <string name="live_tif_cec_hint">CEC Mode: Long-press Back for menu</string>
+    <string name="live_tif_unsupported">This device does not support TV Input (TIF).</string>
+    <string name="live_tif_background">TV input paused while in background</string>
+    <string name="live_tif_checking">Checking TV input…</string>
+    <string name="live_tif_not_found">TV input or channel not found. Check your TV input settings.</string>
+    <string name="live_tif_parental_block">Blocked by parental controls. Check your TV input and parental control settings, then choose &quot;Retune&quot;.</string>
+    <string name="live_tif_connection_failed">Failed to connect to TV input</string>
+    <string name="live_tif_connection_lost">Connection to TV input lost</string>
+    <string name="live_tif_no_program">No program info</string>
+    <string name="live_tif_channels">Channels</string>
+    <string name="live_tif_tune">Tune</string>
+    <string name="live_tif_subtitles">Subtitles</string>
+    <string name="live_tif_show">Show</string>
+    <string name="live_tif_hide">Hide</string>
+    <string name="live_tif_comments">Comments</string>
+    <string name="live_tif_audio_switch">Switch Audio</string>
+    <string name="live_tif_selection_unknown">Selection unknown</string>
+    <string name="live_tif_picture_settings">Picture Settings</string>
+    <string name="live_tif_open_settings">Open Settings</string>
+    <string name="live_tif_sound_settings">Sound Settings</string>
+    <string name="live_tif_retune">Retune</string>
+    <string name="live_tif_exit">Exit</string>
+    <string name="live_tif_switch_input">Switch Input</string>
+    <string name="live_tif_subtitles_on">Subtitles ON</string>
+    <string name="live_tif_subtitles_off">Subtitles OFF</string>
+    <string name="live_tif_comments_on">Comments ON</string>
+    <string name="live_tif_comments_off">Comments OFF</string>
+    <string name="live_tif_reconnect">Reconnect</string>
+    <string name="live_tif_system_settings">System Settings</string>
+</resources>

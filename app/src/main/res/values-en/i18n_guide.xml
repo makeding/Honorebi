@@ -1,0 +1,11 @@
+<resources>
+    <string name="guide_title">Settings</string>
+    <string name="guide_general">General</string>
+    <string name="guide_playback">Playback</string>
+    <string name="guide_display">Display</string>
+    <string name="guide_comments">Comments</string>
+    <string name="guide_connection">Connection</string>
+    <string name="guide_data_management">Data Management</string>
+    <string name="guide_decoder_check">Decoder Capability Check</string>
+    <string name="guide_app_info">App Info</string>
+</resources>

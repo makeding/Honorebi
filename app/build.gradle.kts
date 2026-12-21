@@ -255,6 +255,7 @@ dependencies {
     // 2023.10.01 だと Tv-Foundation 1.0.0-alpha11 と互換性がありません
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.appcompat)
 
     // 2. 各ライブラリの指定 (バージョンは BOM が管理するので書かない)
     implementation("androidx.compose.ui:ui")

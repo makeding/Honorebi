@@ -1,0 +1,15 @@
+<resources>
+    <string name="screenfiles_other_images">Other Images</string>
+    <string name="screenfiles_all_images">All Images</string>
+    <string name="screenfiles_image">Image</string>
+    <string name="screenfiles_list_directory_error">Unable to read this folder. Allow access to images and try again.</string>
+    <string name="screenfiles_selected_folder_error">Unable to read the selected folder. Check access permissions and try again.</string>
+    <string name="screenfiles_folder_error">Unable to read the folder. Check access permissions and try again.</string>
+    <string name="screenfiles_file_error">Unable to read the file. Check access permissions and try again.</string>
+    <string name="screenfiles_list_images_error">Unable to load the image list. Please try again.</string>
+    <string name="screenfiles_create_directory_error">Unable to create the image storage folder.</string>
+    <string name="screenfiles_open_image_error">Unable to open the selected image.</string>
+    <string name="screenfiles_image_size_error">Each image must be 64 MiB or smaller.</string>
+    <string name="screenfiles_invalid_image_error">The selected file cannot be read as an image. Please choose another image.</string>
+    <string name="screenfiles_delete_error">Unable to delete the saved image file. Please try again.</string>
+</resources>

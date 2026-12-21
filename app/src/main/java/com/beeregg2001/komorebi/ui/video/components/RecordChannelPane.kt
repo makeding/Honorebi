@@ -46,6 +46,7 @@ fun RecordChannelPane(
     }
     LaunchedEffect(currentItems) { onFirstItemBound(currentItems.isNotEmpty()) }
     LaunchedEffect(selectedType) { delay(150); firstItemFocusRequester.safeRequestFocus("ChannelPaneChange") }
+    val selectedTypeLabel = selectedType
     Surface(
         modifier = modifier.fillMaxHeight(),
         colors = SurfaceDefaults.colors(containerColor = colors.surface.copy(alpha = 0.95f)),
@@ -54,7 +55,7 @@ fun RecordChannelPane(
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
             Text(
-                text = if (selectedType == null) stringResource(R.string.video_broadcast_type) else stringResource(R.string.video_channel_select_type, selectedType),
+                text = if (selectedTypeLabel == null) stringResource(R.string.video_broadcast_type) else stringResource(R.string.video_channel_select_type, selectedTypeLabel),
                 style = MaterialTheme.typography.titleSmall,
                 color = colors.textSecondary,
                 modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 12.dp)

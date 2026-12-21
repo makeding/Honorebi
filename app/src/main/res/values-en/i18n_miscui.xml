@@ -1,0 +1,24 @@
+<resources>
+    <string name="screensaver_no_program">No program info</string>
+    <string name="screensaver_paused">Paused</string>
+    <string name="screensaver_add_images">Add screensaver images in Settings</string>
+    <string name="screensaver_wired_lan">Ethernet</string>
+    <string name="screensaver_network_connected">Network connected</string>
+    <string name="screensaver_network_disconnected">Network disconnected</string>
+    <string name="screensaver_recordings_unavailable">Recording schedule unavailable</string>
+    <string name="screensaver_recordings_title">Upcoming Recordings</string>
+    <string name="screensaver_recordings_loading">Loading upcoming recordings</string>
+    <string name="screensaver_recordings_empty">No upcoming recordings scheduled</string>
+    <string name="screensaver_recordings_error">%1$s. Please check your connection</string>
+    <string name="screensaver_recordings_network_error">Cannot connect to the network</string>
+    <string name="screensaver_recordings_unsupported">Upcoming recordings are not supported on this backend</string>
+    <string name="screensaver_recordings_auth_error">Check authentication required for upcoming recordings (HTTP %1$d)</string>
+    <string name="screensaver_recordings_http_error">Unable to load upcoming recordings (HTTP %1$d)</string>
+    <string name="screensaver_recordings_fetch_error">Unable to load upcoming recordings</string>
+    <string name="caption_language_japanese">Japanese</string>
+    <string name="caption_language_english">English</string>
+    <string name="caption_language_portuguese">Portuguese</string>
+    <string name="caption_language_spanish">Spanish</string>
+    <string name="caption_language_tagalog">Tagalog</string>
+    <string name="caption_language_number">Language %1$d</string>
+</resources>

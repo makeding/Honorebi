@@ -99,6 +99,7 @@ fun RecordListScreen(
     onAiReturnConsumed: () -> Unit = {}
 ) {
     val colors = KomorebiTheme.colors
+    val context = androidx.compose.ui.platform.LocalContext.current
     val scope = rememberCoroutineScope()
     val syncProgress by viewModel.syncProgress.collectAsState()
 
@@ -267,14 +268,17 @@ fun RecordListScreen(
             ?: seriesFallback
     }
 
+    val seriesGenreTitle = selectedSeriesGenre
+    val genreTitle = selectedGenre
+    val dayTitle = selectedDay
     val currentDisplayTitle = when (selectedCategory) {
         RecordCategory.ALL -> customTitle ?: resolvedSeriesTitle ?: stringResource(R.string.video_record_list)
         RecordCategory.UNWATCHED -> stringResource(R.string.video_unwatched_record_list)
         RecordCategory.MYLIST -> stringResource(R.string.video_category_mylist)
         RecordCategory.CAPTURES -> stringResource(R.string.video_category_captures)
-        RecordCategory.SERIES -> if (!selectedSeriesGenre.isNullOrEmpty()) stringResource(R.string.video_genre_series_list, selectedSeriesGenre) else stringResource(R.string.video_series_list)
-        RecordCategory.GENRE -> if (!selectedGenre.isNullOrEmpty()) stringResource(R.string.video_named_record_list, selectedGenre) else stringResource(R.string.video_genre_record_list)
-        RecordCategory.TIME -> if (!selectedDay.isNullOrEmpty()) stringResource(R.string.video_named_record_list, selectedDay) else stringResource(R.string.video_day_record_list)
+        RecordCategory.SERIES -> if (!seriesGenreTitle.isNullOrEmpty()) stringResource(R.string.video_genre_series_list, seriesGenreTitle) else stringResource(R.string.video_series_list)
+        RecordCategory.GENRE -> if (!genreTitle.isNullOrEmpty()) stringResource(R.string.video_named_record_list, genreTitle) else stringResource(R.string.video_genre_record_list)
+        RecordCategory.TIME -> if (!dayTitle.isNullOrEmpty()) stringResource(R.string.video_named_record_list, dayTitle) else stringResource(R.string.video_day_record_list)
         RecordCategory.CHANNEL -> stringResource(R.string.video_channel_record_list)
         else -> customTitle ?: stringResource(R.string.video_record_list)
     }
@@ -357,7 +361,7 @@ fun RecordListScreen(
         RecordCategory.CAPTURES -> capturesError?.message
         else -> {
             ((pagedRecordings.loadState.refresh as? LoadState.Error)?.error
-                ?: (pagedRecordings.loadState.append as? LoadState.Error)?.error)?.let(::libraryFailureMessage)
+                ?: (pagedRecordings.loadState.append as? LoadState.Error)?.error)?.let { libraryFailureMessage(context, it) }
         }
     }
     val feedbackLoading = when (selectedCategory) {

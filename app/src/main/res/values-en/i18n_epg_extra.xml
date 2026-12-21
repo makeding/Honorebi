@@ -1,0 +1,35 @@
+<resources>
+    <string name="epg_extra_1">Advanced Settings</string>
+    <string name="epg_extra_2">Search Criteria</string>
+    <string name="epg_extra_3">Exclude Keywords</string>
+    <string name="epg_extra_4">Title Only</string>
+    <string name="epg_extra_5">Free Channels Only</string>
+    <string name="epg_extra_6">Paid Channels Only</string>
+    <string name="epg_extra_7">All (Free &amp; Paid)</string>
+    <string name="epg_extra_8">Target Broadcasts</string>
+    <string name="epg_extra_9">Fuzzy Search</string>
+    <string name="epg_extra_10">Recording Control</string>
+    <string name="epg_extra_11">Off</string>
+    <string name="epg_extra_12">Same Channel Only</string>
+    <string name="epg_extra_13">All Channels</string>
+    <string name="epg_extra_14">Avoid Duplicate Recordings</string>
+    <string name="epg_extra_15">Priority (1-5)</string>
+    <string name="epg_extra_16">Follow Event Relay</string>
+    <string name="epg_extra_17">Exact Recording</string>
+    <string name="epg_extra_18">Cancel</string>
+    <string name="epg_extra_19">Apply</string>
+    <string name="epg_extra_20">Advanced Schedule Settings</string>
+    <string name="epg_extra_21">Edit Schedule Settings</string>
+    <string name="epg_extra_22">Enable Schedule</string>
+    <string name="epg_extra_23">Post-Recording Script</string>
+    <string name="epg_extra_24">None</string>
+    <string name="epg_extra_25">Processing…</string>
+    <string name="epg_extra_26">Schedule Recording</string>
+    <string name="epg_extra_27">Update Settings</string>
+    <string name="epg_extra_28">Select Script to Run</string>
+    <string name="epg_extra_29">Terrestrial</string>
+    <string name="epg_extra_30">Recording</string>
+    <string name="epg_extra_31">Scheduled</string>
+    <string name="epg_extra_32">View Details</string>
+    <string name="epg_extra_33">Jump to Date &amp; Time</string>
+</resources>

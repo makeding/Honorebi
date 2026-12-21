@@ -1,0 +1,19 @@
+<resources>
+    <string name="video_control_0d8619aae051">Settings</string>
+    <string name="video_control_0fa54864c588">-10s</string>
+    <string name="video_control_179bf3aa9ca2">Chapters</string>
+    <string name="video_control_23d0bcb42dd1">Play/Pause</string>
+    <string name="video_control_312ba97925f4">Thumbnail</string>
+    <string name="video_control_4329f73da9b8">Next Chapter</string>
+    <string name="video_control_6af949bf55ef">You can select other tracks from the Play Queue tab</string>
+    <string name="video_control_73bc76f35215">Delay Lyrics</string>
+    <string name="video_control_986179276ccd">+30s</string>
+    <string name="video_control_a704506e16b7">Previous Track</string>
+    <string name="video_control_b0d5eb26857a">Advance Lyrics</string>
+    <string name="video_control_b32dda861371">No lyrics data</string>
+    <string name="video_control_b5a1b47f4905">Play Queue</string>
+    <string name="video_control_ba2d97156be6">Lyrics Offset</string>
+    <string name="video_control_dbe3b73f6ed6">Program Details</string>
+    <string name="video_control_dcb721fdf7fb">Paused</string>
+    <string name="video_control_f64d35584944">Previous Chapter</string>
+</resources>
