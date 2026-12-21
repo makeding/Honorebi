@@ -778,11 +778,20 @@ fun GachaBannerButton(
     )
 }
 
+internal fun jellyfinCardStatusBadge(item: JellyfinVodItem, showWatchedBadge: Boolean): String? = when {
+    item.isAudio && !item.audioCodec.isNullOrBlank() -> item.audioCodec.uppercase()
+    (item.isMusicAlbum || item.isPlaylist) && (item.childCount ?: 0) > 0 -> "${item.childCount}曲"
+    item.isSeries && (item.unplayedItemCount ?: 0) > 0 -> "${item.unplayedItemCount}"
+    item.played && showWatchedBadge -> "視聴済"
+    else -> null
+}
+
 @Composable
 fun JellyfinVodRowCard(
     item: JellyfinVodItem,
     imageUrl: String,
     onClick: () -> Unit,
+    showWatchedBadge: Boolean,
     onFocus: () -> Unit = {},
     modifier: Modifier = Modifier,
     focusRequester: FocusRequester? = null,
@@ -837,13 +846,7 @@ fun JellyfinVodRowCard(
         if (item.durationMs > 0L) formatDurationBadge(item.durationMs / 1000.0) else ""
     }
     val progress = item.progressFraction?.takeIf { it > 0f }
-    val statusBadge = when {
-        item.isAudio && !item.audioCodec.isNullOrBlank() -> item.audioCodec.uppercase()
-        (item.isMusicAlbum || item.isPlaylist) && (item.childCount ?: 0) > 0 -> "${item.childCount}曲"
-        item.isSeries && (item.unplayedItemCount ?: 0) > 0 -> "${item.unplayedItemCount}"
-        item.played -> "視聴済"
-        else -> null
-    }
+    val statusBadge = jellyfinCardStatusBadge(item, showWatchedBadge)
     val fallbackIcon = when {
         item.isMusicAlbum -> Icons.Default.Album
         item.isAudio -> Icons.Default.MusicNote

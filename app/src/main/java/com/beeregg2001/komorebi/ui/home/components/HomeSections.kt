@@ -701,6 +701,7 @@ fun WatchHistorySection(
                                 item = item,
                                 imageUrl = getJellyfinImageUrl(item),
                                 onClick = { onJellyfinClick(item) },
+                                showWatchedBadge = false,
                                 cardWidth = 220.dp,
                                 thumbHeight = 124.dp,
                                 modifier = itemModifier
@@ -1319,6 +1320,7 @@ fun JellyfinHomeSection(
                             item = item,
                             imageUrl = getImageUrl(item),
                             onClick = { onItemClick(item) },
+                            showWatchedBadge = true,
                             onLongClick = onItemLongClick?.let { cb -> { cb(item) } },
                             cardWidth = 220.dp,
                             thumbHeight = 124.dp,
