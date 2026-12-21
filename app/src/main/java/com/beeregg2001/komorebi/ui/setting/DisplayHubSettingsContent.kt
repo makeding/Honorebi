@@ -2,6 +2,8 @@
 
 package com.beeregg2001.komorebi.ui.setting
 
+import com.beeregg2001.komorebi.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -103,15 +105,15 @@ internal fun DisplayHubSettingsContent(
         when (subPage) {
             DisplayHubSubPage.ROOT -> {
                 Text(
-                    text = "画面・外観",
+                    text = stringResource(R.string.setting_text_0edaedbe0739),
                     style = MaterialTheme.typography.headlineMedium,
                     color = colors.textPrimary,
                     fontWeight = FontWeight.Bold,
                 )
 
-                SettingsSection("外観・スクリーンセーバー") {
+                SettingsSection(stringResource(R.string.setting_text_65a994fa3670)) {
                     SettingItem(
-                        title = "テーマ・表示",
+                        title = stringResource(R.string.setting_text_a15a43bbc760),
                         value = appearanceSummary,
                         icon = Icons.Default.Palette,
                         modifier = Modifier.settingItemFocus(
@@ -127,9 +129,9 @@ internal fun DisplayHubSettingsContent(
                     )
                 }
 
-                SettingsSection("各画面の表示") {
+                SettingsSection(stringResource(R.string.setting_text_215808965356)) {
                     SettingItem(
-                        title = "ホーム画面",
+                        title = stringResource(R.string.setting_text_0cacc4886073),
                         value = homeSummary,
                         icon = Icons.Default.Home,
                         modifier = Modifier.settingItemFocus(
@@ -144,7 +146,7 @@ internal fun DisplayHubSettingsContent(
                         },
                     )
                     SettingItem(
-                        title = "ランチャー",
+                        title = stringResource(R.string.setting_text_30668f1121d2),
                         value = launcherSummary,
                         icon = Icons.Default.Apps,
                         modifier = Modifier.settingItemFocus(
@@ -159,7 +161,7 @@ internal fun DisplayHubSettingsContent(
                         },
                     )
                     SettingItem(
-                        title = "番組表（EPG）",
+                        title = stringResource(R.string.setting_text_c0603f297d8f),
                         value = epgSummary,
                         icon = Icons.Default.GridOn,
                         modifier = Modifier.settingItemFocus(
@@ -174,7 +176,7 @@ internal fun DisplayHubSettingsContent(
                         },
                     )
                     SettingItem(
-                        title = "録画リスト",
+                        title = stringResource(R.string.setting_text_1f6dffa0d41b),
                         value = recordingSummary,
                         icon = Icons.Default.VideoSettings,
                         modifier = Modifier.settingItemFocus(
@@ -193,7 +195,7 @@ internal fun DisplayHubSettingsContent(
 
             DisplayHubSubPage.APPEARANCE -> {
                 SettingSubPageBackRow(
-                    title = "画面・外観に戻る",
+                    title = stringResource(R.string.setting_text_b1690615986f),
                     requester = backRowR,
                     sidebarR = sidebarR,
                     downR = appearanceFirstR,
@@ -205,7 +207,7 @@ internal fun DisplayHubSettingsContent(
 
             DisplayHubSubPage.HOME -> {
                 SettingSubPageBackRow(
-                    title = "画面・外観に戻る",
+                    title = stringResource(R.string.setting_text_b1690615986f),
                     requester = backRowR,
                     sidebarR = sidebarR,
                     downR = FocusRequester.Default,
@@ -217,7 +219,7 @@ internal fun DisplayHubSettingsContent(
 
             DisplayHubSubPage.LAUNCHER -> {
                 SettingSubPageBackRow(
-                    title = "画面・外観に戻る",
+                    title = stringResource(R.string.setting_text_b1690615986f),
                     requester = backRowR,
                     sidebarR = sidebarR,
                     downR = FocusRequester.Default,
@@ -229,7 +231,7 @@ internal fun DisplayHubSettingsContent(
 
             DisplayHubSubPage.EPG -> {
                 SettingSubPageBackRow(
-                    title = "画面・外観に戻る",
+                    title = stringResource(R.string.setting_text_b1690615986f),
                     requester = backRowR,
                     sidebarR = sidebarR,
                     downR = FocusRequester.Default,
@@ -241,7 +243,7 @@ internal fun DisplayHubSettingsContent(
 
             DisplayHubSubPage.RECORDING -> {
                 SettingSubPageBackRow(
-                    title = "画面・外観に戻る",
+                    title = stringResource(R.string.setting_text_b1690615986f),
                     requester = backRowR,
                     sidebarR = sidebarR,
                     downR = FocusRequester.Default,

@@ -1,5 +1,7 @@
 package com.beeregg2001.komorebi.ui.video.components
 
+import androidx.compose.ui.res.stringResource
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.layout.*
@@ -128,7 +130,7 @@ private fun NavigationItem(
             )
             Spacer(modifier = Modifier.width(16.dp))
             Text(
-                text = category.label,
+                text = stringResource(category.label),
                 fontSize = 15.sp,
                 maxLines = 1,
                 style = MaterialTheme.typography.labelLarge,

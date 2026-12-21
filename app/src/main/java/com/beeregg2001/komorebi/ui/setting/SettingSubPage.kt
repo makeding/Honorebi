@@ -2,6 +2,8 @@
 
 package com.beeregg2001.komorebi.ui.setting
 
+import com.beeregg2001.komorebi.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -83,7 +85,7 @@ internal fun SettingExpandRow(
 ) {
     SettingItem(
         title = title,
-        value = if (expanded) "閉じる" else summary,
+        value = if (expanded) stringResource(R.string.setting_text_3da5c1855151) else summary,
         icon = if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
         modifier = Modifier.settingItemFocus(
             requester = requester,

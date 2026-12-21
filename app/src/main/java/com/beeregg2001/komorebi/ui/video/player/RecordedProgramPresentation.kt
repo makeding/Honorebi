@@ -1,5 +1,8 @@
 package com.beeregg2001.komorebi.ui.video.player
 
+import androidx.compose.ui.res.stringResource
+import com.beeregg2001.komorebi.R
+
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.*
@@ -28,14 +31,14 @@ import kotlinx.coroutines.launch
 /** Request identity fences feedback as well as data when a recording is changed. */
 data class ProgramDetailRequest(val programId: Int? = null, val loading: Boolean = false, val error: String? = null)
 
-fun programDetailFailureMessage(error: Throwable): String = when (error) {
+fun programDetailFailureMessage(context: android.content.Context, error: Throwable): String = when (error) {
     is kotlinx.coroutines.TimeoutCancellationException, is java.net.SocketTimeoutException ->
-        "サーバーからの応答がありません。再試行してください。（TIMEOUT）"
+        context.getString(R.string.video_detail_timeout)
     is BackendApiException ->
-        "サーバーが番組情報を返せませんでした。再試行してください。（${error.safeCode} / HTTP ${error.status}）"
-    is retrofit2.HttpException -> "サーバーが番組情報を返せませんでした。再試行してください。（HTTP ${error.code()}）"
-    is java.io.IOException -> "サーバーに接続できません。接続を確認して再試行してください。（NETWORK）"
-    else -> "番組情報を読み取れませんでした。再試行してください。（DETAIL_READ）"
+        context.getString(R.string.video_detail_backend_error, error.safeCode, error.status)
+    is retrofit2.HttpException -> context.getString(R.string.video_detail_http_error, error.code())
+    is java.io.IOException -> context.getString(R.string.video_detail_network_error)
+    else -> context.getString(R.string.video_detail_read_error)
 }
 
 internal data class RecordedProgramPresentation(
@@ -66,8 +69,9 @@ internal fun rememberRecordedProgramPresentation(
 
 @Composable
 internal fun RecordedProgramStatus(program: RecordedProgram, timeFormat: String, presentation: RecordedProgramPresentation) {
-    val schedule = remember(program.startTime, program.endTime, timeFormat) {
-        formatBroadcastTime(program.startTime, program.endTime, timeFormat) ?: "放送日時は保存されていません"
+    val unknownSchedule = stringResource(R.string.video_info_no_schedule)
+    val schedule = remember(program.startTime, program.endTime, timeFormat, unknownSchedule) {
+        formatBroadcastTime(program.startTime, program.endTime, timeFormat) ?: unknownSchedule
     }
     Column(Modifier.fillMaxSize().padding(24.dp), horizontalAlignment = Alignment.End) {
         PlayerChannelStatus(
@@ -98,7 +102,9 @@ internal fun ProgramInfoOverlay(
         withFrameNanos { }
         requester.safeRequestFocusWithRetry("ProgramInfoOverlay")
     }
-    val rows = remember(program, timeFormat) { PlaybackProgramInfoFormatter.format(program, timeFormat) }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val localeConfig = androidx.compose.ui.platform.LocalConfiguration.current
+    val rows = remember(program, timeFormat, localeConfig) { PlaybackProgramInfoFormatter.format(context, program, timeFormat) }
     PlayerProgramPanel(
         channelName = program.channel?.name.orEmpty(), logoUrl = presentation.logoUrl,
         shouldCropLogo = presentation.cropLogo, title = program.title,
@@ -118,10 +124,10 @@ internal fun ProgramInfoOverlay(
         feedback = {
             val request = presentation.request
             Text(when {
-                request.loading -> "番組情報を読み込んでいます…"
-                request.error != null -> "番組情報の取得に失敗しました。${request.error}"
-                program.detail.isNullOrEmpty() -> "詳細情報なし  ·  上下キーでスクロール  ·  戻るで閉じる"
-                else -> "上下キーでスクロール  ·  戻るで閉じる"
+                request.loading -> stringResource(R.string.video_info_loading)
+                request.error != null -> stringResource(R.string.video_info_error, request.error)
+                program.detail.isNullOrEmpty() -> stringResource(R.string.video_info_empty_help)
+                else -> stringResource(R.string.video_info_help)
             }, color = Color.White.copy(0.8f), modifier = Modifier.weight(1f))
             Box(Modifier.width(120.dp)) {
                 if (request.error != null && !request.loading) {

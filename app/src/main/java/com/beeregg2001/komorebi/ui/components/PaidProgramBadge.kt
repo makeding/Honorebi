@@ -1,4 +1,6 @@
 package com.beeregg2001.komorebi.ui.components
+import androidx.compose.ui.res.stringResource
+import com.beeregg2001.komorebi.R
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -37,7 +39,7 @@ fun PaidProgramBadge(
         contentAlignment = Alignment.Center,
     ) {
         Text(
-            text = if (compact) "有料ch" else "有料番組あり",
+            text = stringResource(if (compact) R.string.components_paid_channel else R.string.components_paid_program),
             style = MaterialTheme.typography.labelSmall.copy(
                 fontSize = if (compact) 9.sp else 10.sp,
                 fontWeight = FontWeight.Bold,

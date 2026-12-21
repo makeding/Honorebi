@@ -1,6 +1,9 @@
 @file:OptIn(ExperimentalComposeUiApi::class)
 
 package com.beeregg2001.komorebi.ui.main
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.LocalContext
+import com.beeregg2001.komorebi.R
 
 import android.os.Build
 import androidx.annotation.RequiresApi
@@ -78,6 +81,7 @@ fun MainRootBackground(
     systemPlaybackIsPlaying: Boolean = true,
     onSendInternalMediaAction: ((MediaTransportAction) -> Unit)? = null,
 ) {
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val onAirInitialFocusRequester = remember { FocusRequester() }
     val jellyfinLibraryViewModel: JellyfinLibraryViewModel = hiltViewModel()
@@ -205,7 +209,7 @@ fun MainRootBackground(
                                     scope.launch {
                                         state.editingCondition = null
                                         delay(300)
-                                        state.showToast("予約条件を更新しました")
+                                        state.showToast(context.getString(R.string.components_reservation_updated))
                                     }
                                 }
                             )
@@ -218,7 +222,7 @@ fun MainRootBackground(
                                         state.editingCondition = null
                                         delay(300)
                                         state.showToast(
-                                            if (deleteRelated) "条件と関連する予約をすべて削除しました" else "予約条件を削除しました"
+                                            context.getString(if (deleteRelated) R.string.components_reservation_deleted_related else R.string.components_reservation_deleted)
                                         )
                                     }
                                 }
@@ -238,26 +242,26 @@ fun MainRootBackground(
                                 InternalNowPlayingState(
                                     title = programTitle.ifBlank { target.channel.name },
                                     subtitle = if (programTitle.isNotBlank()) target.channel.name else "",
-                                    badgeLabel = "再生中",
+                                    badgeLabel = stringResource(R.string.components_playing),
                                     isPlaying = true,
                                 )
                             }
                             is PlaybackTarget.Recorded -> InternalNowPlayingState(
                                 title = target.program.title,
                                 subtitle = target.program.channel?.name.orEmpty(),
-                                badgeLabel = "再生中",
+                                badgeLabel = stringResource(R.string.components_playing),
                                 isPlaying = true,
                             )
                             is PlaybackTarget.Smb -> InternalNowPlayingState(
                                 title = target.item.name,
                                 subtitle = "SMB",
-                                badgeLabel = "再生中",
+                                badgeLabel = stringResource(R.string.components_playing),
                                 isPlaying = true,
                             )
                             is PlaybackTarget.Jellyfin -> InternalNowPlayingState(
                                 title = target.item.name,
                                 subtitle = target.item.seriesName?.takeIf { it.isNotBlank() } ?: "Jellyfin",
-                                badgeLabel = "再生中",
+                                badgeLabel = stringResource(R.string.components_playing),
                                 isPlaying = true,
                             )
                             is PlaybackTarget.JellyfinAudio -> {
@@ -288,16 +292,16 @@ fun MainRootBackground(
                                         target.repeatMode == AudioRepeatMode.ALL ||
                                         (target.repeatMode == AudioRepeatMode.ONE && target.queue.size > 1))
                                 InternalNowPlayingState(
-                                    title = track?.name ?: "音楽再生中",
+                                    title = track?.name ?: stringResource(R.string.components_music_playing),
                                     subtitle = artistAlbum,
-                                    badgeLabel = if (systemPlaybackIsPlaying) "音楽再生中" else "一時停止中",
+                                    badgeLabel = stringResource(if (systemPlaybackIsPlaying) R.string.components_music_playing else R.string.components_paused),
                                     isPlaying = systemPlaybackIsPlaying,
                                     artworkUrl = artworkUrl,
                                     artworkHeaders = artworkHeaders,
                                     isAudioOnly = true,
                                     canSkipToPrevious = canPrev,
                                     canSkipToNext = canNext,
-                                    pillLabel = track?.name ?: "音楽再生中",
+                                    pillLabel = track?.name ?: stringResource(R.string.components_music_playing),
                                 )
                             }
                             PlaybackTarget.None -> null
@@ -389,7 +393,7 @@ fun MainRootBackground(
                         onPlayAudioQueue = { tracks, startIndex, shuffle, origin ->
                             if (origin == "LIBRARY_RESUME") scope.launch {
                                 val restored = try { jellyfinLibraryViewModel.restoredAudioQueue() } catch (error: Exception) {
-                                    state.showToast("再生キューを取得できませんでした: ${error.message}")
+                                    state.showToast(context.getString(R.string.components_queue_error, error.message))
                                     return@launch
                                 }
                                 if (restored != null) {

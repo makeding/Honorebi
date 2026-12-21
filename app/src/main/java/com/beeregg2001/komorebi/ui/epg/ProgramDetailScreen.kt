@@ -3,6 +3,8 @@
 package com.beeregg2001.komorebi.ui.epg
 
 import android.os.Build
+import androidx.compose.ui.res.stringResource
+import com.beeregg2001.komorebi.R
 import androidx.activity.compose.BackHandler
 import androidx.annotation.RequiresApi
 import androidx.compose.foundation.BorderStroke
@@ -197,7 +199,7 @@ fun ProgramDetailScreen(
                                 .focusRequester(initialFocusRequester)
                         ) {
                             Text(
-                                "予約設定変更",
+                                stringResource(R.string.epg_modify_reservation),
                                 fontFamily = SystemFontFamily,
                                 fontWeight = FontWeight.Bold
                             )
@@ -212,7 +214,7 @@ fun ProgramDetailScreen(
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Text(
-                                "予約を削除",
+                                stringResource(R.string.epg_delete_reservation),
                                 fontFamily = SystemFontFamily,
                                 fontWeight = FontWeight.Bold
                             )
@@ -230,7 +232,7 @@ fun ProgramDetailScreen(
                                 )
                             ) {
                                 Text(
-                                    "視聴する",
+                                    stringResource(R.string.epg_watch),
                                     fontFamily = SystemFontFamily,
                                     fontWeight = FontWeight.Bold
                                 )
@@ -246,7 +248,7 @@ fun ProgramDetailScreen(
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
                                     Text(
-                                        "予約設定変更",
+                                        stringResource(R.string.epg_modify_reservation),
                                         fontFamily = SystemFontFamily,
                                         fontWeight = FontWeight.Bold
                                     )
@@ -260,7 +262,7 @@ fun ProgramDetailScreen(
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
                                     Text(
-                                        "予約を削除",
+                                        stringResource(R.string.epg_delete_reservation),
                                         fontFamily = SystemFontFamily,
                                         fontWeight = FontWeight.Bold
                                     )
@@ -276,7 +278,7 @@ fun ProgramDetailScreen(
                                     )
                                 ) {
                                     Text(
-                                        if (isRecordSubmitting) "処理中…" else "録画する",
+                                        stringResource(if (isRecordSubmitting) R.string.epg_processing else R.string.epg_record),
                                         fontFamily = SystemFontFamily,
                                         fontWeight = FontWeight.Bold
                                     )
@@ -292,7 +294,7 @@ fun ProgramDetailScreen(
                                         .focusRequester(epgReserveButtonRequester)
                                 ) {
                                     Text(
-                                        "EPG予約する",
+                                        stringResource(R.string.epg_reserve_epg),
                                         fontFamily = SystemFontFamily,
                                         fontWeight = FontWeight.Bold
                                     )
@@ -304,7 +306,7 @@ fun ProgramDetailScreen(
                                         contentColor = Color.White
                                     ),
                                     modifier = Modifier.fillMaxWidth()
-                                ) { Text("録画する（詳細設定）", fontFamily = SystemFontFamily) }
+                                ) { Text(stringResource(R.string.epg_record_details), fontFamily = SystemFontFamily) }
                             }
 
                         } else if (isFuture) {
@@ -320,7 +322,7 @@ fun ProgramDetailScreen(
                                         .focusRequester(initialFocusRequester)
                                 ) {
                                     Text(
-                                        "予約設定変更",
+                                        stringResource(R.string.epg_modify_reservation),
                                         fontFamily = SystemFontFamily,
                                         fontWeight = FontWeight.Bold
                                     )
@@ -334,7 +336,7 @@ fun ProgramDetailScreen(
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
                                     Text(
-                                        "予約を削除",
+                                        stringResource(R.string.epg_delete_reservation),
                                         fontFamily = SystemFontFamily,
                                         fontWeight = FontWeight.Bold
                                     )
@@ -352,7 +354,7 @@ fun ProgramDetailScreen(
                                     )
                                 ) {
                                     Text(
-                                        if (isRecordSubmitting) "処理中…" else "録画予約する",
+                                        stringResource(if (isRecordSubmitting) R.string.epg_processing else R.string.epg_reserve_recording),
                                         fontFamily = SystemFontFamily,
                                         fontWeight = FontWeight.Bold
                                     )
@@ -368,7 +370,7 @@ fun ProgramDetailScreen(
                                         .focusRequester(epgReserveButtonRequester)
                                 ) {
                                     Text(
-                                        "EPG予約する",
+                                        stringResource(R.string.epg_reserve_epg),
                                         fontFamily = SystemFontFamily,
                                         fontWeight = FontWeight.Bold
                                     )
@@ -380,7 +382,7 @@ fun ProgramDetailScreen(
                                         contentColor = Color.White
                                     ),
                                     modifier = Modifier.fillMaxWidth()
-                                ) { Text("録画予約（詳細設定）", fontFamily = SystemFontFamily) }
+                                ) { Text(stringResource(R.string.epg_reservation_details), fontFamily = SystemFontFamily) }
                             }
                         } else {
                             Button(
@@ -395,7 +397,7 @@ fun ProgramDetailScreen(
                                     .focusRequester(initialFocusRequester)
                             ) {
                                 Text(
-                                    "終了した番組",
+                                    stringResource(R.string.epg_program_ended),
                                     fontFamily = SystemFontFamily,
                                     fontWeight = FontWeight.Bold
                                 )
@@ -423,7 +425,7 @@ fun ProgramDetailScreen(
                         border = Border(BorderStroke(1.dp, colors.textPrimary.copy(alpha = 0.5f))),
                         focusedBorder = Border(BorderStroke(2.dp, colors.accent))
                     )
-                ) { Text("戻る", fontFamily = SystemFontFamily) }
+                ) { Text(stringResource(R.string.epg_back), fontFamily = SystemFontFamily) }
             }
 
             Spacer(modifier = Modifier.width(56.dp))
@@ -479,7 +481,7 @@ fun ProgramDetailScreen(
                 )
                 Spacer(modifier = Modifier.height(32.dp))
                 Text(
-                    "番組概要",
+                    stringResource(R.string.epg_program_overview),
                     style = MaterialTheme.typography.titleMedium,
                     color = colors.textPrimary,
                     fontFamily = SystemFontFamily,
@@ -487,7 +489,7 @@ fun ProgramDetailScreen(
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
-                    text = safeProgram.description ?: "説明はありません。",
+                    text = safeProgram.description ?: stringResource(R.string.epg_no_description),
                     style = MaterialTheme.typography.bodyLarge,
                     color = colors.textSecondary,
                     fontFamily = SystemFontFamily,
@@ -545,11 +547,11 @@ fun ProgramDetailedInfo(program: EpgProgram) {
     Column {
         if (program.channel_id.startsWith("tif:")) {
             Text(
-                text = "スクランブル: " + when (program.is_scrambled) {
-                    true -> "あり"
-                    false -> "なし"
-                    null -> "情報なし"
-                } + "　料金区分: 不明",
+                text = stringResource(R.string.epg_scrambled_status, stringResource(when (program.is_scrambled) {
+                    true -> R.string.epg_yes
+                    false -> R.string.epg_no
+                    null -> R.string.epg_no_information
+                })),
                 style = MaterialTheme.typography.bodyMedium,
                 color = colors.textSecondary,
             )

@@ -1,12 +1,13 @@
 package com.beeregg2001.komorebi.ui.video.smb.subtitle
 
 import java.util.Locale
+import com.beeregg2001.komorebi.R
 
-enum class SmbSubtitleSourceType(val badge: String) {
-    EMBEDDED("内蔵"),
-    EXTERNAL_ASS("外掛 ASS"),
-    EXTERNAL_SRT("外掛 SRT"),
-    EXTERNAL_VTT("外掛 VTT"),
+enum class SmbSubtitleSourceType(val badge: Int) {
+    EMBEDDED(R.string.video_subtitle_embedded),
+    EXTERNAL_ASS(R.string.video_subtitle_external_ass),
+    EXTERNAL_SRT(R.string.video_subtitle_external_srt),
+    EXTERNAL_VTT(R.string.video_subtitle_external_vtt),
 }
 
 enum class SmbSubtitleVerticalAlign {
@@ -21,12 +22,12 @@ enum class SmbSubtitleHorizontalAlign {
     RIGHT,
 }
 
-enum class SmbSubtitleStyle(val key: String, val label: String) {
-    PLAIN("PLAIN", "シンプル（縁なし）"),
-    OUTLINE("OUTLINE", "枠線あり"),
-    ARIB("ARIB", "ARIB 風（半透明）"),
-    SYSTEM("SYSTEM", "システム設定に従う"),
-    BOX("BOX", "背景ボックス");
+enum class SmbSubtitleStyle(val key: String, val label: Int) {
+    PLAIN("PLAIN", R.string.video_subtitle_style_plain),
+    OUTLINE("OUTLINE", R.string.video_subtitle_style_outline),
+    ARIB("ARIB", R.string.video_subtitle_style_arib),
+    SYSTEM("SYSTEM", R.string.video_subtitle_style_system),
+    BOX("BOX", R.string.video_subtitle_style_box);
 
     fun next(): SmbSubtitleStyle = entries[(ordinal + 1) % entries.size]
 
@@ -36,11 +37,11 @@ enum class SmbSubtitleStyle(val key: String, val label: String) {
     }
 }
 
-enum class SmbSubtitleSize(val key: String, val label: String, val fontSizeSp: Int, val lineHeightSp: Int) {
-    SMALL("SMALL", "小", 22, 30),
-    MEDIUM("MEDIUM", "標準", 26, 34),
-    LARGE("LARGE", "大", 32, 42),
-    XLARGE("XLARGE", "特大", 40, 52);
+enum class SmbSubtitleSize(val key: String, val label: Int, val fontSizeSp: Int, val lineHeightSp: Int) {
+    SMALL("SMALL", R.string.video_subtitle_size_small, 22, 30),
+    MEDIUM("MEDIUM", R.string.video_subtitle_size_medium, 26, 34),
+    LARGE("LARGE", R.string.video_subtitle_size_large, 32, 42),
+    XLARGE("XLARGE", R.string.video_subtitle_size_xlarge, 40, 52);
 
     fun next(): SmbSubtitleSize = entries[(ordinal + 1) % entries.size]
 

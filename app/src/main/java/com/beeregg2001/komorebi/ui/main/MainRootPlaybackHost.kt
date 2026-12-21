@@ -1,6 +1,8 @@
 @file:OptIn(ExperimentalComposeUiApi::class)
 
 package com.beeregg2001.komorebi.ui.main
+import com.beeregg2001.komorebi.R
+import androidx.compose.ui.platform.LocalContext
 
 import com.beeregg2001.komorebi.ui.player.*
 
@@ -67,6 +69,7 @@ fun MainRootPlaybackHost(
     onRegisterAudioTransportActions: ((togglePlayPause: () -> Unit, previous: () -> Unit, next: () -> Unit) -> Unit)? = null,
     jellyfinConnections: kotlinx.coroutines.flow.Flow<Unit>,
 ) {
+    val context = LocalContext.current
     val settingsViewModel: com.beeregg2001.komorebi.viewmodel.SettingsViewModel = hiltViewModel()
     val exclusion by settingsViewModel.nhkExclusionState.collectAsState()
     val target = state.playbackState.renderPlaybackTarget
@@ -254,11 +257,11 @@ fun MainRootPlaybackHost(
                                 state.showToast(
                                     when (failure) {
                                         com.beeregg2001.komorebi.ui.video.player.policy.RecordedSwitchTerminalFailure.InitialUrlUnavailable ->
-                                            "次の番組のストリームURLを取得できませんでした"
+                                            context.getString(R.string.components_next_stream_error)
                                         com.beeregg2001.komorebi.ui.video.player.policy.RecordedSwitchTerminalFailure.SessionRenewalFailed ->
-                                            "次の番組の再生セッションを更新できませんでした"
+                                            context.getString(R.string.components_next_session_error)
                                         com.beeregg2001.komorebi.ui.video.player.policy.RecordedSwitchTerminalFailure.PlaybackError ->
-                                            "次の番組の再生に失敗しました"
+                                            context.getString(R.string.components_next_playback_error)
                                     }
                                 )
                             }
@@ -355,12 +358,12 @@ fun MainRootPlaybackHost(
                         onSwitchVariant = { item, position -> state.playbackState.switchAudioVariant(item, position) },
                         onNextTrack = {
                             if (!state.playbackState.nextAudioTrack(manual = true) && !state.playbackState.isMiniPlayerMode) {
-                                state.showToast("次の曲はありません")
+                                state.showToast(context.getString(R.string.components_no_next_track))
                             }
                         },
                         onPreviousTrack = {
                             if (!state.playbackState.previousAudioTrack() && !state.playbackState.isMiniPlayerMode) {
-                                state.showToast("前の曲はありません")
+                                state.showToast(context.getString(R.string.components_no_previous_track))
                             }
                         },
                         onToggleShuffle = { state.playbackState.toggleAudioShuffle() },

@@ -1,5 +1,8 @@
 package com.beeregg2001.komorebi.ui.video.components
 
+import androidx.compose.ui.res.stringResource
+import com.beeregg2001.komorebi.R
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -55,7 +58,7 @@ data class SeriesEpisodeMatrix(
     val rows: List<SeriesEpisodeChannelRow>,
 )
 
-private fun getEpisodeSlots(program: RecordedProgram): List<SeriesEpisodeSlot> {
+private fun getEpisodeSlots(context: android.content.Context, program: RecordedProgram): List<SeriesEpisodeSlot> {
     val episodeNumber = program.episodeNumber
     if (!episodeNumber.isNullOrBlank()) {
         val range = Regex("^(\\d+)-(\\d+)$").matchEntire(episodeNumber)
@@ -67,7 +70,7 @@ private fun getEpisodeSlots(program: RecordedProgram): List<SeriesEpisodeSlot> {
             episodeNumber.split('・')
         }
         return numbers.map { number ->
-            SeriesEpisodeSlot("episode:$number", "第${number}話", number.toDoubleOrNull() ?: Double.MAX_VALUE)
+            SeriesEpisodeSlot("episode:$number", context.getString(R.string.video_episode_number, number), number.toDoubleOrNull() ?: Double.MAX_VALUE)
         }
     }
 
@@ -76,13 +79,13 @@ private fun getEpisodeSlots(program: RecordedProgram): List<SeriesEpisodeSlot> {
 }
 
 /** 話数セルの判定（未録画・部分録画の強調）から参照するため公開する。 */
-internal fun episodeSlotsFor(program: RecordedProgram): List<SeriesEpisodeSlot> = getEpisodeSlots(program)
+internal fun episodeSlotsFor(context: android.content.Context, program: RecordedProgram): List<SeriesEpisodeSlot> = getEpisodeSlots(context, program)
 
 private val integerEpisodeSlotKey = Regex("^episode:(\\d+)$")
 
-fun buildSeriesEpisodeMatrix(programs: List<RecordedProgram>): SeriesEpisodeMatrix {
+fun buildSeriesEpisodeMatrix(context: android.content.Context, programs: List<RecordedProgram>): SeriesEpisodeMatrix {
     val observed = programs
-        .flatMap(::getEpisodeSlots)
+        .flatMap { getEpisodeSlots(context, it) }
         .distinctBy(SeriesEpisodeSlot::key)
     // HonomiTV と同じく、連続する自然話数の間の欠番も列として並べて欠けていることを見せる。
     val integerSlots = observed.filter { integerEpisodeSlotKey.matchEntire(it.key) != null }
@@ -91,7 +94,7 @@ fun buildSeriesEpisodeMatrix(programs: List<RecordedProgram>): SeriesEpisodeMatr
     } else {
         val numbers = integerSlots.map { it.key.removePrefix("episode:").toInt() }
         val filled = (numbers.min()..numbers.max()).map { number ->
-            SeriesEpisodeSlot("episode:$number", "第${number}話", number.toDouble())
+            SeriesEpisodeSlot("episode:$number", context.getString(R.string.video_episode_number, number), number.toDouble())
         }
         (filled + observed.filter { integerEpisodeSlotKey.matchEntire(it.key) == null })
             .sortedWith(compareBy({ it.sortOrder }, { it.key }))
@@ -99,7 +102,7 @@ fun buildSeriesEpisodeMatrix(programs: List<RecordedProgram>): SeriesEpisodeMatr
     val rows = programs.groupBy { it.channel?.id ?: "unknown" }.values.map { channelPrograms ->
         val programsBySlot = mutableMapOf<String, RecordedProgram>()
         channelPrograms.forEach { program ->
-            getEpisodeSlots(program).forEach { slot ->
+            getEpisodeSlots(context, program).forEach { slot ->
                 programsBySlot[slot.key] = selectPreferredEpisodeRecording(
                     listOfNotNull(programsBySlot[slot.key], program),
                 ) ?: program
@@ -107,7 +110,7 @@ fun buildSeriesEpisodeMatrix(programs: List<RecordedProgram>): SeriesEpisodeMatr
         }
         SeriesEpisodeChannelRow(
             channelId = channelPrograms.first().channel?.id,
-            channelName = channelPrograms.first().channel?.name ?: "チャンネル情報なし",
+            channelName = channelPrograms.first().channel?.name ?: context.getString(R.string.video_no_channel_info),
             programCount = channelPrograms.size,
             programs = slots.map { programsBySlot[it.key] },
         )
@@ -127,7 +130,9 @@ fun SeriesEpisodeMatrixContent(
     modifier: Modifier = Modifier,
 ) {
     val colors = KomorebiTheme.colors
-    val matrix = remember(state.programs) { buildSeriesEpisodeMatrix(state.programs) }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val localeConfig = androidx.compose.ui.platform.LocalConfiguration.current
+    val matrix = remember(state.programs, localeConfig) { buildSeriesEpisodeMatrix(context, state.programs) }
     val horizontalScrollState = rememberScrollState()
     val channelWidth = 148.dp
     val episodeWidth = 180.dp
@@ -151,7 +156,7 @@ fun SeriesEpisodeMatrixContent(
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    text = "${state.programs.size}話",
+                    text = stringResource(R.string.video_episode_total, state.programs.size),
                     color = colors.textSecondary,
                     fontSize = 13.sp,
                 )
@@ -169,11 +174,11 @@ fun SeriesEpisodeMatrixContent(
                 matrix.slots.isEmpty() -> Box(
                     modifier = Modifier.fillMaxWidth().height(96.dp),
                     contentAlignment = Alignment.Center,
-                ) { Text("録画番組がありません", color = colors.textSecondary) }
+                ) { Text(stringResource(R.string.video_text_9cd4ab3e4e5b), color = colors.textSecondary) }
 
                 else -> Row {
                     Column(modifier = Modifier.width(channelWidth)) {
-                        MatrixHeader("放送局", Modifier.height(28.dp), colors.textSecondary)
+                        MatrixHeader(stringResource(R.string.video_station), Modifier.height(28.dp), colors.textSecondary)
                         matrix.rows.forEach { row ->
                             ChannelHeader(
                                 row = row,
@@ -264,7 +269,7 @@ private fun ChannelHeader(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            Text(text = "${row.programCount}話", color = colors.textSecondary, fontSize = 10.sp)
+            Text(text = stringResource(R.string.video_episode_total, row.programCount), color = colors.textSecondary, fontSize = 10.sp)
         }
     }
 }
@@ -323,7 +328,7 @@ private fun EpisodeCell(
                 episodeNumber = program.episodeNumber,
                 enabled = spoilerBlurEnabled,
                 isWatched = isWatched,
-            ) ?: program.episodeNumber?.let { "第${it}話" }
+            ) ?: program.episodeNumber?.let { stringResource(R.string.video_episode_number, it) }
                 ?: maskSpoilerTitle(program.title, enabled = spoilerBlurEnabled, isWatched = isWatched)
             Text(
                 text = caption,

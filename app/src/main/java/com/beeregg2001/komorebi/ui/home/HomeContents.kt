@@ -1,6 +1,9 @@
 @file:OptIn(ExperimentalTvMaterial3Api::class, ExperimentalComposeUiApi::class)
 
 package com.beeregg2001.komorebi.ui.home
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.LocalContext
+import com.beeregg2001.komorebi.R
 
 import android.os.Build
 import androidx.annotation.RequiresApi
@@ -109,6 +112,7 @@ fun HomeContents(
     onScrolledChanged: (Boolean) -> Unit = {},
     onNextTab: (() -> Unit)? = null,
 ) {
+    val context = LocalContext.current
     val recentRecordings by recordViewModel.recentRecordings.collectAsState()
     val groupedSeries by recordViewModel.groupedSeries.collectAsState()
     val mylistEntries by recordViewModel.mylistEntries.collectAsState()
@@ -871,10 +875,10 @@ fun HomeContents(
                 else -> null
             },
             seriesLabel = when {
-                historySeriesTarget is SeriesJumpTarget.BySeriesId -> "シリーズを見る"
-                historySeriesTarget != null -> "関連録画を検索"
-                target.smbPath != null -> "SMB ライブラリ"
-                else -> "シリーズを見る"
+                historySeriesTarget is SeriesJumpTarget.BySeriesId -> context.getString(R.string.home_series_view)
+                historySeriesTarget != null -> context.getString(R.string.home_recordings_search)
+                target.smbPath != null -> context.getString(R.string.home_smb_library)
+                else -> context.getString(R.string.home_series_view)
             },
             onDismiss = {
                 actionMenuHistory = null
@@ -917,7 +921,7 @@ fun HomeContents(
             add(
                 HomeActionItem(
                     id = "play",
-                    label = if (watchedPos > 5.0) "続きから再生" else "再生する",
+                    label = if (watchedPos > 5.0) stringResource(R.string.home_conditional_1) else stringResource(R.string.home_conditional_2),
                     icon = Icons.Default.PlayArrow,
                     role = HomeActionRole.PRIMARY,
                     onClick = {
@@ -930,7 +934,7 @@ fun HomeContents(
                 add(
                     HomeActionItem(
                         id = "series",
-                        label = if (seriesTarget is SeriesJumpTarget.BySeriesId) "シリーズを見る" else "関連録画を検索",
+                        label = if (seriesTarget is SeriesJumpTarget.BySeriesId) stringResource(R.string.home_conditional_3) else stringResource(R.string.home_conditional_4),
                         subtitle = seriesTarget.displayTitle,
                         icon = Icons.Default.VideoLibrary,
                         onClick = {
@@ -945,7 +949,7 @@ fun HomeContents(
                 add(
                     HomeActionItem(
                         id = "channel_recordings",
-                        label = "このチャンネルの録画を見る",
+                        label = stringResource(R.string.home_extra_1),
                         subtitle = program.channel?.name,
                         icon = Icons.Default.LiveTv,
                         onClick = {
@@ -959,12 +963,12 @@ fun HomeContents(
                 add(
                     HomeActionItem(
                         id = "mylist",
-                        label = if (inMylist) "マイリストから削除" else "マイリストに追加",
+                        label = if (inMylist) stringResource(R.string.home_conditional_5) else stringResource(R.string.home_conditional_6),
                         icon = if (inMylist) Icons.Default.Bookmark else Icons.Default.BookmarkBorder,
                         onClick = {
                             actionMenuRecording = null
                             recordViewModel.toggleMylist(program)
-                            showToast(if (inMylist) "マイリストから削除しました" else "マイリストに追加しました")
+                            showToast(context.getString(if (inMylist) R.string.home_mylist_removed else R.string.home_mylist_added))
                             focusMemory.remember(tabIndex, "recentRecordings", program.id.toString())
                         },
                     )
@@ -974,7 +978,7 @@ fun HomeContents(
                 add(
                     HomeActionItem(
                         id = "series_list",
-                        label = "シリーズ一覧を開く",
+                        label = stringResource(R.string.home_extra_2),
                         icon = Icons.Default.List,
                         onClick = {
                             actionMenuRecording = null
@@ -1037,7 +1041,7 @@ fun HomeContents(
             add(
                 HomeActionItem(
                     id = "watch",
-                    label = "このチャンネルを視聴",
+                    label = stringResource(R.string.home_extra_3),
                     subtitle = liveChannel.name,
                     icon = Icons.Default.LiveTv,
                     role = HomeActionRole.PRIMARY,
@@ -1052,7 +1056,7 @@ fun HomeContents(
                 add(
                     HomeActionItem(
                         id = "series",
-                        label = if (seriesTarget is SeriesJumpTarget.BySeriesId) "この番組のシリーズを見る" else "この番組の録画を検索",
+                        label = if (seriesTarget is SeriesJumpTarget.BySeriesId) stringResource(R.string.home_conditional_7) else stringResource(R.string.home_conditional_8),
                         subtitle = seriesTarget.displayTitle,
                         icon = Icons.Default.VideoLibrary,
                         onClick = {
@@ -1067,7 +1071,7 @@ fun HomeContents(
                 add(
                     HomeActionItem(
                         id = "channel_recordings",
-                        label = "このチャンネルの録画を見る",
+                        label = stringResource(R.string.home_extra_1),
                         subtitle = liveChannel.name,
                         icon = Icons.Default.List,
                         onClick = {
@@ -1082,7 +1086,7 @@ fun HomeContents(
                 add(
                     HomeActionItem(
                         id = "epg",
-                        label = "番組表で開く",
+                        label = stringResource(R.string.home_extra_4),
                         subtitle = liveChannel.name,
                         icon = Icons.Default.DateRange,
                         onClick = {
@@ -1120,7 +1124,7 @@ fun HomeContents(
             add(
                 HomeActionItem(
                     id = "watch",
-                    label = "このチャンネルを視聴",
+                    label = stringResource(R.string.home_extra_3),
                     subtitle = uiState.name,
                     icon = Icons.Default.LiveTv,
                     role = HomeActionRole.PRIMARY,
@@ -1134,7 +1138,7 @@ fun HomeContents(
                 add(
                     HomeActionItem(
                         id = "series",
-                        label = if (seriesTarget is SeriesJumpTarget.BySeriesId) "この番組のシリーズを見る" else "この番組の録画を検索",
+                        label = if (seriesTarget is SeriesJumpTarget.BySeriesId) stringResource(R.string.home_conditional_7) else stringResource(R.string.home_conditional_8),
                         subtitle = seriesTarget.displayTitle,
                         icon = Icons.Default.VideoLibrary,
                         onClick = {
@@ -1148,7 +1152,7 @@ fun HomeContents(
                 add(
                     HomeActionItem(
                         id = "channel_recordings",
-                        label = "このチャンネルの録画を見る",
+                        label = stringResource(R.string.home_extra_1),
                         subtitle = uiState.name,
                         icon = Icons.Default.List,
                         onClick = {
@@ -1162,7 +1166,7 @@ fun HomeContents(
                 add(
                     HomeActionItem(
                         id = "epg",
-                        label = "番組表で開く",
+                        label = stringResource(R.string.home_extra_4),
                         subtitle = uiState.name,
                         icon = Icons.Default.DateRange,
                         onClick = {
@@ -1175,7 +1179,7 @@ fun HomeContents(
         }
         HomeActionDialog(
             title = programTitle ?: uiState.name,
-            subtitle = "${uiState.name} · ${uiState.jikkyoForce ?: 0} コメ/分",
+            subtitle = context.getString(R.string.home_comments_rate, uiState.name, uiState.jikkyoForce ?: 0),
             actions = actions,
             onDismiss = {
                 actionMenuHotChannel = null
@@ -1202,7 +1206,7 @@ fun HomeContents(
             add(
                 HomeActionItem(
                     id = "detail",
-                    label = "番組詳細・録画予約",
+                    label = stringResource(R.string.home_extra_kanji_14),
                     icon = Icons.Default.Info,
                     role = HomeActionRole.PRIMARY,
                     onClick = {
@@ -1215,7 +1219,7 @@ fun HomeContents(
                 add(
                     HomeActionItem(
                         id = "series",
-                        label = if (seriesTarget is SeriesJumpTarget.BySeriesId) "シリーズを見る" else "関連録画を検索",
+                        label = if (seriesTarget is SeriesJumpTarget.BySeriesId) stringResource(R.string.home_conditional_3) else stringResource(R.string.home_conditional_4),
                         subtitle = seriesTarget.displayTitle,
                         icon = Icons.Default.VideoLibrary,
                         onClick = {
@@ -1228,7 +1232,7 @@ fun HomeContents(
             add(
                 HomeActionItem(
                     id = "epg",
-                    label = "番組表で開く",
+                    label = stringResource(R.string.home_extra_4),
                     subtitle = channelName,
                     icon = Icons.Default.DateRange,
                     onClick = {
@@ -1241,7 +1245,7 @@ fun HomeContents(
                 add(
                     HomeActionItem(
                         id = "watch",
-                        label = "このチャンネルを視聴",
+                        label = stringResource(R.string.home_extra_3),
                         subtitle = matchedChannel.name,
                         icon = Icons.Default.LiveTv,
                         onClick = {
@@ -1281,7 +1285,7 @@ fun HomeContents(
             add(
                 HomeActionItem(
                     id = "detail",
-                    label = "予約詳細・設定",
+                    label = stringResource(R.string.home_extra_kanji_15),
                     icon = Icons.Default.Info,
                     role = HomeActionRole.PRIMARY,
                     onClick = {
@@ -1294,7 +1298,7 @@ fun HomeContents(
                 add(
                     HomeActionItem(
                         id = "series",
-                        label = if (seriesTarget is SeriesJumpTarget.BySeriesId) "シリーズを見る" else "関連録画を検索",
+                        label = if (seriesTarget is SeriesJumpTarget.BySeriesId) stringResource(R.string.home_conditional_3) else stringResource(R.string.home_conditional_4),
                         subtitle = seriesTarget.displayTitle,
                         icon = Icons.Default.VideoLibrary,
                         onClick = {
@@ -1307,7 +1311,7 @@ fun HomeContents(
             add(
                 HomeActionItem(
                     id = "epg",
-                    label = "番組表で開く",
+                    label = stringResource(R.string.home_extra_4),
                     subtitle = reserve.channel.name,
                     icon = Icons.Default.DateRange,
                     onClick = {
@@ -1323,7 +1327,7 @@ fun HomeContents(
             add(
                 HomeActionItem(
                     id = "reserves",
-                    label = "録画予約リストを開く",
+                    label = stringResource(R.string.home_extra_5),
                     icon = Icons.Default.List,
                     onClick = {
                         actionMenuReserve = null
@@ -1349,7 +1353,7 @@ fun HomeContents(
             onClearLocalOnly = {
                 showClearAllHistoryDialog = false
                 homeViewModel.clearAllWatchHistory(includeCloud = false) {
-                    showToast("ローカルの視聴履歴を削除しました")
+                    showToast(context.getString(R.string.home_history_local_deleted))
                     externalFocusRequester.safeRequestFocus("HomeHistoryClearedFallback")
                 }
             },
@@ -1357,8 +1361,7 @@ fun HomeContents(
                 showClearAllHistoryDialog = false
                 homeViewModel.clearAllWatchHistory(includeCloud = true) { result ->
                     showToast(
-                        if (result.isSuccess) "ローカルおよびクラウドの視聴履歴を削除しました"
-                        else "ローカル履歴は削除しましたが、クラウド履歴の削除に失敗しました"
+                        context.getString(if (result.isSuccess) R.string.home_history_all_deleted else R.string.home_history_cloud_failed)
                     )
                     externalFocusRequester.safeRequestFocus("HomeHistoryClearedFallback")
                 }

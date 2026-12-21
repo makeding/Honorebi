@@ -25,6 +25,8 @@ fun resolveProgramTransitionNotice(
     now: Instant,
     timeFormatSetting: String = "24H",
     zoneId: ZoneId = ZoneId.systemDefault(),
+    nextLabel: String,
+    onAirLabel: String,
 ): ProgramTransitionNotice? {
     val presentTimeline = LiveProgramTimeline.from(present) ?: return null
     val followingTimeline = LiveProgramTimeline.from(following)
@@ -37,7 +39,7 @@ fun resolveProgramTransitionNotice(
             formatPlayerWallClock(it, timeFormatSetting)
         }
         return ProgramTransitionNotice(
-            label = "次",
+            label = nextLabel,
             title = followingTitle,
             startTimeText = startText,
             isNextProgram = true,
@@ -50,7 +52,7 @@ fun resolveProgramTransitionNotice(
             formatPlayerWallClock(it, timeFormatSetting)
         }
         return ProgramTransitionNotice(
-            label = "放送中",
+            label = onAirLabel,
             title = presentTitle,
             startTimeText = startText,
             isNextProgram = false,
@@ -64,7 +66,7 @@ fun resolveProgramTransitionNotice(
             formatPlayerWallClock(it, timeFormatSetting)
         }
         return ProgramTransitionNotice(
-            label = "放送中",
+            label = onAirLabel,
             title = followingTitle,
             startTimeText = startText,
             isNextProgram = false,

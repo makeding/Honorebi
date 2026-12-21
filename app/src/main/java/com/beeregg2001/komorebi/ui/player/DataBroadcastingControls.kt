@@ -1,5 +1,8 @@
 package com.beeregg2001.komorebi.ui.player
 
+import androidx.compose.ui.res.stringResource
+import com.beeregg2001.komorebi.R
+
 import android.view.KeyEvent as NativeKeyEvent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -85,7 +88,7 @@ fun DataBroadcastingVirtualRemoteBarOverlay(
             horizontalArrangement = Arrangement.Center,
         ) {
             Text(
-                text = if (isFocused) "◀ ▶" else "メニュー / 長押しOK",
+                text = if (isFocused) "◀ ▶" else stringResource(R.string.player_data_menu),
                 color = Color.White.copy(alpha = if (isFocused) 0.75f else 0.85f),
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Medium,
@@ -138,7 +141,7 @@ private fun VirtualRemoteKeyChip(
         contentAlignment = Alignment.Center,
     ) {
         Text(
-            text = key.label,
+            text = stringResource(key.labelRes),
             color = visual.content,
             fontSize = if (key == DataBroadcastingVirtualKey.Data) 18.sp else 15.sp,
             fontWeight = FontWeight.Bold,

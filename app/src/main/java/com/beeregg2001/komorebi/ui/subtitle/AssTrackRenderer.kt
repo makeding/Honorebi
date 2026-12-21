@@ -18,7 +18,7 @@ import kotlinx.coroutines.flow.asStateFlow
 
 class AssTrackController(context: Context) : AutoCloseable {
     private val native = NativeLib()
-    private val handle = native.openAssRenderer(SubtitleFontFiles.installFont(context, SubtitleFontFiles.DEFAULT_ID))
+    private val handle = native.openAssRenderer(selectAssDefaultFontPath(context))
     private val selected = MutableStateFlow(false)
     val active = selected.asStateFlow()
     private val changes = MutableStateFlow(0L)

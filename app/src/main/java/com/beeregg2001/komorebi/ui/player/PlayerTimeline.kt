@@ -1,5 +1,8 @@
 package com.beeregg2001.komorebi.ui.player
 
+import androidx.compose.ui.res.stringResource
+import com.beeregg2001.komorebi.R
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.layout.*
@@ -31,7 +34,7 @@ fun PlayerTimelineTitle(
 ) {
     val bounds = rememberCaptionTextBounds(onBoundsChanged)
     Text(
-        text = title.ifBlank { "タイトルなし" },
+        text = title.ifBlank { stringResource(R.string.player_no_title) },
         fontSize = 18.sp, lineHeight = 24.sp, fontWeight = FontWeight.Bold,
         color = Color.White, maxLines = 1,
         modifier = modifier.fillMaxWidth().height(24.dp)

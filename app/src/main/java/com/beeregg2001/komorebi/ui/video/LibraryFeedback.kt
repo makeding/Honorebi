@@ -1,5 +1,8 @@
 package com.beeregg2001.komorebi.ui.video
 
+import androidx.compose.ui.res.stringResource
+import com.beeregg2001.komorebi.R
+
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -24,16 +27,16 @@ import java.net.SocketTimeoutException
 
 private val LibraryFeedbackHeight = 112.dp
 
-fun libraryFailureMessage(error: Throwable): String = when (error) {
+fun libraryFailureMessage(context: android.content.Context, error: Throwable): String = when (error) {
     is SocketTimeoutException, is kotlinx.coroutines.TimeoutCancellationException ->
-        "応答がありません。再試行してください。（TIMEOUT）"
+        context.getString(R.string.video_error_timeout)
     is BackendApiException -> "${error.reason}（${error.safeCode} / HTTP ${error.status}）"
-    is retrofit2.HttpException -> "サーバーが要求を処理できませんでした。（HTTP ${error.code()}）"
-    is jcifs.smb.SmbAuthException -> "認証できません。接続設定のユーザー名とパスワードを確認してください。（SMB_AUTH）"
-    is jcifs.smb.SmbException -> "共有フォルダーにアクセスできません。接続先とアクセス権を確認してください。（SMB ${error.ntStatus.toUInt().toString(16).uppercase()}）"
-    is java.io.FileNotFoundException -> "指定されたフォルダーが見つかりません。接続先を確認してください。（NOT_FOUND）"
-    is IOException -> "接続できません。ネットワークと接続先を確認して再試行してください。（NETWORK）"
-    else -> "データを読み取れませんでした。再試行してください。（READ_FAILED）"
+    is retrofit2.HttpException -> context.getString(R.string.video_error_http, error.code())
+    is jcifs.smb.SmbAuthException -> context.getString(R.string.video_error_smb_auth)
+    is jcifs.smb.SmbException -> context.getString(R.string.video_error_smb, error.ntStatus.toUInt().toString(16).uppercase())
+    is java.io.FileNotFoundException -> context.getString(R.string.video_error_not_found)
+    is IOException -> context.getString(R.string.video_error_network)
+    else -> context.getString(R.string.video_error_read)
 }
 
 @Composable
@@ -79,7 +82,7 @@ internal fun LibraryFeedback(
                     Text(
                         when {
                             shownError != null -> failureTitle
-                            loading -> "読み込み中…"
+                            loading -> stringResource(R.string.video_loading)
                             !hasContent -> emptyTitle
                             else -> ""
                         }, color = colors.textPrimary, style = MaterialTheme.typography.titleMedium,
@@ -87,14 +90,15 @@ internal fun LibraryFeedback(
                     if (shownError != null) Text(shownError, color = colors.textSecondary, style = MaterialTheme.typography.bodyMedium)
                 }
                 if (keepRetry) {
+                    val retryState = stringResource(if (pending) R.string.video_loading_state else if (error == null) R.string.video_loading_complete else R.string.video_retry_available)
                     DialogActionButton(
                         role = DialogActionRole.Primary,
                         onClick = { if (!pending && error != null) { submitted = true; onRetry() } },
                         modifier = Modifier.width(132.dp).focusRequester(retryRequester)
                             .onFocusChanged { retryFocused = it.isFocused }
-                            .semantics { stateDescription = if (pending) "読み込み中" else if (error == null) "読み込み完了" else "再試行できます" }
+                            .semantics { stateDescription = retryState }
                             .testTag("library-retry"),
-                    ) { Text(if (pending) "再試行中…" else if (error == null) "完了" else "再試行") }
+                    ) { Text(stringResource(if (pending) R.string.video_retrying else if (error == null) R.string.video_done else R.string.video_retry)) }
                 } else {
                     Spacer(Modifier.width(132.dp))
                 }

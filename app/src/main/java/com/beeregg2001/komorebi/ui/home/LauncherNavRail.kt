@@ -315,7 +315,7 @@ internal fun LauncherNavRail(
                 isFocused = isItemFocused,
                 dimSelection = railHasFocus && !isItemFocused,
                 icon = railIcon(tab),
-                label = tab.title,
+                label = stringResource(tab.labelRes),
                 contentColor = contentColor,
                 labelAlpha = labelAlpha,
                 modifier = Modifier
@@ -386,7 +386,7 @@ internal fun LauncherNavRail(
             isSelected = false,
             isFocused = isSettingsFocused,
             icon = Icons.Default.Tune,
-            label = "アプリ設定",
+            label = stringResource(R.string.home_detail_22),
             contentColor = if (isSettingsFocused) colors.textPrimary else colors.textSecondary,
             labelAlpha = labelAlpha,
             modifier = Modifier

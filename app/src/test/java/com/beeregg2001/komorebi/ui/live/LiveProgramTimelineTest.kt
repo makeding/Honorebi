@@ -6,7 +6,9 @@ import java.time.ZonedDateTime
 import org.junit.Assert.*
 import org.junit.Test
 
+@org.junit.runner.RunWith(org.robolectric.RobolectricTestRunner::class)
 class LiveProgramTimelineTest {
+    private val context: android.content.Context get() = org.robolectric.RuntimeEnvironment.getApplication()
     private val program = Program("p", "歴史探偵", "", null,
         "2026-10-19T23:50:00+09:00", "2026-10-20T00:35:00+09:00", 2700, null)
 
@@ -30,10 +32,10 @@ class LiveProgramTimelineTest {
     @Test fun endLabelUsesTheSameClockDayAndZoneRulesAsRecordedPlayback() {
         val now = ZonedDateTime.parse("2026-10-19T23:59:00+09:00[Asia/Tokyo]")
         val end = LiveProgramTimeline.from(program)!!.end
-        assertEquals("翌日 00:35 終了予定", formatPlayerEndTime(now, end.atZone(now.zone), "24H"))
-        assertEquals("翌日 00:35 終了予定", formatPlayerEndTime(now, end.atZone(now.zone), "28H"))
-        assertEquals("翌日 午前 12:35 終了予定", formatPlayerEndTime(now, end.atZone(now.zone), "12H"))
+        assertEquals("翌日 00:35 終了予定", formatPlayerEndTime(context, now, end.atZone(now.zone), "24H"))
+        assertEquals("翌日 00:35 終了予定", formatPlayerEndTime(context, now, end.atZone(now.zone), "28H"))
+        assertEquals("翌日 午前 12:35 終了予定", formatPlayerEndTime(context, now, end.atZone(now.zone), "12H"))
         val utc = now.withZoneSameInstant(java.time.ZoneId.of("UTC"))
-        assertEquals("15:35 終了予定", formatPlayerEndTime(utc, end.atZone(utc.zone), "24H"))
+        assertEquals("15:35 終了予定", formatPlayerEndTime(context, utc, end.atZone(utc.zone), "24H"))
     }
 }

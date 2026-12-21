@@ -1,0 +1,24 @@
+<resources>
+    <string name="screensaver_no_program">無節目資訊</string>
+    <string name="screensaver_paused">已暫停</string>
+    <string name="screensaver_add_images">請在設定中新增螢幕保護程式圖片</string>
+    <string name="screensaver_wired_lan">有線 LAN</string>
+    <string name="screensaver_network_connected">網路已連線</string>
+    <string name="screensaver_network_disconnected">網路未連線</string>
+    <string name="screensaver_recordings_unavailable">無法使用錄影排程</string>
+    <string name="screensaver_recordings_title">即將開始的錄影</string>
+    <string name="screensaver_recordings_loading">正在載入錄影排程</string>
+    <string name="screensaver_recordings_empty">暫無即將開始的錄影排程</string>
+    <string name="screensaver_recordings_error">%1$s。請檢查連線</string>
+    <string name="screensaver_recordings_network_error">無法連線至網路</string>
+    <string name="screensaver_recordings_unsupported">目前後端不支援錄影排程</string>
+    <string name="screensaver_recordings_auth_error">請檢查取得錄影排程所需的驗證資訊 (HTTP %1$d)</string>
+    <string name="screensaver_recordings_http_error">無法取得錄影排程 (HTTP %1$d)</string>
+    <string name="screensaver_recordings_fetch_error">無法取得錄影排程</string>
+    <string name="caption_language_japanese">日語</string>
+    <string name="caption_language_english">英語</string>
+    <string name="caption_language_portuguese">葡萄牙語</string>
+    <string name="caption_language_spanish">西班牙語</string>
+    <string name="caption_language_tagalog">他加祿語</string>
+    <string name="caption_language_number">第%1$d語言</string>
+</resources>

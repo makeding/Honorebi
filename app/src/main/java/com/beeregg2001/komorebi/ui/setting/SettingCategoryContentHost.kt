@@ -2,6 +2,7 @@
 
 package com.beeregg2001.komorebi.ui.setting
 
+import com.beeregg2001.komorebi.R
 import android.os.Build
 import android.webkit.WebStorage
 import androidx.annotation.RequiresApi
@@ -164,13 +165,13 @@ internal fun ColumnScope.SettingCategoryContentHost(
                 controller.activeDialog = SettingDialogState.Selection(
                     AppStrings.SETTINGS_ITEM_STARTUP_TAB,
                     listOf(
-                        "ホーム" to "ホーム",
-                        "ライブ" to "ライブ",
-                        "アプリ" to "アプリ",
-                        "放送中" to "放送中",
-                        "ビデオ" to "ビデオ",
-                        "番組表" to "番組表",
-                        "録画予約" to "録画予約",
+                        context.getString(R.string.setting_text_ed28cf13bde2) to "ホーム",
+                        context.getString(R.string.setting_text_5a7f3c7a75e2) to "ライブ",
+                        context.getString(R.string.setting_text_c6ae2b3d5bc2) to "アプリ",
+                        context.getString(R.string.setting_text_22eacaa76e4f) to "放送中",
+                        context.getString(R.string.setting_text_6f08bb70da36) to "ビデオ",
+                        context.getString(R.string.setting_text_6659858f019b) to "番組表",
+                        context.getString(R.string.setting_text_da3cf305c474) to "録画予約",
                     ),
                     prefs.startupTab,
                 ) {
@@ -203,7 +204,7 @@ internal fun ColumnScope.SettingCategoryContentHost(
             focusRequesters.itemRequesters(SettingsCategory.GENERAL)[3],
             {
                 controller.activeDialog = SettingDialogState.Selection(
-                    "N〇K除外モード",
+                    context.getString(R.string.setting_text_2a8f5a815a91),
                     NHKExclusionMode.entries.map { it.displayLabel to it.name },
                     viewModel.nhkExclusionState.value.mode.name,
                 ) { viewModel.setNHKExclusionMode(NHKExclusionMode.fromPreference(it)) }
@@ -255,14 +256,14 @@ internal fun ColumnScope.SettingCategoryContentHost(
             prefs = prefs,
             onSearchServers = { jellyfin ->
                 scope.launch {
-                    showToast("サーバーを検索しています")
+                    showToast(context.getString(R.string.setting_text_58df6e89ae8c))
                     try {
                         val servers = com.beeregg2001.komorebi.setup.discoverServers(if (jellyfin) "JELLYFIN" else "HONOMITV")
                         if (servers.isEmpty()) {
-                            showToast("サーバーが見つかりませんでした。手動で入力できます。")
+                            showToast(context.getString(R.string.setting_text_6dc0035c7f90))
                         } else {
                             controller.activeDialog = SettingDialogState.Selection(
-                                "サーバーを選択",
+                                context.getString(R.string.setting_text_8dbe41cee85a),
                                 servers.map { "${it.name} (${it.address}${if (it.port != 0) ":${it.port}" else ""})" to it.address },
                                 "",
                             ) { address ->
@@ -275,7 +276,7 @@ internal fun ColumnScope.SettingCategoryContentHost(
                             }
                         }
                     } catch (error: Exception) {
-                        showToast("検索できませんでした: ${error.message}")
+                        showToast(context.getString(R.string.setting_text_0013c3f404a7 , error.message))
                     }
                 }
             },
@@ -286,14 +287,25 @@ internal fun ColumnScope.SettingCategoryContentHost(
             smbItemRs = smbItemRs,
             onSelectEdcbPlayMethod = {
                 controller.activeDialog = SettingDialogState.Selection(
-                    "録画ファイルの再生方式",
-                    listOf("API経由 (api/xcode)" to "API", "直接アクセス (高速シーク可)" to "DIRECT"),
+                    context.getString(R.string.setting_text_cf052f45502d),
+                    listOf(context.getString(R.string.setting_text_bf413d783a35) to "API", context.getString(R.string.setting_text_a5516dd41721) to "DIRECT"),
                     prefs.edcbRecordPlayMethod,
                 ) { viewModel.updateEdcbRecordPlayMethod(it) }
             },
             onWebSetup = { controller.activeDialog = SettingDialogState.ConnectionSetup(it?.backend) },
             onEdit = { title, value ->
-                controller.activeDialog = SettingDialogState.Input(title, value) { input ->
+                val displayTitle = when (title) {
+                    "Jellyfin (サーバー URL)" -> context.getString(R.string.setting_connection_jellyfin_url)
+                    "KonomiTV (IPアドレス)" -> context.getString(R.string.setting_connection_ip, "KonomiTV")
+                    "EDCB (IPアドレス)" -> context.getString(R.string.setting_connection_ip, "EDCB")
+                    "Mirakurun (IPアドレス)" -> context.getString(R.string.setting_connection_ip, "Mirakurun")
+                    "KonomiTV (ポート)" -> context.getString(R.string.setting_connection_port, "KonomiTV")
+                    "Mirakurun (ポート)" -> context.getString(R.string.setting_connection_port, "Mirakurun")
+                    "EDCB (TCPポート)" -> context.getString(R.string.setting_connection_tcp_port)
+                    "EDCB (HTTP/HTTPSポート)" -> context.getString(R.string.setting_connection_http_port)
+                    else -> error("Unknown connection field: $title")
+                }
+                controller.activeDialog = SettingDialogState.Input(displayTitle, value) { input ->
                     when (title) {
                         "KonomiTV (IPアドレス)" -> viewModel.updateKonomiIp(input)
                         "KonomiTV (ポート)" -> viewModel.updateKonomiPort(input)
@@ -304,7 +316,7 @@ internal fun ColumnScope.SettingCategoryContentHost(
                             if (input.isNotBlank() &&
                                 com.beeregg2001.komorebi.data.ConnectionSourcePolicy.normalizeJellyfinUrl(input).isBlank()
                             ) {
-                                showToast("Jellyfin サーバーの URL を正しく入力してください（例: http://192.168.1.10:8096）")
+                                showToast(context.getString(R.string.setting_text_4f39be1728bb))
                             } else {
                                 viewModel.updateJellyfinUrl(input)
                             }
@@ -322,7 +334,7 @@ internal fun ColumnScope.SettingCategoryContentHost(
             },
             onSelectBackend = { sources ->
                 controller.activeDialog = SettingDialogState.Selection(
-                    "メインシステム",
+                    context.getString(R.string.setting_text_38c8f72777e6),
                     sources.map { it.label to it.backend },
                     prefs.backendType,
                 ) { viewModel.updateBackendType(it) }
@@ -332,9 +344,9 @@ internal fun ColumnScope.SettingCategoryContentHost(
                 controller.activeDialog = SettingDialogState.Selection(
                     AppStrings.SETTINGS_ITEM_PREFERRED_SOURCE,
                     listOf(
-                        "メインシステムに従う（トランスコード）" to "KONOMITV",
-                        "Mirakurun を優先" to "MIRAKURUN",
-                        "EDCB (ダイレクトストリーミング)" to "EDCB",
+                        context.getString(R.string.setting_text_21d8a7da1640) to "KONOMITV",
+                        context.getString(R.string.setting_text_b51d54cba36b) to "MIRAKURUN",
+                        context.getString(R.string.setting_text_24f716711ca3) to "EDCB",
                     ),
                     prefs.preferredSource,
                 ) { value ->
@@ -348,7 +360,7 @@ internal fun ColumnScope.SettingCategoryContentHost(
             },
             onEditJellyfin = {
                 if (prefs.jellyfinUrl.isBlank()) {
-                    showToast("先にサーバー URL を設定してください")
+                    showToast(context.getString(R.string.setting_text_b961f1617ccf))
                 } else {
                     controller.activeDialog = SettingDialogState.JellyfinConnection
                 }
@@ -358,7 +370,7 @@ internal fun ColumnScope.SettingCategoryContentHost(
             },
             onLogoutJellyfin = {
                 viewModel.disconnectJellyfin(keepUrl = true)
-                showToast("Jellyfin からログアウトしました")
+                showToast(context.getString(R.string.setting_text_fa76a3a5c517))
             },
             onToggleTrustLocalSelfSignedCerts = { enabled ->
                 scope.launch {
@@ -392,7 +404,7 @@ internal fun ColumnScope.SettingCategoryContentHost(
             },
             onToggleEnabled = {
                 if (!tifSupported) {
-                    showToast("この端末はTV入力（TIF）に対応していません")
+                    showToast(context.getString(R.string.setting_text_a15a0bd98556))
                 } else {
                     viewModel.toggleTifIntegration()
                 }
@@ -528,10 +540,10 @@ internal fun ColumnScope.SettingCategoryContentHost(
             },
             {
                 controller.activeDialog = SettingDialogState.Selection(
-                    "プレイヤーUIモード",
+                    context.getString(R.string.setting_text_ff3815a0fe65),
                     listOf(
-                        "モダン (オンスクリーン操作)" to "MODERN",
-                        "クラシック (D-Pad完結)" to "CLASSIC",
+                        context.getString(R.string.setting_text_5bb56751ab95) to "MODERN",
+                        context.getString(R.string.setting_text_56f57f034fa4) to "CLASSIC",
                     ),
                     playerUiMode,
                 ) {
@@ -545,11 +557,11 @@ internal fun ColumnScope.SettingCategoryContentHost(
             },
             {
                 controller.activeDialog = SettingDialogState.Selection(
-                    "CMスキップ",
+                    context.getString(R.string.setting_text_fba24fb95253),
                     listOf(
-                        "オフ" to "OFF",
-                        "手動（CM開始から10秒間、決定ボタンでスキップ）" to "MANUAL",
-                        "自動" to "AUTO",
+                        context.getString(R.string.setting_text_17b500293e98) to "OFF",
+                        context.getString(R.string.setting_text_ed71fc0f6bb5) to "MANUAL",
+                        context.getString(R.string.setting_text_9a0688084617) to "AUTO",
                     ),
                     autoCmSkip,
                 ) {
@@ -563,12 +575,12 @@ internal fun ColumnScope.SettingCategoryContentHost(
             },
             {
                 controller.activeDialog = SettingDialogState.Selection(
-                    "早送り・巻き戻し（1回）",
+                    context.getString(R.string.setting_text_f20d7d5c16cb),
                     listOf(
-                        "5秒" to "5",
-                        "10秒" to "10",
-                        "15秒" to "15",
-                        "30秒" to "30",
+                        context.getString(R.string.setting_text_855b0c0979af) to "5",
+                        context.getString(R.string.setting_text_406e1ddfd881) to "10",
+                        context.getString(R.string.setting_text_785fde114bd1) to "15",
+                        context.getString(R.string.setting_text_d31f1d5a272b) to "30",
                     ),
                     recordedSeekStepSeconds.toString(),
                 ) {
@@ -591,8 +603,9 @@ internal fun ColumnScope.SettingCategoryContentHost(
             {
                 if (prefs.labAllowMirakurunDual == "OFF") {
                     controller.activeDialog = SettingDialogState.ConfirmClear(
-                        "【警告】ハードウェア負荷について",
-                        "Mirakurunソースでの2画面再生やPiPモードは、端末に極めて高い負荷をかけます。よろしいですか？",
+                        context.getString(R.string.setting_text_fd39b16917e8),
+                        context.getString(R.string.setting_text_e958c25bf687),
+                        confirmButtonText = context.getString(R.string.setting_text_3a2bb8c35fca),
                     ) {
                         scope.launch {
                             repository.saveString(SettingsRepository.LAB_ALLOW_MIRAKURUN_DUAL, "ON")
@@ -609,10 +622,10 @@ internal fun ColumnScope.SettingCategoryContentHost(
             smbTitleModeR = smbTitleModeR,
             onSmbTitleMode = {
                 controller.activeDialog = SettingDialogState.Selection(
-                    "SMB 動画タイトルの表示",
+                    context.getString(R.string.setting_text_7a8f841c37b5),
                     listOf(
-                        "フレンドリー表示（作品名・期・話数を整形）" to "FRIENDLY",
-                        "ファイル名そのまま" to "RAW",
+                        context.getString(R.string.setting_text_057e5fccf501) to "FRIENDLY",
+                        context.getString(R.string.setting_text_5fbd722132bf) to "RAW",
                     ),
                     smbTitleMode,
                 ) {
@@ -635,7 +648,7 @@ internal fun ColumnScope.SettingCategoryContentHost(
             smbSubtitleStyleR = smbSubtitleStyleR,
             onSmbSubtitleStyle = {
                 controller.activeDialog = SettingDialogState.Selection(
-                    "字幕の表示スタイル（Jellyfin・SMB）",
+                    context.getString(R.string.setting_text_83286de850a1),
                     com.beeregg2001.komorebi.ui.video.smb.subtitle.SmbSubtitleStyle.entries.map { it.label to it.key },
                     smbSubtitleStyle,
                 ) {
@@ -648,7 +661,7 @@ internal fun ColumnScope.SettingCategoryContentHost(
             smbSubtitleSizeR = smbSubtitleSizeR,
             onSmbSubtitleSize = {
                 controller.activeDialog = SettingDialogState.Selection(
-                    "字幕の文字サイズ（Jellyfin・SMB）",
+                    context.getString(R.string.setting_text_c419436b2cf1),
                     com.beeregg2001.komorebi.ui.video.smb.subtitle.SmbSubtitleSize.entries.map { it.label to it.key },
                     smbSubtitleSize,
                 ) {
@@ -666,23 +679,23 @@ internal fun ColumnScope.SettingCategoryContentHost(
             sidebarR = focusRequesters.categoryRequester(SettingsCategory.DATA_BROADCASTING),
             onEditZipcode = {
                 controller.activeDialog = SettingDialogState.Input(
-                    title = "お住まいの郵便番号（例: 100-0001 / 空欄で解除）",
+                    title = context.getString(R.string.setting_text_405157707c21),
                     initialValue = prefs.dataBroadcasting.formattedZipcode,
                 ) { raw ->
                     val normalized = DataBroadcastingSettings.normalizeZipcode(raw)
                     if (normalized == null) {
-                        showToast("郵便番号は「000-0000」の形式で入力してください")
+                        showToast(context.getString(R.string.setting_text_5eed7152209d))
                     } else {
                         scope.launch {
                             repository.setDataBroadcastingZipcode(normalized)
-                            showToast(if (normalized.isEmpty()) "郵便番号を未設定にしました" else "郵便番号を保存しました")
+                            showToast(context.getString(if (normalized.isEmpty()) R.string.setting_postcode_cleared else R.string.setting_postcode_saved))
                         }
                     }
                 }
             },
             onEditPrefecture = {
                 controller.activeDialog = SettingDialogState.Selection(
-                    title = "お住まいの都道府県",
+                    title = context.getString(R.string.setting_text_e600d2c0226d),
                     options = DataBroadcastingPrefectures.selectionOptions(),
                     current = prefs.dataBroadcasting.prefectureCode?.toString()
                         ?: DataBroadcastingPrefectures.UNSET_PREFERENCE_VALUE,
@@ -700,7 +713,7 @@ internal fun ColumnScope.SettingCategoryContentHost(
             },
             onEditVirtualRemoteMode = {
                 controller.activeDialog = SettingDialogState.Selection(
-                    title = "仮想リモコンバーの表示",
+                    title = context.getString(R.string.setting_text_499d27d1f0b5),
                     options = DataBroadcastingVirtualRemoteMode.entries.map { it.label to it.preferenceValue },
                     current = prefs.dataBroadcasting.virtualRemoteMode.preferenceValue,
                 ) { selected ->
@@ -719,13 +732,13 @@ internal fun ColumnScope.SettingCategoryContentHost(
             },
             onResetStorage = {
                 controller.activeDialog = SettingDialogState.ConfirmClear(
-                    title = "データ放送の保存データをリセット",
-                    message = "データ放送内の設定・ミニゲームの得点・スタンプ等の保存データをすべて消去します。元に戻すことはできません。",
+                    title = context.getString(R.string.setting_text_cc74ac2cd625),
+                    message = context.getString(R.string.setting_text_26bbfef1fddf),
                 ) {
                     runCatching {
                         WebStorage.getInstance().deleteOrigin("https://appassets.androidplatform.net")
                     }
-                    showToast("データ放送の保存データをリセットしました")
+                    showToast(context.getString(R.string.setting_text_d2e6000051fb))
                 }
             },
             onClick = { controller.recordRestoreTarget(it, SettingsCategory.DATA_BROADCASTING) },
@@ -743,11 +756,11 @@ internal fun ColumnScope.SettingCategoryContentHost(
                 sidebarR = displaySidebarR,
                 scrollState = mainScrollState,
                 isDialogOpen = controller.isDialogOpen,
-                appearanceSummary = "${prefs.timeFormat}・スクリーンセーバー ${if (screensaverEnabled) "ON" else "OFF"}",
-                homeSummary = "${homeSectionCount}/${com.beeregg2001.komorebi.data.HomeSection.entries.size} セクション表示",
-                launcherSummary = if (prefs.hideAppsTab) "アプリタブ非表示" else "${prefs.launcherAppColumns}列",
-                epgSummary = "${prefs.epgColumnCount}ch・${prefs.epgVisibleHours}時間",
-                recordingSummary = "${if (prefs.defaultRecordListView == "GRID") "グリッド" else "リスト"}・バッチ ${prefs.postRecordingBatchList.size} 件",
+                appearanceSummary = context.getString(R.string.setting_appearance_summary, prefs.timeFormat, if (screensaverEnabled) "ON" else "OFF"),
+                homeSummary = context.getString(R.string.setting_text_eee516a927c2 , homeSectionCount, com.beeregg2001.komorebi.data.HomeSection.entries.size),
+                launcherSummary = if (prefs.hideAppsTab) context.getString(R.string.setting_apps_hidden) else context.getString(R.string.setting_columns, prefs.launcherAppColumns),
+                epgSummary = context.getString(R.string.setting_text_e8d18b72856c , prefs.epgColumnCount, prefs.epgVisibleHours),
+                recordingSummary = context.getString(R.string.setting_recording_summary, context.getString(if (prefs.defaultRecordListView == "GRID") R.string.setting_grid else R.string.setting_list), prefs.postRecordingBatchList.size),
                 onClick = { controller.recordRestoreTarget(it, SettingsCategory.DISPLAY) },
                 appearanceContent = { backR, _ ->
                     DisplaySettingsContent(
@@ -766,7 +779,7 @@ internal fun ColumnScope.SettingCategoryContentHost(
                                 listOf(
                                     AppStrings.SETTINGS_VALUE_THEME_DARK to "DARK",
                                     AppStrings.SETTINGS_VALUE_THEME_LIGHT to "LIGHT",
-                                    "時間連動テーマ" to "TIME_LINKED",
+                                    context.getString(R.string.setting_text_e45e4c9b21c1) to "TIME_LINKED",
                                 ),
                                 if (prefs.currentThemeName.startsWith("KOMOREBI") ||
                                     prefs.currentThemeName.startsWith("KYLE")
@@ -799,8 +812,8 @@ internal fun ColumnScope.SettingCategoryContentHost(
                                     prefs.currentThemeName.startsWith("KYLE")
                                 ) {
                                     listOf(
-                                        "木漏れ日セット" to "KOMOREBI",
-                                        "カイルセット" to "KYLE",
+                                        context.getString(R.string.setting_text_ac0833420a87) to "KOMOREBI",
+                                        context.getString(R.string.setting_text_9f9cb37af5f3) to "KYLE",
                                     )
                                 } else {
                                     listOf(
@@ -828,8 +841,8 @@ internal fun ColumnScope.SettingCategoryContentHost(
                         },
                         {
                             controller.activeDialog = SettingDialogState.Selection(
-                                "時刻の表示形式",
-                                TIME_FORMAT_OPTIONS,
+                                context.getString(R.string.setting_text_9a9524297949),
+                                timeFormatOptions(context),
                                 prefs.timeFormat,
                             ) { viewModel.updateTimeFormat(it) }
                         },
@@ -873,7 +886,7 @@ internal fun ColumnScope.SettingCategoryContentHost(
                         playerClockModeR = focusRequesters.playerClockModeRequester,
                         onEditPlayerClockMode = {
                             controller.activeDialog = SettingDialogState.Selection(
-                                "プレイヤーの時計",
+                                context.getString(R.string.setting_text_0ff461ab9eda),
                                 PlayerClockMode.entries.map { it.label to it.name },
                                 prefs.playerClockMode.name,
                             ) { viewModel.updatePlayerClockMode(it) }
@@ -917,13 +930,13 @@ internal fun ColumnScope.SettingCategoryContentHost(
                             controller.activeDialog = SettingDialogState.Selection(
                                 AppStrings.DIALOG_PICKUP_GENRE_TITLE,
                                 listOf(
-                                    "アニメ" to "アニメ",
-                                    "映画" to "映画",
-                                    "ドラマ" to "ドラマ",
-                                    "スポーツ" to "スポーツ",
-                                    "音楽" to "音楽",
-                                    "バラエティ" to "バラエティ",
-                                    "ドキュメンタリー" to "ドキュメンタリー",
+                                    context.getString(R.string.setting_text_70092af8e575) to "アニメ",
+                                    context.getString(R.string.setting_text_675d287d3ed0) to "映画",
+                                    context.getString(R.string.setting_text_77bf3dd73ea1) to "ドラマ",
+                                    context.getString(R.string.setting_text_fa5e8912c738) to "スポーツ",
+                                    context.getString(R.string.setting_text_6376c974631e) to "音楽",
+                                    context.getString(R.string.setting_text_45fc824c66cf) to "バラエティ",
+                                    context.getString(R.string.setting_text_d1487118cf8b) to "ドキュメンタリー",
                                 ),
                                 prefs.pickupGenre,
                             ) {
@@ -939,10 +952,10 @@ internal fun ColumnScope.SettingCategoryContentHost(
                             controller.activeDialog = SettingDialogState.Selection(
                                 AppStrings.DIALOG_PICKUP_TIME_TITLE,
                                 listOf(
-                                    "自動" to "自動",
-                                    "朝" to "朝",
-                                    "昼" to "昼",
-                                    "夜" to "夜",
+                                    context.getString(R.string.setting_text_9a0688084617) to "自動",
+                                    context.getString(R.string.setting_text_695aad811ab9) to "朝",
+                                    context.getString(R.string.setting_text_56c5ea57375b) to "昼",
+                                    context.getString(R.string.setting_text_2d8f0e9d136d) to "夜",
                                 ),
                                 prefs.pickupTime,
                             ) {
@@ -991,11 +1004,11 @@ internal fun ColumnScope.SettingCategoryContentHost(
                                 AppStrings.SETTINGS_ITEM_LAUNCHER_APP_COLUMNS,
                                 listOf(
                                     AppStrings.SETTINGS_VALUE_LAUNCHER_COLUMNS_AUTO to "AUTO",
-                                    "4列" to "4",
-                                    "5列" to "5",
-                                    "6列" to "6",
-                                    "7列" to "7",
-                                    "8列" to "8",
+                                    context.getString(R.string.setting_text_904f39d17246) to "4",
+                                    context.getString(R.string.setting_text_1d38b523889a) to "5",
+                                    context.getString(R.string.setting_text_cf15286fe694) to "6",
+                                    context.getString(R.string.setting_text_0409695223c1) to "7",
+                                    context.getString(R.string.setting_text_f6edebaba3fc) to "8",
                                 ),
                                 prefs.launcherAppColumns,
                             ) { viewModel.updateLauncherAppColumns(it) }
@@ -1010,7 +1023,7 @@ internal fun ColumnScope.SettingCategoryContentHost(
                         },
                         onEditUiSoundEffectsMode = {
                             controller.activeDialog = SettingDialogState.Selection(
-                                "UI マイクロ効果音",
+                                context.getString(R.string.setting_text_72eaf9a5311f),
                                 com.beeregg2001.komorebi.common.UiSoundEffectMode.entries.map {
                                     it.label to it.name
                                 },
@@ -1023,7 +1036,7 @@ internal fun ColumnScope.SettingCategoryContentHost(
                         },
                         onEditFocusScrollMode = {
                             controller.activeDialog = SettingDialogState.Selection(
-                                "フォーカス移動時のスクロール",
+                                context.getString(R.string.setting_text_308e24f45c96),
                                 com.beeregg2001.komorebi.data.FocusScrollMode.entries.map {
                                     it.label to it.name
                                 },
@@ -1046,35 +1059,35 @@ internal fun ColumnScope.SettingCategoryContentHost(
                         pref = prefs,
                         onEditColumn = {
                             controller.activeDialog = SettingDialogState.Selection(
-                                "表示チャンネル数",
+                                context.getString(R.string.setting_text_560ae270de04),
                                 listOf(
-                                    "5チャンネル" to "5",
-                                    "7チャンネル" to "7",
-                                    "9チャンネル" to "9",
-                                    "11チャンネル" to "11",
+                                    context.getString(R.string.setting_text_f8eb0f8adddf) to "5",
+                                    context.getString(R.string.setting_text_d694d4fe166d) to "7",
+                                    context.getString(R.string.setting_text_a0b105d2c459) to "9",
+                                    context.getString(R.string.setting_text_a35475c9b6b5) to "11",
                                 ),
                                 prefs.epgColumnCount,
                             ) { viewModel.updateEpgColumnCount(it) }
                         },
                         onEditHour = {
                             controller.activeDialog = SettingDialogState.Selection(
-                                "表示時間数 (縦幅)",
+                                context.getString(R.string.setting_text_bffbaa045d66),
                                 listOf(
-                                    "4時間" to "4",
-                                    "6時間" to "6",
-                                    "8時間" to "8",
-                                    "12時間" to "12",
+                                    context.getString(R.string.setting_text_9cb27595f206) to "4",
+                                    context.getString(R.string.setting_text_1ea44ef154f0) to "6",
+                                    context.getString(R.string.setting_text_6e445fc893b1) to "8",
+                                    context.getString(R.string.setting_text_fb7183a24403) to "12",
                                 ),
                                 prefs.epgVisibleHours,
                             ) { viewModel.updateEpgVisibleHours(it) }
                         },
                         onEditFontSize = {
                             controller.activeDialog = SettingDialogState.Selection(
-                                "文字サイズ",
+                                context.getString(R.string.setting_text_2514ecd6e9d8),
                                 listOf(
                                     "80%" to "0.8",
                                     "90%" to "0.9",
-                                    "100% (標準)" to "1.0",
+                                    context.getString(R.string.setting_text_1f95ca52b699) to "1.0",
                                     "110%" to "1.1",
                                     "120%" to "1.2",
                                 ),
@@ -1116,8 +1129,8 @@ internal fun ColumnScope.SettingCategoryContentHost(
                         },
                         { b ->
                             controller.activeDialog = SettingDialogState.ConfirmClear(
-                                "バッチの削除",
-                                "「${b.name}」を削除しますか？",
+                                context.getString(R.string.setting_text_0513a26b84b3),
+                                context.getString(R.string.setting_text_3df142eabe32 , b.name),
                             ) { viewModel.deletePostRecordingBatch(b) }
                         },
                         focusRequesters.recordingRequesters[0],
@@ -1185,47 +1198,47 @@ internal fun ColumnScope.SettingCategoryContentHost(
         SettingsCategory.CACHE -> CacheManagementContent(
             onClearAll = {
                 controller.activeDialog = SettingDialogState.ConfirmClear(
-                    "すべてのキャッシュの削除",
-                    "局ロゴ・サムネイル・番組表・録画リストのキャッシュをすべて削除します。よろしいですか？",
+                    context.getString(R.string.setting_text_b0d7c61e0e13),
+                    context.getString(R.string.setting_text_65015730ade8),
                 ) {
                     viewModel.clearAllCache()
-                    showToast("すべてのキャッシュを削除しました")
+                    showToast(context.getString(R.string.setting_text_6c6545c03b8e))
                 }
             },
             onClearChannelLogo = {
                 controller.activeDialog = SettingDialogState.ConfirmClear(
-                    "局ロゴキャッシュの削除",
-                    "端末に保存されている局ロゴを削除します。次回表示時に再取得されます。",
+                    context.getString(R.string.setting_text_4bebe0ede09e),
+                    context.getString(R.string.setting_text_8d8f6b2bc9a0),
                 ) {
                     viewModel.clearChannelLogoCache()
-                    showToast("局ロゴキャッシュを削除しました")
+                    showToast(context.getString(R.string.setting_text_4956400650dd))
                 }
             },
             onClearThumbnail = {
                 controller.activeDialog = SettingDialogState.ConfirmClear(
-                    "サムネイルキャッシュの削除",
-                    "番組・録画のサムネイル画像キャッシュを削除します。次回表示時に再取得されます。",
+                    context.getString(R.string.setting_text_09de606804a9),
+                    context.getString(R.string.setting_text_ce915537de5d),
                 ) {
                     viewModel.clearThumbnailCache()
-                    showToast("サムネイルキャッシュを削除しました")
+                    showToast(context.getString(R.string.setting_text_6f128ea22ec9))
                 }
             },
             onClearEpg = {
                 controller.activeDialog = SettingDialogState.ConfirmClear(
-                    "番組表キャッシュの削除",
-                    "保存済みの番組表データを削除します。次回表示時に再取得されます。",
+                    context.getString(R.string.setting_text_b9e497452384),
+                    context.getString(R.string.setting_text_01ad8cec24ed),
                 ) {
                     viewModel.clearEpgCache()
-                    showToast("番組表キャッシュを削除しました")
+                    showToast(context.getString(R.string.setting_text_b3c995917acb))
                 }
             },
             onClearRecording = {
                 controller.activeDialog = SettingDialogState.ConfirmClear(
-                    "録画リストキャッシュの削除",
-                    "端末内に残っている録画リストのキャッシュを削除します。録画リストはサーバーから必要なページだけ取得されます。",
+                    context.getString(R.string.setting_text_7245ad26a5ba),
+                    context.getString(R.string.setting_text_868b24ae87d3),
                 ) {
                     viewModel.triggerFullSync()
-                    showToast("録画リストキャッシュを削除しました")
+                    showToast(context.getString(R.string.setting_text_2945c935750f))
                 }
             },
             // 履歴の削除はキャッシュ一括削除とは独立。グローバル削除では消さない。

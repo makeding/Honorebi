@@ -2,6 +2,9 @@
 
 package com.beeregg2001.komorebi.ui.video.smb
 
+import androidx.compose.ui.res.stringResource
+import com.beeregg2001.komorebi.R
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -103,7 +106,7 @@ fun SmbTopBar(
                             .focusProperties { up = FocusRequester.Cancel },
                         colors = iconButtonColors
                     ) {
-                        Icon(Icons.Default.ArrowBack, "閉じる")
+                        Icon(Icons.Default.ArrowBack, stringResource(R.string.video_close))
                     }
 
                     Spacer(Modifier.width(16.dp))
@@ -165,7 +168,7 @@ fun SmbTopBar(
                                 decorationBox = { innerTextField ->
                                     if (searchQuery.isEmpty()) {
                                         Text(
-                                            text = "ファイル名やキーワードで横断検索...",
+                                            text = stringResource(R.string.video_ui_b4ed37d14366),
                                             color = colors.textSecondary.copy(alpha = 0.6f),
                                             fontSize = 16.sp
                                         )
@@ -183,7 +186,7 @@ fun SmbTopBar(
                         modifier = Modifier.focusProperties { up = FocusRequester.Cancel },
                         colors = iconButtonColors
                     ) {
-                        Icon(Icons.Default.Search, "検索実行")
+                        Icon(Icons.Default.Search, stringResource(R.string.video_search_execute))
                     }
                 }
 
@@ -221,14 +224,14 @@ fun SmbTopBar(
                         },
                     colors = iconButtonColors
                 ) {
-                    Icon(Icons.Default.ArrowBack, "戻る")
+                    Icon(Icons.Default.ArrowBack, stringResource(R.string.video_back))
                 }
 
                 Spacer(Modifier.width(16.dp))
 
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = currentDisplayTitle ?: "SMBサーバー",
+                        text = currentDisplayTitle ?: stringResource(R.string.video_smb_server),
                         style = MaterialTheme.typography.headlineSmall,
                         fontSize = 22.sp,
                         color = colors.textPrimary,
@@ -237,7 +240,7 @@ fun SmbTopBar(
                     )
                     if (activeSearchQuery.isNotEmpty()) {
                         Text(
-                            text = "横断検索結果: $activeSearchQuery",
+                            text = stringResource(R.string.video_cross_search_results, activeSearchQuery),
                             fontSize = 13.sp,
                             color = colors.accent,
                             maxLines = 1
@@ -256,7 +259,7 @@ fun SmbTopBar(
                         },
                     colors = iconButtonColors
                 ) {
-                    Icon(Icons.Default.Sort, "並び替え")
+                    Icon(Icons.Default.Sort, stringResource(R.string.video_sort))
                 }
 
                 Spacer(Modifier.width(16.dp))
@@ -292,7 +295,7 @@ fun SmbTopBar(
 
                         Icon(
                             imageVector = Icons.Default.List,
-                            contentDescription = "リスト表示",
+                            contentDescription = stringResource(R.string.video_ui_9a21e62fe144),
                             tint = if (isListView) activeColor else inactiveColor,
                             modifier = Modifier.size(24.dp)
                         )
@@ -305,7 +308,7 @@ fun SmbTopBar(
                         )
                         Icon(
                             imageVector = Icons.Default.GridView,
-                            contentDescription = "グリッド表示",
+                            contentDescription = stringResource(R.string.video_ui_c0c02c2441f5),
                             tint = if (!isListView) activeColor else inactiveColor,
                             modifier = Modifier.size(24.dp)
                         )
@@ -324,7 +327,7 @@ fun SmbTopBar(
                         },
                     colors = iconButtonColors
                 ) {
-                    Icon(Icons.Default.Search, "横断検索")
+                    Icon(Icons.Default.Search, stringResource(R.string.video_cross_search))
                 }
             }
         }

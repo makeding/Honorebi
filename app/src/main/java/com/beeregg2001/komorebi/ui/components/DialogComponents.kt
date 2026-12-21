@@ -1,6 +1,8 @@
 @file:OptIn(androidx.tv.material3.ExperimentalTvMaterial3Api::class)
 
 package com.beeregg2001.komorebi.ui.components
+import androidx.compose.ui.res.stringResource
+import com.beeregg2001.komorebi.R
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
@@ -124,7 +126,7 @@ fun DialogQrCard(
     contentDescription: String?,
     modifier: Modifier = Modifier,
     size: Dp = 200.dp,
-    placeholder: String = "QRコードを準備中",
+    placeholder: String = stringResource(R.string.components_qr_preparing),
 ) {
     val shape = RoundedCornerShape(12.dp)
     Box(

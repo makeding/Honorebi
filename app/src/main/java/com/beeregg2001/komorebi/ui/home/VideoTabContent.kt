@@ -1,6 +1,10 @@
 @file:OptIn(ExperimentalTvMaterial3Api::class, ExperimentalComposeUiApi::class)
 
 package com.beeregg2001.komorebi.ui.home
+import android.content.Context
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import com.beeregg2001.komorebi.R
 
 import android.os.Build
 import androidx.annotation.RequiresApi
@@ -73,6 +77,7 @@ private enum class PlayerReturnRestoreResult { WAITING, RESTORED, FAILED }
 
 @RequiresApi(Build.VERSION_CODES.O)
 private fun buildRecordedHeroPreview(
+    context: Context,
     program: RecordedProgram,
     history: KonomiHistoryProgram?,
     timeFormat: String,
@@ -105,8 +110,8 @@ private fun buildRecordedHeroPreview(
         duration.takeIf { it > 0 },
     )
     val resumeLabel = when {
-        isCompleted -> "視聴済み"
-        progress != null -> "続きから ${formatDurationBadge(playbackPos)}"
+        isCompleted -> context.getString(R.string.home_watched)
+        progress != null -> context.getString(R.string.home_resume_at, formatDurationBadge(playbackPos))
         else -> null
     }
 
@@ -118,7 +123,7 @@ private fun buildRecordedHeroPreview(
         ),
         metaLine = metaLine,
         description = program.description.ifBlank {
-            if (isNetworkAvailable) "" else "キャッシュ済みの番組情報"
+            if (isNetworkAvailable) "" else context.getString(R.string.home_cached_program)
         },
         progress = progress,
         resumeLabel = resumeLabel,
@@ -128,6 +133,7 @@ private fun buildRecordedHeroPreview(
 
 @RequiresApi(Build.VERSION_CODES.O)
 private fun buildHistoryHeroPreview(
+    context: Context,
     historyItem: KonomiHistoryProgram,
     matchedProgram: RecordedProgram?,
     timeFormat: String,
@@ -168,11 +174,11 @@ private fun buildHistoryHeroPreview(
         description = matchedProgram?.description?.takeIf { it.isNotBlank() }
             ?: historyItem.program.description,
         progress = progress ?: 0.01f,
-        resumeLabel = if (isCompleted) "視聴済み" else "続きから $watchedText",
+        resumeLabel = if (isCompleted) context.getString(R.string.home_watched) else context.getString(R.string.home_resume_at, watchedText),
     )
 }
 
-internal fun buildJellyfinHeroPreview(item: JellyfinVodItem): VideoHeroPreview {
+internal fun buildJellyfinHeroPreview(context: Context, item: JellyfinVodItem): VideoHeroPreview {
     if (item.isAudio || item.isMusicAlbum || item.isMusicArtist || item.isPlaylist) {
         val durationText = if (item.durationMs > 0L) {
             formatDurationBadge(item.durationMs / 1000.0)
@@ -202,7 +208,7 @@ internal fun buildJellyfinHeroPreview(item: JellyfinVodItem): VideoHeroPreview {
         item.isEpisode && item.parentIndexNumber != null && item.indexNumber != null ->
             "S${item.parentIndexNumber}E${item.indexNumber}"
         item.isEpisode && item.indexNumber != null ->
-            "第${item.indexNumber}話"
+            context.getString(R.string.home_episode_number, item.indexNumber)
         else -> null
     }
     val durationText = if (item.durationMs > 0L) {
@@ -215,9 +221,9 @@ internal fun buildJellyfinHeroPreview(item: JellyfinVodItem): VideoHeroPreview {
         "Jellyfin",
     ).joinToString(" · ")
     val resumeLabel = when {
-        item.played -> "視聴済み"
+        item.played -> context.getString(R.string.home_watched)
         item.playbackPositionMs > 5_000L ->
-            "続きから ${formatDurationBadge(item.playbackPositionMs / 1000.0)}"
+            context.getString(R.string.home_resume_at, formatDurationBadge(item.playbackPositionMs / 1000.0))
         else -> null
     }
     return VideoHeroPreview(
@@ -269,6 +275,7 @@ fun VideoTabContent(
     onScrolledChanged: (Boolean) -> Unit = {},
     onNextTab: (() -> Unit)? = null,
 ) {
+    val context = LocalContext.current
     val colors = KomorebiTheme.colors
     val coroutineScope = rememberCoroutineScope()
 
@@ -413,7 +420,7 @@ fun VideoTabContent(
     val seriesFocus = rememberVideoRowFocus(seriesPreviewItems.map { it.displayTitle }, seriesRowState)
 
     val railHeroPreview = remember {
-        VideoHeroPreview(title = "ビデオ")
+        VideoHeroPreview(title = stringResource(R.string.home_extra_6))
     }
 
     var focusedHeroPreview by remember { mutableStateOf<VideoHeroPreview?>(null) }
@@ -730,7 +737,7 @@ fun VideoTabContent(
                             lastFocusedBanner = VideoBannerFocus.RECORDINGS
                             homeViewModel.lastVideoBannerFocus = VideoBannerFocus.RECORDINGS
                             focusedHeroPreview = VideoHeroPreview(
-                                title = "録画リスト",
+                                title = stringResource(R.string.home_extra_7),
                                 metaLine = unwatchedBacklog?.label.orEmpty(),
                             )
                         },
@@ -762,7 +769,7 @@ fun VideoTabContent(
                             lastFocusedBanner = VideoBannerFocus.ON_AIR
                             homeViewModel.lastVideoBannerFocus = VideoBannerFocus.ON_AIR
                             focusedHeroPreview = VideoHeroPreview(
-                                title = "放送中",
+                                title = stringResource(R.string.home_extra_kanji_5),
                             )
                         },
                     )
@@ -796,7 +803,7 @@ fun VideoTabContent(
                             lastFocusedBanner = VideoBannerFocus.SMB
                             homeViewModel.lastVideoBannerFocus = VideoBannerFocus.SMB
                             focusedHeroPreview = VideoHeroPreview(
-                                title = "ファイル",
+                                title = stringResource(R.string.home_extra_8),
                             )
                         },
                     )
@@ -826,8 +833,8 @@ fun VideoTabContent(
                                 lastFocusedCard = null
                                 homeViewModel.lastVideoCardFocus = null
                                 focusedHeroPreview = VideoHeroPreview(
-                                    title = "今夜何見る？ガチャ",
-                                    metaLine = "今期・前期シリーズからランダム抽選",
+                                    title = stringResource(R.string.home_extra_9),
+                                    metaLine = stringResource(R.string.home_random_series),
                                 )
                             },
                         )
@@ -839,7 +846,7 @@ fun VideoTabContent(
                 item {
                     Column {
                         SectionHeader(
-                            title = "最近の録画",
+                            title = stringResource(R.string.home_extra_10),
                             icon = Icons.Default.PlayCircle,
                             modifier = Modifier.padding(
                                 start = TvContentPaddingStart,
@@ -891,6 +898,7 @@ fun VideoTabContent(
                                             recordViewModel.fetchProgramDetail(program.id)
                                         }
                                         focusedHeroPreview = buildRecordedHeroPreview(
+                                            context = context,
                                             program = program,
                                             history = matchedHistory,
                                             timeFormat = timeFormat,
@@ -925,7 +933,7 @@ fun VideoTabContent(
                 item {
                     Column {
                         SectionHeader(
-                            title = "続きから見る",
+                            title = stringResource(R.string.home_extra_11),
                             icon = Icons.Default.PlayCircle,
                             modifier = Modifier.padding(
                                 start = TvContentPaddingStart,
@@ -984,6 +992,7 @@ fun VideoTabContent(
                                             }
                                         }
                                         focusedHeroPreview = buildHistoryHeroPreview(
+                                            context = context,
                                             historyItem = historyItem,
                                             matchedProgram = matchedProgram,
                                             timeFormat = timeFormat,
@@ -1019,7 +1028,7 @@ fun VideoTabContent(
                 item {
                     Column {
                         SectionHeader(
-                            title = "ジャンル別シリーズ",
+                            title = stringResource(R.string.home_extra_12),
                             icon = Icons.Default.VideoLibrary,
                             modifier = Modifier.padding(
                                 start = TvContentPaddingStart,
@@ -1099,7 +1108,7 @@ fun VideoTabContent(
                                         contentAlignment = Alignment.Center,
                                     ) {
                                         Text(
-                                            text = genre ?: "すべて",
+                                            text = genre ?: stringResource(R.string.home_all_genres),
                                             style = MaterialTheme.typography.labelLarge.copy(
                                                 fontWeight = FontWeight.Bold,
                                                 lineHeight = 16.sp,
@@ -1145,7 +1154,7 @@ fun VideoTabContent(
                                         focusedProgramId = null
                                         focusedHeroPreview = VideoHeroPreview(
                                             title = series.displayTitle,
-                                            metaLine = "${series.programCount} エピソード",
+                                            metaLine = stringResource(R.string.home_episode_count, series.programCount),
                                             description = series.description,
                                         )
                                     },
@@ -1248,15 +1257,14 @@ fun VideoTabContent(
             onClearLocalOnly = {
                 showClearAllHistoryDialog = false
                 homeViewModel.clearAllWatchHistory(includeCloud = false) {
-                    showToast("ローカルの視聴履歴を削除しました")
+                    showToast(context.getString(R.string.home_history_local_deleted))
                 }
             },
             onClearLocalAndCloud = {
                 showClearAllHistoryDialog = false
                 homeViewModel.clearAllWatchHistory(includeCloud = true) { result ->
                     showToast(
-                        if (result.isSuccess) "ローカルおよびクラウドの視聴履歴を削除しました"
-                        else "ローカル履歴は削除しましたが、クラウド履歴の削除に失敗しました"
+                        context.getString(if (result.isSuccess) R.string.home_history_all_deleted else R.string.home_history_cloud_failed)
                     )
                 }
             },

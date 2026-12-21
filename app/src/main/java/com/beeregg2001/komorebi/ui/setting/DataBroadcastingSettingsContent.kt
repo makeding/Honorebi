@@ -2,6 +2,8 @@
 
 package com.beeregg2001.komorebi.ui.setting
 
+import com.beeregg2001.komorebi.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
@@ -78,9 +80,9 @@ fun DataBroadcastingSettingsContent(
             fontWeight = FontWeight.Bold,
         )
 
-        SettingsSection("地域・受信機情報") {
+        SettingsSection(stringResource(R.string.setting_text_0098314f5d83)) {
             SettingItem(
-                title = "お住まいの郵便番号",
+                title = stringResource(R.string.setting_text_ab60dbf02869),
                 value = settings.displayZipcode,
                 icon = Icons.Default.LocationOn,
                 modifier = itemModifier(DataBroadcastingItemIndex.ZIPCODE),
@@ -90,7 +92,7 @@ fun DataBroadcastingSettingsContent(
                 },
             )
             SettingItem(
-                title = "お住まいの都道府県",
+                title = stringResource(R.string.setting_text_e600d2c0226d),
                 value = settings.displayPrefecture,
                 icon = Icons.Default.Map,
                 modifier = itemModifier(DataBroadcastingItemIndex.PREFECTURE),
@@ -99,12 +101,12 @@ fun DataBroadcastingSettingsContent(
                     onEditPrefecture()
                 },
             )
-            SectionNote("設定した郵便番号・都道府県をもとに、データ放送の天気予報や地域ニュースなどの地域情報が表示されます。")
+            SectionNote(stringResource(R.string.setting_text_a19e22d68ae5))
         }
 
-        SettingsSection("通信・プライバシー") {
+        SettingsSection(stringResource(R.string.setting_text_ef5981a8c5d2)) {
             SettingItem(
-                title = "データ放送からのインターネット接続を許可",
+                title = stringResource(R.string.setting_text_ae6bd8cf7287),
                 value = if (settings.allowExternalNetwork) "ON" else "OFF",
                 icon = Icons.Default.Public,
                 modifier = itemModifier(DataBroadcastingItemIndex.ALLOW_EXTERNAL_NETWORK),
@@ -113,12 +115,12 @@ fun DataBroadcastingSettingsContent(
                     onToggleAllowExternalNetwork()
                 },
             )
-            SectionNote("オンにすると、双方向番組やネット連携コンテンツを利用できます。視聴データがテレビ局へ送信される場合があるため、通常はオフをおすすめします。")
+            SectionNote(stringResource(R.string.setting_text_7b288bff8deb))
         }
 
-        SettingsSection("リモコン操作・読み込み") {
+        SettingsSection(stringResource(R.string.setting_text_1554e0288c4f)) {
             SettingItem(
-                title = "仮想リモコンバーの表示",
+                title = stringResource(R.string.setting_text_499d27d1f0b5),
                 value = settings.virtualRemoteMode.label,
                 icon = Icons.Default.SettingsRemote,
                 modifier = itemModifier(DataBroadcastingItemIndex.VIRTUAL_REMOTE_MODE),
@@ -128,7 +130,7 @@ fun DataBroadcastingSettingsContent(
                 },
             )
             SettingItem(
-                title = "2Kデータ放送を事前受信（再生5秒後）",
+                title = stringResource(R.string.setting_text_1f69b17a83ea),
                 value = if (settings.preloadB24InBackground) "ON" else "OFF",
                 icon = Icons.Default.SettingsRemote,
                 modifier = itemModifier(DataBroadcastingItemIndex.PRELOAD_B24),
@@ -137,13 +139,13 @@ fun DataBroadcastingSettingsContent(
                     onTogglePreloadB24()
                 },
             )
-            SectionNote("四色キーや数字キーがないリモコンでも操作できる仮想リモコンバーの設定と、2Kライブ再生開始5秒後に裏でデータ放送を事前受信する設定です。動作が重い端末では事前受信をオフにしてください。")
+            SectionNote(stringResource(R.string.setting_text_ae119acead75))
         }
 
-        SettingsSection("保存データ") {
+        SettingsSection(stringResource(R.string.setting_text_32d986c6e77b)) {
             SettingItem(
-                title = "データ放送の保存データをリセット",
-                value = "実行",
+                title = stringResource(R.string.setting_text_cc74ac2cd625),
+                value = stringResource(R.string.setting_text_eb1a2d429c58),
                 icon = Icons.Default.DeleteOutline,
                 modifier = itemModifier(DataBroadcastingItemIndex.RESET_STORAGE),
                 onClick = {
@@ -151,7 +153,7 @@ fun DataBroadcastingSettingsContent(
                     onResetStorage()
                 },
             )
-            SectionNote("データ放送内の設定・ミニゲームの得点・スタンプ等の保存データ（NVRAM）を消去します。郵便番号や都道府県設定は維持されます。")
+            SectionNote(stringResource(R.string.setting_text_4dbe711ab0ec))
         }
     }
 }

@@ -1,6 +1,8 @@
 @file:OptIn(ExperimentalTvMaterial3Api::class)
 
 package com.beeregg2001.komorebi.ui.home
+import androidx.compose.ui.res.stringResource
+import com.beeregg2001.komorebi.R
 
 import android.util.Log
 import androidx.activity.compose.BackHandler
@@ -286,7 +288,7 @@ fun AppsTabContent(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = if (isHiddenCatalog) "非表示一覧" else "${catalogApps.size} アプリ",
+                text = if (isHiddenCatalog) stringResource(R.string.home_ui_7) else stringResource(R.string.home_app_count, catalogApps.size),
                 style = MaterialTheme.typography.titleMedium.tnum,
                 color = colors.textPrimary,
                 fontWeight = FontWeight.SemiBold,
@@ -335,9 +337,9 @@ fun AppsTabContent(
                 ) {
                     Text(
                         text = if (isHiddenCatalog) {
-                            "非表示のアプリはありません"
+                            stringResource(R.string.home_no_hidden_apps)
                         } else {
-                            "表示できるアプリがありません"
+                            stringResource(R.string.home_no_apps)
                         },
                         style = MaterialTheme.typography.titleMedium,
                         color = KomorebiTheme.colors.textSecondary,
@@ -646,7 +648,7 @@ private fun LauncherAppActionDialog(
                         border = Border(BorderStroke(1.dp, colors.borderSubtle), shape = buttonShape),
                         focusedBorder = Border(BorderStroke(TvCardFocusBorderWidth, colors.accent), shape = buttonShape)
                     )
-                ) { Text("閉じる") }
+                ) { Text(stringResource(R.string.home_ui_4)) }
                 Button(
                     onClick = onAppInfo,
                     shape = ButtonDefaults.shape(buttonShape),
@@ -660,7 +662,7 @@ private fun LauncherAppActionDialog(
                         border = Border(BorderStroke(1.dp, colors.borderSubtle), shape = buttonShape),
                         focusedBorder = Border(BorderStroke(TvCardFocusBorderWidth, colors.accent), shape = buttonShape)
                     )
-                ) { Text("アプリ情報") }
+                ) { Text(stringResource(R.string.home_ui_5)) }
                 Button(
                     onClick = onHide,
                     shape = ButtonDefaults.shape(buttonShape),
@@ -674,7 +676,7 @@ private fun LauncherAppActionDialog(
                         border = Border(BorderStroke(1.dp, colors.danger.copy(alpha = 0.35f)), shape = buttonShape),
                         focusedBorder = Border(BorderStroke(TvCardFocusBorderWidth, colors.danger), shape = buttonShape)
                     )
-                ) { Text("非表示へ") }
+                ) { Text(stringResource(R.string.home_ui_6)) }
             }
         },
         dismissButton = {
@@ -692,7 +694,7 @@ private fun LauncherAppActionDialog(
                         border = Border(BorderStroke(1.dp, colors.borderSubtle), shape = buttonShape),
                         focusedBorder = Border(BorderStroke(TvCardFocusBorderWidth, colors.accent), shape = buttonShape)
                     )
-                ) { Text("非表示一覧") }
+                ) { Text(stringResource(R.string.home_ui_7)) }
             }
         }
     )
@@ -753,7 +755,7 @@ private fun HiddenLauncherAppActionDialog(
                         border = Border(BorderStroke(1.dp, colors.borderSubtle), shape = buttonShape),
                         focusedBorder = Border(BorderStroke(TvCardFocusBorderWidth, colors.accent), shape = buttonShape)
                     )
-                ) { Text("閉じる") }
+                ) { Text(stringResource(R.string.home_ui_4)) }
                 Button(
                     onClick = onAppInfo,
                     shape = ButtonDefaults.shape(buttonShape),
@@ -767,7 +769,7 @@ private fun HiddenLauncherAppActionDialog(
                         border = Border(BorderStroke(1.dp, colors.borderSubtle), shape = buttonShape),
                         focusedBorder = Border(BorderStroke(TvCardFocusBorderWidth, colors.accent), shape = buttonShape)
                     )
-                ) { Text("アプリ情報") }
+                ) { Text(stringResource(R.string.home_ui_5)) }
                 Button(
                     onClick = onRestore,
                     shape = ButtonDefaults.shape(buttonShape),
@@ -781,7 +783,7 @@ private fun HiddenLauncherAppActionDialog(
                         border = Border(BorderStroke(1.dp, colors.accent.copy(alpha = 0.35f)), shape = buttonShape),
                         focusedBorder = Border(BorderStroke(TvCardFocusBorderWidth, colors.accent), shape = buttonShape)
                     )
-                ) { Text("表示へ戻す") }
+                ) { Text(stringResource(R.string.home_ui_8)) }
             }
         },
         dismissButton = {}

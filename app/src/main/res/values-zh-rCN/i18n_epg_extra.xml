@@ -1,0 +1,35 @@
+<resources>
+    <string name="epg_extra_1">详细设置</string>
+    <string name="epg_extra_2">搜索条件</string>
+    <string name="epg_extra_3">排除关键词</string>
+    <string name="epg_extra_4">仅搜索节目名</string>
+    <string name="epg_extra_5">仅免费频道</string>
+    <string name="epg_extra_6">仅付费频道</string>
+    <string name="epg_extra_7">全部 (免费·付费)</string>
+    <string name="epg_extra_8">目标广播</string>
+    <string name="epg_extra_9">模糊搜索</string>
+    <string name="epg_extra_10">录像控制</string>
+    <string name="epg_extra_11">不启用</string>
+    <string name="epg_extra_12">仅同一频道</string>
+    <string name="epg_extra_13">所有频道</string>
+    <string name="epg_extra_14">避免重复录像</string>
+    <string name="epg_extra_15">优先级 (1-5)</string>
+    <string name="epg_extra_16">跟随事件接力</string>
+    <string name="epg_extra_17">精准录像</string>
+    <string name="epg_extra_18">取消</string>
+    <string name="epg_extra_19">应用设置</string>
+    <string name="epg_extra_20">详细预约设置</string>
+    <string name="epg_extra_21">修改预约设置</string>
+    <string name="epg_extra_22">启用此预约</string>
+    <string name="epg_extra_23">录后执行批处理</string>
+    <string name="epg_extra_24">无</string>
+    <string name="epg_extra_25">处理中…</string>
+    <string name="epg_extra_26">预约录像</string>
+    <string name="epg_extra_27">更新设置</string>
+    <string name="epg_extra_28">选择要执行的批处理</string>
+    <string name="epg_extra_29">地面数字</string>
+    <string name="epg_extra_30">录像中</string>
+    <string name="epg_extra_31">已预约</string>
+    <string name="epg_extra_32">查看详情</string>
+    <string name="epg_extra_33">跳转到指定日期时间</string>
+</resources>

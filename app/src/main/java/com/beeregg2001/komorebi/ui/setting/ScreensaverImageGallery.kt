@@ -1,5 +1,8 @@
 package com.beeregg2001.komorebi.ui.setting
 
+import androidx.compose.ui.platform.LocalContext
+import com.beeregg2001.komorebi.R
+import androidx.compose.ui.res.stringResource
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -33,6 +36,7 @@ internal fun ScreensaverImageGallery(
     onDelete: suspend (List<String>) -> Unit,
     onDismiss: () -> Unit,
 ) {
+    val context = LocalContext.current
     var selectedUri by remember { mutableStateOf<String?>(null) }
     var lastSelected by remember { mutableIntStateOf(0) }
     val previewIndex = imageUris.indexOf(selectedUri).takeIf { it >= 0 }
@@ -82,18 +86,18 @@ internal fun ScreensaverImageGallery(
             Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(
-                        if (previewIndex == null) "登録画像一覧 (${imageUris.size} 枚)" else "画像 ${previewIndex + 1} / ${imageUris.size}",
+                        if (previewIndex == null) context.getString(R.string.setting_text_0322a74e688a , imageUris.size) else context.getString(R.string.setting_text_eb39a66c82f2 , previewIndex + 1, imageUris.size),
                         modifier = Modifier.weight(1f),
                         style = MaterialTheme.typography.headlineSmall,
                     )
                     if (previewIndex != null) {
-                        Button({ selectedUri = imageUris[previewIndex - 1]; lastSelected = previewIndex - 1 }, enabled = previewIndex > 0, scale = scale) { Text("前へ") }
-                        Button({ selectedUri = imageUris[previewIndex + 1]; lastSelected = previewIndex + 1 }, enabled = previewIndex < imageUris.lastIndex, scale = scale) { Text("次へ") }
-                        Button({ askDelete(listOf(imageUris[previewIndex]), "画像 ${previewIndex + 1}", previewDeleteFocus) }, Modifier.focusRequester(previewDeleteFocus), scale = scale) { Text("削除") }
+                        Button({ selectedUri = imageUris[previewIndex - 1]; lastSelected = previewIndex - 1 }, enabled = previewIndex > 0, scale = scale) { Text(stringResource(R.string.setting_text_09eab5614e07)) }
+                        Button({ selectedUri = imageUris[previewIndex + 1]; lastSelected = previewIndex + 1 }, enabled = previewIndex < imageUris.lastIndex, scale = scale) { Text(stringResource(R.string.setting_text_e572295bb224)) }
+                        Button({ askDelete(listOf(imageUris[previewIndex]), context.getString(R.string.setting_text_28c28633da54 , previewIndex + 1), previewDeleteFocus) }, Modifier.focusRequester(previewDeleteFocus), scale = scale) { Text(stringResource(R.string.setting_text_5cbdf1fd7082)) }
                     } else {
-                        Button({ askDelete(imageUris.toList(), "登録画像 ${imageUris.size} 枚すべて", clearFocus) }, Modifier.focusRequester(clearFocus), enabled = imageUris.isNotEmpty(), scale = scale) { Text("全件削除") }
+                        Button({ askDelete(imageUris.toList(), context.getString(R.string.setting_text_5a0f79cd0d1d , imageUris.size), clearFocus) }, Modifier.focusRequester(clearFocus), enabled = imageUris.isNotEmpty(), scale = scale) { Text(stringResource(R.string.setting_text_27ecc67be15c)) }
                     }
-                    Button(goBack, Modifier.focusRequester(backFocus), scale = scale) { Text(if (previewIndex == null) "閉じる" else "一覧に戻る") }
+                    Button(goBack, Modifier.focusRequester(backFocus), scale = scale) { Text(if (previewIndex == null) context.getString(R.string.setting_text_3da5c1855151) else context.getString(R.string.setting_text_a9b7fced1415)) }
                 }
                 Box(Modifier.weight(1f).fillMaxWidth()) {
                     if (previewIndex != null) {
@@ -101,7 +105,7 @@ internal fun ScreensaverImageGallery(
                             SavedScreensaverImage(imageUris[previewIndex], Modifier.fillMaxSize().testTag("saved-image-preview"), preview = true)
                         }
                     } else if (imageUris.isEmpty()) {
-                        Text("登録画像はありません。設定の「画像を追加」から追加してください", Modifier.align(Alignment.Center))
+                        Text(stringResource(R.string.setting_text_751e9acfb503), Modifier.align(Alignment.Center))
                     } else {
                         LazyVerticalGrid(
                             columns = GridCells.Adaptive(180.dp),
@@ -122,14 +126,14 @@ internal fun ScreensaverImageGallery(
                                     ) {
                                         Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                             SavedScreensaverImage(uri, Modifier.weight(1f).fillMaxWidth(), preview = false)
-                                            Text("画像 ${index + 1}", maxLines = 1)
+                                            Text(context.getString(R.string.setting_text_a806cdbf39fa , index + 1), maxLines = 1)
                                         }
                                     }
                                     Button(
-                                        { lastSelected = index; askDelete(listOf(uri), "画像 ${index + 1}", deleteFocus[index]) },
+                                        { lastSelected = index; askDelete(listOf(uri), context.getString(R.string.setting_text_a806cdbf39fa , index + 1), deleteFocus[index]) },
                                         Modifier.fillMaxWidth().focusRequester(deleteFocus[index]).testTag("delete-image-$index"),
                                         scale = scale,
-                                    ) { Text("削除") }
+                                    ) { Text(stringResource(R.string.setting_text_5cbdf1fd7082)) }
                                 }
                             }
                         }
@@ -146,14 +150,14 @@ internal fun ScreensaverImageGallery(
             LaunchedEffect(Unit) { withFrameNanos { }; cancelFocus.safeRequestFocus("ScreensaverGallery_DeleteCancel") }
             Surface(Modifier.widthIn(max = 480.dp).testTag("delete-image-confirmation"), shape = RoundedCornerShape(20.dp)) {
                 Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    Text("${deletionLabel}を削除しますか？", style = MaterialTheme.typography.titleLarge)
-                    Text("元の画像ファイルは削除されません", style = MaterialTheme.typography.bodyMedium)
+                    Text(context.getString(R.string.setting_text_b450a9c4b3cb , deletionLabel), style = MaterialTheme.typography.titleLarge)
+                    Text(stringResource(R.string.setting_text_e6be3a824937), style = MaterialTheme.typography.bodyMedium)
                     Box(Modifier.fillMaxWidth().height(80.dp), contentAlignment = Alignment.CenterStart) {
-                        if (deleting) Text("削除中…")
-                        else if (deleteFailure != null) Text("削除できません: $deleteFailure", maxLines = 3, overflow = TextOverflow.Ellipsis)
+                        if (deleting) Text(stringResource(R.string.setting_text_8d2e5bd8540a))
+                        else if (deleteFailure != null) Text(context.getString(R.string.setting_text_d06bd36b0e77 , deleteFailure), maxLines = 3, overflow = TextOverflow.Ellipsis)
                     }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.End)) {
-                        Button(cancel, Modifier.focusRequester(cancelFocus), enabled = !deleting, scale = scale) { Text("キャンセル") }
+                        Button(cancel, Modifier.focusRequester(cancelFocus), enabled = !deleting, scale = scale) { Text(stringResource(R.string.setting_text_269b0f92e460)) }
                         Button(
                             onClick = {
                                 if (!deleting) {
@@ -167,7 +171,7 @@ internal fun ScreensaverImageGallery(
                                             deletion = null
                                         } catch (failure: CancellationException) { throw failure }
                                         catch (failure: Exception) {
-                                            deleteFailure = failure.localizedMessage ?: "保存先に書き込めません。再試行してください。"
+                                            deleteFailure = failure.localizedMessage ?: context.getString(R.string.setting_text_c5e38b92d27b)
                                         }
                                         finally { deleting = false }
                                         if (deleteFailure != null) {
@@ -180,7 +184,7 @@ internal fun ScreensaverImageGallery(
                             enabled = !deleting,
                             modifier = Modifier.focusRequester(confirmFocus).testTag("confirm-image-delete"),
                             scale = scale,
-                        ) { Text(if (deleteFailure == null) "削除" else "再試行") }
+                        ) { Text(if (deleteFailure == null) context.getString(R.string.setting_text_5cbdf1fd7082) else context.getString(R.string.setting_text_5213848aa02c)) }
                     }
                 }
             }
@@ -190,6 +194,7 @@ internal fun ScreensaverImageGallery(
 
 @Composable
 private fun SavedScreensaverImage(uri: String, modifier: Modifier, preview: Boolean) {
+    val context = LocalContext.current
     var failure by remember(uri) { mutableStateOf<String?>(null) }
     var loading by remember(uri) { mutableStateOf(true) }
     var attempt by remember(uri) { mutableIntStateOf(0) }
@@ -202,16 +207,16 @@ private fun SavedScreensaverImage(uri: String, modifier: Modifier, preview: Bool
                 modifier = Modifier.fillMaxSize(),
                 onLoading = { loading = true; failure = null },
                 onSuccess = { loading = false; failure = null },
-                onError = { loading = false; failure = it.result.throwable.localizedMessage ?: "画像を読み取れません" },
+                onError = { loading = false; failure = it.result.throwable.localizedMessage ?: context.getString(R.string.setting_text_60f053627d98) },
             )
         }
-        if (loading) Text("読み込み中", style = MaterialTheme.typography.bodySmall)
+        if (loading) Text(stringResource(R.string.setting_text_7267ab51196c), style = MaterialTheme.typography.bodySmall)
         if (failure != null) {
             Column(Modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("画像を表示できません", style = MaterialTheme.typography.bodyMedium)
+                Text(stringResource(R.string.setting_text_b8f8c175a765), style = MaterialTheme.typography.bodyMedium)
                 if (preview) {
                     Text(failure.orEmpty(), maxLines = 3, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
-                    Button({ loading = true; failure = null; attempt++ }, scale = ButtonDefaults.scale(focusedScale = 1f)) { Text("再読み込み") }
+                    Button({ loading = true; failure = null; attempt++ }, scale = ButtonDefaults.scale(focusedScale = 1f)) { Text(stringResource(R.string.setting_text_60c8aac01086)) }
                 }
             }
         }

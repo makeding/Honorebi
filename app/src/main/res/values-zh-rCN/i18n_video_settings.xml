@@ -1,0 +1,17 @@
+<resources>
+    <string name="video_setting_0d8619aae051">设置</string>
+    <string name="video_setting_17efc6654ed2">显示</string>
+    <string name="video_setting_189ce6ccef55">播放速度</string>
+    <string name="video_setting_398c60dd03b2">副音轨</string>
+    <string name="video_setting_3ac909bffc99">启用</string>
+    <string name="video_setting_3db9ca49efae">实时弹幕</string>
+    <string name="video_setting_4396e0a7306d">选择画质</string>
+    <string name="video_setting_60033a3bf561">字幕</string>
+    <string name="video_setting_6a10512c07f5">主音轨</string>
+    <string name="video_setting_75e2d9ed8667">播放器设置</string>
+    <string name="video_setting_8389c10f44c0">隐藏</string>
+    <string name="video_setting_97074acc36cd">画质</string>
+    <string name="video_setting_a41c44bad1a7">切换音轨</string>
+    <string name="video_setting_d4790bc9b8f7">L 形裁剪</string>
+    <string name="video_setting_f0881e3f0752">跳过广告</string>
+</resources>

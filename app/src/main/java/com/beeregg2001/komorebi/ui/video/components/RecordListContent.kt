@@ -2,6 +2,9 @@
 
 package com.beeregg2001.komorebi.ui.video.components
 
+import androidx.compose.ui.res.stringResource
+import com.beeregg2001.komorebi.R
+
 import android.annotation.SuppressLint
 import android.os.Build
 import androidx.annotation.RequiresApi
@@ -361,7 +364,7 @@ fun RecordListContent(
 
                                 SideMenuItem(
                                     icon = Icons.Default.PlayArrow,
-                                    label = "再生する",
+                                    label = stringResource(R.string.video_ui_a5e8404bd205),
                                     isExpanded = true,
                                     modifier = Modifier
                                         .focusRequester(menuFirstItemRequester)
@@ -373,7 +376,7 @@ fun RecordListContent(
                                 Spacer(Modifier.height(12.dp))
                                 SideMenuItem(
                                     icon = Icons.Default.Replay,
-                                    label = "最初から再生",
+                                    label = stringResource(R.string.video_ui_1dff0ba0b3cd),
                                     isExpanded = true,
                                     modifier = Modifier.focusProperties {
                                         right = FocusRequester.Cancel
@@ -382,7 +385,7 @@ fun RecordListContent(
                                 Spacer(Modifier.height(12.dp))
                                 SideMenuItem(
                                     icon = Icons.Default.Info,
-                                    label = "番組詳細",
+                                    label = stringResource(R.string.video_ui_dbe3b73f6ed6),
                                     isExpanded = true,
                                     modifier = Modifier
                                         .focusRequester(detailButtonFocusRequester)
@@ -397,7 +400,7 @@ fun RecordListContent(
                                 Spacer(Modifier.height(12.dp))
                                 SideMenuItem(
                                     icon = Icons.Default.LibraryBooks,
-                                    label = "シリーズ検索",
+                                    label = stringResource(R.string.video_ui_d157ac324677),
                                     isExpanded = true,
                                     modifier = Modifier.focusProperties {
                                         right = FocusRequester.Cancel
@@ -416,7 +419,7 @@ fun RecordListContent(
                                     val inMylist = focusedProgram!!.id in mylistProgramIds
                                     SideMenuItem(
                                         icon = if (inMylist) Icons.Default.Bookmark else Icons.Default.BookmarkBorder,
-                                        label = if (inMylist) "マイリストから削除" else "マイリストに追加",
+                                        label = stringResource(if (inMylist) R.string.video_mylist_remove else R.string.video_mylist_add),
                                         isExpanded = true,
                                         modifier = Modifier.focusProperties {
                                             right = FocusRequester.Cancel
@@ -430,7 +433,7 @@ fun RecordListContent(
                                 // ★ 新規追加: 自動予約ボタン
                                 SideMenuItem(
                                     icon = if (isAlreadyAutoReserved) Icons.Default.Check else Icons.Default.Schedule,
-                                    label = if (isAlreadyAutoReserved) "自動予約済み" else "この番組を自動予約",
+                                    label = stringResource(if (isAlreadyAutoReserved) R.string.video_auto_reserved else R.string.video_auto_reserve),
                                     isExpanded = true,
                                     modifier = Modifier.focusProperties {
                                         right = FocusRequester.Cancel
@@ -447,7 +450,7 @@ fun RecordListContent(
                                 Spacer(Modifier.height(12.dp))
                                 SideMenuItem(
                                     icon = Icons.Default.Delete,
-                                    label = "削除する",
+                                    label = stringResource(R.string.video_ui_146915ec6ba4),
                                     isExpanded = true,
                                     modifier = Modifier.focusProperties {
                                         down = FocusRequester.Cancel; right = FocusRequester.Cancel

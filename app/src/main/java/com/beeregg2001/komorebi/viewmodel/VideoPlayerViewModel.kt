@@ -60,6 +60,7 @@ data class QuickVideoCandidates(
 
 @HiltViewModel
 class VideoPlayerViewModel @Inject constructor(
+    @dagger.hilt.android.qualifiers.ApplicationContext private val context: android.content.Context,
     private val recordProvider: RecordProvider,
     private val historyRepository: WatchHistoryRepository,
     private val settingsRepository: SettingsRepository,
@@ -293,7 +294,7 @@ class VideoPlayerViewModel @Inject constructor(
             }.onFailure {
                 if (it is CancellationException && it !is TimeoutCancellationException) throw it
                 _programDetailRequest.value = ProgramDetailRequest(
-                    videoId, error = com.beeregg2001.komorebi.ui.video.player.programDetailFailureMessage(it))
+                    videoId, error = com.beeregg2001.komorebi.ui.video.player.programDetailFailureMessage(context, it))
                 Log.e(TAG, "Failed to fetch program detail", it)
             }
         }

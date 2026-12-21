@@ -1,5 +1,8 @@
 package com.beeregg2001.komorebi.ui.player
 
+import androidx.compose.ui.res.stringResource
+import com.beeregg2001.komorebi.R
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -39,8 +42,8 @@ sealed interface PlaybackSourceRequest {
 fun PlaybackSourceFeedback(
     request: PlaybackSourceRequest,
     modifier: Modifier = Modifier,
-    loadingText: String = "再生を読み込んでいます…",
-    failureText: String = "再生を開始できませんでした。",
+    loadingText: String = stringResource(R.string.player_loading_playback),
+    failureText: String = stringResource(R.string.player_playback_failed),
     onRetry: () -> Unit,
     onBack: (() -> Unit)? = null,
 ) {
@@ -56,6 +59,8 @@ fun PlaybackSourceFeedback(
         return
     }
     val retryFocus = remember { FocusRequester() }
+    val pendingDescription = stringResource(R.string.player_loading_state)
+    val retryDescription = stringResource(R.string.player_retry_state)
     val hasFailure = failure != null
     Column(
         modifier.width(640.dp).height(272.dp)
@@ -77,15 +82,15 @@ fun PlaybackSourceFeedback(
                 modifier = Modifier.focusRequester(retryFocus).width(144.dp)
                     .testTag("playback-source-retry").semantics {
                         if (pending || failure == null) disabled()
-                        stateDescription = if (pending) "読み込み中" else "再試行できます"
+                        stateDescription = if (pending) pendingDescription else retryDescription
                     },
-            ) { Text("再試行") }
+            ) { Text(stringResource(R.string.player_retry)) }
             if (onBack != null) {
                 Button(
                     onClick = onBack,
                     modifier = Modifier.width(144.dp)
                         .testTag("playback-source-back"),
-                ) { Text("戻る") }
+                ) { Text(stringResource(R.string.player_back)) }
             }
         }
     }

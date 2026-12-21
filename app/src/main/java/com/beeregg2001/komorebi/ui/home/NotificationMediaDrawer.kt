@@ -1,6 +1,8 @@
 @file:OptIn(ExperimentalTvMaterial3Api::class, ExperimentalComposeUiApi::class)
 
 package com.beeregg2001.komorebi.ui.home
+import androidx.compose.ui.res.stringResource
+import com.beeregg2001.komorebi.R
 
 import android.os.Build
 import android.os.SystemClock
@@ -305,7 +307,7 @@ fun NotificationMediaDrawer(
                                 modifier = Modifier.size(22.dp),
                             )
                             Text(
-                                text = "通知・メディア",
+                                text = stringResource(R.string.home_ui_1),
                                 style = MaterialTheme.typography.headlineSmall,
                                 fontWeight = FontWeight.Bold,
                                 color = colors.textPrimary,
@@ -343,7 +345,7 @@ fun NotificationMediaDrawer(
                             val hasAnyMedia = internalNowPlaying != null || uiState.externalMediaSessions.isNotEmpty()
                             if (hasAnyMedia) {
                                 item(key = "media_section_header") {
-                                    NotificationDrawerSectionLabel("再生中")
+                                    NotificationDrawerSectionLabel(stringResource(R.string.home_extra_kanji_6))
                                 }
                             }
 
@@ -377,9 +379,9 @@ fun NotificationMediaDrawer(
                             // 3. Notifications section
                             item(key = "notifications_section_header") {
                                 val headerText = if (regularNotifications.isNotEmpty()) {
-                                    "通知 (${regularNotifications.size})"
+                                    stringResource(R.string.home_notification_number, regularNotifications.size)
                                 } else {
-                                    "通知"
+                                    stringResource(R.string.home_notification_header)
                                 }
                                 NotificationDrawerSectionLabel(headerText)
                             }
@@ -393,7 +395,7 @@ fun NotificationMediaDrawer(
                                             .testTag(EMPTY_NOTIFICATIONS_TEST_TAG),
                                     ) {
                                         Text(
-                                            text = "新しい通知はありません",
+                                            text = stringResource(R.string.home_ui_2),
                                             style = MaterialTheme.typography.bodyMedium,
                                             color = colors.textSecondary,
                                         )
@@ -479,7 +481,7 @@ fun NotificationMediaDrawer(
                         ) {
                             if (uiState.clearableCount > 0) {
                                 NotificationDrawerFooterButton(
-                                    label = "すべて消去",
+                                    label = stringResource(R.string.home_notification_text_1),
                                     icon = Icons.Default.ClearAll,
                                     onClick = {
                                         onClearAllNotifications()
@@ -495,7 +497,7 @@ fun NotificationMediaDrawer(
                                 )
                             }
                             NotificationDrawerFooterButton(
-                                label = "閉じる",
+                                label = stringResource(R.string.home_notification_text_2),
                                 icon = Icons.Default.Close,
                                 onClick = onDismiss,
                                 modifier = Modifier
@@ -532,7 +534,7 @@ private fun OngoingNotificationsToggleRow(
     val interactionSource = remember { MutableInteractionSource() }
     val isFocused by interactionSource.collectIsFocusedAsState()
     val shape = RoundedCornerShape(10.dp)
-    val actionLabel = if (isCollapsed) "表示" else "折りたたむ"
+    val actionLabel = if (isCollapsed) stringResource(R.string.home_extra_kanji_7) else stringResource(R.string.home_notification_text_3)
     val actionIcon = if (isCollapsed) Icons.Default.ExpandMore else Icons.Default.ExpandLess
 
     Surface(
@@ -571,7 +573,7 @@ private fun OngoingNotificationsToggleRow(
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Text(
-                text = "常駐通知 ($ongoingCount)",
+                text = stringResource(R.string.home_ongoing_notification_count, ongoingCount),
                 style = MaterialTheme.typography.labelLarge.tnum,
                 fontWeight = FontWeight.SemiBold,
                 color = if (isFocused) colors.textPrimary else colors.textSecondary,
@@ -631,7 +633,7 @@ private fun PermissionMissingCard(
                     .size(18.dp),
             )
             Text(
-                text = "通知・外部メディア連携が未許可です（$ERROR_CODE_NOTIFICATION_ACCESS_REQUIRED）",
+                text = stringResource(R.string.home_notification_permission_error, ERROR_CODE_NOTIFICATION_ACCESS_REQUIRED),
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.Bold,
                 color = colors.textPrimary,
@@ -639,13 +641,13 @@ private fun PermissionMissingCard(
         }
 
         Text(
-            text = "Android TV の通知アクセスを許可すると、他アプリで再生中のメディア操作やシステム通知をここで表示できます。",
+            text = stringResource(R.string.home_ui_3),
             style = MaterialTheme.typography.bodySmall,
             color = colors.textSecondary,
         )
 
         NotificationDrawerActionButton(
-            label = "通知アクセス設定を開く",
+            label = stringResource(R.string.home_notification_text_4),
             icon = Icons.Default.Settings,
             onClick = onOpenSettings,
             modifier = Modifier
@@ -663,7 +665,7 @@ private fun PermissionMissingCard(
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 Text(
-                    text = "この端末では通知アクセス設定画面を開けませんでした（$ERROR_CODE_NOTIFICATION_SETTINGS_UNAVAILABLE）。PC から ADB で許可してください。",
+                    text = stringResource(R.string.home_notification_settings_error, ERROR_CODE_NOTIFICATION_SETTINGS_UNAVAILABLE),
                     style = MaterialTheme.typography.bodySmall,
                     color = colors.danger,
                 )
@@ -679,7 +681,7 @@ private fun PermissionMissingCard(
                     )
                 }
                 NotificationDrawerActionButton(
-                    label = "再確認",
+                    label = stringResource(R.string.home_extra_kanji_8),
                     icon = Icons.Default.Refresh,
                     onClick = onRecheck,
                     modifier = Modifier.fillMaxWidth(),
@@ -772,7 +774,7 @@ private fun InternalNowPlayingCard(
                                 .background(colors.accent, CircleShape),
                         )
                         Text(
-                            text = "${state.badgeLabel} · Honorebi",
+                            text = "${if (state.badgeLabel.isBlank()) stringResource(R.string.service_now_playing) else state.badgeLabel} · Honorebi",
                             style = MaterialTheme.typography.labelSmall,
                             color = colors.accent,
                             fontWeight = FontWeight.Bold,
@@ -781,7 +783,7 @@ private fun InternalNowPlayingCard(
                         )
                     }
                     Text(
-                        text = state.title.ifBlank { state.badgeLabel },
+                        text = if (state.title.isNotBlank()) state.title else if (state.badgeLabel.isNotBlank()) state.badgeLabel else stringResource(R.string.service_now_playing),
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold,
                         color = colors.textPrimary,
@@ -808,14 +810,14 @@ private fun InternalNowPlayingCard(
             ) {
                 MediaTransportButton(
                     icon = Icons.Default.SkipPrevious,
-                    contentDescription = "前へ",
+                    contentDescription = stringResource(R.string.home_notification_text_5),
                     enabled = transportEnabled && state.canSkipToPrevious,
                     onClick = { onSendMediaAction?.invoke(MediaTransportAction.SKIP_TO_PREVIOUS) },
                     modifier = Modifier.weight(1f),
                 )
                 MediaTransportButton(
                     icon = if (state.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
-                    contentDescription = if (state.isPlaying) "一時停止" else "再生",
+                    contentDescription = if (state.isPlaying) stringResource(R.string.home_extra_kanji_9) else stringResource(R.string.home_extra_kanji_10),
                     enabled = transportEnabled,
                     isPrimary = true,
                     onClick = { onSendMediaAction?.invoke(MediaTransportAction.PLAY_PAUSE) },
@@ -825,14 +827,14 @@ private fun InternalNowPlayingCard(
                 )
                 MediaTransportButton(
                     icon = Icons.Default.SkipNext,
-                    contentDescription = "次へ",
+                    contentDescription = stringResource(R.string.home_notification_text_6),
                     enabled = transportEnabled && state.canSkipToNext,
                     onClick = { onSendMediaAction?.invoke(MediaTransportAction.SKIP_TO_NEXT) },
                     modifier = Modifier.weight(1f),
                 )
                 MediaTransportButton(
                     icon = Icons.Default.Fullscreen,
-                    contentDescription = "全画面へ戻る",
+                    contentDescription = stringResource(R.string.home_notification_text_7),
                     enabled = true,
                     onClick = onClick,
                     modifier = Modifier
@@ -906,7 +908,7 @@ private fun InternalNowPlayingCard(
                             .background(colors.accent, CircleShape),
                     )
                     Text(
-                        text = "${state.badgeLabel} · Honorebi",
+                        text = "${if (state.badgeLabel.isBlank()) stringResource(R.string.service_now_playing) else state.badgeLabel} · Honorebi",
                         style = MaterialTheme.typography.labelSmall,
                         color = colors.accent,
                         fontWeight = FontWeight.Bold,
@@ -915,7 +917,7 @@ private fun InternalNowPlayingCard(
                     )
                 }
                 Text(
-                    text = state.title.ifBlank { state.badgeLabel },
+                    text = if (state.title.isNotBlank()) state.title else if (state.badgeLabel.isNotBlank()) state.badgeLabel else stringResource(R.string.service_now_playing),
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = if (isFocused) FontWeight.Bold else FontWeight.SemiBold,
                     color = colors.textPrimary,
@@ -935,7 +937,7 @@ private fun InternalNowPlayingCard(
 
             Icon(
                 imageVector = Icons.Default.PlayArrow,
-                contentDescription = "プレイヤーへ戻る",
+                contentDescription = stringResource(R.string.home_notification_text_8),
                 tint = if (isFocused) colors.accent else colors.textSecondary,
                 modifier = Modifier.size(22.dp),
             )
@@ -955,9 +957,9 @@ private fun ExternalMediaSessionCard(
     val cardShape = RoundedCornerShape(12.dp)
     val playPauseEnabled = if (session.isPlaying) session.canPause else session.canPlay
     val statusText = when {
-        session.isPlaying -> "再生中"
-        session.isBuffering -> "読み込み中"
-        else -> "一時停止"
+        session.isPlaying -> stringResource(R.string.home_notification_playing)
+        session.isBuffering -> stringResource(R.string.home_notification_text_9)
+        else -> stringResource(R.string.home_notification_paused)
     }
 
     Column(
@@ -1084,14 +1086,14 @@ private fun ExternalMediaSessionCard(
         ) {
             MediaTransportButton(
                 icon = Icons.Default.SkipPrevious,
-                contentDescription = "前へ",
+                contentDescription = stringResource(R.string.home_notification_text_5),
                 enabled = session.canSkipToPrevious,
                 onClick = { onSendMediaAction(MediaTransportAction.SKIP_TO_PREVIOUS) },
                 modifier = Modifier.weight(1f),
             )
             MediaTransportButton(
                 icon = if (session.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
-                contentDescription = if (session.isPlaying) "一時停止" else "再生",
+                contentDescription = if (session.isPlaying) stringResource(R.string.home_extra_kanji_9) else stringResource(R.string.home_extra_kanji_10),
                 enabled = playPauseEnabled,
                 isPrimary = true,
                 onClick = {
@@ -1111,14 +1113,14 @@ private fun ExternalMediaSessionCard(
             )
             MediaTransportButton(
                 icon = Icons.Default.SkipNext,
-                contentDescription = "次へ",
+                contentDescription = stringResource(R.string.home_notification_text_6),
                 enabled = session.canSkipToNext,
                 onClick = { onSendMediaAction(MediaTransportAction.SKIP_TO_NEXT) },
                 modifier = Modifier.weight(1f),
             )
             MediaTransportButton(
                 icon = Icons.AutoMirrored.Filled.OpenInNew,
-                contentDescription = "アプリを開く",
+                contentDescription = stringResource(R.string.home_notification_text_10),
                 enabled = true,
                 onClick = onOpenApp,
                 modifier = Modifier
@@ -1341,7 +1343,7 @@ private fun NotificationRowItem(
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Icon(
                         imageVector = Icons.Default.Close,
-                        contentDescription = "消去",
+                        contentDescription = stringResource(R.string.home_extra_kanji_11),
                         tint = if (isDismissFocused) colors.danger else colors.textSecondary,
                         modifier = Modifier.size(18.dp),
                     )

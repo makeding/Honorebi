@@ -1,5 +1,7 @@
 package com.beeregg2001.komorebi.ui.setting
 
+import com.beeregg2001.komorebi.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -37,7 +39,7 @@ fun HonomiLogoutDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
             cancelFocus.safeRequestFocusWithRetry("HonomiLogoutDialog_Cancel")
         }
         ThemedDialogSurface(width = 420.dp) {
-            Text("HonomiTV からログアウトしますか？", style = MaterialTheme.typography.headlineSmall)
+            Text(stringResource(R.string.setting_text_e552b9aaf4c6), style = MaterialTheme.typography.headlineSmall)
             Spacer(Modifier.height(24.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 DialogActionButton(
@@ -54,7 +56,7 @@ fun HonomiLogoutDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
                         }
                     },
                     modifier = Modifier.weight(1f).testTag("honomi-logout-confirm"),
-                ) { Text("ログアウト") }
+                ) { Text(stringResource(R.string.setting_text_33dedd9357ad)) }
             }
         }
     }

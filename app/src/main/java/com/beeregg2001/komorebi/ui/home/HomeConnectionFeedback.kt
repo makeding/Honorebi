@@ -1,6 +1,8 @@
 @file:OptIn(androidx.tv.material3.ExperimentalTvMaterial3Api::class)
 
 package com.beeregg2001.komorebi.ui.home
+import androidx.compose.ui.res.stringResource
+import com.beeregg2001.komorebi.R
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -62,8 +64,7 @@ internal fun homeConnectionFeedbackState(
     )
     hasBackendFailure -> HomeConnectionFeedbackState(
         HomeConnectionFeedbackKind.BackendFailure,
-        backendFailureReason?.takeIf { it.isNotBlank() }
-            ?: "サーバーから最新の情報を取得できませんでした。",
+        backendFailureReason?.takeIf { it.isNotBlank() },
     )
     else -> HomeConnectionFeedbackState(HomeConnectionFeedbackKind.Hidden)
 }
@@ -113,7 +114,7 @@ internal fun HomeConnectionFeedback(
                 )
                 Spacer(Modifier.height(3.dp))
                 ConnectionFailureReason(
-                    reason = state.reason ?: presentation.detail,
+                    reason = state.reason ?: if (state.kind == HomeConnectionFeedbackKind.BackendFailure) stringResource(R.string.home_backend_fetch_failed) else presentation.detail,
                     modifier = Modifier.fillMaxWidth().height(32.dp),
                 )
             }
@@ -127,18 +128,19 @@ private data class HomeConnectionFeedbackPresentation(
     val detail: String,
 )
 
+@Composable
 private fun connectionFeedbackPresentation(
     state: HomeConnectionFeedbackState,
 ): HomeConnectionFeedbackPresentation = when (state.kind) {
     HomeConnectionFeedbackKind.BackendFailure -> HomeConnectionFeedbackPresentation(
         icon = Icons.Default.CloudOff,
-        title = "サーバーに接続できません",
-        detail = "接続設定を確認してください。接続が戻ると自動で更新します。",
+        title = stringResource(R.string.home_backend_connection_failed),
+        detail = stringResource(R.string.home_backend_check_settings),
     )
     HomeConnectionFeedbackKind.Recovering -> HomeConnectionFeedbackPresentation(
         icon = Icons.Default.CloudOff,
-        title = "サーバーへの接続を確認しています…",
-        detail = "キャッシュ済みの情報を表示したまま、自動で更新します。",
+        title = stringResource(R.string.home_backend_checking),
+        detail = stringResource(R.string.home_backend_cached_refresh),
     )
     HomeConnectionFeedbackKind.Hidden -> error("Hidden feedback has no presentation")
 }

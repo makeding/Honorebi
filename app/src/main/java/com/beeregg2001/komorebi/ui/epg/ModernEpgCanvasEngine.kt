@@ -1,6 +1,8 @@
 @file:OptIn(ExperimentalTvMaterial3Api::class)
 
 package com.beeregg2001.komorebi.ui.epg
+import androidx.compose.ui.res.stringResource
+import com.beeregg2001.komorebi.R
 
 import android.os.Build
 import android.util.Log
@@ -117,9 +119,11 @@ fun ModernEpgCanvasEngine_Smooth(
     val clockPainter = rememberVectorPainter(Icons.Default.Schedule)
     val reserveMap = remember(reserves) { reserves.associateBy { it.program.id } }
 
-    val visibleTabs = remember(availableTypes) {
+    val terrestrialLabel = stringResource(R.string.epg_terrestrial)
+    val networkLabel = stringResource(R.string.epg_network)
+    val visibleTabs = remember(availableTypes, terrestrialLabel, networkLabel) {
         val all =
-            listOf("地デジ" to "GR", "BS" to "BS", "CS" to "CS", "BS4K" to "BS4K", "ネット" to "IPTV", "SKY" to "SKY")
+            listOf(terrestrialLabel to "GR", "BS" to "BS", "CS" to "CS", "BS4K" to "BS4K", networkLabel to "IPTV", "SKY" to "SKY")
         if (availableTypes.isEmpty()) all else all.filter { it.second in availableTypes }
     }
     val subTabFocusRequesters =
@@ -166,7 +170,8 @@ fun ModernEpgCanvasEngine_Smooth(
         }
         val epgState = remember(config) { EpgState(config) }
         val textMeasurer = rememberTextMeasurer()
-        val drawer = remember(config, textMeasurer) { EpgDrawer(config, textMeasurer) }
+        val paidLabel = stringResource(R.string.epg_paid)
+        val drawer = remember(config, textMeasurer, paidLabel) { EpgDrawer(config, textMeasurer, paidLabel) }
 
         LaunchedEffect(w, h) { epgState.updateScreenSize(w, h) }
 
@@ -529,7 +534,7 @@ fun EpgHeaderSection(
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    "日時指定",
+                    stringResource(R.string.epg_jump),
                     color = if (isJumpBtnFocused) (if (colors.isDark) Color.Black else Color.White) else colors.textPrimary,
                     fontWeight = FontWeight.SemiBold,
                     fontSize = 15.sp
@@ -643,7 +648,7 @@ fun EpgHeaderSection(
             ) {
                 Icon(
                     imageVector = Icons.Default.Search,
-                    contentDescription = "番組検索",
+                    contentDescription = stringResource(R.string.epg_search),
                     tint = if (isSearchBtnFocused) (if (colors.isDark) Color.Black else Color.White) else colors.textPrimary
                 )
             }

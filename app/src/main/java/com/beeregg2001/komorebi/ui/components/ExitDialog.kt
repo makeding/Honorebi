@@ -17,6 +17,8 @@ import androidx.tv.material3.Text
 import androidx.tv.material3.MaterialTheme
 import com.beeregg2001.komorebi.ui.theme.KomorebiTheme
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.res.stringResource
+import com.beeregg2001.komorebi.R
 
 @Composable
 fun ExitDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
@@ -29,12 +31,12 @@ fun ExitDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
             focusRequester.safeRequestFocusWithRetry("ExitDialog")
         }
         ThemedDialogSurface(width = 420.dp) {
-            Text("アプリを終了しますか？", modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Left,
+            Text(stringResource(R.string.components_exit_question), modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Left,
                 color = colors.textPrimary, style = MaterialTheme.typography.headlineSmall)
             Spacer(Modifier.height(24.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                DialogActionButton(DialogActionRole.Secondary, onDismiss, Modifier.weight(1f)) { Text("キャンセル") }
-                DialogActionButton(DialogActionRole.Primary, onConfirm, Modifier.weight(1f).focusRequester(focusRequester)) { Text("終了") }
+                DialogActionButton(DialogActionRole.Secondary, onDismiss, Modifier.weight(1f)) { Text(stringResource(R.string.components_cancel)) }
+                DialogActionButton(DialogActionRole.Primary, onConfirm, Modifier.weight(1f).focusRequester(focusRequester)) { Text(stringResource(R.string.components_exit)) }
             }
         }
     }

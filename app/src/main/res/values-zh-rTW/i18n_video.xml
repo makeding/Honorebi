@@ -1,0 +1,22 @@
+<resources>
+    <string name="video_text_060196ad8646">沒有對應的字幕檔案 (.ass / .srt)</string>
+    <string name="video_text_20bb205d62eb">從我的最愛移除</string>
+    <string name="video_text_265f5d386d2e">隨機播放</string>
+    <string name="video_text_29e492fe512a">快轉 30 秒</string>
+    <string name="video_text_2e66c3576bf9">立即</string>
+    <string name="video_text_47d7ef1e56b2">沒有符合條件的錄影</string>
+    <string name="video_text_5cbb7d0698e3">將佇列儲存為播放清單</string>
+    <string name="video_text_6dc96d99ab72">載入中…</string>
+    <string name="video_text_836809e0dca9">下一集</string>
+    <string name="video_text_8fc7f899161b">返回</string>
+    <string name="video_text_9cd4ab3e4e5b">沒有錄影節目</string>
+    <string name="video_text_a1059caa95f5">變更畫質</string>
+    <string name="video_text_a3030bf8f16d">儲存</string>
+    <string name="video_text_bca84ea5c65f">取消</string>
+    <string name="video_text_d25e1490afd4">播放</string>
+    <string name="video_text_d3c7bf8db474">目前沒有正在播出的動畫</string>
+    <string name="video_text_ead269ebf3aa">上一集</string>
+    <string name="video_text_f03965da469f">播放清單名稱</string>
+    <string name="video_text_f6c244f98893">關閉</string>
+    <string name="video_text_fb6cc190949d">重試</string>
+</resources>

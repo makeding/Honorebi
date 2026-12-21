@@ -142,7 +142,7 @@ internal fun AccountRecoveryLandingContent(
                             modifier = Modifier.size(15.dp),
                         )
                         Text(
-                            text = "アプリデータ消去後のセットアップ",
+                            text = stringResource(R.string.setting_text_858f90419669),
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.SemiBold,
                             color = colors.accent,
@@ -151,14 +151,14 @@ internal fun AccountRecoveryLandingContent(
                 }
 
                 Text(
-                    text = "アプリがピカピカになりました",
+                    text = stringResource(R.string.setting_text_68aebdf46ac9),
                     style = MaterialTheme.typography.headlineMedium,
                     fontWeight = FontWeight.Bold,
                     color = colors.textPrimary,
                 )
 
                 Text(
-                    text = "アプリのデータが消去されたため、設定やキャッシュは初期状態に戻っています。始める前に、端末に残っていた設定を引き継ぐかお選びください。",
+                    text = stringResource(R.string.setting_text_fceed0e8bab9),
                     style = MaterialTheme.typography.bodyMedium,
                     color = colors.textSecondary,
                 )
@@ -186,7 +186,7 @@ internal fun AccountRecoveryLandingContent(
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         Text(
-                            text = "以前の接続設定・アカウントを引き継ぎますか？",
+                            text = stringResource(R.string.setting_text_d1aa5d251745),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                             color = colors.textPrimary,
@@ -203,20 +203,20 @@ internal fun AccountRecoveryLandingContent(
                             if (!state.userName.isNullOrBlank()) {
                                 RecoveryItemRow(
                                     icon = Icons.Default.Person,
-                                    label = "アカウントログイン",
+                                    label = stringResource(R.string.setting_text_fa7fd28a21ad),
                                     value = state.userName,
                                 )
                             }
                             if (state.connectionLabels.isNotEmpty()) {
                                 RecoveryItemRow(
                                     icon = Icons.Default.SettingsEthernet,
-                                    label = "接続設定",
+                                    label = stringResource(R.string.setting_text_52ca74314ef6),
                                     value = state.connectionLabels.joinToString(" / "),
                                 )
                             }
                             if (state.userName.isNullOrBlank() && state.connectionLabels.isEmpty()) {
                                 Text(
-                                    text = "保存済みのアカウント・接続情報が見つかりました。",
+                                    text = stringResource(R.string.setting_text_b374aba41fd3),
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = colors.textSecondary,
                                 )
@@ -233,7 +233,7 @@ internal fun AccountRecoveryLandingContent(
                                 .testTag("account_recovery_import_button"),
                         ) {
                             Text(
-                                text = if (state.isApplying) "適用しています…" else "以前の接続設定・アカウントを引き継ぐ",
+                                text = if (state.isApplying) stringResource(R.string.setting_text_7a2be222e86c) else stringResource(R.string.setting_text_731e4024b02a),
                                 fontWeight = FontWeight.SemiBold,
                             )
                         }
@@ -246,7 +246,7 @@ internal fun AccountRecoveryLandingContent(
                                 .fillMaxWidth()
                                 .testTag("account_recovery_fresh_button"),
                         ) {
-                            Text("引き継がずに新しく始める")
+                            Text(stringResource(R.string.setting_text_123881c91b6b))
                         }
                     }
                 }
@@ -283,7 +283,7 @@ internal fun AccountRecoveryLandingContent(
                                 )
                             }
                             Text(
-                                text = "次回お困りのときは",
+                                text = stringResource(R.string.setting_text_0dca622adb53),
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = colors.textPrimary,
@@ -291,7 +291,7 @@ internal fun AccountRecoveryLandingContent(
                         }
 
                         Text(
-                            text = "表示の乱れや動作が重いときは、端末の「アプリデータを消去」を行わなくても、アプリ内の「設定 > キャッシュ管理」から各種キャッシュだけを直接削除できます。",
+                            text = stringResource(R.string.setting_text_9ed2d4fd1c01),
                             style = MaterialTheme.typography.bodySmall,
                             color = colors.textSecondary,
                         )
@@ -303,13 +303,13 @@ internal fun AccountRecoveryLandingContent(
                                 .padding(horizontal = 12.dp, vertical = 10.dp),
                             verticalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
-                            CacheHintBullet("すべてのキャッシュを一括削除")
-                            CacheHintBullet("局ロゴ・サムネイルキャッシュ")
-                            CacheHintBullet("番組表・録画リストキャッシュ")
+                            CacheHintBullet(stringResource(R.string.setting_text_d51c79059cb9))
+                            CacheHintBullet(stringResource(R.string.setting_text_7210e3ed0d89))
+                            CacheHintBullet(stringResource(R.string.setting_text_f155ca3b1cfd))
                         }
 
                         Text(
-                            text = "※ キャッシュ削除では接続設定やアカウント情報は消えません。",
+                            text = stringResource(R.string.setting_text_af2c1bd37721),
                             style = MaterialTheme.typography.bodySmall,
                             color = colors.textMuted,
                         )

@@ -6,6 +6,9 @@
 
 package com.beeregg2001.komorebi.ui.video.player
 
+import androidx.compose.ui.res.stringResource
+import com.beeregg2001.komorebi.R
+
 import android.graphics.Bitmap
 import android.graphics.drawable.BitmapDrawable
 import android.os.Build
@@ -245,7 +248,7 @@ fun JellyfinAudioPlayerScreen(
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(
-                    text = "再生できる楽曲がありません",
+                    text = stringResource(R.string.video_ui_3938a15367d6),
                     style = MaterialTheme.typography.titleMedium,
                     color = Color.White,
                 )
@@ -260,7 +263,7 @@ fun JellyfinAudioPlayerScreen(
                         focusedContentColor = Color.Black,
                     ),
                 ) {
-                    Text("戻る")
+                    Text(stringResource(R.string.video_text_8fc7f899161b))
                 }
             }
         }
@@ -521,7 +524,7 @@ fun JellyfinAudioPlayerScreen(
 
             override fun onPlayerError(error: PlaybackException) {
                 isBuffering = false
-                playerError = error.localizedMessage ?: "再生中にエラーが発生しました (${error.errorCodeName})"
+                playerError = error.localizedMessage ?: context.getString(R.string.video_playback_error, error.errorCodeName)
             }
         })
         onDispose {
@@ -920,7 +923,7 @@ fun JellyfinAudioPlayerScreen(
             SaveQueueDialog(
                 onSave = { name -> viewModel.saveQueueAsPlaylist(name, queue) },
                 onDismiss = { showSaveQueueDialog = false },
-                onSaved = { showSaveQueueDialog = false; onShowToast("プレイリストを保存しました") },
+                onSaved = { showSaveQueueDialog = false; onShowToast(context.getString(R.string.video_playlist_saved)) },
             )
         }
     }
@@ -1134,7 +1137,7 @@ private fun StandardAudioSplitContent(
                             track.albumName?.takeIf { it.isNotBlank() },
                         ).joinToString(" · ")
                         Text(
-                            text = artistAlbum.ifBlank { "アーティスト不明" },
+                            text = artistAlbum.ifBlank { stringResource(R.string.video_unknown_artist) },
                             style = MaterialTheme.typography.bodyMedium,
                             color = Color.White.copy(alpha = 0.72f),
                             maxLines = 1,
@@ -1144,7 +1147,7 @@ private fun StandardAudioSplitContent(
 
                     AudioTransportIconButton(
                         icon = if (isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
-                        label = if (isFavorite) "お気に入り解除" else "お気に入り登録",
+                        label = stringResource(if (isFavorite) R.string.video_favorite_remove else R.string.video_favorite_add),
                         isActive = isFavorite,
                         activeTint = Color(0xFFFF5C8A),
                         enabled = !isMiniPlayerMode,
@@ -1187,7 +1190,7 @@ private fun StandardAudioSplitContent(
                 ) {
                     AudioTransportIconButton(
                         icon = Icons.Default.Shuffle,
-                        label = if (isShuffled) "シャッフル: ON" else "シャッフル: OFF",
+                        label = stringResource(if (isShuffled) R.string.video_shuffle_on else R.string.video_shuffle_off),
                         isActive = isShuffled,
                         enabled = !isMiniPlayerMode,
                         buttonSize = 42.dp,
@@ -1204,7 +1207,7 @@ private fun StandardAudioSplitContent(
 
                     AudioTransportIconButton(
                         icon = Icons.Default.SkipPrevious,
-                        label = "前の曲",
+                        label = stringResource(R.string.video_ui_a704506e16b7),
                         enabled = !isMiniPlayerMode,
                         buttonSize = 44.dp,
                         iconSize = 22.dp,
@@ -1221,7 +1224,7 @@ private fun StandardAudioSplitContent(
 
                     AudioTransportIconButton(
                         icon = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
-                        label = if (isPlaying) "一時停止" else "再生",
+                        label = stringResource(if (isPlaying) R.string.video_pause else R.string.video_play),
                         isPrimary = true,
                         enabled = !isMiniPlayerMode,
                         buttonSize = 54.dp,
@@ -1239,7 +1242,7 @@ private fun StandardAudioSplitContent(
 
                     AudioTransportIconButton(
                         icon = Icons.Default.SkipNext,
-                        label = "次の曲",
+                        label = stringResource(R.string.video_ui_3f3632470ff1),
                         enabled = !isMiniPlayerMode,
                         buttonSize = 44.dp,
                         iconSize = 22.dp,
@@ -1260,11 +1263,11 @@ private fun StandardAudioSplitContent(
                         } else {
                             Icons.Default.Repeat
                         },
-                        label = when (repeatMode) {
-                            JellyfinAudioRepeatMode.OFF -> "リピート: OFF"
-                            JellyfinAudioRepeatMode.ALL -> "リピート: 全曲"
-                            JellyfinAudioRepeatMode.ONE -> "リピート: 1曲"
-                        },
+                        label = stringResource(when (repeatMode) {
+                            JellyfinAudioRepeatMode.OFF -> R.string.video_repeat_off_label
+                            JellyfinAudioRepeatMode.ALL -> R.string.video_repeat_all_label
+                            JellyfinAudioRepeatMode.ONE -> R.string.video_repeat_one_label
+                        }),
                         isActive = repeatMode != JellyfinAudioRepeatMode.OFF,
                         badgeText = when (repeatMode) {
                             JellyfinAudioRepeatMode.ONE -> "1"
@@ -1295,7 +1298,7 @@ private fun StandardAudioSplitContent(
                 ) {
                     AudioTransportIconButton(
                         icon = Icons.AutoMirrored.Filled.ArrowBack,
-                        label = "戻る",
+                        label = stringResource(R.string.video_ui_8fc7f899161b),
                         enabled = !isMiniPlayerMode,
                         buttonSize = 36.dp,
                         iconSize = 20.dp,
@@ -1309,7 +1312,7 @@ private fun StandardAudioSplitContent(
                     Spacer(Modifier.width(5.dp))
                     AudioTransportIconButton(
                         icon = Icons.Default.PowerSettingsNew,
-                        label = "画面オフ",
+                        label = stringResource(R.string.video_ui_a0bfcbd19033),
                         enabled = !isMiniPlayerMode,
                         buttonSize = 36.dp,
                         iconSize = 20.dp,
@@ -1324,7 +1327,7 @@ private fun StandardAudioSplitContent(
                     )
                     AudioTransportIconButton(
                         icon = Icons.Default.Stop,
-                        label = "再生停止",
+                        label = stringResource(R.string.video_ui_2c13f438de3a),
                         enabled = !isMiniPlayerMode,
                         buttonSize = 36.dp,
                         iconSize = 20.dp,
@@ -1339,7 +1342,7 @@ private fun StandardAudioSplitContent(
                     )
                     AudioTransportIconButton(
                         icon = Icons.Default.Lyrics,
-                        label = "カラオケ (全画面歌詞)",
+                        label = stringResource(R.string.video_ui_0044d43e62f6),
                         enabled = !isMiniPlayerMode,
                         buttonSize = 36.dp,
                         iconSize = 20.dp,
@@ -1359,7 +1362,7 @@ private fun StandardAudioSplitContent(
                     ) {
                     SidePanelTabButton(
                         icon = Icons.Default.Lyrics,
-                        label = "歌詞",
+                        label = stringResource(R.string.video_ui_1ec50a4025f2),
                         selected = activeTab == AudioSidePanelTab.LYRICS,
                         enabled = !isMiniPlayerMode,
                         onClick = { onTabChange(AudioSidePanelTab.LYRICS) },
@@ -1371,7 +1374,7 @@ private fun StandardAudioSplitContent(
                     )
                     SidePanelTabButton(
                         icon = Icons.AutoMirrored.Filled.QueueMusic,
-                        label = "キュー (${queue.size})",
+                        label = stringResource(R.string.video_queue_count, queue.size),
                         selected = activeTab == AudioSidePanelTab.QUEUE,
                         enabled = !isMiniPlayerMode,
                         onClick = { onTabChange(AudioSidePanelTab.QUEUE) },
@@ -1421,7 +1424,7 @@ private fun StandardAudioSplitContent(
                             Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), horizontalArrangement = Arrangement.End) {
                                 AudioTransportIconButton(
                                     icon = Icons.Default.PlaylistAdd,
-                                    label = "キューをプレイリストに保存",
+                                    label = stringResource(R.string.video_ui_5cbb7d0698e3),
                                     enabled = !isMiniPlayerMode && queue.isNotEmpty(),
                                     buttonSize = 36.dp,
                                     iconSize = 20.dp,
@@ -1593,7 +1596,7 @@ private fun AudioQueuePanel(
     if (queue.isEmpty()) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Text(
-                text = "再生キューが空です",
+                text = stringResource(R.string.video_ui_8d65aed46118),
                 style = MaterialTheme.typography.bodyLarge,
                 color = Color.White.copy(alpha = 0.65f),
             )
@@ -2000,7 +2003,7 @@ private fun AudioErrorOverlay(
                         focusedContentColor = Color.Black,
                     ),
                 ) {
-                    Text("再試行")
+                    Text(stringResource(R.string.video_text_fb6cc190949d))
                 }
                 Button(
                     onClick = onBack,
@@ -2011,7 +2014,7 @@ private fun AudioErrorOverlay(
                         focusedContentColor = Color.Black,
                     ),
                 ) {
-                    Text("戻る")
+                    Text(stringResource(R.string.video_text_8fc7f899161b))
                 }
             }
         }

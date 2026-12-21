@@ -1,4 +1,6 @@
 package com.beeregg2001.komorebi.ui.components
+import androidx.compose.ui.res.stringResource
+import com.beeregg2001.komorebi.R
 
 import android.os.Build
 import androidx.annotation.RequiresApi
@@ -62,7 +64,8 @@ fun KeywordConditionCard(
     val badgeTextColor =
         if (isFocused) (if (colors.isDark) Color.White else Color.Black) else colors.background
 
-    val keywordText = searchCondition.keyword.ifEmpty { "(キーワード指定なし)" }
+    val noKeyword = stringResource(R.string.components_no_keyword)
+    val keywordText = searchCondition.keyword.ifEmpty { noKeyword }
 
     // --- チャンネル情報の抽出ロジック ---
     val serviceRanges = searchCondition.serviceRanges
@@ -71,7 +74,7 @@ fun KeywordConditionCard(
     val displayId: String
 
     if (serviceRanges.isNullOrEmpty()) {
-        channelName = "全チャンネル対象"
+        channelName = stringResource(R.string.components_all_channels)
         channelNumberText = ""
         displayId = ""
     } else {
@@ -88,7 +91,7 @@ fun KeywordConditionCard(
                     it.serviceId == firstService.serviceId.toLong()
         }
 
-        channelName = reserveMatch?.name ?: channelMatch?.name ?: "不明なチャンネル"
+        channelName = reserveMatch?.name ?: channelMatch?.name ?: stringResource(R.string.components_unknown_channel)
 
         val num = reserveMatch?.channelNumber ?: channelMatch?.channelNumber ?: ""
         channelNumberText = if (num.isNotEmpty()) "$num " else ""
@@ -111,7 +114,7 @@ fun KeywordConditionCard(
     }
 
     val extraText = if (serviceRanges != null && serviceRanges.size > 1) {
-        " 他${serviceRanges.size - 1}ch"
+        stringResource(R.string.components_extra_channels, serviceRanges.size - 1)
     } else ""
 
     Surface(
@@ -159,7 +162,7 @@ fun KeywordConditionCard(
                 }
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
-                    "優先度",
+                    stringResource(R.string.components_priority),
                     fontSize = 9.sp,
                     color = subTextColor
                 )
@@ -212,7 +215,7 @@ fun KeywordConditionCard(
 
                     if (searchCondition.excludeKeyword.isNotEmpty()) {
                         Text(
-                            text = "   |   除外: ${searchCondition.excludeKeyword}",
+                            text = stringResource(R.string.components_exclude_keyword, searchCondition.excludeKeyword),
                             style = MaterialTheme.typography.bodySmall,
                             color = subTextColor,
                             maxLines = 1,
@@ -248,7 +251,7 @@ fun KeywordConditionCard(
                         )
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(
-                            text = "予約数${condition.reservationCount}件",
+                            text = stringResource(R.string.components_reservation_count, condition.reservationCount),
                             color = if (isFocused) (if (colors.isDark) Color.Black else Color.White) else subTextColor,
                             style = MaterialTheme.typography.labelSmall
                         )
@@ -256,7 +259,7 @@ fun KeywordConditionCard(
                 }
                 Spacer(modifier = Modifier.width(12.dp))
                 Text(
-                    text = if (searchCondition.isEnabled) "有効" else "無効",
+                    text = stringResource(if (searchCondition.isEnabled) R.string.components_enabled else R.string.components_disabled),
                     style = MaterialTheme.typography.bodyMedium,
                     color = if (searchCondition.isEnabled && !isFocused) colors.accent else contentColor,
                     fontWeight = FontWeight.Bold

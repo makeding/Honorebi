@@ -3,6 +3,8 @@
 package com.beeregg2001.komorebi.ui.setting
 
 import android.view.KeyEvent as NativeKeyEvent
+import androidx.compose.ui.res.stringResource
+import com.beeregg2001.komorebi.R
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.ScrollState
@@ -161,7 +163,7 @@ internal fun SettingSidebar(
                         ?: FocusRequester.Default
                     val rowRequester = focusRequesters.categoryRequester(row.category)
                     CategoryItem(
-                        title = row.title,
+                        title = if (row.category == SettingsCategory.DISPLAY) stringResource(R.string.setting_text_0edaedbe0739) else row.title,
                         icon = row.icon,
                         isSelected = controller.selectedCategory == row.category,
                         onFocused = {

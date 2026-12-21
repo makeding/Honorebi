@@ -1,5 +1,8 @@
 package com.beeregg2001.komorebi.ui.player
 
+import androidx.compose.ui.res.stringResource
+import com.beeregg2001.komorebi.R
+
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
@@ -186,7 +189,7 @@ internal fun PlayerLCropOverlay(
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = "L字クロップ",
+                            text = stringResource(R.string.player_crop),
                             style = MaterialTheme.typography.titleMedium,
                             color = colors.textPrimary,
                             fontWeight = FontWeight.Bold
@@ -198,7 +201,7 @@ internal fun PlayerLCropOverlay(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         CropStatusBadge(
-                            text = "倍率 ${crop.zoomPercent.toInt()}%",
+                            text = stringResource(R.string.player_crop_zoom, crop.zoomPercent.toInt()),
                             highlighted = crop.zoomPercent > 100f
                         )
                         CropStatusBadge(
@@ -206,7 +209,7 @@ internal fun PlayerLCropOverlay(
                             highlighted = crop.xPercent != 0f || crop.yPercent != 0f
                         )
                         CropStatusBadge(
-                            text = "起点 ${playerZoomOriginLabel(crop.origin)}",
+                            text = stringResource(R.string.player_crop_origin, playerZoomOriginLabel(crop.origin)),
                             highlighted = false
                         )
                     }
@@ -238,7 +241,7 @@ internal fun PlayerLCropOverlay(
                     ) {
                         CropIconButton(
                             icon = Icons.Default.Remove,
-                            contentDescription = "拡大率を下げる",
+                            contentDescription = stringResource(R.string.player_crop_zoom_out),
                             modifier = Modifier.testTag(CROP_ZOOM_OUT_BUTTON_TEST_TAG)
                         ) {
                             crop.zoomPercent = (crop.zoomPercent - CROP_ZOOM_STEP).coerceAtLeast(100f)
@@ -253,7 +256,7 @@ internal fun PlayerLCropOverlay(
                         )
                         CropIconButton(
                             icon = Icons.Default.Add,
-                            contentDescription = "拡大率を上げる",
+                            contentDescription = stringResource(R.string.player_crop_zoom_in),
                             modifier = Modifier.testTag(CROP_ZOOM_IN_BUTTON_TEST_TAG)
                         ) {
                             crop.zoomPercent = (crop.zoomPercent + CROP_ZOOM_STEP).coerceAtMost(200f)
@@ -262,7 +265,7 @@ internal fun PlayerLCropOverlay(
 
                     // 拡大起点セレクター (2x2コーナー図付き)
                     CropActionChip(
-                        label = "起点: ${playerZoomOriginLabel(crop.origin)}",
+                        label = stringResource(R.string.player_crop_origin_menu, playerZoomOriginLabel(crop.origin)),
                         leadingContent = { contentColor ->
                             ZoomOriginIndicator(
                                 origin = crop.origin,
@@ -280,7 +283,7 @@ internal fun PlayerLCropOverlay(
 
                     // ダイレクト調整開始 (初期フォーカス)
                     CropActionChip(
-                        label = "十字キーで位置調整",
+                        label = stringResource(R.string.player_crop_adjust),
                         icon = Icons.Default.OpenWith,
                         emphasized = true,
                         onClick = { crop.mode = PlayerCropMode.DIRECT_ADJUST },
@@ -313,7 +316,7 @@ internal fun PlayerLCropOverlay(
                     Spacer(modifier = Modifier.weight(1f))
 
                     CropActionChip(
-                        label = "リセット",
+                        label = stringResource(R.string.player_crop_reset),
                         icon = Icons.Default.RestartAlt,
                         onClick = { crop.reset() },
                         modifier = Modifier
@@ -322,7 +325,7 @@ internal fun PlayerLCropOverlay(
                     )
 
                     CropActionChip(
-                        label = "解除",
+                        label = stringResource(R.string.player_crop_clear),
                         icon = Icons.Default.Close,
                         onClick = {
                             crop.isEnabled = false
@@ -335,7 +338,7 @@ internal fun PlayerLCropOverlay(
                     )
 
                     CropActionChip(
-                        label = "完了",
+                        label = stringResource(R.string.player_crop_done),
                         icon = Icons.Default.Check,
                         emphasized = true,
                         onClick = onClose,
@@ -396,14 +399,14 @@ private fun DirectAdjustPillHud(
                 .background(colors.textPrimary.copy(alpha = 0.16f))
         )
 
-        KeyHintBadge(key = "十字", label = "移動")
+        KeyHintBadge(key = stringResource(R.string.player_crop_direction), label = stringResource(R.string.player_crop_move))
         if (inputProfile.centerCyclesZoom) {
-            KeyHintBadge(key = "決定", label = "倍率切替")
+            KeyHintBadge(key = stringResource(R.string.player_crop_ok), label = stringResource(R.string.player_crop_toggle_zoom))
         } else if (inputProfile.supportsZoomKeys) {
-            KeyHintBadge(key = "早送り/巻戻し", label = "倍率")
-            KeyHintBadge(key = "決定", label = "メニュー")
+            KeyHintBadge(key = stringResource(R.string.player_crop_seek), label = stringResource(R.string.player_crop_zoom_label))
+            KeyHintBadge(key = stringResource(R.string.player_crop_ok), label = stringResource(R.string.player_crop_menu))
         }
-        KeyHintBadge(key = "戻る", label = "メニュー")
+        KeyHintBadge(key = stringResource(R.string.player_back), label = stringResource(R.string.player_crop_menu))
     }
 }
 
@@ -624,9 +627,10 @@ private fun nextPlayerZoomOrigin(origin: PlayerZoomOrigin): PlayerZoomOrigin = w
 }
 
 /** 拡大起点の日本語ラベル (ライブ/録画共通) */
-fun playerZoomOriginLabel(origin: PlayerZoomOrigin): String = when (origin) {
-    PlayerZoomOrigin.TopLeft -> "左上"
-    PlayerZoomOrigin.TopRight -> "右上"
-    PlayerZoomOrigin.BottomLeft -> "左下"
-    PlayerZoomOrigin.BottomRight -> "右下"
-}
+@Composable
+fun playerZoomOriginLabel(origin: PlayerZoomOrigin): String = stringResource(when (origin) {
+    PlayerZoomOrigin.TopLeft -> R.string.player_crop_top_left
+    PlayerZoomOrigin.TopRight -> R.string.player_crop_top_right
+    PlayerZoomOrigin.BottomLeft -> R.string.player_crop_bottom_left
+    PlayerZoomOrigin.BottomRight -> R.string.player_crop_bottom_right
+})

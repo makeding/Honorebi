@@ -1,5 +1,8 @@
 package com.beeregg2001.komorebi.ui.video.components
 
+import androidx.compose.ui.res.stringResource
+import com.beeregg2001.komorebi.R
+
 import android.os.Build
 import androidx.annotation.RequiresApi
 import androidx.compose.foundation.background
@@ -267,7 +270,7 @@ fun RecordListItem(
                             )
                     )
                     Text(
-                        text = "録画中",
+                        text = stringResource(R.string.video_ui_b46851bad96b),
                         color = if (isVisualFocused) Color.White else StatusRecordingColor,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Bold,
@@ -276,7 +279,7 @@ fun RecordListItem(
                 }
             } else if (!isPlayable) {
                 Text(
-                    text = "解析中",
+                    text = stringResource(R.string.video_ui_d6b9b28de2c8),
                     color = if (isVisualFocused) Color.White else StatusAnalyzingColor,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Bold,

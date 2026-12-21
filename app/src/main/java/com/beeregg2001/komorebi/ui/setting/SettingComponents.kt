@@ -2,6 +2,8 @@
 
 package com.beeregg2001.komorebi.ui.setting
 
+import com.beeregg2001.komorebi.R
+import androidx.compose.ui.res.stringResource
 import android.graphics.Bitmap
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
@@ -523,7 +525,7 @@ fun InputDialog(
                         .padding(top = 16.dp),
                     horizontalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
-                    DialogActionButton(DialogActionRole.Secondary, { isClosing = true; onDismiss() }, Modifier.weight(1f)) { Text("キャンセル") }
+                    DialogActionButton(DialogActionRole.Secondary, { isClosing = true; onDismiss() }, Modifier.weight(1f)) { Text(stringResource(R.string.setting_text_269b0f92e460)) }
                     DialogActionButton(DialogActionRole.Primary, { isClosing = true; onConfirm(value) }, Modifier.weight(1f)) { Text("OK") }
                 }
             }
@@ -540,6 +542,7 @@ fun HonomiLoginDialog(
     pairing: com.beeregg2001.komorebi.data.model.DeviceAuthRequest?,
     verificationUrl: String?,
 ) {
+    val context = androidx.compose.ui.platform.LocalContext.current
     val colors = KomorebiTheme.colors
     val qrBitmap = verificationUrl?.let { rememberQrBitmap(it, 260, margin = 1) }
     val cancelRequester = remember { FocusRequester() }
@@ -558,7 +561,7 @@ fun HonomiLoginDialog(
     ) {
         ThemedDialogSurface(width = 640.dp) {
             Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
-                Text("HonomiTV とペアリング", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.setting_text_927fa2b923b8), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -569,12 +572,12 @@ fun HonomiLoginDialog(
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         Text(
-                            "QRコードを読み取るか、URLを開いてコードを入力してください。",
+                            context.getString(R.string.setting_text_7f5962766d70),
                             style = MaterialTheme.typography.bodyMedium,
                             color = colors.textSecondary,
                         )
                         if (!verificationUrl.isNullOrBlank()) {
-                            DialogUrlBox(url = verificationUrl, label = "認証URL")
+                            DialogUrlBox(url = verificationUrl, label = context.getString(R.string.setting_text_f9a310eb42e0))
                         }
                         if (pairing != null) {
                             Text(
@@ -591,7 +594,7 @@ fun HonomiLoginDialog(
                     }
                     DialogQrCard(
                         bitmap = qrBitmap,
-                        contentDescription = "HonomiTV 認証QRコード",
+                        contentDescription = context.getString(R.string.setting_text_65ca85866812),
                         size = 200.dp,
                     )
                 }
@@ -601,7 +604,7 @@ fun HonomiLoginDialog(
                         onDismiss,
                         Modifier.weight(1f).focusRequester(cancelRequester),
                         enabled = !isLoading,
-                    ) { Text("キャンセル") }
+                    ) { Text(stringResource(R.string.setting_text_269b0f92e460)) }
                     if (isLoading) CircularProgressIndicator(Modifier.size(36.dp).align(Alignment.CenterVertically))
                 }
             }
@@ -659,7 +662,7 @@ fun LinkQrDialog(
                     DialogActionRole.Secondary,
                     onDismiss,
                     Modifier.fillMaxWidth().focusRequester(closeRequester),
-                ) { Text("閉じる") }
+                ) { Text(stringResource(R.string.setting_text_3da5c1855151)) }
             }
         }
     }
@@ -672,6 +675,7 @@ fun DefaultHomeGuideDialog(
     onOpenHomeSettings: () -> Unit,
     onDismiss: () -> Unit,
 ) {
+    val context = androidx.compose.ui.platform.LocalContext.current
     val colors = KomorebiTheme.colors
     val qrBitmap = rememberQrBitmap(LauncherEnvironmentDetector.TV_TWEAKS_URL, 170)
     val primaryRequester = remember { FocusRequester() }
@@ -692,7 +696,7 @@ fun DefaultHomeGuideDialog(
     val environmentLabel = when (environment) {
         HomeEnvironment.ANDROID_TV -> "Android TV"
         HomeEnvironment.GOOGLE_TV -> "Google TV"
-        HomeEnvironment.UNKNOWN -> "不明なデバイス"
+        HomeEnvironment.UNKNOWN -> context.getString(R.string.setting_text_ce01c698b9f7)
     }
 
     BoxWithConstraints(
@@ -741,7 +745,7 @@ fun DefaultHomeGuideDialog(
                 when (environment) {
                     HomeEnvironment.ANDROID_TV -> {
                         Text(
-                            "システムのホーム設定からこのアプリを既定のホームに指定できます。",
+                            context.getString(R.string.setting_text_56af0059ae49),
                             style = MaterialTheme.typography.bodyMedium,
                             color = colors.textSecondary,
                         )
@@ -749,7 +753,7 @@ fun DefaultHomeGuideDialog(
                             DialogActionRole.Primary,
                             onOpenHomeSettings,
                             Modifier.fillMaxWidth().focusRequester(primaryRequester),
-                        ) { Text("ホーム設定を開く") }
+                        ) { Text(stringResource(R.string.setting_text_7a96ceecbedc)) }
                     }
 
                     HomeEnvironment.GOOGLE_TV -> {
@@ -763,18 +767,18 @@ fun DefaultHomeGuideDialog(
                                 verticalArrangement = Arrangement.spacedBy(12.dp),
                             ) {
                                 Text(
-                                    "Google TV は標準設定から変更できないため、tvtweaks などの ADB ツールで設定します。",
+                                    context.getString(R.string.setting_text_a0f3c2f402b1),
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = colors.textSecondary,
                                 )
                                 DialogUrlBox(
                                     url = LauncherEnvironmentDetector.TV_TWEAKS_URL,
-                                    label = "ガイドURL",
+                                    label = context.getString(R.string.setting_text_3636d11bb6df),
                                 )
                             }
                             DialogQrCard(
                                 bitmap = qrBitmap,
-                                contentDescription = "tvtweaks QRコード",
+                                contentDescription = context.getString(R.string.setting_text_7e61a75717f8),
                                 size = 160.dp,
                             )
                         }
@@ -782,7 +786,7 @@ fun DefaultHomeGuideDialog(
 
                     HomeEnvironment.UNKNOWN -> {
                         Text(
-                            "この端末ではホームアプリの変更がサポートされていない可能性があります。",
+                            context.getString(R.string.setting_text_573cf2666510),
                             style = MaterialTheme.typography.bodyMedium,
                             color = colors.textSecondary,
                         )
@@ -823,7 +827,7 @@ fun DefaultHomeGuideDialog(
                     if (remoteName != null) {
                         availableTvTweaksUpdate = remoteName
                         if (tvTweaksInstallStatus == null) {
-                            tvTweaksInstallStatus = "TVTweaks の新しいバージョン (v$remoteName) があります"
+                            tvTweaksInstallStatus = context.getString(R.string.setting_text_dda15bfd9fe8 , remoteName)
                         }
                     }
                 }
@@ -869,17 +873,17 @@ fun DefaultHomeGuideDialog(
                                         launchIntent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
                                         runCatching { tvTweaksContext.startActivity(launchIntent) }
                                     } else {
-                                        tvTweaksInstallStatus = "TVTweaks を起動できませんでした"
+                                        tvTweaksInstallStatus = context.getString(R.string.setting_text_5534e0d2f28f)
                                     }
                                 },
-                            ) { Text("TVTweaks を開く") }
+                            ) { Text(stringResource(R.string.setting_text_327c56ffeb9e)) }
                         }
                         DialogActionButton(
                             if (installedTvTweaksVersionCode != null) DialogActionRole.Secondary else DialogActionRole.Primary,
                             onClick = {
                                 if (isInstallingTvTweaks) return@DialogActionButton
                                 isInstallingTvTweaks = true
-                                tvTweaksInstallStatus = "TVTweaks をダウンロード中…"
+                                tvTweaksInstallStatus = context.getString(R.string.setting_text_7fd1b7741840)
                                 tvTweaksScope.launch(kotlinx.coroutines.Dispatchers.IO) {
                                     val appContext = tvTweaksContext.applicationContext
                                     try {
@@ -934,9 +938,9 @@ fun DefaultHomeGuideDialog(
                                                                     }
                                                                     isInstallingTvTweaks = false
                                                                     tvTweaksInstallStatus = if (status == android.content.pm.PackageInstaller.STATUS_SUCCESS) {
-                                                                        "TVTweaks のインストールが完了しました"
+                                                                        context.getString(R.string.setting_text_c67393221027)
                                                                     } else {
-                                                                        "インストールに失敗しました ($status)"
+                                                                        context.getString(R.string.setting_text_2f86cad59601 , status)
                                                                     }
                                                                 }
                                                             }
@@ -982,7 +986,7 @@ fun DefaultHomeGuideDialog(
                                             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
                                                 if (!isTvTweaksDisposed.get()) {
                                                     isInstallingTvTweaks = false
-                                                    tvTweaksInstallStatus = "ダウンロードに失敗しました: ${e.message}"
+                                                    tvTweaksInstallStatus = context.getString(R.string.setting_text_1f27fa5937b3 , e.message)
                                                 }
                                             }
                                         }
@@ -992,10 +996,10 @@ fun DefaultHomeGuideDialog(
                         ) {
                             Text(
                                 when {
-                                    isInstallingTvTweaks -> "ダウンロード中…"
-                                    availableTvTweaksUpdate != null -> "TVTweaks を更新 (v$availableTvTweaksUpdate)"
-                                    installedTvTweaksVersionCode != null -> "TVTweaks を再インストール"
-                                    else -> "TVTweaks を直接インストール"
+                                    isInstallingTvTweaks -> context.getString(R.string.setting_text_7d1ba13e8fdc)
+                                    availableTvTweaksUpdate != null -> context.getString(R.string.setting_text_97ecfa02e79d , availableTvTweaksUpdate)
+                                    installedTvTweaksVersionCode != null -> context.getString(R.string.setting_text_dca5a25e42bc)
+                                    else -> context.getString(R.string.setting_text_9a9f979410ed)
                                 },
                             )
                         }
@@ -1004,7 +1008,7 @@ fun DefaultHomeGuideDialog(
                         DialogActionRole.Secondary,
                         onDismiss,
                         Modifier.focusRequester(closeRequester),
-                    ) { Text("閉じる") }
+                    ) { Text(stringResource(R.string.setting_text_3da5c1855151)) }
                 }
             }
         }
@@ -1013,6 +1017,7 @@ fun DefaultHomeGuideDialog(
 
 @Composable
 fun BatchInputDialog(onDismiss: () -> Unit, onConfirm: (String, String) -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
     val colors = KomorebiTheme.colors
     var name by remember { mutableStateOf("") }
     var path by remember { mutableStateOf("") }
@@ -1037,26 +1042,26 @@ fun BatchInputDialog(onDismiss: () -> Unit, onConfirm: (String, String) -> Unit)
                 verticalArrangement = Arrangement.spacedBy(20.dp)
             ) {
                 Text(
-                    "バッチの登録",
+                    context.getString(R.string.setting_text_53a2c24b604d),
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold
                 )
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        "バッチ名称",
+                        context.getString(R.string.setting_text_6ac1f4aae5bc),
                         style = MaterialTheme.typography.labelMedium,
                         color = colors.textSecondary
                     )
                     DialogTextField(
                         value = name,
                         onValueChange = { name = it },
-                        placeholder = "例: エンコード実行",
+                        placeholder = context.getString(R.string.setting_text_8ff08747a052),
                         focusRequester = focusRequester
                     )
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        "フルパス",
+                        context.getString(R.string.setting_text_ae0b7c2c374c),
                         style = MaterialTheme.typography.labelMedium,
                         color = colors.textSecondary
                     )
@@ -1072,7 +1077,7 @@ fun BatchInputDialog(onDismiss: () -> Unit, onConfirm: (String, String) -> Unit)
                         .padding(top = 16.dp),
                     horizontalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
-                    DialogActionButton(DialogActionRole.Secondary, { isClosing = true; onDismiss() }, Modifier.weight(1f)) { Text("キャンセル") }
+                    DialogActionButton(DialogActionRole.Secondary, { isClosing = true; onDismiss() }, Modifier.weight(1f)) { Text(stringResource(R.string.setting_text_269b0f92e460)) }
                     DialogActionButton(DialogActionRole.Primary, onClick = {
                             if (name.isNotBlank() && path.isNotBlank()) {
                                 isClosing = true
@@ -1080,7 +1085,7 @@ fun BatchInputDialog(onDismiss: () -> Unit, onConfirm: (String, String) -> Unit)
                             }
                         }, modifier = Modifier.weight(1f),
                         enabled = name.isNotBlank() && path.isNotBlank()
-                    ) { Text("追加") }
+                    ) { Text(stringResource(R.string.setting_text_aec344de806d)) }
                 }
             }
         }
@@ -1093,6 +1098,7 @@ fun SmbManualInputDialog(
     onDismiss: () -> Unit,
     onConfirm: (SmbServer) -> Unit
 ) {
+    val context = androidx.compose.ui.platform.LocalContext.current
     val colors = KomorebiTheme.colors
     var name by remember { mutableStateOf(target?.name ?: "") }
     var ip by remember { mutableStateOf(target?.ip ?: "") }
@@ -1123,7 +1129,7 @@ fun SmbManualInputDialog(
                     .heightIn(max = 500.dp)
             ) {
                 Text(
-                    if (target != null) "SMBサーバーの編集" else "SMBサーバーの追加",
+                    if (target != null) context.getString(R.string.setting_text_316ae6027c15) else context.getString(R.string.setting_text_42f4f354170e),
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.padding(bottom = 20.dp)
@@ -1135,63 +1141,63 @@ fun SmbManualInputDialog(
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
-                            "表示名 (必須)",
+                            context.getString(R.string.setting_text_c689f4f91b72),
                             style = MaterialTheme.typography.labelMedium,
                             color = colors.textSecondary
                         )
                         DialogTextField(
                             value = name,
                             onValueChange = { name = it },
-                            placeholder = "例: リビングのNAS",
+                            placeholder = context.getString(R.string.setting_text_955a7a1e52b4),
                             focusRequester = focusRequester
                         )
                     }
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
-                            "IPアドレス (必須)",
+                            context.getString(R.string.setting_text_eaba6fa7d534),
                             style = MaterialTheme.typography.labelMedium,
                             color = colors.textSecondary
                         )
                         DialogTextField(
                             value = ip,
                             onValueChange = { ip = it },
-                            placeholder = "例: 192.168.1.10"
+                            placeholder = context.getString(R.string.setting_text_160663e97e98)
                         )
                     }
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
-                            "ポート番号",
+                            context.getString(R.string.setting_text_32824544f057),
                             style = MaterialTheme.typography.labelMedium,
                             color = colors.textSecondary
                         )
                         DialogTextField(
                             value = port,
                             onValueChange = { port = it },
-                            placeholder = "例: 445"
+                            placeholder = context.getString(R.string.setting_text_d69fe8fb7a20)
                         )
                     }
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
-                            "ユーザー名 (空ならゲスト)",
+                            context.getString(R.string.setting_text_476ae561eaeb),
                             style = MaterialTheme.typography.labelMedium,
                             color = colors.textSecondary
                         )
                         DialogTextField(
                             value = user,
                             onValueChange = { user = it },
-                            placeholder = "ユーザー名"
+                            placeholder = context.getString(R.string.setting_text_7d25d9bcaa8b)
                         )
                     }
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
-                            "パスワード",
+                            context.getString(R.string.setting_text_a9694dc2e83b),
                             style = MaterialTheme.typography.labelMedium,
                             color = colors.textSecondary
                         )
                         DialogTextField(
                             value = password,
                             onValueChange = { password = it },
-                            placeholder = "パスワード",
+                            placeholder = context.getString(R.string.setting_text_a9694dc2e83b),
                             isPassword = true
                         )
                     }
@@ -1204,7 +1210,7 @@ fun SmbManualInputDialog(
                             .padding(top = 12.dp, bottom = 8.dp),
                         horizontalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
-                        DialogActionButton(DialogActionRole.Secondary, { isClosing = true; onDismiss() }, Modifier.weight(1f)) { Text("キャンセル") }
+                        DialogActionButton(DialogActionRole.Secondary, { isClosing = true; onDismiss() }, Modifier.weight(1f)) { Text(stringResource(R.string.setting_text_269b0f92e460)) }
                         DialogActionButton(DialogActionRole.Primary, onClick = {
                                 if (name.isNotBlank() && ip.isNotBlank()) {
                                     isClosing = true
@@ -1213,7 +1219,7 @@ fun SmbManualInputDialog(
                                 }
                             }, modifier = Modifier.weight(1f),
                             enabled = name.isNotBlank() && ip.isNotBlank()
-                        ) { Text(if (target != null) "保存" else "追加") }
+                        ) { Text(if (target != null) context.getString(R.string.setting_text_fadf24dbc5a9) else context.getString(R.string.setting_text_aec344de806d)) }
                     }
                 }
             }
@@ -1289,7 +1295,7 @@ fun SelectionDialog(
                         DialogActionRole.Secondary,
                         onClick = { isClosing = true; onDismiss() },
                         modifier = Modifier.fillMaxWidth(),
-                    ) { Text("キャンセル") }
+                    ) { Text(stringResource(R.string.setting_text_269b0f92e460)) }
                 }
             }
         }
@@ -1420,12 +1426,12 @@ fun MultiSelectionDialog(
                             DialogActionRole.Secondary,
                             onClick = { isClosing = true; onDismiss() },
                             modifier = Modifier.weight(1f),
-                        ) { Text("キャンセル") }
+                        ) { Text(stringResource(R.string.setting_text_269b0f92e460)) }
                         DialogActionButton(
                             DialogActionRole.Primary,
                             onClick = { isClosing = true; onConfirm(selections) },
                             modifier = Modifier.weight(1f),
-                        ) { Text("確定", fontWeight = FontWeight.Bold) }
+                        ) { Text(stringResource(R.string.setting_text_c02292dd5945), fontWeight = FontWeight.Bold) }
                     }
                 }
             }
@@ -1546,6 +1552,7 @@ fun GeminiSetupDialog(
     onManualInputClick: () -> Unit,
     onDeleteKey: () -> Unit
 ) {
+    val context = androidx.compose.ui.platform.LocalContext.current
     val colors = KomorebiTheme.colors
     var isClosing by remember { mutableStateOf(false) }
     val focusRequester = remember { FocusRequester() }
@@ -1580,7 +1587,7 @@ fun GeminiSetupDialog(
                     )
                     Spacer(Modifier.width(12.dp))
                     Text(
-                        "AIコンシェルジュ連携 (Gemini)",
+                        context.getString(R.string.setting_text_89e6270cb5e1),
                         style = MaterialTheme.typography.headlineSmall,
                         color = colors.textPrimary,
                         fontWeight = FontWeight.Bold
@@ -1604,20 +1611,20 @@ fun GeminiSetupDialog(
                             )
                             Spacer(Modifier.width(8.dp))
                             Text(
-                                if (isKeySet) "設定済み" else "未設定",
+                                if (isKeySet) context.getString(R.string.setting_text_d438a5e4cc65) else context.getString(R.string.setting_text_79aacc634aa7),
                                 style = MaterialTheme.typography.titleMedium,
                                 color = colors.textPrimary,
                                 fontWeight = FontWeight.Bold
                             )
                         }
                         Text(
-                            "同じネットワークの端末で読み取るか、URLを開いてAPIキーを送信",
+                            context.getString(R.string.setting_text_15cad5165385),
                             color = colors.textSecondary,
                             style = MaterialTheme.typography.bodyMedium,
                         )
                         DialogUrlBox(
-                            url = serverUrl ?: "設定ページを準備しています…",
-                            label = "設定URL",
+                            url = serverUrl ?: context.getString(R.string.setting_text_ea70e7f54290),
+                            label = context.getString(R.string.setting_text_740d4ebdb66c),
                         )
                     }
                     DialogQrCard(
@@ -1634,18 +1641,18 @@ fun GeminiSetupDialog(
                         DialogActionRole.Secondary,
                         onClick = { isClosing = true; onDismiss() },
                         modifier = Modifier.focusRequester(focusRequester)
-                    ) { Text(if (isKeySet) "閉じる" else "キャンセル") }
+                    ) { Text(if (isKeySet) context.getString(R.string.setting_text_3da5c1855151) else context.getString(R.string.setting_text_269b0f92e460)) }
                     Spacer(Modifier.width(16.dp))
                     if (isKeySet) {
                         DialogActionButton(
                             DialogActionRole.Destructive,
                             onClick = { isClosing = true; onDeleteKey() },
-                        ) { Text("連携を解除") }
+                        ) { Text(stringResource(R.string.setting_text_5d8c5bf60436)) }
                     } else {
                         DialogActionButton(
                             DialogActionRole.Primary,
                             onClick = { isClosing = true; onManualInputClick() },
-                        ) { Text("手動で入力") }
+                        ) { Text(stringResource(R.string.setting_text_a11e26856aa4)) }
                     }
                 }
             }

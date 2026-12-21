@@ -2,6 +2,8 @@
 
 package com.beeregg2001.komorebi.ui.setting
 
+import com.beeregg2001.komorebi.R
+import androidx.compose.ui.res.stringResource
 import android.media.tv.TvContract
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -154,15 +156,15 @@ internal fun TifChannelDebugDialog(onDismiss: () -> Unit) {
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Text(
-                    "TV入力 チャンネル診断",
+                    stringResource(R.string.setting_tif_debug_title),
                     style = MaterialTheme.typography.titleLarge,
                     color = colors.textPrimary,
                     fontWeight = FontWeight.Bold,
                 )
                 if (result?.isSuccess == true) {
-                    DebugSummaryPill("全 ${channels.size} ch")
-                    DebugSummaryPill("EPG 合計 ${totalEpg} 件")
-                    DebugSummaryPill("ロゴ ${logoAvailableCount} / ${channels.size}")
+                    DebugSummaryPill(stringResource(R.string.setting_tif_debug_channels, channels.size))
+                    DebugSummaryPill(stringResource(R.string.setting_tif_debug_epg, totalEpg))
+                    DebugSummaryPill(stringResource(R.string.setting_tif_debug_logos, logoAvailableCount, channels.size))
                 }
                 Spacer(Modifier.weight(1f))
                 DialogActionButton(
@@ -174,7 +176,7 @@ internal fun TifChannelDebugDialog(onDismiss: () -> Unit) {
                             down = if (channels.isNotEmpty()) firstRowFocus else FocusRequester.Cancel
                         },
                 ) {
-                    Text("閉じる", fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.setting_text_3da5c1855151), fontWeight = FontWeight.Bold)
                 }
             }
 
@@ -185,15 +187,15 @@ internal fun TifChannelDebugDialog(onDismiss: () -> Unit) {
 
             when {
                 result == null -> Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    Text("読み込み中…", color = colors.textSecondary)
+                    Text(stringResource(R.string.setting_text_d1c13ac5cca4), color = colors.textSecondary)
                 }
 
                 result!!.isFailure -> Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    Text("取得できません: ${result!!.exceptionOrNull()?.message}", color = colors.danger)
+                    Text(stringResource(R.string.setting_tif_debug_error, result!!.exceptionOrNull()?.message), color = colors.danger)
                 }
 
                 channels.isEmpty() -> Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    Text("チャンネルがありません", color = colors.textSecondary)
+                    Text(stringResource(R.string.setting_text_1f98e773fd71), color = colors.textSecondary)
                 }
 
                 else -> {
@@ -346,7 +348,7 @@ private fun TifDebugChannelRow(
             )
 
             Text(
-                text = "EPG ${channel.epgCount}件",
+                text = stringResource(R.string.setting_tif_debug_channel_epg, channel.epgCount),
                 color = if (channel.epgCount > 0) colors.textPrimary else colors.textSecondary.copy(alpha = 0.6f),
                 fontSize = 11.sp,
                 fontWeight = FontWeight.SemiBold,

@@ -12,6 +12,7 @@ import android.os.Environment
 import android.os.storage.StorageManager
 import android.provider.MediaStore
 import androidx.core.content.ContextCompat
+import com.beeregg2001.komorebi.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
@@ -43,8 +44,6 @@ internal object ScreensaverImageFiles {
     private const val MAX_IMAGE_BYTES = 64L * 1024 * 1024
     const val ALL_IMAGES_BUCKET_ID = "__ALL__"
     private const val DEFAULT_BUCKET_ID = "__DEFAULT__"
-    private const val DEFAULT_ALBUM_LABEL = "その他の画像"
-    private const val ALL_IMAGES_LABEL = "すべての画像"
     private val extensions = setOf("jpg", "jpeg", "png", "webp", "gif", "bmp", "heic", "heif", "avif")
 
     private data class MediaImageRow(
@@ -105,8 +104,8 @@ internal object ScreensaverImageFiles {
         }
     }
 
-    fun listDirectory(directory: File): List<ScreensaverFileEntry> {
-        val files = directory.listFiles() ?: throw IOException("このフォルダーを読み取れません。画像へのアクセスを許可して再試行してください。")
+    fun listDirectory(context: Context, directory: File): List<ScreensaverFileEntry> {
+        val files = directory.listFiles() ?: throw IOException(context.getString(R.string.screenfiles_list_directory_error))
         return files.filter { !it.name.startsWith(".") && (it.isDirectory || it.extension.lowercase() in extensions) }
             .sortedWith(compareBy<File> { !it.isDirectory }.thenBy(String.CASE_INSENSITIVE_ORDER) { it.name })
             .map { if (it.isDirectory) ScreensaverFileEntry(it.name, directory = it) else ScreensaverFileEntry(it.name, uri = Uri.fromFile(it)) }
@@ -116,16 +115,16 @@ internal object ScreensaverImageFiles {
      * Enumerates image files below one user-selected folder without importing anything.
      * Symlinks are allowed only when their canonical target remains inside [directory].
      */
-    suspend fun folderImages(directory: File): List<Uri> = withContext(Dispatchers.IO) {
+    suspend fun folderImages(context: Context, directory: File): List<Uri> = withContext(Dispatchers.IO) {
         val collectionContext = coroutineContext
         collectionContext.ensureActive()
         val root = try {
             directory.canonicalFile
         } catch (failure: IOException) {
-            throw IOException("選択したフォルダーを読み取れません。アクセスを確認して再試行してください。", failure)
+            throw IOException(context.getString(R.string.screenfiles_selected_folder_error), failure)
         }
         if (!root.isDirectory || !root.canRead()) {
-            throw IOException("選択したフォルダーを読み取れません。アクセスを確認して再試行してください。")
+            throw IOException(context.getString(R.string.screenfiles_selected_folder_error))
         }
 
         val rootPath = root.path
@@ -138,22 +137,22 @@ internal object ScreensaverImageFiles {
             val canonicalFolder = try {
                 folder.canonicalFile
             } catch (failure: IOException) {
-                throw IOException("フォルダーを読み取れません。アクセスを確認して再試行してください。", failure)
+                throw IOException(context.getString(R.string.screenfiles_folder_error), failure)
             }
             if (!isInsideRoot(canonicalFolder)) return
             if (!visitedDirectories.add(canonicalFolder.path)) return
             if (!canonicalFolder.canRead()) {
-                throw IOException("フォルダーを読み取れません。アクセスを確認して再試行してください。")
+                throw IOException(context.getString(R.string.screenfiles_folder_error))
             }
             val children = canonicalFolder.listFiles()
-                ?: throw IOException("フォルダーを読み取れません。アクセスを確認して再試行してください。")
+                ?: throw IOException(context.getString(R.string.screenfiles_folder_error))
             children.sortedWith(compareBy<File, String>(String.CASE_INSENSITIVE_ORDER) { it.name }.thenBy { it.name }).forEach { child ->
                 collectionContext.ensureActive()
                 if (child.name.startsWith(".")) return@forEach
                 val canonicalChild = try {
                     child.canonicalFile
                 } catch (failure: IOException) {
-                    throw IOException("ファイルを読み取れません。アクセスを確認して再試行してください。", failure)
+                    throw IOException(context.getString(R.string.screenfiles_file_error), failure)
                 }
                 if (!isInsideRoot(canonicalChild)) return@forEach
                 if (canonicalChild.isDirectory) {
@@ -221,12 +220,12 @@ internal object ScreensaverImageFiles {
                     val id = if (idIdx >= 0) c.getLong(idIdx) else continue
                     val uri = ContentUris.withAppendedId(collection, id)
                     if (!seenUris.add(uri)) continue
-                    val displayName = (if (nameIdx >= 0) c.getString(nameIdx) else null)?.takeIf { it.isNotBlank() } ?: "画像"
+                    val displayName = (if (nameIdx >= 0) c.getString(nameIdx) else null)?.takeIf { it.isNotBlank() } ?: context.getString(R.string.screenfiles_image)
                     val dateAdded = if (dateIdx >= 0 && !c.isNull(dateIdx)) c.getLong(dateIdx) else 0L
                     val rawBucketId = if (bucketIdIdx >= 0 && !c.isNull(bucketIdIdx)) c.getString(bucketIdIdx) else null
                     val rawBucketName = if (bucketNameIdx >= 0 && !c.isNull(bucketNameIdx)) c.getString(bucketNameIdx) else null
                     val bucketId = rawBucketId?.takeIf { it.isNotBlank() } ?: DEFAULT_BUCKET_ID
-                    val bucketName = rawBucketName?.takeIf { it.isNotBlank() } ?: DEFAULT_ALBUM_LABEL
+                    val bucketName = rawBucketName?.takeIf { it.isNotBlank() } ?: context.getString(R.string.screenfiles_other_images)
                     rows += MediaImageRow(
                         id = id,
                         displayName = displayName,
@@ -240,7 +239,7 @@ internal object ScreensaverImageFiles {
         }
 
         if (!anySucceeded) {
-            throw IOException("画像一覧を読み取れません。再試行してください。")
+            throw IOException(context.getString(R.string.screenfiles_list_images_error))
         }
 
         return rows.sortedWith(compareByDescending<MediaImageRow> { it.dateAdded }.thenByDescending { it.id })
@@ -274,7 +273,7 @@ internal object ScreensaverImageFiles {
                 )
             } else {
                 existing.count += 1
-                if (existing.name == DEFAULT_ALBUM_LABEL && row.bucketName != DEFAULT_ALBUM_LABEL) {
+                if (existing.name == context.getString(R.string.screenfiles_other_images) && row.bucketName != context.getString(R.string.screenfiles_other_images)) {
                     existing.name = row.bucketName
                 }
             }
@@ -283,7 +282,7 @@ internal object ScreensaverImageFiles {
         return buildList(buckets.size + 1) {
             add(
                 ScreensaverFileEntry(
-                    name = ALL_IMAGES_LABEL,
+                    name = context.getString(R.string.screenfiles_all_images),
                     bucketId = ALL_IMAGES_BUCKET_ID,
                     coverUri = rows.first().uri,
                     itemCount = rows.size,
@@ -322,14 +321,14 @@ internal object ScreensaverImageFiles {
     /** A batch either yields every private copy or removes all copies it created. */
     suspend fun import(context: Context, uris: List<Uri>): List<String> = withContext(Dispatchers.IO) {
         val directory = File(context.filesDir, DIRECTORY)
-        check(directory.isDirectory || directory.mkdirs()) { "画像の保存先を作成できません。" }
+        check(directory.isDirectory || directory.mkdirs()) { context.getString(R.string.screenfiles_create_directory_error) }
         val created = mutableListOf<File>()
         try {
             uris.distinct().map { uri ->
                 coroutineContext.ensureActive()
                 val destination = File(directory, UUID.randomUUID().toString())
                 created += destination
-                val input = context.contentResolver.openInputStream(uri) ?: throw IOException("選択した画像を開けません。")
+                val input = context.contentResolver.openInputStream(uri) ?: throw IOException(context.getString(R.string.screenfiles_open_image_error))
                 input.use { source ->
                     destination.outputStream().use { target ->
                         val buffer = ByteArray(8192)
@@ -339,14 +338,14 @@ internal object ScreensaverImageFiles {
                             val count = source.read(buffer)
                             if (count < 0) break
                             total += count
-                            if (total > MAX_IMAGE_BYTES) throw IOException("画像は1枚64 MiB以下にしてください。")
+                            if (total > MAX_IMAGE_BYTES) throw IOException(context.getString(R.string.screenfiles_image_size_error))
                             target.write(buffer, 0, count)
                         }
                     }
                 }
                 val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
                 BitmapFactory.decodeFile(destination.absolutePath, bounds)
-                if (bounds.outWidth <= 0 || bounds.outHeight <= 0) throw IOException("選択したファイルを画像として読み取れません。別の画像を選んでください。")
+                if (bounds.outWidth <= 0 || bounds.outHeight <= 0) throw IOException(context.getString(R.string.screenfiles_invalid_image_error))
                 Uri.fromFile(destination).toString()
             }
         } catch (failure: Throwable) {
@@ -363,7 +362,7 @@ internal object ScreensaverImageFiles {
             if (uri.scheme == "file") {
                 val file = uri.path?.let(::File)?.canonicalFile
                 if (file?.parentFile == ownedDirectory && file.isFile && !file.delete()) {
-                    throw IOException("保存した画像ファイルを削除できません。再試行してください。")
+                    throw IOException(context.getString(R.string.screenfiles_delete_error))
                 }
             } else if (uri.scheme == "content") {
                 runCatching {

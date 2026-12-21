@@ -1,5 +1,8 @@
 package com.beeregg2001.komorebi.ui.player
 
+import androidx.compose.ui.res.stringResource
+import com.beeregg2001.komorebi.R
+
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -38,7 +41,7 @@ fun PlayerChannelLogo(
         contentAlignment = Alignment.Center
     ) {
         if (!loaded) {
-            Text(channelName.ifBlank { "チャンネル情報なし" }, color = Color.White,
+            Text(channelName.ifBlank { stringResource(R.string.player_no_channel) }, color = Color.White,
                 fontSize = 11.sp, maxLines = 2, overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(2.dp).testTag("channel-logo-fallback"))
         }
@@ -67,10 +70,10 @@ fun PlayerProgramPanel(
     feedbackHeight: Dp = 64.dp,
     header: (@Composable () -> Unit)? = null,
     channelAdornment: @Composable RowScope.() -> Unit = {},
-    emptyDetailText: String? = "詳細な番組情報は保存されていません。",
-    emptyDescriptionText: String = "番組の紹介は保存されていません。",
+    emptyDetailText: String? = stringResource(R.string.player_no_details),
+    emptyDescriptionText: String = stringResource(R.string.player_no_description),
     feedback: @Composable RowScope.() -> Unit = {
-        Text("番組情報  ·  上下キーでスクロール  ·  戻るで閉じる", color = Color.White.copy(0.7f))
+        Text(stringResource(R.string.player_program_help), color = Color.White.copy(0.7f))
     }
 ) {
     Box(modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
@@ -83,7 +86,7 @@ fun PlayerProgramPanel(
                 Row(Modifier.fillMaxWidth().height(45.dp), verticalAlignment = Alignment.CenterVertically) {
                     PlayerChannelLogo(logoUrl, channelName, shouldCropLogo, Modifier.size(80.dp, 45.dp))
                     Spacer(Modifier.width(24.dp))
-                    Text(channelName.ifBlank { "チャンネル情報なし" }, color = Color.White.copy(0.8f),
+                    Text(channelName.ifBlank { stringResource(R.string.player_no_channel) }, color = Color.White.copy(0.8f),
                         style = MaterialTheme.typography.titleLarge, maxLines = 1,
                         overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                     channelAdornment()

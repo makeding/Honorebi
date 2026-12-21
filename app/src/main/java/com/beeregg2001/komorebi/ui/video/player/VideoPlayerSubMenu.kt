@@ -2,6 +2,10 @@
 
 package com.beeregg2001.komorebi.ui.video.player
 
+
+import androidx.compose.ui.res.stringResource
+import com.beeregg2001.komorebi.R
+
 import android.view.KeyEvent
 import androidx.activity.compose.BackHandler
 import com.beeregg2001.komorebi.common.safeRequestFocusWithRetry
@@ -101,7 +105,7 @@ fun VideoTopSubMenuUI(
     quickPrograms: List<RecordedProgram>,
     animeChannels: List<Channel> = emptyList(),
     quickSwitchSections: List<QuickSwitchSection> = emptyList(),
-    quickSelectionSubtitle: String = "シリーズ / 録画",
+    quickSelectionSubtitle: String = stringResource(R.string.video_quick_selection),
     backendType: String,
     konomiIp: String,
     konomiPort: String,
@@ -325,7 +329,7 @@ fun VideoTopSubMenuUI(
                     .padding(horizontal = 32.dp, vertical = 8.dp)
             ) {
                 VideoMenuTileItem(
-                    title = "クイック選局",
+                    title = stringResource(R.string.video_library_8febc4fd7fac),
                     icon = Icons.Default.Tv,
                     subtitle = quickSelectionSubtitle,
                     onClick = {
@@ -348,9 +352,9 @@ fun VideoTopSubMenuUI(
                     enabled = quickSelectionEnabled
                 )
                 VideoMenuTileItem(
-                    title = "サムネイル",
+                    title = stringResource(R.string.video_library_312ba97925f4),
                     icon = Icons.Default.GridView,
-                    subtitle = if (thumbnailEnabled) "一覧" else "未生成",
+                    subtitle = stringResource(if (thumbnailEnabled) R.string.video_list else R.string.video_not_generated),
                     onClick = onKeyframeGridToggle,
                     modifier = Modifier
                         .then(if (initialFocusTile == "thumbnail") Modifier.focusRequester(focusRequester) else Modifier)
@@ -359,7 +363,7 @@ fun VideoTopSubMenuUI(
                     enabled = thumbnailEnabled
                 )
                 PlayerAudioTile(
-                    subtitle = if (currentAudioMode == AudioMode.MAIN) "主音声" else "副音声",
+                    subtitle = stringResource(if (currentAudioMode == AudioMode.MAIN) R.string.video_audio_main else R.string.video_audio_sub),
                     onClick = onAudioToggle,
                     style = RecordedPlayerMenuTileStyle,
                     modifier = Modifier
@@ -368,9 +372,9 @@ fun VideoTopSubMenuUI(
                     enabled = audioEnabled,
                 )
                 VideoMenuTileItem(
-                    title = "番組情報",
+                    title = stringResource(R.string.video_library_a995ac40414f),
                     icon = Icons.Default.Info,
-                    subtitle = "詳細を開く",
+                    subtitle = stringResource(R.string.video_library_30a245c090ed),
                     onClick = onProgramInfo,
                     modifier = Modifier
                         .then(if (initialFocusTile == "programInfo") Modifier.focusRequester(focusRequester) else Modifier)
@@ -379,7 +383,7 @@ fun VideoTopSubMenuUI(
                     enabled = programInfoEnabled
                 )
                 VideoMenuTileItem(
-                    title = "画質",
+                    title = stringResource(R.string.video_library_97074acc36cd),
                     icon = Icons.Default.HighQuality,
                     subtitle = currentQuality.label,
                     onClick = {
@@ -399,7 +403,7 @@ fun VideoTopSubMenuUI(
                     enabled = qualityEnabled
                 )
                 VideoMenuTileItem(
-                    title = "再生速度",
+                    title = stringResource(R.string.video_library_189ce6ccef55),
                     icon = Icons.Default.Speed,
                     subtitle = "${currentSpeed}x",
                     onClick = onSpeedToggle,
@@ -410,7 +414,7 @@ fun VideoTopSubMenuUI(
                     enabled = speedEnabled
                 )
                 PlayerSubtitleTile(
-                    subtitle = subtitleSummary ?: if (isSubtitleEnabled) "表示" else "非表示",
+                    subtitle = subtitleSummary ?: stringResource(if (isSubtitleEnabled) R.string.video_visible else R.string.video_hidden),
                     onClick = onSubtitleSettingsClick ?: onSubtitleToggle,
                     style = RecordedPlayerMenuTileStyle,
                     modifier = Modifier
@@ -420,7 +424,7 @@ fun VideoTopSubMenuUI(
                 )
                 if (onSubtitleSettingsClick == null && subtitleLanguages.size > 1 && currentSubtitleLanguage != null) {
                     PlayerSubtitleLanguageTile(
-                        subtitle = "第${currentSubtitleLanguage.id}言語・${currentSubtitleLanguage.displayName}",
+                        subtitle = stringResource(R.string.video_subtitle_language, currentSubtitleLanguage.id, currentSubtitleLanguage.displayName),
                         onClick = onSubtitleLanguageToggle,
                         style = RecordedPlayerMenuTileStyle,
                         modifier = Modifier.focusProperties { down = FocusRequester.Cancel },
@@ -438,9 +442,9 @@ fun VideoTopSubMenuUI(
                 )
 
                 VideoMenuTileItem(
-                    title = "CMスキップ",
+                    title = stringResource(R.string.video_library_f0881e3f0752),
                     icon = Icons.Default.FastForward,
-                    subtitle = cmSkipMode.displayLabel,
+                    subtitle = stringResource(cmSkipMode.displayLabel),
                     onClick = onCmSkipModeToggle,
                     modifier = Modifier
                         .then(if (initialFocusTile == "cmSkip") Modifier.focusRequester(focusRequester) else Modifier)
@@ -460,12 +464,12 @@ fun VideoTopSubMenuUI(
                 )
                 if (showHdrTile) {
                     VideoMenuTileItem(
-                        title = "HDR 表示",
+                        title = stringResource(R.string.video_library_02d7b8c85cc9),
                         icon = Icons.Default.HighQuality,
                         subtitle = if (hdrRenderMode == HdrToneMapping.RENDER_MODE_SDR) {
-                            "SDR 変換"
+                            stringResource(R.string.video_sdr_conversion)
                         } else {
-                            "HLG そのまま"
+                            stringResource(R.string.video_hlg_unchanged)
                         },
                         onClick = onHdrRenderModeToggle,
                         modifier = Modifier
@@ -489,9 +493,9 @@ fun VideoTopSubMenuUI(
                     )
                 }
                 VideoMenuTileItem(
-                        title = "データ放送",
+                        title = stringResource(R.string.video_library_29905a96cd8a),
                         icon = Icons.Default.Tv,
-                        subtitle = if (isDataBroadcastingActive) "表示中" else "開く",
+                        subtitle = stringResource(if (isDataBroadcastingActive) R.string.video_showing else R.string.video_open),
                         onClick = onDataBroadcastingToggle,
                         modifier = Modifier
                             .then(if (initialFocusTile == "dataBroadcasting") Modifier.focusRequester(focusRequester) else Modifier)
@@ -517,9 +521,9 @@ fun VideoTopSubMenuUI(
                 )
                 if (displaySettingsIntent != null) {
                     VideoMenuTileItem(
-                        title = "画質設定",
+                        title = stringResource(R.string.video_library_2ded75781cf0),
                         icon = Icons.Default.Tune,
-                        subtitle = "端末設定",
+                        subtitle = stringResource(R.string.video_library_1e0eb4a269fa),
                         onClick = { runCatching { context.startActivity(displaySettingsIntent) } },
                         modifier = Modifier.focusProperties { down = FocusRequester.Cancel },
                         contentColor = colors.textPrimary,
@@ -527,9 +531,9 @@ fun VideoTopSubMenuUI(
                 }
                 if (soundSettingsIntent != null) {
                     VideoMenuTileItem(
-                        title = "音声設定",
+                        title = stringResource(R.string.video_library_f0e857db4a22),
                         icon = Icons.Default.VolumeUp,
-                        subtitle = "端末設定",
+                        subtitle = stringResource(R.string.video_library_1e0eb4a269fa),
                         onClick = { runCatching { context.startActivity(soundSettingsIntent) } },
                         modifier = Modifier.focusProperties { down = FocusRequester.Cancel },
                         contentColor = colors.textPrimary,
@@ -609,7 +613,7 @@ fun VideoTopSubMenuUI(
                             VideoMenuTileItem(
                                 title = quality.label,
                                 icon = if (isSelected) Icons.Default.CheckCircle else Icons.Default.Settings,
-                                subtitle = if (isSelected) "選択中" else "",
+                                subtitle = if (isSelected) stringResource(R.string.video_selected) else "",
                                 onClick = {
                                     onQualitySelect(quality)
                                     pendingReturnCategory = SubMenuCategory.QUALITY
@@ -857,7 +861,7 @@ private fun QuickVideoPanel(
             verticalArrangement = Arrangement.spacedBy(18.dp)
         ) {
             QuickVideoSection(
-                title = "シリーズ",
+                title = stringResource(R.string.video_library_5281855f5a03),
                 programs = seriesPrograms,
                 currentProgramId = currentProgram.id,
                 backendType = backendType,
@@ -869,7 +873,7 @@ private fun QuickVideoPanel(
                 onVideoSelect = onVideoSelect
             )
             QuickVideoSection(
-                title = "最近の録画",
+                title = stringResource(R.string.video_library_63fe5dfe0ff0),
                 programs = quickPrograms,
                 currentProgramId = currentProgram.id,
                 backendType = backendType,
@@ -881,7 +885,7 @@ private fun QuickVideoPanel(
                 onVideoSelect = onVideoSelect
             )
             QuickChannelSection(
-                title = "放送中のアニメ",
+                title = stringResource(R.string.video_library_3cd4bfdb8209),
                 channels = animeChannels,
                 focusRequester = channelInitialFocusRequester,
                 upRequester = if (quickPrograms.isNotEmpty()) recentInitialFocusRequester else upRequester,
@@ -923,7 +927,7 @@ private fun QuickVideoSection(
                     .background(colors.textPrimary.copy(alpha = 0.08f), RoundedCornerShape(12.dp)),
                 contentAlignment = Alignment.Center
             ) {
-                Text("該当録画なし", color = colors.textSecondary)
+                Text(stringResource(R.string.video_text_47d7ef1e56b2), color = colors.textSecondary)
             }
         } else {
             LazyRow(
@@ -994,7 +998,7 @@ private fun QuickChannelSection(
                     .background(colors.textPrimary.copy(alpha = 0.08f), RoundedCornerShape(12.dp)),
                 contentAlignment = Alignment.Center
             ) {
-                Text("放送中のアニメなし", color = colors.textSecondary)
+                Text(stringResource(R.string.video_text_d3c7bf8db474), color = colors.textSecondary)
             }
         } else {
             LazyRow(

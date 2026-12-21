@@ -10,6 +10,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -41,7 +42,7 @@ class SelectionDialogFocusTest {
             KomorebiTheme {
                 SelectionDialog(
                     title = "時刻の表示形式",
-                    options = TIME_FORMAT_OPTIONS,
+                    options = timeFormatOptions(LocalContext.current),
                     current = "24H",
                     onDismiss = {},
                     onSelect = { selected = it }

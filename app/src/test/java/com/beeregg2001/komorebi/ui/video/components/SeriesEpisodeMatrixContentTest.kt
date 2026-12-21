@@ -6,8 +6,14 @@ import com.beeregg2001.komorebi.data.model.RecordedVideo
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
+@RunWith(RobolectricTestRunner::class)
+@Config(application = android.app.Application::class, sdk = [28])
 class SeriesEpisodeMatrixContentTest {
+    private val context: android.content.Context get() = androidx.test.core.app.ApplicationProvider.getApplicationContext()
     @Test
     fun matrix_alignsEpisodesAcrossChannelsAndLeavesMissingSlotsEmpty() {
         val programs = listOf(
@@ -16,7 +22,7 @@ class SeriesEpisodeMatrixContentTest {
             program(3, "2", "channel-b", "放送局 B"),
         )
 
-        val matrix = buildSeriesEpisodeMatrix(programs)
+        val matrix = buildSeriesEpisodeMatrix(context, programs)
 
         assertEquals(listOf("第1話", "第2話", "第3話"), matrix.slots.map { it.label })
         assertEquals(listOf(1, 1, 2), matrix.rows[0].programs.map { it?.id })
@@ -26,7 +32,7 @@ class SeriesEpisodeMatrixContentTest {
 
     @Test
     fun matrix_expandsEpisodeRange() {
-        val matrix = buildSeriesEpisodeMatrix(listOf(program(4, "4-6", "channel-a", "放送局 A")))
+        val matrix = buildSeriesEpisodeMatrix(context, listOf(program(4, "4-6", "channel-a", "放送局 A")))
 
         assertEquals(listOf("第4話", "第5話", "第6話"), matrix.slots.map { it.label })
         assertEquals(listOf(4, 4, 4), matrix.rows.single().programs.map { it?.id })
@@ -34,7 +40,7 @@ class SeriesEpisodeMatrixContentTest {
 
     @Test
     fun matrix_fillsIntegerEpisodeGapsBetweenRecordedEpisodes() {
-        val matrix = buildSeriesEpisodeMatrix(
+        val matrix = buildSeriesEpisodeMatrix(context,
             listOf(
                 program(1, "1", "channel-a", "放送局 A"),
                 program(2, "5", "channel-a", "放送局 A"),
@@ -47,7 +53,7 @@ class SeriesEpisodeMatrixContentTest {
 
     @Test
     fun matrix_prefersCompleteRecordingThenLongerPartialRecording() {
-        val matrix = buildSeriesEpisodeMatrix(
+        val matrix = buildSeriesEpisodeMatrix(context,
             listOf(
                 program(1, "3", "channel-a", "放送局 A", isPartiallyRecorded = true, recordedDuration = 1_000.0),
                 program(2, "3", "channel-a", "放送局 A", recordedDuration = 600.0),

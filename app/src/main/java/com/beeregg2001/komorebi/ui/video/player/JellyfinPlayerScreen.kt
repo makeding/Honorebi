@@ -2,6 +2,9 @@
 
 package com.beeregg2001.komorebi.ui.video.player
 
+import androidx.compose.ui.res.stringResource
+import com.beeregg2001.komorebi.R
+
 import android.net.Uri
 import android.os.Build
 import android.view.View
@@ -356,7 +359,7 @@ private fun JellyfinPlayerContent(
             .buildUpon()
             .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, !nextEnabled)
             .build()
-        onShowToast(if (nextEnabled) "字幕: ON" else "字幕: OFF")
+        onShowToast(context.getString(if (nextEnabled) R.string.video_subtitle_on else R.string.video_subtitle_off))
     }
 
     val cycleAudioTrack: () -> Unit = {
@@ -368,8 +371,8 @@ private fun JellyfinPlayerContent(
                 .buildUpon()
                 .setOverrideForType(TrackSelectionOverride(nextGroup.mediaTrackGroup, 0))
                 .build()
-            val label = resolveAudioLabel(nextGroup, nextIdx, playbackInfo)
-            onShowToast("音声: $label")
+            val label = resolveAudioLabel(context, nextGroup, nextIdx, playbackInfo)
+            onShowToast(context.getString(R.string.video_audio_label, label))
         } else {
             toggleRecordedAudio(state, onShowToast)
         }
@@ -434,7 +437,7 @@ private fun JellyfinPlayerContent(
 
             override fun onPlayerError(error: PlaybackException) {
                 isBuffering = false
-                playerError = error.localizedMessage ?: "再生中にエラーが発生しました (${error.errorCodeName})"
+                playerError = error.localizedMessage ?: context.getString(R.string.video_playback_error, error.errorCodeName)
                 isProgramInfoOpen = false
                 isModernSettingsOpen = false
                 isTrackPanelOpen = false
@@ -655,7 +658,7 @@ private fun JellyfinPlayerContent(
                 append(item.seriesName).append(" ")
             }
             if (item.isEpisode && item.indexNumber != null) {
-                append("第").append(item.indexNumber).append("話 ")
+                append(context.getString(R.string.video_episode_number, item.indexNumber)).append(" ")
             }
             append(item.name)
         }
@@ -665,7 +668,7 @@ private fun JellyfinPlayerContent(
     }
     val nextEpisodeTitle = remember(nextEpisode) {
         nextEpisode?.let { ep ->
-            val epPrefix = ep.indexNumber?.let { "第${it}話 " } ?: ""
+            val epPrefix = ep.indexNumber?.let { context.getString(R.string.video_episode_number, it) + " " } ?: ""
             "$epPrefix${ep.name}"
         }
     }
@@ -693,7 +696,7 @@ private fun JellyfinPlayerContent(
                 val clamped = PLAYBACK_SPEEDS.minByOrNull { kotlin.math.abs(it - speed) } ?: 1.0f
                 state.currentSpeed = clamped
                 player.setPlaybackSpeed(clamped)
-                onShowToast("速度: ${clamped}x")
+                onShowToast(context.getString(R.string.video_speed_changed, clamped))
                 settingsViewModel.updateVideoPlaybackSpeed(clamped)
             },
             cyclePlaybackSpeed = {
@@ -867,6 +870,7 @@ private fun JellyfinPlayerContent(
             val endTime = remember(timeFormat, player, positionMs, durationMs, state.currentSpeed) {
                 { current: ZonedDateTime ->
                     recordedEndTimeLabel(
+                        context,
                         current,
                         timeFormat,
                         currentPositionMs(player, positionMs),
@@ -968,16 +972,16 @@ private fun JellyfinPlayerContent(
                     .sortedBy { it.key }
                     .map { (seasonNum, seasonEpisodes) ->
                         QuickSwitchSection(
-                            title = if (hasMultipleSeasons) "シーズン $seasonNum" else "シリーズ",
+                            title = if (hasMultipleSeasons) context.getString(R.string.video_season_spaced, seasonNum) else context.getString(R.string.video_category_series_short),
                             items = seasonEpisodes.map { ep ->
                                 val epTitle = buildString {
-                                    ep.indexNumber?.let { append("第").append(it).append("話 ") }
+                                    ep.indexNumber?.let { append(context.getString(R.string.video_episode_number, it)).append(" ") }
                                     append(ep.name)
                                 }
                                 QuickSwitchEpisodeItem(
                                     id = ep.id,
                                     title = epTitle,
-                                    subtitle = if (ep.id == item.id) "再生中" else "",
+                                    subtitle = if (ep.id == item.id) context.getString(R.string.video_playing) else "",
                                     thumbnailUrl = if (serverConfig.isReady) {
                                         jellyfinPlayerViewModel.getImageUrl(ep.id, "Primary", 320, 180)
                                     } else {
@@ -1001,7 +1005,7 @@ private fun JellyfinPlayerContent(
             seriesPrograms = emptyList(),
             quickPrograms = emptyList(),
             quickSwitchSections = quickSwitchSections,
-            quickSelectionSubtitle = "シリーズ / 話数",
+            quickSelectionSubtitle = stringResource(R.string.video_ui_10171479f9ef),
             backendType = "",
             konomiIp = "",
             konomiPort = "",
@@ -1115,7 +1119,7 @@ private fun JellyfinPlayerContent(
                         .buildUpon()
                         .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
                         .build()
-                    onShowToast("字幕: OFF")
+                    onShowToast(context.getString(R.string.video_subtitle_off))
                 },
                 onSelectSubtitleTrack = { group ->
                     subtitleCues = emptyList()
@@ -1139,12 +1143,12 @@ private fun JellyfinPlayerContent(
                 onCycleStyle = {
                     val next = smbSubtitleStyle.next()
                     settingsViewModel.updateSmbSubtitleStyle(next.key)
-                    onShowToast("字幕スタイル: ${next.label}")
+                    onShowToast(context.getString(R.string.video_subtitle_style_changed, context.getString(next.label)))
                 },
                 onCycleSize = {
                     val next = smbSubtitleSize.next()
                     settingsViewModel.updateSmbSubtitleSize(next.key)
-                    onShowToast("文字サイズ: ${next.label}")
+                    onShowToast(context.getString(R.string.video_subtitle_size, context.getString(next.label)))
                 },
                 onClose = { isTrackPanelOpen = false },
             )
@@ -1206,7 +1210,7 @@ private fun JellyfinPlayerContent(
                         ) {
                             Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text("再試行")
+                            Text(stringResource(R.string.video_text_fb6cc190949d))
                         }
                         Button(
                             onClick = onBackPressed,
@@ -1217,7 +1221,7 @@ private fun JellyfinPlayerContent(
                                 focusedContentColor = if (colors.isDark) Color.Black else Color.White,
                             ),
                         ) {
-                            Text("戻る")
+                            Text(stringResource(R.string.video_text_8fc7f899161b))
                         }
                     }
                 }
@@ -1246,6 +1250,7 @@ private fun JellyfinTrackPanel(
     onClose: () -> Unit,
 ) {
     val colors = KomorebiTheme.colors
+    val context = LocalContext.current
     val isTextDisabled = player.trackSelectionParameters.disabledTrackTypes.contains(C.TRACK_TYPE_TEXT)
     val isSubtitleOff = !isSubtitleEnabled || isTextDisabled || textGroups.none { it.isSelected }
     val selectedTint = if (colors.isDark) colors.accent else Color.White
@@ -1254,8 +1259,8 @@ private fun JellyfinTrackPanel(
             val format = group.getTrackFormat(0)
             val label = format.label?.takeIf { it.isNotBlank() }
                 ?: playbackInfo?.subtitleStreams?.getOrNull(idx)?.displayTitle
-                ?: format.language?.let { "字幕 ($it)" }
-                ?: "字幕 ${idx + 1}"
+                ?: format.language?.let { context.getString(R.string.video_subtitle_with_language, it) }
+                ?: context.getString(R.string.video_subtitle_number, idx + 1)
             SmbSubtitleTrack(
                 id = "jf:$idx",
                 label = label,
@@ -1272,7 +1277,7 @@ private fun JellyfinTrackPanel(
         isSubtitleEnabled = !isSubtitleOff,
         subtitleStyle = subtitleStyle,
         subtitleSize = subtitleSize,
-        title = "字幕・トラック設定",
+        title = stringResource(R.string.video_ui_a18ef0dc08d6),
         showExternalPicker = false,
         showShiftControl = false,
         onSelectOff = onSelectSubtitleOff,
@@ -1292,13 +1297,13 @@ private fun JellyfinTrackPanel(
                     )
                     Spacer(Modifier.width(6.dp))
                     Text(
-                        text = "音声トラック",
+                        text = stringResource(R.string.video_ui_a1e9a7cfd669),
                         style = MaterialTheme.typography.labelLarge,
                         color = Color.White.copy(alpha = 0.72f),
                     )
                 }
                 audioGroups.forEachIndexed { idx, group ->
-                    val label = resolveAudioLabel(group, idx, playbackInfo)
+                    val label = resolveAudioLabel(context, group, idx, playbackInfo)
                     TrackPanelRow(
                         title = label,
                         selected = group.isSelected,
@@ -1311,7 +1316,7 @@ private fun JellyfinTrackPanel(
         episodeSection = if (prevEpisode != null || nextEpisode != null) {
             {
                 Text(
-                    text = "エピソード切替",
+                    text = stringResource(R.string.video_ui_f6a03c887aac),
                     style = MaterialTheme.typography.labelLarge,
                     color = Color.White.copy(alpha = 0.72f),
                 )
@@ -1332,7 +1337,7 @@ private fun JellyfinTrackPanel(
                         ) {
                             Icon(Icons.Default.SkipPrevious, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(4.dp))
-                            Text("前の話", maxLines = 1)
+                            Text(stringResource(R.string.video_text_ead269ebf3aa), maxLines = 1)
                         }
                     }
                     if (nextEpisode != null) {
@@ -1346,7 +1351,7 @@ private fun JellyfinTrackPanel(
                                 focusedContentColor = Color.Black,
                             ),
                         ) {
-                            Text("次の話", maxLines = 1)
+                            Text(stringResource(R.string.video_text_836809e0dca9), maxLines = 1)
                             Spacer(Modifier.width(4.dp))
                             Icon(Icons.Default.SkipNext, contentDescription = null, modifier = Modifier.size(18.dp))
                         }
@@ -1517,9 +1522,10 @@ private fun JellyfinProgramInfoPanel(
         }
     }
 
-    val titleText = remember(item, imageLoaded) {
+    val localeConfig = androidx.compose.ui.platform.LocalConfiguration.current
+    val titleText = remember(item, imageLoaded, localeConfig) {
         if (imageLoaded && item.isEpisode && !item.seriesName.isNullOrBlank()) {
-            val epPrefix = item.indexNumber?.let { "第${it}話 " } ?: ""
+            val epPrefix = item.indexNumber?.let { context.getString(R.string.video_episode_number, it) + " " } ?: ""
             "$epPrefix${item.name}"
         } else {
             buildString {
@@ -1527,37 +1533,37 @@ private fun JellyfinProgramInfoPanel(
                     append(item.seriesName).append(" ")
                 }
                 if (item.isEpisode && item.indexNumber != null) {
-                    append("第").append(item.indexNumber).append("話 ")
+                    append(context.getString(R.string.video_episode_number, item.indexNumber)).append(" ")
                 }
                 append(item.name)
             }
         }
     }
 
-    val metaLine = remember(item) {
+    val metaLine = remember(item, localeConfig) {
         val durationMin = (item.durationMs / 60_000L).toInt()
         listOfNotNull(
-            item.parentIndexNumber?.let { "シーズン$it" },
-            item.productionYear?.let { "${it}年" },
-            durationMin.takeIf { it > 0 }?.let { "${it}分" },
+            item.parentIndexNumber?.let { context.getString(R.string.video_season, it) },
+            item.productionYear?.let { context.getString(R.string.video_year, it) },
+            durationMin.takeIf { it > 0 }?.let { context.getString(R.string.video_minutes, it) },
         ).joinToString(" · ")
     }
 
-    val metadataRows = remember(item) {
+    val metadataRows = remember(item, localeConfig) {
         val durationMin = (item.durationMs / 60_000L).toInt()
         buildList {
-            item.seriesName?.takeIf { it.isNotBlank() }?.let { add("シリーズ" to it) }
+            item.seriesName?.takeIf { it.isNotBlank() }?.let { add(context.getString(R.string.video_category_series_short) to it) }
             val epLabel = when {
                 item.parentIndexNumber != null && item.indexNumber != null ->
                     "S${item.parentIndexNumber} E${item.indexNumber}"
-                item.indexNumber != null -> "第${item.indexNumber}話"
+                item.indexNumber != null -> context.getString(R.string.video_episode_number, item.indexNumber)
                 else -> null
             }
-            epLabel?.let { add("話数" to it) }
-            item.productionYear?.let { add("公開年" to "${it}年") }
-            durationMin.takeIf { it > 0 }?.let { add("再生時間" to "${it}分") }
-            item.communityRating?.takeIf { it > 0f }?.let { add("評価" to "★ %.1f".format(it)) }
-            add("ソース" to "Jellyfin")
+            epLabel?.let { add(context.getString(R.string.video_info_episode) to it) }
+            item.productionYear?.let { add(context.getString(R.string.video_info_release_year) to context.getString(R.string.video_year, it)) }
+            durationMin.takeIf { it > 0 }?.let { add(context.getString(R.string.video_info_play_duration) to context.getString(R.string.video_minutes, it)) }
+            item.communityRating?.takeIf { it > 0f }?.let { add(context.getString(R.string.video_info_rating) to "★ %.1f".format(it)) }
+            add(context.getString(R.string.video_info_source) to "Jellyfin")
         }
     }
 
@@ -1572,7 +1578,7 @@ private fun JellyfinProgramInfoPanel(
         detail = null,
         metadata = metadataRows,
         scrollState = scrollState,
-        emptyDescriptionText = "概要情報はありません。",
+        emptyDescriptionText = stringResource(R.string.video_no_overview),
         emptyDetailText = null,
         modifier = Modifier
             .zIndex(30f)
@@ -1625,7 +1631,7 @@ private fun JellyfinProgramInfoPanel(
         } else null,
         feedback = {
             Text(
-                text = "上下キーでスクロール  ·  戻るで閉じる",
+                text = stringResource(R.string.video_ui_a1ac3e00dc18),
                 color = Color.White.copy(alpha = 0.8f),
                 modifier = Modifier.weight(1f),
             )
@@ -1641,7 +1647,7 @@ private fun JellyfinProgramInfoPanel(
                     focusedContentColor = Color.Black,
                 ),
             ) {
-                Text("閉じる")
+                Text(stringResource(R.string.video_text_f6c244f98893))
             }
         },
     )
@@ -1651,6 +1657,7 @@ private fun currentPositionMs(player: Player, fallback: Long): Long =
     player.currentPosition.takeUnless { it == C.TIME_UNSET || it < 0L } ?: fallback
 
 private fun resolveAudioLabel(
+    context: android.content.Context,
     group: Tracks.Group,
     index: Int,
     playbackInfo: JellyfinVodPlaybackInfo?,
@@ -1658,8 +1665,8 @@ private fun resolveAudioLabel(
     val format = group.getTrackFormat(0)
     return format.label?.takeIf { it.isNotBlank() }
         ?: playbackInfo?.audioStreams?.getOrNull(index)?.displayTitle
-        ?: format.language?.let { "音声 ($it)" }
-        ?: "音声 ${index + 1}"
+        ?: format.language?.let { context.getString(R.string.video_audio_with_language, it) }
+        ?: context.getString(R.string.video_audio_number, index + 1)
 }
 
 private fun subtitleMimeType(codec: String?, url: String?): String {

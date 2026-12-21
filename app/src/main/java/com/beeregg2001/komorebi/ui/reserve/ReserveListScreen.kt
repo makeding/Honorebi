@@ -1,4 +1,6 @@
 package com.beeregg2001.komorebi.ui.reserve
+import androidx.compose.ui.res.stringResource
+import com.beeregg2001.komorebi.R
 
 import androidx.activity.compose.BackHandler
 import android.os.Build
@@ -120,7 +122,7 @@ fun ReserveListScreen(
     val colors = KomorebiTheme.colors
 
     val selectedTabIndex by viewModel.selectedTabIndex.collectAsState()
-    val tabs = listOf("全ての予約", "通常予約", "キーワード自動予約")
+    val tabs = listOf(stringResource(R.string.epg_more_23), stringResource(R.string.epg_more_24), stringResource(R.string.epg_more_25))
 
     val listFocusRequester = remember { FocusRequester() }
     val tabFocusRequesters = remember { List(tabs.size) { FocusRequester() } }
@@ -506,7 +508,7 @@ fun ReserveListScreen(
                     0 -> {
                         if (reserves.isEmpty()) {
                             EmptyMessage(
-                                message = "現在、予約されている番組はありません。",
+                                message = stringResource(R.string.epg_more_26),
                                 listFocusRequester = listFocusRequester,
                                 targetTabRequester = tabFocusRequesters[0],
                                 leftEdgeFocusRequester = topNavFocusRequester ?: FocusRequester.Cancel,
@@ -578,7 +580,7 @@ fun ReserveListScreen(
                     1 -> {
                         if (normalReserves.isEmpty()) {
                             EmptyMessage(
-                                message = "現在、手動で予約されている番組はありません。",
+                                message = stringResource(R.string.epg_more_27),
                                 listFocusRequester = listFocusRequester,
                                 targetTabRequester = tabFocusRequesters[1],
                                 leftEdgeFocusRequester = topNavFocusRequester ?: FocusRequester.Cancel,
@@ -650,7 +652,7 @@ fun ReserveListScreen(
                     2 -> {
                         if (conditions.isEmpty()) {
                             EmptyMessage(
-                                message = "キーワード自動予約の条件は登録されていません。\n番組表の番組詳細から「EPG予約」が可能です。",
+                                message = stringResource(R.string.epg_no_keyword_reserves),
                                 listFocusRequester = listFocusRequester,
                                 targetTabRequester = tabFocusRequesters[2],
                                 leftEdgeFocusRequester = topNavFocusRequester ?: FocusRequester.Cancel,

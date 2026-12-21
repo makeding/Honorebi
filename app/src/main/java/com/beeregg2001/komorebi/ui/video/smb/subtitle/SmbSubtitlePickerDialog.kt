@@ -2,6 +2,9 @@
 
 package com.beeregg2001.komorebi.ui.video.smb.subtitle
 
+import androidx.compose.ui.res.stringResource
+import com.beeregg2001.komorebi.R
+
 import android.view.KeyEvent
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -64,6 +67,7 @@ fun SmbSubtitlePickerDialog(
     onDismiss: () -> Unit,
 ) {
     val colors = KomorebiTheme.colors
+    val context = androidx.compose.ui.platform.LocalContext.current
     val scope = rememberCoroutineScope()
     val reader = remember { SmbDirectoryReader() }
     val shareRoot = remember(initialDirectory) {
@@ -94,7 +98,7 @@ fun SmbSubtitlePickerDialog(
                 isLoading = false
             }.onFailure {
                 items = emptyList()
-                errorMessage = "フォルダを読み込めませんでした。"
+                errorMessage = context.getString(R.string.video_folder_load_error)
                 isLoading = false
             }
         }
@@ -139,7 +143,7 @@ fun SmbSubtitlePickerDialog(
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 Text(
-                    text = "字幕ファイルを選択 (.ass / .srt)",
+                    text = stringResource(R.string.video_ui_0326b28138f0),
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
                     color = colors.textPrimary,
@@ -154,7 +158,7 @@ fun SmbSubtitlePickerDialog(
                         focusedContentColor = Color.Black,
                     ),
                 ) {
-                    Text("閉じる")
+                    Text(stringResource(R.string.video_text_f6c244f98893))
                 }
             }
 
@@ -169,7 +173,7 @@ fun SmbSubtitlePickerDialog(
             val canGoUp = currentDir.length > shareRoot.length
             if (canGoUp) {
                 PickerItemRow(
-                    title = "上のフォルダへ",
+                    title = stringResource(R.string.video_ui_aa9aa5178de9),
                     badge = "",
                     icon = Icons.AutoMirrored.Filled.ArrowBack,
                     onClick = {
@@ -184,7 +188,7 @@ fun SmbSubtitlePickerDialog(
             when {
                 isLoading -> {
                     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Text("読み込み中…", color = colors.textSecondary)
+                        Text(stringResource(R.string.video_text_6dc96d99ab72), color = colors.textSecondary)
                     }
                 }
                 errorMessage != null -> {
@@ -194,7 +198,7 @@ fun SmbSubtitlePickerDialog(
                 }
                 items.isEmpty() -> {
                     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Text("対応する字幕ファイル (.ass / .srt) がありません", color = colors.textSecondary)
+                        Text(stringResource(R.string.video_text_060196ad8646), color = colors.textSecondary)
                     }
                 }
                 else -> {
@@ -202,7 +206,7 @@ fun SmbSubtitlePickerDialog(
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         items(items, key = { it.path }) { entry ->
-                            val extBadge = if (entry.isDirectory) "フォルダ" else entry.name.substringAfterLast('.', "").uppercase()
+                            val extBadge = if (entry.isDirectory) stringResource(R.string.video_folder) else entry.name.substringAfterLast('.', "").uppercase()
                             PickerItemRow(
                                 title = entry.name,
                                 badge = extBadge,
@@ -224,7 +228,7 @@ fun SmbSubtitlePickerDialog(
                                             }.onSuccess { track ->
                                                 onSubtitleLoaded(track)
                                             }.onFailure {
-                                                errorMessage = "字幕ファイルの読み込みに失敗しました。"
+                                                errorMessage = context.getString(R.string.video_subtitle_load_error)
                                                 isLoading = false
                                             }
                                         }

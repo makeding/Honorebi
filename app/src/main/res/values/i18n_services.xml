@@ -1,0 +1,11 @@
+<resources>
+    <string name="service_background_playback">バックグラウンド再生</string>
+    <string name="service_background_playback_controls">バックグラウンド再生コントロール</string>
+    <string name="service_background_playing">バックグラウンド再生中</string>
+    <string name="service_previous">前へ</string>
+    <string name="service_pause">一時停止</string>
+    <string name="service_play">再生</string>
+    <string name="service_next">次へ</string>
+    <string name="service_stop">停止</string>
+    <string name="service_now_playing">再生中</string>
+</resources>

@@ -23,7 +23,7 @@ class MainRootRemoteKeyControllerTest {
     @Test
     fun digitInput_appendsRollsOverBuildsPreviewAndCommitsLiveChannel() {
         val state = MainRootState()
-        val controller = MainRootRemoteKeyController(state)
+        val controller = MainRootRemoteKeyController(state, org.robolectric.RuntimeEnvironment.getApplication())
         val ch1 = channel(id = "gr-1", displayChannelId = "gr011", name = "Channel 1", channelNumber = "011", remoconId = 1)
         val ch4 = channel(id = "gr-4", displayChannelId = "gr041", name = "Channel 4", channelNumber = "041", remoconId = 4)
         val channels = listOf(ch1, ch4)
@@ -113,7 +113,7 @@ class MainRootRemoteKeyControllerTest {
     @Test
     fun commitChannelNumber_setsNotFoundAndIncrementsTickWhenUnmatched() {
         val state = MainRootState()
-        val controller = MainRootRemoteKeyController(state)
+        val controller = MainRootRemoteKeyController(state, org.robolectric.RuntimeEnvironment.getApplication())
         val ch1 = channel(id = "gr-1", channelNumber = "011", remoconId = 1)
         var savedCalls = 0
 
@@ -137,7 +137,7 @@ class MainRootRemoteKeyControllerTest {
     @Test
     fun osdActive_backCancelsAndEnterCommitsWhileConsumingMatchingKeyUp() {
         val state = MainRootState()
-        val controller = MainRootRemoteKeyController(state)
+        val controller = MainRootRemoteKeyController(state, org.robolectric.RuntimeEnvironment.getApplication())
         val ch1 = channel(id = "gr-1", channelNumber = "011", remoconId = 1)
         val saved = mutableListOf<Channel>()
 
@@ -196,7 +196,7 @@ class MainRootRemoteKeyControllerTest {
     @Test
     fun cmPanicZap_yellowKeyEscapesToHottestChannelAndSecondPressReturnsToOriginal() {
         val state = MainRootState()
-        val controller = MainRootRemoteKeyController(state)
+        val controller = MainRootRemoteKeyController(state, org.robolectric.RuntimeEnvironment.getApplication())
         val ch1 = channel(id = "gr-1", name = "Original", jikkyoForce = 10)
         val ch2 = channel(id = "gr-2", name = "Warm", jikkyoForce = 80)
         val ch3 = channel(id = "gr-3", name = "Hottest", jikkyoForce = 420)
@@ -276,7 +276,7 @@ class MainRootRemoteKeyControllerTest {
     @Test
     fun remoteShortcuts_guideAndDvrEnterMiniPlayerSwitchTabOrShowUnsupportedBackendToast() {
         val state = MainRootState()
-        val controller = MainRootRemoteKeyController(state)
+        val controller = MainRootRemoteKeyController(state, org.robolectric.RuntimeEnvironment.getApplication())
         val ch1 = channel(id = "gr-1")
         val konomiTabs = state.getVisibleTabs()
         var dismissCalls = 0
@@ -362,7 +362,7 @@ class MainRootRemoteKeyControllerTest {
     @Test
     fun remoteShortcut_tvShowsOverlayInFullscreenExitsMiniPlayerOrTunesLastNonExcludedChannel() {
         val state = MainRootState()
-        val controller = MainRootRemoteKeyController(state)
+        val controller = MainRootRemoteKeyController(state, org.robolectric.RuntimeEnvironment.getApplication())
         val nhk = channel(id = "gr-nhk", displayChannelId = "gr011", name = "NHK")
         val tifCh = channel(id = "tif:ch1", displayChannelId = "tif001", name = "TIF Ch")
         val ch2 = channel(id = "gr-2", displayChannelId = "gr021", name = "Ch 2")
@@ -450,7 +450,7 @@ class MainRootRemoteKeyControllerTest {
     @Test
     fun previewKeyEvent_passesCenterKeyThroughToChildrenWhenPlayerUiVisible() {
         val state = MainRootState()
-        val controller = MainRootRemoteKeyController(state, aiFeaturesEnabled = true)
+        val controller = MainRootRemoteKeyController(state, org.robolectric.RuntimeEnvironment.getApplication(), aiFeaturesEnabled = true)
         val longPressCenter = KeyEvent(
             0L,
             0L,
@@ -518,7 +518,7 @@ class MainRootRemoteKeyControllerTest {
     @Test
     fun onOsPipChanged_clearsNumericBufferNotFoundAndConsumedKeys() {
         val state = MainRootState()
-        val controller = MainRootRemoteKeyController(state)
+        val controller = MainRootRemoteKeyController(state, org.robolectric.RuntimeEnvironment.getApplication())
         controller.channelNumberBuffer = "01"
         controller.channelNumberNotFound = "999"
         controller.consumedShortcutKeyCode = KeyEvent.KEYCODE_GUIDE

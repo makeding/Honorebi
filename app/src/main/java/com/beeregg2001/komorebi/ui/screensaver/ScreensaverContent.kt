@@ -1,5 +1,8 @@
 package com.beeregg2001.komorebi.ui.screensaver
 
+import com.beeregg2001.komorebi.R
+import androidx.compose.ui.res.stringResource
+
 import android.os.Build
 import android.provider.Settings
 import androidx.compose.animation.AnimatedContent
@@ -166,7 +169,7 @@ fun ScreensaverContent(
                 style = MaterialTheme.typography.titleLarge.copy(shadow = null),
             )
             if (imageUris.isEmpty()) {
-                Text("設定からスクリーンセーバー画像を追加してください", color = Color.White.copy(alpha = 0.85f), style = MaterialTheme.typography.bodyMedium.copy(shadow = null))
+                Text(stringResource(R.string.screensaver_add_images), color = Color.White.copy(alpha = 0.85f), style = MaterialTheme.typography.bodyMedium.copy(shadow = null))
             }
         }
         Row(
@@ -190,9 +193,9 @@ fun ScreensaverContent(
 internal fun ScreensaverNetworkIcon(transport: NetworkTransport, modifier: Modifier = Modifier) {
     val (icon, description) = when (transport) {
         NetworkTransport.WIFI -> Icons.Default.Wifi to "Wi-Fi"
-        NetworkTransport.ETHERNET -> Icons.Default.SettingsEthernet to "有線LAN"
-        NetworkTransport.OTHER -> Icons.Default.NetworkCheck to "ネットワーク接続中"
-        NetworkTransport.DISCONNECTED -> Icons.Default.WifiOff to "ネットワーク未接続"
+        NetworkTransport.ETHERNET -> Icons.Default.SettingsEthernet to stringResource(R.string.screensaver_wired_lan)
+        NetworkTransport.OTHER -> Icons.Default.NetworkCheck to stringResource(R.string.screensaver_network_connected)
+        NetworkTransport.DISCONNECTED -> Icons.Default.WifiOff to stringResource(R.string.screensaver_network_disconnected)
     }
     Icon(
         icon,

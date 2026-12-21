@@ -96,7 +96,7 @@ class ScreensaverImageFilesTest {
         image("a.jpg")
         File(fixtures, "note.txt").writeText("not selectable")
         File(fixtures, ".hidden.png").writeText("hidden")
-        val entries = ScreensaverImageFiles.listDirectory(fixtures)
+        val entries = ScreensaverImageFiles.listDirectory(context, fixtures)
         assertEquals(listOf("folder", "a.jpg", "B.png"), entries.map { it.name })
         assertNotNull(entries.first().directory)
         assertNotNull(entries.last().uri)
@@ -111,7 +111,7 @@ class ScreensaverImageFilesTest {
         File(fixtures, ".hidden-folder").mkdirs()
         image(".hidden-folder/hidden.jpg")
 
-        val images = ScreensaverImageFiles.folderImages(fixtures)
+        val images = ScreensaverImageFiles.folderImages(context, fixtures)
 
         assertEquals(
             listOf("nested/a.jpg", "z.png"),
@@ -135,7 +135,7 @@ class ScreensaverImageFilesTest {
                 return@runBlocking
             }
 
-            val images = ScreensaverImageFiles.folderImages(fixtures)
+            val images = ScreensaverImageFiles.folderImages(context, fixtures)
 
             assertEquals(listOf(actual.canonicalPath), images.map { File(it.path!!).canonicalPath })
         } finally {

@@ -2,6 +2,9 @@
 
 package com.beeregg2001.komorebi.ui.video
 
+import androidx.compose.ui.res.stringResource
+import com.beeregg2001.komorebi.R
+
 import android.os.Build
 import android.util.Log
 import androidx.activity.compose.BackHandler
@@ -121,7 +124,7 @@ fun RecordListScreen(
                     strokeWidth = 6.dp
                 )
                 Text(
-                    text = "データベースを構築しています...",
+                    text = stringResource(R.string.video_ui_dd6e2602490d),
                     color = colors.textPrimary,
                     style = MaterialTheme.typography.headlineMedium,
                     fontWeight = FontWeight.Bold
@@ -137,20 +140,20 @@ fun RecordListScreen(
                     ) {
                         if (syncProgress.total > 0) {
                             Text(
-                                text = "進捗: ${syncProgress.current} / ${syncProgress.total} 件",
+                                text = stringResource(R.string.video_sync_progress_total, syncProgress.current, syncProgress.total),
                                 color = colors.textSecondary,
                                 style = MaterialTheme.typography.titleMedium
                             )
                         } else {
                             Text(
-                                text = "進捗: ${syncProgress.current} 件取得済み",
+                                text = stringResource(R.string.video_sync_progress, syncProgress.current),
                                 color = colors.textSecondary,
                                 style = MaterialTheme.typography.titleMedium
                             )
                         }
                         Spacer(modifier = Modifier.height(16.dp))
                         Text(
-                            text = "※この処理は初回のみ発生します。\n完了するまでビデオタブは操作できませんが、\n「ライブ視聴」など他の機能をご利用いただけます。",
+                            text = stringResource(R.string.video_sync_explanation),
                             color = colors.textSecondary,
                             style = MaterialTheme.typography.bodyLarge,
                             textAlign = TextAlign.Center,
@@ -253,32 +256,27 @@ fun RecordListScreen(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    val resolvedSeriesTitle = remember(activeSearchQuery, activeSeriesTitle, groupedSeries) {
+    val seriesFallback = stringResource(R.string.video_category_series_short)
+    val resolvedSeriesTitle = remember(activeSearchQuery, activeSeriesTitle, groupedSeries, seriesFallback) {
         val seriesId = activeSearchQuery.takeIf { it.startsWith("series:") }
             ?.removePrefix("series:")
             ?.toIntOrNull()
         if (seriesId == null) null
         else activeSeriesTitle
             ?: groupedSeries.values.flatten().firstOrNull { it.seriesId == seriesId }?.displayTitle
-            ?: "シリーズ"
+            ?: seriesFallback
     }
 
-    val currentDisplayTitle by remember(
-        selectedCategory, selectedGenre, selectedDay, selectedSeriesGenre, customTitle, resolvedSeriesTitle
-    ) {
-        mutableStateOf(
-            when (selectedCategory) {
-                RecordCategory.ALL -> customTitle ?: resolvedSeriesTitle ?: "録画リスト"
-                RecordCategory.UNWATCHED -> "未視聴の録画リスト"
-                RecordCategory.MYLIST -> "マイリスト"
-                RecordCategory.CAPTURES -> "キャプチャ"
-                RecordCategory.SERIES -> if (!selectedSeriesGenre.isNullOrEmpty()) "${selectedSeriesGenre}のシリーズ一覧" else "シリーズ一覧"
-                RecordCategory.GENRE -> if (!selectedGenre.isNullOrEmpty()) "${selectedGenre}の録画リスト" else "ジャンル別の録画リスト"
-                RecordCategory.TIME -> if (!selectedDay.isNullOrEmpty()) "${selectedDay}の録画リスト" else "曜日別の録画リスト"
-                RecordCategory.CHANNEL -> "チャンネル別の録画リスト"
-                else -> customTitle ?: "録画リスト"
-            }
-        )
+    val currentDisplayTitle = when (selectedCategory) {
+        RecordCategory.ALL -> customTitle ?: resolvedSeriesTitle ?: stringResource(R.string.video_record_list)
+        RecordCategory.UNWATCHED -> stringResource(R.string.video_unwatched_record_list)
+        RecordCategory.MYLIST -> stringResource(R.string.video_category_mylist)
+        RecordCategory.CAPTURES -> stringResource(R.string.video_category_captures)
+        RecordCategory.SERIES -> if (!selectedSeriesGenre.isNullOrEmpty()) stringResource(R.string.video_genre_series_list, selectedSeriesGenre) else stringResource(R.string.video_series_list)
+        RecordCategory.GENRE -> if (!selectedGenre.isNullOrEmpty()) stringResource(R.string.video_named_record_list, selectedGenre) else stringResource(R.string.video_genre_record_list)
+        RecordCategory.TIME -> if (!selectedDay.isNullOrEmpty()) stringResource(R.string.video_named_record_list, selectedDay) else stringResource(R.string.video_day_record_list)
+        RecordCategory.CHANNEL -> stringResource(R.string.video_channel_record_list)
+        else -> customTitle ?: stringResource(R.string.video_record_list)
     }
 
     // ★ 修正: ソート状態の変更時にリストを再構築させるため stateKey に追加
@@ -835,8 +833,8 @@ fun RecordListScreen(
                         hasContent = hasContent,
                         loading = feedbackLoading,
                         error = loadFailure,
-                        failureTitle = "録画一覧を読み込めませんでした",
-                        emptyTitle = if (activeSearchQuery.isNotEmpty()) "一致する録画番組がありません" else "録画番組がありません",
+                        failureTitle = stringResource(R.string.video_record_list_error),
+                        emptyTitle = stringResource(if (activeSearchQuery.isNotEmpty()) R.string.video_no_matching_recordings else R.string.video_no_recordings),
                         retryRequester = retryRequester,
                         onRetry = {
                             if (selectedCategory == RecordCategory.SERIES) viewModel.retrySeries()
@@ -1022,7 +1020,7 @@ fun BoxScope.RecordSortMenuOverlay(
                     verticalArrangement = Arrangement.Center
                 ) {
                     Text(
-                        text = "並び替え",
+                        text = stringResource(R.string.video_ui_c39159201743),
                         color = colors.textSecondary,
                         style = MaterialTheme.typography.labelLarge,
                         fontSize = 12.sp,
@@ -1030,13 +1028,13 @@ fun BoxScope.RecordSortMenuOverlay(
                     )
 
                     val options = buildList {
-                        add(Triple(RecordSortType.DATE, RecordSortOrder.DESC, "録画日時 (新しい順)"))
-                        add(Triple(RecordSortType.DATE, RecordSortOrder.ASC, "録画日時 (古い順)"))
+                        add(Triple(RecordSortType.DATE, RecordSortOrder.DESC, stringResource(R.string.video_sort_date_new)))
+                        add(Triple(RecordSortType.DATE, RecordSortOrder.ASC, stringResource(R.string.video_sort_date_old)))
                         if (allowAdvancedSort) {
-                            add(Triple(RecordSortType.TITLE, RecordSortOrder.ASC, "名前 (A→Z)"))
-                            add(Triple(RecordSortType.TITLE, RecordSortOrder.DESC, "名前 (Z→A)"))
-                            add(Triple(RecordSortType.DURATION, RecordSortOrder.DESC, "録画時間 (長い順)"))
-                            add(Triple(RecordSortType.DURATION, RecordSortOrder.ASC, "録画時間 (短い順)"))
+                            add(Triple(RecordSortType.TITLE, RecordSortOrder.ASC, stringResource(R.string.video_sort_name_asc)))
+                            add(Triple(RecordSortType.TITLE, RecordSortOrder.DESC, stringResource(R.string.video_sort_name_desc)))
+                            add(Triple(RecordSortType.DURATION, RecordSortOrder.DESC, stringResource(R.string.video_sort_duration_long)))
+                            add(Triple(RecordSortType.DURATION, RecordSortOrder.ASC, stringResource(R.string.video_sort_duration_short)))
                         }
                     }
 

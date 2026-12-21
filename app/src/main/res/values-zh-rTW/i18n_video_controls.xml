@@ -1,0 +1,19 @@
+<resources>
+    <string name="video_control_0d8619aae051">設定</string>
+    <string name="video_control_0fa54864c588">-10秒</string>
+    <string name="video_control_179bf3aa9ca2">章節</string>
+    <string name="video_control_23d0bcb42dd1">播放/暫停</string>
+    <string name="video_control_312ba97925f4">縮圖</string>
+    <string name="video_control_4329f73da9b8">下一章節</string>
+    <string name="video_control_6af949bf55ef">可在播放佇列分頁中選擇其他歌曲</string>
+    <string name="video_control_73bc76f35215">延後歌詞</string>
+    <string name="video_control_986179276ccd">+30秒</string>
+    <string name="video_control_a704506e16b7">上一首</string>
+    <string name="video_control_b0d5eb26857a">提前歌詞</string>
+    <string name="video_control_b32dda861371">沒有歌詞資料</string>
+    <string name="video_control_b5a1b47f4905">播放佇列</string>
+    <string name="video_control_ba2d97156be6">歌詞偏移</string>
+    <string name="video_control_dbe3b73f6ed6">節目詳情</string>
+    <string name="video_control_dcb721fdf7fb">已暫停</string>
+    <string name="video_control_f64d35584944">上一章節</string>
+</resources>

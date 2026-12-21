@@ -31,6 +31,7 @@ import androidx.compose.ui.input.key.*
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
+import com.beeregg2001.komorebi.R
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -354,7 +355,7 @@ fun LivePlayerScreen(
             if (livePlayerViewModel.switchRawMmtsLayer(
                     automatic, ps.currentAudioMode == AudioMode.MAIN)) {
                 ps.currentQuality = automatic
-                onShowToast("選択した放送画質がなくなったため、自動に戻しました")
+                onShowToast(uiContext.getString(R.string.live_screen_quality_reset))
             }
         }
     }
@@ -448,7 +449,7 @@ fun LivePlayerScreen(
             if (!hasShownDataBroadcastingHint) {
                 hasShownDataBroadcastingHint = true
                 onShowToast(
-                    "戻るを長押しで仮想リモコンバー、戻る2回でテレビ画面"
+                    uiContext.getString(R.string.live_screen_remote_hint)
                 )
             }
         }
@@ -516,14 +517,14 @@ fun LivePlayerScreen(
                 ps.previousStreamSource = ps.currentStreamSource
                 if (availableSources.contains(StreamSource.KONOMITV)) {
                     ps.currentStreamSource = StreamSource.KONOMITV
-                    onShowToast("負荷軽減のためKonomiTVソースに切り替えました")
+                    onShowToast(uiContext.getString(R.string.live_screen_switched_konomi))
                 }
             }
         } else {
             if (!ps.isDualDisplayMode && ps.previousStreamSource != null) {
                 if (availableSources.contains(ps.previousStreamSource!!)) {
                     ps.currentStreamSource = ps.previousStreamSource!!
-                    onShowToast("元のストリーミングソースに復帰しました")
+                    onShowToast(uiContext.getString(R.string.live_screen_restored_source))
                 }
                 ps.previousStreamSource = null
             }
@@ -582,10 +583,10 @@ fun LivePlayerScreen(
         if (switched) {
             ps.currentAudioMode = nextAudioMode
             onShowToast(
-                "音声: ${if (nextAudioMode == AudioMode.MAIN) "主音声" else "副音声"}"
+                uiContext.getString(R.string.live_screen_audio, uiContext.getString(if (nextAudioMode == AudioMode.MAIN) R.string.live_menu_main_audio else R.string.live_menu_secondary_audio))
             )
         } else {
-            onShowToast("選択した音声トラックはこの放送では利用できません")
+            onShowToast(uiContext.getString(R.string.live_screen_audio_unavailable))
         }
     }
     val toggleLiveSubtitle: () -> Unit = {
@@ -602,8 +603,8 @@ fun LivePlayerScreen(
         livePlayerViewModel.setSubtitleLanguage(nextLanguageId)
         val selectedLanguage = activeSubtitleLanguages.firstOrNull { it.id == nextLanguageId }
         onShowToast(
-            "字幕言語: 第${nextLanguageId}言語" +
-                (selectedLanguage?.let { "・${it.displayName}" } ?: "")
+            uiContext.getString(R.string.live_screen_subtitle_language, nextLanguageId) +
+                (selectedLanguage?.let { uiContext.getString(R.string.live_screen_subtitle_language_name, it.displayName) } ?: "")
         )
     }
     val toggleLiveLCrop: () -> Unit = {
@@ -645,7 +646,7 @@ fun LivePlayerScreen(
                 dataBroadcastingInput.reset()
                 if (key == "data") {
                     if (!isDataBroadcastingSupported) {
-                        onShowToast("このチャンネルではデータ放送を利用できません")
+                        onShowToast(uiContext.getString(R.string.live_screen_data_unavailable))
                     } else if (!isDataBroadcastingActive && !isDataBroadcastingMode && !ps.isDualDisplayMode) {
                         openLocalDataBroadcasting()
                     } else if (isDataBroadcastingActive) {
@@ -1046,7 +1047,7 @@ fun LivePlayerScreen(
                     dataBroadcastingInput.recordInputDevice(keyEvent.nativeKeyEvent.device)
                     dataBroadcastingInput.reset()
                     if (!isDataBroadcastingSupported) {
-                        onShowToast("このチャンネルではデータ放送を利用できません")
+                        onShowToast(uiContext.getString(R.string.live_screen_data_unavailable))
                         return@onKeyEvent true
                     }
                     if (!isDataBroadcastingActive &&
@@ -1360,7 +1361,9 @@ fun LivePlayerScreen(
                 isBuffering = isMainBuffering,
                 hasRenderedFirstFrame = hasMainRenderedFirstFrame,
                 isPlaybackReady = mainPlaybackState == Player.STATE_READY,
-                statusLoadingText = AppStrings.STATUS_LOADING
+                statusLoadingText = AppStrings.STATUS_LOADING,
+                decodingText = uiContext.getString(R.string.live_screen_decoding),
+                waitingText = uiContext.getString(R.string.live_screen_waiting),
             )
         }
 
@@ -1546,7 +1549,7 @@ fun LivePlayerScreen(
                             ps.previousStreamSource = ps.currentStreamSource
                             if (availableSources.contains(StreamSource.KONOMITV)) {
                                 ps.currentStreamSource = StreamSource.KONOMITV
-                                onShowToast("負荷軽減のためKonomiTVソースに切り替えました")
+                                onShowToast(uiContext.getString(R.string.live_screen_switched_konomi))
                             }
                         }
                     } else {
@@ -1557,7 +1560,7 @@ fun LivePlayerScreen(
                         if (ps.previousStreamSource != null) {
                             if (availableSources.contains(ps.previousStreamSource!!)) {
                                 ps.currentStreamSource = ps.previousStreamSource!!
-                                onShowToast("元のストリーミングソースに復帰しました")
+                                onShowToast(uiContext.getString(R.string.live_screen_restored_source))
                             }
                             ps.previousStreamSource = null
                         }
@@ -1581,7 +1584,7 @@ fun LivePlayerScreen(
                     if (!isChasePlaybackResolving) {
                         val request = chasePlaybackFence.begin(currentChannelItem.id)
                         isChasePlaybackResolving = true
-                        chasePlaybackMessage = "録画を確認中…"
+                        chasePlaybackMessage = uiContext.getString(R.string.live_screen_checking)
                         recordActionMessage = null
                         chaseLookupJob = scope.launch {
                             try {
@@ -1595,7 +1598,7 @@ fun LivePlayerScreen(
                                         onChasePlaybackSelect(result.program)
                                     }
                                     ChaseRecordingLookupResult.Unavailable -> {
-                                        chasePlaybackMessage = "再生できる録画がまだありません。再試行できます"
+                                        chasePlaybackMessage = uiContext.getString(R.string.live_screen_recording_unavailable)
                                     }
                                     is ChaseRecordingLookupResult.Failure -> {
                                         chasePlaybackMessage = "${result.failure.message} [${result.failure.code}]"
@@ -1614,18 +1617,18 @@ fun LivePlayerScreen(
                     if (isRecordActionPending || reserveViewModel.isSingleReservationSubmitting.value) return@LiveTopSubMenuUI
                     chasePlaybackMessage = null
                     if (isRecording && activeReserve == null) {
-                        recordActionMessage = "この録画はここから停止できません。 [RECORDING_MANAGED_EXTERNALLY]"
+                        recordActionMessage = uiContext.getString(R.string.live_screen_recording_external)
                         return@LiveTopSubMenuUI
                     }
                     val presentProgramId = currentChannelItem.programPresent?.id
                     if (!isRecording && presentProgramId == null) {
-                        recordActionMessage = "現在の番組情報を取得できないため、録画予約できません。 [PROGRAM_UNAVAILABLE]"
+                        recordActionMessage = uiContext.getString(R.string.live_screen_program_unavailable)
                         return@LiveTopSubMenuUI
                     }
                     val requestGeneration = ++recordActionGeneration
                     val requestedChannelId = currentChannelItem.id
                     isRecordActionPending = true
-                    recordActionMessage = "録画予約を処理中…"
+                    recordActionMessage = uiContext.getString(R.string.live_screen_reservation_processing)
                     fun handleResult(result: SingleReservationResult) {
                         if (requestGeneration != recordActionGeneration ||
                             requestedChannelId != latestCurrentChannelId
@@ -1633,10 +1636,10 @@ fun LivePlayerScreen(
                         isRecordActionPending = false
                         recordActionMessage = when (result) {
                             SingleReservationResult.Success ->
-                                if (isRecording) "録画予約を取り消しました" else "録画予約を追加しました"
+                                if (isRecording) uiContext.getString(R.string.live_screen_reservation_cancelled) else uiContext.getString(R.string.live_screen_reservation_added)
                             is SingleReservationResult.Failure ->
                                 "${result.failure.message} [${result.failure.code}]"
-                            SingleReservationResult.AlreadySubmitting -> "録画予約を処理中…"
+                            SingleReservationResult.AlreadySubmitting -> uiContext.getString(R.string.live_screen_reservation_processing)
                         }
                     }
                     if (isRecording) {
@@ -1653,9 +1656,9 @@ fun LivePlayerScreen(
                     livePlayerViewModel.setHdrRenderMode(nextMode)
                     onShowToast(
                         if (nextMode == "SDR_TONE_MAP") {
-                            "HDR 表示：ハードウェア SDR 変換を確認中"
+                            uiContext.getString(R.string.live_screen_hdr_checking)
                         } else {
-                            "HDR 表示：HLG そのまま"
+                            uiContext.getString(R.string.live_screen_hdr_hlg)
                         }
                     )
                 },
@@ -1675,12 +1678,12 @@ fun LivePlayerScreen(
                     scope.launch {
                         val bytes = com.beeregg2001.komorebi.util.CaptureFrameHelper.captureJpeg(surfaceView, rootView)
                         if (bytes == null) {
-                            onShowToast("キャプチャの取得に失敗しました")
+                            onShowToast(uiContext.getString(R.string.live_screen_capture_failed))
                         } else {
                             livePlayerViewModel.uploadCapture(bytes) { result ->
                                 onShowToast(
-                                    if (result.isSuccess) "キャプチャをサーバーに保存しました"
-                                    else "キャプチャの保存に失敗しました"
+                                    if (result.isSuccess) uiContext.getString(R.string.live_screen_capture_saved)
+                                    else uiContext.getString(R.string.live_screen_capture_save_failed)
                                 )
                             }
                         }
@@ -1712,13 +1715,13 @@ fun LivePlayerScreen(
                             if (!switchedInPlace) ps.retryKey++
                             onShowToast(
                                 if (switchedInPlace) {
-                                    "${it.label}へ切り替えます"
+                                    uiContext.getString(R.string.live_screen_switch_to, it.label)
                                 } else {
                                     String.format(AppStrings.TOAST_QUALITY_CHANGED, it.label)
                                 }
                             )
                         } else {
-                            onShowToast("映像と音声の切替準備がまだ完了していません。しばらくして再試行してください")
+                            onShowToast(uiContext.getString(R.string.live_screen_switch_not_ready))
                         }
                     }
                     onSubMenuToggle(false)

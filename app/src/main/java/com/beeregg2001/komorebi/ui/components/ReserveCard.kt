@@ -1,4 +1,7 @@
 package com.beeregg2001.komorebi.ui.components
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.LocalContext
+import com.beeregg2001.komorebi.R
 
 import android.os.Build
 import coil.compose.AsyncImage
@@ -82,10 +85,10 @@ fun ReserveCard(
     val isRecording = item.isRecordingInProgress
 
     val (statusText, statusColor, statusIcon) = when {
-        isRecording -> Triple("録画中", recordingRed, null)
-        item.recordingAvailability == "Full" -> Triple("録画可能", normalGreen, Icons.Default.Check)
+        isRecording -> Triple(stringResource(R.string.components_recording), recordingRed, null)
+        item.recordingAvailability == "Full" -> Triple(stringResource(R.string.components_recordable), normalGreen, Icons.Default.Check)
         item.recordingAvailability == "Partial" -> Triple(
-            "一部のみ録画",
+            stringResource(R.string.components_partial_recording),
             warningYellow,
             Icons.Default.Warning
         )
@@ -94,25 +97,26 @@ fun ReserveCard(
             "unavailable",
             ignoreCase = true
         ) ->
-            Triple("録画重複", errorRed, Icons.Default.Warning)
+            Triple(stringResource(R.string.components_recording_conflict), errorRed, Icons.Default.Warning)
 
         else -> Triple(item.recordingAvailability, warningYellow, Icons.Default.Warning)
     }
 
-    val timeInfo = remember(program.startTime, program.endTime, timeFormat) {
+    val context = LocalContext.current
+    val timeInfo = remember(program.startTime, program.endTime, timeFormat, context) {
         try {
             val start = OffsetDateTime.parse(program.startTime).atZoneSameInstant(ZoneId.systemDefault())
             val end = OffsetDateTime.parse(program.endTime).atZoneSameInstant(ZoneId.systemDefault())
             val durationMin = ChronoUnit.MINUTES.between(start, end)
-            "${ProgramTimeFormatter.formatRange(start, end, timeFormat, "yyyy/MM/dd (E)", " ~ ")} (${durationMin}分)"
+            context.getString(R.string.components_recording_duration, ProgramTimeFormatter.formatRange(start, end, timeFormat, "yyyy/MM/dd (E)", " ~ "), durationMin)
         } catch (e: Exception) {
             program.startTime
         }
     }
 
-    val fileSizeInfo = remember(item.estimatedRecordingFileSize) {
+    val fileSizeInfo = remember(item.estimatedRecordingFileSize, context) {
         val gb = item.estimatedRecordingFileSize.toDouble() / (1024 * 1024 * 1024)
-        String.format("約 %.1fGB", gb)
+        context.getString(R.string.components_recording_size, gb)
     }
 
     // ★修正: EDCBとKonomiTVの両方に対応した非同期ロゴ取得
@@ -169,7 +173,7 @@ fun ReserveCard(
                     )
                 }
                 Text(
-                    "優先度",
+                    stringResource(R.string.components_priority),
                     style = MaterialTheme.typography.labelSmall,
                     fontSize = 9.sp,
                     color = subTextColor

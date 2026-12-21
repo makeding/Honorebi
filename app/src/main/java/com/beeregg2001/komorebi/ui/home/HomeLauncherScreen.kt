@@ -1,6 +1,8 @@
 @file:OptIn(ExperimentalTvMaterial3Api::class)
 
 package com.beeregg2001.komorebi.ui.home
+import androidx.compose.ui.res.stringResource
+import com.beeregg2001.komorebi.R
 
 import android.os.Build
 import android.util.Log
@@ -186,11 +188,12 @@ fun HomeLauncherScreen(
             notificationCenterViewModel.markOngoingNotificationsSeen()
         }
     }
-    val effectiveInternalNowPlaying = remember(hasActivePlayer, internalNowPlaying) {
+    val nowPlayingLabel = stringResource(R.string.home_notification_playing)
+    val effectiveInternalNowPlaying = remember(hasActivePlayer, internalNowPlaying, nowPlayingLabel) {
         when {
             !hasActivePlayer -> null
             internalNowPlaying != null -> internalNowPlaying
-            else -> InternalNowPlayingState(title = "再生中")
+            else -> InternalNowPlayingState(title = nowPlayingLabel)
         }
     }
     val mediaPillState = remember(notificationUiState.externalMediaSessions, effectiveInternalNowPlaying) {
@@ -1144,7 +1147,7 @@ fun HomeLauncherScreen(
                         .zIndex(24f),
                 ) {
                     TabBoundaryHintPill(
-                        text = "↓ もう一度下を押すと「${nextTab?.title.orEmpty()}」へ",
+                        text = stringResource(R.string.home_next_tab_hint, nextTab?.let { stringResource(it.labelRes) }.orEmpty()),
                     )
                 }
 
@@ -1158,7 +1161,7 @@ fun HomeLauncherScreen(
                         .zIndex(24f),
                 ) {
                     TabBoundaryHintPill(
-                        text = "↑ もう一度上を押すと「${prevTab?.title.orEmpty()}」へ",
+                        text = stringResource(R.string.home_previous_tab_hint, prevTab?.let { stringResource(it.labelRes) }.orEmpty()),
                     )
                 }
             }

@@ -1,5 +1,8 @@
 package com.beeregg2001.komorebi.ui.player
 
+import androidx.compose.ui.res.stringResource
+import com.beeregg2001.komorebi.R
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -114,7 +117,7 @@ fun PlayerAudioTile(
     enabled: Boolean = true,
 ) {
     PlayerMenuTile(
-        title = "音声切替",
+        title = stringResource(R.string.player_audio_switch),
         icon = Icons.Default.Audiotrack,
         subtitle = subtitle,
         onClick = onClick,
@@ -134,7 +137,7 @@ fun PlayerSubtitleTile(
     enabled: Boolean = true,
 ) {
     PlayerMenuTile(
-        title = "字幕",
+        title = stringResource(R.string.player_subtitles),
         icon = Icons.Default.Subtitles,
         subtitle = subtitle,
         onClick = onClick,
@@ -154,7 +157,7 @@ fun PlayerSubtitleLanguageTile(
     enabled: Boolean = true,
 ) {
     PlayerMenuTile(
-        title = "字幕言語",
+        title = stringResource(R.string.player_subtitle_language),
         icon = Icons.Default.Translate,
         subtitle = subtitle,
         onClick = onClick,
@@ -175,9 +178,9 @@ fun PlayerLCropTile(
 ) {
     val colors = KomorebiTheme.colors
     PlayerMenuTile(
-        title = "L字クロップ",
+        title = stringResource(R.string.player_crop),
         icon = Icons.Default.Crop,
-        subtitle = if (enabledState) "有効" else "設定",
+        subtitle = stringResource(if (enabledState) R.string.player_enabled else R.string.player_settings),
         onClick = onClick,
         style = style,
         modifier = modifier,
@@ -195,9 +198,9 @@ fun PlayerCommentTile(
     enabled: Boolean = true,
 ) {
     PlayerMenuTile(
-        title = "実況コメント",
+        title = stringResource(R.string.player_comments),
         icon = Icons.Default.Chat,
-        subtitle = if (isCommentEnabled) "表示" else "非表示",
+        subtitle = stringResource(if (isCommentEnabled) R.string.player_show else R.string.player_hide),
         onClick = onClick,
         style = style,
         modifier = modifier,
@@ -214,9 +217,9 @@ fun PlayerCaptureTile(
     modifier: Modifier = Modifier,
 ) {
     PlayerMenuTile(
-        title = "キャプチャ",
+        title = stringResource(R.string.player_capture),
         icon = Icons.Default.PhotoCamera,
-        subtitle = "サーバー保存",
+        subtitle = stringResource(R.string.player_save_server),
         onClick = {
             onCloseMenu()
             onCaptureClick()
@@ -237,7 +240,7 @@ fun PlayerPiPTile(
     PlayerMenuTile(
         title = "PiP",
         icon = Icons.Default.PictureInPictureAlt,
-        subtitle = "小画面",
+        subtitle = stringResource(R.string.player_small_screen),
         onClick = {
             onCloseMenu()
             onPiPRequested()
@@ -256,9 +259,9 @@ fun PlayerScreenOffTile(
     modifier: Modifier = Modifier,
 ) {
     PlayerMenuTile(
-        title = "画面オフ",
+        title = stringResource(R.string.player_screen_off),
         icon = Icons.Default.VisibilityOff,
-        subtitle = "音声のみ",
+        subtitle = stringResource(R.string.player_audio_only),
         onClick = {
             onCloseMenu()
             onScreenOff()

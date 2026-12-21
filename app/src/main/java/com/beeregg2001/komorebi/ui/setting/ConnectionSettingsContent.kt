@@ -2,6 +2,9 @@
 
 package com.beeregg2001.komorebi.ui.setting
 
+import androidx.compose.ui.platform.LocalContext
+import com.beeregg2001.komorebi.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
@@ -52,6 +55,7 @@ fun ConnectionSettingsContent(
     onSearchServers: (Boolean) -> Unit = {},
     onToggleTrustLocalSelfSignedCerts: (Boolean) -> Unit = {},
 ) {
+    val context = LocalContext.current
     var source by remember { mutableStateOf<ConnectionSource?>(null) }
     var jellyfinDetail by remember { mutableStateOf(false) }
     var origin by remember { mutableIntStateOf(0) }
@@ -98,51 +102,51 @@ fun ConnectionSettingsContent(
     ) {
         Text(
             when {
-                source != null -> "${source!!.label} 設定"
-                jellyfinDetail -> "Jellyfin 設定"
+                source != null -> context.getString(R.string.setting_text_5579e5bd41bb , source!!.label)
+                jellyfinDetail -> context.getString(R.string.setting_text_d292aa21d26b)
                 else -> AppStrings.SETTINGS_CATEGORY_CONNECTION
             },
             style = MaterialTheme.typography.headlineMedium, color = colors.textPrimary,
             fontWeight = FontWeight.Bold)
         val detail = source
         if (jellyfinDetail) {
-            row(0, "接続設定に戻る", "", Icons.AutoMirrored.Filled.ArrowBack,
+            row(0, context.getString(R.string.setting_text_ceb84a0388bd), "", Icons.AutoMirrored.Filled.ArrowBack,
                 FocusRequester.Cancel, itemRs[1]) { returnToSources() }
-            row(1, "スマホで設定", "", Icons.Default.QrCode,
+            row(1, context.getString(R.string.setting_text_8b8e9508a75e), "", Icons.Default.QrCode,
                 itemRs[0], discoveryFocus) { onWebSetupJellyfin() }
-            SettingsSection("接続先") {
-                SettingItem("サーバーを検索", "", Icons.Default.Search,
+            SettingsSection(context.getString(R.string.setting_text_e9f5741c1c36)) {
+                SettingItem(context.getString(R.string.setting_text_ce86cb5673ac), "", Icons.Default.Search,
                     modifier = Modifier.focusRequester(discoveryFocus).focusProperties {
                         left = sidebarR; up = itemRs[1]; down = itemRs[2]
                     }, onClick = { onClick(discoveryFocus); onSearchServers(true) })
-                row(2, "サーバー URL", prefs.jellyfinUrl.ifBlank { AppStrings.SETTINGS_VALUE_UNSET }, Icons.Default.Link,
+                row(2, context.getString(R.string.setting_text_9b5458c5d63d), prefs.jellyfinUrl.ifBlank { AppStrings.SETTINGS_VALUE_UNSET }, Icons.Default.Link,
                     discoveryFocus, itemRs[3]) { onEdit("Jellyfin (サーバー URL)", prefs.jellyfinUrl) }
             }
-            SettingsSection("Jellyfin アカウント") {
+            SettingsSection(context.getString(R.string.setting_text_ae3ae477dde2)) {
                 val jellyfinConnected = prefs.jellyfinEnabled &&
                     prefs.jellyfinUrl.isNotBlank() &&
                     prefs.jellyfinAccessToken.isNotBlank()
                 if (jellyfinConnected) {
-                    row(3, "ログアウト", prefs.jellyfinUsername.ifBlank { "接続済み" }, Icons.Default.AccountCircle,
+                    row(3, context.getString(R.string.setting_text_33dedd9357ad), prefs.jellyfinUsername.ifBlank { context.getString(R.string.setting_text_975e90dbbccd) }, Icons.Default.AccountCircle,
                         itemRs[2], FocusRequester.Cancel, action = onLogoutJellyfin)
                 } else {
                     val loginSubtitle = if (prefs.jellyfinUrl.isBlank()) {
-                        "先にサーバー URL を設定してください"
+                        context.getString(R.string.setting_text_b961f1617ccf)
                     } else {
-                        "ユーザー名とパスワードでログイン"
+                        context.getString(R.string.setting_text_f4eae20f544f)
                     }
-                    row(3, "ログイン", loginSubtitle, Icons.Default.AccountCircle,
+                    row(3, context.getString(R.string.setting_text_417181d1aebb), loginSubtitle, Icons.Default.AccountCircle,
                         itemRs[2], FocusRequester.Cancel, action = onEditJellyfin)
                 }
             }
         } else if (detail != null) {
-            row(0, "接続設定に戻る", "", Icons.AutoMirrored.Filled.ArrowBack,
+            row(0, context.getString(R.string.setting_text_ceb84a0388bd), "", Icons.AutoMirrored.Filled.ArrowBack,
                 FocusRequester.Cancel, itemRs[1]) { returnToSources() }
-            row(1, "スマホで設定", "", Icons.Default.QrCode,
+            row(1, context.getString(R.string.setting_text_8b8e9508a75e), "", Icons.Default.QrCode,
                 itemRs[0], if (detail == ConnectionSource.KONOMITV) discoveryFocus else itemRs[2]) { onWebSetup(detail) }
-            SettingsSection("接続先") {
+            SettingsSection(context.getString(R.string.setting_text_e9f5741c1c36)) {
                 if (detail == ConnectionSource.KONOMITV) {
-                    SettingItem("サーバーを検索", "", Icons.Default.Search,
+                    SettingItem(context.getString(R.string.setting_text_ce86cb5673ac), "", Icons.Default.Search,
                         modifier = Modifier.focusRequester(discoveryFocus).focusProperties {
                             left = sidebarR; up = itemRs[1]; down = itemRs[2]
                         }, onClick = { onClick(discoveryFocus); onSearchServers(false) })
@@ -159,38 +163,39 @@ fun ConnectionSettingsContent(
                     ConnectionSource.MIRAKURUN -> prefs.mirakurunPort
                     ConnectionSource.TIF -> error("TV input has no network port")
                 }
-                row(2, "IPアドレス", host.ifBlank { AppStrings.SETTINGS_VALUE_UNSET }, Icons.Default.Link,
+                row(2, context.getString(R.string.setting_text_b2197f34b8dd), host.ifBlank { AppStrings.SETTINGS_VALUE_UNSET }, Icons.Default.Link,
                     if (detail == ConnectionSource.KONOMITV) discoveryFocus else itemRs[1], itemRs[3]) { onEdit("${detail.label} (IPアドレス)", host) }
-                val portTitle = if (detail == ConnectionSource.EDCB) "TCPポート" else "ポート"
+                val portKey = if (detail == ConnectionSource.EDCB) "TCPポート" else "ポート"
+                val portTitle = context.getString(if (detail == ConnectionSource.EDCB) R.string.setting_connection_tcp_label else R.string.setting_connection_port_label)
                 row(3, portTitle, port, Icons.Default.Numbers, itemRs[2],
                     if (detail == ConnectionSource.MIRAKURUN) FocusRequester.Cancel else itemRs[4]) {
-                    onEdit("${detail.label} ($portTitle)", port)
+                    onEdit("${detail.label} ($portKey)", port)
                 }
                 if (detail == ConnectionSource.EDCB) {
-                    row(4, "HTTP/HTTPSポート", prefs.edcbHttpPort, Icons.Default.Numbers,
+                    row(4, context.getString(R.string.setting_text_aa35aa67578b), prefs.edcbHttpPort, Icons.Default.Numbers,
                         itemRs[3], itemRs[5]) { onEdit("EDCB (HTTP/HTTPSポート)", prefs.edcbHttpPort) }
                 }
             }
             if (detail == ConnectionSource.KONOMITV) {
-                SettingsSection("HonomiTV アカウント") {
-                    row(4, if (honomiUserName == null) "ログイン" else "ログアウト",
-                        honomiUserName ?: "再生履歴を同期", Icons.Default.AccountCircle,
+                SettingsSection(context.getString(R.string.setting_text_1de2806c53b2)) {
+                    row(4, if (honomiUserName == null) context.getString(R.string.setting_text_417181d1aebb) else context.getString(R.string.setting_text_33dedd9357ad),
+                        honomiUserName ?: context.getString(R.string.setting_text_c9dfbb095c85), Icons.Default.AccountCircle,
                         itemRs[3], FocusRequester.Cancel, action = onHonomiAccountClick)
                 }
             }
             if (detail == ConnectionSource.EDCB) {
-                SettingsSection("録画再生") {
-                    row(5, "録画ファイルの再生方式",
-                        if (prefs.edcbRecordPlayMethod == "DIRECT") "直接アクセス (高速シーク可)" else "API経由 (api/xcode)",
+                SettingsSection(context.getString(R.string.setting_text_d74e30bbea2f)) {
+                    row(5, context.getString(R.string.setting_text_cf052f45502d),
+                        if (prefs.edcbRecordPlayMethod == "DIRECT") context.getString(R.string.setting_text_a5516dd41721) else context.getString(R.string.setting_text_bf413d783a35),
                         Icons.Default.PlayCircleOutline, itemRs[4], FocusRequester.Cancel,
                         action = onSelectEdcbPlayMethod)
                 }
             }
         } else {
-            row(0, "スマホで設定", "", Icons.Default.QrCode, FocusRequester.Cancel, itemRs[1]) { onWebSetup(null) }
-            SettingsSection("接続先") {
+            row(0, context.getString(R.string.setting_text_8b8e9508a75e), "", Icons.Default.QrCode, FocusRequester.Cancel, itemRs[1]) { onWebSetup(null) }
+            SettingsSection(context.getString(R.string.setting_text_e9f5741c1c36)) {
                 ConnectionSource.entries.filter { it != ConnectionSource.TIF }.forEachIndexed { index, entry ->
-                    row(index + 1, entry.label, if (entry in configured) "設定済み" else AppStrings.SETTINGS_VALUE_UNSET,
+                    row(index + 1, entry.label, if (entry in configured) context.getString(R.string.setting_text_d438a5e4cc65) else AppStrings.SETTINGS_VALUE_UNSET,
                         when (entry) {
                             ConnectionSource.KONOMITV -> ImageVector.vectorResource(com.beeregg2001.komorebi.R.drawable.ic_konomitv_logo)
                             ConnectionSource.MIRAKURUN -> ImageVector.vectorResource(com.beeregg2001.komorebi.R.drawable.ic_mirakurun_logo)
@@ -210,10 +215,10 @@ fun ConnectionSettingsContent(
                         if (prefs.jellyfinUsername.isNotBlank() && host.isNotBlank()) {
                             "${prefs.jellyfinUsername} @ $host"
                         } else {
-                            "接続済み"
+                            context.getString(R.string.setting_text_975e90dbbccd)
                         }
                     }
-                    prefs.jellyfinUrl.isNotBlank() -> "未ログイン"
+                    prefs.jellyfinUrl.isNotBlank() -> context.getString(R.string.setting_text_8a85b6ca081a)
                     else -> AppStrings.SETTINGS_VALUE_UNSET
                 }
                 row(4, "Jellyfin", jellyfinStatus,
@@ -222,8 +227,8 @@ fun ConnectionSettingsContent(
                 }
             }
             val selected = ConnectionSourcePolicy.resolve(prefs.backendType, selectable)
-            SettingsSection("メインシステム") {
-                row(5, "メインシステム",
+            SettingsSection(context.getString(R.string.setting_text_38c8f72777e6)) {
+                row(5, context.getString(R.string.setting_text_38c8f72777e6),
                     selectable.firstOrNull { it.backend == selected }?.label ?: AppStrings.SETTINGS_VALUE_UNSET,
                     Icons.Default.CheckCircle, itemRs[4],
                     if (selected == ConnectionSource.TIF.backend) tifFirst else itemRs[6], enabled = canSelectMain) {
@@ -234,25 +239,25 @@ fun ConnectionSettingsContent(
                         before = itemRs[5], after = itemRs[6], sidebar = sidebarR)
                 }
             }
-            SettingsSection("ライブ視聴") {
-                row(6, "優先ソース", when (prefs.preferredSource) {
-                    "MIRAKURUN" -> "Mirakurun を優先"
-                    "EDCB" -> "EDCB (ダイレクトストリーミング)"
-                    else -> "メインシステムに従う（トランスコード）"
+            SettingsSection(context.getString(R.string.setting_text_a81ab40d8c33)) {
+                row(6, context.getString(R.string.setting_text_1968a5940b51), when (prefs.preferredSource) {
+                    "MIRAKURUN" -> context.getString(R.string.setting_text_b51d54cba36b)
+                    "EDCB" -> context.getString(R.string.setting_text_24f716711ca3)
+                    else -> context.getString(R.string.setting_text_21d8a7da1640)
                 }, Icons.Default.PriorityHigh,
                     if (selected == ConnectionSource.TIF.backend) tifLast else itemRs[5],
                     itemRs[7],
                     action = onSelectSrc)
             }
-            SettingsSection("ヘッダープロファイル") {
-                row(7, "スマホで設定",
+            SettingsSection(context.getString(R.string.setting_text_2b73b023dab2)) {
+                row(7, context.getString(R.string.setting_text_8b8e9508a75e),
                     "",
                     Icons.Default.QrCode, itemRs[6], itemRs[8], action = onEditCloudflareAccess)
             }
-            SettingsSection("セキュリティ") {
+            SettingsSection(context.getString(R.string.setting_text_81b9e6929d22)) {
                 row(
                     8,
-                    "ローカルの自己署名証明書を信頼",
+                    context.getString(R.string.setting_text_9333a38bb0cd),
                     if (prefs.trustLocalSelfSignedCerts) "ON" else "OFF",
                     Icons.Default.Security,
                     itemRs[7],
@@ -261,11 +266,11 @@ fun ConnectionSettingsContent(
                     onToggleTrustLocalSelfSignedCerts(!prefs.trustLocalSelfSignedCerts)
                 }
             }
-            SettingsSection("ファイルライブラリ (SMB) 接続設定") {
-                row(9, "新しいSMBサーバーを追加", "", Icons.Default.Add,
+            SettingsSection(context.getString(R.string.setting_text_9bf4584fd8df)) {
+                row(9, context.getString(R.string.setting_text_97dd2e9353fa), "", Icons.Default.Add,
                     itemRs[8], smbItemRs.firstOrNull() ?: FocusRequester.Cancel, action = onAddSmbServer)
                 if (prefs.smbServerList.isEmpty()) {
-                    Text("登録されたSMBサーバーはありません", modifier = Modifier.padding(16.dp),
+                    Text(stringResource(R.string.setting_text_0d27a6943c5b), modifier = Modifier.padding(16.dp),
                         style = MaterialTheme.typography.bodyMedium, color = colors.textSecondary.copy(0.6f))
                 }
                 prefs.smbServerList.forEachIndexed { index, server ->

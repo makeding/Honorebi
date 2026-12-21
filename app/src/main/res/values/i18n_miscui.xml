@@ -1,0 +1,24 @@
+<resources>
+    <string name="screensaver_no_program">番組情報なし</string>
+    <string name="screensaver_paused">一時停止中</string>
+    <string name="screensaver_add_images">設定からスクリーンセーバー画像を追加してください</string>
+    <string name="screensaver_wired_lan">有線LAN</string>
+    <string name="screensaver_network_connected">ネットワーク接続中</string>
+    <string name="screensaver_network_disconnected">ネットワーク未接続</string>
+    <string name="screensaver_recordings_unavailable">録画予定を利用できません</string>
+    <string name="screensaver_recordings_title">これからの録画</string>
+    <string name="screensaver_recordings_loading">録画予定を読み込み中</string>
+    <string name="screensaver_recordings_empty">これからの録画予定はありません</string>
+    <string name="screensaver_recordings_error">%1$s。接続を確認してください</string>
+    <string name="screensaver_recordings_network_error">ネットワークに接続できません</string>
+    <string name="screensaver_recordings_unsupported">このバックエンドでは録画予定を利用できません</string>
+    <string name="screensaver_recordings_auth_error">録画予定の取得に必要な認証を確認してください (HTTP %1$d)</string>
+    <string name="screensaver_recordings_http_error">録画予定を取得できません (HTTP %1$d)</string>
+    <string name="screensaver_recordings_fetch_error">録画予定を取得できません</string>
+    <string name="caption_language_japanese">日本語</string>
+    <string name="caption_language_english">英語</string>
+    <string name="caption_language_portuguese">ポルトガル語</string>
+    <string name="caption_language_spanish">スペイン語</string>
+    <string name="caption_language_tagalog">タガログ語</string>
+    <string name="caption_language_number">第%1$d言語</string>
+</resources>

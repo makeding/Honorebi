@@ -1,6 +1,8 @@
 @file:OptIn(ExperimentalTvMaterial3Api::class)
 
 package com.beeregg2001.komorebi.ui.home.components
+import androidx.compose.ui.res.stringResource
+import com.beeregg2001.komorebi.R
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
@@ -42,7 +44,7 @@ fun WatchHistoryActionDialog(
     onDelete: () -> Unit,
     onClearAll: (() -> Unit)? = null,
     onOpenSeries: (() -> Unit)? = null,
-    seriesLabel: String = "シリーズを見る",
+    seriesLabel: String = stringResource(R.string.home_series_view),
     onDismiss: () -> Unit,
 ) {
     val closeFocusRequester = remember { FocusRequester() }
@@ -54,7 +56,10 @@ fun WatchHistoryActionDialog(
         closeFocusRequester.safeRequestFocusWithRetry("WatchHistoryAction")
     }
 
-    val subtitle = remember(history) {
+    val smbFile = stringResource(R.string.home_smb_file)
+    val recordedProgram = stringResource(R.string.home_recorded_program)
+    val subtitlePosition = stringResource(R.string.home_subtitle_position)
+    val subtitle = run {
         val posSec = history.playback_position.toLong().coerceAtLeast(0L)
         val posLabel = if (posSec >= 3600L) {
             "%d:%02d:%02d".format(posSec / 3600L, (posSec % 3600L) / 60L, posSec % 60L)
@@ -62,11 +67,11 @@ fun WatchHistoryActionDialog(
             "%02d:%02d".format(posSec / 60L, posSec % 60L)
         }
         val source = if (history.smbPath != null) {
-            "SMB ファイル"
+            smbFile
         } else {
-            history.channel?.name?.takeIf { it.isNotBlank() } ?: "録画番組"
+            history.channel?.name?.takeIf { it.isNotBlank() } ?: recordedProgram
         }
-        if (posSec > 0L) "$source · 続き位置 $posLabel" else source
+        if (posSec > 0L) subtitlePosition.format(source, posLabel) else source
     }
 
     AlertDialog(
@@ -122,7 +127,7 @@ fun WatchHistoryActionDialog(
                             focusedBorder = Border(BorderStroke(TvCardFocusBorderWidth, colors.accent), shape = buttonShape),
                         ),
                     ) {
-                        Text("閉じる")
+                        Text(stringResource(R.string.home_ui_4))
                     }
                     Button(
                         onClick = onPlay,
@@ -138,7 +143,7 @@ fun WatchHistoryActionDialog(
                             focusedBorder = Border(BorderStroke(TvCardFocusBorderWidth, colors.accent), shape = buttonShape),
                         ),
                     ) {
-                        Text(if (history.playback_position > 5.0) "続きから再生" else "再生する")
+                        Text(if (history.playback_position > 5.0) stringResource(R.string.home_conditional_1) else stringResource(R.string.home_conditional_2))
                     }
                     if (onOpenSeries != null) {
                         Button(
@@ -203,7 +208,7 @@ private fun WatchHistoryDestructiveActions(
             focusedBorder = Border(BorderStroke(TvCardFocusBorderWidth, colors.danger), shape = buttonShape),
         ),
     ) {
-        Text("この履歴を削除")
+        Text(stringResource(R.string.home_ui_28))
     }
     if (onClearAll != null) {
         Button(
@@ -220,7 +225,7 @@ private fun WatchHistoryDestructiveActions(
                 focusedBorder = Border(BorderStroke(TvCardFocusBorderWidth, colors.danger), shape = buttonShape),
             ),
         ) {
-            Text("全履歴を削除")
+            Text(stringResource(R.string.home_ui_29))
         }
     }
 }

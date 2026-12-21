@@ -2,6 +2,8 @@
 
 package com.beeregg2001.komorebi.ui.setting
 
+import com.beeregg2001.komorebi.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -162,7 +164,7 @@ internal fun TifNoSignalStylePreviewOverlay(
     ) {
         if (previewStyle == TifNoSignalStyle.BANNER) {
             TifStatusBanner(
-                text = "信号がありません",
+                text = stringResource(R.string.setting_text_30a6b687d3eb),
                 modifier = Modifier.align(Alignment.Center),
             )
         } else {
@@ -170,7 +172,7 @@ internal fun TifNoSignalStylePreviewOverlay(
                 mode = previewNoSignalRenderMode(previewStyle),
                 style = previewStyle,
                 accentColor = previewAccentColor,
-                statusText = "信号がありません",
+                statusText = stringResource(R.string.setting_text_30a6b687d3eb),
                 inputLabel = "HDMI 1",
                 isPassthroughInput = true,
                 screensaverImageUris = screensaverImageUris,
@@ -201,7 +203,7 @@ internal fun TifNoSignalStylePreviewOverlay(
             ) {
                 PreviewArrowButton(
                     icon = Icons.Default.ChevronLeft,
-                    contentDescription = "前のスタイル",
+                    contentDescription = stringResource(R.string.setting_text_108c765e7c35),
                     onClick = selectPrevious,
                     modifier = Modifier.testTag(TIF_NO_SIGNAL_PREVIEW_PREV_TAG),
                 )
@@ -240,7 +242,7 @@ internal fun TifNoSignalStylePreviewOverlay(
                                         .border(1.dp, Color.White.copy(alpha = 0.6f), CircleShape),
                                 )
                                 Text(
-                                    text = "カラー: ${previewAccentColor.label}",
+                                    text = stringResource(R.string.setting_text_0f57a097ff4b , previewAccentColor.label),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = Color.White.copy(alpha = 0.90f),
                                     maxLines = 1,
@@ -254,7 +256,7 @@ internal fun TifNoSignalStylePreviewOverlay(
                                     .padding(horizontal = 8.dp, vertical = 2.dp),
                             ) {
                                 Text(
-                                    text = "適用中",
+                                    text = stringResource(R.string.setting_text_fcee5a7bd7a4),
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.Bold,
                                     color = colors.onAccent,
@@ -310,7 +312,7 @@ internal fun TifNoSignalStylePreviewOverlay(
 
                 PreviewArrowButton(
                     icon = Icons.Default.ChevronRight,
-                    contentDescription = "次のスタイル",
+                    contentDescription = stringResource(R.string.setting_text_0a2177dabae4),
                     onClick = selectNext,
                     modifier = Modifier.testTag(TIF_NO_SIGNAL_PREVIEW_NEXT_TAG),
                 )
@@ -318,9 +320,9 @@ internal fun TifNoSignalStylePreviewOverlay(
 
             Text(
                 text = if (supportsColorCustomization) {
-                    "◀ ▶ 切替   •   ▲ ▼ カラー   •   決定 選択   •   戻る キャンセル"
+                    stringResource(R.string.setting_text_82d806906697)
                 } else {
-                    "◀ ▶ 切替   •   決定 選択   •   戻る キャンセル"
+                    stringResource(R.string.setting_text_b6dd8de511ff)
                 },
                 style = MaterialTheme.typography.labelSmall,
                 color = Color.White.copy(alpha = 0.62f),

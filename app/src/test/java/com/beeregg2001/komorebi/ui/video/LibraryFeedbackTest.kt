@@ -78,7 +78,7 @@ class LibraryFeedbackTest {
     }
 
     @Test fun backendFailureKeepsSpecificSafeReasonAndCodeWithoutLeakingEndpoint() {
-        val message = libraryFailureMessage(BackendApiException("ACCESS_LOGIN_REQUIRED", 200,
+        val message = libraryFailureMessage(androidx.test.core.app.ApplicationProvider.getApplicationContext(), BackendApiException("ACCESS_LOGIN_REQUIRED", 200,
             "https://secret.invalid/?token=private", "text/html", false, "Access 認証ページが返されました。"))
         assertTrue(message.contains("Access 認証ページ"))
         assertTrue(message.contains("ACCESS_LOGIN_REQUIRED / HTTP 200"))

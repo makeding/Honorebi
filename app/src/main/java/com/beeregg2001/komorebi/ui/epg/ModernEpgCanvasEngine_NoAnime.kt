@@ -1,4 +1,6 @@
 package com.beeregg2001.komorebi.ui.epg
+import androidx.compose.ui.res.stringResource
+import com.beeregg2001.komorebi.R
 
 import android.os.Build
 import androidx.annotation.RequiresApi
@@ -67,8 +69,10 @@ fun ModernEpgCanvasEngine_NoAnime(
     if (uiState is EpgUiState.Success) { lastSuccessData.value = uiState }
     val displayData = lastSuccessData.value ?: return
 
-    val availableBroadcastingTypes = remember {
-        listOf("地上波" to "GR", "BS" to "BS", "CS" to "CS", "BS4K" to "BS4K", "ネット" to "IPTV", "SKY" to "SKY")
+    val terrestrialLabel = stringResource(R.string.epg_terrestrial_long)
+    val networkLabel = stringResource(R.string.epg_network)
+    val availableBroadcastingTypes = remember(terrestrialLabel, networkLabel) {
+        listOf(terrestrialLabel to "GR", "BS" to "BS", "CS" to "CS", "BS4K" to "BS4K", networkLabel to "IPTV", "SKY" to "SKY")
     }
 
     // --- レイアウト定数 (Density考慮) ---
@@ -239,7 +243,7 @@ fun ModernEpgCanvasEngine_NoAnime(
                         .focusable().background(if (isJumpBtnFocused) Color.White else Color.Transparent),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text("日時指定", color = if (isJumpBtnFocused) Color.Black else Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                    Text(stringResource(R.string.epg_jump), color = if (isJumpBtnFocused) Color.Black else Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                 }
 
                 Box(modifier = Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {

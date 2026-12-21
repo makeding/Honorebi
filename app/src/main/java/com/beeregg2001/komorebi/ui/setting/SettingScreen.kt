@@ -3,6 +3,8 @@
 package com.beeregg2001.komorebi.ui.setting
 
 import android.content.pm.PackageManager
+import android.content.Context
+import com.beeregg2001.komorebi.R
 import android.os.Build
 import androidx.annotation.RequiresApi
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -32,10 +34,10 @@ import com.beeregg2001.komorebi.viewmodel.SettingsViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-internal val TIME_FORMAT_OPTIONS = listOf(
-    "28時間表記 (24:00–27:59)" to "28H",
-    "24時間表記" to "24H",
-    "12時間表記 (AM/PM)" to "12H"
+internal fun timeFormatOptions(context: Context) = listOf(
+    context.getString(R.string.setting_time_format_28h) to "28H",
+    context.getString(R.string.setting_time_format_24h) to "24H",
+    context.getString(R.string.setting_time_format_12h) to "12H"
 )
 
 internal const val SETTING_CATEGORY_COALESCE_MS = 200L

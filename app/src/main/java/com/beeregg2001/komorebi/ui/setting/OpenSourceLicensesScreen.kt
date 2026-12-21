@@ -2,6 +2,7 @@ package com.beeregg2001.komorebi.ui.setting
 
 import android.os.Build
 import androidx.annotation.RequiresApi
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -737,7 +738,7 @@ fun OpenSourceLicensesScreen(onBack: () -> Unit) {
             .weight(0.35f)
             .fillMaxHeight()) {
             Text(
-                text = "オープンソースライセンス",
+                text = stringResource(R.string.setting_open_source_licenses),
                 style = MaterialTheme.typography.headlineMedium,
                 color = colors.textPrimary,
                 fontWeight = FontWeight.Bold,

@@ -1,4 +1,7 @@
 package com.beeregg2001.komorebi.ui.reserve
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.stringArrayResource
+import com.beeregg2001.komorebi.R
 
 import android.os.Build
 import androidx.activity.compose.BackHandler
@@ -126,12 +129,15 @@ fun ConditionEditDialog(
 
     val keyboardController = LocalSoftwareKeyboardController.current
 
-    val dayStrings = listOf("日", "月", "火", "水", "木", "金", "土")
+    val dayStrings = stringArrayResource(R.array.epg_weekdays_short)
+    val daySeparator = stringResource(R.string.epg_weekday_separator)
+    val am = stringResource(R.string.epg_am)
+    val pm = stringResource(R.string.epg_pm)
     val dayText = if (selectedDaysOfWeek.size == 1) {
-        "毎週(${dayStrings[selectedDaysOfWeek.first()]})"
+        stringResource(R.string.epg_weekly, dayStrings[selectedDaysOfWeek.first()])
     } else {
         val sortedDays = selectedDaysOfWeek.sortedBy { if (it == 0) 7 else it }
-        "毎週(${sortedDays.joinToString("・") { dayStrings[it] }})"
+        stringResource(R.string.epg_weekly, sortedDays.joinToString(daySeparator) { dayStrings[it] })
     }
 
     var isFirstEnter by remember { mutableStateOf(true) }
@@ -141,7 +147,7 @@ fun ConditionEditDialog(
         if (timeFormat == "28H" && hour < 4) {
             (hour + 24).toString().padStart(2, '0')
         } else if (timeFormat == "12H") {
-            val amPm = if (hour < 12) "午前" else "午後"
+            val amPm = if (hour < 12) am else pm
             val h12 = if (hour % 12 == 0) 12 else hour % 12
             "$amPm $h12"
         } else {
@@ -286,7 +292,7 @@ fun ConditionEditDialog(
                             .padding(horizontal = 32.dp, vertical = 24.dp)
                     ) {
                         Text(
-                            "自動予約条件の編集",
+                            stringResource(R.string.epg_more_1),
                             style = MaterialTheme.typography.headlineSmall,
                             color = colors.textPrimary,
                             fontWeight = FontWeight.Bold
@@ -322,7 +328,7 @@ fun ConditionEditDialog(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = "この条件を有効にする",
+                                    text = stringResource(R.string.epg_more_2),
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.Bold
                                 )
@@ -344,7 +350,7 @@ fun ConditionEditDialog(
                         // --- キーワード入力 ---
                         Column {
                             Text(
-                                "追跡キーワード",
+                                stringResource(R.string.epg_more_3),
                                 style = MaterialTheme.typography.labelLarge,
                                 color = colors.accent,
                                 fontWeight = FontWeight.Bold,
@@ -418,7 +424,7 @@ fun ConditionEditDialog(
                         // --- 時間絞り込みエリア ---
                         Column {
                             Text(
-                                "追跡基準 (時間絞り込み)",
+                                stringResource(R.string.epg_more_4),
                                 style = MaterialTheme.typography.labelLarge,
                                 color = colors.textSecondary,
                                 fontWeight = FontWeight.Bold,
@@ -503,7 +509,7 @@ fun ConditionEditDialog(
                             Box(
                                 modifier = Modifier.fillMaxSize(),
                                 contentAlignment = Alignment.Center
-                            ) { Text("詳細設定を開く", fontWeight = FontWeight.Bold) }
+                            ) { Text(stringResource(R.string.epg_more_5), fontWeight = FontWeight.Bold) }
                         }
 
                         Spacer(Modifier.weight(1f))
@@ -517,13 +523,13 @@ fun ConditionEditDialog(
                                 role = DialogActionRole.Destructive,
                                 onClick = { openDeleteConfirm() },
                                 modifier = Modifier.focusRequester(deleteBtnRequester),
-                            ) { Text("削除", fontWeight = FontWeight.Bold) }
+                            ) { Text(stringResource(R.string.epg_more_6), fontWeight = FontWeight.Bold) }
 
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 DialogActionButton(
                                     role = DialogActionRole.Secondary,
                                     onClick = onDismiss,
-                                ) { Text("キャンセル", fontWeight = FontWeight.Bold) }
+                                ) { Text(stringResource(R.string.epg_more_7), fontWeight = FontWeight.Bold) }
 
                                 DialogActionButton(
                                     role = DialogActionRole.Primary,
@@ -538,7 +544,7 @@ fun ConditionEditDialog(
                                         )
                                     },
                                     modifier = Modifier.focusRequester(saveBtnRequester),
-                                ) { Text("保存", fontWeight = FontWeight.Bold) }
+                                ) { Text(stringResource(R.string.epg_more_8), fontWeight = FontWeight.Bold) }
                             }
                         }
                     }
@@ -579,7 +585,7 @@ fun ConditionEditDialog(
                             .padding(horizontal = 32.dp, vertical = 24.dp)
                     ) {
                         Text(
-                            "この条件で予約される番組 (${relatedReserves.size}件)",
+                            stringResource(R.string.epg_related_reserves, relatedReserves.size),
                             style = MaterialTheme.typography.titleMedium,
                             color = colors.textPrimary,
                             fontWeight = FontWeight.Bold
@@ -595,7 +601,7 @@ fun ConditionEditDialog(
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
-                                    "予約対象の番組が見つかりません",
+                                    stringResource(R.string.epg_more_9),
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = colors.textSecondary
                                 )
@@ -613,7 +619,8 @@ fun ConditionEditDialog(
                                     key = { index -> relatedReserves[index].id }
                                 ) { index ->
                                     val reserve = relatedReserves[index]
-                                    val timeStr = remember(reserve.program.startTime, reserve.program.endTime, timeFormat) {
+                                    val unknownTime = stringResource(R.string.epg_more_10)
+                                    val timeStr = remember(reserve.program.startTime, reserve.program.endTime, timeFormat, unknownTime) {
                                         val start = runCatching {
                                             OffsetDateTime.parse(reserve.program.startTime).toDeviceTime()
                                         }.getOrNull()
@@ -622,7 +629,7 @@ fun ConditionEditDialog(
                                         }.getOrNull()
                                         if (start != null && end != null)
                                             ProgramTimeFormatter.formatRange(start, end, timeFormat, "MM/dd(E)", " ～ ")
-                                        else "時間不明"
+                                        else unknownTime
                                     }
 
                                     Surface(
@@ -706,13 +713,13 @@ fun ConditionEditDialog(
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Text(
-                            "条件の削除",
+                            stringResource(R.string.epg_more_11),
                             style = MaterialTheme.typography.headlineSmall,
                             color = Color(0xFFFF5252), fontWeight = FontWeight.Bold
                         )
                         Spacer(modifier = Modifier.height(16.dp))
                         Text(
-                            "自動予約条件「${condition.programSearchCondition.keyword}」を削除しますか？",
+                            stringResource(R.string.epg_delete_condition_question, condition.programSearchCondition.keyword),
                             style = MaterialTheme.typography.bodyLarge, color = colors.textPrimary
                         )
                         Spacer(modifier = Modifier.height(24.dp))
@@ -738,9 +745,9 @@ fun ConditionEditDialog(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Column {
-                                    Text("関連する録画予約も削除する", fontWeight = FontWeight.Bold)
+                                    Text(stringResource(R.string.epg_more_12), fontWeight = FontWeight.Bold)
                                     Text(
-                                        "既にリストに登録されている${condition.reservationCount}件の予約も一括で取り消します。",
+                                        stringResource(R.string.epg_delete_related_count, condition.reservationCount),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = LocalContentColor.current.copy(alpha = 0.7f)
                                     )
@@ -765,14 +772,14 @@ fun ConditionEditDialog(
                                     scope.launch { delay(100); runCatching { keywordBtnRequester.requestFocus() } }
                                 },
                                 modifier = Modifier.weight(1f),
-                            ) { Text("キャンセル", fontWeight = FontWeight.Bold) }
+                            ) { Text(stringResource(R.string.epg_more_7), fontWeight = FontWeight.Bold) }
                             DialogActionButton(
                                 role = DialogActionRole.Destructive,
                                 onClick = { onConfirmDelete(deleteRelatedReserves) },
                                 modifier = Modifier
                                 .weight(1f)
                                 .focusRequester(deleteConfirmRequester),
-                            ) { Text("完全に削除する", fontWeight = FontWeight.Bold) }
+                            ) { Text(stringResource(R.string.epg_more_13), fontWeight = FontWeight.Bold) }
                         }
                     }
                 }
@@ -835,7 +842,7 @@ fun ConditionEditDialog(
             val isHourTarget =
                 numberSelectTarget == NumberSelectType.START_HOUR || numberSelectTarget == NumberSelectType.END_HOUR
             NumberSelectionDialog(
-                title = if (range.last == 23) "時を選択" else "分を選択",
+                title = if (range.last == 23) stringResource(R.string.epg_more_14) else stringResource(R.string.epg_more_15),
                 range = range,
                 initialValue = initVal,
                 isHour = isHourTarget,

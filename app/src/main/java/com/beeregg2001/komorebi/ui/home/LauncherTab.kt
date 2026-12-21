@@ -1,4 +1,5 @@
 package com.beeregg2001.komorebi.ui.home
+import com.beeregg2001.komorebi.R
 
 import android.os.SystemClock
 import androidx.compose.runtime.DisposableEffect
@@ -157,6 +158,7 @@ private fun Modifier.debouncedDirectionalTabSwitch(
  */
 enum class LauncherTab(
     val title: String,
+    val labelRes: Int,
     val requiresLivePolling: Boolean = false,
     val requiresEpgData: Boolean = false,
     val ownsExternalReturnFocus: Boolean = false,
@@ -165,36 +167,44 @@ enum class LauncherTab(
 ) {
     HOME(
         title = "ホーム",
+        labelRes = R.string.home_tab_home,
         requiresLivePolling = true,
         refreshesHomeDataOnActivate = true,
     ),
     LIVE(
         title = "ライブ",
+        labelRes = R.string.home_tab_live,
         requiresLivePolling = true,
         ownsExternalReturnFocus = true,
     ),
     APPS(
         title = "アプリ",
+        labelRes = R.string.home_tab_apps,
     ),
     ON_AIR(
         title = "放送中",
+        labelRes = R.string.home_tab_on_air,
         ownsExternalReturnFocus = true,
     ),
     VIDEO(
         title = "ビデオ",
+        labelRes = R.string.home_tab_video,
         ownsExternalReturnFocus = true,
     ),
     JELLYFIN(
         title = "Jellyfin",
+        labelRes = R.string.home_tab_jellyfin,
         ownsExternalReturnFocus = true,
     ),
     EPG(
         title = "番組表",
+        labelRes = R.string.home_tab_epg,
         requiresEpgData = true,
         ownsOverlayReturnFocus = true,
     ),
     RESERVE(
         title = "録画予約",
+        labelRes = R.string.home_tab_reserve,
         ownsOverlayReturnFocus = true,
     );
 

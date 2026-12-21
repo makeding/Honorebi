@@ -2,6 +2,10 @@
 
 package com.beeregg2001.komorebi.ui.video.jellyfin
 
+
+import androidx.compose.ui.res.stringResource
+import com.beeregg2001.komorebi.R
+
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -762,7 +766,7 @@ fun JellyfinLibraryScreen(
         else -> firstGridItemRequester
     }
     val musicCategoryTitle = if (displayMusicCategory != null) {
-        "音楽 · ${displayMusicCategory.label}"
+        stringResource(R.string.video_music_category_title, stringResource(displayMusicCategory.label))
     } else {
         null
     }
@@ -1075,9 +1079,9 @@ fun JellyfinLibraryScreen(
                                         Spacer(Modifier.height(12.dp))
                                         Text(
                                             text = if (activeSearchQuery.isNotBlank()) {
-                                                "「$activeSearchQuery」に一致するアイテムがありません"
+                                                stringResource(R.string.video_no_search_match, activeSearchQuery)
                                             } else {
-                                                "表示できるアイテムがありません"
+                                                stringResource(R.string.video_no_items)
                                             },
                                             style = MaterialTheme.typography.titleMedium,
                                             color = colors.textSecondary,
@@ -1506,7 +1510,7 @@ private fun JellyfinTopBar(
                 ) {
                     Icon(
                         Icons.Default.ArrowBack,
-                        contentDescription = "戻る",
+                        contentDescription = stringResource(R.string.video_library_8fc7f899161b),
                         modifier = Modifier.size(20.dp),
                     )
                 }
@@ -1578,7 +1582,7 @@ private fun JellyfinTopBar(
                             decorationBox = { inner ->
                                 if (searchQuery.isEmpty()) {
                                     Text(
-                                        text = "タイトルで検索...",
+                                        text = stringResource(R.string.video_library_af34c49c0cb3),
                                         color = colors.textSecondary.copy(alpha = 0.65f),
                                         fontSize = 14.sp,
                                     )
@@ -1599,7 +1603,7 @@ private fun JellyfinTopBar(
                         },
                     colors = iconButtonColors,
                 ) {
-                    Icon(Icons.Default.Search, contentDescription = "検索", modifier = Modifier.size(18.dp))
+                    Icon(Icons.Default.Search, contentDescription = stringResource(R.string.video_library_1b6b1a6f8931), modifier = Modifier.size(18.dp))
                 }
                 if (searchQuery.isNotEmpty() || activeSearchQuery.isNotEmpty()) {
                     Spacer(Modifier.width(8.dp))
@@ -1616,7 +1620,7 @@ private fun JellyfinTopBar(
                             },
                         colors = iconButtonColors,
                     ) {
-                        Icon(Icons.Default.Close, contentDescription = "クリア", modifier = Modifier.size(18.dp))
+                        Icon(Icons.Default.Close, contentDescription = stringResource(R.string.video_library_df8b14c87ba1), modifier = Modifier.size(18.dp))
                     }
                 }
             } else {
@@ -1719,7 +1723,7 @@ private fun JellyfinTopBar(
                             Icon(Icons.Default.Shuffle, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(6.dp))
                             Text(
-                                text = "シャッフル再生",
+                                text = stringResource(R.string.video_library_619a6a6d7e32),
                                 style = centeredLabelMedium.copy(fontWeight = FontWeight.SemiBold),
                                 maxLines = 1,
                             )
@@ -1752,12 +1756,12 @@ private fun JellyfinTopBar(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(
-                                text = "検索: $activeSearchQuery",
+                                text = stringResource(R.string.video_search_query, activeSearchQuery),
                                 style = centeredLabelMedium,
                                 maxLines = 1,
                             )
                             Spacer(Modifier.width(6.dp))
-                            Icon(Icons.Default.Close, contentDescription = "検索解除", modifier = Modifier.size(14.dp))
+                            Icon(Icons.Default.Close, contentDescription = stringResource(R.string.video_library_d563888a939c), modifier = Modifier.size(14.dp))
                         }
                     }
                     Spacer(Modifier.width(8.dp))
@@ -1779,7 +1783,7 @@ private fun JellyfinTopBar(
                         },
                     colors = iconButtonColors,
                 ) {
-                    Icon(Icons.Default.Search, contentDescription = "検索", modifier = Modifier.size(18.dp))
+                    Icon(Icons.Default.Search, contentDescription = stringResource(R.string.video_library_1b6b1a6f8931), modifier = Modifier.size(18.dp))
                 }
 
                 if (showSortButton) {
@@ -1813,7 +1817,7 @@ private fun JellyfinTopBar(
                                 .padding(horizontal = 12.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Icon(Icons.Default.Sort, contentDescription = "並び替え", modifier = Modifier.size(16.dp))
+                            Icon(Icons.Default.Sort, contentDescription = stringResource(R.string.video_library_c39159201743), modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(6.dp))
                             Text(
                                 text = if (sortBy == JellyfinVodSortBy.RANDOM) sortBy.label else "${sortBy.label} (${if (sortOrder == JellyfinVodSortOrder.ASC) "↑" else "↓"})",
@@ -1903,7 +1907,9 @@ private fun JellyfinFocusedMetadataBar(
     modifier: Modifier = Modifier,
 ) {
     val colors = KomorebiTheme.colors
-    val metaParts = remember(item) {
+    val context = LocalContext.current
+    val localeConfig = androidx.compose.ui.platform.LocalConfiguration.current
+    val metaParts = remember(item, localeConfig) {
         if (item == null) {
             emptyList()
         } else {
@@ -1914,41 +1920,41 @@ private fun JellyfinFocusedMetadataBar(
                         item.albumName?.takeIf { it.isNotBlank() }?.let { add(it) }
                         formatAudioSpecBadge(item, includeSampleRate = true)?.let { add(it) }
                         formatTrackDuration(item.durationMs).takeIf { it.isNotBlank() }?.let { add(it) }
-                        if (item.isFavorite) add("★ お気に入り")
+                        if (item.isFavorite) add(context.getString(R.string.video_favorite_badge))
                     }
                     item.isMusicAlbum -> {
                         item.displayArtist.takeIf { it.isNotBlank() }?.let { add(it) }
                         item.productionYear?.let { add(it.toString()) }
-                        item.childCount?.takeIf { it > 0 }?.let { add("${it}曲") }
-                        if (item.isFavorite) add("★ お気に入り")
+                        item.childCount?.takeIf { it > 0 }?.let { add(context.getString(R.string.video_tracks_count, it)) }
+                        if (item.isFavorite) add(context.getString(R.string.video_favorite_badge))
                     }
                     item.isMusicArtist -> {
-                        add("アーティスト")
-                        item.childCount?.takeIf { it > 0 }?.let { add("${it}アルバム") }
-                        if (item.isFavorite) add("★ お気に入り")
+                        add(context.getString(R.string.video_artist))
+                        item.childCount?.takeIf { it > 0 }?.let { add(context.getString(R.string.video_albums_count_compact, it)) }
+                        if (item.isFavorite) add(context.getString(R.string.video_favorite_badge))
                     }
                     item.isPlaylist -> {
-                        add("プレイリスト")
-                        item.childCount?.takeIf { it > 0 }?.let { add("${it}曲") }
-                        if (item.isFavorite) add("★ お気に入り")
+                        add(context.getString(R.string.video_playlist))
+                        item.childCount?.takeIf { it > 0 }?.let { add(context.getString(R.string.video_tracks_count, it)) }
+                        if (item.isFavorite) add(context.getString(R.string.video_favorite_badge))
                     }
                     else -> {
                         item.seriesName?.takeIf { it.isNotBlank() && it != item.name }?.let { add(it) }
                         if (item.isEpisode && item.indexNumber != null) {
                             val seasonPrefix = item.parentIndexNumber?.let { "S${it} " } ?: ""
-                            add("${seasonPrefix}第${item.indexNumber}話")
+                            add(seasonPrefix + context.getString(R.string.video_episode_number, item.indexNumber))
                         }
                         item.productionYear?.let { add(it.toString()) }
                         val durationMin = (item.durationMs / 60_000L).toInt()
-                        if (durationMin > 0) add("${durationMin}分")
+                        if (durationMin > 0) add(context.getString(R.string.video_minutes, durationMin))
                         if (item.isSeries && (item.unplayedItemCount ?: 0) > 0) {
-                            add("未視聴 ${item.unplayedItemCount}話")
+                            add(context.getString(R.string.video_unwatched_count, item.unplayedItemCount))
                         }
                         if (item.playbackPositionMs > 5_000L) {
                             val posMin = (item.playbackPositionMs / 60_000L).toInt()
-                            add("続きから ${posMin}分")
+                            add(context.getString(R.string.video_resume_minutes, posMin))
                         } else if (item.played && !item.isSeries) {
-                            add("視聴済")
+                            add(context.getString(R.string.video_watched))
                         }
                     }
                 }
@@ -2050,10 +2056,11 @@ private fun JellyfinOverlayCard(
     val durationBadge = remember(item.durationMs) {
         if (item.durationMs > 0L) formatDurationBadge(item.durationMs / 1000.0) else ""
     }
-    val subtitleText = remember(item, durationBadge) {
+    val localeConfig = androidx.compose.ui.platform.LocalConfiguration.current
+    val subtitleText = remember(item, durationBadge, localeConfig) {
         when {
             item.isEpisode -> listOfNotNull(
-                item.indexNumber?.let { "第${it}話" },
+                item.indexNumber?.let { context.getString(R.string.video_episode_number, it) },
                 item.name.takeIf { it.isNotBlank() && !item.seriesName.isNullOrBlank() },
             ).joinToString(" · ")
             item.isSeries -> item.productionYear?.toString().orEmpty()
@@ -2064,11 +2071,11 @@ private fun JellyfinOverlayCard(
         }
     }
     val progress = item.progressFraction?.takeIf { it > 0f }
-    val topEndBadge = remember(item) {
+    val topEndBadge = remember(item, localeConfig) {
         when {
-            item.isSeries && (item.unplayedItemCount ?: 0) > 0 -> "未視聴 ${item.unplayedItemCount}話"
-            item.isEpisode && item.indexNumber != null && !item.played -> "第${item.indexNumber}話"
-            item.played -> "視聴済"
+            item.isSeries && (item.unplayedItemCount ?: 0) > 0 -> context.getString(R.string.video_unwatched_count, item.unplayedItemCount)
+            item.isEpisode && item.indexNumber != null && !item.played -> context.getString(R.string.video_episode_number, item.indexNumber)
+            item.played -> context.getString(R.string.video_watched)
             else -> null
         }
     }
@@ -2159,13 +2166,14 @@ private fun JellyfinSeriesDetailContent(
             ?: episodes.firstOrNull { !it.played }
             ?: episodes.firstOrNull()
     }
-    val primaryActionLabel = remember(primaryActionEpisode) {
-        val ep = primaryActionEpisode ?: return@remember "再生"
-        val prefix = ep.indexNumber?.let { "第${it}話" } ?: ep.name
+    val localeConfig = androidx.compose.ui.platform.LocalConfiguration.current
+    val primaryActionLabel = remember(primaryActionEpisode, localeConfig) {
+        val ep = primaryActionEpisode ?: return@remember context.getString(R.string.video_play)
+        val prefix = ep.indexNumber?.let { context.getString(R.string.video_episode_number, it) } ?: ep.name
         when {
-            !ep.played && (ep.progressFraction ?: 0f) > 0f -> "${prefix}の続きから"
-            !ep.played -> "${prefix}を再生"
-            else -> "最初から再生"
+            !ep.played && (ep.progressFraction ?: 0f) > 0f -> context.getString(R.string.video_resume_episode, prefix)
+            !ep.played -> context.getString(R.string.video_play_episode, prefix)
+            else -> context.getString(R.string.video_play_from_start)
         }
     }
 
@@ -2194,16 +2202,16 @@ private fun JellyfinSeriesDetailContent(
         }
     }
     val watchedCount = remember(episodes) { episodes.count { it.played } }
-    val seriesMetaLine = remember(series, episodes.size, watchedCount) {
+    val seriesMetaLine = remember(series, episodes.size, watchedCount, localeConfig) {
         val durationMin = (series.durationMs / 60_000L).toInt()
         listOfNotNull(
             series.productionYear?.toString(),
             series.communityRating?.takeIf { it > 0f }?.let { "★ %.1f".format(it) },
-            durationMin.takeIf { it > 0 }?.let { "${it}分" },
+            durationMin.takeIf { it > 0 }?.let { context.getString(R.string.video_minutes, it) },
             when {
-                episodes.isNotEmpty() && watchedCount > 0 -> "視聴済 $watchedCount/${episodes.size}話"
-                (series.unplayedItemCount ?: 0) > 0 -> "未視聴 ${series.unplayedItemCount}話"
-                episodes.isNotEmpty() -> "全${episodes.size}話"
+                episodes.isNotEmpty() && watchedCount > 0 -> context.getString(R.string.video_watched_count, watchedCount, episodes.size)
+                (series.unplayedItemCount ?: 0) > 0 -> context.getString(R.string.video_unwatched_count, series.unplayedItemCount)
+                episodes.isNotEmpty() -> context.getString(R.string.video_all_episodes, episodes.size)
                 else -> null
             },
         ).joinToString(" · ")
@@ -2417,9 +2425,11 @@ private fun JellyfinSeriesDetailContent(
             }
             Spacer(Modifier.height(6.dp))
         } else if (seasons.isNotEmpty() || episodes.isNotEmpty()) {
+            val episodeLabel = stringResource(R.string.video_episodes)
+            val countLabel = stringResource(R.string.video_episode_total, episodes.size)
             val sectionTitle = buildString {
-                if (seasons.isNotEmpty()) append(seasons.first().name) else append("エピソード")
-                if (episodes.isNotEmpty()) append(" · ${episodes.size}話")
+                if (seasons.isNotEmpty()) append(seasons.first().name) else append(episodeLabel)
+                if (episodes.isNotEmpty()) append(" · ").append(countLabel)
             }
             Text(
                 text = sectionTitle,
@@ -2447,7 +2457,7 @@ private fun JellyfinSeriesDetailContent(
                 episodes.isEmpty() -> {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         Text(
-                            text = "エピソードがありません",
+                            text = stringResource(R.string.video_library_dc49740d6d73),
                             style = MaterialTheme.typography.titleMedium,
                             color = colors.textSecondary,
                         )
@@ -2531,7 +2541,7 @@ private fun JellyfinSeriesDetailContent(
                                                     .padding(horizontal = 5.dp, vertical = 2.dp),
                                             ) {
                                                 Text(
-                                                    text = "視聴済",
+                                                    text = stringResource(R.string.video_library_493f4da75144),
                                                     style = MaterialTheme.typography.labelSmall.copy(
                                                         fontSize = 10.sp,
                                                         lineHeight = 12.sp,
@@ -2553,7 +2563,7 @@ private fun JellyfinSeriesDetailContent(
                                     }
                                     Spacer(Modifier.width(14.dp))
                                     Column(modifier = Modifier.weight(1f)) {
-                                        val epPrefix = ep.indexNumber?.let { "第${it}話 " } ?: ""
+                                        val epPrefix = ep.indexNumber?.let { stringResource(R.string.video_episode_number, it) + " " } ?: ""
                                         Text(
                                             text = "$epPrefix${ep.name}",
                                             style = MaterialTheme.typography.titleSmall.copy(
@@ -2579,7 +2589,7 @@ private fun JellyfinSeriesDetailContent(
                                     val durationMin = (ep.durationMs / 60_000L).toInt()
                                     if (durationMin > 0) {
                                         Text(
-                                            text = "${durationMin}分",
+                                            text = stringResource(R.string.video_minutes, durationMin),
                                             style = MaterialTheme.typography.labelMedium.tnum,
                                             color = if (isEpFocused) colors.textPrimary else colors.textSecondary,
                                         )
@@ -2588,13 +2598,13 @@ private fun JellyfinSeriesDetailContent(
                                     when {
                                         isEpFocused -> Icon(
                                             imageVector = Icons.Default.PlayArrow,
-                                            contentDescription = "再生",
+                                            contentDescription = stringResource(R.string.video_library_d25e1490afd4),
                                             tint = colors.accent,
                                             modifier = Modifier.size(20.dp),
                                         )
                                         ep.played -> Icon(
                                             imageVector = Icons.Default.Check,
-                                            contentDescription = "視聴済",
+                                            contentDescription = stringResource(R.string.video_library_493f4da75144),
                                             tint = colors.textSecondary.copy(alpha = 0.7f),
                                             modifier = Modifier.size(18.dp),
                                         )
@@ -2637,7 +2647,7 @@ private fun JellyfinErrorState(
             ) {
                 Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
-                Text("再試行")
+                Text(stringResource(R.string.video_text_fb6cc190949d))
             }
         }
     }
@@ -2675,7 +2685,7 @@ private fun JellyfinSortDialog(
         ) {
             Column(modifier = Modifier.padding(20.dp)) {
                 Text(
-                    text = "並び替え",
+                    text = stringResource(R.string.video_library_c39159201743),
                     style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                     color = colors.textPrimary,
                 )
@@ -2736,7 +2746,7 @@ private fun JellyfinSortDialog(
                         focusedContentColor = if (colors.isDark) Color.Black else Color.White,
                     ),
                 ) {
-                    Text("閉じる")
+                    Text(stringResource(R.string.video_text_f6c244f98893))
                 }
             }
         }

@@ -73,13 +73,13 @@ enum class JellyfinVodSortOrder(val label: String, val apiSortOrder: String) {
     DESC("降順", "Descending"),
 }
 
-enum class JellyfinMusicCategory(val label: String) {
-    ALBUMS("アルバム"),
-    ARTISTS("アーティスト"),
-    PLAYLISTS("プレイリスト"),
-    TRACKS("すべての曲"),
-    FAVORITES("お気に入り"),
-    FAVORITES_WITH_LYRICS("歌詞ありのお気に入り"),
+enum class JellyfinMusicCategory(val label: Int) {
+    ALBUMS(com.beeregg2001.komorebi.R.string.video_category_albums),
+    ARTISTS(com.beeregg2001.komorebi.R.string.video_artist),
+    PLAYLISTS(com.beeregg2001.komorebi.R.string.video_playlist),
+    TRACKS(com.beeregg2001.komorebi.R.string.video_category_tracks),
+    FAVORITES(com.beeregg2001.komorebi.R.string.video_category_favorites),
+    FAVORITES_WITH_LYRICS(com.beeregg2001.komorebi.R.string.video_category_favorites_lyrics),
 }
 
 enum class JellyfinLibraryBackAction {

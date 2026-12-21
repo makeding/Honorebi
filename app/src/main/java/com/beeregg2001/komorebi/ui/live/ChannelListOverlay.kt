@@ -34,6 +34,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.res.stringResource
+import com.beeregg2001.komorebi.R
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
@@ -206,7 +208,7 @@ fun ChannelListOverlay(
             if (recentChannels.isNotEmpty()) {
                 item(key = "recent-channels") {
                     ChannelSectionRow(
-                        title = "最近見たチャンネル",
+                        title = stringResource(R.string.live_recent_channels),
                         channels = recentChannels,
                         currentChannelId = currentChannelId,
                         logoUrls = logoUrls,
@@ -241,8 +243,8 @@ fun ChannelListOverlay(
 
             items(channelSections, key = { it.first }) { (type, channels) ->
                 val label = when (type) {
-                    "GR" -> "地デジ"
-                    "SKY" -> "スカパー"
+                    "GR" -> stringResource(R.string.live_terrestrial)
+                    "SKY" -> stringResource(R.string.live_sky)
                     else -> type
                 }
                 ChannelSectionRow(
@@ -331,7 +333,7 @@ private fun RecordingSectionRow(
     val listState = rememberLazyListState()
 
     Column(modifier = Modifier.fillMaxWidth()) {
-        SectionTitle("最新の録画")
+        SectionTitle(stringResource(R.string.live_latest_recordings))
         LazyRow(
             state = listState,
             contentPadding = PaddingValues(horizontal = 48.dp),
@@ -469,7 +471,7 @@ fun ChannelCardItem(
                 Text(
                     text = channel.programPresent?.let {
                         decorateLiveProgramTitle(it.title, it, channel.hasPaidProgram)
-                    } ?: "放送情報なし",
+                    } ?: stringResource(R.string.live_no_broadcast_info),
                     style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp),
                     color = contentColor.copy(alpha = 0.8f),
                     maxLines = 2,

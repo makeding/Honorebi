@@ -2,6 +2,9 @@
 
 package com.beeregg2001.komorebi.ui.video.player
 
+import androidx.compose.ui.res.stringResource
+import com.beeregg2001.komorebi.R
+
 import android.util.Log
 import androidx.annotation.OptIn
 import androidx.compose.animation.*
@@ -317,7 +320,7 @@ fun PlayerControls(
                         Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                             OsdIconButton(
                                 icon = Icons.Default.Info,
-                                label = "番組詳細",
+                                label = stringResource(R.string.video_control_dbe3b73f6ed6),
                                 onClick = onInfoToggle,
                                 modifier = Modifier.focusRequester(infoFocusRequester),
                                 enabled = capabilities.programInfo,
@@ -325,14 +328,14 @@ fun PlayerControls(
                             )
                             OsdIconButton(
                                 icon = Icons.Default.FormatListBulleted,
-                                label = "チャプター",
+                                label = stringResource(R.string.video_control_179bf3aa9ca2),
                                 onClick = onChapterListToggle,
                                 enabled = chapterControlsEnabled,
                                 onBoundsChanged = { bounds -> recordAvoidanceBounds("chapter-list", bounds) },
                             )
                             OsdIconButton(
                                 icon = Icons.Default.GridView,
-                                label = "サムネイル",
+                                label = stringResource(R.string.video_control_312ba97925f4),
                                 onClick = onKeyframeGridToggle,
                                 enabled = keyframeGridEnabled,
                                 onBoundsChanged = { bounds -> recordAvoidanceBounds("keyframe-grid", bounds) },
@@ -345,7 +348,7 @@ fun PlayerControls(
                         ) {
                             OsdIconButton(
                                 icon = Icons.Default.SkipPrevious,
-                                label = "前のチャプター",
+                                label = stringResource(R.string.video_control_f64d35584944),
                                 onClick = onSkipPreviousChapter,
                                 buttonSize = 48.dp,
                                 iconSize = 24.dp,
@@ -356,7 +359,7 @@ fun PlayerControls(
 
                             OsdIconButton(
                                 icon = Icons.Default.FastRewind,
-                                label = "-10秒",
+                                label = stringResource(R.string.video_control_0fa54864c588),
                                 onClick = onSeekBack,
                                 buttonSize = 56.dp,
                                 iconSize = 32.dp,
@@ -365,7 +368,7 @@ fun PlayerControls(
                             )
                             OsdIconButton(
                                 icon = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
-                                label = "再生/一時停止",
+                                label = stringResource(R.string.video_control_23d0bcb42dd1),
                                 onClick = onPlayPauseToggle,
                                 buttonSize = 64.dp,
                                 iconSize = 36.dp,
@@ -375,7 +378,7 @@ fun PlayerControls(
                             )
                             OsdIconButton(
                                 icon = Icons.Default.FastForward,
-                                label = "+30秒",
+                                label = stringResource(R.string.video_control_986179276ccd),
                                 onClick = onSeekForward,
                                 buttonSize = 56.dp,
                                 iconSize = 32.dp,
@@ -385,7 +388,7 @@ fun PlayerControls(
 
                             OsdIconButton(
                                 icon = Icons.Default.SkipNext,
-                                label = "次のチャプター",
+                                label = stringResource(R.string.video_control_4329f73da9b8),
                                 onClick = onSkipNextChapter,
                                 buttonSize = 48.dp,
                                 iconSize = 24.dp,
@@ -397,7 +400,7 @@ fun PlayerControls(
 
                         OsdIconButton(
                             icon = Icons.Default.Settings,
-                            label = "設定",
+                            label = stringResource(R.string.video_control_0d8619aae051),
                             onClick = onSettingsToggle,
                             onBoundsChanged = { bounds -> recordAvoidanceBounds("settings", bounds) },
                         )

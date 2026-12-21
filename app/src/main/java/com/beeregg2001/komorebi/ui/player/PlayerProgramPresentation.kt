@@ -1,6 +1,8 @@
 package com.beeregg2001.komorebi.ui.player
 
 import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinVodItem
+import android.content.Context
+import com.beeregg2001.komorebi.R
 import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinVodPlaybackInfo
 import com.beeregg2001.komorebi.ui.video.smb.SmbPlaybackMetadata
 import java.time.Instant
@@ -25,24 +27,25 @@ data class PlayerProgramPresentation(
     val metadata: List<Pair<String, String>>,
 ) {
     companion object {
-        fun smb(metadata: SmbPlaybackMetadata, timeFormat: String): PlayerProgramPresentation {
+        fun smb(context: Context, metadata: SmbPlaybackMetadata, timeFormat: String): PlayerProgramPresentation {
             val formatter = if (timeFormat == "12h") smbModified12hFormat else smbModified24hFormat
             val modified = metadata.lastModifiedMs.takeIf { it > 0L }?.let {
                 Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()).format(formatter)
-            } ?: "記録されていません"
+            } ?: context.getString(R.string.player_not_recorded)
             return PlayerProgramPresentation(
-                channelName = "ローカルファイル",
+                channelName = context.getString(R.string.player_local_file),
                 title = metadata.title,
-                description = "ローカルファイルです。放送番組情報はありません。",
+                description = context.getString(R.string.player_local_description),
                 metadata = listOf(
-                    "場所" to metadata.location,
-                    "サイズ" to "%,d bytes".format(Locale.JAPAN, metadata.sizeBytes.coerceAtLeast(0L)),
-                    "更新日時" to modified,
+                    context.getString(R.string.player_location) to metadata.location,
+                    context.getString(R.string.player_size) to "%,d bytes".format(Locale.JAPAN, metadata.sizeBytes.coerceAtLeast(0L)),
+                    context.getString(R.string.player_modified) to modified,
                 ),
             )
         }
 
         fun jellyfin(
+            context: Context,
             item: JellyfinVodItem,
             displayTitle: String,
             playbackInfo: JellyfinVodPlaybackInfo? = null,
@@ -50,16 +53,16 @@ data class PlayerProgramPresentation(
             val durationMin = (item.durationMs / 60_000L).toInt()
             val summaryMeta = buildList {
                 if (item.isEpisode && item.parentIndexNumber != null) {
-                    add("シーズン${item.parentIndexNumber}")
+                    add(context.getString(R.string.player_season, item.parentIndexNumber))
                 }
-                item.productionYear?.let { add("${it}年") }
-                if (durationMin > 0) add("${durationMin}分")
+                item.productionYear?.let { add(context.getString(R.string.player_year, it)) }
+                if (durationMin > 0) add(context.getString(R.string.player_minutes, durationMin))
             }.joinToString(" · ")
             return PlayerProgramPresentation(
                 channelName = item.seriesName?.takeIf { it.isNotBlank() && it != displayTitle } ?: "Jellyfin",
                 title = displayTitle,
-                description = item.overview.takeIf { it.isNotBlank() } ?: "概要情報はありません。",
-                metadata = if (summaryMeta.isNotBlank()) listOf("情報" to summaryMeta) else emptyList(),
+                description = item.overview.takeIf { it.isNotBlank() } ?: context.getString(R.string.player_no_overview),
+                metadata = if (summaryMeta.isNotBlank()) listOf(context.getString(R.string.player_information) to summaryMeta) else emptyList(),
             )
         }
     }

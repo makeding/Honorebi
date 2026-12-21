@@ -1,5 +1,8 @@
 package com.beeregg2001.komorebi.ui.video.smb
 
+import androidx.compose.ui.res.stringResource
+import com.beeregg2001.komorebi.R
+
 import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.annotation.RequiresApi
@@ -78,6 +81,7 @@ fun SmbLibraryScreen(
     onReturnFocusConsumed: () -> Unit = {}
 ) {
     val colors = KomorebiTheme.colors
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
     val fileList by viewModel.fileList.collectAsState()
@@ -215,8 +219,9 @@ fun SmbLibraryScreen(
     }
     BackHandler { handleBackPress() }
 
-    val displayTitle = remember(currentPath, drives) {
-        if (currentPath == "smb://") "ファイルライブラリ (SMB)"
+    val libraryTitle = stringResource(R.string.video_smb_library)
+    val displayTitle = remember(currentPath, drives, libraryTitle) {
+        if (currentPath == "smb://") libraryTitle
         else {
             val matchingDrive = drives.find { currentPath.startsWith(it.path) }
             if (matchingDrive != null) {
@@ -364,8 +369,8 @@ fun SmbLibraryScreen(
                             hasContent = displayFileList.isNotEmpty(),
                             loading = isLoading,
                             error = errorMessage,
-                            failureTitle = if (activeSearchQuery.isNotEmpty()) "ファイルを検索できませんでした" else "フォルダーを読み込めませんでした",
-                            emptyTitle = if (activeSearchQuery.isNotEmpty()) "一致するファイルがありません" else "ファイルがありません",
+                            failureTitle = stringResource(if (activeSearchQuery.isNotEmpty()) R.string.video_file_search_failed else R.string.video_folder_read_failed),
+                            emptyTitle = stringResource(if (activeSearchQuery.isNotEmpty()) R.string.video_no_matching_files else R.string.video_no_files),
                             retryRequester = retryRequester,
                             onRetry = viewModel::retryCurrentRequest,
                             onRecovery = {
@@ -460,16 +465,15 @@ fun SmbLibraryScreen(
             onDetailClick = { isRightMenuOpen = false; isDetailOpen = true },
             onPinToggle = { item ->
                 val added = viewModel.togglePin(item)
-                showToast(if (added) "ピン留めしました" else "ピン留めを解除しました")
+                showToast(context.getString(if (added) R.string.video_pinned else R.string.video_unpinned))
             },
             onNoHistoryToggle = { item ->
                 if (!selectedNoHistoryDirect && selectedNoHistoryEffective) {
-                    showToast("親フォルダの設定により視聴履歴はオフになっています")
+                    showToast(context.getString(R.string.video_history_disabled_parent))
                 } else {
                     val disabled = viewModel.toggleNoHistoryFolder(item)
                     showToast(
-                        if (disabled) "このフォルダの視聴履歴を記録しない設定にしました"
-                        else "このフォルダの視聴履歴の記録を再開しました",
+                        context.getString(if (disabled) R.string.video_history_disabled else R.string.video_history_enabled),
                     )
                 }
             },
@@ -586,7 +590,7 @@ fun BoxScope.SmbSortMenuOverlay(
                     verticalArrangement = Arrangement.Center
                 ) {
                     Text(
-                        text = "並び替え",
+                        text = stringResource(R.string.video_ui_c39159201743),
                         color = colors.textSecondary,
                         style = MaterialTheme.typography.labelLarge,
                         fontSize = 12.sp,
@@ -594,12 +598,12 @@ fun BoxScope.SmbSortMenuOverlay(
                     )
 
                     val options = listOf(
-                        Triple(SmbSortType.NAME, SmbSortOrder.ASC, "名前 (A→Z)"),
-                        Triple(SmbSortType.NAME, SmbSortOrder.DESC, "名前 (Z→A)"),
-                        Triple(SmbSortType.DATE, SmbSortOrder.DESC, "更新日時 (新しい順)"),
-                        Triple(SmbSortType.DATE, SmbSortOrder.ASC, "更新日時 (古い順)"),
-                        Triple(SmbSortType.SIZE, SmbSortOrder.DESC, "サイズ (大きい順)"),
-                        Triple(SmbSortType.SIZE, SmbSortOrder.ASC, "サイズ (小さい順)")
+                        Triple(SmbSortType.NAME, SmbSortOrder.ASC, stringResource(R.string.video_sort_name_asc)),
+                        Triple(SmbSortType.NAME, SmbSortOrder.DESC, stringResource(R.string.video_sort_name_desc)),
+                        Triple(SmbSortType.DATE, SmbSortOrder.DESC, stringResource(R.string.video_sort_modified_new)),
+                        Triple(SmbSortType.DATE, SmbSortOrder.ASC, stringResource(R.string.video_sort_modified_old)),
+                        Triple(SmbSortType.SIZE, SmbSortOrder.DESC, stringResource(R.string.video_sort_size_large)),
+                        Triple(SmbSortType.SIZE, SmbSortOrder.ASC, stringResource(R.string.video_sort_size_small))
                     )
 
                     var isFirstItem = true
@@ -665,7 +669,7 @@ fun SmbNavigationPaneContent(
 
             Column(modifier = Modifier.verticalScroll(scrollState)) {
                 Text(
-                    text = "ドライブ",
+                    text = stringResource(R.string.video_ui_bffc8b62ca41),
                     style = MaterialTheme.typography.titleMedium,
                     color = colors.textPrimary,
                     fontWeight = FontWeight.Bold,
@@ -694,7 +698,7 @@ fun SmbNavigationPaneContent(
                 Spacer(Modifier.height(16.dp))
 
                 Text(
-                    text = "ピン留めフォルダ",
+                    text = stringResource(R.string.video_ui_269eba9cd449),
                     style = MaterialTheme.typography.titleMedium,
                     color = colors.textPrimary,
                     fontWeight = FontWeight.Bold,
@@ -719,7 +723,7 @@ fun SmbNavigationPaneContent(
                             }
                     ) {
                         Text(
-                            text = "ピン留めはありません",
+                            text = stringResource(R.string.video_ui_c75b0eed8118),
                             color = colors.textSecondary,
                             style = MaterialTheme.typography.bodySmall
                         )
@@ -920,7 +924,7 @@ fun BoxScope.SmbFileDetailOverlay(isOpen: Boolean, item: SmbItem?, onClose: () -
                         .padding(start = 36.dp, top = 32.dp, end = 16.dp, bottom = 16.dp)
                 ) {
                     Text(
-                        text = if (item.isDirectory) "フォルダ情報" else "ファイル情報",
+                        text = stringResource(if (item.isDirectory) R.string.video_folder_info else R.string.video_file_info),
                         color = colors.textSecondary,
                         fontWeight = FontWeight.Bold,
                         style = MaterialTheme.typography.labelLarge,
@@ -938,9 +942,9 @@ fun BoxScope.SmbFileDetailOverlay(isOpen: Boolean, item: SmbItem?, onClose: () -
                     Spacer(Modifier.height(24.dp))
                     HorizontalDivider(modifier = Modifier.alpha(0.1f), color = colors.textSecondary)
                     Spacer(Modifier.height(24.dp))
-                    DetailRow(label = "フルパス", value = item.path.replace("smb://", ""))
+                    DetailRow(label = stringResource(R.string.video_ui_ed574e084278), value = item.path.replace("smb://", ""))
                     if (!item.isDirectory) DetailRow(
-                        label = "サイズ",
+                        label = stringResource(R.string.video_ui_4c14fd476de3),
                         value = formatFileSize(item.size)
                     )
                     val lastModifiedText = remember(item.lastModified) {
@@ -950,7 +954,7 @@ fun BoxScope.SmbFileDetailOverlay(isOpen: Boolean, item: SmbItem?, onClose: () -
                             .format(smbLastModifiedFormat)
                     }
                     DetailRow(
-                        label = "更新日時",
+                        label = stringResource(R.string.video_ui_6f1d4138daeb),
                         value = lastModifiedText
                     )
                 }
@@ -1066,9 +1070,9 @@ fun BoxScope.SmbRightMenuOverlay(
                         SmbSideMenuItem(
                             icon = if (isDirectory) Icons.Default.FolderOpen else Icons.Default.PlayArrow,
                             label = when {
-                                isDirectory -> "開く"
-                                hasResume -> "続きから再生"
-                                else -> "再生する"
+                                isDirectory -> stringResource(R.string.video_open)
+                                hasResume -> stringResource(R.string.video_resume_playback)
+                                else -> stringResource(R.string.video_play_action)
                             },
                             onClick = {
                                 item?.let { onPlayClick(it, if (hasResume) resumePositionMs else 0L, true) }
@@ -1079,33 +1083,33 @@ fun BoxScope.SmbRightMenuOverlay(
                             Spacer(Modifier.height(12.dp))
                             SmbSideMenuItem(
                                 icon = Icons.Default.Replay,
-                                label = "最初から再生",
+                                label = stringResource(R.string.video_ui_1dff0ba0b3cd),
                                 onClick = { onPlayClick(item, 0L, true) },
                             )
                             Spacer(Modifier.height(12.dp))
                             SmbSideMenuItem(
                                 icon = Icons.Default.VisibilityOff,
-                                label = "履歴を保存せず再生",
+                                label = stringResource(R.string.video_ui_ff0425f52f97),
                                 onClick = { onPlayClick(item, 0L, false) },
                             )
                         }
                         Spacer(Modifier.height(12.dp))
                         SmbSideMenuItem(
                             icon = Icons.Default.Info,
-                            label = "ファイル詳細",
+                            label = stringResource(R.string.video_ui_3e9d022ce3af),
                             onClick = onDetailClick
                         )
                         Spacer(Modifier.height(12.dp))
                         SmbSideMenuItem(
                             icon = Icons.Default.PushPin,
-                            label = if (isPinned) "ピン留め解除" else "ピン留めする",
+                            label = stringResource(if (isPinned) R.string.video_unpin else R.string.video_pin),
                             onClick = { item?.let { onPinToggle(it) } })
                         if (item?.isDirectory == true) {
                             Spacer(Modifier.height(12.dp))
                             val noHistoryLabel = when {
-                                isNoHistoryDirect -> "視聴履歴の記録を再開"
-                                isNoHistoryEffective -> "履歴OFF（親フォルダ設定）"
-                                else -> "視聴履歴を記録しない"
+                                isNoHistoryDirect -> stringResource(R.string.video_history_resume)
+                                isNoHistoryEffective -> stringResource(R.string.video_history_off_parent)
+                                else -> stringResource(R.string.video_history_do_not_record)
                             }
                             SmbSideMenuItem(
                                 icon = if (isNoHistoryEffective) Icons.Default.Visibility else Icons.Default.VisibilityOff,

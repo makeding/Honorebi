@@ -31,6 +31,8 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.annotation.StringRes
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -58,21 +60,21 @@ import java.time.LocalTime
 import kotlinx.coroutines.delay
 
 internal data class SettingsGuideCard(
-    val title: String,
+    @StringRes val titleRes: Int,
     val categoryIndex: Int,
     val icon: ImageVector,
     val openDecoderCheck: Boolean = false,
 )
 
 internal val settingsGuideCards = listOf(
-    SettingsGuideCard("一般", 0, Icons.Default.Settings),
-    SettingsGuideCard("再生", 2, Icons.Default.PlayCircle),
-    SettingsGuideCard("画面", 8, Icons.Default.Dashboard),
-    SettingsGuideCard("コメント", 5, Icons.Default.Comment),
-    SettingsGuideCard("接続", 1, Icons.Default.Link),
-    SettingsGuideCard("データ管理", 10, Icons.Default.DeleteSweep),
-    SettingsGuideCard("デコード能力チェック", 11, Icons.Default.Memory, openDecoderCheck = true),
-    SettingsGuideCard("アプリ情報", 11, Icons.Default.Info),
+    SettingsGuideCard(R.string.guide_general, 0, Icons.Default.Settings),
+    SettingsGuideCard(R.string.guide_playback, 2, Icons.Default.PlayCircle),
+    SettingsGuideCard(R.string.guide_display, 8, Icons.Default.Dashboard),
+    SettingsGuideCard(R.string.guide_comments, 5, Icons.Default.Comment),
+    SettingsGuideCard(R.string.guide_connection, 1, Icons.Default.Link),
+    SettingsGuideCard(R.string.guide_data_management, 10, Icons.Default.DeleteSweep),
+    SettingsGuideCard(R.string.guide_decoder_check, 11, Icons.Default.Memory, openDecoderCheck = true),
+    SettingsGuideCard(R.string.guide_app_info, 11, Icons.Default.Info),
 )
 
 @Composable
@@ -106,7 +108,7 @@ internal fun SettingsGuideScreen(
             )
             Spacer(Modifier.width(14.dp))
             Text(
-                "設定",
+                stringResource(R.string.guide_title),
                 style = MaterialTheme.typography.headlineLarge,
                 fontSize = 40.sp,
                 lineHeight = 48.sp,
@@ -165,7 +167,7 @@ internal fun SettingsGuideScreen(
                                     },
                                 )
                                 Text(
-                                    card.title,
+                                    stringResource(card.titleRes),
                                     modifier = Modifier.align(Alignment.BottomStart).padding(18.dp),
                                     style = MaterialTheme.typography.titleLarge,
                                     color = if (highlighted) highlightContent else colors.textPrimary,

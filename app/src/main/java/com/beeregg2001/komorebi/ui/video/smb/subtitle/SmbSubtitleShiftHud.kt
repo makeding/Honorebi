@@ -2,6 +2,9 @@
 
 package com.beeregg2001.komorebi.ui.video.smb.subtitle
 
+import androidx.compose.ui.res.stringResource
+import com.beeregg2001.komorebi.R
+
 import android.view.KeyEvent
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -119,7 +122,7 @@ fun SmbSubtitleShiftHud(
                     modifier = Modifier.size(18.dp),
                 )
                 Text(
-                    text = "字幕タイミング",
+                    text = stringResource(R.string.video_ui_b02f287c605c),
                     style = MaterialTheme.typography.labelLarge,
                     color = colors.textSecondary,
                 )
@@ -134,7 +137,7 @@ fun SmbSubtitleShiftHud(
             }
 
             Text(
-                text = "$trackLabel   |   ◀▶ ±0.5s   ▲▼ ±0.1s   決定: 再生/一時停止   戻る: 保存して終了",
+                text = stringResource(R.string.video_subtitle_shift_help, trackLabel),
                 style = MaterialTheme.typography.bodySmall,
                 color = colors.textSecondary,
             )

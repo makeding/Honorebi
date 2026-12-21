@@ -1,6 +1,8 @@
 @file:OptIn(ExperimentalComposeUiApi::class, ExperimentalTvMaterial3Api::class)
 
 package com.beeregg2001.komorebi.ui.main
+import androidx.compose.ui.res.stringResource
+import com.beeregg2001.komorebi.R
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
@@ -75,7 +77,7 @@ fun AiTextInputDialog(
             ) {
                 Column(modifier = Modifier.padding(32.dp)) {
                     Text(
-                        text = "AIに質問・指示を入力",
+                        text = stringResource(R.string.components_ai_input_prompt),
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
                         color = colors.textPrimary
@@ -110,12 +112,12 @@ fun AiTextInputDialog(
                             role = DialogActionRole.Secondary,
                             onClick = onDismiss,
                             modifier = Modifier.weight(1f),
-                        ) { Text("キャンセル") }
+                        ) { Text(stringResource(R.string.components_cancel)) }
                         DialogActionButton(
                             role = DialogActionRole.Primary,
                             onClick = { onSubmit(text) },
                             modifier = Modifier.weight(1f),
-                        ) { Text("送信") }
+                        ) { Text(stringResource(R.string.components_send)) }
                     }
                 }
             }
@@ -169,14 +171,14 @@ fun RobustUpdateDialog(
                 )
                 Spacer(modifier = Modifier.height(16.dp))
                 Text(
-                    text = "アップデートのお知らせ",
+                    text = stringResource(R.string.components_update_title),
                     style = MaterialTheme.typography.headlineSmall,
                     color = colors.textPrimary,
                     fontWeight = FontWeight.Bold
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
-                    text = "バージョン $versionName が利用可能です。",
+                    text = stringResource(R.string.components_update_available, versionName),
                     style = MaterialTheme.typography.bodyLarge,
                     color = colors.textPrimary
                 )
@@ -206,14 +208,14 @@ fun RobustUpdateDialog(
                         role = DialogActionRole.Secondary,
                         onClick = onDismiss,
                         modifier = Modifier.weight(1f),
-                    ) { Text("後で", fontWeight = FontWeight.Bold) }
+                    ) { Text(stringResource(R.string.components_later), fontWeight = FontWeight.Bold) }
                     DialogActionButton(
                         role = DialogActionRole.Primary,
                         onClick = onConfirm,
                         modifier = Modifier
                             .weight(1f)
                             .focusRequester(confirmRequester),
-                    ) { Text("ダウンロード", fontWeight = FontWeight.Bold) }
+                    ) { Text(stringResource(R.string.components_download), fontWeight = FontWeight.Bold) }
                 }
             }
         }
@@ -291,7 +293,7 @@ fun SyncErrorDialog(errorMessage: String, onRetry: () -> Unit, onDismiss: () -> 
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Text(
-                    text = "同期エラー",
+                    text = stringResource(R.string.components_sync_error),
                     style = MaterialTheme.typography.headlineSmall,
                     color = Color(0xFFFF5252),
                     fontWeight = FontWeight.Bold
@@ -311,14 +313,14 @@ fun SyncErrorDialog(errorMessage: String, onRetry: () -> Unit, onDismiss: () -> 
                         role = DialogActionRole.Secondary,
                         onClick = onDismiss,
                         modifier = Modifier.weight(1f)
-                    ) { Text("閉じる") }
+                    ) { Text(stringResource(R.string.components_close)) }
                     DialogActionButton(
                         role = DialogActionRole.Primary,
                         onClick = onRetry,
                         modifier = Modifier
                             .weight(1f)
                             .focusRequester(focusRequester)
-                    ) { Text("再実行") }
+                    ) { Text(stringResource(R.string.components_retry)) }
                 }
             }
         }
@@ -364,13 +366,13 @@ fun UpdateDialog(
                 )
                 Spacer(modifier = Modifier.height(16.dp))
                 Text(
-                    text = "アップデートのお知らせ",
+                    text = stringResource(R.string.components_update_title),
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
-                    text = "最新バージョン ($versionName) が利用可能です。\n\n$releaseNotes\n\nアップデート開始後、Androidのシステム画面が開きますので、「インストール」または「更新」を選択してください。",
+                    text = stringResource(R.string.components_update_details, versionName, releaseNotes),
                     style = MaterialTheme.typography.bodyMedium,
                     color = colors.textSecondary
                 )
@@ -383,14 +385,14 @@ fun UpdateDialog(
                         role = DialogActionRole.Secondary,
                         onClick = onDismiss,
                         modifier = Modifier.weight(1f)
-                    ) { Text("後で") }
+                    ) { Text(stringResource(R.string.components_later)) }
                     DialogActionButton(
                         role = DialogActionRole.Primary,
                         onClick = onConfirm,
                         modifier = Modifier
                             .weight(1f)
                             .focusRequester(focusRequester)
-                    ) { Text("今すぐ更新") }
+                    ) { Text(stringResource(R.string.components_update_now)) }
                 }
             }
         }
@@ -423,10 +425,10 @@ fun UpdateProgressBanner(updateState: UpdateState, modifier: Modifier = Modifier
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
                     text = when (updateState) {
-                        UpdateState.Installing -> "更新をインストール中…"
-                        is UpdateState.AwaitingInstallConfirmation -> "インストールを確認しています…"
-                        UpdateState.ReadyToInstall -> "インストーラ起動中…"
-                        else -> "アップデートをダウンロード中"
+                        UpdateState.Installing -> stringResource(R.string.components_installing)
+                        is UpdateState.AwaitingInstallConfirmation -> stringResource(R.string.components_confirming_install)
+                        UpdateState.ReadyToInstall -> stringResource(R.string.components_opening_installer)
+                        else -> stringResource(R.string.components_downloading_update)
                     },
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.Bold

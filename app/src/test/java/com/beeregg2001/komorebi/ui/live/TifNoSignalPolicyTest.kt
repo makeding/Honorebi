@@ -1,12 +1,28 @@
 package com.beeregg2001.komorebi.ui.live
 
 import android.media.tv.TvInputManager
+import com.beeregg2001.komorebi.R
 import com.beeregg2001.komorebi.data.TifNoSignalStyle
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class TifNoSignalPolicyTest {
+    private fun videoUnavailableStatus(reason: Int, isPassthrough: Boolean): TifVideoStatus =
+        com.beeregg2001.komorebi.ui.live.videoUnavailableStatus(reason, isPassthrough) { id, code ->
+            when (id) {
+                R.string.live_tif_detecting -> "信号を検出しています…"
+                R.string.live_tif_tuning -> "選局しています…"
+                R.string.live_no_signal -> "信号がありません"
+                R.string.live_tif_weak_signal -> "電波が弱いか信号がありません"
+                R.string.live_tif_buffering -> "読み込み中…"
+                R.string.live_tif_audio_only -> "音声のみの放送です"
+                R.string.live_tif_input_disconnected -> "入力機器が接続されていません"
+                R.string.live_tif_no_video_signal -> "映像信号がありません (reason=$code)"
+                R.string.live_tif_video_unavailable -> "映像を利用できません (reason=$code)"
+                else -> error("Unexpected resource: $id")
+            }
+        }
 
     @Test
     fun videoUnavailableStatusClassifiesEveryReasonForPassthroughAndTuner() {

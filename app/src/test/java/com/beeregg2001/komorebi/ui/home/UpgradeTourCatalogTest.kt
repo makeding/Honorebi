@@ -178,14 +178,14 @@ class UpgradeTourCatalogTest {
     fun version121ProvidesAllFiveTourSteps() {
         val steps = UpgradeTourCatalog.tourForVersion(UpgradeTourCatalog.VERSION_CODE_1_2_1)
         assertEquals(5, steps.size)
-        assertTrue(steps.all { it.badge.startsWith("Honorebi 1.2.1") })
+        assertTrue(steps.all { org.robolectric.RuntimeEnvironment.getApplication().getString(it.badge).startsWith("Honorebi 1.2.1") })
     }
 
     @Test
     fun currentAndFuture12xVersionsProvideAllFiveTourSteps() {
         val currentSteps = UpgradeTourCatalog.tourForVersion(BuildConfig.VERSION_CODE)
         assertEquals(5, currentSteps.size)
-        assertTrue(currentSteps.all { it.badge.startsWith("Honorebi 1.2 ") })
+        assertTrue(currentSteps.all { org.robolectric.RuntimeEnvironment.getApplication().getString(it.badge).startsWith("Honorebi 1.2 ") })
         assertEquals(
             listOf(
                 UpgradeTourTargetId.NAV_RAIL,
@@ -196,14 +196,14 @@ class UpgradeTourCatalogTest {
             ),
             currentSteps.map { it.targetId },
         )
-        assertTrue(currentSteps[1].description.contains("録画シーク秒数"))
-        assertTrue(currentSteps[3].description.contains("画面オフ再生"))
-        assertTrue(currentSteps[4].description.contains("実況ワードカウンター"))
+        assertTrue(org.robolectric.RuntimeEnvironment.getApplication().getString(currentSteps[1].description).contains("録画シーク秒数"))
+        assertTrue(org.robolectric.RuntimeEnvironment.getApplication().getString(currentSteps[3].description).contains("画面オフ再生"))
+        assertTrue(org.robolectric.RuntimeEnvironment.getApplication().getString(currentSteps[4].description).contains("実況ワードカウンター"))
         assertEquals(UpgradeTourCatalog.VERSION_CODE_1_2_0, UpgradeTourCatalog.tourIntroducedVersionFor(BuildConfig.VERSION_CODE))
 
         val nextSteps = UpgradeTourCatalog.tourForVersion(BuildConfig.VERSION_CODE + 1)
         assertEquals(5, nextSteps.size)
-        assertTrue(nextSteps.all { it.badge.startsWith("Honorebi 1.2 ") })
+        assertTrue(nextSteps.all { org.robolectric.RuntimeEnvironment.getApplication().getString(it.badge).startsWith("Honorebi 1.2 ") })
 
         assertTrue(UpgradeTourCatalog.tourForVersion(34).isEmpty())
         assertEquals(null, UpgradeTourCatalog.tourIntroducedVersionFor(34))

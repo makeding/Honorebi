@@ -1,6 +1,8 @@
 @file:OptIn(ExperimentalTvMaterial3Api::class)
 
 package com.beeregg2001.komorebi.ui.home.components
+import androidx.compose.ui.res.stringResource
+import com.beeregg2001.komorebi.R
 
 import android.os.Build
 import androidx.annotation.RequiresApi
@@ -70,11 +72,12 @@ fun LastWatchedChannelCard(
     modifier: Modifier = Modifier,
     onLongClick: (() -> Unit)? = null,
 ) {
+    val context = LocalContext.current
     var isFocused by remember { mutableStateOf(false) }
     val channelLogoImageLoader = rememberChannelLogoImageLoader()
     val colors = KomorebiTheme.colors
     val typeLabels =
-        mapOf("GR" to "地デジ", "BS" to "BS", "CS" to "CS", "BS4K" to "BS4K", "SKY" to "スカパー", "IPTV" to "ネットテレビ")
+        mapOf("GR" to stringResource(R.string.home_terrestrial), "BS" to "BS", "CS" to "CS", "BS4K" to "BS4K", "SKY" to stringResource(R.string.home_sky), "IPTV" to stringResource(R.string.home_internet_tv))
 
     val logoUrl = rememberChannelLogoUrl(channel.id, getLogoUrl)
 
@@ -173,7 +176,7 @@ fun LastWatchedChannelCard(
                             PaidProgramBadge(compact = true)
                         }
                     }
-                    if (com.beeregg2001.komorebi.ui.player.liveChannelNumberLabel(channel) != null) {
+                    if (com.beeregg2001.komorebi.ui.player.liveChannelNumberLabel(context, channel) != null) {
                         Text(
                             text = "${typeLabels[channel.type] ?: channel.type} ${channel.channelNumber}",
                             style = MaterialTheme.typography.labelSmall.tnum,
@@ -257,7 +260,7 @@ fun HotChannelCard(
                     )
                     Spacer(Modifier.width(6.dp))
                     Text(
-                        text = "${uiState.jikkyoForce ?: 0} コメ/分",
+                        text = stringResource(R.string.home_comment_count, uiState.jikkyoForce ?: 0),
                         color = if (isFocused) StatusRecordingColor else StatusRecordingColor.copy(alpha = 0.85f),
                         style = MaterialTheme.typography.labelSmall.tnum,
                         fontWeight = FontWeight.Bold
@@ -447,7 +450,7 @@ fun WatchHistoryCard(
                             .padding(horizontal = 6.dp, vertical = 2.dp)
                     ) {
                         Text(
-                            text = "残り ${remainingMinutes}分",
+                            text = stringResource(R.string.home_remaining_minutes, remainingMinutes),
                             style = MaterialTheme.typography.labelSmall.tnum,
                             color = Color.White,
                             maxLines = 1

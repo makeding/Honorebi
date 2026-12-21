@@ -1,0 +1,15 @@
+<resources>
+    <string name="screenfiles_other_images">其他图片</string>
+    <string name="screenfiles_all_images">所有图片</string>
+    <string name="screenfiles_image">图片</string>
+    <string name="screenfiles_list_directory_error">无法读取此文件夹。请授予图片访问权限后重试。</string>
+    <string name="screenfiles_selected_folder_error">无法读取所选文件夹。请检查访问权限后重试。</string>
+    <string name="screenfiles_folder_error">无法读取文件夹。请检查访问权限后重试。</string>
+    <string name="screenfiles_file_error">无法读取文件。请检查访问权限后重试。</string>
+    <string name="screenfiles_list_images_error">无法读取图片列表，请重试。</string>
+    <string name="screenfiles_create_directory_error">无法创建图片保存目录。</string>
+    <string name="screenfiles_open_image_error">无法打开所选图片。</string>
+    <string name="screenfiles_image_size_error">单张图片大小请控制在 64 MiB 以内。</string>
+    <string name="screenfiles_invalid_image_error">无法将所选文件作为图片读取，请选择其他图片。</string>
+    <string name="screenfiles_delete_error">无法删除已保存的图片文件，请重试。</string>
+</resources>

@@ -1,5 +1,7 @@
 package com.beeregg2001.komorebi.ui.setting
 
+import com.beeregg2001.komorebi.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -77,14 +79,14 @@ fun ConnectionSetupDialog(
                         verticalArrangement = Arrangement.spacedBy(14.dp),
                     ) {
                         Text(
-                            text = "同じネットワークの端末で読み取るか、URLを開いて設定",
+                            text = stringResource(R.string.setting_text_35a59a6dfbe8),
                             style = MaterialTheme.typography.bodyMedium,
                             color = colors.textSecondary,
                         )
 
                         DialogUrlBox(
-                            url = url ?: "設定ページを準備しています…",
-                            label = "設定URL",
+                            url = url ?: stringResource(R.string.setting_text_ea70e7f54290),
+                            label = stringResource(R.string.setting_text_740d4ebdb66c),
                         )
 
                         Box(
@@ -100,7 +102,7 @@ fun ConnectionSetupDialog(
                                     style = MaterialTheme.typography.bodyMedium,
                                 )
                                 initialSetup && !canFinishInitialSetup -> Text(
-                                    text = "接続設定を保存すると初期設定を完了できます。",
+                                    text = stringResource(R.string.setting_text_4b6bd6b02d68),
                                     color = colors.textMuted,
                                     style = MaterialTheme.typography.bodySmall,
                                 )
@@ -109,14 +111,14 @@ fun ConnectionSetupDialog(
 
                         if (state.error != null) {
                             DialogActionButton(DialogActionRole.Secondary, onStart) {
-                                Text("再試行")
+                                Text(stringResource(R.string.setting_text_5213848aa02c))
                             }
                         }
                     }
 
                     DialogQrCard(
                         bitmap = bitmap,
-                        contentDescription = "接続設定のQRコード",
+                        contentDescription = stringResource(R.string.setting_text_f3ead237a9a5),
                         size = 212.dp,
                     )
                 }
@@ -128,7 +130,7 @@ fun ConnectionSetupDialog(
                             onClick = onSelectTvInput,
                             modifier = Modifier.fillMaxWidth(),
                         ) {
-                            Text("本体のテレビ入力を使う")
+                            Text(stringResource(R.string.setting_text_dfae45766f7a))
                         }
                     }
                     Row(
@@ -140,14 +142,14 @@ fun ConnectionSetupDialog(
                             onClick = onDismiss,
                             modifier = Modifier.weight(1f),
                             enabled = canFinishInitialSetup,
-                        ) { Text("設定を完了") }
+                        ) { Text(stringResource(R.string.setting_text_a2341cf69c47)) }
                         DialogActionButton(
                             role = DialogActionRole.Primary,
                             onClick = onManualInput,
                             modifier = Modifier
                                 .weight(1f)
                                 .focusRequester(manualR),
-                        ) { Text("リモコンで手動入力") }
+                        ) { Text(stringResource(R.string.setting_text_c07ecad4eebe)) }
                     }
                 } else {
                     Row(
@@ -158,7 +160,7 @@ fun ConnectionSetupDialog(
                             role = DialogActionRole.Secondary,
                             onClick = onDismiss,
                             modifier = Modifier.focusRequester(closeR),
-                        ) { Text("閉じる") }
+                        ) { Text(stringResource(R.string.setting_text_3da5c1855151)) }
                     }
                 }
             }

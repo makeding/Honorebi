@@ -1,0 +1,29 @@
+<resources>
+    <string name="epg_more_1">编辑自动预约条件</string>
+    <string name="epg_more_2">启用此条件</string>
+    <string name="epg_more_3">跟踪关键词</string>
+    <string name="epg_more_4">跟踪基准 (时间筛选)</string>
+    <string name="epg_more_5">打开详细设置</string>
+    <string name="epg_more_6">删除</string>
+    <string name="epg_more_7">取消</string>
+    <string name="epg_more_8">保存</string>
+    <string name="epg_more_9">未找到可预约的节目</string>
+    <string name="epg_more_10">时间未知</string>
+    <string name="epg_more_11">删除条件</string>
+    <string name="epg_more_12">同时删除相关录像预约</string>
+    <string name="epg_more_13">彻底删除</string>
+    <string name="epg_more_14">选择小时</string>
+    <string name="epg_more_15">选择分钟</string>
+    <string name="epg_more_16">EPG 预约 (关键词自动预约)</string>
+    <string name="epg_more_17">按此条件预约</string>
+    <string name="epg_more_18">返回</string>
+    <string name="epg_more_19">搜索节目</string>
+    <string name="epg_more_20">关闭</string>
+    <string name="epg_more_21">输入未来的节目名或出演者…</string>
+    <string name="epg_more_22">执行搜索</string>
+    <string name="epg_more_23">所有预约</string>
+    <string name="epg_more_24">普通预约</string>
+    <string name="epg_more_25">关键词自动预约</string>
+    <string name="epg_more_26">目前没有已预约的节目。</string>
+    <string name="epg_more_27">目前没有手动预约的节目。</string>
+</resources>

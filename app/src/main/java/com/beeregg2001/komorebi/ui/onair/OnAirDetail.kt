@@ -21,6 +21,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.*
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.stringArrayResource
+import com.beeregg2001.komorebi.R
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -62,7 +65,9 @@ internal fun OnAirDetail(
     entryFocusRequester: FocusRequester? = null,
 ) {
     val colors = KomorebiTheme.colors
-    val matrix = remember(detail.programs) { buildSeriesEpisodeMatrix(detail.programs) }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val localeConfig = androidx.compose.ui.platform.LocalConfiguration.current
+    val matrix = remember(detail.programs, localeConfig) { buildSeriesEpisodeMatrix(context, detail.programs) }
     val summaryFocus = remember(series.id) { FocusRequester() }
     val horizontal = rememberScrollState(state.matrixHorizontalScroll)
     val vertical = rememberScrollState(state.matrixVerticalScroll)
@@ -115,7 +120,7 @@ internal fun OnAirDetail(
     val partialWarningProgramIds = remember(detail.programs, completeSlotKeys) {
         detail.programs.filter { program ->
             program.isPartiallyRecorded && run {
-                val keys = episodeSlotsFor(program).filter { it.key.startsWith("episode:") }
+                val keys = episodeSlotsFor(context, program).filter { it.key.startsWith("episode:") }
                 keys.isEmpty() || keys.any { it.key !in completeSlotKeys }
             }
         }.map { it.id }.toSet()
@@ -239,7 +244,7 @@ internal fun OnAirDetail(
                 val heroExpandedMax = (maxHeight * 0.72f)
                 Column(Modifier.fillMaxSize()) {
                     DetailStatus(
-                        detail.summaryStatus, "作品情報", viewModel::retrySummary, Modifier.padding(bottom = 6.dp),
+                        detail.summaryStatus, stringResource(R.string.onair_work_info), viewModel::retrySummary, Modifier.padding(bottom = 6.dp),
                         chipFocusRequester = summaryRetryFocus,
                         chipDown = summaryFocus,
                         chipLeft = leftNavFocusRequester,
@@ -275,7 +280,7 @@ internal fun OnAirDetail(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(
-                                "録画エピソード",
+                                stringResource(R.string.onair_recorded_episodes),
                                 color = colors.textPrimary,
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.Bold,
@@ -283,14 +288,14 @@ internal fun OnAirDetail(
                             if (matrix.rows.isNotEmpty()) {
                                 Spacer(Modifier.width(8.dp))
                                 Text(
-                                    "${matrix.rows.size}局 ・ ${matrix.slots.size}枠",
+                                    stringResource(R.string.onair_matrix_size, matrix.rows.size, matrix.slots.size),
                                     color = colors.textSecondary,
                                     fontSize = 11.sp,
                                 )
                             }
                         }
                         DetailStatus(
-                            detail.programsStatus, "録画", viewModel::retryPrograms, Modifier.padding(bottom = 6.dp),
+                            detail.programsStatus, stringResource(R.string.onair_recordings), viewModel::retryPrograms, Modifier.padding(bottom = 6.dp),
                             chipFocusRequester = programsRetryFocus,
                             chipUp = if (detail.summaryStatus is OnAirLoadState.Error) summaryRetryFocus else summaryFocus,
                             chipDown = defaultCell ?: FocusRequester.Cancel,
@@ -299,8 +304,8 @@ internal fun OnAirDetail(
                         if (matrix.rows.isEmpty()) {
                             when (detail.programsStatus) {
                                 OnAirLoadState.Loading, OnAirLoadState.Idle -> OnAirDetailMatrixSkeleton(Modifier.weight(1f).fillMaxWidth())
-                                is OnAirLoadState.Error -> OnAirEmpty("録画一覧を取得できませんでした", modifier = Modifier.weight(1f))
-                                else -> OnAirEmpty("録画番組がありません", modifier = Modifier.weight(1f))
+                                is OnAirLoadState.Error -> OnAirEmpty(stringResource(R.string.onair_recordings_error), modifier = Modifier.weight(1f))
+                                else -> OnAirEmpty(stringResource(R.string.onair_no_recordings), modifier = Modifier.weight(1f))
                             }
                         } else {
                             // 話数ヘッダーは縦スクロールの外に固定し、横スクロールだけに参加させる。
@@ -308,7 +313,7 @@ internal fun OnAirDetail(
                                 Modifier.fillMaxWidth().height(24.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                Text("放送局", Modifier.width(CHANNEL_COL_WIDTH).testTag("onair-station-header").padding(end = 8.dp),
+                                Text(stringResource(R.string.onair_station), Modifier.width(CHANNEL_COL_WIDTH).testTag("onair-station-header").padding(end = 8.dp),
                                     color = colors.textSecondary, fontSize = 11.sp, textAlign = TextAlign.Center)
                                 Row(Modifier.weight(1f).horizontalScroll(horizontal).padding(horizontal = 4.dp)) {
                                     matrix.slots.forEach { slot ->
@@ -459,7 +464,7 @@ private fun ChannelCell(
                     crop = true,
                 )
             }
-            Text(if (coveredEpisodes > 0) "${coveredEpisodes}話録画" else "${row.programs.count { it != null }}件",
+            Text(if (coveredEpisodes > 0) stringResource(R.string.onair_episode_recorded_count, coveredEpisodes) else stringResource(R.string.onair_item_count, row.programs.count { it != null }),
                 color = colors.textPrimary, fontSize = 10.sp, maxLines = 1,
                 textAlign = TextAlign.End, modifier = Modifier.weight(1f).padding(start = 4.dp))
         }
@@ -491,8 +496,8 @@ private fun EpisodePlaceholder(missing: Boolean, analyzing: Boolean, modifier: M
         contentAlignment = Alignment.Center,
     ) {
         when {
-            missing -> Text("未録画", color = OnAirWarningColor, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-            analyzing -> Text("解析中・再生準備中", color = colors.textSecondary, fontSize = 11.sp, textAlign = TextAlign.Center)
+            missing -> Text(stringResource(R.string.onair_missing), color = OnAirWarningColor, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            analyzing -> Text(stringResource(R.string.onair_analyzing), color = colors.textSecondary, fontSize = 11.sp, textAlign = TextAlign.Center)
         }
     }
 }
@@ -526,7 +531,7 @@ private fun SeriesSummaryPanel(
     val cnTitle = if (showBangumiChineseInfo) summary?.bangumiSubjectNameCn?.takeIf(String::isNotBlank) else null
     val jpSummary = resolveJapaneseSummary(summary, showBangumiChineseInfo)
     val poster = summary?.bangumiSubjectImageUrl?.takeIf(String::isNotBlank)
-    val weekdayName = listOf("月", "火", "水", "木", "金", "土", "日")
+    val weekdayName = stringArrayResource(R.array.onair_weekdays)
         .getOrElse(displayBroadcastWeekday(series.weekday, series.broadcastTime, timeFormat)) { "" }
 
     Surface(
@@ -577,9 +582,9 @@ private fun SeriesSummaryPanel(
                     contentAlignment = Alignment.Center,
                 ) {
                     if (summaryReady && poster == null) {
-                        Text("ポスター\nなし", color = colors.textSecondary, fontSize = 11.sp, textAlign = TextAlign.Center)
+                        Text(stringResource(R.string.onair_no_poster), color = colors.textSecondary, fontSize = 11.sp, textAlign = TextAlign.Center)
                     }
-                    poster?.let { AsyncImage(it, "作品ポスター", Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
+                    poster?.let { AsyncImage(it, stringResource(R.string.onair_poster), Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
                 }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -592,7 +597,7 @@ private fun SeriesSummaryPanel(
                         if (jpSummary != null) {
                             Spacer(Modifier.width(12.dp))
                             Text(
-                                if (expanded) "OK: 閉じる" else "OK: 全文表示",
+                                if (expanded) stringResource(R.string.onair_close) else stringResource(R.string.onair_show_full),
                                 color = colors.textSecondary,
                                 fontSize = 11.sp,
                                 modifier = Modifier
@@ -607,9 +612,11 @@ private fun SeriesSummaryPanel(
                     }
                     Spacer(Modifier.height(6.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        val weeklyLabel = stringResource(R.string.onair_weekly, weekdayName)
+                        val unknownTime = stringResource(R.string.onair_unknown_time)
                         val scheduleLabel = buildString {
-                            if (weekdayName.isNotEmpty()) append("毎週${weekdayName}曜 ")
-                            append(displayBroadcastTime(series.broadcastTime, timeFormat))
+                            if (weekdayName.isNotEmpty()) append(weeklyLabel)
+                            append(displayBroadcastTime(series.broadcastTime, timeFormat, unknownTime))
                         }
                         Text(
                             scheduleLabel,
@@ -620,7 +627,7 @@ private fun SeriesSummaryPanel(
                                 .padding(horizontal = 6.dp, vertical = 2.dp),
                         )
                         Text(
-                            if (series.recordedEpisodesCount > 0) "${series.recordedEpisodesCount}話録画" else "録画情報なし",
+                            if (series.recordedEpisodesCount > 0) stringResource(R.string.onair_episode_recorded_count, series.recordedEpisodesCount) else stringResource(R.string.onair_no_recording_info),
                             color = colors.textPrimary.copy(alpha = 0.88f),
                             fontSize = 11.sp,
                             modifier = Modifier
@@ -629,7 +636,7 @@ private fun SeriesSummaryPanel(
                         )
                         if (series.missingEpisodesCount > 0) {
                             Text(
-                                "${series.missingEpisodesCount}話未録画",
+                                stringResource(R.string.onair_episode_missing_count, series.missingEpisodesCount),
                                 color = OnAirWarningColor,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
@@ -647,7 +654,7 @@ private fun SeriesSummaryPanel(
                             Box(Modifier.fillMaxWidth(0.76f).height(11.dp).background(bone, RoundedCornerShape(3.dp)))
                         }
                     } else {
-                        (jpSummary ?: if (summaryReady) "作品紹介はありません" else null)?.let { summaryText ->
+                        (jpSummary ?: if (summaryReady) stringResource(R.string.onair_no_summary) else null)?.let { summaryText ->
                             Text(
                                 summaryText,
                                 color = colors.textSecondary, fontSize = 13.sp, lineHeight = 18.sp,
@@ -769,7 +776,7 @@ private fun DetailStatus(
             border = ClickableSurfaceDefaults.border(focusedBorder = Border(BorderStroke(1.dp, KomorebiTheme.colors.textPrimary))),
             scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
         ) {
-            Text("再試行", Modifier.padding(horizontal = 8.dp), fontSize = 10.sp)
+            Text(stringResource(R.string.onair_retry), Modifier.padding(horizontal = 8.dp), fontSize = 10.sp)
         }
     }
 }

@@ -10,13 +10,15 @@ import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+@org.junit.runner.RunWith(org.robolectric.RobolectricTestRunner::class)
 class LivePlayerDerivedStateTest {
+    private val context: android.content.Context get() = org.robolectric.RuntimeEnvironment.getApplication()
     @Test
     fun iptvChannelTitleOmitsNumberPlaceholderAndSpacing() {
         val iptv = channel(id = "CCTV", type = "IPTV").copy(channelNumber = "--")
-        assertNull(com.beeregg2001.komorebi.ui.player.liveChannelNumberLabel(iptv))
-        assertEquals("CCTV", com.beeregg2001.komorebi.ui.player.liveChannelTitle(iptv))
-        assertEquals("地デジ1  1", com.beeregg2001.komorebi.ui.player.liveChannelTitle(channel(id = "1")))
+        assertNull(com.beeregg2001.komorebi.ui.player.liveChannelNumberLabel(context, iptv))
+        assertEquals("CCTV", com.beeregg2001.komorebi.ui.player.liveChannelTitle(context, iptv))
+        assertEquals("地デジ1  1", com.beeregg2001.komorebi.ui.player.liveChannelTitle(context, channel(id = "1")))
     }
 
     @Test
@@ -106,7 +108,7 @@ class LivePlayerDerivedStateTest {
             isBuffering = false,
             hasRenderedFirstFrame = true,
             isPlaybackReady = false,
-            statusLoadingText = "読み込み中"
+            statusLoadingText = "読み込み中", decodingText = "映像をデコード中...", waitingText = "映像データを待っています..."
         )
         assertTrue(konomi.isVisible)
         assertEquals("再接続中", konomi.message)
@@ -120,7 +122,7 @@ class LivePlayerDerivedStateTest {
             isBuffering = false,
             hasRenderedFirstFrame = true,
             isPlaybackReady = false,
-            statusLoadingText = "読み込み中"
+            statusLoadingText = "読み込み中", decodingText = "映像をデコード中...", waitingText = "映像データを待っています..."
         )
         assertTrue(offlineDirect.isVisible)
         assertEquals("ネットワーク接続を確認しています…", offlineDirect.message)
@@ -134,7 +136,7 @@ class LivePlayerDerivedStateTest {
             isBuffering = false,
             hasRenderedFirstFrame = true,
             isPlaybackReady = false,
-            statusLoadingText = "読み込み中"
+            statusLoadingText = "読み込み中", decodingText = "映像をデコード中...", waitingText = "映像データを待っています..."
         )
         assertFalse(directEdcb.isVisible)
 
@@ -147,7 +149,7 @@ class LivePlayerDerivedStateTest {
             isBuffering = false,
             hasRenderedFirstFrame = false,
             isPlaybackReady = true,
-            statusLoadingText = "読み込み中"
+            statusLoadingText = "読み込み中", decodingText = "映像をデコード中...", waitingText = "映像データを待っています..."
         )
         assertTrue(decoding.isVisible)
         assertEquals("映像をデコード中...", decoding.message)
@@ -157,7 +159,7 @@ class LivePlayerDerivedStateTest {
     fun bufferingAfterFirstFrameIsVisibleEvenWhenKonomiServerIsOnAir() {
         fun presentation(source: StreamSource, buffering: Boolean, detail: String = "ライブストリームは ONAir です", error: String? = null) =
             liveLoadingPresentation(source, false, "ONAir", detail, error, buffering,
-                hasRenderedFirstFrame = true, isPlaybackReady = !buffering, statusLoadingText = "読み込み中")
+                hasRenderedFirstFrame = true, isPlaybackReady = !buffering, statusLoadingText = "読み込み中", decodingText = "映像をデコード中...", waitingText = "映像データを待っています...")
         for (source in StreamSource.entries) {
             assertTrue(presentation(source, true).isVisible)
             assertEquals("読み込み中", presentation(source, true).message)
@@ -165,7 +167,7 @@ class LivePlayerDerivedStateTest {
             assertFalse(presentation(source, true, error = "E-01M").isVisible)
         }
         val standby = liveLoadingPresentation(StreamSource.EDCB, false, "Standby", "", null,
-            false, true, false, "読み込み中")
+            false, true, false, "読み込み中", "映像をデコード中...", "映像データを待っています...")
         assertTrue(standby.isVisible)
         assertEquals("読み込み中", standby.message)
     }

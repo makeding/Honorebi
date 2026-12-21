@@ -48,6 +48,8 @@ import com.beeregg2001.komorebi.ui.theme.KomorebiTheme
 import com.beeregg2001.komorebi.viewmodel.ChatMessage
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import androidx.compose.ui.res.stringResource
+import com.beeregg2001.komorebi.R
 
 @Composable
 fun AiConciergePanel(
@@ -150,7 +152,7 @@ fun AiConciergePanel(
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        "AI コンシェルジュ",
+                        stringResource(R.string.components_ai_title),
                         style = MaterialTheme.typography.titleMedium.copy(fontSize = 18.sp),
                         fontWeight = FontWeight.Bold,
                         color = colors.textPrimary
@@ -173,7 +175,7 @@ fun AiConciergePanel(
                         )
                         Spacer(modifier = Modifier.height(16.dp))
                         Text(
-                            "AIコンシェルジュを利用するには\nAPIキーの設定が必要です。",
+                            stringResource(R.string.components_ai_key_required),
                             color = colors.textPrimary,
                             textAlign = TextAlign.Center,
                             style = MaterialTheme.typography.bodyLarge,
@@ -188,7 +190,7 @@ fun AiConciergePanel(
                             ),
                             modifier = Modifier.focusRequester(defaultRequester) // パネル開閉時のデフォルトフォーカスをボタンに当てる
                         ) {
-                            Text("設定画面へ進む", fontWeight = FontWeight.Bold)
+                            Text(stringResource(R.string.components_ai_settings), fontWeight = FontWeight.Bold)
                         }
                     }
                 } else {
@@ -256,9 +258,9 @@ fun AiConciergePanel(
                                         .padding(horizontal = 16.dp, vertical = 12.dp)
                                 ) {
                                     val greetingText = if (isSpeechSupported) {
-                                        "こんにちは！何かお手伝いできることはありますか？\n\n・マイクボタンを「長押し」して話す\n・文字入力ボタンでキーボードを使う\n\nどちらでも対応可能です！"
+                                        stringResource(R.string.components_ai_greeting_voice)
                                     } else {
-                                        "こんにちは！何かお手伝いできることはありますか？\n\n文字入力ボタンからキーボードを開いて、質問や指示を入力してください！"
+                                        stringResource(R.string.components_ai_greeting_text)
                                     }
 
                                     TypingText(
@@ -313,7 +315,7 @@ fun AiConciergePanel(
                                                     )
                                                     Spacer(modifier = Modifier.width(8.dp))
                                                     Text(
-                                                        "考え中...",
+                                                        stringResource(R.string.components_ai_thinking),
                                                         color = colors.textPrimary,
                                                         fontSize = 14.sp
                                                     )
@@ -354,7 +356,7 @@ fun AiConciergePanel(
                                         )
                                         Spacer(modifier = Modifier.width(4.dp))
                                         Text(
-                                            "録音中...",
+                                            stringResource(R.string.components_ai_recording),
                                             color = colors.textPrimary,
                                             fontSize = 14.sp
                                         )
@@ -435,7 +437,7 @@ fun AiConciergePanel(
                                 ) {
                                     Icon(
                                         Icons.Default.Mic,
-                                        contentDescription = "音声",
+                                        contentDescription = stringResource(R.string.components_ai_voice),
                                         modifier = Modifier.size(20.dp),
                                         tint = if (isSpeechSupported) Color.White else colors.textPrimary.copy(
                                             alpha = 0.3f
@@ -445,7 +447,7 @@ fun AiConciergePanel(
                             }
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
-                                if (isSpeechSupported) "音声入力(長押し)" else "非対応",
+                                stringResource(if (isSpeechSupported) R.string.components_ai_voice_input else R.string.components_ai_unsupported),
                                 style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
                                 color = colors.textSecondary
                             )
@@ -493,7 +495,7 @@ fun AiConciergePanel(
                                 ) {
                                     Icon(
                                         Icons.Default.Keyboard,
-                                        contentDescription = "文字入力",
+                                        contentDescription = stringResource(R.string.components_ai_text_input),
                                         modifier = Modifier.size(20.dp),
                                         tint = if (colors.isDark) Color.Black else Color.White
                                     )
@@ -501,7 +503,7 @@ fun AiConciergePanel(
                             }
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
-                                "文字入力",
+                                stringResource(R.string.components_ai_text_input),
                                 style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
                                 color = colors.textSecondary
                             )

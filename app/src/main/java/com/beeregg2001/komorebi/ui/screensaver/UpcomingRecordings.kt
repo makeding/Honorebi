@@ -1,5 +1,10 @@
 package com.beeregg2001.komorebi.ui.screensaver
 
+import com.beeregg2001.komorebi.R
+import android.content.Context
+import androidx.compose.ui.res.stringResource
+import dagger.hilt.android.qualifiers.ApplicationContext
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -87,6 +92,7 @@ private fun parseReservationStart(value: String): Instant? = runCatching {
 class UpcomingRecordingsSource @Inject constructor(
     private val reserveProvider: ReserveProvider,
     private val nhkExclusionRepository: NHKExclusionRepository,
+    @ApplicationContext private val context: Context,
 ) {
     private val _state = MutableStateFlow<UpcomingRecordingsState>(UpcomingRecordingsState.Loading)
     val state: StateFlow<UpcomingRecordingsState> = _state.asStateFlow()
@@ -102,27 +108,27 @@ class UpcomingRecordingsSource @Inject constructor(
                     else UpcomingRecordingsState.Content(upcoming)
                 },
                 onFailure = { failure ->
-                    _state.value = UpcomingRecordingsState.Error(failure.safeUpcomingDetail())
+                    _state.value = UpcomingRecordingsState.Error(failure.safeUpcomingDetail(context))
                 },
             )
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (failure: Throwable) {
-            _state.value = UpcomingRecordingsState.Error(failure.safeUpcomingDetail())
+            _state.value = UpcomingRecordingsState.Error(failure.safeUpcomingDetail(context))
         }
     }
 }
 
-private fun Throwable.safeUpcomingDetail(): String = when (this) {
+private fun Throwable.safeUpcomingDetail(context: Context): String = when (this) {
     is java.net.UnknownHostException,
     is java.net.ConnectException,
-    is java.net.SocketTimeoutException -> "ネットワークに接続できません"
-    is UnsupportedOperationException -> "このバックエンドでは録画予定を利用できません"
+    is java.net.SocketTimeoutException -> context.getString(R.string.screensaver_recordings_network_error)
+    is UnsupportedOperationException -> context.getString(R.string.screensaver_recordings_unsupported)
     is retrofit2.HttpException -> when (code()) {
-        401, 403 -> "録画予定の取得に必要な認証を確認してください (HTTP ${code()})"
-        else -> "録画予定を取得できません (HTTP ${code()})"
+        401, 403 -> context.getString(R.string.screensaver_recordings_auth_error, code())
+        else -> context.getString(R.string.screensaver_recordings_http_error, code())
     }
-    else -> "録画予定を取得できません"
+    else -> context.getString(R.string.screensaver_recordings_fetch_error)
 }
 
 @EntryPoint
@@ -152,7 +158,7 @@ fun rememberUpcomingRecordings(
     source: UpcomingRecordingsSource? = rememberUpcomingRecordingsSource(),
 ): UpcomingRecordingsState? {
     if (!enabled || !visible) return null
-    if (source == null) return UpcomingRecordingsState.Error("録画予定を利用できません")
+    if (source == null) return UpcomingRecordingsState.Error(stringResource(R.string.screensaver_recordings_unavailable))
     val state by source.state.collectAsState()
     LaunchedEffect(source, enabled, visible) {
         while (enabled && visible) {
@@ -195,7 +201,7 @@ internal fun UpcomingRecordingsPanel(
         androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Default.Event, contentDescription = null, tint = contentColor)
             Text(
-                "これからの録画",
+                stringResource(R.string.screensaver_recordings_title),
                 modifier = Modifier.padding(start = 10.dp),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
@@ -203,10 +209,10 @@ internal fun UpcomingRecordingsPanel(
             )
         }
         when (renderedState) {
-            UpcomingRecordingsState.Loading -> Text("録画予定を読み込み中", style = MaterialTheme.typography.bodyMedium, color = contentColor)
-            UpcomingRecordingsState.Empty -> Text("これからの録画予定はありません", style = MaterialTheme.typography.bodyMedium, color = contentColor)
+            UpcomingRecordingsState.Loading -> Text(stringResource(R.string.screensaver_recordings_loading), style = MaterialTheme.typography.bodyMedium, color = contentColor)
+            UpcomingRecordingsState.Empty -> Text(stringResource(R.string.screensaver_recordings_empty), style = MaterialTheme.typography.bodyMedium, color = contentColor)
             is UpcomingRecordingsState.Error -> Text(
-                "${renderedState.detail}。接続を確認してください",
+                stringResource(R.string.screensaver_recordings_error, renderedState.detail),
                 style = MaterialTheme.typography.bodyMedium,
                 color = contentColor,
             )

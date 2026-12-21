@@ -1,5 +1,8 @@
 package com.beeregg2001.komorebi.ui.video.components
 
+import androidx.compose.ui.res.stringResource
+import com.beeregg2001.komorebi.R
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
@@ -52,7 +55,7 @@ fun RecordGenrePane(
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
             Text(
-                text = "ジャンル選択",
+                text = stringResource(R.string.video_ui_1c892e70a1c4),
                 style = MaterialTheme.typography.titleSmall,
                 color = colors.textSecondary,
                 modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 12.dp)
@@ -69,7 +72,7 @@ fun RecordGenrePane(
                 item {
                     // ★一番上のアイテム：上方向と右方向をガード
                     GenreItem(
-                        label = "全てのジャンル",
+                        label = stringResource(R.string.video_ui_600862814484),
                         isSelected = selectedGenre.isNullOrEmpty(),
                         genreColor = colors.textSecondary,
                         onClick = { onGenreSelect("") },

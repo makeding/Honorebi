@@ -1,4 +1,6 @@
 package com.beeregg2001.komorebi.ui.reserve
+import androidx.compose.ui.res.stringResource
+import com.beeregg2001.komorebi.R
 
 import android.os.Build
 import androidx.annotation.RequiresApi
@@ -141,7 +143,7 @@ fun ReserveSettingsDialog(
                     verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
                     Text(
-                        text = if (isNewReservation) "詳細予約設定" else "予約設定の変更",
+                        text = if (isNewReservation) stringResource(R.string.epg_extra_20) else stringResource(R.string.epg_extra_21),
                         style = MaterialTheme.typography.titleLarge,
                         color = colors.textPrimary,
                         fontWeight = FontWeight.Bold,
@@ -161,7 +163,7 @@ fun ReserveSettingsDialog(
                     modifier = Modifier.padding(vertical = 4.dp)
                 )
 
-                ReserveSettingRow(label = "予約を有効にする") {
+                ReserveSettingRow(label = stringResource(R.string.epg_extra_22)) {
                     Switch(
                         checked = isEnabled,
                         onCheckedChange = { isEnabled = it },
@@ -175,7 +177,7 @@ fun ReserveSettingsDialog(
                     )
                 }
 
-                ReserveSettingRow(label = "優先度 (1-5)") {
+                ReserveSettingRow(label = stringResource(R.string.epg_extra_15)) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -201,9 +203,9 @@ fun ReserveSettingsDialog(
                     }
                 }
 
-                ReserveSettingRow(label = "録画後実行バッチ") {
+                ReserveSettingRow(label = stringResource(R.string.epg_extra_23)) {
                     val currentBatName =
-                        batchList.find { it.path == selectedBatPath }?.name ?: "なし"
+                        batchList.find { it.path == selectedBatPath }?.name ?: stringResource(R.string.epg_extra_24)
                     Button(
                         onClick = { isBatSelectionOpen = true },
                         modifier = Modifier.focusRequester(batSelectionFocusRequester),
@@ -220,7 +222,7 @@ fun ReserveSettingsDialog(
                     }
                 }
 
-                ReserveSettingRow(label = "イベントリレー追従") {
+                ReserveSettingRow(label = stringResource(R.string.epg_extra_16)) {
                     Switch(
                         checked = isEventRelay,
                         onCheckedChange = { isEventRelay = it },
@@ -260,7 +262,7 @@ fun ReserveSettingsDialog(
                         { if (!isSubmitting) onDismiss() },
                         modifier = Modifier.semantics { if (isSubmitting) disabled() },
                     ) {
-                        Text("キャンセル", fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.epg_extra_18), fontWeight = FontWeight.Bold)
                     }
 
                     DialogActionButton(
@@ -278,7 +280,7 @@ fun ReserveSettingsDialog(
                         modifier = Modifier.semantics { if (isSubmitting) disabled() }
                     ) {
                         Text(
-                            if (isSubmitting) "処理中…" else if (isNewReservation) "録画予約" else "設定を更新",
+                            if (isSubmitting) stringResource(R.string.epg_extra_25) else if (isNewReservation) stringResource(R.string.epg_extra_26) else stringResource(R.string.epg_extra_27),
                             fontWeight = FontWeight.Bold
                         )
                     }
@@ -288,9 +290,9 @@ fun ReserveSettingsDialog(
 
         // バッチ選択用ダイアログ
         if (isBatSelectionOpen) {
-            val options = listOf("なし" to null) + batchList.map { it.name to it.path }
+            val options = listOf(stringResource(R.string.epg_extra_24) to null) + batchList.map { it.name to it.path }
             SelectionDialog(
-                title = "実行するバッチを選択",
+                title = stringResource(R.string.epg_extra_28),
                 options = options.map { it.first to (it.second ?: "") },
                 current = selectedBatPath ?: "",
                 onDismiss = {

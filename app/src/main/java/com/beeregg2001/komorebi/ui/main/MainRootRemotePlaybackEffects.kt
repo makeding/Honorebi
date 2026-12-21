@@ -1,4 +1,5 @@
 package com.beeregg2001.komorebi.ui.main
+import com.beeregg2001.komorebi.R
 
 import android.media.tv.TvInputManager
 import android.os.Build
@@ -109,14 +110,14 @@ internal fun excludeCurrentNHKContent(
     invalidatePendingOpens = invalidatePendingOpens,
 )
 
-internal fun playbackOpenFailureMessage(request: PlaybackOpenRequest): String = when (request) {
+internal fun playbackOpenFailureMessage(request: PlaybackOpenRequest): Int = when (request) {
     is PlaybackOpenRequest.Live -> when (request.source) {
-        PlaybackOpenSource.Remote -> "リモートで指定されたチャンネルを開けませんでした"
-        PlaybackOpenSource.DeepLink -> "指定されたチャンネルを開けませんでした"
+        PlaybackOpenSource.Remote -> R.string.components_remote_channel_error
+        PlaybackOpenSource.DeepLink -> R.string.components_channel_error
     }
     is PlaybackOpenRequest.Recording -> when (request.source) {
-        PlaybackOpenSource.Remote -> "リモートで指定された録画を開けませんでした"
-        PlaybackOpenSource.DeepLink -> "指定された録画を開けませんでした"
+        PlaybackOpenSource.Remote -> R.string.components_remote_recording_error
+        PlaybackOpenSource.DeepLink -> R.string.components_recording_error
     }
 }
 
@@ -202,7 +203,7 @@ internal fun MainRootRemotePlaybackEffects(
             }
             if (exclusionLoaded == null) {
                 if (state.playbackState.failPlaybackOpenIntent(intent)) {
-                    state.showToast(playbackOpenFailureMessage(request))
+                    state.showToast(context.getString(playbackOpenFailureMessage(request)))
                 }
                 return@launch
             }
@@ -222,7 +223,7 @@ internal fun MainRootRemotePlaybackEffects(
                     when {
                         channel == null -> {
                             if (state.playbackState.failPlaybackOpenIntent(intent)) {
-                                state.showToast(playbackOpenFailureMessage(request))
+                                state.showToast(context.getString(playbackOpenFailureMessage(request)))
                             }
                         }
                         nhkExclusionRepository.isExcluded(channel) -> {
@@ -258,7 +259,7 @@ internal fun MainRootRemotePlaybackEffects(
                         }
                         ProgramOpenLookup.NotFound -> {
                             if (state.playbackState.failPlaybackOpenIntent(intent)) {
-                                state.showToast(playbackOpenFailureMessage(request))
+                                state.showToast(context.getString(playbackOpenFailureMessage(request)))
                             }
                         }
                     }
@@ -301,19 +302,19 @@ internal fun MainRootRemotePlaybackEffects(
                 throw cancelled
             } catch (error: Exception) {
                 if (state.playbackState.failPlaybackOpenIntent(intent)) {
-                    state.showToast("Jellyfin の再生項目を開けませんでした: ${error.message}")
+                    state.showToast(context.getString(R.string.components_jellyfin_open_error, error.message))
                 }
                 return
             }
             if (!state.playbackState.completePlaybackOpenIntent(intent)) return
             if (items.isEmpty() || items.any { it.isAudio != items.first().isAudio }) {
-                state.showToast("Jellyfin の再生項目を開けませんでした。動画と音楽を分けて指定してください。")
+                state.showToast(context.getString(R.string.components_jellyfin_mixed_open))
                 return
             }
             if (command.command == "PlayNext" || command.command == "PlayLast") {
                 if (state.playbackState.enqueueJellyfin(items, next = command.command == "PlayNext")) return
                 if (state.playbackState.jellyfinPlayback != null || state.playbackState.jellyfinAudioPlayback != null) {
-                    state.showToast("再生中のキューには異なる種類の項目を追加できません。")
+                    state.showToast(context.getString(R.string.components_jellyfin_mixed_queue))
                     return
                 }
             }
@@ -419,12 +420,12 @@ internal fun MainRootRemotePlaybackEffects(
                     } catch (failure: Exception) {
                         if (failure is CancellationException) throw failure
                         remoteControlViewModel.client.reportNHKExclusionResult(command.commandId, applied = false)
-                        state.showToast("N〇K除外モードを保存できませんでした。もう一度操作してください。（NHK_EXCLUSION_SAVE_FAILED）")
+                        state.showToast(context.getString(R.string.components_nhk_save_failed))
                     }
                 }
                 is HonomiRemoteCommand.SetCMSkipMode -> {
                     settingsViewModel.setCmSkipMode(command.mode)
-                    state.showToast("CMスキップ: ${command.mode.displayLabel}")
+                    state.showToast(context.getString(R.string.components_cm_skip, command.mode.displayLabel))
                 }
                 HonomiRemoteCommand.Play,
                 HonomiRemoteCommand.Pause,
@@ -463,6 +464,7 @@ internal fun MainRootAiConciergeEffect(
     onCloseAiConcierge: (restoreFocus: Boolean) -> Unit,
 ) {
     if (!enabled || aiConciergeViewModel == null) return
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val currentTabs by rememberUpdatedState(tabs)
     val currentOnCloseAiConcierge by rememberUpdatedState(onCloseAiConcierge)
@@ -511,9 +513,9 @@ internal fun MainRootAiConciergeEffect(
                             epgViewModel.updateTargetTime(jumpTime)
                             val tabIndex = currentTabs.indexOf("番組表")
                             if (tabIndex != -1) state.currentTabIndex = tabIndex
-                            state.showToast("${action.date} の番組表に移動しました")
+                            state.showToast(context.getString(R.string.components_epg_date, action.date))
                         } catch (e: Exception) {
-                            state.showToast("日付の指定が正しくありません")
+                            state.showToast(context.getString(R.string.components_invalid_date))
                         }
                     } else {
                         epgViewModel.executeSearch(
@@ -526,7 +528,7 @@ internal fun MainRootAiConciergeEffect(
                         val tabIndex = currentTabs.indexOf("番組表")
                         if (tabIndex != -1) state.currentTabIndex = tabIndex
                         state.showToast(
-                            if (action.keyword.isNotBlank()) "「${action.keyword}」の検索結果を表示します" else "検索結果を表示します"
+                            if (action.keyword.isNotBlank()) context.getString(R.string.components_keyword_search, action.keyword) else context.getString(R.string.components_show_search)
                         )
                     }
                 }
@@ -542,12 +544,10 @@ internal fun MainRootAiConciergeEffect(
                         )
                         if (action.genre.isNotBlank()) recordViewModel.updateGenre(action.genre)
                         state.showToast(
-                            if (action.keyword.isNotBlank()) "「${
-                                action.keyword.split(",").firstOrNull()
-                            }」の録画を検索します" else "録画リストを表示します"
+                            if (action.keyword.isNotBlank()) context.getString(R.string.components_record_search, action.keyword.split(",").firstOrNull()) else context.getString(R.string.components_show_recordings)
                         )
                     } else state.showToast(
-                        "現在設定されているシステムでは録画検索は利用できません"
+                        context.getString(R.string.components_record_search_unavailable)
                     )
                 }
 
@@ -588,7 +588,7 @@ internal fun MainRootAiConciergeEffect(
                     reserveViewModel.addReserve(action.programId) { result ->
                         when (result) {
                             SingleReservationResult.Success ->
-                                state.showToast("番組の録画予約を完了しました")
+                                state.showToast(context.getString(R.string.components_reservation_created))
                             is SingleReservationResult.Failure ->
                                 state.showToast("${result.failure.message} [${result.failure.code}]")
                             SingleReservationResult.AlreadySubmitting -> Unit
@@ -617,7 +617,7 @@ internal fun MainRootAiConciergeEffect(
                         isEventRelay = true,
                         isExactRecord = true,
                         onSuccess = {
-                            state.showToast("「${action.keyword}」の自動録画条件を登録しました")
+                            state.showToast(context.getString(R.string.components_auto_record_created, action.keyword))
                         },
                     )
                 }

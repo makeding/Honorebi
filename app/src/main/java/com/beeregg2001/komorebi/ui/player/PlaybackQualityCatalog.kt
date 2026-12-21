@@ -1,6 +1,9 @@
 package com.beeregg2001.komorebi.ui.player
 
 import android.util.Log
+import android.content.Context
+import dagger.hilt.android.qualifiers.ApplicationContext
+import com.beeregg2001.komorebi.R
 import com.beeregg2001.komorebi.data.SettingsRepository
 import com.beeregg2001.komorebi.data.model.RecordedProgram
 import com.beeregg2001.komorebi.data.model.StreamQuality
@@ -20,6 +23,7 @@ import javax.inject.Singleton
  */
 @Singleton
 class PlaybackQualityCatalog @Inject constructor(
+    @ApplicationContext private val context: Context,
     private val settingsRepository: SettingsRepository,
     private val recordProvider: RecordProvider,
     private val gson: Gson,
@@ -97,11 +101,11 @@ class PlaybackQualityCatalog @Inject constructor(
         listOf(first, second)
             .filter { it.isNotBlank() }
             .distinct()
-            .map { StreamQuality(label = "設定値 ($it)", value = it, isRawTs = false) }
+            .map { StreamQuality(label = context.getString(R.string.player_quality_setting, it), value = it, isRawTs = false) }
             .ifEmpty { StreamQuality.DEFAULT_QUALITIES }
 
     private fun directQuality() = listOf(
-        StreamQuality(label = "オリジナル (Direct)", value = "direct", isRawTs = true),
+        StreamQuality(label = context.getString(R.string.player_quality_direct), value = "direct", isRawTs = true),
     )
 
     private companion object {

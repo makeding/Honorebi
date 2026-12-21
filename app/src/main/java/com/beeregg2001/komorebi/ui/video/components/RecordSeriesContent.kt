@@ -1,5 +1,8 @@
 package com.beeregg2001.komorebi.ui.video.components
 
+import androidx.compose.ui.res.stringResource
+import com.beeregg2001.komorebi.R
+
 import android.annotation.SuppressLint
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -242,7 +245,7 @@ fun RecordSeriesContent(
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
-                                    text = "${series.programCount} エピソード",
+                                    text = stringResource(R.string.video_episode_count, series.programCount),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = if (isFocused) (if (colors.isDark) Color.Black else Color.White) else colors.textSecondary
                                 )
@@ -250,7 +253,7 @@ fun RecordSeriesContent(
                         }
                         Icon(
                             imageVector = if (isExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
-                            contentDescription = if (isExpanded) "閉じる" else "エピソードを表示",
+                            contentDescription = stringResource(if (isExpanded) R.string.video_close else R.string.video_show_episodes),
                             modifier = Modifier.padding(end = 10.dp).size(24.dp),
                             tint = if (isFocused) {
                                 if (colors.isDark) Color.Black else Color.White

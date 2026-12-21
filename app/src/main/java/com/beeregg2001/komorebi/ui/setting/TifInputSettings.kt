@@ -1,5 +1,6 @@
 package com.beeregg2001.komorebi.ui.setting
 
+import com.beeregg2001.komorebi.R
 import android.content.ActivityNotFoundException
 import android.content.pm.PackageManager
 import android.media.tv.TvInputManager
@@ -82,8 +83,8 @@ fun TifInputSettings(
         var index = 0
         if (needsPermission) {
             SettingItem(
-                title = "TV番組一覧へのアクセス",
-                value = "許可する",
+                title = context.getString(R.string.setting_text_14289b5c4bba),
+                value = context.getString(R.string.setting_text_b740f074012d),
                 icon = Icons.Default.LockOpen,
                 modifier = actionModifier(index++),
                 onClick = { permissionLauncher.launch(permission) },
@@ -93,7 +94,7 @@ fun TifInputSettings(
             val label = input.loadCustomLabel(context)?.toString() ?: input.loadLabel(context).toString()
             SettingItem(
                 title = label,
-                value = "設定・チャンネルスキャン",
+                value = context.getString(R.string.setting_text_d8eafdc4e66b),
                 icon = Icons.Default.Tune,
                 modifier = actionModifier(index++),
                 onClick = {
@@ -101,30 +102,30 @@ fun TifInputSettings(
                         error = null
                         setupLauncher.launch(intent)
                     } catch (_: ActivityNotFoundException) {
-                        error = "TV入力の設定画面が見つかりません。端末の設定から確認してください。"
+                        error = context.getString(R.string.setting_text_49d9231e4c22)
                     } catch (_: SecurityException) {
-                        error = "TV入力の設定画面を開く権限がありません。端末の設定から確認してください。"
+                        error = context.getString(R.string.setting_text_7d2c8c3ccae4)
                     }
                 },
             )
         }
         SettingItem(
-            title = "チャンネル診断",
-            value = "表示",
+            title = context.getString(R.string.setting_text_6115ed7fa263),
+            value = context.getString(R.string.setting_text_a46924362170),
             icon = Icons.Default.Info,
             modifier = actionModifier(index++),
             onClick = { showDebug = true },
         )
         SettingItem(
-            title = "TV入力を再読み込み",
-            value = if (inputs.isEmpty()) "未検出" else "${inputs.size}件検出",
+            title = context.getString(R.string.setting_text_d87ca6d08557),
+            value = if (inputs.isEmpty()) context.getString(R.string.setting_text_23bc9a5c29f6) else context.getString(R.string.setting_text_4191d6dc408a , inputs.size),
             icon = Icons.Default.Refresh,
             modifier = actionModifier(index),
             onClick = { refresh() },
         )
         if (inputs.isEmpty()) {
             Text(
-                text = "TV入力がありません。端末のTV入力を接続または追加してください。",
+                text = context.getString(R.string.setting_text_f551ba1a088c),
                 style = MaterialTheme.typography.bodySmall,
                 color = colors.textSecondary,
                 modifier = Modifier.padding(horizontal = 8.dp),

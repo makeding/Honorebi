@@ -1,6 +1,7 @@
 package com.beeregg2001.komorebi.ui.player
 
 import android.view.InputDevice
+import com.beeregg2001.komorebi.R
 import android.view.KeyCharacterMap
 import android.view.KeyEvent as NativeKeyEvent
 import androidx.compose.runtime.Composable
@@ -23,26 +24,26 @@ import kotlinx.coroutines.launch
 enum class DataBroadcastingColorKey { Blue, Red, Green, Yellow }
 
 enum class DataBroadcastingVirtualKey(
-    val label: String,
+    val labelRes: Int,
     val wireKey: String?,
 ) {
-    Blue("青", "blue"),
-    Red("赤", "red"),
-    Green("緑", "green"),
-    Yellow("黄", "yellow"),
-    Data("d", "data"),
-    Back("←", "back"),
-    Digit0("0", "0"),
-    Digit1("1", "1"),
-    Digit2("2", "2"),
-    Digit3("3", "3"),
-    Digit4("4", "4"),
-    Digit5("5", "5"),
-    Digit6("6", "6"),
-    Digit7("7", "7"),
-    Digit8("8", "8"),
-    Digit9("9", "9"),
-    Close("閉じる", null);
+    Blue(R.string.player_key_blue, "blue"),
+    Red(R.string.player_key_red, "red"),
+    Green(R.string.player_key_green, "green"),
+    Yellow(R.string.player_key_yellow, "yellow"),
+    Data(R.string.player_key_data, "data"),
+    Back(R.string.player_key_back, "back"),
+    Digit0(R.string.player_key_0, "0"),
+    Digit1(R.string.player_key_1, "1"),
+    Digit2(R.string.player_key_2, "2"),
+    Digit3(R.string.player_key_3, "3"),
+    Digit4(R.string.player_key_4, "4"),
+    Digit5(R.string.player_key_5, "5"),
+    Digit6(R.string.player_key_6, "6"),
+    Digit7(R.string.player_key_7, "7"),
+    Digit8(R.string.player_key_8, "8"),
+    Digit9(R.string.player_key_9, "9"),
+    Close(R.string.player_key_close, null);
 
     companion object {
         val ALL: List<DataBroadcastingVirtualKey> = entries

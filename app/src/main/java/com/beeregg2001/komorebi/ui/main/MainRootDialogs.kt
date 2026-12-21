@@ -1,6 +1,7 @@
 @file:OptIn(ExperimentalComposeUiApi::class)
 
 package com.beeregg2001.komorebi.ui.main
+import com.beeregg2001.komorebi.R
 
 import android.Manifest
 import android.content.Intent
@@ -23,7 +24,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.media3.common.util.UnstableApi
-import com.beeregg2001.komorebi.common.AppStrings
 import com.beeregg2001.komorebi.common.UserFacingFailure
 import com.beeregg2001.komorebi.common.safeRequestFocus
 import com.beeregg2001.komorebi.ui.focus.awaitNextFrame
@@ -111,7 +111,7 @@ fun MainRootDialogs(
         contract = ActivityResultContracts.RequestPermission()
     ) { isGranted ->
         if (!isGranted) {
-            state.showToast("マイク権限が必要です。文字入力をご利用ください。")
+            state.showToast(context.getString(R.string.components_mic_permission))
         }
     }
 
@@ -136,7 +136,7 @@ fun MainRootDialogs(
                     activeReserves = reserveViewModel.reserves.value
                 )
             } else {
-                state.showToast("音声が短すぎるか、録音できませんでした")
+                state.showToast(context.getString(R.string.components_voice_short))
             }
         }
     }
@@ -146,7 +146,7 @@ fun MainRootDialogs(
     // ========================================================================
 
     if (hasSyncError) {
-        val errorMessage = recordViewModel.syncProgress.value.error ?: "不明なエラー"
+        val errorMessage = recordViewModel.syncProgress.value.error ?: context.getString(R.string.components_unknown_error)
         SyncErrorDialog(
             errorMessage = errorMessage,
             onRetry = {
@@ -174,7 +174,7 @@ fun MainRootDialogs(
                 val matchedChannel = groupedChannels.values.flatten().find { it.id == channelId }
 
                 if (matchedChannel?.capabilities?.recording == false) {
-                    state.showToast("ネットテレビは録画予約に対応していません")
+                    state.showToast(context.getString(R.string.components_nettv_no_recording))
                     return@EpgReserveDialog
                 }
 
@@ -218,7 +218,7 @@ fun MainRootDialogs(
                         scope.launch {
                             state.selectedProgramForAutoReserve = null
                             delay(300)
-                            state.showToast("「${keyword}」の自動録画条件を登録しました")
+                            state.showToast(context.getString(R.string.components_auto_record_created, keyword))
                         }
                     }
                 )
@@ -278,7 +278,7 @@ fun MainRootDialogs(
             onRecordClick = { program ->
                 epgDirectRecordFailure = null
                 if (program.source.equals("Jellyfin", ignoreCase = true)) {
-                    state.showToast("ネットテレビは録画予約に対応していません")
+                    state.showToast(context.getString(R.string.components_nettv_no_recording))
                     return@ProgramDetailScreen
                 }
                 reserveViewModel.addReserve(program.id) { result ->
@@ -286,7 +286,7 @@ fun MainRootDialogs(
                     when (result) {
                         SingleReservationResult.Success -> scope.launch {
                             state.epgSelectedProgram = null; delay(300)
-                            state.showToast(AppStrings.TOAST_RESERVED)
+                            state.showToast(context.getString(R.string.components_toast_reserved))
                         }
                         is SingleReservationResult.Failure ->
                             epgDirectRecordFailure = result.failure
@@ -297,7 +297,7 @@ fun MainRootDialogs(
             onEpgReserveClick = { program, keyword, daysOfWeek, startH, startM, endH, endM, exc, tOnly, bType, fuzzy, dup, pri, relay, exact ->
                 val channel = groupedChannels.values.flatten().find { it.id == program.channel_id }
                 if (channel?.capabilities?.recording == false || program.source.equals("Jellyfin", ignoreCase = true)) {
-                    state.showToast("ネットテレビは録画予約に対応していません")
+                    state.showToast(context.getString(R.string.components_nettv_no_recording))
                     return@ProgramDetailScreen
                 }
                 var finalTsId = channel?.transportStreamId?.toInt() ?: 0
@@ -345,7 +345,7 @@ fun MainRootDialogs(
                     onSuccess = {
                         scope.launch {
                             state.epgSelectedProgram = null; delay(300)
-                            state.showToast("EPG予約を登録しました")
+                            state.showToast(context.getString(R.string.components_epg_reservation_created))
                         }
                     }
                 )
@@ -378,7 +378,7 @@ fun MainRootDialogs(
                     when (result) {
                         SingleReservationResult.Success -> scope.launch {
                             state.editingReserveItem = null
-                            state.showToast(AppStrings.TOAST_RESERVE_UPDATED)
+                            state.showToast(context.getString(R.string.components_toast_reserve_updated))
                             awaitNextFrame(); detailFocusRequester.safeRequestFocus("ProgramDetail")
                         }
                         is SingleReservationResult.Failure -> editReservationFailure = result.failure
@@ -414,7 +414,7 @@ fun MainRootDialogs(
                     when (result) {
                         SingleReservationResult.Success -> scope.launch {
                             state.editingNewProgram = null; state.epgSelectedProgram = null
-                            delay(300); state.showToast(AppStrings.TOAST_RESERVED)
+                            delay(300); state.showToast(context.getString(R.string.components_toast_reserved))
                         }
                         is SingleReservationResult.Failure -> newReservationFailure = result.failure
                         SingleReservationResult.AlreadySubmitting -> Unit
@@ -430,9 +430,9 @@ fun MainRootDialogs(
 
     if (state.reserveToDelete != null) {
         DeleteConfirmationDialog(
-            title = AppStrings.DIALOG_DELETE_RESERVE_TITLE,
-            message = String.format(
-                AppStrings.DIALOG_DELETE_RESERVE_MESSAGE,
+            title = context.getString(R.string.components_delete_reserve_title),
+            message = context.getString(
+                R.string.components_delete_reserve_message,
                 state.reserveToDelete?.program?.title ?: ""
             ),
             isSubmitting = isSingleReservationSubmitting,
@@ -446,7 +446,7 @@ fun MainRootDialogs(
                             state.reserveToDelete = null
                             if (state.selectedReserve != null) state.selectedReserve = null
                             if (state.epgSelectedProgram != null) state.epgSelectedProgram = null
-                            delay(300); state.showToast(AppStrings.TOAST_RESERVE_DELETED)
+                            delay(300); state.showToast(context.getString(R.string.components_toast_reserve_deleted))
                         }
                         is SingleReservationResult.Failure -> deleteReservationFailure = result.failure
                         SingleReservationResult.AlreadySubmitting -> Unit
@@ -475,7 +475,7 @@ fun MainRootDialogs(
         val setupState by setupViewModel.connectionSetupState.collectAsState()
         val setupIp by setupViewModel.localIpAddress.collectAsState()
         com.beeregg2001.komorebi.ui.setting.ConnectionSetupDialog(
-            title = "接続先の初期設定", serverIp = setupIp, state = setupState,
+            title = context.getString(R.string.components_initial_connection), serverIp = setupIp, state = setupState,
             onStart = { setupViewModel.startConnectionSetup() },
             onStop = { setupViewModel.stopGeminiLocalServer() },
             onDismiss = { if (isSettingsInitialized) initialQrOpen = false }, initialSetup = true,
@@ -499,17 +499,17 @@ fun MainRootDialogs(
             onOpenWhatsNew = onOpenWhatsNew,
             onClearLastChannel = {
                 homeViewModel.clearLastChannelHistory()
-                state.showToast(AppStrings.TOAST_CHANNEL_HISTORY_DELETED)
+                state.showToast(context.getString(R.string.components_channel_history_deleted))
             },
             onClearWatchHistory = { includeCloud ->
                 recordViewModel.clearWatchHistory(includeCloud = includeCloud) { result ->
                     if (result.isSuccess) {
                         state.showToast(
-                            if (includeCloud) "ローカルおよびクラウドの視聴履歴を削除しました"
-                            else "ローカルの視聴履歴を削除しました"
+                            if (includeCloud) context.getString(R.string.components_history_deleted_all)
+                            else context.getString(R.string.components_history_deleted_local)
                         )
                     } else {
-                        state.showToast("ローカル履歴は削除しましたが、クラウド履歴の削除に失敗しました")
+                        state.showToast(context.getString(R.string.components_history_delete_cloud_failed))
                     }
                 }
             }

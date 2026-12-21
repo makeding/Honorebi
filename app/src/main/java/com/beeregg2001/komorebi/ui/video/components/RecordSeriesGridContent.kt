@@ -1,5 +1,8 @@
 package com.beeregg2001.komorebi.ui.video.components
 
+import androidx.compose.ui.res.stringResource
+import com.beeregg2001.komorebi.R
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.*
@@ -229,7 +232,7 @@ fun RecordSeriesGridContent(
                     )
                     Icon(
                         imageVector = if (isExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
-                        contentDescription = if (isExpanded) "閉じる" else "エピソードを表示",
+                        contentDescription = stringResource(if (isExpanded) R.string.video_close else R.string.video_show_episodes),
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
                             .offset(y = 7.dp)

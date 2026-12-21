@@ -853,7 +853,7 @@ class RecordViewModel @Inject constructor(
                 if (e is CancellationException) throw e
                 withContext(Dispatchers.Main.immediate) {
                     if (isActive && exclusion == nhkExclusionRepository.state.value) {
-                        _seriesError.value = com.beeregg2001.komorebi.ui.video.libraryFailureMessage(e)
+                        _seriesError.value = com.beeregg2001.komorebi.ui.video.libraryFailureMessage(context, e)
                     }
                 }
                 Log.e(TAG, "Failed to load online filter indexes", e)

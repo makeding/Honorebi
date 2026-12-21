@@ -1,5 +1,8 @@
 package com.beeregg2001.komorebi.ui.screensaver
 
+import com.beeregg2001.komorebi.R
+import androidx.compose.ui.res.stringResource
+
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -18,6 +21,8 @@ import java.time.LocalDateTime
 /** Transparent surface: the already paused player remains the background. */
 @Composable
 fun PlayerScreensaverContent(title: String, subtitle: String = "", modifier: Modifier = Modifier) {
+    val noProgram = stringResource(R.string.screensaver_no_program)
+    val paused = stringResource(R.string.screensaver_paused)
     var now by remember { mutableStateOf(LocalDateTime.now()) }
     LaunchedEffect(Unit) {
         while (true) {
@@ -46,13 +51,13 @@ fun PlayerScreensaverContent(title: String, subtitle: String = "", modifier: Mod
             Spacer(Modifier.height(12.dp))
             // Fixed title and subtitle slots keep neighboring bounds stable as metadata changes.
             Text(
-                title.ifBlank { "番組情報なし" }, color = Color.White,
+                title.ifBlank { noProgram }, color = Color.White,
                 fontSize = 28.sp, lineHeight = 36.sp, minLines = 2, maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.fillMaxWidth().height(titleHeight).testTag("player-screensaver-title"),
             )
             Text(
-                subtitle.ifBlank { "一時停止中" }, color = Color.White.copy(alpha = 0.9f),
+                subtitle.ifBlank { paused }, color = Color.White.copy(alpha = 0.9f),
                 fontSize = 18.sp, lineHeight = 24.sp, maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.fillMaxWidth().height(subtitleHeight).testTag("player-screensaver-subtitle"),

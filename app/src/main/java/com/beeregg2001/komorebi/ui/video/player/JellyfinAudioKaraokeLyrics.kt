@@ -2,6 +2,9 @@
 
 package com.beeregg2001.komorebi.ui.video.player
 
+import androidx.compose.ui.res.stringResource
+import com.beeregg2001.komorebi.R
+
 import android.content.Intent
 import android.provider.Settings
 import androidx.activity.compose.BackHandler
@@ -520,14 +523,14 @@ fun SplitModeLyricsPanel(
                     )
                     Spacer(Modifier.height(12.dp))
                     Text(
-                        text = "歌詞データがありません",
+                        text = stringResource(R.string.video_control_b32dda861371),
                         style = MaterialTheme.typography.titleMedium,
                         color = Color.White.copy(alpha = 0.72f),
                         fontWeight = FontWeight.SemiBold,
                     )
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        text = "再生キュータブから他の曲を選択できます",
+                        text = stringResource(R.string.video_control_6af949bf55ef),
                         style = MaterialTheme.typography.bodySmall,
                         color = Color.White.copy(alpha = 0.46f),
                     )
@@ -951,7 +954,7 @@ fun JellyfinAudioKaraokeStage(
                         Key.DirectionCenter, Key.Enter -> {
                             if (event.nativeKeyEvent.repeatCount == 0) {
                                 onPlayPauseToggle()
-                                showTransientFeedback(if (isPlaying) "一時停止" else "再生")
+                                showTransientFeedback(context.getString(if (isPlaying) R.string.video_pause else R.string.video_play))
                             }
                             true
                         }
@@ -965,7 +968,7 @@ fun JellyfinAudioKaraokeStage(
                                 }
                             } else {
                                 onSeekRelativeMs(-KARAOKE_SEEK_FALLBACK_STEP_MS)
-                                showTransientFeedback("-5秒")
+                                showTransientFeedback(context.getString(R.string.video_seek_back_five))
                             }
                             true
                         }
@@ -979,7 +982,7 @@ fun JellyfinAudioKaraokeStage(
                                 }
                             } else {
                                 onSeekRelativeMs(KARAOKE_SEEK_FALLBACK_STEP_MS)
-                                showTransientFeedback("+5秒")
+                                showTransientFeedback(context.getString(R.string.video_seek_forward_five))
                             }
                             true
                         }
@@ -1077,7 +1080,7 @@ fun JellyfinAudioKaraokeStage(
                                 modifier = Modifier.size(52.dp),
                             )
                             Text(
-                                text = "歌詞データがありません",
+                                text = stringResource(R.string.video_control_b32dda861371),
                                 fontSize = 24.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = Color.White.copy(alpha = 0.82f),
@@ -1341,11 +1344,11 @@ private fun KaraFinLyricsHeader(
                     verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
                     if (previewTrack != null) {
-                        Text(text = if (isRepeatingTrack) "1曲リピート" else "次の曲", style = MaterialTheme.typography.labelSmall, color = accentColor)
+                        Text(text = stringResource(if (isRepeatingTrack) R.string.video_repeat_one else R.string.video_next_track), style = MaterialTheme.typography.labelSmall, color = accentColor)
                         Text(text = previewTrack.name, style = MaterialTheme.typography.titleSmall, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(text = previewTrack.displayArtist, style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.72f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     } else {
-                        Text(text = if (canShuffleQueue) "シャッフル再生" else "再生キュー", style = MaterialTheme.typography.titleSmall, color = Color.White)
+                        Text(text = stringResource(if (canShuffleQueue) R.string.video_shuffle else R.string.video_queue), style = MaterialTheme.typography.titleSmall, color = Color.White)
                     }
                 }
             } else Column(
@@ -1372,7 +1375,7 @@ private fun KaraFinLyricsHeader(
                                 modifier = Modifier.size(14.dp),
                             )
                             Text(
-                                text = "一時停止中",
+                                text = stringResource(R.string.video_control_dcb721fdf7fb),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = Color.White,
                                 fontWeight = FontWeight.SemiBold,
@@ -1394,7 +1397,7 @@ private fun KaraFinLyricsHeader(
                 ) {
                     if (lyricOffsetMs != 0L) {
                         Text(
-                            text = "歌詞 ${formatLyricOffsetSeconds(lyricOffsetMs)}",
+                            text = stringResource(R.string.video_lyrics_offset, stringResource(R.string.video_seconds_decimal, formatLyricOffsetSeconds(lyricOffsetMs))),
                             style = MaterialTheme.typography.labelMedium.tnum,
                             color = accentColor,
                             fontWeight = FontWeight.SemiBold,
@@ -1739,18 +1742,18 @@ private fun KaraokeQuickActionDrawer(
         LyricsDirectionalCrossLayout(
             up = {
                 LyricsDirectionalActionCard(
-                    label = if (expanded) "戻る" else when (repeatMode) {
-                        JellyfinAudioRepeatMode.OFF -> "リピート: OFF"
-                        JellyfinAudioRepeatMode.ALL -> "リピート: 全曲"
-                        JellyfinAudioRepeatMode.ONE -> "リピート: 1曲"
-                    },
+                    label = stringResource(if (expanded) R.string.video_back else when (repeatMode) {
+                        JellyfinAudioRepeatMode.OFF -> R.string.video_repeat_off_label
+                        JellyfinAudioRepeatMode.ALL -> R.string.video_repeat_all_label
+                        JellyfinAudioRepeatMode.ONE -> R.string.video_repeat_one_label
+                    }),
                     icon = if (expanded) Icons.Default.ExpandLess else if (repeatMode == JellyfinAudioRepeatMode.ONE) Icons.Default.RepeatOne else Icons.Default.Repeat,
                     accentColor = accentColor,
                 )
             },
             left = {
                 LyricsDirectionalActionCard(
-                    label = if (expanded) { if (isFavorite) "お気に入り解除" else "お気に入り登録" } else if (isInstrumental) "ボーカルあり" else "伴奏",
+                    label = stringResource(if (expanded) { if (isFavorite) R.string.video_favorite_remove else R.string.video_favorite_add } else if (isInstrumental) R.string.video_with_vocals else R.string.video_instrumental),
                     icon = if (expanded) { if (isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder } else if (isInstrumental) Icons.Default.MicOff else Icons.Default.Mic,
                     enabled = expanded || variantAvailable,
                     accentColor = accentColor,
@@ -1758,7 +1761,7 @@ private fun KaraokeQuickActionDrawer(
             },
             right = {
                 LyricsDirectionalActionCard(
-                    label = if (expanded) "音声設定" else if (canGoNext) "次の曲" else if (canShuffleQueue) "シャッフル再生" else "再生キュー",
+                    label = stringResource(if (expanded) R.string.video_audio_settings else if (canGoNext) R.string.video_next_track else if (canShuffleQueue) R.string.video_shuffle else R.string.video_queue),
                     icon = if (expanded) Icons.Default.VolumeUp else if (canGoNext) Icons.Default.SkipNext else if (canShuffleQueue) Icons.Default.Shuffle else Icons.AutoMirrored.Filled.QueueMusic,
                     enabled = !expanded || soundSettingsAvailable,
                     accentColor = accentColor,
@@ -1766,19 +1769,19 @@ private fun KaraokeQuickActionDrawer(
             },
             down = {
                 LyricsDirectionalActionCard(
-                    label = if (expanded) "画面オフ" else "その他",
+                    label = stringResource(if (expanded) R.string.video_screen_off else R.string.video_more),
                     icon = if (expanded) Icons.Default.PowerSettingsNew else Icons.Default.MoreHoriz,
                     accentColor = accentColor,
                 )
             },
             center = {
                 LyricsCrossCenterBadge(
-                    title = if (expanded) "その他" else "操作",
-                    subtitle = if (expanded) null else when (repeatMode) {
-                        JellyfinAudioRepeatMode.OFF -> "リピート OFF"
-                        JellyfinAudioRepeatMode.ALL -> "全曲リピート"
-                        JellyfinAudioRepeatMode.ONE -> "1曲リピート"
-                    },
+                    title = stringResource(if (expanded) R.string.video_more else R.string.video_controls),
+                    subtitle = if (expanded) null else stringResource(when (repeatMode) {
+                        JellyfinAudioRepeatMode.OFF -> R.string.video_repeat_off
+                        JellyfinAudioRepeatMode.ALL -> R.string.video_repeat_all
+                        JellyfinAudioRepeatMode.ONE -> R.string.video_repeat_one
+                    }),
                 )
             },
         )
@@ -1901,14 +1904,14 @@ private fun KaraokeLyricOffsetDrawer(
         LyricsDirectionalCrossLayout(
             up = {
                 LyricsDirectionalActionCard(
-                    label = "歌詞を早める",
+                    label = stringResource(R.string.video_control_b0d5eb26857a),
                     icon = Icons.Default.ArrowUpward,
                     accentColor = accentColor,
                 )
             },
             left = {
                 LyricsDirectionalActionCard(
-                    label = "前の曲",
+                    label = stringResource(R.string.video_control_a704506e16b7),
                     icon = Icons.Default.SkipPrevious,
                     enabled = canGoPrevious,
                     accentColor = accentColor,
@@ -1916,22 +1919,22 @@ private fun KaraokeLyricOffsetDrawer(
             },
             right = {
                 LyricsDirectionalActionCard(
-                    label = "再生キュー",
+                    label = stringResource(R.string.video_control_b5a1b47f4905),
                     icon = Icons.AutoMirrored.Filled.QueueMusic,
                     accentColor = accentColor,
                 )
             },
             down = {
                 LyricsDirectionalActionCard(
-                    label = "歌詞を遅らせる",
+                    label = stringResource(R.string.video_control_73bc76f35215),
                     icon = Icons.Default.ArrowDownward,
                     accentColor = accentColor,
                 )
             },
             center = {
                 LyricsCrossCenterBadge(
-                    title = "歌詞オフセット",
-                    subtitle = formatLyricOffsetSeconds(offsetMs),
+                    title = stringResource(R.string.video_control_ba2d97156be6),
+                    subtitle = stringResource(R.string.video_seconds_decimal, formatLyricOffsetSeconds(offsetMs)),
                     accentColor = if (offsetMs != 0L) accentColor else Color.White,
                 )
             },
@@ -2029,10 +2032,10 @@ internal fun isBackOrEscapeKey(event: androidx.compose.ui.input.key.KeyEvent): B
         event.nativeKeyEvent.keyCode == android.view.KeyEvent.KEYCODE_ESCAPE
 
 private fun formatLyricOffsetSeconds(offsetMs: Long): String {
-    if (offsetMs == 0L) return "±0.00秒"
+    if (offsetMs == 0L) return "±0.00"
     val sign = if (offsetMs > 0L) "+" else "-"
     val absHundredths = abs(offsetMs) / 10L
     val whole = absHundredths / 100L
     val frac = absHundredths % 100L
-    return "%s%d.%02d秒".format(sign, whole, frac)
+    return "%s%d.%02d".format(sign, whole, frac)
 }

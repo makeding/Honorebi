@@ -34,6 +34,9 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.stringArrayResource
+import com.beeregg2001.komorebi.R
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -65,7 +68,6 @@ import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-private val weekdays = listOf("月", "火", "水", "木", "金", "土", "日")
 
 // 日本時間固定。HonomiTV と同じく曜日・強調表示の判定をブラウザー(端末)の TZ に依存させない。
 private val JST: ZoneId = ZoneId.of("Asia/Tokyo")
@@ -202,6 +204,7 @@ fun OnAirScreen(
     val focusGutterPx = with(density) { focusGutter.roundToPx() }
     val focusInsetPx = with(density) { 8.dp.roundToPx() }
     // Keep the fixed header and horizontally scrolling card row on the exact same measured width.
+    val weekdays = stringArrayResource(R.array.onair_weekdays)
     val weekContentWidth = columnWidth * weekdays.size + WEEK_COLUMN_SPACING * (weekdays.size - 1)
     val cardHeightPx = (columnWidthPx * 10f / 16f).toInt()
     val cardSpacingPx = with(density) { WEEK_CARD_SPACING.roundToPx() }
@@ -398,7 +401,7 @@ fun OnAirScreen(
             Column(Modifier.width(360.dp).heightIn(max = 400.dp)
                 .background(colors.surface, RoundedCornerShape(12.dp))
                 .verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("放送期間", color = colors.textPrimary, fontSize = 20.sp)
+                Text(stringResource(R.string.onair_broadcast_period), color = colors.textPrimary, fontSize = 20.sp)
                 state.seasons.forEach { season ->
                     OnAirAction(
                         season.seasonLabel,
@@ -491,7 +494,7 @@ fun OnAirScreen(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            "放送中",
+                            stringResource(R.string.onair_now),
                             color = colors.textPrimary,
                             fontSize = if (isEmbeddedTab) 22.sp else 24.sp,
                             fontWeight = FontWeight.Bold,
@@ -521,7 +524,7 @@ fun OnAirScreen(
                             if (state.series.isNotEmpty()) {
                                 Spacer(Modifier.width(12.dp))
                                 Text(
-                                    "${state.series.size} 番組",
+                                    stringResource(R.string.onair_series_count, state.series.size),
                                     color = colors.textSecondary,
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Medium,
@@ -542,7 +545,7 @@ fun OnAirScreen(
                             if (state.series.isNotEmpty()) {
                                 Spacer(Modifier.width(12.dp))
                                 Text(
-                                    "${state.series.size} 番組",
+                                    stringResource(R.string.onair_series_count, state.series.size),
                                     color = colors.textSecondary,
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Medium,
@@ -586,8 +589,8 @@ fun OnAirScreen(
 
                     when {
                         !state.backendSupported -> OnAirEmpty(
-                            "このバックエンドは「放送中」に対応していません",
-                            "HonomiTV の接続を設定してください。 [ON_AIR_UNSUPPORTED]", "接続設定を開く", onSettings,
+                            stringResource(R.string.onair_unsupported),
+                            stringResource(R.string.onair_configure_honomi), stringResource(R.string.onair_open_connection_settings), onSettings,
                             modifier = Modifier.weight(1f),
                             actionFocusRequester = emptyActionFocus,
                             extraActionModifier = Modifier
@@ -600,7 +603,7 @@ fun OnAirScreen(
                         state.series.isEmpty() && state.listStatus is OnAirLoadState.Error -> {
                             val error = state.listStatus as OnAirLoadState.Error
                             OnAirEmpty(
-                                "放送中を読み込めませんでした", "${error.message}\n[${error.code}]", "再試行", viewModel::retryList,
+                                stringResource(R.string.onair_load_error), "${error.message}\n[${error.code}]", stringResource(R.string.onair_retry), viewModel::retryList,
                                 modifier = Modifier.weight(1f),
                                 actionFocusRequester = emptyActionFocus,
                                 extraActionModifier = Modifier
@@ -702,7 +705,7 @@ fun OnAirScreen(
                                                                     .border(1.dp, colors.textPrimary.copy(alpha = 0.08f), RoundedCornerShape(8.dp)),
                                                                 contentAlignment = Alignment.Center,
                                                             ) {
-                                                                Text("放送中なし", color = colors.textSecondary, fontSize = 12.sp)
+                                                                Text(stringResource(R.string.onair_empty), color = colors.textSecondary, fontSize = 12.sp)
                                                             }
                                                         } else {
                                                             daySeries.forEachIndexed { index, series ->
@@ -813,7 +816,7 @@ private fun DayHeader(
                 )
             } else {
                 Text(
-                    "${count}件",
+                    stringResource(R.string.onair_item_count, count),
                     color = Color.White.copy(alpha = 0.95f),
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Medium,
@@ -881,10 +884,13 @@ private fun OnAirCard(
     val thumbs = remember(series.id, series.thumbnailRecordedProgramIds) { series.thumbnailRecordedProgramIds.take(1) }
     val hasImage = thumbs.isNotEmpty()
     val hasIssue = series.missingEpisodesCount > 0 || series.partiallyRecordedEpisodesCount > 0
+    val episodeLabel = if (series.recordedEpisodesCount > 0) stringResource(R.string.onair_episode_count, series.recordedEpisodesCount) else stringResource(R.string.onair_no_episode_count)
+    val missingLabel = stringResource(R.string.onair_missing_count_suffix, series.missingEpisodesCount)
+    val partialLabel = stringResource(R.string.onair_partial_count_suffix, series.partiallyRecordedEpisodesCount)
     val subtitleText = buildString {
-        append(if (series.recordedEpisodesCount > 0) "${series.recordedEpisodesCount}話" else "話数情報なし")
-        if (series.missingEpisodesCount > 0) append("・${series.missingEpisodesCount}話未録画")
-        if (series.partiallyRecordedEpisodesCount > 0) append("・${series.partiallyRecordedEpisodesCount}話部分録画")
+        append(episodeLabel)
+        if (series.missingEpisodesCount > 0) append(missingLabel)
+        if (series.partiallyRecordedEpisodesCount > 0) append(partialLabel)
     }
 
     MediaOverlayCard(
@@ -894,7 +900,7 @@ private fun OnAirCard(
         onClick = onClick,
         modifier = modifier,
         accentBarVisible = attention,
-        topEndBadge = displayBroadcastTime(series.broadcastTime, timeFormat),
+        topEndBadge = displayBroadcastTime(series.broadcastTime, timeFormat, stringResource(R.string.onair_unknown_time)),
         topEndBadgeHighlighted = attention,
         topEndBadgeFontSize = 14.sp,
         showGradient = hasImage,
@@ -917,7 +923,7 @@ private fun OnAirCard(
             CrossfadeImage(thumbnailUrl(ip, port, thumbs[0]), Modifier.fillMaxSize())
         } else {
             Text(
-                "サムネイルなし",
+                stringResource(R.string.onair_no_thumbnail),
                 color = colors.textSecondary,
                 fontSize = 12.sp,
                 modifier = Modifier.align(Alignment.Center),
@@ -961,9 +967,9 @@ private fun OnAirSkeletonCard(modifier: Modifier = Modifier) {
 private fun thumbnailUrl(ip: String, port: String, id: Int): String =
     UrlBuilder.getThumbnailUrl("KONOMITV", ip, port, id.toString())
 
-internal fun displayBroadcastTime(value: String, format: String): String = runCatching {
+internal fun displayBroadcastTime(value: String, format: String, unknownTime: String): String = runCatching {
     ProgramTimeFormatter.formatTime(LocalTime.parse(value), format)
-}.getOrDefault(value.ifBlank { "時刻未登録" })
+}.getOrDefault(value.ifBlank { unknownTime })
 
 internal fun displayBroadcastWeekday(
     weekday: Int,

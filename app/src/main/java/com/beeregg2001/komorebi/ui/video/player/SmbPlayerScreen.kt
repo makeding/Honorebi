@@ -2,6 +2,9 @@
 
 package com.beeregg2001.komorebi.ui.video.player
 
+import androidx.compose.ui.res.stringResource
+import com.beeregg2001.komorebi.R
+
 import android.view.View
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
@@ -1084,12 +1087,12 @@ private fun SmbPlayerContent(
                 onCycleStyle = {
                     val next = smbSubtitleStyle.next()
                     settingsViewModel.updateSmbSubtitleStyle(next.key)
-                    onShowToast("字幕スタイル: ${next.label}")
+                    onShowToast(appContext.getString(com.beeregg2001.komorebi.R.string.video_subtitle_style_changed, appContext.getString(next.label)))
                 },
                 onCycleSize = {
                     val next = smbSubtitleSize.next()
                     settingsViewModel.updateSmbSubtitleSize(next.key)
-                    onShowToast("文字サイズ: ${next.label}")
+                    onShowToast(appContext.getString(com.beeregg2001.komorebi.R.string.video_subtitle_size, appContext.getString(next.label)))
                 },
                 onClose = { isSubtitlePanelOpen = false },
             )
@@ -1139,7 +1142,7 @@ private fun SmbPlayerContent(
             onDismissScreenOff = { isScreenOff = false },
         )
         if (isProgramInfoOpen) {
-            val presentation = PlayerProgramPresentation.smb(displayMetadata, "24h")
+            val presentation = PlayerProgramPresentation.smb(appContext, displayMetadata, "24h")
             BackHandler { isProgramInfoOpen = false }
             PlayerProgramPanel(
                 channelName = presentation.channelName,
@@ -1156,7 +1159,7 @@ private fun SmbPlayerContent(
                         modifier = Modifier
                             .width(120.dp)
                             .focusRequester(programInfoCloseFocusRequester),
-                    ) { Text("閉じる") }
+                    ) { Text(stringResource(R.string.video_text_f6c244f98893)) }
                 },
             )
         }

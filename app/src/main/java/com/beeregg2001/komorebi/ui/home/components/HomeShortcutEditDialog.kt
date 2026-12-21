@@ -1,6 +1,8 @@
 @file:OptIn(ExperimentalTvMaterial3Api::class, ExperimentalComposeUiApi::class)
 
 package com.beeregg2001.komorebi.ui.home.components
+import androidx.compose.ui.res.stringResource
+import com.beeregg2001.komorebi.R
 
 import android.view.KeyEvent as AndroidKeyEvent
 import androidx.compose.foundation.BorderStroke
@@ -80,10 +82,10 @@ fun HomeShortcutChannelDialog(channels: List<Channel>, onSelect: (Channel) -> Un
     }
     Dialog(onDismissRequest = onDismiss) {
         ThemedDialogSurface(width = 520.dp) {
-            Text("チャンネルを選択", style = MaterialTheme.typography.headlineSmall)
+            Text(stringResource(R.string.home_ui_16), style = MaterialTheme.typography.headlineSmall)
             Spacer(Modifier.height(14.dp))
             if (channels.isEmpty()) {
-                Text("チャンネルがありません")
+                Text(stringResource(R.string.home_ui_13))
             } else {
                 LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 300.dp)) {
                     itemsIndexed(channels, key = { _, channel -> channel.id }) { index, channel ->
@@ -180,7 +182,7 @@ fun HomeShortcutEditDialog(
         ) {
             ThemedDialogSurface(width = 520.dp) {
                 Text(
-                    text = if (currentShortcut == null) "ショートカットを追加" else "ショートカットを編集",
+                    text = if (currentShortcut == null) stringResource(R.string.home_detail_3) else stringResource(R.string.home_detail_4),
                     style = MaterialTheme.typography.headlineSmall,
                     color = colors.textPrimary,
                     fontWeight = FontWeight.Bold,
@@ -188,9 +190,9 @@ fun HomeShortcutEditDialog(
                 Spacer(Modifier.height(4.dp))
                 Text(
                     text = if (currentShortcut == null) {
-                        "タイル ${slotIndex + 1} に割り当てる機能を選択してください"
+                        stringResource(R.string.home_shortcut_select, slotIndex + 1)
                     } else {
-                        "タイル ${slotIndex + 1} · 現在: ${currentShortcut.title}"
+                        stringResource(R.string.home_shortcut_current, slotIndex + 1, currentShortcut.title)
                     },
                     style = MaterialTheme.typography.bodyMedium,
                     color = colors.textSecondary,
@@ -245,7 +247,7 @@ fun HomeShortcutEditDialog(
                         },
                         modifier = Modifier.testTag("shortcut_edit_close"),
                     ) {
-                        Text("閉じる")
+                        Text(stringResource(R.string.home_ui_4))
                     }
                     if (currentShortcut != null) {
                         DialogActionButton(
@@ -256,7 +258,7 @@ fun HomeShortcutEditDialog(
                             },
                             modifier = Modifier.testTag("shortcut_edit_clear"),
                         ) {
-                            Text("枠を空にする")
+                            Text(stringResource(R.string.home_ui_17))
                         }
                     }
                     if (showResetDefaults) {
@@ -268,7 +270,7 @@ fun HomeShortcutEditDialog(
                             },
                             modifier = Modifier.testTag("shortcut_edit_reset"),
                         ) {
-                            Text("初期配置に戻す")
+                            Text(stringResource(R.string.home_ui_18))
                         }
                     }
                 }
@@ -350,7 +352,7 @@ private fun ShortcutOptionRow(
                             .padding(horizontal = 8.dp, vertical = 3.dp),
                     ) {
                         Text(
-                            text = "選択中",
+                            text = stringResource(R.string.home_ui_19),
                             style = MaterialTheme.typography.labelSmall,
                             color = colors.accent,
                             maxLines = 1,
@@ -365,7 +367,7 @@ private fun ShortcutOptionRow(
                             .padding(horizontal = 8.dp, vertical = 3.dp),
                     ) {
                         Text(
-                            text = "使用中",
+                            text = stringResource(R.string.home_ui_20),
                             style = MaterialTheme.typography.labelSmall,
                             color = colors.textMuted,
                             maxLines = 1,

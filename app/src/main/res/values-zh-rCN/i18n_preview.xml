@@ -1,0 +1,6 @@
+<resources>
+    <string name="preview_live_name">正在播出的节目（直播）</string>
+    <string name="preview_live_description">立即观看当前正在播出的电视节目</string>
+    <string name="preview_recordings_name">最新录像</string>
+    <string name="preview_recordings_description">直接从主屏幕播放最近录制的节目</string>
+</resources>

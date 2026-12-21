@@ -1,5 +1,8 @@
 package com.beeregg2001.komorebi.ui.video.player
 
+import androidx.compose.ui.res.stringResource
+import com.beeregg2001.komorebi.R
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -101,7 +104,7 @@ internal fun NextEpisodeCountdownOverlay(
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(
-                text = "次のエピソードを再生します",
+                text = stringResource(R.string.video_ui_11fa3743d5d3),
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.Bold,
                 color = Color.White,
@@ -137,7 +140,7 @@ internal fun NextEpisodeCountdownOverlay(
                 ) {
                     Icon(Icons.Default.PlayArrow, contentDescription = null)
                     Spacer(Modifier.width(6.dp))
-                    Text("今すぐ")
+                    Text(stringResource(R.string.video_text_2e66c3576bf9))
                 }
                 Button(
                     onClick = onCancel,
@@ -148,7 +151,7 @@ internal fun NextEpisodeCountdownOverlay(
                 ) {
                     Icon(Icons.Default.Close, contentDescription = null)
                     Spacer(Modifier.width(6.dp))
-                    Text("キャンセル")
+                    Text(stringResource(R.string.video_text_bca84ea5c65f))
                 }
             }
         }

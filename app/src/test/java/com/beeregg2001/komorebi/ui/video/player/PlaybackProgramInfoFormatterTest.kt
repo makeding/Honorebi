@@ -6,11 +6,15 @@ import com.beeregg2001.komorebi.data.model.RecordedVideo
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
+@org.junit.runner.RunWith(org.robolectric.RobolectricTestRunner::class)
+@org.robolectric.annotation.Config(application = android.app.Application::class, sdk = [28])
 class PlaybackProgramInfoFormatterTest {
+    private val context: android.content.Context get() = androidx.test.core.app.ApplicationProvider.getApplicationContext()
 
     @Test
     fun format_usesRecordedVideoTimesAndKeepsCrossDayDates_in24HourFormat() {
         val rows = PlaybackProgramInfoFormatter.format(
+            context,
             program(
                 startTime = "2026-08-10T23:55:00+09:00",
                 endTime = "2026-08-11T00:25:00+09:00",
@@ -35,6 +39,7 @@ class PlaybackProgramInfoFormatterTest {
     @Test
     fun format_includesCrossDayDates_in12HourFormat() {
         val rows = PlaybackProgramInfoFormatter.format(
+            context,
             program(
                 startTime = "2026-08-10T23:55:00+09:00",
                 endTime = "2026-08-11T00:25:00+09:00",
@@ -51,6 +56,7 @@ class PlaybackProgramInfoFormatterTest {
     @Test
     fun format_playerScheduleOmitsRepeatedDateOnCrossDayRange_butActualRecordingKeepsDates() {
         val rows = PlaybackProgramInfoFormatter.format(
+            context,
             program(
                 startTime = "2026-08-10T23:30:00+09:00",
                 endTime = "2026-08-11T00:30:00+09:00",
@@ -66,6 +72,7 @@ class PlaybackProgramInfoFormatterTest {
     @Test
     fun format_neverUsesProgramScheduleWhenActualRecordingTimesAreMissing() {
         val rows = PlaybackProgramInfoFormatter.format(
+            context,
             program(recordingStartTime = null, recordingEndTime = null),
             "24H"
         )
@@ -77,6 +84,7 @@ class PlaybackProgramInfoFormatterTest {
     @Test
     fun format_keepsActualRecordingSlotWhenTimestampsAreMalformed() {
         val rows = PlaybackProgramInfoFormatter.format(
+            context,
             program(recordingStartTime = "not-an-iso-time", recordingEndTime = "also-invalid"),
             "24H"
         )
@@ -87,6 +95,7 @@ class PlaybackProgramInfoFormatterTest {
     @Test
     fun format_marksTheMissingActualStartWithoutBorrowingTheProgramStart() {
         val rows = PlaybackProgramInfoFormatter.format(
+            context,
             program(recordingStartTime = null, recordingEndTime = "2026-08-10T14:36:00+09:00"),
             "24H"
         )
@@ -100,6 +109,7 @@ class PlaybackProgramInfoFormatterTest {
     @Test
     fun format_marksTheMissingActualEndWithoutBorrowingTheProgramEnd() {
         val rows = PlaybackProgramInfoFormatter.format(
+            context,
             program(recordingStartTime = "2026-08-10T13:04:00+09:00", recordingEndTime = null),
             "24H"
         )

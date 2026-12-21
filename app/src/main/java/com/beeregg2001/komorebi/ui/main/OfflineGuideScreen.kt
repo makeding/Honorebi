@@ -44,6 +44,8 @@ import com.beeregg2001.komorebi.common.safeRequestFocus
 import com.beeregg2001.komorebi.ui.components.ConnectionFailureReason
 import com.beeregg2001.komorebi.ui.theme.KomorebiTheme
 import kotlinx.coroutines.delay
+import androidx.compose.ui.res.stringResource
+import com.beeregg2001.komorebi.R
 
 @Composable
 fun OfflineGuideScreen(
@@ -91,7 +93,7 @@ fun OfflineGuideScreen(
             Spacer(modifier = Modifier.height(16.dp))
 
             Text(
-                text = if (isDeviceOffline) "ネットワークに接続されていません" else "サーバーに接続できません",
+                text = stringResource(if (isDeviceOffline) R.string.components_device_offline else R.string.components_server_offline),
                 color = colors.textPrimary,
                 style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.Bold,
@@ -102,9 +104,9 @@ fun OfflineGuideScreen(
 
             Text(
                 text = if (hasOfflineCache) {
-                    "接続が戻ると自動で更新します。保存済みの履歴とキャッシュでホーム画面を開けます。"
+                    stringResource(R.string.components_offline_cache_description)
                 } else {
-                    "Wi-Fi または有線 LAN の接続と、配信サーバーの設定を確認してください。"
+                    stringResource(R.string.components_offline_settings_description)
                 },
                 color = colors.textSecondary,
                 style = MaterialTheme.typography.bodyLarge,
@@ -130,7 +132,7 @@ fun OfflineGuideScreen(
             ) {
                 if (hasOfflineCache) {
                     OfflineGuideButton(
-                        text = "キャッシュで続行",
+                        text = stringResource(R.string.components_continue_cache),
                         icon = Icons.Default.Storage,
                         isPrimary = true,
                         modifier = Modifier.focusRequester(primaryFocusRequester),
@@ -139,7 +141,7 @@ fun OfflineGuideScreen(
                 }
 
                 OfflineGuideButton(
-                    text = "接続設定を開く",
+                    text = stringResource(R.string.components_open_connection_settings),
                     icon = Icons.Default.Settings,
                     isPrimary = !hasOfflineCache,
                     modifier = if (!hasOfflineCache) Modifier.focusRequester(primaryFocusRequester) else Modifier,

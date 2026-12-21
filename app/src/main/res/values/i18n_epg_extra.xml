@@ -1,0 +1,35 @@
+<resources>
+    <string name="epg_extra_1">詳細設定</string>
+    <string name="epg_extra_2">検索条件</string>
+    <string name="epg_extra_3">除外キーワード</string>
+    <string name="epg_extra_4">番組名のみ検索</string>
+    <string name="epg_extra_5">無料放送のみ</string>
+    <string name="epg_extra_6">有料放送のみ</string>
+    <string name="epg_extra_7">すべて (無料・有料)</string>
+    <string name="epg_extra_8">対象放送</string>
+    <string name="epg_extra_9">あいまい検索</string>
+    <string name="epg_extra_10">録画制御</string>
+    <string name="epg_extra_11">しない</string>
+    <string name="epg_extra_12">同一チャンネルのみ</string>
+    <string name="epg_extra_13">全チャンネル</string>
+    <string name="epg_extra_14">重複録画の回避</string>
+    <string name="epg_extra_15">優先度 (1-5)</string>
+    <string name="epg_extra_16">イベントリレー追従</string>
+    <string name="epg_extra_17">ぴったり録画</string>
+    <string name="epg_extra_18">キャンセル</string>
+    <string name="epg_extra_19">設定を適用</string>
+    <string name="epg_extra_20">詳細予約設定</string>
+    <string name="epg_extra_21">予約設定の変更</string>
+    <string name="epg_extra_22">予約を有効にする</string>
+    <string name="epg_extra_23">録画後実行バッチ</string>
+    <string name="epg_extra_24">なし</string>
+    <string name="epg_extra_25">処理中…</string>
+    <string name="epg_extra_26">録画予約</string>
+    <string name="epg_extra_27">設定を更新</string>
+    <string name="epg_extra_28">実行するバッチを選択</string>
+    <string name="epg_extra_29">地デジ</string>
+    <string name="epg_extra_30">録画中</string>
+    <string name="epg_extra_31">予約済</string>
+    <string name="epg_extra_32">詳細を見る</string>
+    <string name="epg_extra_33">日時指定ジャンプ</string>
+</resources>

@@ -2,6 +2,9 @@
 
 package com.beeregg2001.komorebi.ui.home
 
+import androidx.compose.ui.res.stringResource
+import com.beeregg2001.komorebi.R
+
 import android.os.Build
 import androidx.annotation.RequiresApi
 import androidx.compose.foundation.BorderStroke
@@ -298,7 +301,7 @@ fun LiveContent(
                 contentAlignment = Alignment.Center,
             ) {
                 if (backendType == "TIF" && !isLoading) {
-                    Text(channelError ?: "テレビ入力がありません。設定から入力の登録とチャンネルスキャンを行ってください。", color = colors.textPrimary)
+                    Text(channelError ?: stringResource(R.string.home_tv_input_missing), color = colors.textPrimary)
                 } else {
                     LiveListSkeleton()
                 }
@@ -366,7 +369,7 @@ fun LiveContent(
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
-                                    text = "チャンネルがありません",
+                                    text = stringResource(R.string.home_ui_13),
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = colors.textSecondary
                                 )
@@ -510,7 +513,7 @@ fun LiveContent(
                                     )
                             ) {
                                 Text(
-                                    text = "ネットテレビを取得できませんでした: $error",
+                                    text = stringResource(R.string.home_network_tv_error, error),
                                     color = colors.textSecondary,
                                     style = MaterialTheme.typography.bodyMedium,
                                 )
@@ -521,7 +524,7 @@ fun LiveContent(
                                         .focusProperties { left = topNavFocusRequester }
                                         .bottomBoundaryDown(isBottom = true, onNextTab = onNextTab),
                                 ) {
-                                    Text("再試行")
+                                    Text(stringResource(R.string.home_retry))
                                 }
                             }
                         }
@@ -583,9 +586,10 @@ private fun LiveGenreFilterStrip(
     onChipFocused: (FocusRequester) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val chips = remember(liveRows) {
+    val allLabel = stringResource(R.string.home_all_genres)
+    val chips = remember(liveRows, allLabel) {
         buildList {
-            add(null to "すべて")
+            add(null to allLabel)
             liveRows.forEach { add(it.genreId to it.genreLabel) }
         }
     }
@@ -861,7 +865,7 @@ private fun WideLiveChannelCard(
                         uiState.hasPaidProgram || uiState.channel.hasPaidProgram
                     )
                 } else {
-                    "番組情報なし"
+                    stringResource(R.string.home_no_program_info)
                 },
                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                 color = if (uiState.hasProgram) colors.textPrimary else colors.textMuted,
@@ -952,7 +956,7 @@ private fun LiveNextProgramBar(
             contentAlignment = Alignment.Center
         ) {
             Text(
-                text = "次の番組",
+                text = stringResource(R.string.home_ui_14),
                 style = MaterialTheme.typography.labelSmall.copy(
                     lineHeight = 13.sp,
                     platformStyle = PlatformTextStyle(includeFontPadding = false),
@@ -1004,7 +1008,7 @@ private fun LiveNextProgramBar(
                 )
             } else {
                 Text(
-                    text = "次の番組情報なし",
+                    text = stringResource(R.string.home_ui_15),
                     style = MaterialTheme.typography.bodyMedium,
                     color = colors.textMuted,
                     maxLines = 1,

@@ -1,5 +1,8 @@
 package com.beeregg2001.komorebi.ui.video.player
 
+import androidx.compose.ui.res.stringResource
+import com.beeregg2001.komorebi.R
+
 import android.content.Context
 import android.graphics.Bitmap
 import android.util.Log
@@ -385,7 +388,7 @@ fun SceneSearchOverlay(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text(
-                text = if (currentInterval < 60) "${currentInterval}秒間隔" else "${currentInterval / 60}分間隔",
+                text = if (currentInterval < 60) stringResource(R.string.video_interval_seconds, currentInterval) else stringResource(R.string.video_interval_minutes, currentInterval / 60),
                 style = MaterialTheme.typography.headlineSmall,
                 color = Color.White,
                 fontWeight = FontWeight.Bold,
@@ -819,7 +822,7 @@ fun ChapterListOverlay(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text(
-                text = "チャプター一覧",
+                text = stringResource(R.string.video_ui_e5f0ae49126f),
                 style = MaterialTheme.typography.headlineSmall,
                 color = Color.White,
                 fontWeight = FontWeight.Bold,
@@ -838,12 +841,12 @@ fun ChapterListOverlay(
             ) {
                 itemsIndexed(chapters) { index, chapter ->
                     val tagColor = if (chapter.isCm) Color(0xFFE53935) else Color(0xFF1E88E5)
-                    val tagText = if (chapter.isCm) "CM" else "本編"
+                    val tagText = if (chapter.isCm) "CM" else stringResource(R.string.video_main_program)
 
                     val lengthSec = (chapter.endTimeMs - chapter.startTimeMs) / 1000
                     val m = lengthSec / 60
                     val s = lengthSec % 60
-                    val lengthText = if (m > 0) "${m}分${s}秒" else "${s}秒"
+                    val lengthText = if (m > 0) stringResource(R.string.video_duration_minutes_seconds, m, s) else stringResource(R.string.video_duration_seconds, s)
 
                     val offsetSec = minOf(5L, maxOf(0L, lengthSec / 2))
 

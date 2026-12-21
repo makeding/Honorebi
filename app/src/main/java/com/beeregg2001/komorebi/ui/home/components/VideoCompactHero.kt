@@ -1,4 +1,6 @@
 package com.beeregg2001.komorebi.ui.home.components
+import androidx.compose.ui.res.stringResource
+import com.beeregg2001.komorebi.R
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -95,7 +97,7 @@ fun VideoCompactHero(
                 if (state.progress != null && !state.isRecording) {
                     Spacer(Modifier.width(10.dp))
                     val pillText = state.resumeLabel?.takeIf { it.isNotBlank() }
-                        ?: "視聴済み ${(state.progress * 100).toInt().coerceIn(1, 100)}%"
+                        ?: stringResource(R.string.home_watched_percent, (state.progress * 100).toInt().coerceIn(1, 100))
                     Box(
                         modifier = Modifier
                             .background(colors.surface2, RoundedCornerShape(6.dp))

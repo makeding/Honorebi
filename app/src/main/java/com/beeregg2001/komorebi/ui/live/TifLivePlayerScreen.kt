@@ -46,6 +46,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.*
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import com.beeregg2001.komorebi.R
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
@@ -87,10 +88,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** TvTrackInfoの説明を優先し、主副音声の意味をtrack IDから推測しない。 */
-private fun audioLabel(track: TvTrackInfo, index: Int): String =
+private fun audioLabel(context: android.content.Context, track: TvTrackInfo, index: Int): String =
     track.description?.toString()?.takeIf { it.isNotBlank() }
         ?: track.language?.takeIf { it.isNotBlank() }
-        ?: "音声トラック ${index + 1}"
+        ?: context.getString(R.string.live_tif_audio_track, index + 1)
 
 internal const val TIF_NO_SIGNAL_THEMED_DELAY_MS = 800L
 
@@ -111,18 +112,18 @@ internal sealed interface TifVideoStatus {
     data class Notice(override val text: String) : TifVideoStatus
 }
 
-internal fun videoUnavailableStatus(reason: Int, isPassthrough: Boolean): TifVideoStatus = when (reason) {
+internal fun videoUnavailableStatus(reason: Int, isPassthrough: Boolean, text: (Int, Int) -> String): TifVideoStatus = when (reason) {
     TvInputManager.VIDEO_UNAVAILABLE_REASON_TUNING -> TifVideoStatus.Transient(
-        if (isPassthrough) "信号を検出しています…" else "選局しています…"
+        text(if (isPassthrough) R.string.live_tif_detecting else R.string.live_tif_tuning, reason)
     )
     TvInputManager.VIDEO_UNAVAILABLE_REASON_WEAK_SIGNAL -> TifVideoStatus.NoSignal(
-        if (isPassthrough) "信号がありません" else "電波が弱いか信号がありません"
+        text(if (isPassthrough) R.string.live_no_signal else R.string.live_tif_weak_signal, reason)
     )
-    TvInputManager.VIDEO_UNAVAILABLE_REASON_BUFFERING -> TifVideoStatus.Transient("読み込み中…")
-    TvInputManager.VIDEO_UNAVAILABLE_REASON_AUDIO_ONLY -> TifVideoStatus.Notice("音声のみの放送です")
-    5 -> TifVideoStatus.NoSignal("入力機器が接続されていません") // VIDEO_UNAVAILABLE_REASON_NOT_CONNECTED (API 30+)
+    TvInputManager.VIDEO_UNAVAILABLE_REASON_BUFFERING -> TifVideoStatus.Transient(text(R.string.live_tif_buffering, reason))
+    TvInputManager.VIDEO_UNAVAILABLE_REASON_AUDIO_ONLY -> TifVideoStatus.Notice(text(R.string.live_tif_audio_only, reason))
+    5 -> TifVideoStatus.NoSignal(text(R.string.live_tif_input_disconnected, reason)) // VIDEO_UNAVAILABLE_REASON_NOT_CONNECTED (API 30+)
     else -> TifVideoStatus.NoSignal(
-        if (isPassthrough) "映像信号がありません (reason=$reason)" else "映像を利用できません (reason=$reason)"
+        text(if (isPassthrough) R.string.live_tif_no_video_signal else R.string.live_tif_video_unavailable, reason)
     )
 }
 
@@ -265,7 +266,7 @@ fun TifLivePlayerScreen(
     var resolveError by remember(isStarted, sessionGeneration) { mutableStateOf<String?>(null) }
 
     var videoStatus by remember(isStarted, sessionGeneration) {
-        mutableStateOf<TifVideoStatus>(TifVideoStatus.Transient("映像の受信を開始しています…"))
+        mutableStateOf<TifVideoStatus>(TifVideoStatus.Transient(context.getString(R.string.live_tif_starting)))
     }
     val isNoSignal = videoStatus is TifVideoStatus.NoSignal
     val hasAppScreensaver = screensaverEnabled &&
@@ -334,7 +335,7 @@ fun TifLivePlayerScreen(
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
-            resolvedError = "TV入力の確認に失敗しました: " + error.message
+            resolvedError = context.getString(R.string.live_tif_check_error, error.message)
         }
         if (lastTunedChannelId != channel.id) {
             coldHandshakeRetries = 0
@@ -348,7 +349,7 @@ fun TifLivePlayerScreen(
         selectedAudioId = null
         subtitleTracks = emptyList()
         selectedSubtitleId = null
-        videoStatus = TifVideoStatus.Transient("映像の受信を開始しています…")
+        videoStatus = TifVideoStatus.Transient(context.getString(R.string.live_tif_starting))
         resolveError = resolvedError
         target = resolvedTarget
         resolutionComplete = true
@@ -363,7 +364,7 @@ fun TifLivePlayerScreen(
                 ?: subtitleTracks.firstOrNull()
             tv.selectTrack(TvTrackInfo.TYPE_SUBTITLE, if (captions) track?.id else null)
         } catch (error: Exception) {
-            videoStatus = TifVideoStatus.Notice("字幕設定に失敗しました: ${error.message}。字幕を切り替えるか再選局してください。")
+            videoStatus = TifVideoStatus.Notice(context.getString(R.string.live_tif_subtitle_error, error.message))
         }
     }
     val commentDefault by settingsViewModel.commentDefaultDisplay.collectAsState()
@@ -443,7 +444,7 @@ fun TifLivePlayerScreen(
     }
     LaunchedEffect(isCecInput, channel.id) {
         if (isCecInput && !videoOnly) android.widget.Toast.makeText(
-            context, "CEC モード：戻る長押しでメニュー", android.widget.Toast.LENGTH_LONG
+            context, context.getString(R.string.live_tif_cec_hint), android.widget.Toast.LENGTH_LONG
         ).show()
     }
     val useLiveOsd = usesLiveOsd(channel.id, channel.type)
@@ -476,18 +477,18 @@ fun TifLivePlayerScreen(
                     when (state) {
                         TvInputManager.INPUT_STATE_CONNECTED -> {
                             if (!videoAvailable) {
-                                videoStatus = TifVideoStatus.Transient("信号を検出しています…")
+                                videoStatus = TifVideoStatus.Transient(context.getString(R.string.live_tif_detecting))
                                 retuneGeneration++
                             }
                         }
                         TvInputManager.INPUT_STATE_CONNECTED_STANDBY -> {
                             if (!videoAvailable) {
-                                videoStatus = TifVideoStatus.NoSignal("入力機器が待機状態です")
+                                videoStatus = TifVideoStatus.NoSignal(context.getString(R.string.live_tif_input_standby))
                             }
                         }
                         TvInputManager.INPUT_STATE_DISCONNECTED -> {
                             videoAvailable = false
-                            videoStatus = TifVideoStatus.NoSignal("入力機器が接続されていません")
+                            videoStatus = TifVideoStatus.NoSignal(context.getString(R.string.live_tif_input_disconnected))
                         }
                     }
                 }
@@ -522,7 +523,7 @@ fun TifLivePlayerScreen(
             delay(1_500L)
             if (!videoAvailable && !contentBlocked) {
                 coldHandshakeRetries++
-                videoStatus = TifVideoStatus.Transient("信号を検出しています…")
+                videoStatus = TifVideoStatus.Transient(context.getString(R.string.live_tif_detecting))
                 retuneGeneration++
             }
         } finally {
@@ -734,11 +735,11 @@ fun TifLivePlayerScreen(
                 TifStatusBanner(
                     text = when {
                         context.getSystemService(TvInputManager::class.java) == null ->
-                            "この端末はテレビ入力（TIF）に対応していません。"
-                        !isStarted -> "バックグラウンドのためTV入力を停止しています"
-                        !resolutionComplete -> "TV入力を確認しています…"
+                            context.getString(R.string.live_tif_unsupported)
+                        !isStarted -> context.getString(R.string.live_tif_background)
+                        !resolutionComplete -> context.getString(R.string.live_tif_checking)
                         resolveError != null -> resolveError.orEmpty()
-                        else -> "TV入力またはチャンネルが見つかりません。TV入力設定をご確認ください。"
+                        else -> context.getString(R.string.live_tif_not_found)
                     },
                     modifier = Modifier.align(Alignment.Center),
                 )
@@ -774,7 +775,7 @@ fun TifLivePlayerScreen(
                                     if (activeView !== tvView || activeViewForLifecycle !== tvView) return
                                     contentBlocked = true
                                     videoStatus = TifVideoStatus.Notice(
-                                        "視聴年齢制限によりブロックされています。端末のTV入力・保護者による使用制限の設定を確認し、許可後に「再選局」を選択してください。"
+                                        context.getString(R.string.live_tif_parental_block)
                                     )
                                 }
 
@@ -785,7 +786,7 @@ fun TifLivePlayerScreen(
                                         videoStatus = if (videoAvailable) {
                                             TifVideoStatus.Playing
                                         } else {
-                                            TifVideoStatus.Transient("映像の受信を開始しています…")
+                                            TifVideoStatus.Transient(context.getString(R.string.live_tif_starting))
                                         }
                                     }
                                 }
@@ -804,7 +805,7 @@ fun TifLivePlayerScreen(
                                     videoAvailable = false
                                     lastUnavailableReason = reason
                                     if (!contentBlocked) {
-                                        videoStatus = videoUnavailableStatus(reason, latestIsPassthroughInput)
+                                        videoStatus = videoUnavailableStatus(reason, latestIsPassthroughInput) { id, code -> context.getString(id, code) }
                                     }
                                 }
 
@@ -812,14 +813,14 @@ fun TifLivePlayerScreen(
                                     if (activeView !== tvView || activeViewForLifecycle !== tvView) return
                                     remoteControlViewModel.client.reportInputSignal(latestChannel.id, "Error", "CONNECTION_FAILED")
                                     videoAvailable = false
-                                    videoStatus = TifVideoStatus.NoSignal("TV入力との接続に失敗しました")
+                                    videoStatus = TifVideoStatus.NoSignal(context.getString(R.string.live_tif_connection_failed))
                                 }
 
                                 override fun onDisconnected(inputId: String) {
                                     if (activeView !== tvView || activeViewForLifecycle !== tvView) return
                                     remoteControlViewModel.client.reportInputSignal(latestChannel.id, "Error", "DISCONNECTED")
                                     videoAvailable = false
-                                    videoStatus = TifVideoStatus.NoSignal("TV入力との接続が切れました")
+                                    videoStatus = TifVideoStatus.NoSignal(context.getString(R.string.live_tif_connection_lost))
                                 }
 
                                 override fun onTracksChanged(inputId: String, tracks: MutableList<TvTrackInfo>) {
@@ -851,7 +852,7 @@ fun TifLivePlayerScreen(
                                 if (activeViewForLifecycle === tvView) activeViewForLifecycle = null
                                 setCallback(null)
                                 reset()
-                                videoStatus = TifVideoStatus.Notice("TV入力の選局に失敗しました: " + error.message)
+                                videoStatus = TifVideoStatus.Notice(context.getString(R.string.live_tif_tune_error, error.message))
                             }
                         }
                     },
@@ -863,7 +864,7 @@ fun TifLivePlayerScreen(
                                 view.tune(tuneTarget.inputId, tuneTarget.channelUri)
                                 tunedUri = tuneTarget.channelUri
                             } catch (error: Exception) {
-                                videoStatus = TifVideoStatus.Notice("TV入力の選局に失敗しました: " + error.message)
+                                videoStatus = TifVideoStatus.Notice(context.getString(R.string.live_tif_tune_error, error.message))
                             }
                         }
                     },
@@ -915,7 +916,7 @@ fun TifLivePlayerScreen(
         if (showOverlay && !isMiniListOpen && useLiveOsd) {
             LiveOverlayUI(
                 channel = channel,
-                programTitle = channel.programPresent?.title ?: "番組情報なし",
+                programTitle = channel.programPresent?.title ?: context.getString(R.string.live_tif_no_program),
                 logoUrl = "",
                 shouldCropLogo = false,
                 showDesc = showProgramDetails,
@@ -934,31 +935,31 @@ fun TifLivePlayerScreen(
                         .padding(horizontal = 32.dp, vertical = 8.dp),
                     horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally),
                 ) {
-                    PlayerMenuTile("チャンネル一覧", Icons.Default.List, "選局", { onMiniListToggle(true) },
+                    PlayerMenuTile(context.getString(R.string.live_tif_channels), Icons.Default.List, context.getString(R.string.live_tif_tune), { onMiniListToggle(true) },
                         LivePlayerMenuTileStyle, Modifier.focusRequester(firstControlFocus), enabled = allChannels.isNotEmpty())
-                    PlayerMenuTile("字幕", Icons.Default.ClosedCaption, if (captions) "表示" else "非表示",
+                    PlayerMenuTile(context.getString(R.string.live_tif_subtitles), Icons.Default.ClosedCaption, if (captions) context.getString(R.string.live_tif_show) else context.getString(R.string.live_tif_hide),
                         { captions = !captions }, LivePlayerMenuTileStyle, Modifier.focusRequester(captionControlFocus))
-                    PlayerMenuTile("コメント", Icons.Default.Comment, if (commentsEnabled) "表示" else "非表示",
+                    PlayerMenuTile(context.getString(R.string.live_tif_comments), Icons.Default.Comment, if (commentsEnabled) context.getString(R.string.live_tif_show) else context.getString(R.string.live_tif_hide),
                         { commentsEnabled = !commentsEnabled }, LivePlayerMenuTileStyle)
                     if (audioTracks.size > 1) {
                         val selectedIndex = audioTracks.indexOfFirst { it.id == selectedAudioId }
-                        PlayerMenuTile("音声切替", Icons.Default.VolumeUp,
-                            if (selectedIndex >= 0) audioLabel(audioTracks[selectedIndex], selectedIndex) else "選択未通知",
+                        PlayerMenuTile(context.getString(R.string.live_tif_audio_switch), Icons.Default.VolumeUp,
+                            if (selectedIndex >= 0) audioLabel(context, audioTracks[selectedIndex], selectedIndex) else context.getString(R.string.live_tif_selection_unknown),
                             {
                                 val wanted = audioTracks[(selectedIndex + 1) % audioTracks.size].id
                                 try {
                                     activeView?.selectTrack(TvTrackInfo.TYPE_AUDIO, wanted)
                                 } catch (error: Exception) {
-                                    videoStatus = TifVideoStatus.Notice("音声切替に失敗しました: " + error.message)
+                                    videoStatus = TifVideoStatus.Notice(context.getString(R.string.live_tif_audio_error, error.message))
                                 }
                             }, LivePlayerMenuTileStyle)
                     }
-                    if (displaySettingsIntent != null) PlayerMenuTile("画質設定", Icons.Default.Tune, "設定を開く",
+                    if (displaySettingsIntent != null) PlayerMenuTile(context.getString(R.string.live_tif_picture_settings), Icons.Default.Tune, context.getString(R.string.live_tif_open_settings),
                         { context.startActivity(displaySettingsIntent) }, LivePlayerMenuTileStyle)
-                    if (soundSettingsIntent != null) PlayerMenuTile("音声設定", Icons.Default.VolumeUp, "設定を開く",
+                    if (soundSettingsIntent != null) PlayerMenuTile(context.getString(R.string.live_tif_sound_settings), Icons.Default.VolumeUp, context.getString(R.string.live_tif_open_settings),
                         { context.startActivity(soundSettingsIntent) }, LivePlayerMenuTileStyle)
-                    PlayerMenuTile("再選局", Icons.Default.Refresh, "", { retuneGeneration++ }, LivePlayerMenuTileStyle)
-                    PlayerMenuTile("終了", Icons.Default.Close, "", onExit, LivePlayerMenuTileStyle,
+                    PlayerMenuTile(context.getString(R.string.live_tif_retune), Icons.Default.Refresh, "", { retuneGeneration++ }, LivePlayerMenuTileStyle)
+                    PlayerMenuTile(context.getString(R.string.live_tif_exit), Icons.Default.Close, "", onExit, LivePlayerMenuTileStyle,
                         Modifier.focusRequester(exitControlFocus))
                 }
             }
@@ -1018,7 +1019,7 @@ fun TifLivePlayerScreen(
                 )
 
                 TifOsdActionChip(
-                    label = if (standaloneInput) "入力切替" else "チャンネル一覧",
+                    label = if (standaloneInput) context.getString(R.string.live_tif_switch_input) else context.getString(R.string.live_tif_channels),
                     icon = if (standaloneInput) Icons.Default.SettingsInputHdmi else Icons.Default.List,
                     enabled = standaloneInput || allChannels.isNotEmpty(),
                     onClick = { onMiniListToggle(true) },
@@ -1027,7 +1028,7 @@ fun TifLivePlayerScreen(
 
                 if (!isPassthroughInput) {
                     TifOsdActionChip(
-                        label = if (captions) "字幕 ON" else "字幕 OFF",
+                        label = if (captions) context.getString(R.string.live_tif_subtitles_on) else context.getString(R.string.live_tif_subtitles_off),
                         icon = Icons.Default.ClosedCaption,
                         active = captions,
                         onClick = { captions = !captions },
@@ -1037,7 +1038,7 @@ fun TifLivePlayerScreen(
 
                 if (hasTunerChannel) {
                     TifOsdActionChip(
-                        label = if (commentsEnabled) "コメント ON" else "コメント OFF",
+                        label = if (commentsEnabled) context.getString(R.string.live_tif_comments_on) else context.getString(R.string.live_tif_comments_off),
                         icon = Icons.Default.Comment,
                         active = commentsEnabled,
                         onClick = { commentsEnabled = !commentsEnabled },
@@ -1047,12 +1048,12 @@ fun TifLivePlayerScreen(
                 if (audioTracks.size > 1) {
                     val selectedIndex = audioTracks.indexOfFirst { it.id == selectedAudioId }
                     val selection = if (selectedIndex >= 0) {
-                        val labels = audioTracks.mapIndexed { index, track -> audioLabel(track, index) }
+                        val labels = audioTracks.mapIndexed { index, track -> audioLabel(context, track, index) }
                         val base = labels[selectedIndex]
                         if (labels.count { it == base } > 1) "【${selectedIndex + 1}】$base" else base
-                    } else "選択未通知"
+                    } else context.getString(R.string.live_tif_selection_unknown)
                     TifOsdActionChip(
-                        label = "音声: $selection",
+                        label = context.getString(R.string.live_screen_audio, selection),
                         icon = Icons.Default.VolumeUp,
                         onClick = {
                             val tracks = audioTracks
@@ -1062,7 +1063,7 @@ fun TifLivePlayerScreen(
                                 try {
                                     activeView?.selectTrack(TvTrackInfo.TYPE_AUDIO, wanted)
                                 } catch (error: Exception) {
-                                    videoStatus = TifVideoStatus.Notice("音声切替に失敗しました: " + error.message)
+                                    videoStatus = TifVideoStatus.Notice(context.getString(R.string.live_tif_audio_error, error.message))
                                 }
                             }
                         },
@@ -1071,7 +1072,7 @@ fun TifLivePlayerScreen(
 
                 if (displaySettingsIntent != null) {
                     TifOsdActionChip(
-                        label = "画質設定",
+                        label = context.getString(R.string.live_tif_picture_settings),
                         icon = Icons.Default.Tune,
                         onClick = {
                             overlayInteractionTick++
@@ -1082,7 +1083,7 @@ fun TifLivePlayerScreen(
 
                 if (soundSettingsIntent != null) {
                     TifOsdActionChip(
-                        label = "音声設定",
+                        label = context.getString(R.string.live_tif_sound_settings),
                         icon = Icons.Default.VolumeUp,
                         onClick = {
                             overlayInteractionTick++
@@ -1092,13 +1093,13 @@ fun TifLivePlayerScreen(
                 }
 
                 TifOsdActionChip(
-                    label = if (isPassthroughInput) "再接続" else "再選局",
+                    label = if (isPassthroughInput) context.getString(R.string.live_tif_reconnect) else context.getString(R.string.live_tif_retune),
                     icon = Icons.Default.Refresh,
                     onClick = { retuneGeneration++ },
                 )
 
                 TifOsdActionChip(
-                    label = "終了",
+                    label = context.getString(R.string.live_tif_exit),
                     icon = Icons.Default.Close,
                     onClick = onExit,
                     modifier = Modifier
@@ -1244,7 +1245,7 @@ private fun TifTopSystemStrip(
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Icon(
                     imageVector = Icons.Default.Settings,
-                    contentDescription = "システム設定",
+                    contentDescription = androidx.compose.ui.res.stringResource(R.string.live_tif_system_settings),
                     tint = if (isSettingsFocused) colors.accent else colors.textSecondary,
                     modifier = Modifier.size(22.dp),
                 )

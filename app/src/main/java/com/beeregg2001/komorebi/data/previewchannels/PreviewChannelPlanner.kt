@@ -1,5 +1,7 @@
 package com.beeregg2001.komorebi.data.previewchannels
 
+import androidx.annotation.StringRes
+import com.beeregg2001.komorebi.R
 import com.beeregg2001.komorebi.data.model.Channel
 import com.beeregg2001.komorebi.data.model.Program
 import com.beeregg2001.komorebi.data.model.RecordedProgram
@@ -16,18 +18,18 @@ import java.util.Locale
 
 enum class PreviewChannelKind(
     val internalProviderId: String,
-    val displayName: String,
-    val description: String,
+    @StringRes val displayNameRes: Int,
+    @StringRes val descriptionRes: Int,
 ) {
     LIVE(
         internalProviderId = "komorebi:preview:live",
-        displayName = "放送中の番組（ライブ）",
-        description = "現在放送中のテレビ番組をすぐに視聴できます",
+        displayNameRes = R.string.preview_live_name,
+        descriptionRes = R.string.preview_live_description,
     ),
     RECORDINGS(
         internalProviderId = "komorebi:preview:recordings",
-        displayName = "新着録画",
-        description = "最近録画された番組をホーム画面から直接再生します",
+        displayNameRes = R.string.preview_recordings_name,
+        descriptionRes = R.string.preview_recordings_description,
     ),
 }
 

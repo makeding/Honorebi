@@ -1,5 +1,8 @@
 package com.beeregg2001.komorebi.ui.video.components
 
+import androidx.compose.ui.res.stringResource
+import com.beeregg2001.komorebi.R
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -51,7 +54,7 @@ fun RecordChannelPane(
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
             Text(
-                text = if (selectedType == null) "放送波種別" else "チャンネル選択 ($selectedType)",
+                text = if (selectedType == null) stringResource(R.string.video_broadcast_type) else stringResource(R.string.video_channel_select_type, selectedType),
                 style = MaterialTheme.typography.titleSmall,
                 color = colors.textSecondary,
                 modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 12.dp)

@@ -1,5 +1,7 @@
 package com.beeregg2001.komorebi.ui.setting
 
+import com.beeregg2001.komorebi.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.SettingsRemote
 import androidx.compose.runtime.*
@@ -17,7 +19,7 @@ fun CastAccessSettings(modifier: Modifier = Modifier) {
     val mode by repository.castAccessMode.collectAsState(initial = CastAccessMode.ACCOUNT)
     val scope = rememberCoroutineScope()
     SettingItem(
-        title = "キャスト・リモート操作の接続許可",
+        title = stringResource(R.string.setting_text_b719364c4aee),
         value = mode.label,
         icon = Icons.Default.SettingsRemote,
         modifier = modifier,

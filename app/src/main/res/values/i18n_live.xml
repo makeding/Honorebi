@@ -1,0 +1,75 @@
+<resources>
+    <string-array name="onair_weekdays">
+        <item>月</item><item>火</item><item>水</item><item>木</item><item>金</item><item>土</item><item>日</item>
+    </string-array>
+    <string-array name="live_crayon_title_chars" translatable="false">
+        <item>信</item><item>号</item><item>が</item><item>な</item><item>い</item><item>ゾ</item><item>！</item>
+    </string-array>
+    <string name="live_date_pattern_full">yyyy年M月d日(E)</string>
+    <string name="live_date_pattern_short">M月d日 (E)</string>
+    <string name="live_signal_info">信号情報</string>
+    <string name="live_resolution">解像度</string>
+    <string name="live_frequency">周波数</string>
+    <string name="live_video_format">映像形式</string>
+    <string name="live_bitrate">ビットレート</string>
+    <string name="live_drops">ドロップ数</string>
+    <string name="live_audio_format">音声形式</string>
+    <string name="live_audio_output">音声出力</string>
+    <string name="live_sampling">サンプリング</string>
+    <string name="live_buffer">バッファ量</string>
+    <string name="live_program_controls">"下キーでスクロール  ·  上キーでメニュー  ·  戻るで閉じる"</string>
+    <string name="live_recording">録画中</string>
+    <string name="live_check_playback_capability">テレビの再生能力を確認</string>
+    <string name="onair_partially_recorded">⚠ 一部のみ録画</string>
+    <string name="onair_work_info">作品情報</string>
+    <string name="onair_recorded_episodes">録画エピソード</string>
+    <string name="onair_recordings">録画</string>
+    <string name="onair_recordings_error">録画一覧を取得できませんでした</string>
+    <string name="onair_no_recordings">録画番組がありません</string>
+    <string name="onair_station">放送局</string>
+    <string name="onair_missing">未録画</string>
+    <string name="onair_analyzing">解析中・再生準備中</string>
+    <string name="onair_no_poster">ポスター\nなし</string>
+    <string name="onair_poster">作品ポスター</string>
+    <string name="onair_retry">再試行</string>
+    <string name="live_recent_channels">最近見たチャンネル</string>
+    <string name="live_terrestrial">地デジ</string>
+    <string name="live_sky">スカパー</string>
+    <string name="live_latest_recordings">最新の録画</string>
+    <string name="live_no_broadcast_info">放送情報なし</string>
+    <string name="live_unknown_end_time">終了時刻未定</string>
+    <string name="live_broadcast_time">放送日時</string>
+    <string name="live_no_program_info">番組情報なし</string>
+    <string name="onair_broadcast_period">放送期間</string>
+    <string name="onair_now">放送中</string>
+    <string name="onair_unsupported">このバックエンドは「放送中」に対応していません</string>
+    <string name="onair_configure_honomi">HonomiTV の接続を設定してください。 [ON_AIR_UNSUPPORTED]</string>
+    <string name="onair_open_connection_settings">接続設定を開く</string>
+    <string name="onair_load_error">放送中を読み込めませんでした</string>
+    <string name="onair_empty">放送中なし</string>
+    <string name="onair_no_thumbnail">サムネイルなし</string>
+    <string name="onair_matrix_size">%1$d局 ・ %2$d枠</string>
+    <string name="onair_episode_recorded_count">%1$d話録画</string>
+    <string name="onair_item_count">%1$d件</string>
+    <string name="onair_close">OK: 閉じる</string>
+    <string name="onair_show_full">OK: 全文表示</string>
+    <string name="onair_no_recording_info">録画情報なし</string>
+    <string name="onair_episode_missing_count">%1$d話未録画</string>
+    <string name="onair_no_summary">作品紹介はありません</string>
+    <string name="onair_series_count">%1$d 番組</string>
+    <string name="onair_weekly">"毎週%1$s曜 "</string>
+    <string name="live_no_signal">信号がありません</string>
+    <string name="live_loading">読み込み中...</string>
+    <string name="live_transition_next">次</string>
+    <string name="live_transition_on_air">放送中</string>
+    <string name="live_honorebi_digital_tv">ホノレビデジタルテレビジョン</string>
+    <string name="live_signal_waiting">しんごう待機中♪</string>
+    <string name="live_buzzrium_waiting">バズリウム待機中★</string>
+    <string name="live_star_status">"✦  %1$s  ✦"</string>
+    <string name="live_music_status">"♪  %1$s  ♪"</string>
+    <string name="onair_episode_count">%1$d話</string>
+    <string name="onair_unknown_time">時刻未登録</string>
+    <string name="onair_no_episode_count">話数情報なし</string>
+    <string name="onair_missing_count_suffix">・%1$d話未録画</string>
+    <string name="onair_partial_count_suffix">・%1$d話部分録画</string>
+</resources>

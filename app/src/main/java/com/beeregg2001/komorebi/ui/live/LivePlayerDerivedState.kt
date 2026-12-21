@@ -94,7 +94,9 @@ internal fun liveLoadingPresentation(
     isBuffering: Boolean,
     hasRenderedFirstFrame: Boolean,
     isPlaybackReady: Boolean,
-    statusLoadingText: String
+    statusLoadingText: String,
+    decodingText: String,
+    waitingText: String,
 ): LiveLoadingPresentation {
     val isVisible = when {
         playerError != null -> false
@@ -108,8 +110,8 @@ internal fun liveLoadingPresentation(
     }
 
     val message = when {
-        !hasRenderedFirstFrame && isPlaybackReady -> "映像をデコード中..."
-        !hasRenderedFirstFrame && sseDetail.isBlank() -> "映像データを待っています..."
+        !hasRenderedFirstFrame && isPlaybackReady -> decodingText
+        !hasRenderedFirstFrame && sseDetail.isBlank() -> waitingText
         sseStatus == "Offline" && sseDetail.isNotEmpty() -> sseDetail
         streamSource == StreamSource.KONOMITV && sseStatus == "Standby" -> sseDetail.ifBlank { statusLoadingText }
         streamSource == StreamSource.EDCB && !isEdcbDirect && sseStatus == "Standby" -> sseDetail.ifBlank { statusLoadingText }

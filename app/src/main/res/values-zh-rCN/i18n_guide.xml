@@ -1,0 +1,11 @@
+<resources>
+    <string name="guide_title">设置</string>
+    <string name="guide_general">通用</string>
+    <string name="guide_playback">播放</string>
+    <string name="guide_display">显示</string>
+    <string name="guide_comments">弹幕评论</string>
+    <string name="guide_connection">连接</string>
+    <string name="guide_data_management">数据管理</string>
+    <string name="guide_decoder_check">解码能力检查</string>
+    <string name="guide_app_info">应用信息</string>
+</resources>

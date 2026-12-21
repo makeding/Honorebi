@@ -1,6 +1,8 @@
 @file:OptIn(ExperimentalComposeUiApi::class)
 
 package com.beeregg2001.komorebi.ui.main
+import androidx.compose.ui.platform.LocalContext
+import com.beeregg2001.komorebi.R
 
 import android.os.Build
 import androidx.activity.compose.BackHandler
@@ -103,6 +105,7 @@ fun MainRootScreen(
     onInternalActivityLaunch: () -> Unit = {},
     onExitApp: () -> Unit
 ) {
+    val context = LocalContext.current
     val state = rememberMainRootState()
     val settingsDataRefreshRevision by settingsViewModel.dataRefreshRevision.collectAsState()
     val navController = rememberMainRootNavigationController(
@@ -748,7 +751,7 @@ fun MainRootScreen(
                                 },
                                 modifier = Modifier.zIndex(6f),
                                 reason = if (!isNetworkAvailable) {
-                                    "ネットワーク接続がありません。接続設定を確認してください。接続が戻ると自動で更新します。（DEVICE_OFFLINE）"
+                                    context.getString(R.string.components_device_offline_reason)
                                 } else {
                                     channelErrorReason
                                 },
@@ -782,7 +785,7 @@ fun MainRootScreen(
                                 upgradeTourState.openManually(
                                     onCloseSettings = closeSettings,
                                     onUnavailable = {
-                                        state.showToast("このバージョンの新機能ガイドはありません")
+                                        state.showToast(context.getString(R.string.components_no_upgrade_guide))
                                     },
                                 )
                             },

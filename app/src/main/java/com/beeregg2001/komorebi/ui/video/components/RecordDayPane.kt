@@ -1,5 +1,8 @@
 package com.beeregg2001.komorebi.ui.video.components
 
+import androidx.compose.ui.res.stringResource
+import com.beeregg2001.komorebi.R
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -37,7 +40,7 @@ fun RecordDayPane(
     val colors = KomorebiTheme.colors
     val listState = rememberLazyListState()
 
-    val days = listOf("月曜日", "火曜日", "水曜日", "木曜日", "金曜日", "土曜日", "日曜日")
+    val days = listOf(stringResource(R.string.video_monday), stringResource(R.string.video_tuesday), stringResource(R.string.video_wednesday), stringResource(R.string.video_thursday), stringResource(R.string.video_friday), stringResource(R.string.video_saturday), stringResource(R.string.video_sunday))
 
     val isListReady by remember { derivedStateOf { listState.layoutInfo.visibleItemsInfo.isNotEmpty() } }
     LaunchedEffect(isListReady) {
@@ -52,7 +55,7 @@ fun RecordDayPane(
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
             Text(
-                text = "曜日を選択",
+                text = stringResource(R.string.video_ui_1d170467a275),
                 style = MaterialTheme.typography.titleSmall,
                 color = colors.textSecondary,
                 modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 12.dp)

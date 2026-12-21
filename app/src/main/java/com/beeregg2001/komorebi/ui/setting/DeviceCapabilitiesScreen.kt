@@ -2,6 +2,8 @@
 
 package com.beeregg2001.komorebi.ui.setting
 
+import com.beeregg2001.komorebi.R
+import androidx.compose.ui.res.stringResource
 import android.os.Build
 import androidx.annotation.RequiresApi
 import androidx.compose.foundation.background
@@ -91,7 +93,7 @@ fun DeviceCapabilitiesScreen(onBack: () -> Unit) {
             Icon(Icons.Default.Memory, null, tint = colors.accent, modifier = Modifier.size(40.dp))
             Spacer(Modifier.width(16.dp))
             Column {
-                Text("テレビ再生能力", style = MaterialTheme.typography.headlineLarge, color = colors.textPrimary, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.setting_text_3d47d39253a9), style = MaterialTheme.typography.headlineLarge, color = colors.textPrimary, fontWeight = FontWeight.Bold)
                 Text("${report.deviceName} / ${report.androidVersion}", color = colors.textSecondary)
             }
         }
@@ -101,52 +103,52 @@ fun DeviceCapabilitiesScreen(onBack: () -> Unit) {
             modifier = Modifier.weight(1f),
             horizontalArrangement = Arrangement.spacedBy(24.dp)
         ) {
-            CapabilityCard("放送の直接再生", Modifier.weight(0.9f).fillMaxHeight()) {
+            CapabilityCard(context.getString(R.string.setting_text_af6bb6e90099), Modifier.weight(0.9f).fillMaxHeight()) {
                 CapabilityVerdict(
                     title = "BS4K (3840x2160 / HEVC Main10)",
                     supported = report.supportsBs4kDirect,
-                    supportedText = "直接再生できる見込みです",
-                    unsupportedText = "直接再生の要件を満たしていません"
+                    supportedText = context.getString(R.string.setting_text_09f85ce4fcfc),
+                    unsupportedText = context.getString(R.string.setting_text_c036b4fdd664)
                 )
                 Spacer(Modifier.height(22.dp))
                 CapabilityVerdict(
                     title = "BS8K (7680x4320 / HEVC Main10)",
                     supported = report.supportsBs8kDirect,
-                    supportedText = "直接再生できる見込みです",
-                    unsupportedText = "このテレビでは直接再生できません"
+                    supportedText = context.getString(R.string.setting_text_09f85ce4fcfc),
+                    unsupportedText = context.getString(R.string.setting_text_a861bcae2804)
                 )
                 if (!report.supportsBs8kDirect) {
                     Spacer(Modifier.height(16.dp))
                     Text(
-                        "BS8K はサーバー側で 4K 以下へ変換するか、8K HEVC 対応機器が必要です。",
+                        context.getString(R.string.setting_text_a14497ab107f),
                         color = colors.textSecondary,
                         style = MaterialTheme.typography.bodyMedium
                     )
                 }
             }
 
-            CapabilityCard("検出結果", Modifier.weight(1.1f).fillMaxHeight()) {
+            CapabilityCard(context.getString(R.string.setting_text_3e503a45a33d), Modifier.weight(1.1f).fillMaxHeight()) {
                 Column(
                     modifier = Modifier.verticalScroll(detailScrollState),
                     verticalArrangement = Arrangement.spacedBy(13.dp)
                 ) {
-                    CapabilityDetail("HEVC 最大確認モード", report.maxVerifiedMode)
-                    CapabilityDetail("HEVC Main10", yesNo(report.supportsHevcMain10))
-                    CapabilityDetail("4K / 60fps", yesNo(report.supports4k60))
-                    CapabilityDetail("8K / 30fps", yesNo(report.supports8k30))
-                    CapabilityDetail("8K / 60fps", yesNo(report.supports8k60))
-                    CapabilityDetail("ディスプレイ HDR", report.hdrTypes.ifEmpty { listOf("未検出") }.joinToString(" / "))
+                    CapabilityDetail(context.getString(R.string.setting_text_115d79905ba0), report.maxVerifiedMode)
+                    CapabilityDetail("HEVC Main10", yesNo(context, report.supportsHevcMain10))
+                    CapabilityDetail("4K / 60fps", yesNo(context, report.supports4k60))
+                    CapabilityDetail("8K / 30fps", yesNo(context, report.supports8k30))
+                    CapabilityDetail("8K / 60fps", yesNo(context, report.supports8k60))
+                    CapabilityDetail(context.getString(R.string.setting_text_2beba6c3f55f), report.hdrTypes.ifEmpty { listOf(context.getString(R.string.setting_text_23bc9a5c29f6)) }.joinToString(" / "))
                     CapabilityDetail(
-                        "音声出力の申告",
-                        report.maxReportedAudioChannels?.let { "最大 ${it}ch" } ?: "不明"
+                        context.getString(R.string.setting_text_ed51453a7520),
+                        report.maxReportedAudioChannels?.let { context.getString(R.string.setting_text_cd9f971d8e67 , it) } ?: context.getString(R.string.setting_text_75e9dd8f7631)
                     )
                     CapabilityDetail(
-                        "MMT 22.2ch 音声",
-                        "自動回避（5.1ch / stereo を選択）"
+                        context.getString(R.string.setting_text_c05567bbe5a6),
+                        context.getString(R.string.setting_text_d4944e984ba3)
                     )
                     CapabilityDetail(
-                        "HEVC デコーダー",
-                        report.hevcDecoders.ifEmpty { listOf("未検出") }.joinToString("\n")
+                        context.getString(R.string.setting_text_58dacb0c450d),
+                        report.hevcDecoders.ifEmpty { listOf(context.getString(R.string.setting_text_23bc9a5c29f6)) }.joinToString("\n")
                     )
                 }
             }
@@ -155,13 +157,13 @@ fun DeviceCapabilitiesScreen(onBack: () -> Unit) {
         Spacer(Modifier.height(22.dp))
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             if (detailScrollState.maxValue > 0) {
-                Text("↑↓  詳細をスクロール", color = colors.textSecondary)
+                Text(stringResource(R.string.setting_text_ddfe6afcb54d), color = colors.textSecondary)
             }
             Spacer(Modifier.weight(1f))
             Button(
                 onClick = onBack,
                 modifier = Modifier.width(180.dp).focusRequester(closeRequester)
-            ) { Text("閉じる") }
+            ) { Text(stringResource(R.string.setting_text_3da5c1855151)) }
         }
     }
 }
@@ -215,4 +217,4 @@ private fun CapabilityDetail(label: String, value: String) {
     }
 }
 
-private fun yesNo(value: Boolean): String = if (value) "対応" else "非対応"
+private fun yesNo(context: android.content.Context, value: Boolean): String = if (value) context.getString(R.string.setting_text_ec4a5ff3ec82) else context.getString(R.string.setting_text_12ea2ab16346)

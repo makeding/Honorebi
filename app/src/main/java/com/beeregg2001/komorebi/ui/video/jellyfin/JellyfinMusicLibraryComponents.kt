@@ -2,6 +2,10 @@
 
 package com.beeregg2001.komorebi.ui.video.jellyfin
 
+
+import androidx.compose.ui.res.stringResource
+import com.beeregg2001.komorebi.R
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -265,7 +269,7 @@ internal fun JellyfinMusicHubContent(
             item(key = "music_hub_recent") {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     MusicHubSectionHeader(
-                        title = "続きから聴く · 最近再生",
+                        title = stringResource(R.string.video_library_fcda229105ce),
                         icon = Icons.Default.History,
                     )
                     val firstVisibleRecentIdx = recentRowState.firstVisibleItemIndex.coerceIn(0, recentTracks.lastIndex)
@@ -303,7 +307,7 @@ internal fun JellyfinMusicHubContent(
             item(key = "music_hub_albums") {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     MusicHubSectionHeader(
-                        title = "最近のアルバム",
+                        title = stringResource(R.string.video_library_3ad83697f465),
                         icon = Icons.Default.Album,
                         onSeeAll = { onOpenCategory(JellyfinMusicCategory.ALBUMS) },
                     )
@@ -343,7 +347,7 @@ internal fun JellyfinMusicHubContent(
             item(key = "music_hub_playlists") {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     MusicHubSectionHeader(
-                        title = "プレイリスト",
+                        title = stringResource(R.string.video_library_cb0602a69b22),
                         icon = Icons.Default.QueueMusic,
                         onSeeAll = { onOpenCategory(JellyfinMusicCategory.PLAYLISTS) },
                     )
@@ -384,7 +388,7 @@ internal fun JellyfinMusicHubContent(
             item(key = "music_hub_artists") {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     MusicHubSectionHeader(
-                        title = "アーティスト",
+                        title = stringResource(R.string.video_library_adcb0fa2e25f),
                         icon = Icons.Default.Person,
                         onSeeAll = { onOpenCategory(JellyfinMusicCategory.ARTISTS) },
                     )
@@ -453,9 +457,10 @@ private fun JellyfinMusicResumeHeroCard(
             timeLabel.takeIf { it.isNotBlank() },
         ).joinToString(" · ")
     }
-    val subtitle = remember(recentTrack) {
+    val emptySubtitle = stringResource(R.string.video_music_start_hint)
+    val subtitle = remember(recentTrack, emptySubtitle) {
         if (recentTrack == null) {
-            "カテゴリやアルバムから再生を始めましょう"
+            emptySubtitle
         } else {
             listOfNotNull(
                 recentTrack.displayArtist.takeIf { it.isNotBlank() },
@@ -508,7 +513,7 @@ private fun JellyfinMusicResumeHeroCard(
                     )
                     Spacer(Modifier.width(4.dp))
                     Text(
-                        text = if (rawProgress != null) "続きから聴く" else if (recentTrack != null) "再生" else "音楽ライブラリ",
+                        text = stringResource(if (rawProgress != null) R.string.video_music_resume else if (recentTrack != null) R.string.video_play else R.string.video_music_library),
                         style = MaterialTheme.typography.labelSmall,
                         color = colors.accent,
                         maxLines = 1,
@@ -562,7 +567,7 @@ private fun JellyfinMusicResumeHeroCard(
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     Text(
-                        text = recentTrack?.name ?: "最近再生した曲はありません",
+                        text = recentTrack?.name ?: stringResource(R.string.video_no_recent_tracks),
                         style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                         color = colors.textPrimary,
                         maxLines = 2,
@@ -634,8 +639,8 @@ private fun JellyfinMusicCategoryGrid(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             JellyfinMusicCategoryTile(
-                title = JellyfinMusicCategory.ALBUMS.label,
-                subtitle = if (albumsTotal > 0) "${albumsTotal} アルバム" else null,
+                title = stringResource(JellyfinMusicCategory.ALBUMS.label),
+                subtitle = if (albumsTotal > 0) stringResource(R.string.video_albums_count, albumsTotal) else null,
                 icon = Icons.Default.Album,
                 onClick = { onOpenCategory(JellyfinMusicCategory.ALBUMS) },
                 modifier = Modifier
@@ -650,8 +655,8 @@ private fun JellyfinMusicCategoryGrid(
                     },
             )
             JellyfinMusicCategoryTile(
-                title = JellyfinMusicCategory.ARTISTS.label,
-                subtitle = if (artistsTotal > 0) "${artistsTotal} アーティスト" else null,
+                title = stringResource(JellyfinMusicCategory.ARTISTS.label),
+                subtitle = if (artistsTotal > 0) stringResource(R.string.video_artists_count, artistsTotal) else null,
                 icon = Icons.Default.Person,
                 onClick = { onOpenCategory(JellyfinMusicCategory.ARTISTS) },
                 modifier = Modifier
@@ -666,8 +671,8 @@ private fun JellyfinMusicCategoryGrid(
                     },
             )
             JellyfinMusicCategoryTile(
-                title = JellyfinMusicCategory.PLAYLISTS.label,
-                subtitle = if (playlistsTotal > 0) "${playlistsTotal} プレイリスト" else null,
+                title = stringResource(JellyfinMusicCategory.PLAYLISTS.label),
+                subtitle = if (playlistsTotal > 0) stringResource(R.string.video_playlists_count, playlistsTotal) else null,
                 icon = Icons.Default.QueueMusic,
                 onClick = { onOpenCategory(JellyfinMusicCategory.PLAYLISTS) },
                 modifier = Modifier
@@ -689,8 +694,8 @@ private fun JellyfinMusicCategoryGrid(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             JellyfinMusicCategoryTile(
-                title = JellyfinMusicCategory.TRACKS.label,
-                subtitle = if (tracksTotal > 0) "${tracksTotal} 曲" else null,
+                title = stringResource(JellyfinMusicCategory.TRACKS.label),
+                subtitle = if (tracksTotal > 0) stringResource(R.string.video_tracks_count_spaced, tracksTotal) else null,
                 icon = Icons.Default.MusicNote,
                 onClick = { onOpenCategory(JellyfinMusicCategory.TRACKS) },
                 modifier = Modifier
@@ -705,7 +710,7 @@ private fun JellyfinMusicCategoryGrid(
                     },
             )
             JellyfinMusicCategoryTile(
-                title = JellyfinMusicCategory.FAVORITES.label,
+                title = stringResource(JellyfinMusicCategory.FAVORITES.label),
                 subtitle = null,
                 icon = Icons.Default.Favorite,
                 onClick = { onOpenCategory(JellyfinMusicCategory.FAVORITES) },
@@ -721,7 +726,7 @@ private fun JellyfinMusicCategoryGrid(
                     },
             )
             JellyfinMusicCategoryTile(
-                title = JellyfinMusicCategory.FAVORITES_WITH_LYRICS.label,
+                title = stringResource(JellyfinMusicCategory.FAVORITES_WITH_LYRICS.label),
                 titleMaxLines = 2,
                 subtitle = null,
                 icon = Icons.Default.MusicNote,
@@ -865,7 +870,7 @@ private fun MusicHubSectionHeader(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = "すべて見る",
+                        text = stringResource(R.string.video_library_4cb1db67fa03),
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontWeight = FontWeight.SemiBold,
                             platformStyle = PlatformTextStyle(includeFontPadding = false),
@@ -904,11 +909,11 @@ internal fun JellyfinMusicSquareCard(
     val artShape = RoundedCornerShape(TvCardRadiusGrid)
 
     val subtitle = subtitleOverride ?: when {
-        item.isPlaylist -> item.childCount?.let { "${it}曲" } ?: "プレイリスト"
+        item.isPlaylist -> item.childCount?.let { stringResource(R.string.video_tracks_count, it) } ?: stringResource(R.string.video_playlist)
         item.isMusicAlbum -> listOfNotNull(
             item.displayArtist.takeIf { it.isNotBlank() },
             item.productionYear?.toString(),
-            item.childCount?.takeIf { it > 0 }?.let { "${it}曲" },
+            item.childCount?.takeIf { it > 0 }?.let { stringResource(R.string.video_tracks_count, it) },
         ).joinToString(" · ")
         else -> item.displayArtist
     }
@@ -973,7 +978,7 @@ internal fun JellyfinMusicSquareCard(
                     ) {
                         Icon(
                             imageVector = Icons.Default.Favorite,
-                            contentDescription = "お気に入り",
+                            contentDescription = stringResource(R.string.video_library_15708cdc6107),
                             tint = MusicFavoriteHeartColor,
                             modifier = Modifier.size(12.dp),
                         )
@@ -1028,7 +1033,7 @@ internal fun JellyfinMusicArtistCard(
     val focusSpec = tvCardFocus(TvCardFamily.GRID)
     var isFocused by remember { mutableStateOf(false) }
     val imageRequest = rememberJellyfinAuthImageRequest(imageUrl, serverConfig)
-    val subText = item.childCount?.takeIf { it > 0 }?.let { "${it} アルバム" } ?: "アーティスト"
+    val subText = item.childCount?.takeIf { it > 0 }?.let { stringResource(R.string.video_albums_count, it) } ?: stringResource(R.string.video_artist)
 
     Surface(
         onClick = onClick,
@@ -1310,7 +1315,7 @@ internal fun JellyfinMusicTrackRow(
         ) {
             Icon(
                 imageVector = if (track.isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
-                contentDescription = if (track.isFavorite) "お気に入り解除" else "お気に入り登録",
+                contentDescription = stringResource(if (track.isFavorite) R.string.video_favorite_remove else R.string.video_favorite_add),
                 modifier = Modifier.size(20.dp),
             )
         }
@@ -1343,11 +1348,12 @@ internal fun JellyfinAlbumDetailContent(
     val shuffleRequester = remember { FocusRequester() }
     val favRequester = remember { FocusRequester() }
 
-    val totalDurationLabel = remember(tracks, album.durationMs) {
+    val totalDurationMinutes = remember(tracks, album.durationMs) {
         val totalMs = tracks.sumOf { it.durationMs }.takeIf { it > 0L } ?: album.durationMs
         val mins = (totalMs / 60_000L).toInt()
-        if (mins > 0) "${mins}分" else ""
+        mins
     }
+    val totalDurationLabel = if (totalDurationMinutes > 0) stringResource(R.string.video_minutes, totalDurationMinutes) else ""
     val albumCodecBadge = remember(tracks) {
         tracks.firstOrNull()?.let { formatAudioSpecBadge(it, includeSampleRate = true) }
     }
@@ -1444,7 +1450,7 @@ internal fun JellyfinAlbumDetailContent(
 
             val metaLine = listOfNotNull(
                 album.productionYear?.toString(),
-                "${tracks.size.takeIf { it > 0 } ?: album.childCount ?: 0}曲",
+                stringResource(R.string.video_tracks_count, tracks.size.takeIf { it > 0 } ?: album.childCount ?: 0),
                 totalDurationLabel.takeIf { it.isNotBlank() },
             ).joinToString(" · ")
 
@@ -1475,7 +1481,7 @@ internal fun JellyfinAlbumDetailContent(
             Spacer(Modifier.height(16.dp))
 
             MusicDetailActionRow(
-                playLabel = "再生",
+                playLabel = stringResource(R.string.video_play),
                 isFavorite = album.isFavorite,
                 hasTracks = tracks.isNotEmpty(),
                 playRequester = playButtonRequester,
@@ -1510,7 +1516,7 @@ internal fun JellyfinAlbumDetailContent(
                 tracks.isEmpty() -> {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         Text(
-                            text = "曲が見つかりません",
+                            text = stringResource(R.string.video_library_fe26010334d1),
                             style = MaterialTheme.typography.titleMedium,
                             color = colors.textSecondary,
                         )
@@ -1662,7 +1668,7 @@ internal fun JellyfinArtistDetailContent(
             Spacer(Modifier.height(6.dp))
 
             Text(
-                text = "${albums.size} アルバム · ${tracks.size} 曲",
+                text = stringResource(R.string.video_albums_tracks_count, albums.size, tracks.size),
                 style = MaterialTheme.typography.labelMedium.tnum,
                 color = colors.textSecondary,
             )
@@ -1670,7 +1676,7 @@ internal fun JellyfinArtistDetailContent(
             Spacer(Modifier.height(16.dp))
 
             MusicDetailActionRow(
-                playLabel = "すべて再生",
+                playLabel = stringResource(R.string.video_play_all),
                 isFavorite = artist.isFavorite,
                 hasTracks = tracks.isNotEmpty(),
                 playRequester = playButtonRequester,
@@ -1705,7 +1711,7 @@ internal fun JellyfinArtistDetailContent(
                 albums.isEmpty() && tracks.isEmpty() -> {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         Text(
-                            text = "アルバム・曲が見つかりません",
+                            text = stringResource(R.string.video_library_ca46dbe342f5),
                             style = MaterialTheme.typography.titleMedium,
                             color = colors.textSecondary,
                         )
@@ -1723,7 +1729,7 @@ internal fun JellyfinArtistDetailContent(
                         if (albums.isNotEmpty()) {
                             item(key = "artist_albums_header") {
                                 Text(
-                                    text = "アルバム",
+                                    text = stringResource(R.string.video_library_84224c1aa684),
                                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                                     color = colors.textPrimary,
                                 )
@@ -1745,7 +1751,7 @@ internal fun JellyfinArtistDetailContent(
                                             onClick = { onAlbumClick(album) },
                                             subtitleOverride = listOfNotNull(
                                                 album.productionYear?.toString(),
-                                                album.childCount?.takeIf { it > 0 }?.let { "${it}曲" },
+                                                album.childCount?.takeIf { it > 0 }?.let { stringResource(R.string.video_tracks_count, it) },
                                             ).joinToString(" · "),
                                             modifier = Modifier
                                                 .width(136.dp)
@@ -1765,7 +1771,7 @@ internal fun JellyfinArtistDetailContent(
                         if (tracks.isNotEmpty()) {
                             item(key = "artist_tracks_header") {
                                 Text(
-                                    text = "曲",
+                                    text = stringResource(R.string.video_library_ea91843a706b),
                                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                                     color = colors.textPrimary,
                                     modifier = Modifier.padding(top = if (albums.isNotEmpty()) 6.dp else 0.dp),
@@ -1818,11 +1824,12 @@ internal fun JellyfinPlaylistDetailContent(
     val retryRequester = remember { FocusRequester() }
     val shuffleRequester = remember { FocusRequester() }
     val favRequester = remember { FocusRequester() }
-    val totalDurationLabel = remember(tracks) {
+    val totalDurationMinutes = remember(tracks) {
         val totalMs = tracks.sumOf { it.durationMs }
         val mins = (totalMs / 60_000L).toInt()
-        if (mins > 0) "${mins}分" else ""
+        mins
     }
+    val totalDurationLabel = if (totalDurationMinutes > 0) stringResource(R.string.video_minutes, totalDurationMinutes) else ""
 
     Row(
         modifier = modifier
@@ -1875,7 +1882,7 @@ internal fun JellyfinPlaylistDetailContent(
 
             Text(
                 text = listOfNotNull(
-                    "${tracks.size.takeIf { it > 0 } ?: playlist.childCount ?: 0}曲",
+                    stringResource(R.string.video_tracks_count, tracks.size.takeIf { it > 0 } ?: playlist.childCount ?: 0),
                     totalDurationLabel.takeIf { it.isNotBlank() },
                 ).joinToString(" · "),
                 style = MaterialTheme.typography.labelMedium.tnum,
@@ -1885,7 +1892,7 @@ internal fun JellyfinPlaylistDetailContent(
             Spacer(Modifier.height(16.dp))
 
             MusicDetailActionRow(
-                playLabel = "再生",
+                playLabel = stringResource(R.string.video_play),
                 isFavorite = playlist.isFavorite,
                 hasTracks = tracks.isNotEmpty(),
                 playRequester = playButtonRequester,
@@ -1919,7 +1926,7 @@ internal fun JellyfinPlaylistDetailContent(
                 tracks.isEmpty() -> {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         Text(
-                            text = "プレイリストに曲がありません",
+                            text = stringResource(R.string.video_library_4eecf92edc52),
                             style = MaterialTheme.typography.titleMedium,
                             color = colors.textSecondary,
                         )
@@ -2012,7 +2019,7 @@ private fun MusicDetailActionRow(
         ) {
             Icon(Icons.Default.Shuffle, contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(6.dp))
-            Text("シャッフル", maxLines = 1)
+            Text(stringResource(R.string.video_text_265f5d386d2e), maxLines = 1)
         }
 
         IconButton(
@@ -2033,7 +2040,7 @@ private fun MusicDetailActionRow(
         ) {
             Icon(
                 imageVector = if (isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
-                contentDescription = if (isFavorite) "お気に入り解除" else "お気に入り登録",
+                contentDescription = stringResource(if (isFavorite) R.string.video_favorite_remove else R.string.video_favorite_add),
                 modifier = Modifier.size(20.dp),
             )
         }
@@ -2067,7 +2074,7 @@ private fun MusicDetailErrorState(
             ) {
                 Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
-                Text("再試行")
+                Text(stringResource(R.string.video_text_fb6cc190949d))
             }
         }
     }

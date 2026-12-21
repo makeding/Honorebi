@@ -84,7 +84,7 @@ data class ExternalMediaSessionState(
 data class InternalNowPlayingState(
     val title: String,
     val subtitle: String = "",
-    val badgeLabel: String = "再生中",
+    val badgeLabel: String = "",
     val isPlaying: Boolean = true,
     val artworkUrl: String? = null,
     val artworkHeaders: Map<String, String> = emptyMap(),
@@ -99,7 +99,7 @@ sealed interface LauncherMediaPillState {
     data object None : LauncherMediaPillState
 
     data class InternalMiniPlayer(
-        val label: String = "再生中",
+        val label: String = "",
     ) : LauncherMediaPillState
 
     data class ExternalMedia(
@@ -217,7 +217,7 @@ fun resolveLauncherMediaPillState(
     if (internalNowPlaying != null) {
         return LauncherMediaPillState.InternalMiniPlayer(
             label = internalNowPlaying.pillLabel.ifBlank {
-                internalNowPlaying.badgeLabel.ifBlank { "再生中" }
+                internalNowPlaying.badgeLabel
             },
         )
     }

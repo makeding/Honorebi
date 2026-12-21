@@ -1,6 +1,8 @@
 @file:OptIn(ExperimentalTvMaterial3Api::class, ExperimentalComposeUiApi::class)
 
 package com.beeregg2001.komorebi.ui.home.components
+import androidx.compose.ui.res.stringResource
+import com.beeregg2001.komorebi.R
 
 import android.view.KeyEvent as AndroidKeyEvent
 import androidx.compose.foundation.BorderStroke
@@ -209,7 +211,7 @@ fun HomeActionDialog(
                                 else Modifier
                             ),
                     ) {
-                        Text("閉じる")
+                        Text(stringResource(R.string.home_ui_4))
                     }
                 }
             }

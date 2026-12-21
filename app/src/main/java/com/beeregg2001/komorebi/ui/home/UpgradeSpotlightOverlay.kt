@@ -1,4 +1,6 @@
 package com.beeregg2001.komorebi.ui.home
+import androidx.compose.ui.res.stringResource
+import com.beeregg2001.komorebi.R
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
@@ -449,7 +451,7 @@ fun UpgradeSpotlightOverlay(
                                     .padding(horizontal = 12.dp, vertical = 4.dp),
                             ) {
                                 Text(
-                                    text = step.badge,
+                                    text = stringResource(step.badge),
                                     style = MaterialTheme.typography.labelMedium,
                                     color = colors.accent,
                                     fontWeight = FontWeight.SemiBold,
@@ -466,7 +468,7 @@ fun UpgradeSpotlightOverlay(
                         Spacer(modifier = Modifier.height(14.dp))
 
                         Text(
-                            text = step.title,
+                            text = stringResource(step.title),
                             style = MaterialTheme.typography.headlineSmall,
                             color = colors.textPrimary,
                             fontWeight = FontWeight.Bold,
@@ -475,7 +477,7 @@ fun UpgradeSpotlightOverlay(
                         Spacer(modifier = Modifier.height(10.dp))
 
                         Text(
-                            text = step.description,
+                            text = stringResource(step.description),
                             style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 22.sp),
                             color = colors.textSecondary,
                         )
@@ -511,7 +513,7 @@ fun UpgradeSpotlightOverlay(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     SpotlightActionButton(
-                        label = "スキップ",
+                        label = stringResource(R.string.home_tour_skip),
                         icon = Icons.Default.Close,
                         isPrimary = false,
                         onClick = onFinish,
@@ -535,7 +537,7 @@ fun UpgradeSpotlightOverlay(
                     ) {
                         if (!isFirstStep) {
                             SpotlightActionButton(
-                                label = "戻る",
+                                label = stringResource(R.string.home_tour_back),
                                 icon = Icons.AutoMirrored.Filled.ArrowBack,
                                 isPrimary = false,
                                 onClick = { stepIndex = (stepIndex - 1).coerceAtLeast(0) },
@@ -570,7 +572,7 @@ fun UpgradeSpotlightOverlay(
                         }
 
                         SpotlightActionButton(
-                            label = if (isLastStep) "はじめる" else "次へ",
+                            label = stringResource(if (isLastStep) R.string.home_tour_start else R.string.home_tour_next),
                             icon = if (isLastStep) Icons.Default.Check else Icons.AutoMirrored.Filled.ArrowForward,
                             isPrimary = true,
                             onClick = {

@@ -1,6 +1,8 @@
 @file:OptIn(ExperimentalTvMaterial3Api::class)
 
 package com.beeregg2001.komorebi.ui.home.components
+import androidx.compose.ui.res.stringResource
+import com.beeregg2001.komorebi.R
 
 import android.os.Build
 import androidx.annotation.RequiresApi
@@ -632,7 +634,7 @@ fun VideoSeriesCard(
             }
             BelowCardMetadata(
                 title = series.displayTitle,
-                subtitle = "${series.programCount} エピソード",
+                subtitle = stringResource(R.string.home_episode_count, series.programCount),
                 isFocused = isFocused,
             )
         }
@@ -710,7 +712,7 @@ fun RecordListBannerButton(
     modifier: Modifier = Modifier
 ) {
     VideoQuickEntryPill(
-        label = "録画リスト",
+        label = stringResource(R.string.home_detail_9),
         icon = Icons.Default.List,
         onClick = onClick,
         onFocus = onFocus,
@@ -725,7 +727,7 @@ fun OnAirBannerButton(
     modifier: Modifier = Modifier
 ) {
     VideoQuickEntryPill(
-        label = "放送中",
+        label = stringResource(R.string.home_extra_kanji_5),
         icon = Icons.Default.LiveTv,
         onClick = onClick,
         onFocus = onFocus,
@@ -740,7 +742,7 @@ fun SmbLibraryBannerButton(
     modifier: Modifier = Modifier
 ) {
     VideoQuickEntryPill(
-        label = "ファイル",
+        label = stringResource(R.string.home_detail_10),
         icon = Icons.Default.FolderShared,
         onClick = onClick,
         onFocus = onFocus,
@@ -770,7 +772,7 @@ fun GachaBannerButton(
     modifier: Modifier = Modifier
 ) {
     VideoQuickEntryPill(
-        label = "今夜何見る？",
+        label = stringResource(R.string.home_detail_11),
         icon = Icons.Default.Shuffle,
         onClick = onClick,
         onFocus = onFocus,
@@ -778,11 +780,17 @@ fun GachaBannerButton(
     )
 }
 
-internal fun jellyfinCardStatusBadge(item: JellyfinVodItem, showWatchedBadge: Boolean): String? = when {
-    item.isAudio && !item.audioCodec.isNullOrBlank() -> item.audioCodec.uppercase()
-    (item.isMusicAlbum || item.isPlaylist) && (item.childCount ?: 0) > 0 -> "${item.childCount}曲"
-    item.isSeries && (item.unplayedItemCount ?: 0) > 0 -> "${item.unplayedItemCount}"
-    item.played && showWatchedBadge -> "視聴済"
+internal sealed interface JellyfinCardBadge {
+    data class Text(val value: String) : JellyfinCardBadge
+    data class TrackCount(val count: Int) : JellyfinCardBadge
+    data object Watched : JellyfinCardBadge
+}
+
+internal fun jellyfinCardStatusBadge(item: JellyfinVodItem, showWatchedBadge: Boolean): JellyfinCardBadge? = when {
+    item.isAudio && !item.audioCodec.isNullOrBlank() -> JellyfinCardBadge.Text(item.audioCodec.uppercase())
+    (item.isMusicAlbum || item.isPlaylist) && (item.childCount ?: 0) > 0 -> JellyfinCardBadge.TrackCount(item.childCount!!)
+    item.isSeries && (item.unplayedItemCount ?: 0) > 0 -> JellyfinCardBadge.Text(item.unplayedItemCount.toString())
+    item.played && showWatchedBadge -> JellyfinCardBadge.Watched
     else -> null
 }
 
@@ -815,26 +823,27 @@ fun JellyfinVodRowCard(
             item.name
         }
     }
-    val metaLine = remember(item) {
+    val context = LocalContext.current
+    val metaLine = run {
         when {
             item.isAudio -> listOfNotNull(
                 item.displayArtist.takeIf { it.isNotBlank() },
                 item.albumName?.takeIf { it.isNotBlank() },
-            ).joinToString(" · ").ifBlank { "音楽" }
+            ).joinToString(" · ").ifBlank { context.getString(R.string.home_music) }
             item.isMusicAlbum -> listOfNotNull(
                 item.displayArtist.takeIf { it.isNotBlank() },
                 item.productionYear?.toString(),
-            ).joinToString(" · ").ifBlank { "アルバム" }
-            item.isMusicArtist -> item.childCount?.takeIf { it > 0 }?.let { "${it}アルバム" } ?: "アーティスト"
-            item.isPlaylist -> item.childCount?.takeIf { it > 0 }?.let { "${it}曲 · プレイリスト" } ?: "プレイリスト"
+            ).joinToString(" · ").ifBlank { context.getString(R.string.home_album) }
+            item.isMusicArtist -> item.childCount?.takeIf { it > 0 }?.let { context.getString(R.string.home_album_count, it) } ?: context.getString(R.string.home_artist)
+            item.isPlaylist -> item.childCount?.takeIf { it > 0 }?.let { context.getString(R.string.home_playlist_count, it) } ?: context.getString(R.string.home_playlist)
             item.isEpisode -> listOfNotNull(
-                item.indexNumber?.let { "第${it}話" },
+                item.indexNumber?.let { context.getString(R.string.home_episode_number, it) },
                 item.name.takeIf { it.isNotBlank() && !item.seriesName.isNullOrBlank() },
             ).joinToString(" · ").ifBlank { "Jellyfin" }
             item.isSeries -> listOfNotNull(
                 item.productionYear?.toString(),
-                item.unplayedItemCount?.takeIf { it > 0 }?.let { "未視聴 ${it}話" },
-                "シリーズ",
+                item.unplayedItemCount?.takeIf { it > 0 }?.let { context.getString(R.string.home_unwatched_count, it) },
+                context.getString(R.string.home_series),
             ).joinToString(" · ")
             else -> listOfNotNull(
                 item.productionYear?.toString(),
@@ -846,7 +855,12 @@ fun JellyfinVodRowCard(
         if (item.durationMs > 0L) formatDurationBadge(item.durationMs / 1000.0) else ""
     }
     val progress = item.progressFraction?.takeIf { it > 0f }
-    val statusBadge = jellyfinCardStatusBadge(item, showWatchedBadge)
+    val statusBadge = when (val badge = jellyfinCardStatusBadge(item, showWatchedBadge)) {
+        is JellyfinCardBadge.Text -> badge.value
+        is JellyfinCardBadge.TrackCount -> stringResource(R.string.home_track_count, badge.count)
+        JellyfinCardBadge.Watched -> stringResource(R.string.home_watched_short)
+        null -> null
+    }
     val fallbackIcon = when {
         item.isMusicAlbum -> Icons.Default.Album
         item.isAudio -> Icons.Default.MusicNote
@@ -855,7 +869,6 @@ fun JellyfinVodRowCard(
         else -> Icons.Default.VideoLibrary
     }
 
-    val context = LocalContext.current
     val imageRequest = remember(imageUrl, allowNetworkImages) {
         if (imageUrl.isBlank()) {
             null
@@ -1045,11 +1058,12 @@ fun JellyfinContinueAudioCard(
     val focusSpec = tvCardFocus(TvCardFamily.WIDE_CARD)
     var isFocused by remember { mutableStateOf(false) }
 
-    val subtitle = remember(item) {
+    val musicLabel = stringResource(R.string.home_music)
+    val subtitle = remember(item, musicLabel) {
         listOfNotNull(
             item.displayArtist.takeIf { it.isNotBlank() },
             item.albumName?.takeIf { it.isNotBlank() },
-        ).joinToString(" · ").ifBlank { "音楽" }
+        ).joinToString(" · ").ifBlank { musicLabel }
     }
     val durationText = remember(item.durationMs) {
         if (item.durationMs > 0L) formatDurationBadge(item.durationMs / 1000.0) else ""
@@ -1179,7 +1193,7 @@ fun JellyfinContinueAudioCard(
                         )
                         Spacer(Modifier.width(3.dp))
                         Text(
-                            text = if (rawProgress != null) "続きから" else "再生",
+                            text = if (rawProgress != null) stringResource(R.string.home_detail_12) else stringResource(R.string.home_extra_kanji_10),
                             style = MaterialTheme.typography.labelSmall.copy(
                                 fontSize = 10.sp,
                                 lineHeight = 12.sp,

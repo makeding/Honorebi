@@ -1,5 +1,6 @@
 package com.beeregg2001.komorebi.ui.subtitle
 
+import java.io.File
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -73,7 +74,7 @@ fun AssSubtitleOverlay(data: ByteArray, player: Player, shiftMs: Long, fontScale
     val context = LocalContext.current
     val native = remember { NativeLib() }
     val handle = remember(data) {
-        native.openAssRenderer(SubtitleFontFiles.installFont(context, SubtitleFontFiles.DEFAULT_ID)).also {
+        native.openAssRenderer(selectAssDefaultFontPath(context)).also {
             native.setAssData(it, data)
         }
     }
@@ -131,6 +132,24 @@ private fun assStyleMode(style: SmbSubtitleStyle, systemEnabled: Boolean, edgeTy
         else -> 0
     }
 }
+
+private val ASS_SYSTEM_FONT_CANDIDATES = listOf(
+    "/system/fonts/NotoSansCJK-Regular.ttc",
+    "/system/fonts/NotoSansCJK-Regular.otf",
+    "/system/fonts/NotoSansCJK-Regular.ttf",
+    "/system/fonts/DroidSansFallback.ttf",
+)
+
+internal fun selectAssDefaultFontPath(
+    candidates: List<String> = ASS_SYSTEM_FONT_CANDIDATES,
+    canRead: (String) -> Boolean = { File(it).canRead() },
+    fallback: () -> String,
+): String = candidates.firstOrNull(canRead) ?: fallback()
+
+internal fun selectAssDefaultFontPath(context: Context): String =
+    selectAssDefaultFontPath(
+        fallback = { SubtitleFontFiles.installFont(context, SubtitleFontFiles.DEFAULT_ID) },
+    )
 
 internal fun renderAssFrame(native: NativeLib, handle: Long, bitmap: Bitmap, positionMs: Long, obstacles: List<Rect>, progress: Float) {
     val bounds = native.assRegions(handle, bitmap.width, bitmap.height, positionMs)

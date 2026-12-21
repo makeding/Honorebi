@@ -1,4 +1,6 @@
 package com.beeregg2001.komorebi.ui.epg
+import androidx.compose.ui.res.stringResource
+import com.beeregg2001.komorebi.R
 
 import android.os.Build
 import android.util.Log
@@ -148,7 +150,7 @@ fun EpgJumpMenu(
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Text(
-                    text = "日時指定ジャンプ",
+                    text = stringResource(R.string.epg_extra_33),
                     style = MaterialTheme.typography.headlineLarge.copy(
                         fontWeight = FontWeight.Black,
                         letterSpacing = 4.sp

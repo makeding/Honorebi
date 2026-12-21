@@ -1,5 +1,8 @@
 package com.beeregg2001.komorebi.ui.video.components
 
+import androidx.compose.ui.res.stringResource
+import com.beeregg2001.komorebi.R
+
 import android.os.Build
 import androidx.annotation.RequiresApi
 import androidx.compose.foundation.focusable
@@ -175,7 +178,7 @@ fun RecordDetailPanel(
             Spacer(modifier = Modifier.height(12.dp))
 
             Text(
-                text = "番組概要",
+                text = stringResource(R.string.video_ui_14ca13dea159),
                 style = MaterialTheme.typography.labelLarge,
                 color = colors.textSecondary,
                 fontWeight = FontWeight.Bold,
@@ -183,7 +186,7 @@ fun RecordDetailPanel(
             )
             Spacer(modifier = Modifier.height(4.dp))
 
-            val descText = program.description.takeIf { it.isNotEmpty() } ?: "番組概要がありません"
+            val descText = program.description.takeIf { it.isNotEmpty() } ?: stringResource(R.string.video_no_description)
             Text(
                 text = descText,
                 color = colors.textPrimary.copy(alpha = if (program.description.isEmpty()) 0.5f else 1f),

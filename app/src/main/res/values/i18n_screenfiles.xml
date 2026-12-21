@@ -1,0 +1,15 @@
+<resources>
+    <string name="screenfiles_other_images">その他の画像</string>
+    <string name="screenfiles_all_images">すべての画像</string>
+    <string name="screenfiles_image">画像</string>
+    <string name="screenfiles_list_directory_error">このフォルダーを読み取れません。画像へのアクセスを許可して再試行してください。</string>
+    <string name="screenfiles_selected_folder_error">選択したフォルダーを読み取れません。アクセスを確認して再試行してください。</string>
+    <string name="screenfiles_folder_error">フォルダーを読み取れません。アクセスを確認して再試行してください。</string>
+    <string name="screenfiles_file_error">ファイルを読み取れません。アクセスを確認して再試行してください。</string>
+    <string name="screenfiles_list_images_error">画像一覧を読み取れません。再試行してください。</string>
+    <string name="screenfiles_create_directory_error">画像の保存先を作成できません。</string>
+    <string name="screenfiles_open_image_error">選択した画像を開けません。</string>
+    <string name="screenfiles_image_size_error">画像は1枚64 MiB以下にしてください。</string>
+    <string name="screenfiles_invalid_image_error">選択したファイルを画像として読み取れません。別の画像を選んでください。</string>
+    <string name="screenfiles_delete_error">保存した画像ファイルを削除できません。再試行してください。</string>
+</resources>

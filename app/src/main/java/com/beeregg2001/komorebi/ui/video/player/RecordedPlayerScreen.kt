@@ -2,6 +2,8 @@
 
 package com.beeregg2001.komorebi.ui.video.player
 
+import androidx.compose.ui.res.stringResource
+
 import android.os.Build
 import android.os.SystemClock
 import android.util.Log
@@ -153,6 +155,7 @@ internal fun RecordedPlayerScreen(
     videoPlayerViewModel: VideoPlayerViewModel,
     settingsViewModel: SettingsViewModel
 ) {
+    val context = LocalContext.current
     val initialProgram = program
     val recordedPlaybackFence = remember(recordedPlaybackToken, initialProgram.id) {
         RecordedPlaybackFence(
@@ -212,7 +215,7 @@ internal fun RecordedPlayerScreen(
             detailRequest.programId == initialProgram.id
     }
     val qualityLoadError = if (qualityReady && availableQualities.isEmpty()) {
-        "再生画質を読み込めませんでした。再試行してください。（QUALITY_LOAD）"
+        context.getString(com.beeregg2001.komorebi.R.string.video_quality_load_failed)
     } else null
     val entryError = containerDetailError ?: qualityLoadError
     val detailRetryFocusRequester = remember { FocusRequester() }
@@ -310,7 +313,7 @@ internal fun RecordedPlayerScreen(
             if (!hasShownDataBroadcastingHint) {
                 hasShownDataBroadcastingHint = true
                 onShowToast(
-                    "録画データ放送：方向キー2回で色ボタン（↑青 / →赤 / ↓緑 / ←黄）"
+                    context.getString(com.beeregg2001.komorebi.R.string.video_data_broadcast_hint)
                 )
             }
         }
@@ -642,17 +645,15 @@ internal fun RecordedPlayerScreen(
                 playbackPositionMs = currentPosition
                 videoPlayerViewModel.setHdrRenderMode(HdrToneMapping.RENDER_MODE_ORIGINAL)
                 onShowToast(
-                    "SDR 変換に失敗しました（HDR_TONE_MAPPING_UNSUPPORTED）。" +
-                        "テレビのデコーダーが変換要求を受け付けなかったため、" +
-                        "HLG そのままに戻して再生します。"
+                    context.getString(com.beeregg2001.komorebi.R.string.video_tone_mapping_failed)
                 )
                 return@rememberManagedExoPlayer PlayerErrorRecovery.Handled
             }
             if (tsRecoveryEnabled && error.isTsDamageError()) {
                 tsRecoveryPolicy.failureReason = if (error.errorCode == PlaybackException.ERROR_CODE_DECODING_FAILED) {
-                    "録画のデコードに失敗しました（${error.errorCodeName}）"
+                    context.getString(com.beeregg2001.komorebi.R.string.video_decode_failed, error.errorCodeName)
                 } else {
-                    "録画データを解析できませんでした（${error.errorCodeName}）"
+                    context.getString(com.beeregg2001.komorebi.R.string.video_parse_failed, error.errorCodeName)
                 }
                 tsRecoveryPolicy.pendingError = true
                 return@rememberManagedExoPlayer PlayerErrorRecovery.Handled
@@ -676,7 +677,7 @@ internal fun RecordedPlayerScreen(
                         return@rememberManagedExoPlayer PlayerErrorRecovery.Handled
                     }
                     isBuffering = false
-                    tsRecoveryFailure = "サーバーで映像の生成に失敗しました（HTTP $httpStatusCode）"
+                    tsRecoveryFailure = context.getString(com.beeregg2001.komorebi.R.string.video_generation_failed, httpStatusCode)
                     onShowControlsChange(true)
                     return@rememberManagedExoPlayer PlayerErrorRecovery.Handled
                 }
@@ -1157,7 +1158,7 @@ internal fun RecordedPlayerScreen(
         if (nextChapter != null) {
             performSeek(nextChapter.startTimeMs)
         } else {
-            onShowToast("次のチャプターはありません")
+            onShowToast(context.getString(com.beeregg2001.komorebi.R.string.video_no_next_chapter))
         }
     }
 
@@ -1192,7 +1193,7 @@ internal fun RecordedPlayerScreen(
             val targetMs = autoCmSkipTargetMs(getCurrentPositionMs(), chapters)
             if (targetMs != null) {
                 currentAutoCmSeek(targetMs)
-                currentAutoCmToast("自動CMスキップ: 本編へ移動しました")
+                currentAutoCmToast(context.getString(com.beeregg2001.komorebi.R.string.video_cm_skipped))
                 autoCmSkipCooldownUntilMs = SystemClock.elapsedRealtime() + 3_500L
             } else {
                 delay(500)
@@ -1614,7 +1615,7 @@ internal fun RecordedPlayerScreen(
         val clamped = PLAYBACK_SPEEDS.minByOrNull { kotlin.math.abs(it - speed) } ?: 1.0f
         vs.currentSpeed = clamped
         exoPlayer.setPlaybackSpeed(clamped)
-        onShowToast("速度: ${clamped}x")
+        onShowToast(context.getString(com.beeregg2001.komorebi.R.string.video_speed_changed, clamped))
         settingsViewModel.updateVideoPlaybackSpeed(clamped)
     }
     val toggleSpeed: () -> Unit = {
@@ -1667,7 +1668,7 @@ internal fun RecordedPlayerScreen(
             dataBroadcastingInput.reset()
             if (key == "data") {
                 if (!isDataBroadcastingAvailable) {
-                    onShowToast("録画データ放送は Raw MMT/TLV の BS4K/BS8K で利用できます")
+                    onShowToast(context.getString(com.beeregg2001.komorebi.R.string.video_data_broadcast_unavailable))
                 } else if (!isDataBroadcastingActive) {
                     openDataBroadcasting()
                 } else {
@@ -1803,9 +1804,9 @@ internal fun RecordedPlayerScreen(
         } else {
             onShowToast(
                 if (isRecordingChasePlayback) {
-                    "録画中のためサムネイルはまだ生成されていません"
+                    context.getString(com.beeregg2001.komorebi.R.string.video_thumbnail_recording)
                 } else {
-                    "サムネイルが生成されていません"
+                    context.getString(com.beeregg2001.komorebi.R.string.video_thumbnail_missing)
                 }
             )
         }
@@ -1816,7 +1817,7 @@ internal fun RecordedPlayerScreen(
         val next = PLAYBACK_SPEEDS[(idx + 1).coerceAtMost(PLAYBACK_SPEEDS.lastIndex)]
         vs.currentSpeed = next
         exoPlayer.setPlaybackSpeed(next)
-        onShowToast("速度: ${next}x")
+        onShowToast(context.getString(com.beeregg2001.komorebi.R.string.video_speed_changed, next))
         settingsViewModel.updateVideoPlaybackSpeed(next)
     }
     val speedDown: () -> Unit = {
@@ -1824,7 +1825,7 @@ internal fun RecordedPlayerScreen(
         val next = PLAYBACK_SPEEDS[(idx - 1).coerceAtLeast(0)]
         vs.currentSpeed = next
         exoPlayer.setPlaybackSpeed(next)
-        onShowToast("速度: ${next}x")
+        onShowToast(context.getString(com.beeregg2001.komorebi.R.string.video_speed_changed, next))
         settingsViewModel.updateVideoPlaybackSpeed(next)
     }
     val selectQuality: (StreamQuality) -> Unit = selectQuality@ { quality ->
@@ -1850,10 +1851,11 @@ internal fun RecordedPlayerScreen(
     val toggleComment: () -> Unit = {
         toggleRecordedComment(vs, onShowToast)
     }
+    val labelContext = LocalContext.current
     val toggleCmSkipMode: () -> Unit = {
         val nextMode = cmSkipMode.next()
         settingsViewModel.setCmSkipMode(nextMode)
-        onShowToast("CMスキップ: ${nextMode.displayLabel}")
+        onShowToast(labelContext.getString(com.beeregg2001.komorebi.R.string.video_cm_skip_changed, labelContext.getString(nextMode.displayLabel)))
     }
     val toggleHdrRenderMode: () -> Unit = {
         val nextMode = nextRecordedHdrRenderMode(hdrRenderMode)
@@ -2145,8 +2147,7 @@ internal fun RecordedPlayerScreen(
             ) {
                 Column(Modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     androidx.tv.material3.Text(
-                        if (containerDetailError != null) "録画のファイル形式を確認できませんでした。"
-                        else "再生画質を読み込めませんでした。",
+                        stringResource(if (containerDetailError != null) com.beeregg2001.komorebi.R.string.video_container_failed else com.beeregg2001.komorebi.R.string.video_quality_failed),
                         color = Color.White
                     )
                     Spacer(Modifier.height(8.dp))

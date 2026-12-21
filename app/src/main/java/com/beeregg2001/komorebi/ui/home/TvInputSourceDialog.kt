@@ -1,4 +1,6 @@
 package com.beeregg2001.komorebi.ui.home
+import androidx.compose.ui.res.stringResource
+import com.beeregg2001.komorebi.R
 
 import android.content.pm.PackageManager
 import android.media.tv.TvInputInfo
@@ -140,7 +142,7 @@ fun TvInputSourceDialog(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            error = "TV入力を取得できません: ${e.message}"
+            error = context.getString(R.string.home_tv_input_error, e.message)
         } finally {
             loading = false
         }
@@ -213,7 +215,7 @@ fun TvInputSourceDialog(
                                 modifier = Modifier.size(22.dp),
                             )
                             Text(
-                                text = "入力切替",
+                                text = stringResource(R.string.home_ui_9),
                                 style = MaterialTheme.typography.headlineSmall,
                                 fontWeight = FontWeight.Bold,
                                 color = colors.textPrimary,
@@ -230,7 +232,7 @@ fun TvInputSourceDialog(
                             if (loading && ports.isEmpty() && tunerChannels.isEmpty()) {
                                 item(key = "loading") {
                                     Text(
-                                        text = "TV入力を読み込み中…",
+                                        text = stringResource(R.string.home_ui_10),
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = colors.textSecondary,
                                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp),
@@ -256,7 +258,7 @@ fun TvInputSourceDialog(
                                 (!showTunerChannels || visibleTunerInputs.isEmpty())) {
                                 item(key = "empty") {
                                     Text(
-                                        text = "利用可能なTV入力がありません。",
+                                        text = stringResource(R.string.home_ui_11),
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = colors.textSecondary,
                                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp),
@@ -289,7 +291,7 @@ fun TvInputSourceDialog(
                                     TvInputDrawerRow(
                                         label = channel.name,
                                         icon = passthroughIcon(inputsById[rawInputId]),
-                                        statusBadge = if (isConnected) "接続中" else null,
+                                        statusBadge = if (isConnected) stringResource(R.string.home_extra_kanji_2) else null,
                                         isConnected = isConnected,
                                         onClick = { onOpenChannel(channel) },
                                         modifier = if (isFirst) Modifier.focusRequester(firstItemFocus) else Modifier,
@@ -302,9 +304,9 @@ fun TvInputSourceDialog(
                                     val isFirst = !firstAssigned
                                     if (isFirst) firstAssigned = true
                                     TvInputDrawerRow(
-                                        label = "TV番組一覧を許可",
+                                        label = stringResource(R.string.home_detail_20),
                                         icon = Icons.Default.LockOpen,
-                                        statusBadge = "未許可",
+                                        statusBadge = stringResource(R.string.home_extra_kanji_3),
                                         onClick = { permission.launch(TifInput.READ_LISTINGS_PERMISSION) },
                                         modifier = if (isFirst) Modifier.focusRequester(firstItemFocus) else Modifier,
                                     )
@@ -318,7 +320,7 @@ fun TvInputSourceDialog(
                                         DrawerSectionLabel(TifInput.label(context, input))
                                         if (granted && !loading && error == null && matches.isEmpty()) {
                                             Text(
-                                                text = "チャンネル未登録",
+                                                text = stringResource(R.string.home_ui_12),
                                                 style = MaterialTheme.typography.bodySmall,
                                                 color = colors.textMuted,
                                                 modifier = Modifier.padding(start = 6.dp, top = 2.dp),
@@ -351,7 +353,7 @@ fun TvInputSourceDialog(
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
                             DrawerFooterAction(
-                                label = "再読み込み",
+                                label = stringResource(R.string.home_detail_21),
                                 icon = Icons.Default.Refresh,
                                 onClick = { generation++ },
                                 modifier = Modifier
@@ -360,7 +362,7 @@ fun TvInputSourceDialog(
                             )
                             if (onSystemPicker != null) {
                                 DrawerFooterAction(
-                                    label = "端末設定",
+                                    label = stringResource(R.string.home_extra_kanji_4),
                                     icon = Icons.Default.Input,
                                     onClick = onSystemPicker,
                                     modifier = Modifier.weight(1f),

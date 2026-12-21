@@ -1,0 +1,29 @@
+<resources>
+    <string name="epg_more_1">編輯自動預約條件</string>
+    <string name="epg_more_2">啟用此條件</string>
+    <string name="epg_more_3">追蹤關鍵字</string>
+    <string name="epg_more_4">追蹤基準 (時間篩選)</string>
+    <string name="epg_more_5">開啟詳細設定</string>
+    <string name="epg_more_6">刪除</string>
+    <string name="epg_more_7">取消</string>
+    <string name="epg_more_8">儲存</string>
+    <string name="epg_more_9">找不到可預約的節目</string>
+    <string name="epg_more_10">時間未知</string>
+    <string name="epg_more_11">刪除條件</string>
+    <string name="epg_more_12">同時刪除相關錄影預約</string>
+    <string name="epg_more_13">徹底刪除</string>
+    <string name="epg_more_14">選擇小時</string>
+    <string name="epg_more_15">選擇分鐘</string>
+    <string name="epg_more_16">EPG 預約 (關鍵字自動預約)</string>
+    <string name="epg_more_17">依此條件預約</string>
+    <string name="epg_more_18">返回</string>
+    <string name="epg_more_19">搜尋節目</string>
+    <string name="epg_more_20">關閉</string>
+    <string name="epg_more_21">輸入未來的節目名或演出者…</string>
+    <string name="epg_more_22">執行搜尋</string>
+    <string name="epg_more_23">所有預約</string>
+    <string name="epg_more_24">一般預約</string>
+    <string name="epg_more_25">關鍵字自動預約</string>
+    <string name="epg_more_26">目前沒有已預約的節目。</string>
+    <string name="epg_more_27">目前沒有手動預約的節目。</string>
+</resources>

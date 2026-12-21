@@ -2,6 +2,8 @@
 
 package com.beeregg2001.komorebi.ui.setting
 
+import com.beeregg2001.komorebi.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -56,12 +58,7 @@ object DeepTvItemIndex {
     const val COUNT = 12
 }
 
-private enum class DeepTvSubPage(val title: String) {
-    ROOT(AppStrings.SETTINGS_CATEGORY_DEEP_TV),
-    HOME_CHANNELS("ホーム画面連携"),
-    REMOTE("TVリモコン操作"),
-    TIF("TV入力（TIF）統合"),
-}
+private enum class DeepTvSubPage { ROOT, HOME_CHANNELS, REMOTE, TIF }
 
 @Composable
 fun DeepTvIntegrationSettingsContent(
@@ -131,16 +128,16 @@ fun DeepTvIntegrationSettingsContent(
     }
 
     val tifStatusValue = when {
-        lockedByMainSystem -> "ON（メインシステム）"
-        !supported -> "非対応"
+        lockedByMainSystem -> stringResource(R.string.setting_text_f250ba4168c1)
+        !supported -> stringResource(R.string.setting_text_12ea2ab16346)
         enabled -> "ON"
         else -> "OFF"
     }
     val tifStatusNote = when {
-        lockedByMainSystem -> "メインシステムがTV入力のため無効にできません。接続設定でメインシステムを変更してください。"
-        !supported -> "この端末では Android TV Input Framework 対応の外部入力・チューナーが検出されなかったため利用できません。"
-        enabled -> "ホーム右上の「TV入力」やメインシステム選択から、HDMI外部入力・TVチャンネルをアプリ内で開きます。"
-        else -> "アプリ内のTV入力統合はオフです。ホーム右上の「TV入力」はテレビ標準の入力切替アプリを起動します。"
+        lockedByMainSystem -> stringResource(R.string.setting_text_c90e01ea8eb0)
+        !supported -> stringResource(R.string.setting_text_f79519f4d864)
+        enabled -> stringResource(R.string.setting_text_825c730f281c)
+        else -> stringResource(R.string.setting_text_c0aaad288c06)
     }
     val effectiveBgMode = if (!pipSupported && features.backgroundPlaybackMode == BackgroundPlaybackMode.PIP) {
         BackgroundPlaybackMode.OFF
@@ -165,7 +162,12 @@ fun DeepTvIntegrationSettingsContent(
         verticalArrangement = Arrangement.spacedBy(24.dp),
     ) {
         Text(
-            text = subPage.title,
+            text = when (subPage) {
+                DeepTvSubPage.ROOT -> AppStrings.SETTINGS_CATEGORY_DEEP_TV
+                DeepTvSubPage.HOME_CHANNELS -> stringResource(R.string.setting_text_9f1693672a06)
+                DeepTvSubPage.REMOTE -> stringResource(R.string.setting_text_d5b4aa33f748)
+                DeepTvSubPage.TIF -> stringResource(R.string.setting_text_ef373d9a022a)
+            },
             style = MaterialTheme.typography.headlineMedium,
             color = colors.textPrimary,
             fontWeight = FontWeight.Bold,
@@ -173,9 +175,9 @@ fun DeepTvIntegrationSettingsContent(
 
         when (subPage) {
             DeepTvSubPage.ROOT -> {
-                SettingsSection("バックグラウンド再生・PiP") {
+                SettingsSection(stringResource(R.string.setting_text_355c14b75ae3)) {
                     SettingItem(
-                        title = "バックグラウンド再生動作",
+                        title = stringResource(R.string.setting_text_281da7dce794),
                         value = effectiveBgMode.label,
                         icon = Icons.Default.PictureInPictureAlt,
                         modifier = Modifier.settingItemFocus(
@@ -192,19 +194,19 @@ fun DeepTvIntegrationSettingsContent(
                     SettingSectionNote(
                         when (effectiveBgMode) {
                             BackgroundPlaybackMode.PIP ->
-                                "再生中にホーム移動するとOS標準の小窓（PiP）で再生を継続します。"
+                                stringResource(R.string.setting_text_7bb246682f59)
                             BackgroundPlaybackMode.AUDIO_ONLY ->
-                                "他のアプリ操作中やホーム画面でも音声のみ再生を継続します（TIF外部入力は非対応）。"
+                                stringResource(R.string.setting_text_178271c673fe)
                             BackgroundPlaybackMode.OFF ->
-                                "ホーム移動や本体スタンバイ時に再生を停止します。"
+                                stringResource(R.string.setting_text_713556e33d75)
                         }
                     )
                 }
 
-                SettingsSection("Android TV 連携") {
+                SettingsSection(stringResource(R.string.setting_text_47817daadb3b)) {
                     SettingItem(
-                        title = "ホーム画面連携",
-                        value = if (homeEnabledCount == 0) "OFF" else "Watch Next・チャンネル（$homeEnabledCount/4）",
+                        title = stringResource(R.string.setting_text_9f1693672a06),
+                        value = if (homeEnabledCount == 0) "OFF" else stringResource(R.string.setting_text_96b34b30f357 , homeEnabledCount),
                         icon = Icons.Default.Home,
                         modifier = Modifier.settingItemFocus(
                             requester = hubHomeChannelsR,
@@ -218,8 +220,8 @@ fun DeepTvIntegrationSettingsContent(
                         },
                     )
                     SettingItem(
-                        title = "TVリモコン操作",
-                        value = if (remoteEnabledCount == 0) "OFF" else "$remoteEnabledCount/2 有効",
+                        title = stringResource(R.string.setting_text_d5b4aa33f748),
+                        value = if (remoteEnabledCount == 0) "OFF" else stringResource(R.string.setting_text_8282ede77284 , remoteEnabledCount),
                         icon = Icons.Default.SettingsRemote,
                         modifier = Modifier.settingItemFocus(
                             requester = hubRemoteR,
@@ -233,7 +235,7 @@ fun DeepTvIntegrationSettingsContent(
                         },
                     )
                     SettingItem(
-                        title = "TV入力（TIF）統合",
+                        title = stringResource(R.string.setting_text_ef373d9a022a),
                         value = tifStatusValue,
                         icon = Icons.Default.SettingsInputHdmi,
                         modifier = Modifier.settingItemFocus(
@@ -249,7 +251,7 @@ fun DeepTvIntegrationSettingsContent(
                     )
                 }
 
-                SettingsSection("アクセス許可") {
+                SettingsSection(stringResource(R.string.setting_text_7f8861c2d4c2)) {
                     CastAccessSettings(
                         modifier = Modifier.settingItemFocus(
                             requester = itemRs[DeepTvItemIndex.CAST_ACCESS],
@@ -263,7 +265,7 @@ fun DeepTvIntegrationSettingsContent(
 
             DeepTvSubPage.HOME_CHANNELS -> {
                 SettingSubPageBackRow(
-                    title = "TV統合に戻る",
+                    title = stringResource(R.string.setting_text_47744b35e704),
                     requester = backRowR,
                     sidebarR = sidebarR,
                     downR = itemRs[DeepTvItemIndex.WATCH_NEXT],
@@ -271,10 +273,10 @@ fun DeepTvIntegrationSettingsContent(
                     onBack = ::returnToRoot,
                 )
 
-                SettingsSection("Watch Next（次に観る）連携") {
+                SettingsSection(stringResource(R.string.setting_text_33a157759510)) {
                     val nextEpisodeDown = itemRs[DeepTvItemIndex.PREVIEW_LIVE]
                     SettingItem(
-                        title = "Watch Next に番組を表示",
+                        title = stringResource(R.string.setting_text_f90c4746e303),
                         value = if (features.watchNextEnabled) "ON" else "OFF",
                         icon = Icons.Default.QueuePlayNext,
                         modifier = Modifier.settingItemFocus(
@@ -289,7 +291,7 @@ fun DeepTvIntegrationSettingsContent(
                         },
                     )
                     SettingItem(
-                        title = "シリーズ視聴完了時に次のエピソードを提案",
+                        title = stringResource(R.string.setting_text_b6a1b77b4a54),
                         value = if (features.watchNextNextEpisodeEnabled) "ON" else "OFF",
                         icon = Icons.Default.SkipNext,
                         enabled = features.watchNextEnabled,
@@ -304,12 +306,12 @@ fun DeepTvIntegrationSettingsContent(
                             onToggleFeature(DeepTvFeature.WATCH_NEXT_NEXT_EPISODE)
                         },
                     )
-                    SettingSectionNote("Android TV / Google TV ホームの「次に観る」に、視聴中の録画・新着録画・シリーズの次回エピソードを自動登録します。")
+                    SettingSectionNote(stringResource(R.string.setting_text_aa82ae19a68a))
                 }
 
-                SettingsSection("ホーム画面チャンネル公開") {
+                SettingsSection(stringResource(R.string.setting_text_c05015265ced)) {
                     SettingItem(
-                        title = "「放送中の番組（ライブ）」チャンネルを公開",
+                        title = stringResource(R.string.setting_text_35a4fbda3bf7),
                         value = if (features.previewLiveEnabled) "ON" else "OFF",
                         icon = Icons.Default.LiveTv,
                         modifier = Modifier.settingItemFocus(
@@ -324,7 +326,7 @@ fun DeepTvIntegrationSettingsContent(
                         },
                     )
                     SettingItem(
-                        title = "「新着録画」チャンネルを公開",
+                        title = stringResource(R.string.setting_text_65d005c80d79),
                         value = if (features.previewRecordingsEnabled) "ON" else "OFF",
                         icon = Icons.Default.VideoLibrary,
                         modifier = Modifier.settingItemFocus(
@@ -338,13 +340,13 @@ fun DeepTvIntegrationSettingsContent(
                             onToggleFeature(DeepTvFeature.PREVIEW_RECORDINGS)
                         },
                     )
-                    SettingSectionNote("Android TV ホーム画面に専用チャンネル行を追加します。オフにするとホーム画面から該当チャンネルを削除します。")
+                    SettingSectionNote(stringResource(R.string.setting_text_fc8b8ad211db))
                 }
             }
 
             DeepTvSubPage.REMOTE -> {
                 SettingSubPageBackRow(
-                    title = "TV統合に戻る",
+                    title = stringResource(R.string.setting_text_47744b35e704),
                     requester = backRowR,
                     sidebarR = sidebarR,
                     downR = itemRs[DeepTvItemIndex.REMOTE_KEYS],
@@ -352,9 +354,9 @@ fun DeepTvIntegrationSettingsContent(
                     onBack = ::returnToRoot,
                 )
 
-                SettingsSection("TVリモコン操作") {
+                SettingsSection(stringResource(R.string.setting_text_d5b4aa33f748)) {
                     SettingItem(
-                        title = "専用キーショートカット（番組表・録画・テレビ）",
+                        title = stringResource(R.string.setting_text_a8ffabdc541a),
                         value = if (features.remoteShortcutKeysEnabled) "ON" else "OFF",
                         icon = Icons.Default.SettingsRemote,
                         modifier = Modifier.settingItemFocus(
@@ -369,7 +371,7 @@ fun DeepTvIntegrationSettingsContent(
                         },
                     )
                     SettingItem(
-                        title = "数字キー（0〜9）で直接選局",
+                        title = stringResource(R.string.setting_text_0ef2b13a6a1e),
                         value = if (features.remoteNumberTuningEnabled) "ON" else "OFF",
                         icon = Icons.Default.Dialpad,
                         modifier = Modifier.settingItemFocus(
@@ -383,14 +385,14 @@ fun DeepTvIntegrationSettingsContent(
                             onToggleFeature(DeepTvFeature.REMOTE_NUMBER_TUNING)
                         },
                     )
-                    SettingSectionNote("リモコンの「番組表」「録画」「テレビ」ボタンでの直接移動や、数字ボタン（リモコン番号 1〜12 / 3桁チャンネル番号）でのダイレクト選局を有効にします。")
+                    SettingSectionNote(stringResource(R.string.setting_text_18ee461f6463))
                 }
             }
 
             DeepTvSubPage.TIF -> {
                 val toggleDown = if (expanded) itemRs[DeepTvItemIndex.TIF_SHOW_TUNERS] else FocusRequester.Cancel
                 SettingSubPageBackRow(
-                    title = "TV統合に戻る",
+                    title = stringResource(R.string.setting_text_47744b35e704),
                     requester = backRowR,
                     sidebarR = sidebarR,
                     downR = if (!lockedByMainSystem) itemRs[DeepTvItemIndex.TIF_TOGGLE] else toggleDown,
@@ -398,9 +400,9 @@ fun DeepTvIntegrationSettingsContent(
                     onBack = ::returnToRoot,
                 )
 
-                SettingsSection("外部入力・内蔵チューナー（TIF）") {
+                SettingsSection(stringResource(R.string.setting_text_6f19f12d1e33)) {
                     SettingItem(
-                        title = "TV入力（TIF）統合を有効にする",
+                        title = stringResource(R.string.setting_text_a04572253d6d),
                         value = tifStatusValue,
                         icon = Icons.Default.SettingsInputHdmi,
                         enabled = !lockedByMainSystem,
@@ -419,9 +421,9 @@ fun DeepTvIntegrationSettingsContent(
                 }
 
                 if (expanded) {
-                    SettingsSection("表示・動作設定") {
+                    SettingsSection(stringResource(R.string.setting_text_bb7ec3db7d9a)) {
                         SettingItem(
-                            title = "入力ソースにテレビ信号を表示",
+                            title = stringResource(R.string.setting_text_4d884ef9ff3d),
                             value = if (showTunerInputs) "ON" else "OFF",
                             icon = Icons.Default.FilterList,
                             modifier = Modifier.settingItemFocus(
@@ -436,7 +438,7 @@ fun DeepTvIntegrationSettingsContent(
                             },
                         )
                         SettingItem(
-                            title = "チャンネル未登録のTV入力を非表示",
+                            title = stringResource(R.string.setting_text_e977042bcd7b),
                             value = if (hideEmptyInputs) "ON" else "OFF",
                             icon = Icons.Default.FilterList,
                             modifier = Modifier.settingItemFocus(
@@ -451,7 +453,7 @@ fun DeepTvIntegrationSettingsContent(
                             },
                         )
                         SettingItem(
-                            title = "TV入力の信号なし表示",
+                            title = stringResource(R.string.setting_text_115ef1f8bee5),
                             value = noSignalStyle.label,
                             icon = Icons.Default.Tv,
                             modifier = Modifier.settingItemFocus(
@@ -467,7 +469,7 @@ fun DeepTvIntegrationSettingsContent(
                         )
                     }
 
-                    SettingsSection("TV入力ソース管理") {
+                    SettingsSection(stringResource(R.string.setting_text_6764940ace91)) {
                         TifInputSettings(
                             onRefresh = onRefreshTif,
                             first = tifFirst,

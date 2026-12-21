@@ -1,5 +1,8 @@
 package com.beeregg2001.komorebi.ui.video.player
 
+import android.content.Context
+import com.beeregg2001.komorebi.R
+
 import com.beeregg2001.komorebi.data.model.RecordedProgram
 import com.beeregg2001.komorebi.common.ProgramTimeFormatter
 import com.beeregg2001.komorebi.ui.player.formatPlayerDurationSeconds
@@ -14,9 +17,7 @@ import java.util.Locale
 /**
  * Formats static metadata already present on [RecordedProgram] for the player information panel.
  *
- * This deliberately has no Compose or Android dependency so the overlay can render it without
- * doing date parsing during composition, and malformed timestamps from a backend cannot break
- * playback controls.
+ * The overlay retains the formatted rows to avoid repeating date parsing during composition.
  */
 internal data class PlaybackProgramInfoRow(
     val label: String,
@@ -25,32 +26,33 @@ internal data class PlaybackProgramInfoRow(
 
 /** Row API used by the detailed program-information panel. */
 internal object PlaybackProgramInfoFormatter {
-    fun format(program: RecordedProgram, timeFormat: String): List<PlaybackProgramInfoRow> =
-        formatPlaybackProgramMetaRows(program, timeFormat, ZoneId.systemDefault())
+    fun format(context: Context, program: RecordedProgram, timeFormat: String): List<PlaybackProgramInfoRow> =
+        formatPlaybackProgramMetaRows(context, program, timeFormat, ZoneId.systemDefault())
 }
 
 private fun formatPlaybackProgramMetaRows(
+    context: Context,
     program: RecordedProgram,
     timeFormat: String,
     zoneId: ZoneId
 ): List<PlaybackProgramInfoRow> = buildList {
-    formatChannel(program)?.let { add(PlaybackProgramInfoRow("チャンネル", it)) }
+    formatChannel(program)?.let { add(PlaybackProgramInfoRow(context.getString(R.string.video_info_channel), it)) }
     formatBroadcastTime(program.startTime, program.endTime, timeFormat, zoneId, includeEndDateOnCrossDate = false)
-        ?.let { add(PlaybackProgramInfoRow("放送日時", it)) }
+        ?.let { add(PlaybackProgramInfoRow(context.getString(R.string.video_info_broadcast_time), it)) }
     val actualStart = program.recordedVideo.recordingStartTime.orEmpty()
     val actualEnd = program.recordedVideo.recordingEndTime.orEmpty()
     val startKnown = parseDateTime(actualStart, zoneId) != null
     val endKnown = parseDateTime(actualEnd, zoneId) != null
     val actual = when {
         startKnown && endKnown -> formatBroadcastTime(actualStart, actualEnd, timeFormat.takeUnless { it == "28H" } ?: "24H", zoneId, includeEndDateOnCrossDate = true)!!
-        startKnown -> "${formatBroadcastTime(actualStart, "", timeFormat.takeUnless { it == "28H" } ?: "24H", zoneId, includeEndDateOnCrossDate = true)} - 終了時刻未記録"
-        endKnown -> "開始時刻未記録 - ${formatBroadcastTime(actualEnd, "", timeFormat.takeUnless { it == "28H" } ?: "24H", zoneId, includeEndDateOnCrossDate = true)}"
-        else -> "記録されていません"
+        startKnown -> context.getString(R.string.video_info_end_missing, formatBroadcastTime(actualStart, "", timeFormat.takeUnless { it == "28H" } ?: "24H", zoneId, includeEndDateOnCrossDate = true))
+        endKnown -> context.getString(R.string.video_info_start_missing, formatBroadcastTime(actualEnd, "", timeFormat.takeUnless { it == "28H" } ?: "24H", zoneId, includeEndDateOnCrossDate = true))
+        else -> context.getString(R.string.video_info_not_recorded)
     }
-    add(PlaybackProgramInfoRow("実際の録画日時", actual))
+    add(PlaybackProgramInfoRow(context.getString(R.string.video_info_actual_time), actual))
     formatDuration(program.recordedVideo.duration.takeIf { it > 0.0 } ?: program.duration)
-        ?.let { add(PlaybackProgramInfoRow("長さ", it)) }
-    formatStatus(program)?.let { add(PlaybackProgramInfoRow("状態", it)) }
+        ?.let { add(PlaybackProgramInfoRow(context.getString(R.string.video_info_length), it)) }
+    formatStatus(context, program)?.let { add(PlaybackProgramInfoRow(context.getString(R.string.video_info_status), it)) }
 }
 
 private fun formatChannel(program: RecordedProgram): String? {
@@ -104,9 +106,9 @@ private fun formatDuration(seconds: Double): String? {
     return formatPlayerDurationSeconds(seconds.toLong())
 }
 
-private fun formatStatus(program: RecordedProgram): String? = buildList {
+private fun formatStatus(context: Context, program: RecordedProgram): String? = buildList {
     if (program.isRecording || program.recordedVideo.status.equals("Recording", ignoreCase = true)) {
-        add("録画中")
+        add(context.getString(R.string.video_info_recording))
     }
-    if (program.isPartiallyRecorded) add("部分録画")
+    if (program.isPartiallyRecorded) add(context.getString(R.string.video_info_partial))
 }.joinToString(" ・ ").ifEmpty { null }

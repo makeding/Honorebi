@@ -2,6 +2,9 @@
 
 package com.beeregg2001.komorebi.ui.video.smb.subtitle
 
+import androidx.compose.ui.res.stringResource
+import com.beeregg2001.komorebi.R
+
 import android.view.KeyEvent
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -66,7 +69,7 @@ fun SmbSubtitlePanel(
     shiftMs: Long = 0L,
     subtitleStyle: SmbSubtitleStyle = SmbSubtitleStyle.OUTLINE,
     subtitleSize: SmbSubtitleSize = SmbSubtitleSize.MEDIUM,
-    title: String = "字幕設定 (SMB)",
+    title: String = stringResource(R.string.video_subtitle_settings),
     showExternalPicker: Boolean = true,
     showShiftControl: Boolean = true,
     audioSection: (@Composable () -> Unit)? = null,
@@ -144,14 +147,14 @@ fun SmbSubtitlePanel(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Text(
-                    text = "字幕トラック",
+                    text = stringResource(R.string.video_ui_80832c2d100a),
                     style = MaterialTheme.typography.labelLarge,
                     color = Color.White.copy(alpha = 0.72f),
                 )
 
                 val isOff = !isSubtitleEnabled || activeTrack == null
                 SubtitleTrackRow(
-                    title = "オフ (OFF)",
+                    title = stringResource(R.string.video_ui_aa51716c7cf9),
                     badge = "",
                     selected = isOff,
                     selectedTint = selectedTint,
@@ -163,7 +166,7 @@ fun SmbSubtitlePanel(
                     val isSelected = isSubtitleEnabled && track.id == selectedTrackId
                     SubtitleTrackRow(
                         title = "Sub ${index + 1} · ${track.label}",
-                        badge = track.sourceType.badge,
+                        badge = stringResource(track.sourceType.badge),
                         selected = isSelected,
                         selectedTint = selectedTint,
                         onClick = { onSelectTrack(track) },
@@ -174,12 +177,12 @@ fun SmbSubtitlePanel(
                 if (showExternalPicker) {
                     Spacer(Modifier.height(6.dp))
                     Text(
-                        text = "外部字幕を読み込む",
+                        text = stringResource(R.string.video_ui_0d9266118b80),
                         style = MaterialTheme.typography.labelLarge,
                         color = Color.White.copy(alpha = 0.72f),
                     )
                     PanelActionRow(
-                        title = "SMB フォルダから .ass / .srt を選択…",
+                        title = stringResource(R.string.video_ui_b841b47b828b),
                         subtitle = null,
                         icon = Icons.Default.FolderOpen,
                         enabled = true,
@@ -190,16 +193,16 @@ fun SmbSubtitlePanel(
                 if (showShiftControl) {
                     Spacer(Modifier.height(6.dp))
                     Text(
-                        text = "タイミング調整 (Shift)",
+                        text = stringResource(R.string.video_ui_4c6d26687d08),
                         style = MaterialTheme.typography.labelLarge,
                         color = Color.White.copy(alpha = 0.72f),
                     )
                     PanelActionRow(
-                        title = "タイミングを調整（現在: ${formatSubtitleShift(shiftMs)}）",
+                        title = stringResource(R.string.video_subtitle_adjust, formatSubtitleShift(shiftMs)),
                         subtitle = if (canShift) {
-                            "画面を見ながらリアルタイムで微調整"
+                            stringResource(R.string.video_subtitle_adjust_live)
                         } else {
-                            "外部 .ass / .srt 選択時に利用できます"
+                            stringResource(R.string.video_subtitle_adjust_external)
                         },
                         icon = Icons.Default.Schedule,
                         enabled = canShift,
@@ -219,20 +222,20 @@ fun SmbSubtitlePanel(
 
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    text = "スタイル設定",
+                    text = stringResource(R.string.video_ui_18c8141edd8f),
                     style = MaterialTheme.typography.labelLarge,
                     color = Color.White.copy(alpha = 0.72f),
                 )
                 PanelActionRow(
-                    title = "字幕の標準スタイル: ${subtitleStyle.label}",
-                    subtitle = "一部の字幕は元のスタイルを優先",
+                    title = stringResource(R.string.video_subtitle_style, stringResource(subtitleStyle.label)),
+                    subtitle = stringResource(R.string.video_ui_ecd8f252a350),
                     icon = Icons.Default.Palette,
                     enabled = true,
                     onClick = onCycleStyle,
                 )
                 PanelActionRow(
-                    title = "文字サイズ: ${subtitleSize.label}",
-                    subtitle = "押して切り替え（小 / 標準 / 大 / 特大）",
+                    title = stringResource(R.string.video_subtitle_size, stringResource(subtitleSize.label)),
+                    subtitle = stringResource(R.string.video_ui_a3c6da87c8a4),
                     icon = Icons.Default.FormatSize,
                     enabled = true,
                     onClick = onCycleSize,
@@ -257,7 +260,7 @@ fun SmbSubtitlePanel(
                     ) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null)
                         Spacer(Modifier.width(10.dp))
-                        Text("戻る", fontWeight = FontWeight.Medium)
+                        Text(stringResource(R.string.video_text_8fc7f899161b), fontWeight = FontWeight.Medium)
                     }
                 }
             }

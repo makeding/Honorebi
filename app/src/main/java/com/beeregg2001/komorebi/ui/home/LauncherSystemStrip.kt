@@ -2,6 +2,9 @@
 
 package com.beeregg2001.komorebi.ui.home
 
+import androidx.compose.ui.res.stringResource
+import com.beeregg2001.komorebi.R
+
 import android.os.Build
 import androidx.annotation.RequiresApi
 import androidx.compose.animation.AnimatedVisibility
@@ -193,14 +196,14 @@ internal fun NetworkStatusButton(
     val hasServerFailure = status.isAvailable && connectionFeedbackKind != HomeConnectionFeedbackKind.Hidden
     val isAlertState = !status.isAvailable || hasServerFailure
     val (icon, description) = when {
-        !status.isAvailable -> Icons.Default.WifiOff to "オフライン。Wi-Fi 設定"
+        !status.isAvailable -> Icons.Default.WifiOff to stringResource(R.string.home_network_offline)
         connectionFeedbackKind == HomeConnectionFeedbackKind.Recovering ->
-            Icons.Default.CloudOff to "サーバーへの接続を確認しています。Wi-Fi 設定"
-        hasServerFailure -> Icons.Default.CloudOff to "サーバーに接続できません。Wi-Fi 設定"
-        status.transport == NetworkTransport.WIFI -> Icons.Default.Wifi to "Wi-Fi 設定"
-        status.transport == NetworkTransport.ETHERNET -> Icons.Default.SettingsEthernet to "有線ネットワーク設定"
-        status.transport == NetworkTransport.OTHER -> Icons.Default.Wifi to "ネットワーク設定"
-        else -> Icons.Default.WifiOff to "オフライン。Wi-Fi 設定"
+            Icons.Default.CloudOff to stringResource(R.string.home_network_checking)
+        hasServerFailure -> Icons.Default.CloudOff to stringResource(R.string.home_network_server_error)
+        status.transport == NetworkTransport.WIFI -> Icons.Default.Wifi to stringResource(R.string.home_network_wifi)
+        status.transport == NetworkTransport.ETHERNET -> Icons.Default.SettingsEthernet to stringResource(R.string.home_network_ethernet)
+        status.transport == NetworkTransport.OTHER -> Icons.Default.Wifi to stringResource(R.string.home_network_settings)
+        else -> Icons.Default.WifiOff to stringResource(R.string.home_network_offline)
     }
 
     Surface(
@@ -254,7 +257,7 @@ internal fun NotificationBellButton(
     val focusSpec = tvCardFocus(TvCardFamily.SYSTEM_ICON)
     val hasNotifications = notificationCount > 0
     val icon = if (hasNotifications) Icons.Default.Notifications else Icons.Default.NotificationsNone
-    val description = if (hasNotifications) "通知・メディア（${notificationCount}件）" else "通知・メディア"
+    val description = if (hasNotifications) stringResource(R.string.home_notification_count, notificationCount) else stringResource(R.string.home_notifications)
 
     Surface(
         onClick = onClick,
@@ -418,7 +421,7 @@ internal fun LauncherSystemStrip(
     ) {
         if (hasMediaPill) {
             val pillLabel = when (mediaPillState) {
-                is LauncherMediaPillState.InternalMiniPlayer -> mediaPillState.label
+                is LauncherMediaPillState.InternalMiniPlayer -> if (mediaPillState.label.isBlank()) stringResource(R.string.service_now_playing) else mediaPillState.label
                 is LauncherMediaPillState.ExternalMedia -> mediaPillState.displayLabel
                 LauncherMediaPillState.None -> ""
             }
@@ -490,7 +493,7 @@ internal fun LauncherSystemStrip(
         ) {
             if (showInputSource) {
                 PinnedSystemAppButton(
-                    label = "TV入力",
+                    label = stringResource(R.string.home_extra_kanji_1),
                     focusRequester = inputSourceFocusRequester,
                     leftFocusRequester = if (hasMediaPill) {
                         returnPlayerFocusRequester
@@ -544,7 +547,7 @@ internal fun LauncherSystemStrip(
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Icon(
                         imageVector = Icons.Default.Settings,
-                        contentDescription = "システム設定",
+                        contentDescription = stringResource(R.string.home_system_settings),
                         modifier = Modifier.size(24.dp),
                     )
                 }

@@ -2,6 +2,9 @@
 
 package com.beeregg2001.komorebi.ui.video.components
 
+import androidx.compose.ui.res.stringResource
+import com.beeregg2001.komorebi.R
+
 import android.os.Build
 import androidx.annotation.RequiresApi
 import androidx.compose.foundation.BorderStroke
@@ -95,7 +98,7 @@ fun RecordCapturesContent(
                         ),
                     ) {
                         Text(
-                            text = "すべて（タイムライン順）",
+                            text = stringResource(R.string.video_ui_cad6ea1f2ad7),
                             style = MaterialTheme.typography.labelMedium,
                             modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
                         )
@@ -152,12 +155,12 @@ fun RecordCapturesContent(
                         modifier = Modifier.size(44.dp),
                     )
                     Text(
-                        text = "保存されたキャプチャはありません",
+                        text = stringResource(R.string.video_ui_cbdcb392d292),
                         style = MaterialTheme.typography.titleMedium,
                         color = colors.textSecondary,
                     )
                     Text(
-                        text = "再生メニューの「キャプチャ撮影」から現在の画面を保存できます",
+                        text = stringResource(R.string.video_ui_518293b0d6dd),
                         style = MaterialTheme.typography.bodyMedium,
                         color = colors.textMuted,
                     )
@@ -232,7 +235,7 @@ fun RecordCapturesContent(
                                 verticalArrangement = Arrangement.spacedBy(3.dp),
                             ) {
                                 Text(
-                                    text = program?.title?.takeIf { it.isNotBlank() } ?: "番組情報なし",
+                                    text = program?.title?.takeIf { it.isNotBlank() } ?: stringResource(R.string.video_no_program_info),
                                     style = MaterialTheme.typography.titleSmall,
                                     fontWeight = FontWeight.Bold,
                                     maxLines = 1,
@@ -332,7 +335,7 @@ private fun CaptureLightboxDialog(
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 Text(
-                    text = "${program?.title ?: "キャプチャ"}  (${index + 1} / $total)",
+                    text = stringResource(R.string.video_capture_position, program?.title ?: stringResource(R.string.video_category_captures), index + 1, total),
                     style = MaterialTheme.typography.titleMedium,
                     color = Color.White,
                     fontWeight = FontWeight.Bold,
@@ -347,7 +350,7 @@ private fun CaptureLightboxDialog(
                     )
                 }
                 Text(
-                    text = "左右キーで切り替え · 戻る/決定で閉じる",
+                    text = stringResource(R.string.video_ui_d561f349ad50),
                     style = MaterialTheme.typography.labelSmall,
                     color = Color.White.copy(alpha = 0.65f),
                 )

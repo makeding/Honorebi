@@ -1,5 +1,9 @@
 package com.beeregg2001.komorebi.ui.player
 
+import android.content.Context
+import androidx.compose.ui.res.stringResource
+import com.beeregg2001.komorebi.R
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -38,13 +42,13 @@ private val wallClockMonthDaySpaceFormat = DateTimeFormatter.ofPattern("M/d ", L
 fun formatPlayerWallClock(now: ZonedDateTime, timeFormat: String): String =
     now.format(if (timeFormat == "12H") wallClock12HourFormat else wallClock24HourFormat)
 
-fun formatPlayerEndTime(now: ZonedDateTime, end: ZonedDateTime, timeFormat: String): String {
+fun formatPlayerEndTime(context: Context, now: ZonedDateTime, end: ZonedDateTime, timeFormat: String): String {
     val day = when (end.toLocalDate()) {
         now.toLocalDate() -> ""
-        now.toLocalDate().plusDays(1) -> "翌日 "
+        now.toLocalDate().plusDays(1) -> context.getString(R.string.player_next_day)
         else -> end.format(wallClockMonthDaySpaceFormat)
     }
-    return "$day${formatPlayerWallClock(end, timeFormat)} 終了予定"
+    return context.getString(R.string.player_end_time, day, formatPlayerWallClock(end, timeFormat))
 }
 
 /** Composed only while visible; each read resolves the current system time zone. */
@@ -112,7 +116,7 @@ fun PlayerChannelStatus(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            channelName.ifBlank { "チャンネル情報なし" },
+            channelName.ifBlank { stringResource(R.string.player_no_channel) },
             modifier = nameModifier.weight(1f, fill = false),
             style = MaterialTheme.typography.titleMedium,
             color = Color.White,
@@ -202,14 +206,14 @@ fun PlayerScreenOffOverlay(
                 modifier = Modifier.padding(horizontal = 48.dp),
             ) {
                 Text(
-                    "画面オフ中（いずれかのキーで復帰）",
+                    stringResource(R.string.player_screen_off_hint),
                     color = Color.White.copy(alpha = 0.45f),
                     fontSize = 14.sp,
                 )
                 if (isFirstTime && !remember(context) { hasXiaomiPanelService(context) }) {
                     Spacer(Modifier.height(10.dp))
                     Text(
-                        "※システムの制限により画面を完全に消灯できないため、テレビ側の設定に「スマートバックライト調整」や「自動調光」などがある場合は有効にすることをおすすめします。",
+                        stringResource(R.string.player_screen_off_detail),
                         color = Color.White.copy(alpha = 0.35f),
                         fontSize = 12.sp,
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center,

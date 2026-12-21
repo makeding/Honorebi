@@ -434,6 +434,7 @@ fun DualChannelInfoOverlay(
     modifier: Modifier = Modifier
 ) {
     val logoUrl = rememberChannelLogoUrl(channel.id, getLogoUrl)
+    val playerContext = androidx.compose.ui.platform.LocalContext.current
     val imageLoader = rememberChannelLogoImageLoader()
 
 
@@ -463,7 +464,7 @@ fun DualChannelInfoOverlay(
         Spacer(modifier = Modifier.width(16.dp))
         Column(modifier = Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.Bottom) {
-                com.beeregg2001.komorebi.ui.player.liveChannelNumberLabel(channel)?.let { label ->
+                com.beeregg2001.komorebi.ui.player.liveChannelNumberLabel(playerContext, channel)?.let { label ->
                     Text(
                         text = label,
                         style = MaterialTheme.typography.labelMedium,

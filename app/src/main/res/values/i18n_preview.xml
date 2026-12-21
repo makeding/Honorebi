@@ -1,0 +1,6 @@
+<resources>
+    <string name="preview_live_name">放送中の番組（ライブ）</string>
+    <string name="preview_live_description">現在放送中のテレビ番組をすぐに視聴できます</string>
+    <string name="preview_recordings_name">新着録画</string>
+    <string name="preview_recordings_description">最近録画された番組をホーム画面から直接再生します</string>
+</resources>

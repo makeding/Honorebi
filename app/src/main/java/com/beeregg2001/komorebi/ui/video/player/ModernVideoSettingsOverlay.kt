@@ -2,6 +2,9 @@
 
 package com.beeregg2001.komorebi.ui.video.player
 
+import androidx.compose.ui.res.stringResource
+import com.beeregg2001.komorebi.R
+
 import android.view.KeyEvent
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
@@ -164,7 +167,7 @@ fun AnimatedVisibilityScope.ModernVideoSettingsOverlay(
                 Icon(Icons.Default.Settings, contentDescription = null, tint = colors.textPrimary)
                 Spacer(modifier = Modifier.width(12.dp))
                 Text(
-                    text = if (selectedCategory == SubMenuCategory.QUALITY) "画質の選択" else "プレイヤー設定",
+                    text = if (selectedCategory == SubMenuCategory.QUALITY) stringResource(R.string.video_setting_4396e0a7306d) else stringResource(R.string.video_setting_75e2d9ed8667),
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
                     color = colors.textPrimary
@@ -182,15 +185,15 @@ fun AnimatedVisibilityScope.ModernVideoSettingsOverlay(
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         ModernSettingRow(
-                            title = "音声切替",
-                            value = if (currentAudioMode == AudioMode.MAIN) "主音声" else "副音声",
+                            title = stringResource(R.string.video_setting_a41c44bad1a7),
+                            value = if (currentAudioMode == AudioMode.MAIN) stringResource(R.string.video_setting_6a10512c07f5) else stringResource(R.string.video_setting_398c60dd03b2),
                             icon = Icons.Default.Audiotrack,
                             onClick = onAudioToggle,
                             modifier = if (initialFocusRow == "audio") Modifier.focusRequester(initialFocusRequester) else Modifier,
                             enabled = capabilities.audio
                         )
                         ModernSettingRow(
-                            title = "再生速度",
+                            title = stringResource(R.string.video_setting_189ce6ccef55),
                             value = "${currentSpeed}x",
                             icon = Icons.Default.Speed,
                             onClick = onSpeedToggle,
@@ -198,15 +201,15 @@ fun AnimatedVisibilityScope.ModernVideoSettingsOverlay(
                             enabled = capabilities.speed
                         )
                         ModernSettingRow(
-                            title = "字幕",
-                            value = subtitleSummary ?: if (isSubtitleEnabled) "表示" else "非表示",
+                            title = stringResource(R.string.video_setting_60033a3bf561),
+                            value = subtitleSummary ?: if (isSubtitleEnabled) stringResource(R.string.video_setting_17efc6654ed2) else stringResource(R.string.video_setting_8389c10f44c0),
                             icon = Icons.Default.Subtitles,
                             onClick = onSubtitleSettingsClick ?: onSubtitleToggle,
                             modifier = if (initialFocusRow == "subtitles") Modifier.focusRequester(initialFocusRequester) else Modifier,
                             enabled = capabilities.subtitles
                         )
                         ModernSettingRow(
-                            title = "画質",
+                            title = stringResource(R.string.video_setting_97074acc36cd),
                             value = currentQuality.label,
                             icon = Icons.Default.HighQuality,
                             onClick = {
@@ -216,8 +219,8 @@ fun AnimatedVisibilityScope.ModernVideoSettingsOverlay(
                             enabled = qualityEnabled
                         )
                         ModernSettingRow(
-                            title = "CMスキップ",
-                            value = cmSkipMode.displayLabel,
+                            title = stringResource(R.string.video_setting_f0881e3f0752),
+                            value = stringResource(cmSkipMode.displayLabel),
                             icon = Icons.Default.FastForward,
                             onClick = onCmSkipModeToggle,
                             highlight = cmSkipMode != CmSkipMode.OFF,
@@ -225,16 +228,16 @@ fun AnimatedVisibilityScope.ModernVideoSettingsOverlay(
                             enabled = capabilities.cmSkip
                         )
                         ModernSettingRow(
-                            title = "実況コメント",
-                            value = if (isCommentEnabled) "表示" else "非表示",
+                            title = stringResource(R.string.video_setting_3db9ca49efae),
+                            value = if (isCommentEnabled) stringResource(R.string.video_setting_17efc6654ed2) else stringResource(R.string.video_setting_8389c10f44c0),
                             icon = Icons.Default.Chat,
                             onClick = onCommentToggle,
                             modifier = if (initialFocusRow == "comments") Modifier.focusRequester(initialFocusRequester) else Modifier,
                             enabled = capabilities.comments
                         )
                         ModernSettingRow(
-                            title = "L字クロップ",
-                            value = if (isLCropEnabled) "有効" else "設定",
+                            title = stringResource(R.string.video_setting_d4790bc9b8f7),
+                            value = if (isLCropEnabled) stringResource(R.string.video_setting_3ac909bffc99) else stringResource(R.string.video_setting_0d8619aae051),
                             icon = Icons.Default.Crop,
                             onClick = onLCropToggle,
                             highlight = isLCropEnabled,

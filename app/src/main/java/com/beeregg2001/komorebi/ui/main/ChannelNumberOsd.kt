@@ -1,4 +1,6 @@
 package com.beeregg2001.komorebi.ui.main
+import androidx.compose.ui.res.stringResource
+import com.beeregg2001.komorebi.R
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -57,10 +59,10 @@ fun ChannelNumberOsd(
         val shown = if (state.isVisible) state else lastVisibleState
         val displayDigits = shown.inputBuffer.ifEmpty { shown.notFoundInput.orEmpty() }
         val subtitle = if (shown.inputBuffer.isNotEmpty()) {
-            shown.matchedChannelName ?: "該当チャンネルなし"
+            shown.matchedChannelName ?: stringResource(R.string.components_channel_no_match)
         } else {
             val missing = shown.notFoundInput.orEmpty()
-            "CH $missing が見つかりません。番号を確認してもう一度入力してください"
+            stringResource(R.string.components_channel_missing, missing)
         }
 
         Surface(

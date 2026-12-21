@@ -1,4 +1,6 @@
 package com.beeregg2001.komorebi.ui.components
+import androidx.compose.ui.res.stringResource
+import com.beeregg2001.komorebi.R
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -77,7 +79,7 @@ fun InputDialog(
                         role = DialogActionRole.Secondary,
                         onClick = onDismiss,
                         modifier = Modifier.weight(1f),
-                    ) { Text("キャンセル") }
+                    ) { Text(stringResource(R.string.components_cancel)) }
 
                     DialogActionButton(
                         role = DialogActionRole.Primary,
@@ -85,7 +87,7 @@ fun InputDialog(
                         modifier = Modifier
                             .weight(1f)
                             .focusRequester(saveButtonFocusRequester),
-                    ) { Text("保存") }
+                    ) { Text(stringResource(R.string.components_save)) }
                 }
             }
         }

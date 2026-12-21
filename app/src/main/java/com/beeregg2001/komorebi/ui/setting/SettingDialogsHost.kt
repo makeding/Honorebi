@@ -2,6 +2,7 @@
 
 package com.beeregg2001.komorebi.ui.setting
 
+import com.beeregg2001.komorebi.R
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -62,18 +63,18 @@ internal fun BoxScope.SettingDialogsHost(
             viewModel.pollHonomiPairing(pairing)
                 .onSuccess { session ->
                     if (session != null) {
-                        showToast("${session.userName} とペアリングしました")
+                        showToast(context.getString(R.string.setting_text_fdd41cfc8917 , session.userName))
                         onCloseDialog()
                         return@LaunchedEffect
                     }
                 }
                 .onFailure {
-                    onHonomiLoginErrorChange(it.message ?: "ペアリングに失敗しました")
+                    onHonomiLoginErrorChange(it.message ?: context.getString(R.string.setting_text_9f58eb72cb23))
                     return@LaunchedEffect
                 }
         }
         if (controller.activeDialog is SettingDialogState.HonomiLogin) {
-            onHonomiLoginErrorChange("ペアリングコードの有効期限が切れました")
+            onHonomiLoginErrorChange(context.getString(R.string.setting_text_a1a46e8309f3))
         }
     }
 
@@ -81,7 +82,7 @@ internal fun BoxScope.SettingDialogsHost(
         is SettingDialogState.HonomiLogout -> HonomiLogoutDialog(
             onConfirm = {
                 viewModel.logoutHonomi()
-                showToast("HonomiTV からログアウトしました")
+                showToast(context.getString(R.string.setting_text_55841cd424b0))
                 onCloseDialog()
             },
             onDismiss = { onCloseDialog() },
@@ -101,12 +102,12 @@ internal fun BoxScope.SettingDialogsHost(
             onDismiss = { onCloseDialog() },
             onConnect = { url, username, password, apiToken ->
                 viewModel.connectJellyfin(url, username, password, apiToken).map {
-                    showToast("Jellyfin サーバーに接続しました")
+                    showToast(context.getString(R.string.setting_text_b2b7d89f62e5))
                 }
             },
             onDisconnect = {
                 viewModel.disconnectJellyfin()
-                showToast("Jellyfin の接続を解除しました")
+                showToast(context.getString(R.string.setting_text_e27201673bde))
             },
             onQuickStart = { viewModel.startJellyfinQuickConnect(it) },
             onQuickPoll = { viewModel.pollJellyfinQuickConnect(it) },
@@ -136,7 +137,7 @@ internal fun BoxScope.SettingDialogsHost(
         is SettingDialogState.ConfirmClear -> ConfirmClearDialog(
             title = state.title,
             message = state.message,
-            confirmButtonText = if (state.title.contains("警告")) "有効にする" else state.confirmButtonText,
+            confirmButtonText = state.confirmButtonText,
             confirmRole = state.confirmRole,
             onConfirm = { state.onConfirm(); onCloseDialog() },
             onDismiss = { onCloseDialog() },
@@ -170,7 +171,7 @@ internal fun BoxScope.SettingDialogsHost(
             isDefaultHome = isDefaultHome,
             onOpenHomeSettings = {
                 if (!LauncherEnvironmentDetector.openHomeSettings(context)) {
-                    showToast("ホーム設定を開けませんでした")
+                    showToast(context.getString(R.string.setting_text_f594e91677c2))
                 }
                 onCloseDialog()
             },
@@ -185,7 +186,7 @@ internal fun BoxScope.SettingDialogsHost(
                 scope.launch {
                     viewModel.createHonomiPairing()
                         .onSuccess { onHonomiPairingChange(it) }
-                        .onFailure { onHonomiLoginErrorChange(it.message ?: "ログインに失敗しました") }
+                        .onFailure { onHonomiLoginErrorChange(it.message ?: context.getString(R.string.setting_text_2b0acc0fe74d)) }
                 }
             },
             honomiPairing,
@@ -196,7 +197,7 @@ internal fun BoxScope.SettingDialogsHost(
             val localIp by viewModel.localIpAddress.collectAsState()
             val setupState by viewModel.connectionSetupState.collectAsState()
             ConnectionSetupDialog(
-                title = "接続先の設定",
+                title = context.getString(R.string.setting_text_dc73db9aa018),
                 serverIp = localIp,
                 state = setupState,
                 onStart = { viewModel.startConnectionSetup(state.source) },
@@ -255,8 +256,8 @@ internal fun BoxScope.SettingDialogsHost(
         }
 
         is SettingDialogState.SmbAction -> SelectionDialog(
-            title = "${state.target.name} の操作",
-            options = listOf("編集する" to "EDIT", "削除する" to "DELETE"),
+            title = context.getString(R.string.setting_text_b58a7c54b58f , state.target.name),
+            options = listOf(context.getString(R.string.setting_text_8ffaf0b96be4) to "EDIT", context.getString(R.string.setting_text_90d855b1e410) to "DELETE"),
             current = "",
             onDismiss = { onCloseDialog() },
             onSelect = { action ->
@@ -264,8 +265,8 @@ internal fun BoxScope.SettingDialogsHost(
                     controller.activeDialog = SettingDialogState.SmbSetup(state.target)
                 } else if (action == "DELETE") {
                     controller.activeDialog = SettingDialogState.ConfirmClear(
-                        "SMBサーバーの削除",
-                        "「${state.target.name}」を削除しますか？",
+                        context.getString(R.string.setting_text_57d60761dd2f),
+                        context.getString(R.string.setting_text_553120ac1f50 , state.target.name),
                     ) { viewModel.deleteSmbServer(state.target.id) }
                 }
             },
@@ -275,7 +276,7 @@ internal fun BoxScope.SettingDialogsHost(
             val localIp by viewModel.localIpAddress.collectAsState()
             val setupState by viewModel.connectionSetupState.collectAsState()
             ConnectionSetupDialog(
-                title = "接続設定",
+                title = context.getString(R.string.setting_text_52ca74314ef6),
                 serverIp = localIp,
                 state = setupState,
                 onStart = { viewModel.startConnectionSetup() },
@@ -361,7 +362,7 @@ internal fun BoxScope.SettingDialogsHost(
             ) {
                 if (isPlayerPreview && screensaverPlayerStyle == "PLAYER") {
                     PlayerScreensaverContent(
-                        title = "プレビュー",
+                        title = context.getString(R.string.setting_text_feb4b598e87e),
                         modifier = Modifier
                             .fillMaxSize()
                             .background(Color.Black),

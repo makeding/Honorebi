@@ -1,0 +1,29 @@
+<resources>
+    <string name="epg_more_1">自動予約条件の編集</string>
+    <string name="epg_more_2">この条件を有効にする</string>
+    <string name="epg_more_3">追跡キーワード</string>
+    <string name="epg_more_4">追跡基準 (時間絞り込み)</string>
+    <string name="epg_more_5">詳細設定を開く</string>
+    <string name="epg_more_6">削除</string>
+    <string name="epg_more_7">キャンセル</string>
+    <string name="epg_more_8">保存</string>
+    <string name="epg_more_9">予約対象の番組が見つかりません</string>
+    <string name="epg_more_10">時間不明</string>
+    <string name="epg_more_11">条件の削除</string>
+    <string name="epg_more_12">関連する録画予約も削除する</string>
+    <string name="epg_more_13">完全に削除する</string>
+    <string name="epg_more_14">時を選択</string>
+    <string name="epg_more_15">分を選択</string>
+    <string name="epg_more_16">EPG予約 (キーワード自動予約)</string>
+    <string name="epg_more_17">この条件で予約</string>
+    <string name="epg_more_18">戻る</string>
+    <string name="epg_more_19">番組検索</string>
+    <string name="epg_more_20">閉じる</string>
+    <string name="epg_more_21">未来の番組名や出演者を入力...</string>
+    <string name="epg_more_22">検索実行</string>
+    <string name="epg_more_23">全ての予約</string>
+    <string name="epg_more_24">通常予約</string>
+    <string name="epg_more_25">キーワード自動予約</string>
+    <string name="epg_more_26">現在、予約されている番組はありません。</string>
+    <string name="epg_more_27">現在、手動で予約されている番組はありません。</string>
+</resources>

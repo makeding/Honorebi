@@ -38,13 +38,14 @@ class SettingsGuideContrastTest {
         for (value in listOf(AppTheme.MONOTONE, AppTheme.HIGHTONE, AppTheme.AUTUMN)) {
             compose.runOnIdle { theme = value }
             for (card in settingsGuideCards) {
-                compose.onNodeWithText(card.title).requestFocus().assertIsFocused()
-                val label = compose.onNodeWithText(card.title, useUnmergedTree = true)
+                val title = org.robolectric.RuntimeEnvironment.getApplication().getString(card.titleRes)
+                compose.onNodeWithText(title).requestFocus().assertIsFocused()
+                val label = compose.onNodeWithText(title, useUnmergedTree = true)
                 label.assertIsDisplayed()
                 val layout = mutableListOf<TextLayoutResult>()
                 label.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layout) }
                 val foreground = layout.single().layoutInput.style.color
-                assertTrue("${value.name}/${card.title}: $foreground on $background",
+                assertTrue("${value.name}/$title: $foreground on $background",
                     contrastRatio(foreground, background) >= 4.5f)
                 assertFalse(layout.single().hasVisualOverflow)
             }

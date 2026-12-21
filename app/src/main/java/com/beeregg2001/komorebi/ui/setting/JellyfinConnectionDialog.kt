@@ -2,6 +2,9 @@
 
 package com.beeregg2001.komorebi.ui.setting
 
+import androidx.compose.ui.platform.LocalContext
+import com.beeregg2001.komorebi.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.*
@@ -39,6 +42,7 @@ fun JellyfinConnectionDialog(
     onQuickStart: suspend (String) -> com.beeregg2001.komorebi.viewmodel.SettingsViewModel.JellyfinQuickConnect,
     onQuickPoll: suspend (com.beeregg2001.komorebi.viewmodel.SettingsViewModel.JellyfinQuickConnect) -> Boolean,
 ) {
+    val context = LocalContext.current
     val colors = KomorebiTheme.colors
     val normalizedUrl = remember(initialUrl) { ConnectionSourcePolicy.normalizeJellyfinUrl(initialUrl) }
     var username by remember { mutableStateOf(initialUsername) }
@@ -60,15 +64,15 @@ fun JellyfinConnectionDialog(
     }
     val connectedSummary = remember(initialUrl, initialUsername) {
         if (initialUsername.isNotBlank() && hostLabel.isNotBlank()) "$initialUsername @ $hostLabel"
-        else hostLabel.ifBlank { "接続済み" }
+        else hostLabel.ifBlank { context.getString(R.string.setting_text_975e90dbbccd) }
     }
     val statusText = error ?: when {
-        quickCode != null -> "ログイン済みの Jellyfin で Quick Connect を開き、コード $quickCode を入力してください。"
-        quickJob != null -> "Quick Connect を開始しています…"
-        saving -> "Jellyfin サーバーへ接続確認中…"
-        normalizedUrl.isBlank() -> "サーバー URL が未設定または不正です。前の画面でサーバー URL を設定してください。"
-        isConnected -> "現在の接続先: $connectedSummary"
-        else -> "ユーザー名とパスワードを入力してください（パスワード未設定の場合は空欄可）。"
+        quickCode != null -> context.getString(R.string.setting_jellyfin_quick_code, quickCode)
+        quickJob != null -> context.getString(R.string.setting_text_7e24d4c1ad6b)
+        saving -> context.getString(R.string.setting_text_e3d87a18ab2d)
+        normalizedUrl.isBlank() -> context.getString(R.string.setting_text_5ba29cec2856)
+        isConnected -> context.getString(R.string.setting_jellyfin_connected_to, connectedSummary)
+        else -> context.getString(R.string.setting_text_7d02ab5ea209)
     }
     val isWarningStatus = error != null || normalizedUrl.isBlank()
 
@@ -89,13 +93,13 @@ fun JellyfinConnectionDialog(
         ThemedDialogSurface(width = 620.dp) {
             Column(modifier = Modifier.heightIn(max = 540.dp)) {
                 Text(
-                    "Jellyfin ログイン",
+                    context.getString(R.string.setting_text_f92e5c91ca76),
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold,
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    "サーバー URL: ${normalizedUrl.ifBlank { initialUrl }}",
+                    context.getString(R.string.setting_jellyfin_server_url, normalizedUrl.ifBlank { initialUrl }),
                     style = MaterialTheme.typography.bodyMedium,
                     color = colors.textSecondary,
                 )
@@ -109,27 +113,27 @@ fun JellyfinConnectionDialog(
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(
-                            "ユーザー名",
+                            context.getString(R.string.setting_text_7d25d9bcaa8b),
                             style = MaterialTheme.typography.labelMedium,
                             color = colors.textSecondary,
                         )
                         DialogTextField(
                             value = username,
                             onValueChange = { if (!saving) { username = it; error = null } },
-                            placeholder = "ユーザー名",
+                            placeholder = context.getString(R.string.setting_text_7d25d9bcaa8b),
                             focusRequester = usernameFocus,
                         )
                     }
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(
-                            "パスワード",
+                            context.getString(R.string.setting_text_a9694dc2e83b),
                             style = MaterialTheme.typography.labelMedium,
                             color = colors.textSecondary,
                         )
                         DialogTextField(
                             value = password,
                             onValueChange = { if (!saving) { password = it; error = null } },
-                            placeholder = "パスワード（未設定の場合は空欄可）",
+                            placeholder = context.getString(R.string.setting_text_e2d5ec499eca),
                             isPassword = true,
                         )
                     }
@@ -157,17 +161,17 @@ fun JellyfinConnectionDialog(
                                         true
                                     } ?: false
                                     if (connected) { isClosing = true; onDismiss() }
-                                    else error = "認証がタイムアウトしました。もう一度お試しください。"
+                                    else error = context.getString(R.string.setting_text_17ccb5de9ba6)
                                 } catch (cancelled: CancellationException) {
                                     throw cancelled
                                 } catch (failure: Exception) {
-                                    error = failure.message ?: "Quick Connect に失敗しました。もう一度お試しください。"
+                                    error = failure.message ?: context.getString(R.string.setting_text_ecfe31c2fae0)
                                 } finally { quickCode = null; quickJob = null }
                             }
                         }
                     },
                     modifier = Modifier.fillMaxWidth(),
-                ) { Text(if (quickJob != null) "Quick Connect をキャンセル" else "Quick Connect でログイン") }
+                ) { Text(if (quickJob != null) context.getString(R.string.setting_text_e2cd1711cd80) else context.getString(R.string.setting_text_3344ddaead10)) }
 
                 Spacer(Modifier.height(8.dp))
 
@@ -196,7 +200,7 @@ fun JellyfinConnectionDialog(
                         onClick = { isClosing = true; onDismiss() },
                         modifier = Modifier.weight(1f),
                         enabled = !saving,
-                    ) { Text("キャンセル") }
+                    ) { Text(stringResource(R.string.setting_text_269b0f92e460)) }
 
                     if (isConnected) {
                         DialogActionButton(
@@ -208,7 +212,7 @@ fun JellyfinConnectionDialog(
                             },
                             modifier = Modifier.weight(1f).testTag("jellyfin-disconnect"),
                             enabled = !saving,
-                        ) { Text("切断") }
+                        ) { Text(stringResource(R.string.setting_text_092575584aa9)) }
                     }
 
                     DialogActionButton(
@@ -225,12 +229,12 @@ fun JellyfinConnectionDialog(
                                             onDismiss()
                                         }
                                         .onFailure { err ->
-                                            error = err.message ?: "Jellyfin への接続に失敗しました。"
+                                            error = err.message ?: context.getString(R.string.setting_text_7d6a75d6eb53)
                                         }
                                 } catch (cancelled: CancellationException) {
                                     throw cancelled
                                 } catch (_: Exception) {
-                                    error = "Jellyfin への接続に失敗しました。"
+                                    error = context.getString(R.string.setting_text_7d6a75d6eb53)
                                 } finally {
                                     saving = false
                                 }
@@ -238,7 +242,7 @@ fun JellyfinConnectionDialog(
                         },
                         modifier = Modifier.weight(1f).testTag("jellyfin-connect"),
                         enabled = !saving && quickJob == null && canSubmit,
-                    ) { Text(if (saving) "ログイン中…" else "接続してログイン") }
+                    ) { Text(if (saving) context.getString(R.string.setting_text_281e2ad74aa2) else context.getString(R.string.setting_text_af988131e745)) }
                 }
             }
         }

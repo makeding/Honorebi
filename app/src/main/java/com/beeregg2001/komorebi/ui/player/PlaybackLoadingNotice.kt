@@ -1,5 +1,8 @@
 package com.beeregg2001.komorebi.ui.player
 
+import androidx.compose.ui.res.stringResource
+import com.beeregg2001.komorebi.R
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -17,7 +20,7 @@ import androidx.tv.material3.Text
 /** Shared notice lane below the clock; never participates in focus navigation. */
 @Composable
 fun PlaybackLoadingNotice(
-    message: String = "読み込み中…",
+    message: String = stringResource(R.string.player_loading),
     loading: Boolean = true,
     modifier: Modifier = Modifier,
 ) {

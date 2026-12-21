@@ -1,6 +1,7 @@
 package com.beeregg2001.komorebi.ui.live
 
 import android.content.Context
+import com.beeregg2001.komorebi.R
 import androidx.compose.foundation.ScrollState
 import androidx.compose.runtime.*
 import androidx.compose.ui.input.key.KeyEvent
@@ -39,7 +40,7 @@ class LivePlayerState(
     // ★ 修正: initialQuality 引数に頼らず、空の状態で安全に初期化する
     var currentQuality by mutableStateOf(
         StreamQuality(
-            label = "読み込み中...",
+            label = context.getString(R.string.live_loading),
             value = "",
             isRawTs = false
         )

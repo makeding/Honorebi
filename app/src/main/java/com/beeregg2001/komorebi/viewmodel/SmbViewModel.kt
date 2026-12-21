@@ -237,7 +237,7 @@ class SmbViewModel @Inject constructor(
                 throw e
             } catch (e: Exception) {
                 if (generation == requestGeneration && isActive) {
-                    _errorMessage.value = libraryFailureMessage(e)
+                    _errorMessage.value = libraryFailureMessage(context, e)
                     _isLoading.value = false
                 }
                 return@launch
@@ -334,7 +334,7 @@ class SmbViewModel @Inject constructor(
             } catch (e: Exception) {
                 if (generation == requestGeneration && isActive) {
                     Log.e("SmbViewModel", "Failed to load SMB directory: $path", e)
-                    _errorMessage.value = libraryFailureMessage(e)
+                    _errorMessage.value = libraryFailureMessage(context, e)
                 }
             } finally {
                 if (generation == requestGeneration) _isLoading.value = false
@@ -404,7 +404,7 @@ class SmbViewModel @Inject constructor(
             } catch (e: Exception) {
                 if (generation == requestGeneration && isActive) {
                     Log.e("SmbViewModel", "Search error", e)
-                    _errorMessage.value = libraryFailureMessage(e)
+                    _errorMessage.value = libraryFailureMessage(context, e)
                 }
             } finally {
                 if (generation == requestGeneration) _isLoading.value = false

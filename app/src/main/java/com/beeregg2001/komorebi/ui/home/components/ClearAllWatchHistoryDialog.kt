@@ -1,6 +1,8 @@
 @file:OptIn(ExperimentalTvMaterial3Api::class)
 
 package com.beeregg2001.komorebi.ui.home.components
+import androidx.compose.ui.res.stringResource
+import com.beeregg2001.komorebi.R
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
@@ -54,7 +56,7 @@ fun ClearAllWatchHistoryDialog(
         textContentColor = colors.textSecondary,
         title = {
             Text(
-                text = "視聴履歴をすべて削除",
+                text = stringResource(R.string.home_ui_30),
                 style = MaterialTheme.typography.titleLarge,
                 color = colors.textPrimary,
             )
@@ -62,19 +64,19 @@ fun ClearAllWatchHistoryDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    text = "• ローカル履歴: この端末の「TV録画視聴履歴」と「SMB動画視聴履歴」をすべて削除します。",
+                    text = stringResource(R.string.home_ui_31),
                     style = MaterialTheme.typography.bodyMedium,
                     color = colors.textSecondary,
                 )
                 if (isHonomiLoggedIn) {
                     Text(
-                        text = "• クラウド履歴（HonomiTV）: サーバー上のTV録画視聴履歴もすべて削除します（SMB動画の履歴は端末ローカル専用のためクラウドには保存されません）。",
+                        text = stringResource(R.string.home_ui_32),
                         style = MaterialTheme.typography.bodyMedium,
                         color = colors.textSecondary,
                     )
                 } else {
                     Text(
-                        text = "現在 HonomiTV にログインしていないため、この端末のローカル履歴（TV録画・SMB動画）のみ削除できます。",
+                        text = stringResource(R.string.home_ui_33),
                         style = MaterialTheme.typography.bodyMedium,
                         color = colors.textSecondary,
                     )
@@ -102,7 +104,7 @@ fun ClearAllWatchHistoryDialog(
                         focusedBorder = Border(BorderStroke(TvCardFocusBorderWidth, colors.accent), shape = buttonShape),
                     ),
                 ) {
-                    Text("キャンセル")
+                    Text(stringResource(R.string.home_ui_34))
                 }
                 Button(
                     onClick = onClearLocalOnly,
@@ -118,7 +120,7 @@ fun ClearAllWatchHistoryDialog(
                         focusedBorder = Border(BorderStroke(TvCardFocusBorderWidth, colors.danger), shape = buttonShape),
                     ),
                 ) {
-                    Text(if (isHonomiLoggedIn) "ローカルのみ削除" else "ローカル履歴を削除")
+                    Text(if (isHonomiLoggedIn) stringResource(R.string.home_detail_1) else stringResource(R.string.home_detail_2))
                 }
                 if (isHonomiLoggedIn) {
                     Button(
@@ -135,7 +137,7 @@ fun ClearAllWatchHistoryDialog(
                             focusedBorder = Border(BorderStroke(TvCardFocusBorderWidth, colors.danger), shape = buttonShape),
                         ),
                     ) {
-                        Text("ローカル＋クラウド削除")
+                        Text(stringResource(R.string.home_ui_35))
                     }
                 }
             }

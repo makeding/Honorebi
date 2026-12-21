@@ -232,8 +232,8 @@ class PreviewChannelPublisher @Inject constructor(
             ?: context.packageManager.getLaunchIntentForPackage(context.packageName)
         return ContentValues().apply {
             put(TvContract.Channels.COLUMN_TYPE, TvContract.Channels.TYPE_PREVIEW)
-            put(TvContract.Channels.COLUMN_DISPLAY_NAME, kind.displayName)
-            put(TvContract.Channels.COLUMN_DESCRIPTION, kind.description)
+            put(TvContract.Channels.COLUMN_DISPLAY_NAME, context.getString(kind.displayNameRes))
+            put(TvContract.Channels.COLUMN_DESCRIPTION, context.getString(kind.descriptionRes))
             put(TvContract.Channels.COLUMN_INTERNAL_PROVIDER_ID, kind.internalProviderId)
             launchIntent?.toUri(Intent.URI_INTENT_SCHEME)?.let {
                 put(TvContract.Channels.COLUMN_APP_LINK_INTENT_URI, it)

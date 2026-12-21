@@ -9,6 +9,6 @@ class JellyfinCardStatusBadgeTest {
     @Test fun watchedBadgeIsHiddenInContinueWatchingButRemainsElsewhere() {
         val item = JellyfinVodItem(id = "episode", name = "Episode", type = "Episode", played = true)
         assertNull(jellyfinCardStatusBadge(item, showWatchedBadge = false))
-        assertEquals("視聴済", jellyfinCardStatusBadge(item, showWatchedBadge = true))
+        assertEquals(JellyfinCardBadge.Watched, jellyfinCardStatusBadge(item, showWatchedBadge = true))
     }
 }

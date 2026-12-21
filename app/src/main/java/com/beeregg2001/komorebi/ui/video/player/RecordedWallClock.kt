@@ -50,17 +50,18 @@ internal fun remainingRecordedPlayMs(
 }
 
 internal fun recordedEndTimeLabel(
+    context: android.content.Context,
     now: ZonedDateTime, timeFormat: String, positionMs: Long, durationMs: Long,
     speed: Float,
     cmSkipMode: CmSkipMode = CmSkipMode.OFF,
     chapters: List<ChapterInfo> = emptyList(),
 ): String {
-    if (durationMs > 0 && positionMs >= durationMs) return "再生終了"
-    if (durationMs <= 0 || !speed.isFinite() || speed <= 0f) return "終了時刻未定"
+    if (durationMs > 0 && positionMs >= durationMs) return context.getString(com.beeregg2001.komorebi.R.string.video_playback_ended)
+    if (durationMs <= 0 || !speed.isFinite() || speed <= 0f) return context.getString(com.beeregg2001.komorebi.R.string.video_end_time_unknown)
     val remainingMs = remainingRecordedPlayMs(positionMs, durationMs, cmSkipMode, chapters).toDouble() / speed
-    if (remainingMs > Long.MAX_VALUE / 1_000_000.0) return "終了時刻未定"
+    if (remainingMs > Long.MAX_VALUE / 1_000_000.0) return context.getString(com.beeregg2001.komorebi.R.string.video_end_time_unknown)
     val end = now.plusNanos((remainingMs * 1_000_000).toLong())
-    return formatPlayerEndTime(now, end, timeFormat)
+    return formatPlayerEndTime(context, now, end, timeFormat)
 }
 
 @Composable
@@ -75,9 +76,10 @@ internal fun RecordedWallClock(
     chapters: List<ChapterInfo> = emptyList(),
     showCurrentTime: Boolean = true,
 ) {
+    val context = androidx.compose.ui.platform.LocalContext.current
     val endTime = remember(timeFormat, positionMs, durationMs, speed, cmSkipMode, chapters) {
         { current: ZonedDateTime ->
-            recordedEndTimeLabel(current, timeFormat, positionMs(), durationMs, speed, cmSkipMode, chapters)
+            recordedEndTimeLabel(context, current, timeFormat, positionMs(), durationMs, speed, cmSkipMode, chapters)
         }
     }
     PlayerWallClock(

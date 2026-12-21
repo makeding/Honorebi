@@ -1,6 +1,8 @@
 @file:OptIn(ExperimentalTvMaterial3Api::class, ExperimentalComposeUiApi::class)
 
 package com.beeregg2001.komorebi.ui.home.components
+import androidx.compose.ui.res.stringResource
+import com.beeregg2001.komorebi.R
 
 import android.os.Build
 import androidx.annotation.RequiresApi
@@ -253,7 +255,7 @@ fun HomeQuickAppsStrip(
                 )
                 Spacer(Modifier.width(6.dp))
                 Text(
-                    text = "すべて",
+                    text = stringResource(R.string.home_ui_23),
                     style = MaterialTheme.typography.labelMedium,
                     color = if (allFocused) colors.textPrimary else colors.textSecondary,
                     maxLines = 1,
@@ -370,7 +372,7 @@ fun LastWatchedSection(
 
     Column(modifier = Modifier.animateContentSize()) {
         SectionHeader(
-            "最近見たチャンネル",
+            stringResource(R.string.home_section_1),
             Icons.Default.History,
             Modifier.padding(start = TvContentPaddingStart, end = TvContentPaddingEnd)
         )
@@ -417,7 +419,7 @@ fun LastWatchedSection(
                                 description = liveChannel?.programPresent?.description ?: "",
                                 channelId = channel.id,
                                 isThumbnail = false,
-                                tag = "最近見た"
+                                tag = stringResource(R.string.home_detail_13)
                             )
                         )
                     },
@@ -471,7 +473,7 @@ fun HotChannelSection(
 
     Column(modifier = Modifier.animateContentSize()) {
         SectionHeader(
-            "今、盛り上がっているチャンネル",
+            stringResource(R.string.home_section_2),
             Icons.Default.TrendingUp,
             Modifier.padding(start = TvContentPaddingStart, end = TvContentPaddingEnd)
         )
@@ -513,7 +515,7 @@ fun HotChannelSection(
                                 description = uiState.channel.programPresent?.description ?: "",
                                 channelId = uiState.channel.id,
                                 isThumbnail = false,
-                                tag = "盛り上がり"
+                                tag = stringResource(R.string.home_detail_14)
                             )
                         )
                     },
@@ -616,7 +618,7 @@ fun WatchHistorySection(
 
     Column(modifier = Modifier.animateContentSize()) {
         SectionHeader(
-            "続きから見る",
+            stringResource(R.string.home_section_3),
             Icons.Default.PlayCircle,
             Modifier.padding(start = TvContentPaddingStart, end = TvContentPaddingEnd, bottom = 4.dp)
         )
@@ -687,7 +689,7 @@ fun WatchHistorySection(
                                             description = history.program.description,
                                             imageUrl = thumbnailUrl,
                                             isThumbnail = true,
-                                            tag = "視聴履歴",
+                                            tag = stringResource(R.string.home_extra_kanji_12),
                                             progress = progressVal
                                         )
                                     )
@@ -745,7 +747,7 @@ fun RecentRecordingsSection(
 
     Column(modifier = Modifier.animateContentSize()) {
         SectionHeader(
-            "最近の録画",
+            stringResource(R.string.home_section_4),
             Icons.Default.VideoLibrary,
             Modifier.padding(start = TvContentPaddingStart, end = TvContentPaddingEnd, bottom = 4.dp)
         )
@@ -837,7 +839,7 @@ fun UpcomingReserveSection(
 
     Column(modifier = Modifier.animateContentSize()) {
         SectionHeader(
-            "これからの録画予約",
+            stringResource(R.string.home_section_5),
             Icons.Default.RadioButtonChecked,
             Modifier.padding(start = TvContentPaddingStart, end = TvContentPaddingEnd)
         )
@@ -877,7 +879,7 @@ fun UpcomingReserveSection(
                                 description = reserve.program.description ?: "",
                                 channelId = reserve.channel.id,
                                 isThumbnail = false,
-                                tag = "録画予約"
+                                tag = stringResource(R.string.home_extra_kanji_13)
                             )
                         )
                     },
@@ -904,7 +906,7 @@ fun UpcomingReserveSection(
             }
         }
         NavigationLinkButton(
-            label = "録画予約リストを表示",
+            label = stringResource(R.string.home_detail_15),
             icon = Icons.Default.List,
             onClick = { onNavigateToTab("録画予約") },
             leftEdgeFocusRequester = leftEdgeFocusRequester,
@@ -943,10 +945,10 @@ fun GenrePickupSection(
 
     Column(modifier = Modifier.animateContentSize()) {
         val timePrefix = when (pickupTimeSlot) {
-            "朝" -> "今朝の"; "昼" -> "今日の"; else -> "今夜の"
+            "朝" -> stringResource(R.string.home_pickup_morning); "昼" -> stringResource(R.string.home_pickup_day); else -> stringResource(R.string.home_pickup_evening)
         }
         SectionHeader(
-            "${timePrefix}${pickupGenreName}ピックアップ",
+            stringResource(R.string.home_pickup_title, timePrefix, pickupGenreName),
             Icons.Default.Star,
             Modifier.padding(start = TvContentPaddingStart, end = TvContentPaddingEnd)
         )
@@ -990,7 +992,7 @@ fun GenrePickupSection(
                                 description = program.description,
                                 channelId = program.channel_id,
                                 isThumbnail = false,
-                                tag = "ピックアップ"
+                                tag = stringResource(R.string.home_detail_16)
                             )
                         )
                     },
@@ -1017,7 +1019,7 @@ fun GenrePickupSection(
             }
         }
         NavigationLinkButton(
-            label = "番組表を開く",
+            label = stringResource(R.string.home_detail_17),
             icon = Icons.Default.CalendarToday,
             onClick = { onNavigateToTab("番組表") },
             leftEdgeFocusRequester = leftEdgeFocusRequester,
@@ -1047,7 +1049,7 @@ fun LauncherAppSection(
 
     Column(modifier = Modifier.animateContentSize()) {
         SectionHeader(
-            "アプリ",
+            stringResource(R.string.home_section_6),
             Icons.Default.Apps,
             Modifier.padding(start = TvContentPaddingStart, end = TvContentPaddingEnd)
         )
@@ -1083,7 +1085,7 @@ fun LauncherAppSection(
                         onUpdateHeroInfo(
                             HomeHeroInfo(
                                 title = app.label,
-                                subtitle = "アプリ",
+                                subtitle = stringResource(R.string.home_detail_18),
                                 description = app.packageName,
                                 tag = "App"
                             )
@@ -1169,7 +1171,7 @@ fun LauncherAppManagementDialog(
                         border = Border(BorderStroke(1.dp, colors.borderSubtle), shape = buttonShape),
                         focusedBorder = Border(BorderStroke(TvCardFocusBorderWidth, colors.accent), shape = buttonShape)
                     )
-                ) { Text("左へ") }
+                ) { Text(stringResource(R.string.home_ui_24)) }
                 Button(
                     onClick = onMoveRight,
                     enabled = canMoveRight,
@@ -1184,7 +1186,7 @@ fun LauncherAppManagementDialog(
                         border = Border(BorderStroke(1.dp, colors.borderSubtle), shape = buttonShape),
                         focusedBorder = Border(BorderStroke(TvCardFocusBorderWidth, colors.accent), shape = buttonShape)
                     )
-                ) { Text("右へ") }
+                ) { Text(stringResource(R.string.home_ui_25)) }
                 Button(
                     onClick = onHide,
                     shape = ButtonDefaults.shape(buttonShape),
@@ -1198,7 +1200,7 @@ fun LauncherAppManagementDialog(
                         border = Border(BorderStroke(1.dp, colors.danger.copy(alpha = 0.35f)), shape = buttonShape),
                         focusedBorder = Border(BorderStroke(TvCardFocusBorderWidth, colors.danger), shape = buttonShape)
                     )
-                ) { Text("非表示") }
+                ) { Text(stringResource(R.string.home_ui_26)) }
             }
         },
         dismissButton = {
@@ -1216,7 +1218,7 @@ fun LauncherAppManagementDialog(
                         border = Border(BorderStroke(1.dp, colors.borderSubtle), shape = buttonShape),
                         focusedBorder = Border(BorderStroke(TvCardFocusBorderWidth, colors.accent), shape = buttonShape)
                     )
-                ) { Text("すべて表示") }
+                ) { Text(stringResource(R.string.home_ui_27)) }
                 Button(
                     onClick = onDismiss,
                     shape = ButtonDefaults.shape(buttonShape),
@@ -1230,7 +1232,7 @@ fun LauncherAppManagementDialog(
                         border = Border(BorderStroke(1.dp, colors.borderSubtle), shape = buttonShape),
                         focusedBorder = Border(BorderStroke(TvCardFocusBorderWidth, colors.accent), shape = buttonShape)
                     )
-                ) { Text("閉じる") }
+                ) { Text(stringResource(R.string.home_ui_4)) }
             }
         }
     )
@@ -1355,7 +1357,7 @@ fun JellyfinRecentAudioSection(
 
     Column(modifier = Modifier.animateContentSize()) {
         SectionHeader(
-            title = "最近再生した音楽",
+            title = stringResource(R.string.home_detail_19),
             icon = Icons.Default.MusicNote,
             modifier = Modifier.padding(start = TvContentPaddingStart, end = TvContentPaddingEnd),
         )

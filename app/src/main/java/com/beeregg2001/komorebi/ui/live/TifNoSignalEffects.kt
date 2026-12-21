@@ -60,6 +60,8 @@ import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
@@ -443,7 +445,7 @@ private fun AribColorBarsEffect(
 
         if (!showOverlay) {
             AribBroadcastTelopText(
-                text = statusText.ifBlank { "信号がありません" },
+                text = if (statusText.isBlank()) stringResource(R.string.live_no_signal) else statusText,
                 modifier = Modifier
                     .align(Alignment.TopStart)
                     .padding(start = 152.dp, top = 56.dp)
@@ -594,7 +596,7 @@ private fun AribScrollingColorBarsEffect(
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 AribBroadcastTelopText(
-                    text = statusText.ifBlank { "信号がありません" },
+                    text = if (statusText.isBlank()) stringResource(R.string.live_no_signal) else statusText,
                     fontSizeSp = 24f,
                 )
                 Spacer(modifier = Modifier.height(2.dp))
@@ -614,7 +616,7 @@ private fun AribScrollingColorBarsEffect(
         ) {
             FormattedClockText(
                 nowMillisProvider = nowMillisProvider,
-                pattern = "yyyy年M月d日(E)",
+                pattern = stringResource(R.string.live_date_pattern_full),
                 style = TextStyle(
                     color = Color.White,
                     fontSize = 31.sp,
@@ -1021,7 +1023,7 @@ private fun MinimalClockEffect(
             Spacer(modifier = Modifier.height(6.dp))
             FormattedClockText(
                 nowMillisProvider = nowMillisProvider,
-                pattern = "M月d日 (E)",
+                pattern = stringResource(R.string.live_date_pattern_short),
                 style = TextStyle(
                     color = Color.White.copy(alpha = 0.55f),
                     fontSize = 20.sp,
@@ -1446,7 +1448,6 @@ private val CRAYON_WHITE_STICKER_STROKE = Stroke(width = 16f, join = StrokeJoin.
 private val CRAYON_DARK_STICKER_STROKE = Stroke(width = 7f, join = StrokeJoin.Round)
 private val CRAYON_CHAR_SHADOW = Shadow(color = Color(0xCC2B2118), offset = Offset(4f, 5f), blurRadius = 0f)
 
-private val CRAYON_TITLE_CHARS = arrayOf("信", "号", "が", "な", "い", "ゾ", "！")
 private val CRAYON_TITLE_COLORS = arrayOf(
     Color(0xFFE63946), // Crayon Red
     Color(0xFFF77F00), // Crayon Orange
@@ -1519,6 +1520,7 @@ private fun CrayonTitleEffect(
     onDegraded: () -> Unit,
 ) {
     val motifs = remember { buildCrayonMotifs() }
+    val titleChars = stringArrayResource(R.array.live_crayon_title_chars)
     val elapsedState = rememberElapsedSeconds(paused = paused, onDegraded = onDegraded)
 
     Box(modifier = Modifier.fillMaxSize()) {
@@ -1640,8 +1642,8 @@ private fun CrayonTitleEffect(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy((-22).dp),
             ) {
-                for (i in CRAYON_TITLE_CHARS.indices) {
-                    val ch = CRAYON_TITLE_CHARS[i]
+                for (i in titleChars.indices) {
+                    val ch = titleChars[i]
                     val fillColor = CRAYON_TITLE_COLORS[i]
                     val tilt = CRAYON_TITLE_TILTS[i]
                     Box(
@@ -1706,7 +1708,7 @@ private fun CrayonTitleEffect(
                     .padding(horizontal = 22.dp, vertical = 8.dp),
             ) {
                 Text(
-                    text = statusText.ifBlank { "信号がありません" },
+                    text = if (statusText.isBlank()) stringResource(R.string.live_no_signal) else statusText,
                     color = CRAYON_INK,
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Bold,
@@ -1856,7 +1858,7 @@ private fun NokCallsignEffect(
             )
             Spacer(modifier = Modifier.height(16.dp))
             Text(
-                text = statusText.ifBlank { "ホノレビデジタルテレビジョン" },
+                text = if (statusText.isBlank()) stringResource(R.string.live_honorebi_digital_tv) else statusText,
                 color = Color.White.copy(alpha = 0.96f),
                 fontSize = 36.sp,
                 fontWeight = FontWeight.SemiBold,
@@ -2058,7 +2060,7 @@ private fun PrecureSparkleEffect(
                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp),
                 ) {
                     Text(
-                        text = "しんごう待機中♪",
+                        text = stringResource(R.string.live_signal_waiting),
                         softWrap = false,
                         overflow = TextOverflow.Visible,
                         style = TextStyle(
@@ -2072,7 +2074,7 @@ private fun PrecureSparkleEffect(
                         maxLines = 1,
                     )
                     Text(
-                        text = "しんごう待機中♪",
+                        text = stringResource(R.string.live_signal_waiting),
                         softWrap = false,
                         overflow = TextOverflow.Visible,
                         style = TextStyle(
@@ -2088,7 +2090,7 @@ private fun PrecureSparkleEffect(
                 Spacer(modifier = Modifier.height(8.dp))
 
                 Text(
-                    text = "✦  ${statusText.ifBlank { "信号がありません" }}  ✦",
+                    text = stringResource(R.string.live_star_status, if (statusText.isBlank()) stringResource(R.string.live_no_signal) else statusText),
                     color = PRECURE_PLUM,
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Bold,
@@ -2373,7 +2375,7 @@ private fun AipriLiveEffect(
                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp),
                 ) {
                     Text(
-                        text = "バズリウム待機中★",
+                        text = stringResource(R.string.live_buzzrium_waiting),
                         softWrap = false,
                         overflow = TextOverflow.Visible,
                         style = TextStyle(
@@ -2387,7 +2389,7 @@ private fun AipriLiveEffect(
                         maxLines = 1,
                     )
                     Text(
-                        text = "バズリウム待機中★",
+                        text = stringResource(R.string.live_buzzrium_waiting),
                         softWrap = false,
                         overflow = TextOverflow.Visible,
                         style = TextStyle(
@@ -2403,7 +2405,7 @@ private fun AipriLiveEffect(
                 Spacer(modifier = Modifier.height(8.dp))
 
                 Text(
-                    text = "♪  ${statusText.ifBlank { "信号がありません" }}  ♪",
+                    text = stringResource(R.string.live_music_status, if (statusText.isBlank()) stringResource(R.string.live_no_signal) else statusText),
                     color = AIPRI_ICE_CYAN,
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Bold,

@@ -39,7 +39,8 @@ data class EpgAnimValues(
 
 class EpgDrawer(
     private val config: EpgConfig,
-    private val textMeasurer: TextMeasurer
+    private val textMeasurer: TextMeasurer,
+    private val paidLabel: String
 ) {
     // ★ 最適化: 毎フレーム生成されていたオブジェクトをインスタンス field へ退避する。
     //   dashPathEffect は予約枠のある番組ごと・毎フレーム生成されていた。
@@ -674,9 +675,9 @@ class EpgDrawer(
                             )
                         )
                         if (wrapper.channel.has_paid_program) {
-                            val paidLayout = state.textLayoutCache.getOrPut("header:paid_badge") {
+                            val paidLayout = state.textLayoutCache.getOrPut("header:paid_badge:$paidLabel") {
                                 textMeasurer.measure(
-                                    "有料",
+                                    paidLabel,
                                     config.styleChNum.copy(color = Color(0xFFFCD34D))
                                 )
                             }

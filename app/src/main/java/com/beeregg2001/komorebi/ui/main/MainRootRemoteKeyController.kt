@@ -1,4 +1,7 @@
 package com.beeregg2001.komorebi.ui.main
+import android.content.Context
+import androidx.compose.ui.platform.LocalContext
+import com.beeregg2001.komorebi.R
 
 import android.view.KeyEvent
 import androidx.compose.runtime.Composable
@@ -17,6 +20,7 @@ import kotlinx.coroutines.delay
 @Stable
 internal class MainRootRemoteKeyController(
     val state: MainRootState,
+    private val context: Context,
     val aiFeaturesEnabled: Boolean = false,
 ) {
     var channelNumberBuffer by mutableStateOf("")
@@ -153,7 +157,7 @@ internal class MainRootRemoteKeyController(
                     onEnsureEpgLoaded()
                 } else {
                     state.showToast(
-                        "番組表を開けません：現在の接続先は番組表に対応していません。接続設定でメインシステムを確認してください。"
+                        context.getString(R.string.components_guide_unavailable)
                     )
                 }
             }
@@ -168,7 +172,7 @@ internal class MainRootRemoteKeyController(
                     state.isRecordListOpen = true
                 } else {
                     state.showToast(
-                        "録画リストを開けません：現在の接続先は録画リストに対応していません。接続設定でメインシステムを確認してください。"
+                        context.getString(R.string.components_recordings_unavailable)
                     )
                 }
             }
@@ -219,16 +223,16 @@ internal class MainRootRemoteKeyController(
             cmPanicReturnChannel = null
             state.playbackState.enterLive(returnTarget)
             onSaveLastChannel(returnTarget)
-            state.showToast("元のチャンネルへ復帰: ${returnTarget.name}")
+            state.showToast(context.getString(R.string.components_cm_return, returnTarget.name))
         } else {
             val escape = pickCmEscapeChannel(tunableChannels, current.id)
             if (escape != null) {
                 cmPanicReturnChannel = current
                 state.playbackState.enterLive(escape)
                 onSaveLastChannel(escape)
-                state.showToast("CM緊急退避 → ${escape.name}（黄ボタンで復帰）")
+                state.showToast(context.getString(R.string.components_cm_escape, escape.name))
             } else {
-                state.showToast("退避先の実況チャンネルが見つかりません")
+                state.showToast(context.getString(R.string.components_cm_escape_unavailable))
             }
         }
         return true
@@ -386,11 +390,15 @@ internal class MainRootRemoteKeyController(
 internal fun rememberMainRootRemoteKeyController(
     state: MainRootState,
     aiFeaturesEnabled: Boolean = false,
-): MainRootRemoteKeyController = remember(state, aiFeaturesEnabled) {
-    MainRootRemoteKeyController(
-        state = state,
-        aiFeaturesEnabled = aiFeaturesEnabled,
-    )
+): MainRootRemoteKeyController {
+    val context = LocalContext.current
+    return remember(state, context, aiFeaturesEnabled) {
+        MainRootRemoteKeyController(
+            state = state,
+            context = context,
+            aiFeaturesEnabled = aiFeaturesEnabled,
+        )
+    }
 }
 
 @Composable

@@ -1,5 +1,8 @@
 package com.beeregg2001.komorebi.ui.video.smb
 
+import androidx.compose.ui.res.stringResource
+import com.beeregg2001.komorebi.R
+
 import android.annotation.SuppressLint
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
@@ -215,7 +218,7 @@ fun SmbListContent(
                         val resumeSec = historyItem?.playbackPositionSec ?: 0.0
                         if (resumeSec > 5.0) {
                             Text(
-                                text = "続き ${formatResumeTime(resumeSec)}",
+                                text = stringResource(R.string.video_resume_time, formatResumeTime(resumeSec)),
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.SemiBold,
                                 color = if (isFocused) (if (colors.isDark) Color.Black else Color.White) else colors.accent,
@@ -437,9 +440,9 @@ fun SmbGridContent(
                             val resumeSec = historyItem?.playbackPositionSec ?: 0.0
                             Text(
                                 text = when {
-                                    item.isDirectory -> "フォルダ"
-                                    resumeSec > 5.0 -> "続き ${formatResumeTime(resumeSec)}"
-                                    else -> "ファイル"
+                                    item.isDirectory -> stringResource(R.string.video_folder)
+                                    resumeSec > 5.0 -> stringResource(R.string.video_resume_time, formatResumeTime(resumeSec))
+                                    else -> stringResource(R.string.video_file)
                                 },
                                 style = MaterialTheme.typography.labelSmall,
                                 fontSize = 9.sp,

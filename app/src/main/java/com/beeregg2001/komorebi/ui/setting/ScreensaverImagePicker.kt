@@ -2,6 +2,8 @@
 
 package com.beeregg2001.komorebi.ui.setting
 
+import com.beeregg2001.komorebi.R
+import androidx.compose.ui.res.stringResource
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -111,11 +113,11 @@ internal fun ScreensaverImagePicker(
         loadAlbumImages = { bucketId -> withContext(Dispatchers.IO) { ScreensaverImageFiles.albumImages(context, bucketId) } },
         loadStorageEntries = { directory ->
             withContext(Dispatchers.IO) {
-                if (directory != null) ScreensaverImageFiles.listDirectory(directory)
+                if (directory != null) ScreensaverImageFiles.listDirectory(context, directory)
                 else ScreensaverImageFiles.roots(context)
             }
         },
-        loadFolderImages = { directory -> ScreensaverImageFiles.folderImages(directory) },
+        loadFolderImages = { directory -> ScreensaverImageFiles.folderImages(context, directory) },
         requireReadPermission = true,
         hasSystemPicker = hasSystemPicker,
     )
@@ -129,7 +131,7 @@ internal fun ScreensaverImageBrowser(
     loadAlbums: suspend () -> List<ScreensaverFileEntry> = { emptyList() },
     loadAlbumImages: suspend (String) -> List<ScreensaverFileEntry> = { emptyList() },
     loadStorageEntries: suspend (File?) -> List<ScreensaverFileEntry> = { emptyList() },
-    loadFolderImages: suspend (File) -> List<Uri> = { ScreensaverImageFiles.folderImages(it) },
+    loadFolderImages: (suspend (File) -> List<Uri>)? = null,
     requireReadPermission: Boolean = true,
     hasSystemPicker: Boolean = false,
     onOpenSystemPicker: (() -> Unit)? = null,
@@ -218,7 +220,7 @@ internal fun ScreensaverImageBrowser(
                 } catch (failure: Exception) {
                     importing = false
                     returnToImport = true
-                    actionError = "画像を保存できません: ${failure.message ?: "別の画像を選んで再試行してください。"}"
+                    actionError = context.getString(R.string.setting_image_save_error, failure.message ?: context.getString(R.string.setting_image_save_retry))
                 } finally {
                     importing = false
                 }
@@ -274,9 +276,9 @@ internal fun ScreensaverImageBrowser(
             throw failure
         } catch (failure: Exception) {
             loadError = if (failure is SecurityException) {
-                "画像へのアクセスが許可されていません。アクセスを許可してください。"
+                context.getString(R.string.setting_text_ea2bb21cd750)
             } else {
-                failure.message ?: "画像一覧を読み取れません。再試行してください。"
+                failure.message ?: context.getString(R.string.setting_image_list_error)
             }
         } finally {
             loading = false
@@ -363,8 +365,8 @@ internal fun ScreensaverImageBrowser(
         currentImageUris.any { it !in selected }
     }
     val breadcrumb = when (tab) {
-        ScreensaverPickerTab.ALBUMS -> activeAlbum?.let { "アルバム / ${it.name}" } ?: "アルバム一覧"
-        ScreensaverPickerTab.STORAGE -> path.lastOrNull()?.absolutePath ?: "ストレージ一覧"
+        ScreensaverPickerTab.ALBUMS -> activeAlbum?.let { context.getString(R.string.setting_text_cd407cfd4416 , it.name) } ?: context.getString(R.string.setting_text_488457f10a01)
+        ScreensaverPickerTab.STORAGE -> path.lastOrNull()?.absolutePath ?: context.getString(R.string.setting_text_c5a70413e032)
     }
 
     Dialog(
@@ -405,7 +407,7 @@ internal fun ScreensaverImageBrowser(
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         Text(
-                            text = "スクリーンセーバー画像を選択",
+                            text = context.getString(R.string.setting_text_af0501891732),
                             style = MaterialTheme.typography.headlineSmall,
                             fontWeight = FontWeight.Bold,
                             color = colors.textPrimary,
@@ -415,14 +417,14 @@ internal fun ScreensaverImageBrowser(
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             PickerTabPill(
-                                label = "アルバム",
+                                label = context.getString(R.string.setting_text_d720ac115b29),
                                 selected = tab == ScreensaverPickerTab.ALBUMS,
                                 enabled = !importing && !selectingFolder,
                                 modifier = Modifier.focusRequester(albumsTabFocus),
                                 onClick = { switchTab(ScreensaverPickerTab.ALBUMS) },
                             )
                             PickerTabPill(
-                                label = "ストレージ",
+                                label = context.getString(R.string.setting_text_c647af12d098),
                                 selected = tab == ScreensaverPickerTab.STORAGE,
                                 enabled = !importing && !selectingFolder,
                                 modifier = Modifier.focusRequester(storageTabFocus),
@@ -434,7 +436,7 @@ internal fun ScreensaverImageBrowser(
                             onClick = goBack,
                             modifier = Modifier.focusRequester(backFocus),
                             enabled = !importing && !selectingFolder,
-                        ) { Text("戻る") }
+                        ) { Text(stringResource(R.string.setting_text_60a1005be6a8)) }
                         DialogActionButton(
                             role = DialogActionRole.Secondary,
                             onClick = {
@@ -442,13 +444,13 @@ internal fun ScreensaverImageBrowser(
                                 refresh++
                             },
                             enabled = permissionGranted && !importing && !selectingFolder && !loading,
-                        ) { Text("再読み込み") }
+                        ) { Text(stringResource(R.string.setting_text_60c8aac01086)) }
                         if (isPartialAccess) {
                             DialogActionButton(
                                 role = DialogActionRole.Secondary,
                                 onClick = requestAccess,
                                 enabled = !permissionPending && !importing && !selectingFolder,
-                            ) { Text("許可する画像を追加") }
+                            ) { Text(stringResource(R.string.setting_text_b8da42fee4c8)) }
                         }
                         if (hasSystemPicker) {
                             DialogActionButton(
@@ -461,7 +463,7 @@ internal fun ScreensaverImageBrowser(
                                     }
                                 },
                                 enabled = !importing && !selectingFolder,
-                            ) { Text("システム選択") }
+                            ) { Text(stringResource(R.string.setting_text_00cc60bee097)) }
                         }
                     }
 
@@ -489,7 +491,7 @@ internal fun ScreensaverImageBrowser(
                                     actionError = null
                                 },
                                 enabled = permissionGranted && hasUnselectedInView && !loading && !importing && !selectingFolder,
-                            ) { Text("すべて選択") }
+                            ) { Text(stringResource(R.string.setting_text_5ee70bf7290f)) }
                         }
                         if (tab == ScreensaverPickerTab.STORAGE && path.isNotEmpty()) {
                             DialogActionButton(
@@ -500,22 +502,22 @@ internal fun ScreensaverImageBrowser(
                                     actionError = null
                                     scope.launch {
                                         try {
-                                            val images = loadFolderImages(directory)
+                                            val images = if (loadFolderImages != null) loadFolderImages(directory) else ScreensaverImageFiles.folderImages(context, directory)
                                             selected = selected + images
                                             if (images.isEmpty()) {
-                                                actionError = "このフォルダーには画像がありません。別のフォルダーを選んでください。"
+                                                actionError = context.getString(R.string.setting_text_8653a22f86d5)
                                             }
                                         } catch (failure: CancellationException) {
                                             throw failure
                                         } catch (failure: Exception) {
-                                            actionError = "フォルダーを選択できません: ${failure.message ?: "読み取れません。別のフォルダーを選んでください。"}"
+                                            actionError = context.getString(R.string.setting_folder_select_error, failure.message ?: context.getString(R.string.setting_folder_read_error))
                                         } finally {
                                             selectingFolder = false
                                         }
                                     }
                                 },
                                 enabled = permissionGranted && !loading && !importing && !selectingFolder,
-                            ) { Text("このフォルダーを選択") }
+                            ) { Text(stringResource(R.string.setting_text_1b330dc5957b)) }
                         }
                         DialogActionButton(
                             role = DialogActionRole.Secondary,
@@ -524,7 +526,7 @@ internal fun ScreensaverImageBrowser(
                                 actionError = null
                             },
                             enabled = selected.isNotEmpty() && !importing && !selectingFolder,
-                        ) { Text("選択解除") }
+                        ) { Text(stringResource(R.string.setting_text_8c9d7fae5f48)) }
                     }
 
                     // Main content slot (fixed weight(1f) so header & footer never shift)
@@ -547,9 +549,9 @@ internal fun ScreensaverImageBrowser(
                                 ) {
                                     Text(
                                         text = if (permissionPending) {
-                                            "画像へのアクセスを確認しています…"
+                                            context.getString(R.string.setting_text_4fec75eb77f2)
                                         } else {
-                                            "端末やUSB内の画像を表示するには、画像へのアクセス権限が必要です。"
+                                            context.getString(R.string.setting_text_a92016d5f34b)
                                         },
                                         style = MaterialTheme.typography.bodyLarge,
                                         color = colors.textPrimary,
@@ -561,7 +563,7 @@ internal fun ScreensaverImageBrowser(
                                             onClick = requestAccess,
                                             modifier = Modifier.focusRequester(permissionFocus),
                                             enabled = !permissionPending,
-                                        ) { Text("アクセスを許可") }
+                                        ) { Text(stringResource(R.string.setting_text_58f8e42ea22d)) }
                                         DialogActionButton(
                                             role = DialogActionRole.Secondary,
                                             onClick = {
@@ -573,11 +575,11 @@ internal fun ScreensaverImageBrowser(
                                                         ),
                                                     )
                                                 } catch (_: android.content.ActivityNotFoundException) {
-                                                    actionError = "アプリ設定を開けません。テレビの設定から画像へのアクセスを許可してください。"
+                                                    actionError = context.getString(R.string.setting_text_1c959e01a494)
                                                 }
                                             },
                                             enabled = !permissionPending,
-                                        ) { Text("アプリ設定") }
+                                        ) { Text(stringResource(R.string.setting_text_b234f4b1962d)) }
                                     }
                                 }
                             }
@@ -588,7 +590,7 @@ internal fun ScreensaverImageBrowser(
                                 ) {
                                     CircularProgressIndicator(color = colors.accent)
                                     Text(
-                                        text = "画像を読み込んでいます…",
+                                        text = context.getString(R.string.setting_text_64ee753755aa),
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = colors.textSecondary,
                                     )
@@ -612,14 +614,14 @@ internal fun ScreensaverImageBrowser(
                                             pendingFocusTarget = PendingGridFocusTarget.FirstItemOrTab
                                             refresh++
                                         },
-                                    ) { Text("再試行") }
+                                    ) { Text(stringResource(R.string.setting_text_5213848aa02c)) }
                                 }
                             }
                             entries.isEmpty() -> {
                                 val emptyMessage = if (tab == ScreensaverPickerTab.ALBUMS && activeAlbum == null) {
-                                    "アルバムに画像が見つかりません。\nUSBなどの画像は「ストレージ」タブから探すか、設定の「スマホから画像を管理」から追加できます。"
+                                    context.getString(R.string.setting_album_empty)
                                 } else {
-                                    "画像がありません。別の場所を選ぶか、設定の「スマホから画像を管理」から追加してください。"
+                                    context.getString(R.string.setting_text_410a8385a597)
                                 }
                                 Text(
                                     text = emptyMessage,
@@ -694,10 +696,10 @@ internal fun ScreensaverImageBrowser(
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         val footerText = when {
-                            importing -> "画像を保存しています…"
-                            selectingFolder -> "フォルダーの画像を選択しています…"
+                            importing -> context.getString(R.string.setting_text_0ca8e06f6a48)
+                            selectingFolder -> context.getString(R.string.setting_text_3527b16fe576)
                             actionError != null -> actionError!!
-                            else -> "${selected.size} 枚選択中"
+                            else -> context.getString(R.string.setting_text_e06b135889d4 , selected.size)
                         }
                         val footerColor = if (!importing && !selectingFolder && actionError != null) {
                             colors.danger
@@ -716,13 +718,13 @@ internal fun ScreensaverImageBrowser(
                             role = DialogActionRole.Secondary,
                             onClick = onDismiss,
                             enabled = !importing && !selectingFolder,
-                        ) { Text("キャンセル") }
+                        ) { Text(stringResource(R.string.setting_text_269b0f92e460)) }
                         DialogActionButton(
                             role = DialogActionRole.Primary,
                             onClick = { runImport(selected.toList()) },
                             modifier = Modifier.focusRequester(importFocus),
                             enabled = permissionGranted && selected.isNotEmpty() && !importing && !selectingFolder,
-                        ) { Text("追加 (${selected.size})") }
+                        ) { Text(context.getString(R.string.setting_text_ad6756fd392c , selected.size)) }
                     }
                 }
             }
@@ -848,7 +850,7 @@ private fun AlbumGridCard(
                         modifier = Modifier.weight(1f),
                     )
                     Text(
-                        text = "${entry.itemCount ?: 0} 枚",
+                        text = context.getString(R.string.setting_text_890ab4b6e183 , entry.itemCount ?: 0),
                         style = MaterialTheme.typography.labelSmall,
                         color = Color.White,
                         modifier = Modifier
@@ -868,6 +870,7 @@ private fun FolderGridCard(
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
+    val context = LocalContext.current
     val colors = KomorebiTheme.colors
     val shape = RoundedCornerShape(12.dp)
     Surface(
@@ -899,7 +902,7 @@ private fun FolderGridCard(
         ) {
             Icon(
                 imageVector = Icons.Default.Folder,
-                contentDescription = "フォルダー",
+                contentDescription = context.getString(R.string.setting_text_9644685825c3),
                 tint = colors.accent,
                 modifier = Modifier.size(34.dp),
             )
@@ -914,7 +917,7 @@ private fun FolderGridCard(
             )
             Spacer(Modifier.height(2.dp))
             Text(
-                text = "フォルダー",
+                text = context.getString(R.string.setting_text_9644685825c3),
                 style = MaterialTheme.typography.labelSmall,
                 color = colors.textMuted,
                 maxLines = 1,
@@ -990,7 +993,7 @@ private fun ImageGridCard(
                         if (!selected) {
                             Modifier
                                 .border(1.5.dp, Color.White, CircleShape)
-                                .semantics { contentDescription = "未選択" }
+                                .semantics { contentDescription = context.getString(R.string.setting_text_ac6c17d04a83) }
                         } else {
                             Modifier
                         },
@@ -1000,7 +1003,7 @@ private fun ImageGridCard(
                 if (selected) {
                     Icon(
                         imageVector = Icons.Default.Check,
-                        contentDescription = "選択済み",
+                        contentDescription = context.getString(R.string.setting_text_895856bd0335),
                         tint = colors.onAccent,
                         modifier = Modifier.size(18.dp),
                     )

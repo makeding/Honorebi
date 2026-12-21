@@ -1,4 +1,6 @@
 package com.beeregg2001.komorebi.ui.components
+import androidx.compose.ui.res.stringResource
+import com.beeregg2001.komorebi.R
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -73,7 +75,7 @@ fun RecordedCard(
     var currentThumbnailUrl by remember(program.id, primaryUrl) { mutableStateOf(primaryUrl) }
 
     val (channelLabel, channelColor) = when (program.channel?.type) {
-        "GR" -> "地デジ" to Color(0xFF1E88E5)
+        "GR" -> stringResource(R.string.components_terrestrial) to Color(0xFF1E88E5)
         "BS" -> "BS" to Color(0xFFE53935)
         "CS" -> "CS" to Color(0xFFFB8C00)
         else -> (program.channel?.type ?: "") to Color.Gray
@@ -83,9 +85,9 @@ fun RecordedCard(
     val currentPosition = program.playbackPosition.toLong()
 
     val durationDisplay = if (showResumeLabel && currentPosition > 5) {
-        "続きから見る ${formatTime(currentPosition)}"
+        stringResource(R.string.components_resume_watching, formatTime(currentPosition))
     } else if (currentPosition > 5) {
-        "続きから ${formatTime(currentPosition)}"
+        stringResource(R.string.components_resume, formatTime(currentPosition))
     } else {
         formatTime(totalDuration)
     }
@@ -195,7 +197,7 @@ fun RecordedCard(
                         )
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(
-                            text = "録画中",
+                            text = stringResource(R.string.components_recording),
                             style = MaterialTheme.typography.labelSmall,
                             fontSize = 8.sp,
                             color = Color.White
@@ -211,7 +213,7 @@ fun RecordedCard(
                             .padding(horizontal = 4.dp, vertical = 2.dp)
                     ) {
                         Text(
-                            text = "メタデータ解析中",
+                            text = stringResource(R.string.components_metadata_processing),
                             style = MaterialTheme.typography.labelSmall,
                             fontSize = 8.sp,
                             color = Color.White

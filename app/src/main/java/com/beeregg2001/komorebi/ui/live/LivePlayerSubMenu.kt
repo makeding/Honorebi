@@ -28,6 +28,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.*
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.semantics
@@ -247,15 +248,15 @@ fun LiveTopSubMenuUI(
             val sourceSubtitle = when {
                 isTifSource -> "TIF"
                 currentStreamSource == StreamSource.EDCB && isEdcbDirect -> "EDCB (TCP)"
-                currentStreamSource == StreamSource.EDCB && !isEdcbDirect -> "EDCB (トランスコード)"
+                currentStreamSource == StreamSource.EDCB && !isEdcbDirect -> stringResource(R.string.live_menu_edcb_transcode)
                 currentStreamSource == StreamSource.MIRAKURUN -> "Mirakurun"
                 else -> "KonomiTV"
             }
 
             val activeSourceLabel = when {
                 isTifSource -> "TIF"
-                currentStreamSource == StreamSource.EDCB && isEdcbDirect -> "EDCB (TCPダイレクト)"
-                currentStreamSource == StreamSource.EDCB && !isEdcbDirect -> "EDCB (トランスコード)"
+                currentStreamSource == StreamSource.EDCB && isEdcbDirect -> stringResource(R.string.live_menu_edcb_direct)
+                currentStreamSource == StreamSource.EDCB && !isEdcbDirect -> stringResource(R.string.live_menu_edcb_transcode)
                 currentStreamSource == StreamSource.MIRAKURUN -> "Mirakurun"
                 else -> "KonomiTV"
             }
@@ -280,7 +281,7 @@ fun LiveTopSubMenuUI(
                     .take(12)
             }
 
-            val qualitySubtitle = if (isTifSource) "TIF (ネイティブ)" else effectiveQuality.label
+            val qualitySubtitle = if (isTifSource) stringResource(R.string.live_menu_tif_native) else effectiveQuality.label
 
             // --- メインタイルメニュー行 ---
             Row(
@@ -290,8 +291,8 @@ fun LiveTopSubMenuUI(
                     .padding(horizontal = 32.dp, vertical = 8.dp)
             ) {
                 LiveMenuTileItem(
-                    title = "クイック選局", icon = Icons.Default.Tv,
-                    subtitle = "常用 / アニメ",
+                    title = stringResource(R.string.live_menu_quick_channel), icon = Icons.Default.Tv,
+                    subtitle = stringResource(R.string.live_menu_favorites_anime),
                     onClick = {
                         selectedCategory =
                             if (selectedCategory == LiveSubMenuCategory.QUICK_CHANNELS) null else LiveSubMenuCategory.QUICK_CHANNELS
@@ -308,24 +309,24 @@ fun LiveTopSubMenuUI(
 
                 if (isDualDisplayMode) {
                     LiveMenuTileItem(
-                        title = "二画面", icon = Icons.Default.PictureInPicture,
-                        subtitle = "終了",
+                        title = stringResource(R.string.live_menu_dual_screen), icon = Icons.Default.PictureInPicture,
+                        subtitle = stringResource(R.string.live_menu_end),
                         onClick = { onDualDisplayToggle(); onCloseMenu() },
                         modifier = Modifier.focusProperties { down = FocusRequester.Cancel },
                         contentColor = colors.textPrimary
                     )
 
                     LiveMenuTileItem(
-                        title = "左右入替", icon = Icons.Default.SwapHoriz,
-                        subtitle = "画面を交換",
+                        title = stringResource(R.string.live_menu_swap_sides), icon = Icons.Default.SwapHoriz,
+                        subtitle = stringResource(R.string.live_menu_swap_screens),
                         onClick = { onSwapScreens(); onCloseMenu() },
                         modifier = Modifier.focusProperties { down = FocusRequester.Cancel },
                         contentColor = colors.textPrimary
                     )
 
                     LiveMenuTileItem(
-                        title = "字幕", icon = Icons.Default.ClosedCaption,
-                        subtitle = if (isSubtitleEnabled) "表示" else "非表示",
+                        title = stringResource(R.string.live_menu_subtitles), icon = Icons.Default.ClosedCaption,
+                        subtitle = if (isSubtitleEnabled) stringResource(R.string.live_menu_show) else stringResource(R.string.live_menu_hide),
                         onClick = onSubtitleToggle,
                         modifier = Modifier.focusProperties { down = FocusRequester.Cancel },
                         contentColor = colors.textPrimary
@@ -333,8 +334,8 @@ fun LiveTopSubMenuUI(
 
                     if (subtitleLanguages.size > 1 && currentSubtitleLanguage != null) {
                         LiveMenuTileItem(
-                            title = "字幕言語", icon = Icons.Default.Translate,
-                            subtitle = "第${currentSubtitleLanguage.id}言語・${currentSubtitleLanguage.displayName}",
+                            title = stringResource(R.string.live_menu_subtitle_language), icon = Icons.Default.Translate,
+                            subtitle = stringResource(R.string.live_menu_subtitle_language_value, currentSubtitleLanguage.id, currentSubtitleLanguage.displayName),
                             onClick = onSubtitleLanguageToggle,
                             modifier = Modifier
                                 .focusProperties { down = FocusRequester.Cancel }
@@ -344,7 +345,7 @@ fun LiveTopSubMenuUI(
                     }
 
                     LiveMenuTileItem(
-                        title = "画質", icon = Icons.Default.Settings,
+                        title = stringResource(R.string.live_menu_quality), icon = Icons.Default.Settings,
                         subtitle = qualitySubtitle,
                         onClick = {
                             selectedCategory =
@@ -361,10 +362,10 @@ fun LiveTopSubMenuUI(
                 } else {
                     if (isRecording) {
                         LiveMenuTileItem(
-                            title = "追いかけ再生",
+                            title = stringResource(R.string.live_menu_chase_playback),
                             icon = Icons.Default.PlayCircle,
-                            subtitle = if (isChasePlaybackResolving) "録画を確認中…"
-                                else if (canStartChasePlayback) "録画中番組を再生" else "録画を確認",
+                            subtitle = if (isChasePlaybackResolving) stringResource(R.string.live_menu_checking_recording)
+                                else if (canStartChasePlayback) stringResource(R.string.live_menu_play_recording) else stringResource(R.string.live_menu_check_recording),
                             onClick = { if (!isChasePlaybackResolving) onChasePlayback() },
                             modifier = Modifier.focusProperties { down = FocusRequester.Cancel }
                                 .semantics { if (isChasePlaybackResolving) disabled() },
@@ -375,9 +376,9 @@ fun LiveTopSubMenuUI(
                     }
 
                     LiveMenuTileItem(
-                        title = if (isRecording) "録画停止" else "録画開始",
+                        title = if (isRecording) stringResource(R.string.live_menu_stop_recording) else stringResource(R.string.live_menu_start_recording),
                         icon = if (isRecording) Icons.Default.StopCircle else Icons.Default.RadioButtonChecked,
-                        subtitle = if (isRecordActionSubmitting) "処理中…" else if (isRecording) "録画中" else "番組を録画",
+                        subtitle = if (isRecordActionSubmitting) stringResource(R.string.live_menu_processing) else if (isRecording) stringResource(R.string.live_menu_recording) else stringResource(R.string.live_menu_record_program),
                         onClick = { if (!isRecordActionSubmitting) onRecordToggle() },
                         modifier = Modifier
                             .focusProperties { down = FocusRequester.Cancel }
@@ -388,24 +389,24 @@ fun LiveTopSubMenuUI(
                     )
 
                     LiveMenuTileItem(
-                        title = "二画面", icon = Icons.Default.PictureInPicture,
-                        subtitle = "開始",
+                        title = stringResource(R.string.live_menu_dual_screen), icon = Icons.Default.PictureInPicture,
+                        subtitle = stringResource(R.string.live_menu_start),
                         onClick = { onDualDisplayToggle(); onCloseMenu() },
                         modifier = Modifier.focusProperties { down = FocusRequester.Cancel },
                         contentColor = colors.textPrimary
                     )
 
                     LiveMenuTileItem(
-                        title = "ミニプレイヤー",
+                        title = stringResource(R.string.live_menu_mini_player),
                         icon = Icons.Default.PictureInPictureAlt,
-                        subtitle = "チャンネル・録画を選ぶ",
+                        subtitle = stringResource(R.string.live_menu_select_channel_recording),
                         onClick = onMiniPlayerSelectionRequested,
                         modifier = Modifier.focusProperties { down = FocusRequester.Cancel },
                         contentColor = colors.textPrimary
                     )
 
                     PlayerAudioTile(
-                        subtitle = if (currentAudioMode == AudioMode.MAIN) "主音声" else "副音声",
+                        subtitle = if (currentAudioMode == AudioMode.MAIN) stringResource(R.string.live_menu_main_audio) else stringResource(R.string.live_menu_secondary_audio),
                         onClick = onAudioToggle,
                         style = LivePlayerMenuTileStyle,
                         modifier = Modifier
@@ -415,8 +416,8 @@ fun LiveTopSubMenuUI(
                     )
 
                     LiveMenuTileItem(
-                        title = "信号情報", icon = Icons.Default.Info,
-                        subtitle = if (isSignalInfoVisible) "表示中" else "非表示",
+                        title = stringResource(R.string.live_menu_signal_info), icon = Icons.Default.Info,
+                        subtitle = if (isSignalInfoVisible) stringResource(R.string.live_menu_visible) else stringResource(R.string.live_menu_hide),
                         onClick = { onSignalInfoToggle(); onCloseMenu() },
                         modifier = Modifier.focusProperties { down = FocusRequester.Cancel },
                         contentColor = colors.textPrimary
@@ -424,9 +425,9 @@ fun LiveTopSubMenuUI(
 
                     if (showHdrTile) {
                         LiveMenuTileItem(
-                            title = "HDR 表示",
+                            title = stringResource(R.string.live_menu_hdr_display),
                             icon = Icons.Default.HighQuality,
-                            subtitle = if (hdrRenderMode == "SDR_TONE_MAP") "SDR 変換" else "HLG そのまま",
+                            subtitle = if (hdrRenderMode == "SDR_TONE_MAP") stringResource(R.string.live_menu_sdr_conversion) else stringResource(R.string.live_menu_hlg_original),
                             onClick = onHdrRenderModeToggle,
                             modifier = Modifier.onFocusChanged { if (showHdrTile) hdrTileFocused = it.isFocused }
                                 .focusProperties { down = FocusRequester.Cancel },
@@ -435,9 +436,9 @@ fun LiveTopSubMenuUI(
                     }
 
                     LiveMenuTileItem(
-                        title = "データ放送",
+                        title = stringResource(R.string.live_menu_data_broadcast),
                         icon = ImageVector.vectorResource(R.drawable.ic_data_broadcasting),
-                        subtitle = if (isDataBroadcastingAvailable) "開く" else "4K のみ",
+                        subtitle = if (isDataBroadcastingAvailable) stringResource(R.string.live_menu_open) else stringResource(R.string.live_menu_only_4k),
                         onClick = onDataBroadcastingToggle,
                         modifier = Modifier.focusProperties { down = FocusRequester.Cancel },
                         enabled = isDataBroadcastingAvailable,
@@ -445,7 +446,7 @@ fun LiveTopSubMenuUI(
                     )
 
                     PlayerSubtitleTile(
-                        subtitle = if (isSubtitleEnabled) "表示" else "非表示",
+                        subtitle = if (isSubtitleEnabled) stringResource(R.string.live_menu_show) else stringResource(R.string.live_menu_hide),
                         onClick = onSubtitleToggle,
                         style = LivePlayerMenuTileStyle,
                         modifier = Modifier.focusProperties { down = FocusRequester.Cancel },
@@ -453,7 +454,7 @@ fun LiveTopSubMenuUI(
 
                     if (subtitleLanguages.size > 1 && currentSubtitleLanguage != null) {
                         PlayerSubtitleLanguageTile(
-                            subtitle = "第${currentSubtitleLanguage.id}言語・${currentSubtitleLanguage.displayName}",
+                            subtitle = stringResource(R.string.live_menu_subtitle_language_value, currentSubtitleLanguage.id, currentSubtitleLanguage.displayName),
                             onClick = onSubtitleLanguageToggle,
                             style = LivePlayerMenuTileStyle,
                             modifier = Modifier.focusProperties { down = FocusRequester.Cancel },
@@ -475,7 +476,7 @@ fun LiveTopSubMenuUI(
                     )
 
                     LiveMenuTileItem(
-                        title = "画質", icon = Icons.Default.HighQuality,
+                        title = stringResource(R.string.live_menu_quality), icon = Icons.Default.HighQuality,
                         subtitle = qualitySubtitle,
                         onClick = {
                             selectedCategory =
@@ -491,7 +492,7 @@ fun LiveTopSubMenuUI(
                     )
 
                     LiveMenuTileItem(
-                        title = "ソース", icon = Icons.Default.CastConnected,
+                        title = stringResource(R.string.live_menu_source), icon = Icons.Default.CastConnected,
                         subtitle = sourceSubtitle,
                         onClick = {
                             selectedCategory =
@@ -529,9 +530,9 @@ fun LiveTopSubMenuUI(
                 )
                 if (displaySettingsIntent != null) {
                     LiveMenuTileItem(
-                        title = "画質設定",
+                        title = stringResource(R.string.live_menu_quality_settings),
                         icon = Icons.Default.Tune,
-                        subtitle = "端末設定",
+                        subtitle = stringResource(R.string.live_menu_device_settings),
                         onClick = { runCatching { context.startActivity(displaySettingsIntent) } },
                         modifier = Modifier.focusProperties { down = FocusRequester.Cancel },
                         contentColor = colors.textPrimary
@@ -539,9 +540,9 @@ fun LiveTopSubMenuUI(
                 }
                 if (soundSettingsIntent != null) {
                     LiveMenuTileItem(
-                        title = "音声設定",
+                        title = stringResource(R.string.live_menu_audio_settings),
                         icon = Icons.Default.VolumeUp,
-                        subtitle = "端末設定",
+                        subtitle = stringResource(R.string.live_menu_device_settings),
                         onClick = { runCatching { context.startActivity(soundSettingsIntent) } },
                         modifier = Modifier.focusProperties { down = FocusRequester.Cancel },
                         contentColor = colors.textPrimary
@@ -612,9 +613,9 @@ fun LiveTopSubMenuUI(
                     ) {
                         if (onTifSourceSelect != null) {
                             LiveMenuTileItem(
-                                title = "TIF (ネイティブ)",
+                                title = stringResource(R.string.live_menu_tif_native),
                                 icon = if (isTifSource) Icons.Default.CheckCircle else Icons.Default.Tv,
-                                subtitle = if (isTifSource) "選択中" else "直接出力",
+                                subtitle = if (isTifSource) stringResource(R.string.live_menu_selected) else stringResource(R.string.live_menu_direct_output),
                                 onClick = {
                                     onTifSourceSelect()
                                     pendingReturnCategory = LiveSubMenuCategory.QUALITY
@@ -641,7 +642,7 @@ fun LiveTopSubMenuUI(
                             LiveMenuTileItem(
                                 title = quality.label,
                                 icon = if (isSelected) Icons.Default.CheckCircle else Icons.Default.Settings,
-                                subtitle = if (isSelected) "選択中" else "",
+                                subtitle = if (isSelected) stringResource(R.string.live_menu_selected) else "",
                                 onClick = {
                                     onQualitySelect(quality)
                                     pendingReturnCategory = LiveSubMenuCategory.QUALITY
@@ -698,11 +699,11 @@ fun LiveTopSubMenuUI(
                         }
                         if (availableSources.contains(StreamSource.EDCB)) {
                             if (mainBackendType == "EDCB") {
-                                sourceOptions.add("EDCB (トランスコード)" to {
+                                sourceOptions.add(stringResource(R.string.live_menu_edcb_transcode) to {
                                     onSourceSelect(StreamSource.EDCB, false)
                                 })
                             }
-                            sourceOptions.add("EDCB (TCPダイレクト)" to {
+                            sourceOptions.add(stringResource(R.string.live_menu_edcb_direct) to {
                                 onSourceSelect(StreamSource.EDCB, true)
                             })
                         }
@@ -718,7 +719,7 @@ fun LiveTopSubMenuUI(
                             LiveMenuTileItem(
                                 title = label,
                                 icon = if (isSelected) Icons.Default.CheckCircle else Icons.Default.Dns,
-                                subtitle = if (isSelected) "選択中" else "",
+                                subtitle = if (isSelected) stringResource(R.string.live_menu_selected) else "",
                                 onClick = {
                                     action()
                                     pendingReturnCategory = LiveSubMenuCategory.SOURCE
@@ -817,7 +818,7 @@ private fun QuickChannelPanel(
                 modifier = Modifier.fillMaxWidth()
             )
             QuickChannelSection(
-                title = "放送中のアニメ",
+                title = stringResource(R.string.live_menu_onair_anime),
                 channels = animeChannels,
                 currentChannelId = currentChannelId,
                 onChannelSelect = onChannelSelect,
@@ -868,7 +869,7 @@ private fun QuickChannelSection(
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    text = "該当チャンネルなし",
+                    text = stringResource(R.string.live_menu_no_matching_channel),
                     style = MaterialTheme.typography.bodyMedium,
                     color = colors.textSecondary
                 )

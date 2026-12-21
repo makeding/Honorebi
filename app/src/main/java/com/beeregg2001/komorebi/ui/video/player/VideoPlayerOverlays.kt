@@ -1,5 +1,8 @@
 package com.beeregg2001.komorebi.ui.video.player
 
+import androidx.compose.ui.res.stringResource
+import com.beeregg2001.komorebi.R
+
 import androidx.compose.animation.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -37,7 +40,7 @@ fun PlaybackIndicator(state: IndicatorState?) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Icon(state.icon, null, tint = Color.White, modifier = Modifier.size(64.dp))
                         Spacer(Modifier.height(8.dp))
-                        Text(state.label, color = Color.White)
+                        Text(stringResource(state.label), color = Color.White)
                     }
                 }
             }
@@ -88,7 +91,7 @@ fun ManualCmSkipPrompt() {
             .padding(horizontal = 24.dp, vertical = 16.dp)
     ) {
         Text(
-            text = "決定ボタンでCMをスキップ",
+            text = stringResource(R.string.video_ui_30f4aa829494),
             color = Color.White,
             fontWeight = FontWeight.Bold,
             fontSize = 20.sp
@@ -105,8 +108,8 @@ internal fun RecordedTsFailure(message: String, onSeekForward: () -> Unit, onQua
         Text(message, color = Color.White, fontSize = 18.sp)
         Spacer(Modifier.height(16.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-            Button(onClick = onSeekForward) { Text("30秒先へ") }
-            Button(onClick = onQuality) { Text("画質を変更") }
+            Button(onClick = onSeekForward) { Text(stringResource(R.string.video_text_29e492fe512a)) }
+            Button(onClick = onQuality) { Text(stringResource(R.string.video_text_a1059caa95f5)) }
         }
     }
 }

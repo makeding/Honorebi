@@ -24,6 +24,8 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
+import com.beeregg2001.komorebi.R
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -80,7 +82,7 @@ fun SignalInfoOverlay(info: SignalMetadata) {
                 .width(460.dp)
         ) {
             Text(
-                text = "信号情報",
+                text = stringResource(R.string.live_signal_info),
                 style = MaterialTheme.typography.labelMedium.copy(fontSize = 13.sp),
                 color = colors.accent,
                 fontWeight = FontWeight.Bold,
@@ -90,13 +92,13 @@ fun SignalInfoOverlay(info: SignalMetadata) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 // Column 1 (Video)
                 Column(modifier = Modifier.weight(1f)) {
-                    CompactSignalRow("解像度", info.videoRes)
-                    CompactSignalRow("周波数", info.verticalFreq)
-                    CompactSignalRow("映像形式", info.videoCodec)
-                    CompactSignalRow("ビットレート", info.videoBitrate)
+                    CompactSignalRow(stringResource(R.string.live_resolution), info.videoRes)
+                    CompactSignalRow(stringResource(R.string.live_frequency), info.verticalFreq)
+                    CompactSignalRow(stringResource(R.string.live_video_format), info.videoCodec)
+                    CompactSignalRow(stringResource(R.string.live_bitrate), info.videoBitrate)
                     val isDropped = (info.droppedFrames.toIntOrNull() ?: 0) > 0
                     CompactSignalRow(
-                        "ドロップ数",
+                        stringResource(R.string.live_drops),
                         info.droppedFrames,
                         valueColor = if (isDropped) colors.danger else Color.White
                     )
@@ -104,10 +106,10 @@ fun SignalInfoOverlay(info: SignalMetadata) {
 
                 // Column 2 (Audio & Buffer)
                 Column(modifier = Modifier.weight(1f)) {
-                    CompactSignalRow("音声形式", info.audioCodec)
-                    CompactSignalRow("音声出力", info.audioChannels)
-                    CompactSignalRow("サンプリング", info.audioSampleRate)
-                    CompactSignalRow("バッファ量", info.bufferDuration)
+                    CompactSignalRow(stringResource(R.string.live_audio_format), info.audioCodec)
+                    CompactSignalRow(stringResource(R.string.live_audio_output), info.audioChannels)
+                    CompactSignalRow(stringResource(R.string.live_sampling), info.audioSampleRate)
+                    CompactSignalRow(stringResource(R.string.live_buffer), info.bufferDuration)
                 }
             }
         }
@@ -159,16 +161,18 @@ fun StatusOverlay(
     isRecording: Boolean = false,
     clockMode: PlayerClockMode = PlayerClockMode.ALWAYS_ON,
 ) {
+    val playerContext = androidx.compose.ui.platform.LocalContext.current
     Box(Modifier.fillMaxSize().padding(24.dp)) {
         val program = channel.programPresent
         val timeline = remember(program) { LiveProgramTimeline.from(program) }
         val showCurrentTime = clockMode.showsCurrentTime(program?.genres?.map { it.major })
-        val endText = remember(timeline, timeFormatSetting) {
+        val unknownEndTime = stringResource(R.string.live_unknown_end_time)
+        val endText = remember(timeline, timeFormatSetting, unknownEndTime) {
             { current: ZonedDateTime ->
                 when {
                     timeline == null -> ""
-                    current.toInstant() >= timeline.end -> "終了時刻未定"
-                    else -> formatPlayerEndTime(current, timeline.end.atZone(current.zone), timeFormatSetting)
+                    current.toInstant() >= timeline.end -> unknownEndTime
+                    else -> formatPlayerEndTime(playerContext, current, timeline.end.atZone(current.zone), timeFormatSetting)
                 }
             }
         }
@@ -211,7 +215,9 @@ fun LiveProgramTransitionHost(
     val present = channel.programPresent
     val following = channel.programFollowing
     val currentNow by rememberUpdatedState(now)
-    var notice by remember(present, following, timeFormatSetting) {
+    val nextLabel = stringResource(R.string.live_transition_next)
+    val onAirLabel = stringResource(R.string.live_transition_on_air)
+    var notice by remember(present, following, timeFormatSetting, nextLabel, onAirLabel) {
         val current = currentNow()
         mutableStateOf(
             resolveProgramTransitionNotice(
@@ -220,11 +226,13 @@ fun LiveProgramTransitionHost(
                 now = current.toInstant(),
                 timeFormatSetting = timeFormatSetting,
                 zoneId = current.zone,
+                nextLabel = nextLabel,
+                onAirLabel = onAirLabel,
             )
         )
     }
 
-    LaunchedEffect(present, following, timeFormatSetting) {
+    LaunchedEffect(present, following, timeFormatSetting, nextLabel, onAirLabel) {
         if (LiveProgramTimeline.from(present) == null) {
             notice = null
             return@LaunchedEffect
@@ -237,6 +245,8 @@ fun LiveProgramTransitionHost(
                 now = current.toInstant(),
                 timeFormatSetting = timeFormatSetting,
                 zoneId = current.zone,
+                nextLabel = nextLabel,
+                onAirLabel = onAirLabel,
             )
             if (latest != notice) notice = latest
             delay(1_000)
@@ -388,12 +398,12 @@ fun LiveOverlayUI(
             decorateLiveProgramTitle(programTitle, program, channel.hasPaidProgram)
         }
         com.beeregg2001.komorebi.ui.player.PlayerProgramPanel(
-            channelName = liveChannelTitle(channel),
+            channelName = liveChannelTitle(androidx.compose.ui.platform.LocalContext.current, channel),
             logoUrl = logoUrl, shouldCropLogo = shouldCropLogo, title = decoratedTitle,
             description = program?.description, detail = program?.detail,
-            metadata = listOf("放送日時" to (program?.let {
+            metadata = listOf(stringResource(R.string.live_broadcast_time) to (program?.let {
                 com.beeregg2001.komorebi.ui.video.player.formatBroadcastTime(it.startTime, it.endTime, timeFormatSetting)
-            } ?: "番組情報なし")), scrollState = scrollState,
+            } ?: stringResource(R.string.live_no_program_info))), scrollState = scrollState,
             feedbackHeight = 88.dp,
             channelAdornment = {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -406,7 +416,7 @@ fun LiveOverlayUI(
                     PlayerTimelineRow(positionMs, durationMs) {
                         PlayerTimelineTrack(positionMs ?: 0, durationMs ?: 0)
                     }
-                    Text("下キーでスクロール  ·  上キーでメニュー  ·  戻るで閉じる", color = Color.White.copy(0.7f),
+                    Text(stringResource(R.string.live_program_controls), color = Color.White.copy(0.7f),
                         modifier = Modifier.padding(top = 8.dp))
                 }
             }
@@ -475,7 +485,7 @@ fun RecordingIndicator(onBoundsChanged: (Rect) -> Unit = {}) {
             )
             Spacer(Modifier.width(8.dp))
             Text(
-                text = "録画中",
+                text = stringResource(R.string.live_recording),
                 color = Color.White,
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.Bold
@@ -549,7 +559,7 @@ fun LiveErrorDialog(
                     ) {
                         Icon(Icons.Default.Memory, null)
                         Spacer(Modifier.width(8.dp))
-                        Text("テレビの再生能力を確認")
+                        Text(stringResource(R.string.live_check_playback_capability))
                     }
                     Spacer(modifier = Modifier.height(16.dp))
                 }

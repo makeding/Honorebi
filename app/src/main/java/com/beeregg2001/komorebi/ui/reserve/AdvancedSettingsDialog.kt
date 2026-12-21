@@ -1,4 +1,6 @@
 package com.beeregg2001.komorebi.ui.reserve
+import androidx.compose.ui.res.stringResource
+import com.beeregg2001.komorebi.R
 
 import android.os.Build
 import androidx.annotation.RequiresApi
@@ -156,7 +158,7 @@ fun AdvancedSettingsDialog(
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Text(
-                    text = "詳細設定",
+                    text = stringResource(R.string.epg_extra_1),
                     style = MaterialTheme.typography.headlineSmall,
                     color = colors.textPrimary,
                     fontWeight = FontWeight.Bold,
@@ -178,7 +180,7 @@ fun AdvancedSettingsDialog(
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Text(
-                        text = "検索条件",
+                        text = stringResource(R.string.epg_extra_2),
                         style = MaterialTheme.typography.labelMedium,
                         color = colors.accent,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
@@ -216,19 +218,19 @@ fun AdvancedSettingsDialog(
                         LaunchedEffect(Unit) { awaitNextFrame(); runCatching { excludeFieldRequester.requestFocus() }; keyboardController?.show() }
                     } else {
                         AdvancedSettingRow(
-                            label = "除外キーワード",
+                            label = stringResource(R.string.epg_extra_3),
                             modifier = Modifier.focusRequester(firstItemRequester),
                             onClick = { isEditingExclude = true }
                         ) {
                             Text(
-                                text = excludeKeyword.ifEmpty { "(なし)" },
+                                text = if (excludeKeyword.isEmpty()) stringResource(R.string.epg_none_parenthesized) else excludeKeyword,
                                 color = colors.accent,
                                 style = MaterialTheme.typography.bodyMedium
                             )
                         }
                     }
 
-                    AdvancedSettingRow(label = "番組名のみ検索") {
+                    AdvancedSettingRow(label = stringResource(R.string.epg_extra_4)) {
                         Switch(
                             checked = isTitleOnly,
                             onCheckedChange = { isTitleOnly = it },
@@ -237,11 +239,11 @@ fun AdvancedSettingsDialog(
                     }
 
                     val broadcastLabel = when (broadcastType) {
-                        "FreeOnly" -> "無料放送のみ"
-                        "PaidOnly" -> "有料放送のみ"
-                        else -> "すべて (無料・有料)"
+                        "FreeOnly" -> stringResource(R.string.epg_extra_5)
+                        "PaidOnly" -> stringResource(R.string.epg_extra_6)
+                        else -> stringResource(R.string.epg_extra_7)
                     }
-                    AdvancedSettingRow(label = "対象放送", onClick = {
+                    AdvancedSettingRow(label = stringResource(R.string.epg_extra_8), onClick = {
                         broadcastType = when (broadcastType) {
                             "All" -> "FreeOnly"
                             "FreeOnly" -> "PaidOnly"
@@ -255,7 +257,7 @@ fun AdvancedSettingsDialog(
                         )
                     }
 
-                    AdvancedSettingRow(label = "あいまい検索") {
+                    AdvancedSettingRow(label = stringResource(R.string.epg_extra_9)) {
                         Switch(
                             checked = isFuzzySearch,
                             onCheckedChange = { isFuzzySearch = it },
@@ -265,18 +267,18 @@ fun AdvancedSettingsDialog(
 
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        text = "録画制御",
+                        text = stringResource(R.string.epg_extra_10),
                         style = MaterialTheme.typography.labelMedium,
                         color = colors.accent,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                     )
 
                     val scopeLabel = when (duplicateScope) {
-                        "None" -> "しない"
-                        "SameChannelOnly" -> "同一チャンネルのみ"
-                        else -> "全チャンネル"
+                        "None" -> stringResource(R.string.epg_extra_11)
+                        "SameChannelOnly" -> stringResource(R.string.epg_extra_12)
+                        else -> stringResource(R.string.epg_extra_13)
                     }
-                    AdvancedSettingRow(label = "重複録画の回避", onClick = {
+                    AdvancedSettingRow(label = stringResource(R.string.epg_extra_14), onClick = {
                         duplicateScope = when (duplicateScope) {
                             "None" -> "SameChannelOnly"
                             "SameChannelOnly" -> "AllChannels"
@@ -290,7 +292,7 @@ fun AdvancedSettingsDialog(
                         )
                     }
 
-                    AdvancedSettingRow(label = "優先度 (1-5)") {
+                    AdvancedSettingRow(label = stringResource(R.string.epg_extra_15)) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -316,7 +318,7 @@ fun AdvancedSettingsDialog(
                         }
                     }
 
-                    AdvancedSettingRow(label = "イベントリレー追従") {
+                    AdvancedSettingRow(label = stringResource(R.string.epg_extra_16)) {
                         Switch(
                             checked = isEventRelay,
                             onCheckedChange = { isEventRelay = it },
@@ -324,7 +326,7 @@ fun AdvancedSettingsDialog(
                         )
                     }
 
-                    AdvancedSettingRow(label = "ぴったり録画") {
+                    AdvancedSettingRow(label = stringResource(R.string.epg_extra_17)) {
                         Switch(
                             checked = isExactRecord,
                             onCheckedChange = { isExactRecord = it },
@@ -348,7 +350,7 @@ fun AdvancedSettingsDialog(
                     DialogActionButton(
                         role = DialogActionRole.Secondary,
                         onClick = onDismiss,
-                    ) { Text("キャンセル", fontWeight = FontWeight.Bold) }
+                    ) { Text(stringResource(R.string.epg_extra_18), fontWeight = FontWeight.Bold) }
 
                     DialogActionButton(
                         role = DialogActionRole.Primary,
@@ -364,7 +366,7 @@ fun AdvancedSettingsDialog(
                                 isExactRecord
                             )
                         },
-                    ) { Text("設定を適用", fontWeight = FontWeight.Bold) }
+                    ) { Text(stringResource(R.string.epg_extra_19), fontWeight = FontWeight.Bold) }
                 }
             }
         }

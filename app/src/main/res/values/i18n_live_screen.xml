@@ -1,0 +1,27 @@
+<resources>
+    <string name="live_screen_decoding">映像をデコード中...</string>
+    <string name="live_screen_waiting">映像データを待っています...</string>
+    <string name="live_screen_audio">音声: %1$s</string>
+    <string name="live_screen_subtitle_language">字幕言語: 第%1$d言語</string>
+    <string name="live_screen_subtitle_language_name">・%1$s</string>
+    <string name="live_screen_switch_to">%1$sへ切り替えます</string>
+    <string name="live_screen_quality_reset">選択した放送画質がなくなったため、自動に戻しました</string>
+    <string name="live_screen_remote_hint">戻るを長押しで仮想リモコンバー、戻る2回でテレビ画面</string>
+    <string name="live_screen_switched_konomi">負荷軽減のためKonomiTVソースに切り替えました</string>
+    <string name="live_screen_restored_source">元のストリーミングソースに復帰しました</string>
+    <string name="live_screen_audio_unavailable">選択した音声トラックはこの放送では利用できません</string>
+    <string name="live_screen_data_unavailable">このチャンネルではデータ放送を利用できません</string>
+    <string name="live_screen_checking">録画を確認中…</string>
+    <string name="live_screen_recording_unavailable">再生できる録画がまだありません。再試行できます</string>
+    <string name="live_screen_recording_external">この録画はここから停止できません。 [RECORDING_MANAGED_EXTERNALLY]</string>
+    <string name="live_screen_program_unavailable">現在の番組情報を取得できないため、録画予約できません。 [PROGRAM_UNAVAILABLE]</string>
+    <string name="live_screen_reservation_processing">録画予約を処理中…</string>
+    <string name="live_screen_reservation_cancelled">録画予約を取り消しました</string>
+    <string name="live_screen_reservation_added">録画予約を追加しました</string>
+    <string name="live_screen_hdr_checking">HDR 表示：ハードウェア SDR 変換を確認中</string>
+    <string name="live_screen_hdr_hlg">HDR 表示：HLG そのまま</string>
+    <string name="live_screen_capture_failed">キャプチャの取得に失敗しました</string>
+    <string name="live_screen_capture_saved">キャプチャをサーバーに保存しました</string>
+    <string name="live_screen_capture_save_failed">キャプチャの保存に失敗しました</string>
+    <string name="live_screen_switch_not_ready">映像と音声の切替準備がまだ完了していません。しばらくして再試行してください</string>
+</resources>

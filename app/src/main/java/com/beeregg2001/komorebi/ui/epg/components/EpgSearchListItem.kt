@@ -1,4 +1,6 @@
 package com.beeregg2001.komorebi.ui.epg.components
+import androidx.compose.ui.res.stringResource
+import com.beeregg2001.komorebi.R
 
 import android.os.Build
 import androidx.annotation.RequiresApi
@@ -90,7 +92,7 @@ fun EpgSearchListItem(
     }
 
     val channelTypeLabel = when (channel.type) {
-        "GR" -> "地デジ"
+        "GR" -> stringResource(R.string.epg_extra_29)
         else -> channel.type
     }
 
@@ -186,7 +188,7 @@ fun EpgSearchListItem(
 
                     if (isRecording) {
                         Text(
-                            text = "録画中",
+                            text = stringResource(R.string.epg_extra_30),
                             color = if (isFocused) inverseColor else StatusRecordingColor,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
@@ -194,7 +196,7 @@ fun EpgSearchListItem(
                         )
                     } else if (isReserved) {
                         Text(
-                            text = "予約済",
+                            text = stringResource(R.string.epg_extra_31),
                             color = if (isFocused) inverseColor else colors.accent,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
@@ -206,7 +208,7 @@ fun EpgSearchListItem(
             if (isFocused) {
                 Icon(
                     imageVector = Icons.Filled.KeyboardArrowRight,
-                    contentDescription = "詳細を見る",
+                    contentDescription = stringResource(R.string.epg_extra_32),
                     tint = inverseColor.copy(alpha = 0.7f),
                     modifier = Modifier
                         .size(32.dp)

@@ -1,0 +1,22 @@
+<resources>
+    <string name="video_text_060196ad8646">対応する字幕ファイル (.ass / .srt) がありません</string>
+    <string name="video_text_20bb205d62eb">マイリストから削除</string>
+    <string name="video_text_265f5d386d2e">シャッフル</string>
+    <string name="video_text_29e492fe512a">30秒先へ</string>
+    <string name="video_text_2e66c3576bf9">今すぐ</string>
+    <string name="video_text_47d7ef1e56b2">該当録画なし</string>
+    <string name="video_text_5cbb7d0698e3">キューをプレイリストに保存</string>
+    <string name="video_text_6dc96d99ab72">読み込み中…</string>
+    <string name="video_text_836809e0dca9">次の話</string>
+    <string name="video_text_8fc7f899161b">戻る</string>
+    <string name="video_text_9cd4ab3e4e5b">録画番組がありません</string>
+    <string name="video_text_a1059caa95f5">画質を変更</string>
+    <string name="video_text_a3030bf8f16d">保存</string>
+    <string name="video_text_bca84ea5c65f">キャンセル</string>
+    <string name="video_text_d25e1490afd4">再生</string>
+    <string name="video_text_d3c7bf8db474">放送中のアニメなし</string>
+    <string name="video_text_ead269ebf3aa">前の話</string>
+    <string name="video_text_f03965da469f">プレイリスト名</string>
+    <string name="video_text_f6c244f98893">閉じる</string>
+    <string name="video_text_fb6cc190949d">再試行</string>
+</resources>

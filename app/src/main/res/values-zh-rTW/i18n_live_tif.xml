@@ -1,0 +1,46 @@
+<resources>
+    <string name="live_tif_audio_track">音軌 %1$d</string>
+    <string name="live_tif_tuning">正在調台…</string>
+    <string name="live_tif_weak_signal">訊號較弱或無訊號</string>
+    <string name="live_tif_buffering">載入中…</string>
+    <string name="live_tif_audio_only">此廣播僅含音訊</string>
+    <string name="live_tif_no_video_signal">無影像訊號 (reason=%1$d)</string>
+    <string name="live_tif_video_unavailable">影像不可用 (reason=%1$d)</string>
+    <string name="live_tif_check_error">檢查 TV 輸入失敗: %1$s</string>
+    <string name="live_tif_subtitle_error">字幕設定失敗: %1$s。請切換字幕或重新調台。</string>
+    <string name="live_tif_tune_error">TV 輸入調台失敗: %1$s</string>
+    <string name="live_tif_audio_error">音軌切換失敗: %1$s</string>
+    <string name="live_tif_starting">正在開始接收影像…</string>
+    <string name="live_tif_detecting">正在偵測訊號…</string>
+    <string name="live_tif_input_standby">輸入裝置處於待機狀態</string>
+    <string name="live_tif_input_disconnected">輸入裝置未連接</string>
+    <string name="live_tif_cec_hint">CEC 模式：長按返回鍵開啟選單</string>
+    <string name="live_tif_unsupported">此裝置不支援電視輸入（TIF）。</string>
+    <string name="live_tif_background">因處於背景，已停止 TV 輸入</string>
+    <string name="live_tif_checking">正在檢查 TV 輸入…</string>
+    <string name="live_tif_not_found">找不到 TV 輸入或頻道，請檢查 TV 輸入設定。</string>
+    <string name="live_tif_parental_block">因家長控制年齡限制已被封鎖。請檢查裝置的 TV 輸入與家長控制設定，允許後選擇「重新調台」。</string>
+    <string name="live_tif_connection_failed">連線 TV 輸入失敗</string>
+    <string name="live_tif_connection_lost">與 TV 輸入的連線已中斷</string>
+    <string name="live_tif_no_program">無節目資訊</string>
+    <string name="live_tif_channels">頻道清單</string>
+    <string name="live_tif_tune">調台</string>
+    <string name="live_tif_subtitles">字幕</string>
+    <string name="live_tif_show">顯示</string>
+    <string name="live_tif_hide">隱藏</string>
+    <string name="live_tif_comments">彈幕留言</string>
+    <string name="live_tif_audio_switch">切換音軌</string>
+    <string name="live_tif_selection_unknown">未通知選擇狀態</string>
+    <string name="live_tif_picture_settings">畫質設定</string>
+    <string name="live_tif_open_settings">開啟設定</string>
+    <string name="live_tif_sound_settings">音訊設定</string>
+    <string name="live_tif_retune">重新調台</string>
+    <string name="live_tif_exit">結束</string>
+    <string name="live_tif_switch_input">切換輸入</string>
+    <string name="live_tif_subtitles_on">字幕 ON</string>
+    <string name="live_tif_subtitles_off">字幕 OFF</string>
+    <string name="live_tif_comments_on">彈幕 ON</string>
+    <string name="live_tif_comments_off">彈幕 OFF</string>
+    <string name="live_tif_reconnect">重新連線</string>
+    <string name="live_tif_system_settings">系統設定</string>
+</resources>

@@ -1,6 +1,8 @@
 @file:OptIn(ExperimentalComposeUiApi::class, ExperimentalTvMaterial3Api::class)
 
 package com.beeregg2001.komorebi.ui.epg
+import androidx.compose.ui.res.stringResource
+import com.beeregg2001.komorebi.R
 
 import android.os.Build
 import android.view.KeyEvent as NativeKeyEvent
@@ -341,20 +343,20 @@ fun EpgNavigationContainer(
                                 focusedContentColor = if (colors.isDark) Color.Black else Color.White
                             )
                         ) {
-                            Icon(Icons.Default.ArrowBack, "戻る")
+                            Icon(Icons.Default.ArrowBack, stringResource(R.string.epg_more_18))
                         }
 
                         Spacer(Modifier.width(16.dp))
 
                         Column {
                             Text(
-                                text = "番組検索",
+                                text = stringResource(R.string.epg_more_19),
                                 style = MaterialTheme.typography.headlineSmall,
                                 color = colors.textPrimary,
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
-                                text = "検索結果: $activeSearchQuery",
+                                text = stringResource(R.string.epg_search_query, activeSearchQuery),
                                 fontSize = 13.sp,
                                 color = colors.accent
                             )
@@ -429,7 +431,7 @@ fun EpgNavigationContainer(
                                 focusedContentColor = if (colors.isDark) Color.Black else Color.White
                             )
                         ) {
-                            Icon(Icons.Default.ArrowBack, "閉じる")
+                            Icon(Icons.Default.ArrowBack, stringResource(R.string.epg_more_20))
                         }
 
                         Spacer(Modifier.width(16.dp))
@@ -496,7 +498,7 @@ fun EpgNavigationContainer(
                                     decorationBox = { innerTextField ->
                                         if (searchQuery.isEmpty()) {
                                             Text(
-                                                text = "未来の番組名や出演者を入力...",
+                                                text = stringResource(R.string.epg_more_21),
                                                 color = colors.textSecondary.copy(alpha = 0.6f),
                                                 fontSize = 16.sp
                                             )
@@ -521,7 +523,7 @@ fun EpgNavigationContainer(
                                 focusedContentColor = if (colors.isDark) Color.Black else Color.White
                             )
                         ) {
-                            Icon(Icons.Default.Search, "検索実行")
+                            Icon(Icons.Default.Search, stringResource(R.string.epg_more_22))
                         }
                     }
                 }

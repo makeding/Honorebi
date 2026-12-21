@@ -1,6 +1,8 @@
 package com.beeregg2001.komorebi.ui.epg.components
 
 import android.os.Build
+import androidx.compose.ui.res.stringResource
+import com.beeregg2001.komorebi.R
 import androidx.annotation.RequiresApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
@@ -65,7 +67,7 @@ fun EpgSearchResultsScreen(
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    text = "一致する未来の番組が見つかりませんでした",
+                    text = stringResource(R.string.epg_no_search_results),
                     style = MaterialTheme.typography.titleLarge,
                     color = colors.textSecondary
                 )

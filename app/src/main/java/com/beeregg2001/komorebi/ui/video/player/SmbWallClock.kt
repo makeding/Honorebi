@@ -26,12 +26,13 @@ internal fun BoxScope.SmbWallClock(
     speed: Float = 1f,
     now: () -> ZonedDateTime = { ZonedDateTime.now() },
 ) {
+    val context = androidx.compose.ui.platform.LocalContext.current
     if (showControls && !isSubMenuOpen && !isProgramInfoOpen &&
         cropMode == PlayerCropMode.HIDDEN && !isPiPMode
     ) {
         val endTime = androidx.compose.runtime.remember(timeFormat, positionMs, durationMs, speed) {
             { current: ZonedDateTime ->
-                recordedEndTimeLabel(current, timeFormat, positionMs(), durationMs, speed)
+                recordedEndTimeLabel(context, current, timeFormat, positionMs(), durationMs, speed)
             }
         }
         PlayerWallClock(

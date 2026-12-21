@@ -326,25 +326,25 @@ class MainRootStartupAndNHKPolicyTest {
     @Test
     fun playbackOpenFailureMessage_returnsExactLocalizedCopyForSourceAndType() {
         assertEquals(
-            "リモートで指定されたチャンネルを開けませんでした",
+            com.beeregg2001.komorebi.R.string.components_remote_channel_error,
             playbackOpenFailureMessage(
                 PlaybackOpenRequest.Live(displayChannelId = "gr011", source = PlaybackOpenSource.Remote),
             ),
         )
         assertEquals(
-            "指定されたチャンネルを開けませんでした",
+            com.beeregg2001.komorebi.R.string.components_channel_error,
             playbackOpenFailureMessage(
                 PlaybackOpenRequest.Live(displayChannelId = "gr011", source = PlaybackOpenSource.DeepLink),
             ),
         )
         assertEquals(
-            "リモートで指定された録画を開けませんでした",
+            com.beeregg2001.komorebi.R.string.components_remote_recording_error,
             playbackOpenFailureMessage(
                 PlaybackOpenRequest.Recording(recordedProgramId = 1, source = PlaybackOpenSource.Remote),
             ),
         )
         assertEquals(
-            "指定された録画を開けませんでした",
+            com.beeregg2001.komorebi.R.string.components_recording_error,
             playbackOpenFailureMessage(
                 PlaybackOpenRequest.Recording(recordedProgramId = 1, source = PlaybackOpenSource.DeepLink),
             ),

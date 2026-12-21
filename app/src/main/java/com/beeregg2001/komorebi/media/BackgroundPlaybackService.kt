@@ -193,10 +193,10 @@ class BackgroundPlaybackService : Service() {
         if (manager.getNotificationChannel(CHANNEL_ID) != null) return
         val channel = NotificationChannel(
             CHANNEL_ID,
-            "バックグラウンド再生",
+            getString(R.string.service_background_playback),
             NotificationManager.IMPORTANCE_LOW,
         ).apply {
-            description = "バックグラウンド再生コントロール"
+            description = getString(R.string.service_background_playback_controls)
             setShowBadge(false)
         }
         manager.createNotificationChannel(channel)
@@ -242,7 +242,7 @@ class BackgroundPlaybackService : Service() {
         val builder = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.mipmap.ic_launcher)
             .setContentTitle(title.ifBlank { getString(R.string.app_name) })
-            .setContentText(subtitle.ifBlank { "バックグラウンド再生中" })
+            .setContentText(subtitle.ifBlank { getString(R.string.service_background_playing) })
             .setContentIntent(contentPendingIntent)
             .setOngoing(isPlaying)
             .setOnlyAlertOnce(true)
@@ -262,7 +262,7 @@ class BackgroundPlaybackService : Service() {
             )
             builder.addAction(
                 android.R.drawable.ic_media_previous,
-                "前へ",
+                getString(R.string.service_previous),
                 prevPendingIntent,
             )
             compactIndices.add(nextIndex++)
@@ -270,7 +270,7 @@ class BackgroundPlaybackService : Service() {
 
         builder.addAction(
             if (isPlaying) android.R.drawable.ic_media_pause else android.R.drawable.ic_media_play,
-            if (isPlaying) "一時停止" else "再生",
+            getString(if (isPlaying) R.string.service_pause else R.string.service_play),
             togglePendingIntent,
         )
         compactIndices.add(nextIndex++)
@@ -287,7 +287,7 @@ class BackgroundPlaybackService : Service() {
             )
             builder.addAction(
                 android.R.drawable.ic_media_next,
-                "次へ",
+                getString(R.string.service_next),
                 nextPendingIntent,
             )
             compactIndices.add(nextIndex++)
@@ -295,7 +295,7 @@ class BackgroundPlaybackService : Service() {
 
         builder.addAction(
             android.R.drawable.ic_menu_close_clear_cancel,
-            "停止",
+            getString(R.string.service_stop),
             stopPendingIntent,
         )
         if (compactIndices.size < 2) {

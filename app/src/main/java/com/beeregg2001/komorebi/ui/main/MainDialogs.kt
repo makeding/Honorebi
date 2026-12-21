@@ -1,6 +1,8 @@
 @file:OptIn(ExperimentalTvMaterial3Api::class)
 
 package com.beeregg2001.komorebi.ui.main
+import androidx.compose.ui.res.stringResource
+import com.beeregg2001.komorebi.R
 
 import android.os.Build
 import androidx.compose.foundation.background
@@ -19,7 +21,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.*
-import com.beeregg2001.komorebi.common.AppStrings
 import com.beeregg2001.komorebi.common.UserFacingFailure
 import com.beeregg2001.komorebi.common.safeRequestFocus
 import com.beeregg2001.komorebi.ui.components.DialogActionButton
@@ -82,7 +83,7 @@ fun DeleteConfirmationDialog(
                         role = DialogActionRole.Secondary,
                         onClick = { if (!isSubmitting) onCancel() },
                         modifier = Modifier.weight(1f).semantics { if (isSubmitting) disabled() },
-                    ) { Text(AppStrings.BUTTON_CANCEL) }
+                    ) { Text(stringResource(R.string.components_cancel)) }
                     DialogActionButton(
                         role = DialogActionRole.Destructive,
                         onClick = { if (!isSubmitting) onConfirm() },
@@ -90,7 +91,7 @@ fun DeleteConfirmationDialog(
                             .weight(1f)
                             .focusRequester(focusRequester)
                             .semantics { if (isSubmitting) disabled() }
-                    ) { Text(if (isSubmitting) "処理中…" else AppStrings.BUTTON_DELETE) }
+                    ) { Text(stringResource(if (isSubmitting) R.string.components_processing else R.string.components_delete)) }
                 }
             }
         }
@@ -118,15 +119,15 @@ fun IncompatibleOsDialog(onExit: () -> Unit) {
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Text(
-                    text = AppStrings.INCOMPATIBLE_OS_TITLE,
+                    text = stringResource(R.string.components_incompatible_os_title),
                     style = MaterialTheme.typography.headlineSmall,
                     color = Color(0xFFFF5252),
                     fontWeight = FontWeight.Bold
                 )
                 Spacer(modifier = Modifier.height(16.dp))
                 Text(
-                    text = String.format(
-                        AppStrings.INCOMPATIBLE_OS_MESSAGE,
+                    text = stringResource(
+                        R.string.components_incompatible_os_message,
                         Build.VERSION.SDK_INT
                     ), style = MaterialTheme.typography.bodyMedium, color = colors.textSecondary
                 )
@@ -137,7 +138,7 @@ fun IncompatibleOsDialog(onExit: () -> Unit) {
                     modifier = Modifier
                         .fillMaxWidth()
                         .focusRequester(focusRequester)
-                ) { Text(AppStrings.EXIT_APP_FULL) }
+                ) { Text(stringResource(R.string.components_exit_app)) }
             }
         }
     }

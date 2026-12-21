@@ -1,4 +1,6 @@
 package com.beeregg2001.komorebi.ui.home.components
+import androidx.compose.ui.res.stringResource
+import com.beeregg2001.komorebi.R
 
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.List
@@ -29,21 +31,21 @@ fun JellyfinItemActionDialog(
         item.isAudio -> listOfNotNull(
             item.displayArtist.takeIf { it.isNotBlank() },
             item.albumName?.takeIf { it.isNotBlank() },
-            "音楽",
+            stringResource(R.string.home_music),
         ).joinToString(" · ")
         item.isMusicAlbum -> listOfNotNull(
             item.displayArtist.takeIf { it.isNotBlank() },
             item.productionYear?.toString(),
-            "アルバム",
+            stringResource(R.string.home_album),
         ).joinToString(" · ")
         item.isEpisode -> listOfNotNull(
-            item.indexNumber?.let { "第${it}話" },
+            item.indexNumber?.let { stringResource(R.string.home_episode_number, it) },
             item.name.takeIf { it.isNotBlank() && !item.seriesName.isNullOrBlank() },
         ).joinToString(" · ")
         item.isSeries -> listOfNotNull(
             item.productionYear?.toString(),
-            item.unplayedItemCount?.takeIf { it > 0 }?.let { "未視聴 ${it}話" },
-            "シリーズ",
+            item.unplayedItemCount?.takeIf { it > 0 }?.let { stringResource(R.string.home_unwatched_count, it) },
+            stringResource(R.string.home_series),
         ).joinToString(" · ")
         else -> listOfNotNull(item.productionYear?.toString(), "Jellyfin").joinToString(" · ")
     }
@@ -53,7 +55,7 @@ fun JellyfinItemActionDialog(
             add(
                 HomeActionItem(
                     id = "play",
-                    label = if (item.playbackPositionMs > 5_000L) "続きから再生" else "再生する",
+                    label = if (item.playbackPositionMs > 5_000L) stringResource(R.string.home_detail_5) else stringResource(R.string.home_detail_6),
                     icon = Icons.Default.PlayArrow,
                     role = HomeActionRole.PRIMARY,
                     onClick = onPlay,
@@ -64,7 +66,7 @@ fun JellyfinItemActionDialog(
             add(
                 HomeActionItem(
                     id = "series",
-                    label = "シリーズを開く",
+                    label = stringResource(R.string.home_detail_7),
                     subtitle = seriesTarget.name,
                     icon = Icons.Default.VideoLibrary,
                     role = if (item.isSeries) HomeActionRole.PRIMARY else HomeActionRole.DEFAULT,
@@ -76,7 +78,7 @@ fun JellyfinItemActionDialog(
             add(
                 HomeActionItem(
                     id = "library",
-                    label = "Jellyfin ライブラリを開く",
+                    label = stringResource(R.string.home_detail_8),
                     icon = Icons.Default.List,
                     onClick = onOpenLibrary,
                 )

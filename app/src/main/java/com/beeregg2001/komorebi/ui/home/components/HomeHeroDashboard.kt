@@ -1,4 +1,5 @@
 package com.beeregg2001.komorebi.ui.home.components
+import androidx.compose.ui.res.stringResource
 
 import android.os.Build
 import androidx.annotation.RequiresApi
@@ -157,8 +158,12 @@ fun QuickResumeHeroCard(
     modifier: Modifier = Modifier,
 ) {
     val colors = KomorebiTheme.colors
+    val commentCountFormat = stringResource(R.string.home_comment_count)
+    val episodeFormat = stringResource(R.string.home_episode_number)
 
     val target = remember(
+        commentCountFormat,
+        episodeFormat,
         watchHistory,
         recentRecordings,
         lastWatchedChannels,
@@ -192,7 +197,7 @@ fun QuickResumeHeroCard(
                 val title = item.seriesName?.takeIf { it.isNotBlank() } ?: item.name
                 val episodeLabel = if (!item.seriesName.isNullOrBlank()) {
                     listOfNotNull(
-                        item.indexNumber?.let { "第${it}話" },
+                        item.indexNumber?.let { episodeFormat.format(it) },
                         item.name.takeIf { it.isNotBlank() },
                     ).joinToString(" · ")
                 } else {
@@ -273,7 +278,7 @@ fun QuickResumeHeroCard(
                     channel = firstHot.channel,
                     programTitle = firstHot.programTitle.ifBlank { firstHot.name },
                     subtitle = firstHot.name,
-                    forceLabel = "${firstHot.jikkyoForce ?: 0} コメ/分",
+                    forceLabel = commentCountFormat.format(firstHot.jikkyoForce ?: 0),
                 )
             }
 
@@ -344,7 +349,7 @@ fun QuickResumeHeroCard(
                         )
                         Spacer(Modifier.width(4.dp))
                         Text(
-                            text = "続きから見る",
+                            text = stringResource(R.string.home_ui_21),
                             style = MaterialTheme.typography.labelSmall,
                             color = colors.accent,
                             maxLines = 1,
@@ -355,7 +360,7 @@ fun QuickResumeHeroCard(
                         is QuickResumeTarget.Recorded -> {
                             val rightMeta = listOfNotNull(
                                 target.channelName?.takeIf { it.isNotBlank() },
-                                target.remainingMinutes?.let { "残り ${it}分" },
+                                target.remainingMinutes?.let { stringResource(R.string.home_remaining_minutes, it) },
                             ).joinToString(" · ")
                             if (rightMeta.isNotBlank()) {
                                 Text(
@@ -371,7 +376,7 @@ fun QuickResumeHeroCard(
                         is QuickResumeTarget.Jellyfin -> {
                             val rightMeta = listOfNotNull(
                                 "Jellyfin",
-                                target.remainingMinutes?.let { "残り ${it}分" },
+                                target.remainingMinutes?.let { stringResource(R.string.home_remaining_minutes, it) },
                             ).joinToString(" · ")
                             Text(
                                 text = rightMeta,
@@ -438,7 +443,7 @@ fun QuickResumeHeroCard(
                         isWatched = target.progress > 0f,
                     )
                     is QuickResumeTarget.Live -> target.programTitle
-                    QuickResumeTarget.Empty -> "視聴履歴がありません"
+                    QuickResumeTarget.Empty -> stringResource(R.string.home_no_watch_history)
                 }
                 val subLine = when (target) {
                     is QuickResumeTarget.Recorded -> listOfNotNull(
@@ -555,8 +560,8 @@ fun QuickShortcutsGrid(
         } else {
             val subtitle = when (shortcut) {
                 HomeQuickShortcut.LIVE -> lastWatchedChannelName
-                HomeQuickShortcut.RECORDINGS -> if (recentRecordingsCount > 0) "${recentRecordingsCount} 番組" else null
-                HomeQuickShortcut.RESERVE -> if (upcomingReserves.isNotEmpty()) "予約 ${upcomingReserves.size}件" else null
+                HomeQuickShortcut.RECORDINGS -> if (recentRecordingsCount > 0) stringResource(R.string.home_program_count, recentRecordingsCount) else null
+                HomeQuickShortcut.RESERVE -> if (upcomingReserves.isNotEmpty()) stringResource(R.string.home_reserve_count, upcomingReserves.size) else null
                 else -> null
             }
             val badgeText = when (shortcut) {
@@ -687,13 +692,13 @@ private fun QuickAddShortcutTile(
         ) {
             Icon(
                 imageVector = Icons.Default.Add,
-                contentDescription = "ショートカットを追加",
+                contentDescription = stringResource(R.string.home_detail_3),
                 tint = if (isFocused) colors.accent else colors.textSecondary,
                 modifier = Modifier.size(16.dp),
             )
             Spacer(Modifier.width(6.dp))
             Text(
-                text = "追加",
+                text = stringResource(R.string.home_ui_22),
                 style = MaterialTheme.typography.titleSmall,
                 color = if (isFocused) colors.textPrimary else colors.textSecondary,
                 maxLines = 1,

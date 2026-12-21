@@ -1,4 +1,7 @@
 package com.beeregg2001.komorebi.ui.reserve
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.stringArrayResource
+import com.beeregg2001.komorebi.R
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -67,10 +70,7 @@ fun DayOfWeekSelectionDialog(
     val colors = KomorebiTheme.colors
     var selected by remember { mutableStateOf(initialSelection) }
     val dayOrder = listOf(1, 2, 3, 4, 5, 6, 0)
-    val dayLabels = mapOf(
-        0 to "日曜日", 1 to "月曜日", 2 to "火曜日", 3 to "水曜日",
-        4 to "木曜日", 5 to "金曜日", 6 to "土曜日"
-    )
+    val dayLabels = stringArrayResource(R.array.epg_weekdays_long)
 
     val firstItemRequester = remember { FocusRequester() }
 
@@ -103,7 +103,7 @@ fun DayOfWeekSelectionDialog(
         ) {
             Column(modifier = Modifier.padding(24.dp)) {
                 Text(
-                    "曜日を選択",
+                    stringResource(R.string.epg_select_weekday),
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
                     color = colors.textPrimary
@@ -163,8 +163,8 @@ fun DayOfWeekSelectionDialog(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(16.dp)
                         ) {
-                            DialogActionButton(DialogActionRole.Secondary, onDismiss, Modifier.weight(1f)) { Text("キャンセル") }
-                            DialogActionButton(DialogActionRole.Primary, { onConfirm(selected) }, Modifier.weight(1f)) { Text("決定") }
+                            DialogActionButton(DialogActionRole.Secondary, onDismiss, Modifier.weight(1f)) { Text(stringResource(R.string.epg_more_7)) }
+                            DialogActionButton(DialogActionRole.Primary, { onConfirm(selected) }, Modifier.weight(1f)) { Text(stringResource(R.string.epg_confirm)) }
                         }
                     }
                 }
@@ -247,7 +247,7 @@ fun NumberSelectionDialog(
                         val displayText = if (isHour && timeFormat == "28H" && num < 4) {
                             (num + 24).toString().padStart(2, '0')
                         } else if (isHour && timeFormat == "12H") {
-                            val amPm = if (num < 12) "午前" else "午後"
+                            val amPm = stringResource(if (num < 12) R.string.epg_am else R.string.epg_pm)
                             val h12 = if (num % 12 == 0) 12 else num % 12
                             "$amPm $h12"
                         } else {

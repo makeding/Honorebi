@@ -1,5 +1,8 @@
 package com.beeregg2001.komorebi.ui.video.player
 
+import androidx.compose.ui.res.stringResource
+import com.beeregg2001.komorebi.R
+
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.OutlinedTextField
@@ -22,12 +25,13 @@ fun SaveQueueDialog(onSave: suspend (String) -> Result<Unit>, onDismiss: () -> U
     var pending by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
+    val context = androidx.compose.ui.platform.LocalContext.current
     AlertDialog(
         onDismissRequest = { if (!pending) onDismiss() },
-        title = { Text("キューをプレイリストに保存") },
+        title = { Text(stringResource(R.string.video_text_5cbb7d0698e3)) },
         text = {
             androidx.compose.foundation.layout.Column {
-                OutlinedTextField(value = name, onValueChange = { name = it }, enabled = !pending, label = { Text("プレイリスト名") }, singleLine = true)
+                OutlinedTextField(value = name, onValueChange = { name = it }, enabled = !pending, label = { Text(stringResource(R.string.video_text_f03965da469f)) }, singleLine = true)
                 error?.let { Text(it, color = androidx.compose.material3.MaterialTheme.colorScheme.error) }
             }
         },
@@ -38,11 +42,11 @@ fun SaveQueueDialog(onSave: suspend (String) -> Result<Unit>, onDismiss: () -> U
                 scope.launch {
                     onSave(name.trim()).fold(
                         onSuccess = { pending = false; onSaved() },
-                        onFailure = { pending = false; error = "保存できませんでした: ${it.localizedMessage}" },
+                        onFailure = { pending = false; error = context.getString(R.string.video_queue_save_error, it.localizedMessage) },
                     )
                 }
-            }) { if (pending) CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp) else Text("保存") }
+            }) { if (pending) CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp) else Text(stringResource(R.string.video_text_a3030bf8f16d)) }
         },
-        dismissButton = { TextButton(enabled = !pending, onClick = onDismiss) { Text("キャンセル") } },
+        dismissButton = { TextButton(enabled = !pending, onClick = onDismiss) { Text(stringResource(R.string.video_text_bca84ea5c65f)) } },
     )
 }

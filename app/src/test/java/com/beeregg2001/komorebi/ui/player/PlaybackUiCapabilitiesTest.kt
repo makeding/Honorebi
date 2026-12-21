@@ -6,7 +6,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import com.beeregg2001.komorebi.ui.video.smb.SmbPlaybackMetadata
 
+@org.junit.runner.RunWith(org.robolectric.RobolectricTestRunner::class)
 class PlaybackUiCapabilitiesTest {
+    private val context: android.content.Context get() = org.robolectric.RuntimeEnvironment.getApplication()
     @Test
     fun smbKeepsLocalPlaybackControlsAndDisablesProviderOnlyActions() {
         val capabilities = PlaybackUiCapabilities.Smb
@@ -28,7 +30,7 @@ class PlaybackUiCapabilitiesTest {
 
     @Test
     fun smbProgramPresentationShowsOnlyLocalFacts() {
-        val presentation = PlayerProgramPresentation.smb(
+        val presentation = PlayerProgramPresentation.smb(context, 
             SmbPlaybackMetadata(
                 stableId = "smb:/video/local.ts",
                 title = "local.ts",

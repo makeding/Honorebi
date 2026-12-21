@@ -1,5 +1,7 @@
 package com.beeregg2001.komorebi.ui.setting
 
+import com.beeregg2001.komorebi.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -51,7 +53,7 @@ fun ScreensaverWebSetupDialog(
         ThemedDialogSurface(width = 680.dp) {
             Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
                 Text(
-                    text = "スマホから画像を管理",
+                    text = stringResource(R.string.setting_text_ac291faba0c9),
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold,
                     color = colors.textPrimary,
@@ -67,18 +69,18 @@ fun ScreensaverWebSetupDialog(
                         verticalArrangement = Arrangement.spacedBy(14.dp),
                     ) {
                         Text(
-                            text = "同じネットワークの端末でQRコードを読み取るか、URLを開いてスクリーンセーバー画像を追加・削除できます。",
+                            text = stringResource(R.string.setting_text_a14a49267346),
                             style = MaterialTheme.typography.bodyMedium,
                             color = colors.textSecondary,
                         )
 
                         DialogUrlBox(
-                            url = url ?: "管理ページを準備しています…",
-                            label = "管理URL",
+                            url = url ?: stringResource(R.string.setting_text_007abd76613a),
+                            label = stringResource(R.string.setting_text_fa54fe7ec4b0),
                         )
 
                         Text(
-                            text = "現在の登録画像: ${savedImageCount} 枚（スマホで追加・削除すると自動で反映されます）",
+                            text = stringResource(R.string.setting_text_c0077643dca3 , savedImageCount),
                             style = MaterialTheme.typography.bodyMedium,
                             color = colors.textPrimary,
                         )
@@ -100,14 +102,14 @@ fun ScreensaverWebSetupDialog(
 
                         if (state.error != null) {
                             DialogActionButton(DialogActionRole.Secondary, onStart) {
-                                Text("再試行")
+                                Text(stringResource(R.string.setting_text_5213848aa02c))
                             }
                         }
                     }
 
                     DialogQrCard(
                         bitmap = bitmap,
-                        contentDescription = "スクリーンセーバー画像管理のQRコード",
+                        contentDescription = stringResource(R.string.setting_text_ccef987d2b16),
                         size = 212.dp,
                     )
                 }
@@ -120,7 +122,7 @@ fun ScreensaverWebSetupDialog(
                         role = DialogActionRole.Secondary,
                         onClick = onDismiss,
                         modifier = Modifier.focusRequester(closeR),
-                    ) { Text("閉じる") }
+                    ) { Text(stringResource(R.string.setting_text_3da5c1855151)) }
                 }
             }
         }

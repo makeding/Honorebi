@@ -1,0 +1,27 @@
+<resources>
+    <string name="live_screen_decoding">正在解碼影像…</string>
+    <string name="live_screen_waiting">正在等待影像資料…</string>
+    <string name="live_screen_audio">音訊: %1$s</string>
+    <string name="live_screen_subtitle_language">字幕語言: 第%1$d語言</string>
+    <string name="live_screen_subtitle_language_name">・%1$s</string>
+    <string name="live_screen_switch_to">即將切換至 %1$s</string>
+    <string name="live_screen_quality_reset">所選播出畫質已不可用，已恢復為自動</string>
+    <string name="live_screen_remote_hint">長按返回鍵顯示虛擬遙控列，連按兩次返回鍵回到電視畫面</string>
+    <string name="live_screen_switched_konomi">為減輕負載，已切換至 KonomiTV 訊號源</string>
+    <string name="live_screen_restored_source">已恢復為原始串流來源</string>
+    <string name="live_screen_audio_unavailable">所選音軌在此節目中不可用</string>
+    <string name="live_screen_data_unavailable">此頻道不支援資料廣播</string>
+    <string name="live_screen_checking">正在檢查錄影…</string>
+    <string name="live_screen_recording_unavailable">暫無可播放的錄影，可稍後重試</string>
+    <string name="live_screen_recording_external">無法從此處停止此錄影。 [RECORDING_MANAGED_EXTERNALLY]</string>
+    <string name="live_screen_program_unavailable">無法取得目前節目資訊，無法預約錄影。 [PROGRAM_UNAVAILABLE]</string>
+    <string name="live_screen_reservation_processing">正在處理錄影預約…</string>
+    <string name="live_screen_reservation_cancelled">已取消錄影預約</string>
+    <string name="live_screen_reservation_added">已新增錄影預約</string>
+    <string name="live_screen_hdr_checking">HDR 顯示：正在檢查硬體 SDR 轉換</string>
+    <string name="live_screen_hdr_hlg">HDR 顯示：保留 HLG</string>
+    <string name="live_screen_capture_failed">擷取畫面失敗</string>
+    <string name="live_screen_capture_saved">擷取畫面已儲存至伺服器</string>
+    <string name="live_screen_capture_save_failed">擷取畫面儲存失敗</string>
+    <string name="live_screen_switch_not_ready">影音切換尚未準備就緒，請稍後重試</string>
+</resources>

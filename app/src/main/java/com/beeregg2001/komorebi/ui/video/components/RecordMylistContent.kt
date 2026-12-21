@@ -2,6 +2,9 @@
 
 package com.beeregg2001.komorebi.ui.video.components
 
+import androidx.compose.ui.res.stringResource
+import com.beeregg2001.komorebi.R
+
 import android.os.Build
 import androidx.annotation.RequiresApi
 import androidx.compose.foundation.BorderStroke
@@ -89,12 +92,12 @@ fun RecordMylistContent(
                     modifier = Modifier.size(44.dp),
                 )
                 Text(
-                    text = "マイリストに登録された番組はありません",
+                    text = stringResource(R.string.video_ui_a750d6393183),
                     style = MaterialTheme.typography.titleMedium,
                     color = colors.textSecondary,
                 )
                 Text(
-                    text = "録画一覧のメニューから「マイリストに追加」で登録できます",
+                    text = stringResource(R.string.video_ui_44b3c99ba074),
                     style = MaterialTheme.typography.bodyMedium,
                     color = colors.textMuted,
                 )
@@ -195,7 +198,7 @@ fun RecordMylistContent(
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Bookmark,
-                                contentDescription = "マイリスト",
+                                contentDescription = stringResource(R.string.video_ui_62024732bca4),
                                 tint = colors.accent,
                                 modifier = Modifier.size(16.dp),
                             )
@@ -248,7 +251,7 @@ fun RecordMylistContent(
             },
             text = {
                 Text(
-                    text = "マイリストの操作を選択してください",
+                    text = stringResource(R.string.video_ui_5a48dce904bd),
                     style = MaterialTheme.typography.bodyMedium,
                     color = colors.textSecondary,
                 )
@@ -261,7 +264,7 @@ fun RecordMylistContent(
                             onProgramClick(target, null)
                         },
                     ) {
-                        Text("再生")
+                        Text(stringResource(R.string.video_text_d25e1490afd4))
                     }
                     Button(
                         onClick = {
@@ -269,10 +272,10 @@ fun RecordMylistContent(
                             onRemoveFromMylist(target)
                         },
                     ) {
-                        Text("マイリストから削除")
+                        Text(stringResource(R.string.video_text_20bb205d62eb))
                     }
                     Button(onClick = { actionTarget = null }) {
-                        Text("閉じる")
+                        Text(stringResource(R.string.video_text_f6c244f98893))
                     }
                 }
             },

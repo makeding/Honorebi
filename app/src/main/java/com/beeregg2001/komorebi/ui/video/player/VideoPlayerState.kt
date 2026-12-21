@@ -1,5 +1,7 @@
 package com.beeregg2001.komorebi.ui.video.player
 
+import com.beeregg2001.komorebi.R
+
 import android.view.KeyEvent as NativeKeyEvent
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.FastForward
@@ -37,11 +39,11 @@ internal fun shouldDismissManualCmSkipPrompt(
     keyCode != NativeKeyEvent.KEYCODE_DPAD_CENTER &&
     keyCode != NativeKeyEvent.KEYCODE_ENTER
 
-internal val CmSkipMode.displayLabel: String
+internal val CmSkipMode.displayLabel: Int
     get() = when (this) {
-        CmSkipMode.OFF -> "オフ"
-        CmSkipMode.MANUAL -> "手動（決定ボタン）"
-        CmSkipMode.AUTO -> "自動"
+        CmSkipMode.OFF -> R.string.video_cm_skip_off
+        CmSkipMode.MANUAL -> R.string.video_cm_skip_manual
+        CmSkipMode.AUTO -> R.string.video_cm_skip_auto
     }
 
 internal fun manualCmSkipTargetMs(
@@ -113,9 +115,9 @@ class VideoPlayerState {
     fun togglePlayPause(isPlaying: Boolean) {
         isPlayerPlaying = !isPlaying
         indicatorState = if (isPlaying) {
-            IndicatorState(icon = Icons.Default.Pause, label = "一時停止")
+            IndicatorState(icon = Icons.Default.Pause, label = R.string.video_pause)
         } else {
-            IndicatorState(icon = Icons.Default.PlayArrow, label = "再生")
+            IndicatorState(icon = Icons.Default.PlayArrow, label = R.string.video_play)
         }
     }
 
@@ -274,8 +276,8 @@ class VideoPlayerState {
                 if (!isSeekBarFocused) {
                     isQuickSeeking = true
                     indicatorState = if (keyCode == NativeKeyEvent.KEYCODE_DPAD_RIGHT) {
-                        IndicatorState(Icons.Default.FastForward, "早送り")
-                    } else IndicatorState(Icons.Default.FastRewind, "巻き戻し")
+                        IndicatorState(Icons.Default.FastForward, R.string.video_fast_forward)
+                    } else IndicatorState(Icons.Default.FastRewind, R.string.video_rewind)
                 }
                 onShowControlsChange(true)
             }

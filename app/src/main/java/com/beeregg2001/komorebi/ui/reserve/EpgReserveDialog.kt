@@ -1,4 +1,7 @@
 package com.beeregg2001.komorebi.ui.reserve
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.stringArrayResource
+import com.beeregg2001.komorebi.R
 
 import android.os.Build
 import androidx.annotation.RequiresApi
@@ -95,12 +98,15 @@ fun EpgReserveDialog(
     val keyboardController = LocalSoftwareKeyboardController.current
     var isFirstEnter by remember { mutableStateOf(true) }
 
-    val dayStrings = listOf("日", "月", "火", "水", "木", "金", "土")
+    val dayStrings = stringArrayResource(R.array.epg_weekdays_short)
+    val daySeparator = stringResource(R.string.epg_weekday_separator)
+    val am = stringResource(R.string.epg_am)
+    val pm = stringResource(R.string.epg_pm)
     val dayText = if (selectedDaysOfWeek.size == 1) {
-        "毎週(${dayStrings[selectedDaysOfWeek.first()]})"
+        stringResource(R.string.epg_weekly, dayStrings[selectedDaysOfWeek.first()])
     } else {
         val sortedDays = selectedDaysOfWeek.sortedBy { if (it == 0) 7 else it } // 表示は月から
-        "毎週(${sortedDays.joinToString("・") { dayStrings[it] }})"
+        stringResource(R.string.epg_weekly, sortedDays.joinToString(daySeparator) { dayStrings[it] })
     }
 
     // ★ 追加: 「時」のボタン用テキストを生成するラムダ
@@ -108,7 +114,7 @@ fun EpgReserveDialog(
         if (timeFormat == "28H" && hour < 4) {
             (hour + 24).toString().padStart(2, '0')
         } else if (timeFormat == "12H") {
-            val amPm = if (hour < 12) "午前" else "午後"
+            val amPm = if (hour < 12) am else pm
             val h12 = if (hour % 12 == 0) 12 else hour % 12
             "$amPm $h12"
         } else {
@@ -198,7 +204,7 @@ fun EpgReserveDialog(
                 verticalArrangement = Arrangement.spacedBy(20.dp)
             ) {
                 Text(
-                    text = "EPG予約 (キーワード自動予約)",
+                    text = stringResource(R.string.epg_more_16),
                     style = MaterialTheme.typography.headlineSmall,
                     color = colors.textPrimary,
                     fontWeight = FontWeight.Bold,
@@ -210,7 +216,7 @@ fun EpgReserveDialog(
                 // --- 追跡キーワード ---
                 Column {
                     Text(
-                        text = "追跡キーワード",
+                        text = stringResource(R.string.epg_more_3),
                         style = MaterialTheme.typography.labelLarge,
                         color = colors.accent,
                         fontWeight = FontWeight.Bold,
@@ -286,7 +292,7 @@ fun EpgReserveDialog(
                 // --- 追跡基準 ---
                 Column {
                     Text(
-                        text = "追跡基準 (時間絞り込み)",
+                        text = stringResource(R.string.epg_more_4),
                         style = MaterialTheme.typography.labelLarge,
                         color = colors.textSecondary,
                         modifier = Modifier.padding(bottom = 8.dp)
@@ -370,7 +376,7 @@ fun EpgReserveDialog(
                     Box(
                         modifier = Modifier.fillMaxSize(),
                         contentAlignment = Alignment.Center
-                    ) { Text("詳細設定を開く", fontWeight = FontWeight.Bold) }
+                    ) { Text(stringResource(R.string.epg_more_5), fontWeight = FontWeight.Bold) }
                 }
 
                 Spacer(Modifier.height(8.dp))
@@ -379,7 +385,7 @@ fun EpgReserveDialog(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.End)
                 ) {
-                    DialogActionButton(DialogActionRole.Secondary, onDismiss) { Text("キャンセル", fontWeight = FontWeight.Bold) }
+                    DialogActionButton(DialogActionRole.Secondary, onDismiss) { Text(stringResource(R.string.epg_more_7), fontWeight = FontWeight.Bold) }
 
                     DialogActionButton(DialogActionRole.Primary, onClick = {
                             onConfirm(
@@ -394,7 +400,7 @@ fun EpgReserveDialog(
                                 advIsEventRelay, advIsExactRecord
                             )
                         }
-                    ) { Text("この条件で予約", fontWeight = FontWeight.Bold) }
+                    ) { Text(stringResource(R.string.epg_more_17), fontWeight = FontWeight.Bold) }
                 }
             }
         }
@@ -453,7 +459,7 @@ fun EpgReserveDialog(
             val isHourTarget =
                 numberSelectTarget == NumberSelectType.START_HOUR || numberSelectTarget == NumberSelectType.END_HOUR
             NumberSelectionDialog(
-                title = if (range.last == 23) "時を選択" else "分を選択",
+                title = if (range.last == 23) stringResource(R.string.epg_more_14) else stringResource(R.string.epg_more_15),
                 range = range,
                 initialValue = initVal,
                 isHour = isHourTarget,

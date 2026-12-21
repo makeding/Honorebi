@@ -105,6 +105,7 @@ fun GeneralSettingsContent(
     sidebarR: FocusRequester,
     onClick: (FocusRequester) -> Unit,
 ) {
+    val context = LocalContext.current
     Column(verticalArrangement = Arrangement.spacedBy(24.dp)) {
         var extrasExpanded by remember { mutableStateOf(false) }
         val extrasToggleR = remember { FocusRequester() }
@@ -122,7 +123,7 @@ fun GeneralSettingsContent(
             fontWeight = FontWeight.Bold
         )
 
-        SettingsSection("起動時の動作") {
+        SettingsSection(context.getString(R.string.setting_text_e4d370f74e66)) {
             SettingItem(
                 title = AppStrings.SETTINGS_ITEM_STARTUP_TAB,
                 value = startupTab,
@@ -164,9 +165,9 @@ fun GeneralSettingsContent(
             )
         }
 
-        SettingsSection("視聴") {
+        SettingsSection(context.getString(R.string.setting_text_940099dd6879)) {
             SettingItem(
-                "N〇K除外モード",
+                context.getString(R.string.setting_text_2a8f5a815a91),
                 nhkExclusionLabel,
                 Icons.Default.Block,
                 modifier = Modifier.focusRequester(nhkExclusionR).focusProperties {
@@ -180,10 +181,10 @@ fun GeneralSettingsContent(
             )
         }
 
-        SettingsSection("おまけ") {
+        SettingsSection(context.getString(R.string.setting_text_751e90252ee2)) {
             SettingExpandRow(
-                title = "おまけ・実験機能",
-                summary = if (extrasEnabledCount == 0) "すべてOFF（4項目）" else "$extrasEnabledCount/4 有効",
+                title = context.getString(R.string.setting_text_61e920cfc22e),
+                summary = if (extrasEnabledCount == 0) context.getString(R.string.setting_text_635344ab4e4f) else context.getString(R.string.setting_text_86096bd47da9 , extrasEnabledCount),
                 expanded = extrasExpanded,
                 requester = extrasToggleR,
                 sidebarR = sidebarR,
@@ -194,7 +195,7 @@ fun GeneralSettingsContent(
             )
             if (extrasExpanded) {
                 SettingItem(
-                    "深夜アニメ監視モード",
+                    context.getString(R.string.setting_text_64a1c484e704),
                     lateNightWatchMode,
                     Icons.Default.Nightlight,
                     modifier = Modifier.focusRequester(lateNightWatchR).focusProperties {
@@ -205,7 +206,7 @@ fun GeneralSettingsContent(
                     onClick = { onClick(lateNightWatchR); onToggleLateNightWatch() },
                 )
                 SettingItem(
-                    "ネタバレ回避（タイトルぼかし）",
+                    context.getString(R.string.setting_text_1b87f6666e35),
                     spoilerBlurEnabled,
                     Icons.Default.VisibilityOff,
                     modifier = Modifier.focusRequester(spoilerBlurR).focusProperties {
@@ -216,7 +217,7 @@ fun GeneralSettingsContent(
                     onClick = { onClick(spoilerBlurR); onToggleSpoilerBlur() },
                 )
                 SettingItem(
-                    "実況勢いお祭り警報",
+                    context.getString(R.string.setting_text_235965770e6c),
                     jikkyoFestivalAlert,
                     Icons.Default.NotificationsActive,
                     modifier = Modifier.focusRequester(jikkyoFestivalR).focusProperties {
@@ -227,7 +228,7 @@ fun GeneralSettingsContent(
                     onClick = { onClick(jikkyoFestivalR); onToggleJikkyoFestival() },
                 )
                 SettingItem(
-                    "CM緊急退避（ザッピングパニック）",
+                    context.getString(R.string.setting_text_e98aeb1beaf5),
                     cmPanicZapEnabled,
                     Icons.Default.Bolt,
                     modifier = Modifier.focusRequester(cmPanicZapR).focusProperties {
@@ -256,10 +257,11 @@ fun RecordingSettingsContent(
     sidebarR: FocusRequester,
     onClick: (FocusRequester) -> Unit
 ) {
+    val context = LocalContext.current
     val colors = KomorebiTheme.colors
     Column(verticalArrangement = Arrangement.spacedBy(24.dp)) {
         Text(
-            "録画設定",
+            context.getString(R.string.setting_text_acd9fdef7e11),
             style = MaterialTheme.typography.headlineMedium,
             color = colors.textPrimary,
             fontWeight = FontWeight.Bold
@@ -281,9 +283,9 @@ fun RecordingSettingsContent(
             )
         }
 
-        SettingsSection("録画後実行バッチの設定") {
+        SettingsSection(context.getString(R.string.setting_text_c86bd4f60bc9)) {
             SettingItem(
-                title = "新しいバッチを追加",
+                title = context.getString(R.string.setting_text_c26053562f10),
                 value = "",
                 icon = Icons.Default.Add,
                 modifier = Modifier
@@ -300,7 +302,7 @@ fun RecordingSettingsContent(
 
             if (batchList.isEmpty()) {
                 Text(
-                    "登録されたバッチはありません",
+                    context.getString(R.string.setting_text_e639550cd414),
                     modifier = Modifier.padding(16.dp),
                     style = MaterialTheme.typography.bodyMedium,
                     color = colors.textSecondary.copy(0.6f)
@@ -311,7 +313,7 @@ fun RecordingSettingsContent(
                     val isLast = index == batchList.lastIndex
                     SettingItem(
                         title = batch.name,
-                        value = "削除",
+                        value = context.getString(R.string.setting_text_5cbdf1fd7082),
                         icon = Icons.Default.Terminal,
                         modifier = Modifier
                             .focusRequester(requester)
@@ -380,6 +382,7 @@ fun PlaybackSettingsContent(
     smbSubtitleSizeR: FocusRequester = remember { FocusRequester() },
     onSmbSubtitleSize: () -> Unit = {},
 ) {
+    val context = LocalContext.current
     Column(verticalArrangement = Arrangement.spacedBy(24.dp)) {
         val smbToggleR = remember { FocusRequester() }
         val experimentalToggleR = remember { FocusRequester() }
@@ -420,8 +423,8 @@ fun PlaybackSettingsContent(
                     },
                 onClick = { onClick(videoR); onV() })
             SettingItem(
-                title = "MPEG-TS オリジナル再生",
-                value = if (preferOriginalMpegTs == "ON") "有効" else "無効",
+                title = context.getString(R.string.setting_text_f727fa7c1bea),
+                value = if (preferOriginalMpegTs == "ON") context.getString(R.string.setting_text_8dd88b62ef9a) else context.getString(R.string.setting_text_7a2074030369),
                 icon = Icons.Default.HighQuality,
                 modifier = Modifier
                     .focusRequester(preferOriginalR)
@@ -487,10 +490,10 @@ fun PlaybackSettingsContent(
                 onClick = { onClick(audioR); onAudioMode() })
         }
 
-        SettingsSection("プレイヤー操作・UI設定") {
+        SettingsSection(context.getString(R.string.setting_text_a8357800080e)) {
             SettingItem(
-                title = "プレイヤーUIモード",
-                value = if (uiMode == "CLASSIC") "クラシック (D-Pad完結)" else "モダン (オンスクリーン操作)",
+                title = context.getString(R.string.setting_text_ff3815a0fe65),
+                value = if (uiMode == "CLASSIC") context.getString(R.string.setting_text_56f57f034fa4) else context.getString(R.string.setting_text_5bb56751ab95),
                 icon = Icons.Default.SettingsRemote,
                 modifier = Modifier
                     .focusRequester(uiModeR)
@@ -503,11 +506,11 @@ fun PlaybackSettingsContent(
             )
 
             SettingItem(
-                title = "CMスキップ",
+                title = context.getString(R.string.setting_text_fba24fb95253),
                 value = when (autoCmSkip) {
-                    "MANUAL" -> "手動（決定ボタン）"
-                    "AUTO" -> "自動"
-                    else -> "オフ"
+                    "MANUAL" -> context.getString(R.string.setting_text_1aea84a97efe)
+                    "AUTO" -> context.getString(R.string.setting_text_9a0688084617)
+                    else -> context.getString(R.string.setting_text_17b500293e98)
                 },
                 icon = Icons.Default.FastForward,
                 modifier = Modifier
@@ -521,8 +524,8 @@ fun PlaybackSettingsContent(
             )
 
             SettingItem(
-                title = "早送り・巻き戻し（1回）",
-                value = "${seekStepSeconds}秒",
+                title = context.getString(R.string.setting_text_f20d7d5c16cb),
+                value = context.getString(R.string.setting_text_5b1edce6ce93 , seekStepSeconds),
                 icon = Icons.Default.FastForward,
                 modifier = Modifier
                     .focusRequester(seekStepR)
@@ -535,10 +538,10 @@ fun PlaybackSettingsContent(
             )
         }
 
-        SettingsSection("Jellyfin・SMB 再生設定") {
+        SettingsSection(context.getString(R.string.setting_text_3814429c26f1)) {
             SettingExpandRow(
-                title = "タイトル・字幕設定",
-                summary = "4項目",
+                title = context.getString(R.string.setting_text_7042a09f3fcb),
+                summary = context.getString(R.string.setting_text_fd77652a786c),
                 expanded = smbExpanded,
                 requester = smbToggleR,
                 sidebarR = sidebarR,
@@ -549,8 +552,8 @@ fun PlaybackSettingsContent(
             )
             if (smbExpanded) {
                 SettingItem(
-                    title = "動画タイトルの表示（SMB）",
-                    value = if (smbTitleMode == "RAW") "ファイル名そのまま" else "フレンドリー表示（標準）",
+                    title = context.getString(R.string.setting_text_c3e60ff3937f),
+                    value = if (smbTitleMode == "RAW") context.getString(R.string.setting_text_5fbd722132bf) else context.getString(R.string.setting_text_3e588af6a3f6),
                     icon = Icons.Default.Subtitles,
                     modifier = Modifier.focusRequester(smbTitleModeR).focusProperties {
                         left = sidebarR
@@ -560,8 +563,8 @@ fun PlaybackSettingsContent(
                     onClick = { onClick(smbTitleModeR); onSmbTitleMode() }
                 )
                 SettingItem(
-                    title = "字幕の初期表示",
-                    value = if (smbSubtitleEnabled == "ON") "表示" else "非表示（外部一致時は自動表示）",
+                    title = context.getString(R.string.setting_text_bb866132a4ad),
+                    value = if (smbSubtitleEnabled == "ON") context.getString(R.string.setting_text_a46924362170) else context.getString(R.string.setting_text_1b7867f00d6b),
                     icon = Icons.Default.Subtitles,
                     modifier = Modifier.focusRequester(smbSubtitleEnabledR).focusProperties {
                         left = sidebarR
@@ -571,7 +574,7 @@ fun PlaybackSettingsContent(
                     onClick = { onClick(smbSubtitleEnabledR); onSmbSubtitleEnabled() }
                 )
                 SettingItem(
-                    title = "字幕の標準スタイル",
+                    title = context.getString(R.string.setting_text_f6a2cdd9f512),
                     value = com.beeregg2001.komorebi.ui.video.smb.subtitle.SmbSubtitleStyle.fromKey(smbSubtitleStyle).label,
                     icon = Icons.Default.Subtitles,
                     modifier = Modifier.focusRequester(smbSubtitleStyleR).focusProperties {
@@ -582,7 +585,7 @@ fun PlaybackSettingsContent(
                     onClick = { onClick(smbSubtitleStyleR); onSmbSubtitleStyle() }
                 )
                 SettingItem(
-                    title = "字幕の文字サイズ",
+                    title = context.getString(R.string.setting_text_767a4ec1e712),
                     value = com.beeregg2001.komorebi.ui.video.smb.subtitle.SmbSubtitleSize.fromKey(smbSubtitleSize).label,
                     icon = Icons.Default.Subtitles,
                     modifier = Modifier.focusRequester(smbSubtitleSizeR).focusProperties {
@@ -595,10 +598,10 @@ fun PlaybackSettingsContent(
             }
         }
 
-        SettingsSection("実験的な再生機能") {
+        SettingsSection(context.getString(R.string.setting_text_13d0c6ddf84b)) {
             SettingExpandRow(
-                title = "詳細・実験機能",
-                summary = if (mirakurunDual == "ON") "1件有効" else "無効",
+                title = context.getString(R.string.setting_text_6567f5570f0b),
+                summary = if (mirakurunDual == "ON") context.getString(R.string.setting_text_f6ded1669137) else context.getString(R.string.setting_text_7a2074030369),
                 expanded = experimentalExpanded,
                 requester = experimentalToggleR,
                 sidebarR = sidebarR,
@@ -609,8 +612,8 @@ fun PlaybackSettingsContent(
             )
             if (experimentalExpanded) {
                 SettingItem(
-                    title = "Mirakurun ソースの2画面同時再生・PiPを許可",
-                    value = if (mirakurunDual == "ON") "有効" else "無効",
+                    title = context.getString(R.string.setting_text_ed5cf506cac6),
+                    value = if (mirakurunDual == "ON") context.getString(R.string.setting_text_8dd88b62ef9a) else context.getString(R.string.setting_text_7a2074030369),
                     icon = Icons.Default.VerticalSplit,
                     modifier = Modifier.focusRequester(mirakurunDualR).focusProperties {
                         left = sidebarR
@@ -636,17 +639,18 @@ fun EpgSettingsContent(
     sidebarR: FocusRequester,
     onClick: (FocusRequester) -> Unit
 ) {
+    val context = LocalContext.current
     Column(verticalArrangement = Arrangement.spacedBy(24.dp)) {
         Text(
-            "番組表設定",
+            context.getString(R.string.setting_text_c49d0cf7902c),
             style = MaterialTheme.typography.headlineMedium,
             color = KomorebiTheme.colors.textPrimary,
             fontWeight = FontWeight.Bold
         )
-        SettingsSection("番組表表示設定") {
+        SettingsSection(context.getString(R.string.setting_text_d587ea90b468)) {
             SettingItem(
-                "表示チャンネル数 (横軸)",
-                "${pref.epgColumnCount} チャンネル",
+                context.getString(R.string.setting_text_2f7aa2ae0041),
+                context.getString(R.string.setting_text_8b2de06b1db6 , pref.epgColumnCount),
                 Icons.Default.ViewColumn,
                 modifier = Modifier
                     .focusRequester(colR)
@@ -656,8 +660,8 @@ fun EpgSettingsContent(
                 onClick = { onClick(colR); onEditColumn() }
             )
             SettingItem(
-                "表示時間数 (縦幅)",
-                "${pref.epgVisibleHours} 時間",
+                context.getString(R.string.setting_text_bffbaa045d66),
+                context.getString(R.string.setting_text_8198935617b7 , pref.epgVisibleHours),
                 Icons.Default.Height,
                 modifier = Modifier
                     .focusRequester(hourR)
@@ -667,7 +671,7 @@ fun EpgSettingsContent(
                 onClick = { onClick(hourR); onEditHour() }
             )
             SettingItem(
-                "文字サイズ",
+                context.getString(R.string.setting_text_2514ecd6e9d8),
                 "${(pref.epgFontSizeScale.toFloat() * 100).toInt()}%",
                 Icons.Default.FormatSize,
                 modifier = Modifier
@@ -700,6 +704,7 @@ fun HomeDisplaySettingsContent(
     onToggleSection: (com.beeregg2001.komorebi.data.HomeSection) -> Unit = {},
     onClick: (FocusRequester) -> Unit
 ) {
+    val context = LocalContext.current
     val homeSections = com.beeregg2001.komorebi.data.HomeSection.entries
     val resolvedSectionRs = if (sectionRs.size == homeSections.size) {
         sectionRs
@@ -753,7 +758,7 @@ fun HomeDisplaySettingsContent(
                     onClick = { onClick(exPaidR); onToggleExcludePaid() })
             }
         }
-        SettingsSection("表示するセクション") {
+        SettingsSection(context.getString(R.string.setting_text_4431e771638b)) {
             homeSections.forEachIndexed { index, section ->
                 val itemR = resolvedSectionRs[index]
                 val prevR = if (index == 0) {
@@ -804,10 +809,11 @@ fun LauncherSettingsContent(
     onOpenDefaultHomeGuide: () -> Unit,
     onClick: (FocusRequester) -> Unit
 ) {
+    val context = LocalContext.current
     val environmentLabel = when (environment) {
         HomeEnvironment.ANDROID_TV -> "Android TV"
         HomeEnvironment.GOOGLE_TV -> "Google TV"
-        HomeEnvironment.UNKNOWN -> "不明な端末"
+        HomeEnvironment.UNKNOWN -> context.getString(R.string.setting_text_bc214debd7bf)
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(24.dp)) {
@@ -837,7 +843,7 @@ fun LauncherSettingsContent(
         SettingsSection(AppStrings.SETTINGS_SECTION_LAUNCHER_APPS) {
             SettingItem(
                 title = AppStrings.SETTINGS_ITEM_LAUNCHER_APP_COLUMNS,
-                value = if (appColumns == "AUTO") AppStrings.SETTINGS_VALUE_LAUNCHER_COLUMNS_AUTO else "${appColumns}列",
+                value = if (appColumns == "AUTO") AppStrings.SETTINGS_VALUE_LAUNCHER_COLUMNS_AUTO else context.getString(R.string.setting_text_947afd3fb553 , appColumns),
                 icon = Icons.Default.GridView,
                 modifier = Modifier
                     .focusRequester(itemRs[1])
@@ -879,9 +885,9 @@ fun LauncherSettingsContent(
             )
         }
 
-        SettingsSection("操作フィードバック") {
+        SettingsSection(context.getString(R.string.setting_text_31a57ed47ba0)) {
             SettingItem(
-                title = "UI マイクロ効果音",
+                title = context.getString(R.string.setting_text_72eaf9a5311f),
                 value = uiSoundEffectsMode.label,
                 icon = Icons.AutoMirrored.Filled.VolumeUp,
                 modifier = Modifier
@@ -894,7 +900,7 @@ fun LauncherSettingsContent(
                 onClick = { onClick(itemRs[4]); onEditUiSoundEffectsMode() }
             )
             SettingItem(
-                title = "フォーカス移動時のスクロール",
+                title = context.getString(R.string.setting_text_308e24f45c96),
                 value = focusScrollMode.label,
                 icon = Icons.Default.SwapVert,
                 modifier = Modifier
@@ -973,6 +979,7 @@ fun DisplaySettingsContent(
     noSignalAllowSleep: Boolean = false,
     onToggleNoSignalAllowSleep: () -> Unit = {},
 ) {
+    val context = LocalContext.current
     val isTimeLinked = themeSeason == "KOMOREBI" || themeSeason == "KYLE"
     val clockR = playerClockModeR ?: remember { FocusRequester() }
     val transitionR = liveProgramTransitionR ?: remember { FocusRequester() }
@@ -984,7 +991,7 @@ fun DisplaySettingsContent(
     val screensaverSleepR = remember { FocusRequester() }
     val noSignalSleepR = remember { FocusRequester() }
     val baseThemeLabel =
-        if (isTimeLinked) "時間連動テーマ" else if (!isDarkMode) AppStrings.SETTINGS_VALUE_THEME_DARK else AppStrings.SETTINGS_VALUE_THEME_LIGHT
+        if (isTimeLinked) context.getString(R.string.setting_text_e45e4c9b21c1) else if (!isDarkMode) AppStrings.SETTINGS_VALUE_THEME_DARK else AppStrings.SETTINGS_VALUE_THEME_LIGHT
 
     var currentTime by remember { mutableStateOf(LocalTime.now()) }
     LaunchedEffect(Unit) {
@@ -1003,21 +1010,21 @@ fun DisplaySettingsContent(
     }
 
     val colorSettingTitle =
-        if (isTimeLinked) "時間連動セット" else AppStrings.SETTINGS_ITEM_THEME_COLOR
+        if (isTimeLinked) context.getString(R.string.setting_text_2f1bd5c9c225) else AppStrings.SETTINGS_ITEM_THEME_COLOR
     val detailThemeLabel = if (isTimeLinked) {
         when (themeSeason) {
             "KOMOREBI" -> when (timeZoneName) {
-                "MORNING" -> "朝焼け"
-                "DAY" -> "木漏れ日"
-                "EVENING" -> "夕焼け"
-                else -> "月光"
+                "MORNING" -> context.getString(R.string.setting_text_7a9deda035a1)
+                "DAY" -> context.getString(R.string.setting_text_251daae05f2f)
+                "EVENING" -> context.getString(R.string.setting_text_6cc3561f3aa0)
+                else -> context.getString(R.string.setting_text_946070fabdff)
             }
 
             "KYLE" -> when (timeZoneName) {
-                "MORNING" -> "朝凪のカイル"
-                "DAY" -> "海辺のカイル"
-                "EVENING" -> "夕凪のカイル"
-                else -> "深海の夜のカイル"
+                "MORNING" -> context.getString(R.string.setting_text_df54c4ff97c2)
+                "DAY" -> context.getString(R.string.setting_text_a576b9fed3ab)
+                "EVENING" -> context.getString(R.string.setting_text_54ff30c48978)
+                else -> context.getString(R.string.setting_text_cf0bcb494732)
             }
 
             else -> themeSeason
@@ -1029,10 +1036,10 @@ fun DisplaySettingsContent(
             "AUTUMN" -> AppStrings.SETTINGS_VALUE_SEASON_AUTUMN
             "WINTER" -> AppStrings.SETTINGS_VALUE_SEASON_WINTER
             "BLUE" -> AppStrings.SETTINGS_VALUE_SEASON_BLUE
-            "KOMOREBI_DAY" -> "木漏れ日"
-            "KOMOREBI_NIGHT" -> "月光"
-            "KYLE_DAY" -> "海辺のカイル"
-            "KYLE_NIGHT" -> "深海のカイル"
+            "KOMOREBI_DAY" -> context.getString(R.string.setting_text_251daae05f2f)
+            "KOMOREBI_NIGHT" -> context.getString(R.string.setting_text_946070fabdff)
+            "KYLE_DAY" -> context.getString(R.string.setting_text_a576b9fed3ab)
+            "KYLE_NIGHT" -> context.getString(R.string.setting_text_c5cea2421f76)
             else -> AppStrings.SETTINGS_VALUE_SEASON_DEFAULT
         }
     }
@@ -1073,11 +1080,11 @@ fun DisplaySettingsContent(
         }
         SettingsSection(AppStrings.SETTINGS_SECTION_UI_CUSTOM) {
             SettingItem(
-                "時刻の表示形式",
+                context.getString(R.string.setting_text_9a9524297949),
                 when (preferences.timeFormat) {
-                    "12H" -> "12時間表記 (AM/PM)"
-                    "28H" -> "28時間表記 (24:00–27:59)"
-                    else -> "24時間表記"
+                    "12H" -> context.getString(R.string.setting_text_393eb3dffcff)
+                    "28H" -> context.getString(R.string.setting_text_85e16b58f88f)
+                    else -> context.getString(R.string.setting_text_ec4489865702)
                 },
                 Icons.Default.Schedule,
                 modifier = Modifier
@@ -1090,7 +1097,7 @@ fun DisplaySettingsContent(
                 onClick = { onClick(timeFormatR); onEditTimeFormat() })
 
             SettingItem(
-                "プレイヤーの時計", preferences.playerClockMode.label, Icons.Default.Schedule,
+                context.getString(R.string.setting_text_0ff461ab9eda), preferences.playerClockMode.label, Icons.Default.Schedule,
                 modifier = Modifier.focusRequester(clockR).focusProperties {
                     left = sidebarR; up = timeFormatR; down = transitionR
                 },
@@ -1098,7 +1105,7 @@ fun DisplaySettingsContent(
             )
 
             SettingItem(
-                title = "番組切替時のタイトル表示",
+                title = context.getString(R.string.setting_text_5f4fc8e939cf),
                 value = if (preferences.showLiveProgramTransitionTitle) "ON" else "OFF",
                 icon = Icons.Default.LiveTv,
                 modifier = Modifier.focusRequester(transitionR).focusProperties {
@@ -1108,7 +1115,7 @@ fun DisplaySettingsContent(
             )
 
             SettingItem(
-                title = "サブチャンネルを非表示にする",
+                title = context.getString(R.string.setting_text_7dd77226bddd),
                 value = if (preferences.hideSubChannels) "ON" else "OFF",
                 icon = Icons.Default.FilterListOff,
                 modifier = Modifier
@@ -1122,7 +1129,7 @@ fun DisplaySettingsContent(
             )
 
             SettingItem(
-                title = "Bangumi の中国語タイトル・あらすじを表示",
+                title = context.getString(R.string.setting_text_018e099c74a6),
                 value = if (preferences.showBangumiChineseInfo) "ON" else "OFF",
                 icon = Icons.Default.Translate,
                 modifier = Modifier
@@ -1137,9 +1144,9 @@ fun DisplaySettingsContent(
         }
         var screensaverDetailsExpanded by remember { mutableStateOf(false) }
         val screensaverDetailsToggleR = remember { FocusRequester() }
-        SettingsSection("スクリーンセーバー") {
+        SettingsSection(context.getString(R.string.setting_text_9939557c2b12)) {
             SettingItem(
-                "アプリ内スクリーンセーバー",
+                context.getString(R.string.setting_text_6aab7b1ae702),
                 if (screensaverEnabled) "ON" else "OFF",
                 Icons.Default.PhotoLibrary,
                 modifier = Modifier.focusRequester(screensaverEnabledR).focusProperties {
@@ -1148,8 +1155,8 @@ fun DisplaySettingsContent(
                 onClick = { onClick(screensaverEnabledR); onToggleScreensaver() }
             )
             SettingExpandRow(
-                title = "詳細設定（待ち時間・スリープ・画像管理）",
-                summary = "画像 ${screensaverImageCount} 枚",
+                title = context.getString(R.string.setting_text_e130e7719587),
+                summary = context.getString(R.string.setting_text_c638104578cd , screensaverImageCount),
                 expanded = screensaverDetailsExpanded,
                 requester = screensaverDetailsToggleR,
                 sidebarR = sidebarR,
@@ -1160,8 +1167,8 @@ fun DisplaySettingsContent(
             )
             if (screensaverDetailsExpanded) {
             SettingItem(
-                "通常の待ち時間",
-                "$screensaverTimeoutMinutes 分",
+                context.getString(R.string.setting_text_89cbef65842b),
+                context.getString(R.string.setting_text_d9f20d643626 , screensaverTimeoutMinutes),
                 Icons.Default.Timer,
                 modifier = Modifier.focusRequester(screensaverTimeoutR).focusProperties {
                     left = sidebarR; up = screensaverDetailsToggleR; down = screensaverPlayerTimeoutR
@@ -1169,8 +1176,8 @@ fun DisplaySettingsContent(
                 onClick = { onClick(screensaverTimeoutR); onCycleScreensaverTimeout() }
             )
             SettingItem(
-                "一時停止中の待ち時間",
-                "$screensaverPlayerTimeoutMinutes 分",
+                context.getString(R.string.setting_text_93e9a59c9879),
+                context.getString(R.string.setting_text_04d952386b77 , screensaverPlayerTimeoutMinutes),
                 Icons.Default.PauseCircle,
                 modifier = Modifier.focusRequester(screensaverPlayerTimeoutR).focusProperties {
                     left = sidebarR; up = screensaverTimeoutR; down = screensaverPlayerStyleR
@@ -1178,8 +1185,8 @@ fun DisplaySettingsContent(
                 onClick = { onClick(screensaverPlayerTimeoutR); onCycleScreensaverPlayerTimeout() }
             )
             SettingItem(
-                "一時停止中のスタイル",
-                if (screensaverPlayerStyle == "PLAYER") "プレーヤーと時計" else "スクリーンセーバー",
+                context.getString(R.string.setting_text_cc462299dc51),
+                if (screensaverPlayerStyle == "PLAYER") context.getString(R.string.setting_text_498c2c5fa8a5) else context.getString(R.string.setting_text_9939557c2b12),
                 Icons.Default.PictureInPicture,
                 modifier = Modifier.focusRequester(screensaverPlayerStyleR).focusProperties {
                     left = sidebarR; up = screensaverPlayerTimeoutR; down = playerEndSleepR
@@ -1187,8 +1194,8 @@ fun DisplaySettingsContent(
                 onClick = { onClick(screensaverPlayerStyleR); onCycleScreensaverPlayerStyle() }
             )
             SettingItem(
-                "再生終了後の画面保持",
-                if (playerEndSleepMinutes == 0) "保持しない" else "$playerEndSleepMinutes 分",
+                context.getString(R.string.setting_text_b20afc3127a4),
+                if (playerEndSleepMinutes == 0) context.getString(R.string.setting_text_11cbd2b8f7fd) else context.getString(R.string.setting_text_b115c225ce1d , playerEndSleepMinutes),
                 Icons.Default.Bedtime,
                 modifier = Modifier.focusRequester(playerEndSleepR).focusProperties {
                     left = sidebarR; up = screensaverPlayerStyleR; down = screensaverSleepR
@@ -1196,13 +1203,13 @@ fun DisplaySettingsContent(
                 onClick = { onClick(playerEndSleepR); onCyclePlayerEndSleep() }
             )
             Text(
-                "再生終了後、保持時間を過ぎるとテレビのスリープ設定に従います。",
+                context.getString(R.string.setting_text_fd41a1abcd95),
                 style = MaterialTheme.typography.bodySmall,
                 color = KomorebiTheme.colors.textSecondary,
             )
             SettingItem(
-                "スクリーンセーバー後のスリープ",
-                if (screensaverSleepMinutes == 0) "しない" else "$screensaverSleepMinutes 分",
+                context.getString(R.string.setting_text_9120c415cae0),
+                if (screensaverSleepMinutes == 0) context.getString(R.string.setting_text_24cbca46f5a6) else context.getString(R.string.setting_text_e005b0dc6b30 , screensaverSleepMinutes),
                 Icons.Default.Bedtime,
                 modifier = Modifier.focusRequester(screensaverSleepR).focusProperties {
                     left = sidebarR; up = playerEndSleepR; down = noSignalSleepR
@@ -1210,7 +1217,7 @@ fun DisplaySettingsContent(
                 onClick = { onClick(screensaverSleepR); onCycleScreensaverSleep() }
             )
             SettingItem(
-                "無信号時にスリープを許可",
+                context.getString(R.string.setting_text_8ca0f75f63c2),
                 if (noSignalAllowSleep) "ON" else "OFF",
                 Icons.Default.Bedtime,
                 modifier = Modifier.focusRequester(noSignalSleepR).focusProperties {
@@ -1219,13 +1226,13 @@ fun DisplaySettingsContent(
                 onClick = { onClick(noSignalSleepR); onToggleNoSignalAllowSleep() }
             )
             Text(
-                "アプリ内スクリーンセーバーが無効なとき、TV入力の無信号画面で画面保持を解除してテレビのスリープを許可します。",
+                context.getString(R.string.setting_text_9d1b2b05ca72),
                 style = MaterialTheme.typography.bodySmall,
                 color = KomorebiTheme.colors.textSecondary,
             )
             SettingItem(
-                "画像の切り替え間隔",
-                "$screensaverIntervalSeconds 秒",
+                context.getString(R.string.setting_text_90a14c89a9d3),
+                context.getString(R.string.setting_text_1b410324fa23 , screensaverIntervalSeconds),
                 Icons.Default.Slideshow,
                 modifier = Modifier.focusRequester(screensaverIntervalR).focusProperties {
                     left = sidebarR; up = noSignalSleepR; down = screensaverTransitionR
@@ -1233,8 +1240,8 @@ fun DisplaySettingsContent(
                 onClick = { onClick(screensaverIntervalR); onCycleScreensaverInterval() }
             )
             SettingItem(
-                "切り替え効果",
-                when (screensaverTransition) { "FADE" -> "フェード"; "SLIDE" -> "スライド"; else -> "なし" },
+                context.getString(R.string.setting_text_d05a21f4b004),
+                when (screensaverTransition) { "FADE" -> context.getString(R.string.setting_text_da1c4de254de); "SLIDE" -> context.getString(R.string.setting_text_188ee1a79ef2); else -> context.getString(R.string.setting_text_1a2e920ba7c6) },
                 Icons.Default.Transform,
                 modifier = Modifier.focusRequester(screensaverTransitionR).focusProperties {
                     left = sidebarR; up = screensaverIntervalR; down = screensaverImagesR
@@ -1242,8 +1249,8 @@ fun DisplaySettingsContent(
                 onClick = { onClick(screensaverTransitionR); onCycleScreensaverTransition() }
             )
             SettingItem(
-                "画像を追加",
-                if (screensaverImageCount == 0) "未選択" else "${screensaverImageCount} 枚",
+                context.getString(R.string.setting_text_933a747ff7c9),
+                if (screensaverImageCount == 0) context.getString(R.string.setting_text_ac6c17d04a83) else context.getString(R.string.setting_text_93b78c3891a6 , screensaverImageCount),
                 Icons.Default.AddPhotoAlternate,
                 modifier = Modifier.focusRequester(screensaverImagesR).focusProperties {
                     left = sidebarR; up = screensaverTransitionR; down = webUploadR
@@ -1251,8 +1258,8 @@ fun DisplaySettingsContent(
                 onClick = { onClick(screensaverImagesR); onPickScreensaverImages() }
             )
             SettingItem(
-                "スマホから画像を管理",
-                if (screensaverImageCount == 0) "QRコードで追加" else "QRコード・現在 ${screensaverImageCount} 枚",
+                context.getString(R.string.setting_text_ac291faba0c9),
+                if (screensaverImageCount == 0) context.getString(R.string.setting_text_071074d77fdf) else context.getString(R.string.setting_text_3c4cf25f1dc7 , screensaverImageCount),
                 Icons.Default.QrCode,
                 modifier = Modifier.focusRequester(webUploadR).focusProperties {
                     left = sidebarR; up = screensaverImagesR; down = galleryR
@@ -1260,8 +1267,8 @@ fun DisplaySettingsContent(
                 onClick = { onClick(webUploadR); onOpenScreensaverWebUpload() }
             )
             SettingItem(
-                "登録画像一覧",
-                "${screensaverImageCount} 枚",
+                context.getString(R.string.setting_text_bccf149eccef),
+                context.getString(R.string.setting_text_93b78c3891a6 , screensaverImageCount),
                 Icons.Default.PhotoLibrary,
                 modifier = Modifier.focusRequester(galleryR).focusProperties {
                     left = sidebarR; up = webUploadR; down = upcomingR
@@ -1269,7 +1276,7 @@ fun DisplaySettingsContent(
                 onClick = { onClick(galleryR); onShowScreensaverGallery() }
             )
             SettingItem(
-                "これからの録画予定を表示",
+                context.getString(R.string.setting_text_a6e86d336aa4),
                 if (screensaverShowUpcoming) "ON" else "OFF",
                 Icons.Default.Event,
                 modifier = Modifier.focusRequester(upcomingR).focusProperties {
@@ -1278,8 +1285,8 @@ fun DisplaySettingsContent(
                 onClick = { onClick(upcomingR); onToggleScreensaverUpcoming() }
             )
             SettingItem(
-                "プレビュー",
-                "5 秒ごとに切り替え",
+                context.getString(R.string.setting_text_feb4b598e87e),
+                context.getString(R.string.setting_text_9561912c3e5d),
                 Icons.Default.Preview,
                 modifier = Modifier.focusRequester(screensaverPreviewR).focusProperties {
                     left = sidebarR; up = upcomingR; down = playerPreviewR
@@ -1287,8 +1294,8 @@ fun DisplaySettingsContent(
                 onClick = { onClick(screensaverPreviewR); onPreviewScreensaver() }
             )
             SettingItem(
-                "一時停止中のプレビュー",
-                if (screensaverPlayerStyle == "PLAYER") "プレーヤーと時計" else "スクリーンセーバー",
+                context.getString(R.string.setting_text_842709a49272),
+                if (screensaverPlayerStyle == "PLAYER") context.getString(R.string.setting_text_498c2c5fa8a5) else context.getString(R.string.setting_text_9939557c2b12),
                 Icons.Default.PauseCircle,
                 modifier = Modifier.focusRequester(playerPreviewR).focusProperties {
                     left = sidebarR; up = screensaverPreviewR; down = FocusRequester.Cancel
@@ -1326,6 +1333,7 @@ fun CommentSettingsContent(
     sidebarR: FocusRequester,
     onClick: (FocusRequester) -> Unit
 ) {
+    val context = LocalContext.current
     Column(verticalArrangement = Arrangement.spacedBy(24.dp)) {
         Text(
             AppStrings.SETTINGS_CATEGORY_COMMENT,
@@ -1445,7 +1453,7 @@ fun CommentSettingsContent(
                 onClick = { onClick(engineR); onEngine() },
             )
             SettingItem(
-                "実況ワードカウンター（草・ｷﾀ━）",
+                context.getString(R.string.setting_text_8b941a1d2d41),
                 commentWordCounter,
                 Icons.Default.BarChart,
                 modifier = Modifier.focusRequester(wordCounterR).focusProperties {
@@ -1478,6 +1486,7 @@ fun CacheManagementContent(
     sidebarR: FocusRequester,
     onClick: (FocusRequester) -> Unit
 ) {
+    val context = LocalContext.current
     Column(verticalArrangement = Arrangement.spacedBy(24.dp)) {
         var individualExpanded by remember { mutableStateOf(false) }
         val individualToggleR = remember { FocusRequester() }
@@ -1489,9 +1498,9 @@ fun CacheManagementContent(
             fontWeight = FontWeight.Bold
         )
 
-        SettingsSection("一括操作") {
+        SettingsSection(context.getString(R.string.setting_text_956f194aea14)) {
             SettingItem(
-                title = "すべてのキャッシュを削除",
+                title = context.getString(R.string.setting_text_a87bd5d425f2),
                 value = "",
                 icon = Icons.Default.DeleteSweep,
                 modifier = Modifier
@@ -1505,10 +1514,10 @@ fun CacheManagementContent(
             )
         }
 
-        SettingsSection("個別に削除") {
+        SettingsSection(context.getString(R.string.setting_text_c71e11bc6e89)) {
             SettingExpandRow(
-                title = "種類別にキャッシュを削除",
-                summary = "4項目",
+                title = context.getString(R.string.setting_text_dadeeec5fbbe),
+                summary = context.getString(R.string.setting_text_fd77652a786c),
                 expanded = individualExpanded,
                 requester = individualToggleR,
                 sidebarR = sidebarR,
@@ -1519,7 +1528,7 @@ fun CacheManagementContent(
             )
             if (individualExpanded) {
                 SettingItem(
-                    title = "局ロゴキャッシュを削除",
+                    title = context.getString(R.string.setting_text_492e4a274d76),
                     value = "",
                     icon = Icons.Default.LiveTv,
                     modifier = Modifier
@@ -1532,7 +1541,7 @@ fun CacheManagementContent(
                     onClick = { onClick(logoR); onClearChannelLogo() }
                 )
                 SettingItem(
-                    title = "サムネイルキャッシュを削除",
+                    title = context.getString(R.string.setting_text_60c40a3da51c),
                     value = "",
                     icon = Icons.Default.Image,
                     modifier = Modifier
@@ -1545,7 +1554,7 @@ fun CacheManagementContent(
                     onClick = { onClick(thumbR); onClearThumbnail() }
                 )
                 SettingItem(
-                    title = "番組表キャッシュを削除",
+                    title = context.getString(R.string.setting_text_ac015df5fdf7),
                     value = "",
                     icon = Icons.Default.GridOn,
                     modifier = Modifier
@@ -1558,7 +1567,7 @@ fun CacheManagementContent(
                     onClick = { onClick(epgR); onClearEpg() }
                 )
                 SettingItem(
-                    title = "録画リストキャッシュを削除",
+                    title = context.getString(R.string.setting_text_65aa72b2662e),
                     value = "",
                     icon = Icons.Default.VideoLibrary,
                     modifier = Modifier
@@ -1717,10 +1726,10 @@ fun AppInfoContent(
                         debugPresses += 1
                         if (debugPresses >= 2) {
                             onUnlockDebugMenu()
-                            Toast.makeText(context, "デバッグメニューが有効化されました", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, context.getString(R.string.setting_text_c6d96e755ab3), Toast.LENGTH_SHORT).show()
                         }
                     } else {
-                        Toast.makeText(context, "デバッグメニューは既に有効です", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, context.getString(R.string.setting_text_3ec21ea74bbe), Toast.LENGTH_SHORT).show()
                     }
                 }
             }
@@ -1729,7 +1738,7 @@ fun AppInfoContent(
         Spacer(Modifier.height(12.dp))
         SettingItem(
             title = "What's New",
-            value = "このバージョンの新機能",
+            value = context.getString(R.string.setting_text_8e53890536bf),
             icon = Icons.Default.AutoAwesome,
             modifier = Modifier
                 .width(420.dp)
@@ -1745,7 +1754,7 @@ fun AppInfoContent(
 
         Spacer(Modifier.height(12.dp))
         SettingItem(
-            title = "ベータ版を受け取る",
+            title = context.getString(R.string.setting_text_faec4d714e44),
             value = if (receiveBetaUpdates) "ON" else "OFF",
             icon = Icons.Default.SystemUpdate,
             modifier = Modifier.width(420.dp).focusRequester(betaR).onFocusChanged { if (it.isFocused) lastFocusedRow = betaR }.focusProperties {
@@ -1757,16 +1766,16 @@ fun AppInfoContent(
         )
         Spacer(Modifier.height(12.dp))
         val checkValue = when (updateState) {
-            is com.beeregg2001.komorebi.util.UpdateState.Checking -> "確認中…"
-            is com.beeregg2001.komorebi.util.UpdateState.UpToDate -> "最新です"
-            is com.beeregg2001.komorebi.util.UpdateState.UpdateAvailable -> "更新があります"
-            is com.beeregg2001.komorebi.util.UpdateState.Installing -> "インストール中…"
-            is com.beeregg2001.komorebi.util.UpdateState.AwaitingInstallConfirmation -> "インストール確認待ち"
-            is com.beeregg2001.komorebi.util.UpdateState.Cancelled -> "キャンセルしました"
-            else -> "未確認"
+            is com.beeregg2001.komorebi.util.UpdateState.Checking -> context.getString(R.string.setting_text_03fc655d6daf)
+            is com.beeregg2001.komorebi.util.UpdateState.UpToDate -> context.getString(R.string.setting_text_10e6fbef0c2d)
+            is com.beeregg2001.komorebi.util.UpdateState.UpdateAvailable -> context.getString(R.string.setting_text_a0388a116647)
+            is com.beeregg2001.komorebi.util.UpdateState.Installing -> context.getString(R.string.setting_text_1d60be741277)
+            is com.beeregg2001.komorebi.util.UpdateState.AwaitingInstallConfirmation -> context.getString(R.string.setting_text_93db3844ad11)
+            is com.beeregg2001.komorebi.util.UpdateState.Cancelled -> context.getString(R.string.setting_text_1ee4d285e1fc)
+            else -> context.getString(R.string.setting_text_8ac888c7718d)
         }
         SettingItem(
-            title = "更新を確認",
+            title = context.getString(R.string.setting_text_60be28182169),
             value = checkValue,
             icon = Icons.Default.Refresh,
             modifier = Modifier.width(420.dp).focusRequester(checkR).onFocusChanged { if (it.isFocused) lastFocusedRow = checkR }.focusProperties {
@@ -1794,7 +1803,7 @@ fun AppInfoContent(
 
         Spacer(Modifier.height(24.dp))
         SettingItem(
-            title = "テレビ再生能力",
+            title = context.getString(R.string.setting_text_3d47d39253a9),
             value = "",
             icon = Icons.Default.Memory,
             modifier = Modifier.width(420.dp).focusRequester(capabilityR).onFocusChanged { if (it.isFocused) lastFocusedRow = capabilityR }.focusProperties {
@@ -1863,6 +1872,7 @@ fun DebugSettingsContent(
     onScrollToTop: () -> Unit = {},
     onClick: (FocusRequester) -> Unit
 ) {
+    val context = LocalContext.current
     Column(verticalArrangement = Arrangement.spacedBy(24.dp)) {
         Text(
             AppStrings.SETTINGS_CATEGORY_DEBUG,
@@ -1870,9 +1880,9 @@ fun DebugSettingsContent(
             color = KomorebiTheme.colors.textPrimary,
             fontWeight = FontWeight.Bold
         )
-        SettingsSection("プレイヤー") {
+        SettingsSection(context.getString(R.string.setting_text_197f0ff2bea0)) {
             SettingItem(
-                title = "プレイヤー DRM (画面キャプチャ防止)",
+                title = context.getString(R.string.setting_text_7d62c6bba7cd),
                 value = if (playerDrmEnabled) "ON" else "OFF",
                 icon = Icons.Default.Shield,
                 modifier = Modifier
@@ -1896,7 +1906,7 @@ fun DebugSettingsContent(
                 }
             )
             Text(
-                "再生画面をセキュアサーフェスとして保護します。scrcpy等のリモート操作時に映像転送を抑止し、動作を軽量化します（デフォルト: ON）。",
+                context.getString(R.string.setting_text_e14b91467d6d),
                 style = MaterialTheme.typography.bodySmall,
                 color = KomorebiTheme.colors.textSecondary,
                 modifier = Modifier.padding(start = 8.dp),

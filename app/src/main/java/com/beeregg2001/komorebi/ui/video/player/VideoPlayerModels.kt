@@ -36,7 +36,7 @@ enum class StreamQuality(val label: String, val apiParams: String) {
 
 data class IndicatorState(
     val icon: ImageVector,
-    val label: String,
+    val label: Int,
     val timestamp: Long = System.currentTimeMillis()
 )
 
