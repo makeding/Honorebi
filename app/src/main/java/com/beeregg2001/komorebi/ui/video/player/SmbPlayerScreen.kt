@@ -243,10 +243,10 @@ private fun SmbPlayerContent(
     }
     val smbTitleModeStr by settingsViewModel.smbTitleMode.collectAsState()
     val displayMetadata = remember(metadata, item.name, smbTitleModeStr) {
-        metadata.copy(title = SmbTitleFormatter.formatTitle(item.name, SmbTitleMode.fromKey(smbTitleModeStr)))
+        metadata.copy(title = SmbTitleFormatter.formatTitle(item.name, SmbTitleMode.fromKey(smbTitleModeStr), item.path))
     }
     val nextEpisodeTitle = remember(nextEpisodeItem, smbTitleModeStr) {
-        nextEpisodeItem?.let { SmbTitleFormatter.formatTitle(it.name, SmbTitleMode.fromKey(smbTitleModeStr)) }
+        nextEpisodeItem?.let { SmbTitleFormatter.formatTitle(it.name, SmbTitleMode.fromKey(smbTitleModeStr), it.path) }
     }
     val isModern = playerUiMode == "MODERN"
     var subtitleAvoidanceObstacles by remember { mutableStateOf(emptyList<Rect>()) }
@@ -501,7 +501,7 @@ private fun SmbPlayerContent(
                             items = sortedVideos.map { video ->
                                 QuickSwitchEpisodeItem(
                                     id = video.path,
-                                    title = SmbTitleFormatter.formatTitle(video.name, titleMode),
+                                    title = SmbTitleFormatter.formatTitle(video.name, titleMode, video.path),
                                     subtitle = if (video.path == item.path) appContext.getString(R.string.smb_player_now_playing) else "",
                                     isCurrent = video.path == item.path,
                                     onSelect = {
@@ -536,7 +536,7 @@ private fun SmbPlayerContent(
                         items = sortedVideos.map { video ->
                             QuickSwitchEpisodeItem(
                                 id = video.path,
-                                title = SmbTitleFormatter.formatTitle(video.name, titleMode),
+                                title = SmbTitleFormatter.formatTitle(video.name, titleMode, video.path),
                                 subtitle = if (video.path == item.path) appContext.getString(R.string.smb_player_now_playing) else "",
                                 isCurrent = video.path == item.path,
                                 onSelect = {

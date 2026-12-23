@@ -19,7 +19,7 @@ data class SmbPlaybackMetadata(
             titleMode: SmbTitleMode = SmbTitleMode.FRIENDLY,
         ) = SmbPlaybackMetadata(
             stableId = "smb:${item.path}",
-            title = SmbTitleFormatter.formatTitle(item.name, titleMode),
+            title = SmbTitleFormatter.formatTitle(item.name, titleMode, item.path),
             location = item.path,
             thumbnailUrl = item.thumbnailUrl,
             sizeBytes = item.size,

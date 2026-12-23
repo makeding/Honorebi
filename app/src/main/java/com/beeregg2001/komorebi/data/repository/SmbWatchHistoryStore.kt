@@ -183,7 +183,7 @@ class SmbWatchHistoryStore @Inject constructor(
             KonomiHistoryProgram(
                 program = KonomiProgram(
                     id = "smb:${item.path}",
-                    title = SmbTitleFormatter.formatTitle(item.name, titleMode),
+                    title = SmbTitleFormatter.formatTitle(item.name, titleMode, item.path),
                     description = "SMB ファイル",
                     detail = null,
                     start_time = DateTimeFormatter.ISO_INSTANT.format(Instant.ofEpochMilli(startMs)),

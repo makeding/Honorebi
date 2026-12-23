@@ -19,10 +19,18 @@ object SmbTitleFormatter {
     private val bracketTagRegex = Regex("""\[[^\]]*\]|\([^)]*\)""")
     private val ignoredNumbers = setOf(264, 265, 480, 720, 1080, 2160)
 
-    fun formatTitle(fileName: String, mode: SmbTitleMode = SmbTitleMode.FRIENDLY): String {
+    fun formatTitle(fileName: String, mode: SmbTitleMode = SmbTitleMode.FRIENDLY, path: String = ""): String {
         if (mode == SmbTitleMode.RAW) return fileName
         val stem = fileName.substringBeforeLast('.').trim()
         if (stem.isEmpty()) return fileName
+
+        if (stem.matches(Regex("""\d{1,3}"""))) {
+            val parent = path.substringBeforeLast('/', "").substringAfterLast('/')
+            if (parent.isNotEmpty()) {
+                val title = java.net.URLDecoder.decode(parent.replace("+", "%2B"), "UTF-8")
+                return "$title 第${stem.toInt()}話"
+            }
+        }
 
         seasonEpisodeRegex.find(stem)?.let { match ->
             val season = match.groupValues[1].toIntOrNull()
