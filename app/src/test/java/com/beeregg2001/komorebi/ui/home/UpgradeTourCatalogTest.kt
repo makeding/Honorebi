@@ -29,6 +29,7 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.unit.dp
+import androidx.test.core.app.ApplicationProvider
 import com.beeregg2001.komorebi.BuildConfig
 import com.beeregg2001.komorebi.common.safeRequestFocus
 import com.beeregg2001.komorebi.ui.theme.KomorebiTheme
@@ -43,7 +44,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(application = android.app.Application::class, sdk = [28], qualifiers = "w960dp-h540dp-land-mdpi")
+@Config(application = android.app.Application::class, sdk = [28], qualifiers = "ja-w960dp-h540dp-land-mdpi")
 class UpgradeTourCatalogTest {
     @get:Rule val compose = createComposeRule()
 
@@ -110,6 +111,7 @@ class UpgradeTourCatalogTest {
     @Test
     fun spotlightOverlayStepsThroughAll120HighlightsAndCallsOnFinish() {
         val steps = UpgradeTourCatalog.tourForVersion(UpgradeTourCatalog.VERSION_CODE_1_2_0)
+        val context = ApplicationProvider.getApplicationContext<android.app.Application>()
         assertEquals(5, steps.size)
 
         var finishedCount = 0
@@ -133,23 +135,23 @@ class UpgradeTourCatalogTest {
 
         compose.onNodeWithTag("upgrade-spotlight-overlay").assertExists()
         compose.onNodeWithText("1 / 5").assertExists()
-        compose.onNodeWithText(steps[0].title).assertExists()
+        compose.onNodeWithText(context.getString(steps[0].title)).assertExists()
 
         compose.onNodeWithText("次へ").performSemanticsAction(SemanticsActions.OnClick)
         compose.onNodeWithText("2 / 5").assertExists()
-        compose.onNodeWithText(steps[1].title).assertExists()
+        compose.onNodeWithText(context.getString(steps[1].title)).assertExists()
 
         compose.onNodeWithText("次へ").performSemanticsAction(SemanticsActions.OnClick)
         compose.onNodeWithText("3 / 5").assertExists()
-        compose.onNodeWithText(steps[2].title).assertExists()
+        compose.onNodeWithText(context.getString(steps[2].title)).assertExists()
 
         compose.onNodeWithText("次へ").performSemanticsAction(SemanticsActions.OnClick)
         compose.onNodeWithText("4 / 5").assertExists()
-        compose.onNodeWithText(steps[3].title).assertExists()
+        compose.onNodeWithText(context.getString(steps[3].title)).assertExists()
 
         compose.onNodeWithText("次へ").performSemanticsAction(SemanticsActions.OnClick)
         compose.onNodeWithText("5 / 5").assertExists()
-        compose.onNodeWithText(steps[4].title).assertExists()
+        compose.onNodeWithText(context.getString(steps[4].title)).assertExists()
 
         compose.onNodeWithText("はじめる").performSemanticsAction(SemanticsActions.OnClick)
         assertEquals(1, finishedCount)

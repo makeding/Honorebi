@@ -30,7 +30,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(application = Application::class, sdk = [34], qualifiers = "w960dp-h540dp-land")
+@Config(application = Application::class, sdk = [34], qualifiers = "ja-w960dp-h540dp-land")
 class PlayerScreensaverSettingsTest {
     @get:Rule val compose = createComposeRule()
 
@@ -77,6 +77,7 @@ class PlayerScreensaverSettingsTest {
                         themeSeason = "DEFAULT",
                         preferences = preferences,
                         modeR = requesters[0], colorR = requesters[1], timeFormatR = requesters[2],
+                        backR = remember { FocusRequester() },
                         hideSubChannelsR = requesters[3], sidebarR = requesters[4],
                         onMode = {}, onColor = {}, onEditTimeFormat = {}, onToggleHideSubChannels = {},
                         screensaverEnabled = true,
@@ -115,8 +116,9 @@ class PlayerScreensaverSettingsTest {
         }
 
         fun row(title: String) = compose.onNode(hasText(title) and hasClickAction())
+        row("詳細設定（待ち時間・スリープ・画像管理）").performScrollTo().requestFocus().performKeyInput { pressKey(Key.DirectionCenter) }
         val interval = row("画像の切り替え間隔")
-        row("通常の待ち時間").requestFocus().assertIsFocused().performKeyInput { pressKey(Key.DirectionDown) }
+        row("通常の待ち時間").performScrollTo().requestFocus().assertIsFocused().performKeyInput { pressKey(Key.DirectionDown) }
         row("一時停止中の待ち時間").assertIsFocused().performKeyInput { pressKey(Key.DirectionDown) }
         row("一時停止中のスタイル").assertIsFocused().performKeyInput { pressKey(Key.DirectionDown) }
         row("再生終了後の画面保持").assertIsFocused().performKeyInput { pressKey(Key.DirectionDown) }

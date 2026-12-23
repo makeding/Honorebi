@@ -30,7 +30,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(application = Application::class, sdk = [28], qualifiers = "w960dp-h540dp-land-mdpi")
+@Config(application = Application::class, sdk = [28], qualifiers = "ja-w960dp-h540dp-land-mdpi")
 class PlayerClockSettingsTest {
     @get:Rule val compose = createComposeRule()
 
@@ -53,6 +53,7 @@ class PlayerClockSettingsTest {
                         themeSeason = "DEFAULT",
                         preferences = preferences,
                         modeR = requesters[0], colorR = requesters[1], timeFormatR = requesters[2],
+                        backR = remember { FocusRequester() },
                         hideSubChannelsR = requesters[3], sidebarR = requesters[4],
                         onMode = {}, onColor = {}, onEditTimeFormat = {}, onToggleHideSubChannels = {},
                         screensaverEnabled = true,
@@ -105,7 +106,7 @@ class PlayerClockSettingsTest {
         clock.performKeyInput { pressKey(Key.DirectionUp) }
         row("時刻の表示形式").assertIsFocused().performKeyInput { pressKey(Key.DirectionDown) }
         clock.assertIsFocused().performKeyInput { pressKey(Key.DirectionDown) }
-        row("サブチャンネルを非表示にする").assertIsFocused().performKeyInput { pressKey(Key.DirectionUp) }
+        row("番組切替時のタイトル表示").assertIsFocused().performKeyInput { pressKey(Key.DirectionUp) }
         val bounds = clock.getUnclippedBoundsInRoot()
         for (mode in PlayerClockMode.entries) {
             clock.assertIsFocused().performKeyInput { pressKey(Key.DirectionCenter) }

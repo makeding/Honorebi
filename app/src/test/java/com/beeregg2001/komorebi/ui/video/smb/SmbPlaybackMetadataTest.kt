@@ -17,7 +17,7 @@ class SmbPlaybackMetadataTest {
         val metadata = SmbPlaybackMetadata.from(item)
 
         assertEquals("smb:smb://nas/media/episode.ts", metadata.stableId)
-        assertEquals("episode.ts", metadata.title)
+        assertEquals("episode", metadata.title)
         assertEquals(item.path, metadata.location)
         assertEquals(1234L, metadata.sizeBytes)
         assertEquals(5678L, metadata.lastModifiedMs)
