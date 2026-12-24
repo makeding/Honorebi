@@ -16,6 +16,11 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.filled.BookmarkBorder
+import androidx.compose.material.icons.filled.List
+import androidx.compose.material.icons.filled.LiveTv
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material.icons.filled.VideoLibrary
 import androidx.compose.runtime.*
@@ -398,8 +403,23 @@ fun VideoTabContent(
     val showToast = LocalShowToast.current
     val spoilerBlurEnabled = LocalSpoilerBlurEnabled.current
     val randomGachaEnabled = LocalRandomGachaEnabled.current
+    val isTifBackend = backendType == "TIF"
+    val mylistProgramIds by recordViewModel.mylistProgramIds.collectAsState()
     var actionMenuHistory by remember { mutableStateOf<KonomiHistoryProgram?>(null) }
+    var actionMenuRecording by remember { mutableStateOf<RecordedProgram?>(null) }
     var actionMenuJellyfin by remember { mutableStateOf<JellyfinVodItem?>(null) }
+
+    fun openSeriesJump(target: SeriesJumpTarget) {
+        when (target) {
+            is SeriesJumpTarget.BySeriesId -> {
+                recordViewModel.openSeriesRecordings(target.seriesId, target.displayTitle)
+            }
+            is SeriesJumpTarget.ByKeyword -> {
+                recordViewModel.searchRecordings(target.query)
+            }
+        }
+        onShowAllRecordings()
+    }
     var pendingHistoryRestoreTick by remember { mutableIntStateOf(0) }
     var focusedProgramId by remember { mutableStateOf<Int?>(null) }
     val historyByProgramId = remember(watchHistory) {
@@ -894,6 +914,11 @@ fun VideoTabContent(
                                         homeViewModel.lastVideoCardFocus = focusTarget
                                         onProgramClick(program)
                                     },
+                                    onLongClick = {
+                                        lastFocusedCard = focusTarget
+                                        homeViewModel.lastVideoCardFocus = focusTarget
+                                        actionMenuRecording = program
+                                    },
                                     onFocus = {
                                         lastFocusedCard = focusTarget
                                         focusedProgramId = program.id
@@ -1219,7 +1244,134 @@ fun VideoTabContent(
         )
     }
 
+    actionMenuRecording?.let { program ->
+        val matchedHistory = historyByProgramId[program.id.toString()]
+        val watchedPos = matchedHistory?.playback_position ?: program.playbackPosition
+        val spoilerTitle = maskSpoilerTitle(
+            context,
+            program.title,
+            enabled = spoilerBlurEnabled,
+            isWatched = watchedPos > 5.0,
+        )
+        val broadcastDate = remember(program.startTime, timeFormat) {
+            runCatching {
+                ProgramTimeFormatter.formatDateTime(
+                    OffsetDateTime.parse(program.startTime).toDeviceTime(),
+                    timeFormat,
+                    "M/d(E)",
+                )
+            }.getOrDefault("")
+        }
+        val subtitle = listOfNotNull(
+            program.channel?.name?.takeIf { it.isNotBlank() },
+            broadcastDate.takeIf { it.isNotBlank() },
+        ).joinToString(" · ")
+        val seriesTarget = if (!isTifBackend) {
+            resolveSeriesJumpTarget(
+                rawTitle = program.title,
+                explicitSeriesId = program.seriesId,
+                explicitSeriesName = program.seriesName,
+                groupedSeries = groupedSeries,
+            )
+        } else null
+        val inMylist = program.id in mylistProgramIds
+        val actions = buildList {
+            add(
+                HomeActionItem(
+                    id = "play",
+                    label = if (watchedPos > 5.0) stringResource(R.string.home_conditional_1) else stringResource(R.string.home_conditional_2),
+                    icon = Icons.Default.PlayArrow,
+                    role = HomeActionRole.PRIMARY,
+                    onClick = {
+                        actionMenuRecording = null
+                        onProgramClick(program)
+                    },
+                )
+            )
+            if (seriesTarget != null) {
+                add(
+                    HomeActionItem(
+                        id = "series",
+                        label = if (seriesTarget is SeriesJumpTarget.BySeriesId) stringResource(R.string.home_conditional_3) else stringResource(R.string.home_conditional_4),
+                        subtitle = seriesTarget.displayTitle,
+                        icon = Icons.Default.VideoLibrary,
+                        onClick = {
+                            actionMenuRecording = null
+                            openSeriesJump(seriesTarget)
+                        },
+                    )
+                )
+            }
+            val channelId = program.channel?.id?.takeIf { it.isNotBlank() }
+            if (channelId != null && !isTifBackend) {
+                add(
+                    HomeActionItem(
+                        id = "channel_recordings",
+                        label = stringResource(R.string.home_extra_1),
+                        subtitle = program.channel?.name,
+                        icon = Icons.Default.LiveTv,
+                        onClick = {
+                            actionMenuRecording = null
+                            recordViewModel.updateChannel(channelId)
+                            onShowAllRecordings()
+                        },
+                    )
+                )
+            }
+            if (backendType == "KONOMITV") {
+                add(
+                    HomeActionItem(
+                        id = "mylist",
+                        label = if (inMylist) stringResource(R.string.home_conditional_5) else stringResource(R.string.home_conditional_6),
+                        icon = if (inMylist) Icons.Default.Bookmark else Icons.Default.BookmarkBorder,
+                        onClick = {
+                            actionMenuRecording = null
+                            recordViewModel.toggleMylist(program)
+                            showToast(context.getString(if (inMylist) R.string.home_mylist_removed else R.string.home_mylist_added))
+                            cardFocusRequesters[VideoCardFocus(VideoFocusRow.RECENT, program.id.toString())]
+                                ?.safeRequestFocus(TAG)
+                        },
+                    )
+                )
+            }
+            if (!isTifBackend) {
+                add(
+                    HomeActionItem(
+                        id = "series_list",
+                        label = stringResource(R.string.home_extra_2),
+                        icon = Icons.Default.List,
+                        onClick = {
+                            actionMenuRecording = null
+                            onShowSeriesList()
+                        },
+                    )
+                )
+            }
+        }
+        HomeActionDialog(
+            title = spoilerTitle,
+            subtitle = subtitle.takeIf { it.isNotBlank() },
+            actions = actions,
+            onDismiss = {
+                actionMenuRecording = null
+                cardFocusRequesters[VideoCardFocus(VideoFocusRow.RECENT, program.id.toString())]
+                    ?.safeRequestFocus(TAG)
+            },
+        )
+    }
+
     actionMenuHistory?.let { target ->
+        val matchedHistoryProgram = recentByProgramId[target.program.id.toString()]
+        val historySeriesTarget = if (target.smbPath == null && !isTifBackend) {
+            resolveSeriesJumpTarget(
+                rawTitle = matchedHistoryProgram?.title ?: target.program.title,
+                explicitSeriesId = matchedHistoryProgram?.seriesId,
+                explicitSeriesName = matchedHistoryProgram?.seriesName,
+                groupedSeries = groupedSeries,
+            )
+        } else {
+            null
+        }
         WatchHistoryActionDialog(
             history = target,
             onPlay = {
@@ -1246,6 +1398,27 @@ fun VideoTabContent(
             onClearAll = {
                 actionMenuHistory = null
                 showClearAllHistoryDialog = true
+            },
+            onOpenSeries = when {
+                historySeriesTarget != null -> {
+                    {
+                        actionMenuHistory = null
+                        openSeriesJump(historySeriesTarget)
+                    }
+                }
+                target.smbPath != null -> {
+                    {
+                        actionMenuHistory = null
+                        onShowSmbLibrary()
+                    }
+                }
+                else -> null
+            },
+            seriesLabel = when {
+                historySeriesTarget is SeriesJumpTarget.BySeriesId -> context.getString(R.string.home_series_view)
+                historySeriesTarget != null -> context.getString(R.string.home_recordings_search)
+                target.smbPath != null -> context.getString(R.string.home_smb_library)
+                else -> context.getString(R.string.home_series_view)
             },
             onDismiss = {
                 actionMenuHistory = null

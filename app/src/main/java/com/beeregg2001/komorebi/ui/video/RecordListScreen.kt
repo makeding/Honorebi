@@ -638,6 +638,8 @@ fun RecordListScreen(
                                             focusedProgram = it
                                             if (it != null) lastKnownFocusedId = it.id
                                         },
+                                        onOpenSeries = { seriesId, title -> viewModel.openSeriesRecordings(seriesId, title) },
+                                        onSeriesSearch = { query -> viewModel.searchRecordings(query) },
                                     )
                                 }
 
@@ -760,6 +762,8 @@ fun RecordListScreen(
                                             focusedProgram = it
                                             if (it != null) lastKnownFocusedId = it.id
                                         },
+                                        onOpenSeries = { seriesId, title -> viewModel.openSeriesRecordings(seriesId, title) },
+                                        onSeriesSearch = { query -> viewModel.searchRecordings(query) },
                                     )
                                 }
 

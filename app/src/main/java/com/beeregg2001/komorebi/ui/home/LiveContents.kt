@@ -18,6 +18,8 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.LiveTv
+import androidx.compose.material.icons.filled.VideoLibrary
 import androidx.compose.material.icons.filled.Whatshot
 import com.beeregg2001.komorebi.ui.components.LiveListSkeleton
 import androidx.compose.runtime.*
@@ -60,6 +62,10 @@ import com.beeregg2001.komorebi.ui.components.PaidProgramBadge
 import com.beeregg2001.komorebi.ui.components.ProvidePlatformBringIntoViewSpec
 import com.beeregg2001.komorebi.ui.components.ProvideVerticalFocusScrollSpec
 import com.beeregg2001.komorebi.ui.components.rememberChannelLogoImageLoader
+import com.beeregg2001.komorebi.ui.components.tvConfirmOrMenuAction
+import com.beeregg2001.komorebi.ui.home.components.HomeActionDialog
+import com.beeregg2001.komorebi.ui.home.components.HomeActionItem
+import com.beeregg2001.komorebi.ui.home.components.HomeActionRole
 import com.beeregg2001.komorebi.ui.live.logoUrlFor
 import com.beeregg2001.komorebi.ui.theme.KomorebiTheme
 import com.beeregg2001.komorebi.ui.theme.TvCardFamily
@@ -73,6 +79,7 @@ import com.beeregg2001.komorebi.ui.theme.tnum
 import com.beeregg2001.komorebi.ui.theme.tvCardFocus
 import com.beeregg2001.komorebi.viewmodel.ChannelViewModel
 import com.beeregg2001.komorebi.viewmodel.EpgViewModel
+import com.beeregg2001.komorebi.viewmodel.RecordViewModel
 import com.beeregg2001.komorebi.viewmodel.SettingsViewModel
 import java.time.OffsetDateTime
 import kotlinx.coroutines.launch
@@ -104,6 +111,8 @@ fun LiveContent(
     topBarFocusRequester: FocusRequester? = null,
     onScrolledChanged: (Boolean) -> Unit = {},
     onNextTab: (() -> Unit)? = null,
+    onShowAllRecordings: () -> Unit = {},
+    recordViewModel: RecordViewModel = hiltViewModel(),
     settingsViewModel: SettingsViewModel = hiltViewModel()
 ) {
     val liveRows by channelViewModel.liveRows.collectAsState()
@@ -112,6 +121,9 @@ fun LiveContent(
     val sourceErrors by channelViewModel.sourceErrors.collectAsState()
     val channelLogoUrls by channelViewModel.channelLogoUrls.collectAsState()
     val backendType by settingsViewModel.backendType.collectAsState(initial = "KONOMITV")
+    val isTifBackend = backendType == "TIF"
+    val groupedSeries by recordViewModel.groupedSeries.collectAsState()
+    var actionMenuChannel by remember { mutableStateOf<Channel?>(null) }
 
     val selectedGenreId by channelViewModel.selectedLiveGenreId.collectAsState()
     val savedFocusedChannelId by channelViewModel.lastFocusedLiveChannelId.collectAsState()
@@ -433,6 +445,7 @@ fun LiveContent(
                                         timeFormat = timeFormat,
                                         focusSpec = wideCardFocus,
                                         onClick = { onChannelClick(uiState.channel) },
+                                        onLongClick = { actionMenuChannel = uiState.channel },
                                         onFocused = {
                                             focusedChannel = uiState
                                             channelViewModel.setLastFocusedLiveChannelId(uiState.channel.id)
@@ -714,6 +727,75 @@ private fun LiveGenreChip(
             )
         }
     }
+
+    actionMenuChannel?.let { channel ->
+        val present = channel.programPresent
+        val presentTitle = present?.title?.takeIf { it.isNotBlank() }
+        val seriesTarget = if (presentTitle != null && !channel.id.startsWith("tif:") && !isTifBackend) {
+            resolveSeriesJumpTarget(rawTitle = presentTitle, groupedSeries = groupedSeries)
+        } else null
+        val actions = buildList {
+            add(
+                HomeActionItem(
+                    id = "watch",
+                    label = stringResource(R.string.home_extra_3),
+                    subtitle = channel.name,
+                    icon = Icons.Default.LiveTv,
+                    role = HomeActionRole.PRIMARY,
+                    onClick = {
+                        actionMenuChannel = null
+                        onChannelClick(channel)
+                    },
+                )
+            )
+            if (seriesTarget != null) {
+                add(
+                    HomeActionItem(
+                        id = "series",
+                        label = if (seriesTarget is SeriesJumpTarget.BySeriesId) stringResource(R.string.home_conditional_7) else stringResource(R.string.home_conditional_8),
+                        subtitle = seriesTarget.displayTitle,
+                        icon = Icons.Default.VideoLibrary,
+                        onClick = {
+                            actionMenuChannel = null
+                            when (seriesTarget) {
+                                is SeriesJumpTarget.BySeriesId -> {
+                                    recordViewModel.openSeriesRecordings(seriesTarget.seriesId, seriesTarget.displayTitle)
+                                }
+                                is SeriesJumpTarget.ByKeyword -> {
+                                    recordViewModel.searchRecordings(seriesTarget.query)
+                                }
+                            }
+                            onShowAllRecordings()
+                        },
+                    )
+                )
+            }
+            if (!channel.id.startsWith("tif:") && !isTifBackend) {
+                add(
+                    HomeActionItem(
+                        id = "channel_recordings",
+                        label = stringResource(R.string.home_extra_1),
+                        subtitle = channel.name,
+                        icon = Icons.Default.VideoLibrary,
+                        onClick = {
+                            actionMenuChannel = null
+                            recordViewModel.updateChannel(channel.id)
+                            onShowAllRecordings()
+                        },
+                    )
+                )
+            }
+        }
+        HomeActionDialog(
+            title = presentTitle?.let { decorateLiveProgramTitle(it) } ?: channel.name,
+            subtitle = if (presentTitle != null) channel.name else null,
+            actions = actions,
+            onDismiss = {
+                actionMenuChannel = null
+                targetChannelFocusRequester.safeRequestFocusWithRetry("LiveChannelActionDismiss")
+            },
+        )
+    }
 }
 
 @RequiresApi(Build.VERSION_CODES.O)
@@ -728,6 +810,7 @@ private fun WideLiveChannelCard(
     timeFormat: String,
     focusSpec: TvCardFocusSpec,
     onClick: () -> Unit,
+    onLongClick: (() -> Unit)? = null,
     onFocused: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -761,6 +844,9 @@ private fun WideLiveChannelCard(
         onClick = onClick,
         modifier = modifier
             .height(124.dp)
+            .let { base ->
+                if (onLongClick != null) base.tvConfirmOrMenuAction(onClick = onClick, onMenuAction = onLongClick) else base
+            }
             .onFocusChanged { state ->
                 val focused = state.isFocused
                 isFocused = focused

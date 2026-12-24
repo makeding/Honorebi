@@ -147,8 +147,10 @@ class ConnectionSettingsContentTest {
         row("録画ファイルの再生方式").assertExists()
         compose.runOnIdle { back!!.onBackPressed() }
         row("EDCB").assertIsFocused()
+        compose.onNodeWithText("192.168.1.20:4510").assertExists()
         runBlocking { repository.saveString(SettingsRepository.KONOMI_IP, "https://tv.example.org") }
         compose.waitUntil { row("メインシステム").fetchSemanticsNode().config.contains(androidx.compose.ui.semantics.SemanticsProperties.Disabled).not() }
+        compose.onNodeWithText("huggy @ tv.example.org:7000").assertExists()
         assertEquals(mainBounds, row("メインシステム").getUnclippedBoundsInRoot())
         row("メインシステム").requestFocus().performKeyInput { pressKey(Key.DirectionCenter) }
         assertEquals(listOf(ConnectionSource.KONOMITV, ConnectionSource.EDCB, ConnectionSource.TIF), selected)

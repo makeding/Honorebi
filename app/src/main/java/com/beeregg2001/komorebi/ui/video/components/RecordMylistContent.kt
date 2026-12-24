@@ -70,6 +70,8 @@ fun RecordMylistContent(
     onRemoveFromMylist: (RecordedProgram) -> Unit,
     ticketManager: FocusTicketManager,
     onFocusedItemChanged: (RecordedProgram?) -> Unit,
+    onOpenSeries: ((Int, String) -> Unit)? = null,
+    onSeriesSearch: ((String) -> Unit)? = null,
 ) {
     val colors = KomorebiTheme.colors
     val context = LocalContext.current
@@ -240,6 +242,11 @@ fun RecordMylistContent(
 
     actionTarget?.let { target ->
         val maxDialogWidth = minOf(680, LocalConfiguration.current.screenWidthDp - 64).coerceAtLeast(320).dp
+        val seriesTarget = com.beeregg2001.komorebi.ui.home.resolveSeriesJumpTarget(
+            rawTitle = target.title,
+            explicitSeriesId = target.seriesId,
+            explicitSeriesName = target.seriesName,
+        )
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { actionTarget = null },
             modifier = Modifier.widthIn(min = 320.dp, max = maxDialogWidth).padding(horizontal = 16.dp),
@@ -274,6 +281,36 @@ fun RecordMylistContent(
                         },
                     ) {
                         Text(stringResource(R.string.video_text_d25e1490afd4), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+                    }
+                    if (seriesTarget != null && (onOpenSeries != null || onSeriesSearch != null)) {
+                        Button(
+                            onClick = {
+                                actionTarget = null
+                                when (seriesTarget) {
+                                    is com.beeregg2001.komorebi.ui.home.SeriesJumpTarget.BySeriesId -> {
+                                        if (onOpenSeries != null) {
+                                            onOpenSeries(seriesTarget.seriesId, seriesTarget.displayTitle)
+                                        } else {
+                                            onSeriesSearch?.invoke(com.beeregg2001.komorebi.util.TitleNormalizer.toSqlSearchQuery(seriesTarget.displayTitle))
+                                        }
+                                    }
+                                    is com.beeregg2001.komorebi.ui.home.SeriesJumpTarget.ByKeyword -> {
+                                        onSeriesSearch?.invoke(seriesTarget.query)
+                                    }
+                                }
+                            },
+                        ) {
+                            Text(
+                                text = if (seriesTarget is com.beeregg2001.komorebi.ui.home.SeriesJumpTarget.BySeriesId) {
+                                    stringResource(R.string.home_conditional_3)
+                                } else {
+                                    stringResource(R.string.home_conditional_4)
+                                },
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
                     }
                     Button(
                         onClick = {
