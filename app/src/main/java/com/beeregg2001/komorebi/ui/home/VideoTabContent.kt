@@ -404,7 +404,10 @@ fun VideoTabContent(
     val spoilerBlurEnabled = LocalSpoilerBlurEnabled.current
     val randomGachaEnabled = LocalRandomGachaEnabled.current
     val isTifBackend = backendType == "TIF"
-    val mylistProgramIds by recordViewModel.mylistProgramIds.collectAsState()
+    val mylistEntries by recordViewModel.mylistEntries.collectAsState()
+    val mylistProgramIds = remember(mylistEntries) {
+        mylistEntries.filter { it.type == "RecordedProgram" }.map { it.id }.toSet()
+    }
     var actionMenuHistory by remember { mutableStateOf<KonomiHistoryProgram?>(null) }
     var actionMenuRecording by remember { mutableStateOf<RecordedProgram?>(null) }
     var actionMenuJellyfin by remember { mutableStateOf<JellyfinVodItem?>(null) }

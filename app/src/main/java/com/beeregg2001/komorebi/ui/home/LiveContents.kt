@@ -561,6 +561,81 @@ fun LiveContent(
             }
         }
     }
+
+    actionMenuChannel?.let { channel ->
+        val present = channel.programPresent
+        val presentTitle = present?.title?.takeIf { it.isNotBlank() }
+        val seriesTarget = if (presentTitle != null && !channel.id.startsWith("tif:") && !isTifBackend) {
+            resolveSeriesJumpTarget(rawTitle = presentTitle, groupedSeries = groupedSeries)
+        } else null
+        val actions = buildList {
+            add(
+                HomeActionItem(
+                    id = "watch",
+                    label = stringResource(R.string.home_extra_3),
+                    subtitle = channel.name,
+                    icon = Icons.Default.LiveTv,
+                    role = HomeActionRole.PRIMARY,
+                    onClick = {
+                        actionMenuChannel = null
+                        onChannelClick(channel)
+                    },
+                )
+            )
+            if (seriesTarget != null) {
+                add(
+                    HomeActionItem(
+                        id = "series",
+                        label = if (seriesTarget is SeriesJumpTarget.BySeriesId) stringResource(R.string.home_conditional_7) else stringResource(R.string.home_conditional_8),
+                        subtitle = seriesTarget.displayTitle,
+                        icon = Icons.Default.VideoLibrary,
+                        onClick = {
+                            actionMenuChannel = null
+                            when (seriesTarget) {
+                                is SeriesJumpTarget.BySeriesId -> {
+                                    recordViewModel.openSeriesRecordings(seriesTarget.seriesId, seriesTarget.displayTitle)
+                                }
+                                is SeriesJumpTarget.ByKeyword -> {
+                                    recordViewModel.searchRecordings(seriesTarget.query)
+                                }
+                            }
+                            onShowAllRecordings()
+                        },
+                    )
+                )
+            }
+            if (!channel.id.startsWith("tif:") && !isTifBackend) {
+                add(
+                    HomeActionItem(
+                        id = "channel_recordings",
+                        label = stringResource(R.string.home_extra_1),
+                        subtitle = channel.name,
+                        icon = Icons.Default.VideoLibrary,
+                        onClick = {
+                            actionMenuChannel = null
+                            recordViewModel.updateChannel(channel.id)
+                            onShowAllRecordings()
+                        },
+                    )
+                )
+            }
+        }
+        HomeActionDialog(
+            title = if (present != null && presentTitle != null) {
+                decorateLiveProgramTitle(presentTitle, present, channel.hasPaidProgram)
+            } else {
+                channel.name
+            },
+            subtitle = if (presentTitle != null) channel.name else null,
+            actions = actions,
+            onDismiss = {
+                actionMenuChannel = null
+                scope.launch {
+                    targetChannelFocusRequester.safeRequestFocusWithRetry("LiveChannelActionDismiss")
+                }
+            },
+        )
+    }
 }
 
 private fun findFlatChunkIndex(rows: List<LiveRowState>, targetChannelId: String): Int {
@@ -726,75 +801,6 @@ private fun LiveGenreChip(
                 maxLines = 1
             )
         }
-    }
-
-    actionMenuChannel?.let { channel ->
-        val present = channel.programPresent
-        val presentTitle = present?.title?.takeIf { it.isNotBlank() }
-        val seriesTarget = if (presentTitle != null && !channel.id.startsWith("tif:") && !isTifBackend) {
-            resolveSeriesJumpTarget(rawTitle = presentTitle, groupedSeries = groupedSeries)
-        } else null
-        val actions = buildList {
-            add(
-                HomeActionItem(
-                    id = "watch",
-                    label = stringResource(R.string.home_extra_3),
-                    subtitle = channel.name,
-                    icon = Icons.Default.LiveTv,
-                    role = HomeActionRole.PRIMARY,
-                    onClick = {
-                        actionMenuChannel = null
-                        onChannelClick(channel)
-                    },
-                )
-            )
-            if (seriesTarget != null) {
-                add(
-                    HomeActionItem(
-                        id = "series",
-                        label = if (seriesTarget is SeriesJumpTarget.BySeriesId) stringResource(R.string.home_conditional_7) else stringResource(R.string.home_conditional_8),
-                        subtitle = seriesTarget.displayTitle,
-                        icon = Icons.Default.VideoLibrary,
-                        onClick = {
-                            actionMenuChannel = null
-                            when (seriesTarget) {
-                                is SeriesJumpTarget.BySeriesId -> {
-                                    recordViewModel.openSeriesRecordings(seriesTarget.seriesId, seriesTarget.displayTitle)
-                                }
-                                is SeriesJumpTarget.ByKeyword -> {
-                                    recordViewModel.searchRecordings(seriesTarget.query)
-                                }
-                            }
-                            onShowAllRecordings()
-                        },
-                    )
-                )
-            }
-            if (!channel.id.startsWith("tif:") && !isTifBackend) {
-                add(
-                    HomeActionItem(
-                        id = "channel_recordings",
-                        label = stringResource(R.string.home_extra_1),
-                        subtitle = channel.name,
-                        icon = Icons.Default.VideoLibrary,
-                        onClick = {
-                            actionMenuChannel = null
-                            recordViewModel.updateChannel(channel.id)
-                            onShowAllRecordings()
-                        },
-                    )
-                )
-            }
-        }
-        HomeActionDialog(
-            title = presentTitle?.let { decorateLiveProgramTitle(it) } ?: channel.name,
-            subtitle = if (presentTitle != null) channel.name else null,
-            actions = actions,
-            onDismiss = {
-                actionMenuChannel = null
-                targetChannelFocusRequester.safeRequestFocusWithRetry("LiveChannelActionDismiss")
-            },
-        )
     }
 }
 
