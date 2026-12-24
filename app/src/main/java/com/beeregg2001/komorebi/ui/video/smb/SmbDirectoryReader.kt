@@ -3,6 +3,7 @@ package com.beeregg2001.komorebi.ui.video.smb
 import com.beeregg2001.komorebi.ui.video.smb.player.SmbContextBuilder
 import com.beeregg2001.komorebi.viewmodel.SmbServer
 import jcifs.smb.SmbFile
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.FileNotFoundException
@@ -22,15 +23,22 @@ open class SmbDirectoryReader @Inject constructor() {
                 if (!directory.exists()) throw FileNotFoundException()
                 directory.listFiles().orEmpty().mapNotNull { child ->
                     child.use {
-                        if (child.name.startsWith('.')) null else SmbItem(
-                            name = child.name.replace("/", ""),
-                            path = child.url.toString(),
-                            isDirectory = child.isDirectory,
-                            size = runCatching { child.length() }.getOrDefault(0L),
-                            lastModified = runCatching { child.lastModified() }.getOrDefault(0L),
-                        )
+                        try {
+                            val rawName = child.name
+                            if (rawName.startsWith('.')) null else SmbItem(
+                                name = rawName.replace("/", ""),
+                                path = child.url.toString(),
+                                isDirectory = child.isDirectory,
+                                size = runCatching { child.length() }.getOrDefault(0L),
+                                lastModified = runCatching { child.lastModified() }.getOrDefault(0L),
+                            )
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (_: Exception) {
+                            null
+                        }
                     }
-                }
+                }.distinctBy { it.path }
             }
         } finally {
             context.close()

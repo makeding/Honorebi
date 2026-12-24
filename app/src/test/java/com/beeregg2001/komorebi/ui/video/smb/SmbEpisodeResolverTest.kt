@@ -122,4 +122,25 @@ class SmbEpisodeResolverTest {
         val other = video("Anime EP01.mkv")
         assertNull(SmbEpisodeResolver.findNextEpisode(movie, listOf(movie, other)))
     }
+
+    @Test
+    fun sortByEpisodeDoesNotViolateTimSortContractWithMixedEmptyAndNamedSeriesKeys() {
+        val items = buildList {
+            for (i in 1..25) {
+                add(video("[SubGroup] %02d.mp4".format(i)))
+                add(video("%02d.mkv".format(i)))
+                add(video("05_something - %02d.mp4".format(i)))
+                add(video("Another Anime - %02d.mp4".format(i)))
+                add(folder("Folder %02d".format(i)))
+            }
+            add(video("OVA おしゃぶりアナウンサー＃1.mp4"))
+            add(video("1LDK＋J系 いきなり同居？密着！？初エッチ！！？.mp4"))
+            add(video("Cherry & GAL’s↑↑.mp4"))
+        }
+
+        val asc = SmbEpisodeResolver.sortByEpisode(items, ascending = true)
+        val desc = SmbEpisodeResolver.sortByEpisode(items, ascending = false)
+        assertEquals(items.size, asc.size)
+        assertEquals(items.size, desc.size)
+    }
 }

@@ -36,7 +36,7 @@ object SmbEpisodeResolver {
 
     private val bracketTagRegex = Regex("""\[[^\]]*\]|\([^)]*\)""")
     private val ignoredNumbers = setOf(264, 265, 480, 720, 1080, 2160)
-    private val naturalChunkRegex = Regex("""(\d+|\D+)""")
+    private val naturalChunkRegex = Regex("""([0-9]+|[^0-9]+)""")
 
     private val seasonFolderRegex = Regex(
         """(?i)^(?:\[[^\]]*\]\s*)*(?:S(\d{1,2})|Season[\s._-]*(\d{1,2})|第\s*(\d{1,2})\s*[季期部]|(\d{1,2})\s*期)(?:\s*[-_.\s].*|\s*\[.*\])?$"""
@@ -212,8 +212,10 @@ object SmbEpisodeResolver {
         pb: SmbParsedEpisode,
     ): Int {
         // シリーズキーが異なる場合はシリーズキーの自然順でグループ化
-        if (pa.seriesKey != pb.seriesKey) {
-            return compareNatural(pa.seriesKey.ifEmpty { a.name }, pb.seriesKey.ifEmpty { b.name })
+        // 空文字 (タイトルなし・話数のみ) も一貫して "" として比較しないと TimSort の推移律に違反する
+        val seriesCmp = compareNatural(pa.seriesKey, pb.seriesKey)
+        if (seriesCmp != 0) {
+            return seriesCmp
         }
 
         // 通常話数を特典(OVA/SP等)より前に配置
@@ -245,8 +247,8 @@ object SmbEpisodeResolver {
         for (i in 0 until count) {
             val ca = chunksA[i]
             val cb = chunksB[i]
-            val isNumA = ca[0].isDigit()
-            val isNumB = cb[0].isDigit()
+            val isNumA = ca[0] in '0'..'9'
+            val isNumB = cb[0] in '0'..'9'
             val cmp = if (isNumA && isNumB) {
                 val trimmedA = ca.trimStart('0').ifEmpty { "0" }
                 val trimmedB = cb.trimStart('0').ifEmpty { "0" }

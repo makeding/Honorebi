@@ -394,7 +394,7 @@ class SmbViewModel @Inject constructor(
 
                 traverse(basePath, 0)
 
-                if (traversalFailure == null) publish(foundItems.toList())
+                if (traversalFailure == null) publish(foundItems.distinctBy { it.path })
                 else publish((retainedItems + foundItems).distinctBy { it.path })
                 if (generation == requestGeneration) {
                     _errorMessage.value = traversalFailure?.let { libraryFailureMessage(context, it) }
