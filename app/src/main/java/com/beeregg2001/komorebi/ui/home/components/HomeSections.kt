@@ -35,10 +35,12 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
 import androidx.tv.material3.*
 import coil.compose.AsyncImage
 import coil.request.CachePolicy
@@ -1141,8 +1143,12 @@ fun LauncherAppManagementDialog(
         focusRequester.safeRequestFocusWithRetry("LauncherAppManagement")
     }
 
+    val maxDialogWidth = minOf(680, LocalConfiguration.current.screenWidthDp - 64).coerceAtLeast(320).dp
+
     AlertDialog(
         onDismissRequest = onDismiss,
+        modifier = Modifier.widthIn(min = 320.dp, max = maxDialogWidth).padding(horizontal = 16.dp),
+        properties = DialogProperties(usePlatformDefaultWidth = false),
         containerColor = colors.overlay,
         titleContentColor = colors.textPrimary,
         textContentColor = colors.textSecondary,
@@ -1161,7 +1167,11 @@ fun LauncherAppManagementDialog(
             )
         },
         confirmButton = {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            @OptIn(ExperimentalLayoutApi::class)
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
                 Button(
                     onClick = onMoveLeft,
                     enabled = canMoveLeft,
@@ -1177,7 +1187,7 @@ fun LauncherAppManagementDialog(
                         border = Border(BorderStroke(1.dp, colors.borderSubtle), shape = buttonShape),
                         focusedBorder = Border(BorderStroke(TvCardFocusBorderWidth, colors.accent), shape = buttonShape)
                     )
-                ) { Text(stringResource(R.string.home_ui_24)) }
+                ) { Text(stringResource(R.string.home_ui_24), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) }
                 Button(
                     onClick = onMoveRight,
                     enabled = canMoveRight,
@@ -1192,7 +1202,7 @@ fun LauncherAppManagementDialog(
                         border = Border(BorderStroke(1.dp, colors.borderSubtle), shape = buttonShape),
                         focusedBorder = Border(BorderStroke(TvCardFocusBorderWidth, colors.accent), shape = buttonShape)
                     )
-                ) { Text(stringResource(R.string.home_ui_25)) }
+                ) { Text(stringResource(R.string.home_ui_25), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) }
                 Button(
                     onClick = onHide,
                     shape = ButtonDefaults.shape(buttonShape),
@@ -1206,11 +1216,15 @@ fun LauncherAppManagementDialog(
                         border = Border(BorderStroke(1.dp, colors.danger.copy(alpha = 0.35f)), shape = buttonShape),
                         focusedBorder = Border(BorderStroke(TvCardFocusBorderWidth, colors.danger), shape = buttonShape)
                     )
-                ) { Text(stringResource(R.string.home_ui_26)) }
+                ) { Text(stringResource(R.string.home_ui_26), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) }
             }
         },
         dismissButton = {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            @OptIn(ExperimentalLayoutApi::class)
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
                 Button(
                     onClick = onShowAll,
                     shape = ButtonDefaults.shape(buttonShape),
@@ -1224,7 +1238,7 @@ fun LauncherAppManagementDialog(
                         border = Border(BorderStroke(1.dp, colors.borderSubtle), shape = buttonShape),
                         focusedBorder = Border(BorderStroke(TvCardFocusBorderWidth, colors.accent), shape = buttonShape)
                     )
-                ) { Text(stringResource(R.string.home_ui_27)) }
+                ) { Text(stringResource(R.string.home_ui_27), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) }
                 Button(
                     onClick = onDismiss,
                     shape = ButtonDefaults.shape(buttonShape),

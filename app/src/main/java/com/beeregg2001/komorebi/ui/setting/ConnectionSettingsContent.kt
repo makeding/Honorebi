@@ -194,7 +194,28 @@ fun ConnectionSettingsContent(
             row(0, context.getString(R.string.setting_text_8b8e9508a75e), "", Icons.Default.QrCode, FocusRequester.Cancel, itemRs[1]) { onWebSetup(null) }
             SettingsSection(context.getString(R.string.setting_text_e9f5741c1c36)) {
                 ConnectionSource.entries.filter { it != ConnectionSource.TIF }.forEachIndexed { index, entry ->
-                    row(index + 1, entry.label, if (entry in configured) context.getString(R.string.setting_text_d438a5e4cc65) else context.getString(R.string.appstrings_settings_value_unset),
+                    val sourceStatus = if (entry in configured) {
+                        val endpoint = when (entry) {
+                            ConnectionSource.KONOMITV -> ConnectionSourcePolicy.sourceEndpointLabel(
+                                prefs.konomiIp,
+                                prefs.konomiPort,
+                                honomiUserName,
+                            )
+                            ConnectionSource.EDCB -> ConnectionSourcePolicy.sourceEndpointLabel(
+                                prefs.edcbIp,
+                                prefs.edcbPort,
+                            )
+                            ConnectionSource.MIRAKURUN -> ConnectionSourcePolicy.sourceEndpointLabel(
+                                prefs.mirakurunIp,
+                                prefs.mirakurunPort,
+                            )
+                            ConnectionSource.TIF -> ""
+                        }
+                        endpoint.ifBlank { context.getString(R.string.setting_text_d438a5e4cc65) }
+                    } else {
+                        context.getString(R.string.appstrings_settings_value_unset)
+                    }
+                    row(index + 1, entry.label, sourceStatus,
                         when (entry) {
                             ConnectionSource.KONOMITV -> ImageVector.vectorResource(com.beeregg2001.komorebi.R.drawable.ic_konomitv_logo)
                             ConnectionSource.MIRAKURUN -> ImageVector.vectorResource(com.beeregg2001.komorebi.R.drawable.ic_mirakurun_logo)

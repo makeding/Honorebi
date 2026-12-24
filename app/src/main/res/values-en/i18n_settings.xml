@@ -33,7 +33,7 @@
     <string name="setting_text_5cbdf1fd7082">Delete</string>
     <string name="setting_text_27ecc67be15c">Delete All</string>
     <string name="setting_text_751e9acfb503">No images registered. Add some from &quot;Add Images&quot; in Settings</string>
-    <string name="setting_text_e6be3a824937">Original image files will not be deleted</string>
+    <string name="setting_text_e6be3a824937">Only the image registered in the screensaver will be deleted</string>
     <string name="setting_text_8d2e5bd8540a">Deleting…</string>
     <string name="setting_text_7267ab51196c">Loading</string>
     <string name="setting_text_b8f8c175a765">Cannot display image</string>

@@ -36,10 +36,13 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
 import androidx.tv.material3.*
 import com.beeregg2001.komorebi.common.safeRequestFocus
 import com.beeregg2001.komorebi.common.safeRequestFocusWithRetry
@@ -609,8 +612,12 @@ private fun LauncherAppActionDialog(
         focusRequester.safeRequestFocusWithRetry("LauncherAppAction")
     }
 
+    val maxDialogWidth = minOf(680, LocalConfiguration.current.screenWidthDp - 64).coerceAtLeast(320).dp
+
     AlertDialog(
         onDismissRequest = onDismiss,
+        modifier = Modifier.widthIn(min = 320.dp, max = maxDialogWidth).padding(horizontal = 16.dp),
+        properties = DialogProperties(usePlatformDefaultWidth = false),
         containerColor = colors.overlay,
         titleContentColor = colors.textPrimary,
         textContentColor = colors.textSecondary,
@@ -630,9 +637,10 @@ private fun LauncherAppActionDialog(
             }
         },
         confirmButton = {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalAlignment = Alignment.CenterVertically
+            @OptIn(ExperimentalLayoutApi::class)
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Button(
                     onClick = onDismiss,
@@ -648,7 +656,7 @@ private fun LauncherAppActionDialog(
                         border = Border(BorderStroke(1.dp, colors.borderSubtle), shape = buttonShape),
                         focusedBorder = Border(BorderStroke(TvCardFocusBorderWidth, colors.accent), shape = buttonShape)
                     )
-                ) { Text(stringResource(R.string.home_ui_4)) }
+                ) { Text(stringResource(R.string.home_ui_4), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) }
                 Button(
                     onClick = onAppInfo,
                     shape = ButtonDefaults.shape(buttonShape),
@@ -662,7 +670,7 @@ private fun LauncherAppActionDialog(
                         border = Border(BorderStroke(1.dp, colors.borderSubtle), shape = buttonShape),
                         focusedBorder = Border(BorderStroke(TvCardFocusBorderWidth, colors.accent), shape = buttonShape)
                     )
-                ) { Text(stringResource(R.string.home_ui_5)) }
+                ) { Text(stringResource(R.string.home_ui_5), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) }
                 Button(
                     onClick = onHide,
                     shape = ButtonDefaults.shape(buttonShape),
@@ -676,7 +684,7 @@ private fun LauncherAppActionDialog(
                         border = Border(BorderStroke(1.dp, colors.danger.copy(alpha = 0.35f)), shape = buttonShape),
                         focusedBorder = Border(BorderStroke(TvCardFocusBorderWidth, colors.danger), shape = buttonShape)
                     )
-                ) { Text(stringResource(R.string.home_ui_6)) }
+                ) { Text(stringResource(R.string.home_ui_6), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) }
             }
         },
         dismissButton = {
@@ -716,8 +724,12 @@ private fun HiddenLauncherAppActionDialog(
         focusRequester.safeRequestFocusWithRetry("HiddenLauncherAppAction")
     }
 
+    val maxDialogWidth = minOf(680, LocalConfiguration.current.screenWidthDp - 64).coerceAtLeast(320).dp
+
     AlertDialog(
         onDismissRequest = onDismiss,
+        modifier = Modifier.widthIn(min = 320.dp, max = maxDialogWidth).padding(horizontal = 16.dp),
+        properties = DialogProperties(usePlatformDefaultWidth = false),
         containerColor = colors.overlay,
         titleContentColor = colors.textPrimary,
         textContentColor = colors.textSecondary,
@@ -737,9 +749,10 @@ private fun HiddenLauncherAppActionDialog(
             }
         },
         confirmButton = {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalAlignment = Alignment.CenterVertically
+            @OptIn(ExperimentalLayoutApi::class)
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Button(
                     onClick = onDismiss,
@@ -755,7 +768,7 @@ private fun HiddenLauncherAppActionDialog(
                         border = Border(BorderStroke(1.dp, colors.borderSubtle), shape = buttonShape),
                         focusedBorder = Border(BorderStroke(TvCardFocusBorderWidth, colors.accent), shape = buttonShape)
                     )
-                ) { Text(stringResource(R.string.home_ui_4)) }
+                ) { Text(stringResource(R.string.home_ui_4), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) }
                 Button(
                     onClick = onAppInfo,
                     shape = ButtonDefaults.shape(buttonShape),
@@ -769,7 +782,7 @@ private fun HiddenLauncherAppActionDialog(
                         border = Border(BorderStroke(1.dp, colors.borderSubtle), shape = buttonShape),
                         focusedBorder = Border(BorderStroke(TvCardFocusBorderWidth, colors.accent), shape = buttonShape)
                     )
-                ) { Text(stringResource(R.string.home_ui_5)) }
+                ) { Text(stringResource(R.string.home_ui_5), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) }
                 Button(
                     onClick = onRestore,
                     shape = ButtonDefaults.shape(buttonShape),

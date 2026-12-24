@@ -7,9 +7,12 @@ import com.beeregg2001.komorebi.R
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.runtime.Composable
@@ -19,8 +22,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
 import androidx.tv.material3.Border
 import androidx.tv.material3.Button
 import androidx.tv.material3.ButtonDefaults
@@ -37,6 +42,7 @@ import com.beeregg2001.komorebi.ui.theme.TvCardFocusBorderWidth
 import com.beeregg2001.komorebi.ui.theme.TvCardRadiusListRow
 import kotlinx.coroutines.delay
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun WatchHistoryActionDialog(
     history: KonomiHistoryProgram,
@@ -74,8 +80,12 @@ fun WatchHistoryActionDialog(
         if (posSec > 0L) subtitlePosition.format(source, posLabel) else source
     }
 
+    val maxDialogWidth = minOf(680, LocalConfiguration.current.screenWidthDp - 64).coerceAtLeast(320).dp
+
     AlertDialog(
         onDismissRequest = onDismiss,
+        modifier = Modifier.widthIn(min = 320.dp, max = maxDialogWidth).padding(horizontal = 16.dp),
+        properties = DialogProperties(usePlatformDefaultWidth = false),
         containerColor = colors.overlay,
         titleContentColor = colors.textPrimary,
         textContentColor = colors.textSecondary,
@@ -108,9 +118,9 @@ fun WatchHistoryActionDialog(
                 horizontalAlignment = Alignment.End,
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     Button(
                         onClick = onDismiss,
@@ -127,7 +137,7 @@ fun WatchHistoryActionDialog(
                             focusedBorder = Border(BorderStroke(TvCardFocusBorderWidth, colors.accent), shape = buttonShape),
                         ),
                     ) {
-                        Text(stringResource(R.string.home_ui_4))
+                        Text(stringResource(R.string.home_ui_4), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                     }
                     Button(
                         onClick = onPlay,
@@ -143,7 +153,12 @@ fun WatchHistoryActionDialog(
                             focusedBorder = Border(BorderStroke(TvCardFocusBorderWidth, colors.accent), shape = buttonShape),
                         ),
                     ) {
-                        Text(if (history.playback_position > 5.0) stringResource(R.string.home_conditional_1) else stringResource(R.string.home_conditional_2))
+                        Text(
+                            text = if (history.playback_position > 5.0) stringResource(R.string.home_conditional_1) else stringResource(R.string.home_conditional_2),
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                     }
                     if (onOpenSeries != null) {
                         Button(
@@ -160,7 +175,7 @@ fun WatchHistoryActionDialog(
                                 focusedBorder = Border(BorderStroke(TvCardFocusBorderWidth, colors.accent), shape = buttonShape),
                             ),
                         ) {
-                            Text(seriesLabel)
+                            Text(seriesLabel, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                         }
                     } else {
                         WatchHistoryDestructiveActions(
@@ -171,9 +186,9 @@ fun WatchHistoryActionDialog(
                     }
                 }
                 if (onOpenSeries != null) {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         WatchHistoryDestructiveActions(
                             onDelete = onDelete,
@@ -208,7 +223,7 @@ private fun WatchHistoryDestructiveActions(
             focusedBorder = Border(BorderStroke(TvCardFocusBorderWidth, colors.danger), shape = buttonShape),
         ),
     ) {
-        Text(stringResource(R.string.home_ui_28))
+        Text(stringResource(R.string.home_ui_28), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
     }
     if (onClearAll != null) {
         Button(
@@ -225,7 +240,7 @@ private fun WatchHistoryDestructiveActions(
                 focusedBorder = Border(BorderStroke(TvCardFocusBorderWidth, colors.danger), shape = buttonShape),
             ),
         ) {
-            Text(stringResource(R.string.home_ui_29))
+            Text(stringResource(R.string.home_ui_29), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
         }
     }
 }

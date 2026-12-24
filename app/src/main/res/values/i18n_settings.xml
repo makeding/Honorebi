@@ -33,7 +33,7 @@
     <string name="setting_text_5cbdf1fd7082">削除</string>
     <string name="setting_text_27ecc67be15c">全件削除</string>
     <string name="setting_text_751e9acfb503">登録画像はありません。設定の「画像を追加」から追加してください</string>
-    <string name="setting_text_e6be3a824937">元の画像ファイルは削除されません</string>
+    <string name="setting_text_e6be3a824937">スクリーンセーバーに登録された画像のみ削除されます</string>
     <string name="setting_text_8d2e5bd8540a">削除中…</string>
     <string name="setting_text_7267ab51196c">読み込み中</string>
     <string name="setting_text_b8f8c175a765">画像を表示できません</string>

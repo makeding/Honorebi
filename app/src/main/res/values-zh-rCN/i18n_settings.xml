@@ -33,7 +33,7 @@
     <string name="setting_text_5cbdf1fd7082">删除</string>
     <string name="setting_text_27ecc67be15c">全部删除</string>
     <string name="setting_text_751e9acfb503">没有已登记的图片，请在设置中的“添加图片”里添加</string>
-    <string name="setting_text_e6be3a824937">不会删除原始图片文件</string>
+    <string name="setting_text_e6be3a824937">仅会从屏保中删除已注册的图片</string>
     <string name="setting_text_8d2e5bd8540a">删除中…</string>
     <string name="setting_text_7267ab51196c">加载中</string>
     <string name="setting_text_b8f8c175a765">无法显示图片</string>

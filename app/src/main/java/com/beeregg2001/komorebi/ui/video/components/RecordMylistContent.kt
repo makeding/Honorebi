@@ -29,10 +29,12 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.key.*
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
 import androidx.tv.material3.*
 import coil.compose.AsyncImage
 import coil.request.CachePolicy
@@ -237,8 +239,11 @@ fun RecordMylistContent(
     }
 
     actionTarget?.let { target ->
+        val maxDialogWidth = minOf(680, LocalConfiguration.current.screenWidthDp - 64).coerceAtLeast(320).dp
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { actionTarget = null },
+            modifier = Modifier.widthIn(min = 320.dp, max = maxDialogWidth).padding(horizontal = 16.dp),
+            properties = DialogProperties(usePlatformDefaultWidth = false),
             containerColor = colors.overlay,
             title = {
                 Text(
@@ -257,14 +262,18 @@ fun RecordMylistContent(
                 )
             },
             confirmButton = {
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                @OptIn(ExperimentalLayoutApi::class)
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
                     Button(
                         onClick = {
                             actionTarget = null
                             onProgramClick(target, null)
                         },
                     ) {
-                        Text(stringResource(R.string.video_text_d25e1490afd4))
+                        Text(stringResource(R.string.video_text_d25e1490afd4), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                     }
                     Button(
                         onClick = {
@@ -272,10 +281,10 @@ fun RecordMylistContent(
                             onRemoveFromMylist(target)
                         },
                     ) {
-                        Text(stringResource(R.string.video_text_20bb205d62eb))
+                        Text(stringResource(R.string.video_text_20bb205d62eb), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                     }
                     Button(onClick = { actionTarget = null }) {
-                        Text(stringResource(R.string.video_text_f6c244f98893))
+                        Text(stringResource(R.string.video_text_f6c244f98893), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                     }
                 }
             },

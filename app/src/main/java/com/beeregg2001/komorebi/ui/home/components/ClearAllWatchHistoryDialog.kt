@@ -7,9 +7,12 @@ import com.beeregg2001.komorebi.R
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.runtime.Composable
@@ -19,7 +22,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
 import androidx.tv.material3.Border
 import androidx.tv.material3.Button
 import androidx.tv.material3.ButtonDefaults
@@ -33,6 +39,7 @@ import com.beeregg2001.komorebi.ui.theme.TvCardFocusBorderWidth
 import com.beeregg2001.komorebi.ui.theme.TvCardRadiusListRow
 import kotlinx.coroutines.delay
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ClearAllWatchHistoryDialog(
     isHonomiLoggedIn: Boolean,
@@ -49,8 +56,12 @@ fun ClearAllWatchHistoryDialog(
         cancelFocusRequester.safeRequestFocusWithRetry("ClearAllWatchHistory")
     }
 
+    val maxDialogWidth = minOf(680, LocalConfiguration.current.screenWidthDp - 64).coerceAtLeast(320).dp
+
     AlertDialog(
         onDismissRequest = onDismiss,
+        modifier = Modifier.widthIn(min = 320.dp, max = maxDialogWidth).padding(horizontal = 16.dp),
+        properties = DialogProperties(usePlatformDefaultWidth = false),
         containerColor = colors.overlay,
         titleContentColor = colors.textPrimary,
         textContentColor = colors.textSecondary,
@@ -84,10 +95,10 @@ fun ClearAllWatchHistoryDialog(
             }
         },
         confirmButton = {
-            Row(
+            FlowRow(
                 modifier = Modifier.ignoreUnpairedConfirmKeyUp(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Button(
                     onClick = onDismiss,
@@ -104,7 +115,7 @@ fun ClearAllWatchHistoryDialog(
                         focusedBorder = Border(BorderStroke(TvCardFocusBorderWidth, colors.accent), shape = buttonShape),
                     ),
                 ) {
-                    Text(stringResource(R.string.home_ui_34))
+                    Text(stringResource(R.string.home_ui_34), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                 }
                 Button(
                     onClick = onClearLocalOnly,
@@ -120,7 +131,12 @@ fun ClearAllWatchHistoryDialog(
                         focusedBorder = Border(BorderStroke(TvCardFocusBorderWidth, colors.danger), shape = buttonShape),
                     ),
                 ) {
-                    Text(if (isHonomiLoggedIn) stringResource(R.string.home_detail_1) else stringResource(R.string.home_detail_2))
+                    Text(
+                        text = if (isHonomiLoggedIn) stringResource(R.string.home_detail_1) else stringResource(R.string.home_detail_2),
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
                 if (isHonomiLoggedIn) {
                     Button(
@@ -137,7 +153,7 @@ fun ClearAllWatchHistoryDialog(
                             focusedBorder = Border(BorderStroke(TvCardFocusBorderWidth, colors.danger), shape = buttonShape),
                         ),
                     ) {
-                        Text(stringResource(R.string.home_ui_35))
+                        Text(stringResource(R.string.home_ui_35), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }

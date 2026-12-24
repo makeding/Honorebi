@@ -33,7 +33,7 @@
     <string name="setting_text_5cbdf1fd7082">刪除</string>
     <string name="setting_text_27ecc67be15c">全部刪除</string>
     <string name="setting_text_751e9acfb503">沒有已登錄的圖片，請在設定中的「新增圖片」裡新增</string>
-    <string name="setting_text_e6be3a824937">不會刪除原始圖片檔案</string>
+    <string name="setting_text_e6be3a824937">僅會從螢幕保護程式中刪除已註冊的圖片</string>
     <string name="setting_text_8d2e5bd8540a">刪除中…</string>
     <string name="setting_text_7267ab51196c">載入中</string>
     <string name="setting_text_b8f8c175a765">無法顯示圖片</string>

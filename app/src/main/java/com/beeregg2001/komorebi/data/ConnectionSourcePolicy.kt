@@ -58,6 +58,17 @@ object ConnectionSourcePolicy {
         val defaultPort = if (parsed.scheme == "https") 443 else 80
         return if (parsed.port != defaultPort) "${parsed.host}:${parsed.port}" else parsed.host
     }
+
+    /** Formats a configured source's host/port (and optional username) for UI status display. */
+    fun sourceEndpointLabel(host: String, port: String, username: String? = null): String {
+        val trimmedHost = host.trim()
+        if (trimmedHost.isEmpty() || trimmedHost == KONOMI_PLACEHOLDER) return ""
+        val hostPart = trimmedHost.toHttpUrlOrNull()?.host ?: trimmedHost
+        val trimmedPort = port.trim()
+        val endpoint = if (trimmedPort.isNotBlank()) "$hostPart:$trimmedPort" else hostPart
+        val cleanUser = username?.trim().orEmpty()
+        return if (cleanUser.isNotBlank()) "$cleanUser @ $endpoint" else endpoint
+    }
 }
 
 internal fun Preferences.configuredConnectionSources(): List<ConnectionSource> =
