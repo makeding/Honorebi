@@ -236,6 +236,7 @@ fun JellyfinLibraryScreen(
     val firstMusicTrackRequester = remember { FocusRequester() }
     val firstEpisodeRequester = remember { FocusRequester() }
     val firstSeasonRequester = remember { FocusRequester() }
+    val seriesHeroPlayRequester = remember { FocusRequester() }
     val albumPlayRequester = remember { FocusRequester() }
     val firstAlbumTrackRequester = remember { FocusRequester() }
     val artistPlayRequester = remember { FocusRequester() }
@@ -282,6 +283,12 @@ fun JellyfinLibraryScreen(
 
     LaunchedEffect(deepLinkEntry, isCurrentSnapshot) {
         if (isCurrentSnapshot && viewModel.consumePendingEntryFocus()) {
+            entryFocusPending = true
+        }
+    }
+
+    LaunchedEffect(selectedSeries?.id) {
+        if (selectedSeries != null) {
             entryFocusPending = true
         }
     }
@@ -760,7 +767,12 @@ fun JellyfinLibraryScreen(
         selectedAlbum != null -> albumPlayRequester
         selectedArtist != null -> artistPlayRequester
         selectedPlaylist != null -> playlistPlayRequester
-        selectedSeries != null -> if (seasons.isNotEmpty()) firstSeasonRequester else firstEpisodeRequester
+        selectedSeries != null -> when {
+            episodes.isNotEmpty() -> seriesHeroPlayRequester
+            seasons.size > 1 -> firstSeasonRequester
+            seriesErrorMessage != null -> retryRequester
+            else -> FocusRequester.Default
+        }
         isMusicHub -> musicHeroRequester
         isTrackListMode -> firstMusicTrackRequester
         else -> firstGridItemRequester
@@ -970,6 +982,10 @@ fun JellyfinLibraryScreen(
                         errorMessage = seriesErrorMessage,
                         serverConfig = serverConfig,
                         getImageUrl = viewModel::getImageUrl,
+                        heroPlayRequester = seriesHeroPlayRequester,
+                        backButtonRequester = backButtonRequester,
+                        leftNavFocusRequester = leftNavFocusRequester,
+                        retryRequester = retryRequester,
                         firstSeasonRequester = firstSeasonRequester,
                         firstEpisodeRequester = firstEpisodeRequester,
                         episodeRequesters = episodeRequesters,
@@ -2150,6 +2166,10 @@ private fun JellyfinSeriesDetailContent(
     errorMessage: String?,
     serverConfig: JellyfinServerConfig,
     getImageUrl: (String, String, Int, Int) -> String,
+    heroPlayRequester: FocusRequester,
+    backButtonRequester: FocusRequester,
+    leftNavFocusRequester: FocusRequester,
+    retryRequester: FocusRequester,
     firstSeasonRequester: FocusRequester,
     firstEpisodeRequester: FocusRequester,
     episodeRequesters: MutableMap<String, FocusRequester>,
@@ -2162,8 +2182,6 @@ private fun JellyfinSeriesDetailContent(
 ) {
     val colors = KomorebiTheme.colors
     val context = LocalContext.current
-    val retryRequester = remember { FocusRequester() }
-    val heroPlayRequester = remember { FocusRequester() }
 
     val primaryActionEpisode = remember(episodes) {
         episodes.firstOrNull { !it.played && (it.progressFraction ?: 0f) > 0f }
@@ -2332,7 +2350,13 @@ private fun JellyfinSeriesDetailContent(
                                     .height(36.dp)
                                     .focusRequester(heroPlayRequester)
                                     .focusProperties {
-                                        down = if (seasons.size > 1) firstSeasonRequester else firstEpisodeRequester
+                                        up = backButtonRequester
+                                        left = leftNavFocusRequester
+                                        down = when {
+                                            seasons.size > 1 -> firstSeasonRequester
+                                            episodes.isNotEmpty() -> firstEpisodeRequester
+                                            else -> FocusRequester.Default
+                                        }
                                     },
                                 shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(8.dp)),
                                 colors = ClickableSurfaceDefaults.colors(
@@ -2392,8 +2416,9 @@ private fun JellyfinSeriesDetailContent(
                             .height(34.dp)
                             .focusRequester(req)
                             .focusProperties {
-                                up = heroPlayRequester
-                                down = firstEpisodeRequester
+                                if (index == 0) left = leftNavFocusRequester
+                                up = if (primaryActionEpisode != null) heroPlayRequester else backButtonRequester
+                                down = if (episodes.isNotEmpty()) firstEpisodeRequester else FocusRequester.Default
                             },
                         shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(17.dp)),
                         colors = ClickableSurfaceDefaults.colors(
@@ -2484,13 +2509,37 @@ private fun JellyfinSeriesDetailContent(
                         itemsIndexed(episodes, key = { _, it -> it.id }) { index, ep ->
                             val epRequester = episodeRequesters.getOrPut(ep.id) { FocusRequester() }
                             var isEpFocused by remember { mutableStateOf(false) }
-                            val thumbUrl = getImageUrl(ep.id, "Primary", 480, 270)
-                            val imageRequest = remember(thumbUrl, serverConfig) {
-                                ImageRequest.Builder(context)
-                                    .data(thumbUrl)
-                                    .addHeader(JellyfinAuthHeader.HEADER_NAME, JellyfinAuthHeader.build(serverConfig))
-                                    .crossfade(true)
-                                    .build()
+                            val candidateThumbUrls = remember(
+                                ep.id,
+                                ep.hasPrimaryImage,
+                                series.id,
+                                series.hasBackdropImage,
+                                series.effectiveArtworkItemId,
+                                series.hasPrimaryImage,
+                                serverConfig,
+                            ) {
+                                buildList {
+                                    if (ep.hasPrimaryImage) {
+                                        add(getImageUrl(ep.id, "Primary", 480, 270))
+                                    }
+                                    if (series.hasBackdropImage) {
+                                        add(getImageUrl(series.id, "Backdrop", 480, 270))
+                                    }
+                                    if (series.hasPrimaryImage) {
+                                        add(getImageUrl(series.effectiveArtworkItemId, "Primary", 480, 270))
+                                    }
+                                }.filter { it.isNotBlank() }.distinct()
+                            }
+                            var thumbAttemptIndex by remember(ep.id, candidateThumbUrls) { mutableStateOf(0) }
+                            val activeThumbUrl = candidateThumbUrls.getOrNull(thumbAttemptIndex)
+                            val imageRequest = remember(activeThumbUrl, serverConfig) {
+                                activeThumbUrl?.let { url ->
+                                    ImageRequest.Builder(context)
+                                        .data(url)
+                                        .addHeader(JellyfinAuthHeader.HEADER_NAME, JellyfinAuthHeader.build(serverConfig))
+                                        .crossfade(true)
+                                        .build()
+                                }
                             }
                             Surface(
                                 onClick = { onEpisodeClick(ep) },
@@ -2499,6 +2548,16 @@ private fun JellyfinSeriesDetailContent(
                                     .height(92.dp)
                                     .focusRequester(epRequester)
                                     .then(if (index == 0) Modifier.focusRequester(firstEpisodeRequester) else Modifier)
+                                    .focusProperties {
+                                        left = leftNavFocusRequester
+                                        if (index == 0) {
+                                            up = when {
+                                                seasons.size > 1 -> firstSeasonRequester
+                                                primaryActionEpisode != null -> heroPlayRequester
+                                                else -> backButtonRequester
+                                            }
+                                        }
+                                    }
                                     .onFocusChanged {
                                         isEpFocused = it.isFocused || it.hasFocus
                                         if (it.isFocused) onEpisodeFocus(ep)
@@ -2529,13 +2588,27 @@ private fun JellyfinSeriesDetailContent(
                                             .clip(RoundedCornerShape(7.dp))
                                             .background(colors.background),
                                     ) {
-                                        AsyncImage(
-                                            model = imageRequest,
-                                            contentDescription = ep.name,
-                                            contentScale = ContentScale.Crop,
-                                            alpha = if (ep.played && !isEpFocused) 0.6f else 1f,
-                                            modifier = Modifier.fillMaxSize(),
-                                        )
+                                        if (imageRequest != null) {
+                                            AsyncImage(
+                                                model = imageRequest,
+                                                contentDescription = ep.name,
+                                                contentScale = ContentScale.Crop,
+                                                alpha = if (ep.played && !isEpFocused) 0.6f else 1f,
+                                                modifier = Modifier.fillMaxSize(),
+                                                onError = {
+                                                    if (thumbAttemptIndex < candidateThumbUrls.size) {
+                                                        thumbAttemptIndex += 1
+                                                    }
+                                                },
+                                            )
+                                        } else {
+                                            Icon(
+                                                imageVector = Icons.Default.Movie,
+                                                contentDescription = null,
+                                                tint = colors.textSecondary,
+                                                modifier = Modifier.align(Alignment.Center).size(24.dp),
+                                            )
+                                        }
                                         if (ep.played) {
                                             Box(
                                                 modifier = Modifier
