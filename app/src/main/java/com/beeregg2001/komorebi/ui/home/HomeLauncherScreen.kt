@@ -814,8 +814,6 @@ fun HomeLauncherScreen(
                                 hideAppsTab = hideAppsTab,
                                 onScrolledChanged = { isContentScrolled = it },
                                 onNextTab = switchToNextTab,
-                                onShowAllRecordings = onShowAllRecordings,
-                                recordViewModel = recordViewModel,
                             )
 
                             LauncherTab.LIVE -> LiveContent(
@@ -844,8 +842,6 @@ fun HomeLauncherScreen(
                                 contentTopRequestId = snapshotContentTopRequestId,
                                 onScrolledChanged = { isContentScrolled = it },
                                 onNextTab = switchToNextTab,
-                                onShowAllRecordings = onShowAllRecordings,
-                                recordViewModel = recordViewModel,
                             )
 
                             LauncherTab.APPS -> AppsTabContent(
@@ -859,8 +855,6 @@ fun HomeLauncherScreen(
                                 tabIndex = snapshotTabIndex,
                                 onScrolledChanged = { isContentScrolled = it },
                                 onNextTab = switchToNextTab,
-                                onShowAllRecordings = onShowAllRecordings,
-                                recordViewModel = recordViewModel,
                             )
 
                             LauncherTab.VIDEO -> VideoTabContent(
@@ -899,8 +893,6 @@ fun HomeLauncherScreen(
                                 contentTopRequestId = snapshotContentTopRequestId,
                                 onScrolledChanged = { isContentScrolled = it },
                                 onNextTab = switchToNextTab,
-                                onShowAllRecordings = onShowAllRecordings,
-                                recordViewModel = recordViewModel,
                             )
 
                             LauncherTab.JELLYFIN -> com.beeregg2001.komorebi.ui.video.jellyfin.JellyfinLibraryScreen(
