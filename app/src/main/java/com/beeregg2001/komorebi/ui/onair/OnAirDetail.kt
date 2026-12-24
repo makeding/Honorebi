@@ -54,7 +54,7 @@ private val CHANNEL_NAME_WIDTH = 96.dp
 private val CHANNEL_COL_WIDTH = CHANNEL_LOGO_WIDTH + CHANNEL_NAME_WIDTH
 
 @Composable
-internal fun OnAirDetail(
+fun OnAirDetail(
     series: OnAirSeries, detail: OnAirExpandedSeries, state: OnAirUiState, viewModel: OnAirViewModel,
     ip: String, port: String,
     timeFormat: String,

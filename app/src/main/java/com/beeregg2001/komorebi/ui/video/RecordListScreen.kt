@@ -210,6 +210,24 @@ fun RecordListScreen(
     val activeSeriesTitle by viewModel.activeSeriesTitle.collectAsState()
     val searchQuery by viewModel.searchQuery.collectAsState()
     val isListView by viewModel.isListView.collectAsState()
+    val activeSeriesId = activeSearchQuery.takeIf { it.startsWith("series:") }
+        ?.removePrefix("series:")
+        ?.toIntOrNull()
+    val showOnAirSeriesDetail = selectedCategory == RecordCategory.ALL && activeSeriesId != null
+    val onAirViewModel: com.beeregg2001.komorebi.viewmodel.OnAirViewModel = hiltViewModel()
+    val onAirState by onAirViewModel.uiState.collectAsState()
+    val showBangumiChineseInfo by onAirViewModel.showBangumiChineseInfo.collectAsState()
+    var onAirReturnCell by remember(activeSeriesId) { mutableStateOf<String?>(null) }
+    LaunchedEffect(activeSeriesId, showOnAirSeriesDetail) {
+        if (showOnAirSeriesDetail && activeSeriesId != null) {
+            onAirViewModel.expandSeries(activeSeriesId)
+        }
+    }
+    LaunchedEffect(isReturningFromPlayer, showOnAirSeriesDetail) {
+        if (isReturningFromPlayer && showOnAirSeriesDetail) {
+            onAirReturnCell = onAirState.focusedEpisodeCellKey
+        }
+    }
     val selectedSeriesGenre by viewModel.selectedSeriesGenre.collectAsState()
     val programDetail by viewModel.programDetail.collectAsState()
     val isRecLoading by viewModel.isRecordingLoading.collectAsState()
@@ -618,6 +636,56 @@ fun RecordListScreen(
                     }) {
 
                 Box(Modifier.fillMaxSize()) {
+                    if (showOnAirSeriesDetail && activeSeriesId != null) {
+                        val detail = onAirState.expanded?.takeIf { it.seriesId == activeSeriesId }
+                            ?: com.beeregg2001.komorebi.viewmodel.OnAirExpandedSeries(
+                                seriesId = activeSeriesId,
+                                summaryStatus = com.beeregg2001.komorebi.viewmodel.OnAirLoadState.Loading,
+                                programsStatus = com.beeregg2001.komorebi.viewmodel.OnAirLoadState.Loading,
+                            )
+                        val summary = detail.summary
+                        val series = onAirState.series.firstOrNull { it.id == activeSeriesId }
+                            ?: com.beeregg2001.komorebi.data.model.OnAirSeries(
+                                id = activeSeriesId,
+                                title = summary?.title ?: resolvedSeriesTitle ?: currentDisplayTitle,
+                                thumbnailRecordedProgramIdsValue = summary?.thumbnailRecordedProgramIds
+                                    ?: detail.programs.map { it.id }.take(1),
+                                channelIdsValue = summary?.channelIds
+                                    ?: detail.programs.mapNotNull { it.channel?.id }.distinct(),
+                                recordedEpisodesCount = summary?.recordedProgramsCount ?: detail.programs.size,
+                                weekday = 0,
+                                broadcastTime = "",
+                                latestBroadcastAt = detail.programs.firstOrNull()?.startTime.orEmpty(),
+                            )
+                        key(activeSeriesId) {
+                            com.beeregg2001.komorebi.ui.onair.OnAirDetail(
+                                series = series,
+                                detail = detail,
+                                state = onAirState,
+                                viewModel = onAirViewModel,
+                                ip = konomiIp,
+                                port = konomiPort,
+                                timeFormat = timeFormat,
+                                showBangumiChineseInfo = showBangumiChineseInfo,
+                                returnCell = onAirReturnCell,
+                                waitingForPlayerReturn = isReturningFromPlayer,
+                                onRestored = {
+                                    onAirReturnCell = null
+                                    onReturnFocusConsumed()
+                                },
+                                onProgram = { program -> onProgramClick(program, null) },
+                                onBack = {
+                                    onAirViewModel.collapseSeries()
+                                    handleBackPress()
+                                },
+                                leftNavFocusRequester = focuses.navPane,
+                                entryFocusRequester = focuses.firstItem,
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(horizontal = 24.dp, vertical = 8.dp),
+                            )
+                        }
+                    } else {
                     key(stateKey, isListView) {
                         if (isListView) {
                             when (selectedCategory) {
@@ -833,6 +901,7 @@ fun RecordListScreen(
                                 }
                             }
                         }
+                    }
                     }
 
                 }

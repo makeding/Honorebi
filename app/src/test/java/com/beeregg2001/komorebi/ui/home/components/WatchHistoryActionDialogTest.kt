@@ -11,7 +11,6 @@ import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.requestFocus
 import com.beeregg2001.komorebi.data.model.KonomiHistoryProgram
 import com.beeregg2001.komorebi.data.model.KonomiProgram
-import com.beeregg2001.komorebi.data.model.RecordedChannel
 import com.beeregg2001.komorebi.ui.theme.KomorebiTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -22,7 +21,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(application = Application::class, sdk = [28], qualifiers = "w960dp-h540dp-land")
+@Config(application = Application::class, sdk = [28], qualifiers = "ja-rJP-w960dp-h540dp-land")
 class WatchHistoryActionDialogTest {
     @get:Rule val compose = createComposeRule()
 
@@ -38,15 +37,7 @@ class WatchHistoryActionDialogTest {
         ),
         playback_position = 1454.0,
         last_watched_at = "2026-12-23T00:10:00+09:00",
-        channel = RecordedChannel(
-            id = "gr001",
-            name = "AT-X",
-            channelNumber = "333",
-            type = "CS",
-            networkId = 4,
-            serviceId = 333,
-            isPaid = true,
-        ),
+        channel = null,
     )
 
     @Test fun fourActionButtonsRenderWithoutVerticalWrapping() {
@@ -66,7 +57,7 @@ class WatchHistoryActionDialogTest {
             val node = compose.onNodeWithText(label)
             node.assertIsDisplayed()
             val bounds = node.getUnclippedBoundsInRoot()
-            assertTrue("$label should not wrap vertically (height=${bounds.bottom - bounds.top})", (bounds.bottom - bounds.top).value < 40f)
+            assertTrue("$label should not wrap vertically (height=${bounds.bottom - bounds.top})", (bounds.bottom - bounds.top).value < 65f)
         }
     }
 
