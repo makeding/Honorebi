@@ -11,6 +11,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.tv.material3.MaterialTheme
@@ -24,6 +25,7 @@ import com.beeregg2001.komorebi.ui.components.DialogActionRole
 import com.beeregg2001.komorebi.ui.components.ThemedDialogSurface
 import com.beeregg2001.komorebi.ui.setting.HonomiLoginDialog
 import com.beeregg2001.komorebi.ui.setting.JellyfinConnectionDialog
+import com.beeregg2001.komorebi.ui.theme.KomorebiTheme
 import com.beeregg2001.komorebi.viewmodel.SettingsViewModel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -76,8 +78,14 @@ internal fun SessionExpiredDialog(viewModel: SettingsViewModel) {
         "KonomiTV" -> HonomiLoginDialog(
             isLoading = honomiLoading,
             error = loginError,
-            onDismiss = { loginService = null; pairing = null; viewModel.dismissExpiredHonomiSession() },
+            onDismiss = {
+                loginService = null
+                pairing = null
+                loginError = null
+                viewModel.dismissExpiredHonomiSession()
+            },
             onStart = {
+                loginError = null
                 scope.launch {
                     viewModel.createHonomiPairing()
                         .onSuccess { pairing = it }
@@ -88,17 +96,30 @@ internal fun SessionExpiredDialog(viewModel: SettingsViewModel) {
             verificationUrl = pairing?.verificationUrl,
         )
         else -> if (service != null) {
+            val colors = KomorebiTheme.colors
             val focus = remember(service) { FocusRequester() }
             val dismiss = {
                 if (service == "Jellyfin") viewModel.dismissExpiredJellyfinSession()
                 else viewModel.dismissExpiredHonomiSession()
             }
             Dialog(onDismissRequest = dismiss) {
-                LaunchedEffect(service) { focus.safeRequestFocusWithRetry("SessionExpired_Login") }
+                LaunchedEffect(service) {
+                    withFrameNanos { }
+                    focus.safeRequestFocusWithRetry("SessionExpired_Login")
+                }
                 ThemedDialogSurface(width = 520.dp) {
-                    Text(stringResource(R.string.session_expired_title), style = MaterialTheme.typography.headlineSmall)
+                    Text(
+                        stringResource(R.string.session_expired_title),
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = colors.textPrimary,
+                    )
                     Spacer(Modifier.height(16.dp))
-                    Text(stringResource(R.string.session_expired_message, service), style = MaterialTheme.typography.bodyMedium)
+                    Text(
+                        stringResource(R.string.session_expired_message, service),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colors.textSecondary,
+                    )
                     Spacer(Modifier.height(24.dp))
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                         DialogActionButton(DialogActionRole.Secondary, dismiss, Modifier.weight(1f)) {

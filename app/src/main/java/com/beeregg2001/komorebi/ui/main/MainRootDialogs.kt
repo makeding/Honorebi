@@ -462,8 +462,8 @@ fun MainRootDialogs(
     val expiredSessions by setupViewModel.expiredSessions.collectAsState(initial = false to false)
     val hasExpiredSession = expiredSessions.first || expiredSessions.second
     var initialQrOpen by remember { mutableStateOf(false) }
-    LaunchedEffect(isSettingsInitialized, accountRecoveryState.isPending, state.isSettingsOpen, state.isSplashFinished, hasExpiredSession) {
-        if (!isSettingsInitialized && !accountRecoveryState.isPending && !state.isSettingsOpen && state.isSplashFinished && !hasExpiredSession) {
+    LaunchedEffect(isSettingsInitialized, accountRecoveryState.isPending, state.isSettingsOpen, state.isSplashFinished) {
+        if (!isSettingsInitialized && !accountRecoveryState.isPending && !state.isSettingsOpen && state.isSplashFinished) {
             initialQrOpen = true
         }
     }
@@ -473,7 +473,7 @@ fun MainRootDialogs(
             onImportPrevious = { setupViewModel.importSavedAccountAndSettings() },
             onStartFresh = { setupViewModel.startFreshFromAccountRecovery() },
         )
-    } else if ((!isSettingsInitialized || initialQrOpen) && !state.isSettingsOpen && state.isSplashFinished && !hasExpiredSession) {
+    } else if ((!isSettingsInitialized || initialQrOpen) && !state.isSettingsOpen && state.isSplashFinished) {
         val setupState by setupViewModel.connectionSetupState.collectAsState()
         val setupIp by setupViewModel.localIpAddress.collectAsState()
         com.beeregg2001.komorebi.ui.setting.ConnectionSetupDialog(
@@ -518,7 +518,28 @@ fun MainRootDialogs(
         )
     }
 
-    if ((state.isSplashFinished || hasExpiredSession) && !accountRecoveryState.isPending && !state.isSettingsOpen) {
+    val hasActiveSessionPromptBlocker = state.isSettingsOpen ||
+        state.showConnectionErrorDialog ||
+        state.isOfflineMode ||
+        state.playbackState.isPlaybackActive ||
+        hasSyncError ||
+        updateState is UpdateState.UpdateAvailable ||
+        state.epgSelectedProgram != null ||
+        state.selectedReserve != null ||
+        state.selectedConditionReserveItem != null ||
+        state.selectedProgramForAutoReserve != null ||
+        state.editingReserveItem != null ||
+        state.editingNewProgram != null ||
+        state.reserveToDelete != null ||
+        state.isAiConciergeOpen ||
+        state.showAiKeyboardInput
+
+    if (hasExpiredSession &&
+        state.isSplashFinished &&
+        isSettingsInitialized &&
+        !accountRecoveryState.isPending &&
+        !hasActiveSessionPromptBlocker
+    ) {
         SessionExpiredDialog(setupViewModel)
     }
 

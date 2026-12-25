@@ -545,6 +545,7 @@ fun HonomiLoginDialog(
     val colors = KomorebiTheme.colors
     val qrBitmap = verificationUrl?.let { rememberQrBitmap(it, 260, margin = 1) }
     val cancelRequester = remember { FocusRequester() }
+    var isClosing by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { onStart() }
     LaunchedEffect(isLoading) {
         if (!isLoading) {
@@ -554,8 +555,17 @@ fun HonomiLoginDialog(
     }
 
     Box(
-        modifier = Modifier.fillMaxSize().background(DialogBackdropScrim).focusGroup()
-            .handleSettingBackKey(enabled = !isLoading) { onDismiss() },
+        modifier = Modifier
+            .fillMaxSize()
+            .background(DialogBackdropScrim)
+            .focusProperties {
+                onExit = { if (!isClosing) cancelFocusChange() }
+            }
+            .focusGroup()
+            .handleSettingBackKey(enabled = !isLoading) {
+                isClosing = true
+                onDismiss()
+            },
         contentAlignment = Alignment.Center,
     ) {
         ThemedDialogSurface(width = 640.dp) {
@@ -600,7 +610,7 @@ fun HonomiLoginDialog(
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     DialogActionButton(
                         DialogActionRole.Secondary,
-                        onDismiss,
+                        { isClosing = true; onDismiss() },
                         Modifier.weight(1f).focusRequester(cancelRequester),
                         enabled = !isLoading,
                     ) { Text(stringResource(R.string.setting_text_269b0f92e460)) }

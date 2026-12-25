@@ -1047,10 +1047,14 @@ class SettingsRepository @Inject constructor(
         context.dataStore.data.first().toJellyfinSettingsSnapshot()
 
     val expiredSessions: Flow<Pair<Boolean, Boolean>> = context.dataStore.data.map { settings ->
-        val jellyfin = settings[JELLYFIN_SESSION_EXPIRED] ?: (
-            !settings[JELLYFIN_USERNAME].isNullOrBlank() && settings[JELLYFIN_ACCESS_TOKEN].isNullOrBlank()
+        val jellyfin = (settings[JELLYFIN_ENABLED] == true) && (
+            settings[JELLYFIN_SESSION_EXPIRED] ?: (
+                !settings[JELLYFIN_USERNAME].isNullOrBlank() && settings[JELLYFIN_ACCESS_TOKEN].isNullOrBlank()
+            )
         )
-        jellyfin to (settings[HONOMI_SESSION_EXPIRED] == true)
+        val honomi = (settings[HONOMI_SESSION_EXPIRED] == true) &&
+            (settings[BACKEND_TYPE] ?: "KONOMITV") == "KONOMITV"
+        jellyfin to honomi
     }
 
     suspend fun setHonomiSessionExpired(expired: Boolean) {
@@ -1114,6 +1118,7 @@ class SettingsRepository @Inject constructor(
         val saved = if (trimmed.isEmpty()) {
             context.dataStore.edit { settings ->
                 settings[JELLYFIN_ENABLED] = false
+                settings[JELLYFIN_SESSION_EXPIRED] = false
                 settings.remove(JELLYFIN_URL)
                 settings.remove(JELLYFIN_USERNAME)
                 settings.remove(JELLYFIN_USER_ID)
@@ -1129,6 +1134,7 @@ class SettingsRepository @Inject constructor(
                 settings[JELLYFIN_URL] = normalizedUrl
                 if (previousUrl != normalizedUrl) {
                     settings[JELLYFIN_ENABLED] = false
+                    settings[JELLYFIN_SESSION_EXPIRED] = false
                     settings.remove(JELLYFIN_USERNAME)
                     settings.remove(JELLYFIN_USER_ID)
                     settings.remove(JELLYFIN_ACCESS_TOKEN)
@@ -1151,6 +1157,7 @@ class SettingsRepository @Inject constructor(
     suspend fun clearJellyfinCredentials(keepUrl: Boolean = false) = networkSettingsMutex.withLock {
         val saved = context.dataStore.edit { settings ->
             settings[JELLYFIN_ENABLED] = false
+            settings[JELLYFIN_SESSION_EXPIRED] = false
             if (!keepUrl) {
                 settings.remove(JELLYFIN_URL)
             }

@@ -84,11 +84,12 @@ class HonomiAuthRepository @Inject constructor(
         _session.value = sessionStore.current()
     }
 
-    fun logout() {
+    suspend fun logout() {
         synchronized(sessionStore) {
             sessionStore.clear()
             _session.value = null
         }
+        settingsRepository.setHonomiSessionExpired(false)
     }
 
     suspend fun expireSession(session: HonomiSession) {

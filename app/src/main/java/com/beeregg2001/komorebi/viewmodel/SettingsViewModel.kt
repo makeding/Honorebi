@@ -201,7 +201,9 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
-    fun logoutHonomi() = honomiAuthRepository.get().logout()
+    fun logoutHonomi() {
+        viewModelScope.launch { honomiAuthRepository.get().logout() }
+    }
 
     val configuredBackend = settingsRepository.backendType
     val backendType: StateFlow<String> = configuredBackend.stateIn(
