@@ -21,7 +21,7 @@
     <string name="video_subtitle_external_vtt">External VTT</string>
     <string name="video_subtitle_style_plain">Plain (No outline)</string>
     <string name="video_subtitle_style_outline">Outline</string>
-    <string name="video_subtitle_style_arib">ARIB Style (Translucent)</string>
+    <string name="video_subtitle_style_arib">ARIB Style (Black)</string>
     <string name="video_subtitle_style_system">System Default</string>
     <string name="video_subtitle_style_box">Background Box</string>
     <string name="video_subtitle_size_small">Small</string>

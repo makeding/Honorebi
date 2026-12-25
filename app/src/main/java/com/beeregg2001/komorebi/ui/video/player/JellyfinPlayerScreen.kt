@@ -1102,8 +1102,6 @@ private fun JellyfinPlayerContent(
                 isSubtitleEnabled = state.isSubtitleEnabled,
                 subtitleStyle = smbSubtitleStyle,
                 subtitleSize = smbSubtitleSize,
-                prevEpisode = prevEpisode,
-                nextEpisode = nextEpisode,
                 onSelectSubtitleOff = {
                     state.isSubtitleEnabled = false
                     subtitleCues = emptyList()
@@ -1127,10 +1125,6 @@ private fun JellyfinPlayerContent(
                         .buildUpon()
                         .setOverrideForType(TrackSelectionOverride(group.mediaTrackGroup, 0))
                         .build()
-                },
-                onSwitchEpisode = { target ->
-                    isTrackPanelOpen = false
-                    onSwitchEpisode(target, false)
                 },
                 onCycleStyle = {
                     val next = smbSubtitleStyle.next()
@@ -1231,12 +1225,9 @@ private fun JellyfinTrackPanel(
     isSubtitleEnabled: Boolean,
     subtitleStyle: SmbSubtitleStyle,
     subtitleSize: SmbSubtitleSize,
-    prevEpisode: JellyfinVodItem?,
-    nextEpisode: JellyfinVodItem?,
     onSelectSubtitleOff: () -> Unit,
     onSelectSubtitleTrack: (Tracks.Group) -> Unit,
     onSelectAudioTrack: (Tracks.Group) -> Unit,
-    onSwitchEpisode: (JellyfinVodItem) -> Unit,
     onCycleStyle: () -> Unit,
     onCycleSize: () -> Unit,
     onClose: () -> Unit,
@@ -1302,52 +1293,6 @@ private fun JellyfinTrackPanel(
                         selectedTint = selectedTint,
                         onClick = { onSelectAudioTrack(group) },
                     )
-                }
-            }
-        } else null,
-        episodeSection = if (prevEpisode != null || nextEpisode != null) {
-            {
-                Text(
-                    text = stringResource(R.string.video_ui_f6a03c887aac),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = Color.White.copy(alpha = 0.72f),
-                )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    if (prevEpisode != null) {
-                        Button(
-                            onClick = { onSwitchEpisode(prevEpisode) },
-                            modifier = Modifier.weight(1f),
-                            colors = ButtonDefaults.colors(
-                                containerColor = Color.White.copy(alpha = 0.14f),
-                                contentColor = Color.White,
-                                focusedContainerColor = Color.White,
-                                focusedContentColor = Color.Black,
-                            ),
-                        ) {
-                            Icon(Icons.Default.SkipPrevious, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text(stringResource(R.string.video_text_ead269ebf3aa), maxLines = 1)
-                        }
-                    }
-                    if (nextEpisode != null) {
-                        Button(
-                            onClick = { onSwitchEpisode(nextEpisode) },
-                            modifier = Modifier.weight(1f),
-                            colors = ButtonDefaults.colors(
-                                containerColor = Color.White.copy(alpha = 0.14f),
-                                contentColor = Color.White,
-                                focusedContainerColor = Color.White,
-                                focusedContentColor = Color.Black,
-                            ),
-                        ) {
-                            Text(stringResource(R.string.video_text_836809e0dca9), maxLines = 1)
-                            Spacer(Modifier.width(4.dp))
-                            Icon(Icons.Default.SkipNext, contentDescription = null, modifier = Modifier.size(18.dp))
-                        }
-                    }
                 }
             }
         } else null,

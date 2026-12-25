@@ -358,7 +358,7 @@ private fun SubtitleCueItem(
                 Box(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
-                        .background(Color.Black.copy(alpha = 0.56f), RoundedCornerShape(2.dp))
+                        .background(Color.Black, RoundedCornerShape(2.dp))
                         .padding(horizontal = 10.dp, vertical = 4.dp),
                 ) {
                     CueGlyphText(
@@ -366,7 +366,7 @@ private fun SubtitleCueItem(
                         color = Color.Black,
                         style = baseStyle.copy(
                             drawStyle = Stroke(width = 4f),
-                            shadow = Shadow(color = Color.Black.copy(alpha = 0.9f), blurRadius = 2f),
+                            shadow = Shadow(color = Color.Black, blurRadius = 2f),
                         ),
                     )
                     CueGlyphText(cue, Color.White, baseStyle)

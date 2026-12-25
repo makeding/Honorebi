@@ -1,4 +1,4 @@
-@file:OptIn(ExperimentalTvMaterial3Api::class)
+@file:OptIn(ExperimentalTvMaterial3Api::class, androidx.compose.ui.ExperimentalComposeUiApi::class)
 
 package com.beeregg2001.komorebi.ui.video.smb.subtitle
 
@@ -9,6 +9,7 @@ import android.view.KeyEvent
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -40,6 +41,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -73,7 +75,6 @@ fun SmbSubtitlePanel(
     showExternalPicker: Boolean = true,
     showShiftControl: Boolean = true,
     audioSection: (@Composable () -> Unit)? = null,
-    episodeSection: (@Composable () -> Unit)? = null,
     onSelectOff: () -> Unit,
     onSelectTrack: (SmbSubtitleTrack) -> Unit,
     onOpenFilePicker: () -> Unit = {},
@@ -126,7 +127,9 @@ fun SmbSubtitlePanel(
                 .clip(panelShape)
                 .background(panelBrush, panelShape)
                 .border(1.dp, Color.White.copy(alpha = 0.16f), panelShape)
-                .padding(horizontal = 24.dp, vertical = 28.dp),
+                .padding(horizontal = 24.dp, vertical = 28.dp)
+                .focusProperties { onExit = { cancelFocusChange() } }
+                .focusGroup(),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Default.Subtitles, contentDescription = null, tint = Color.White)
@@ -213,11 +216,6 @@ fun SmbSubtitlePanel(
                 if (audioSection != null) {
                     Spacer(Modifier.height(6.dp))
                     audioSection()
-                }
-
-                if (episodeSection != null) {
-                    Spacer(Modifier.height(6.dp))
-                    episodeSection()
                 }
 
                 Spacer(Modifier.height(6.dp))

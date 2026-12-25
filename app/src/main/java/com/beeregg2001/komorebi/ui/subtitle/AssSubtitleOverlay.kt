@@ -125,7 +125,8 @@ fun AssEmbeddedSubtitleOverlay(controller: AssTrackController, player: Player, f
 private fun assStyleMode(style: SmbSubtitleStyle, systemEnabled: Boolean, edgeType: Int?): Int = when (style) {
     SmbSubtitleStyle.PLAIN -> 0
     SmbSubtitleStyle.OUTLINE -> 1
-    SmbSubtitleStyle.ARIB, SmbSubtitleStyle.BOX -> 3
+    SmbSubtitleStyle.ARIB -> 3
+    SmbSubtitleStyle.BOX -> 4
     SmbSubtitleStyle.SYSTEM -> if (!systemEnabled) 0 else when (edgeType) {
         android.view.accessibility.CaptioningManager.CaptionStyle.EDGE_TYPE_OUTLINE -> 1
         android.view.accessibility.CaptioningManager.CaptionStyle.EDGE_TYPE_DROP_SHADOW -> 2

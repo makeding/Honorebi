@@ -21,7 +21,7 @@
     <string name="video_subtitle_external_vtt">外掛 VTT</string>
     <string name="video_subtitle_style_plain">簡潔（無描邊）</string>
     <string name="video_subtitle_style_outline">描邊</string>
-    <string name="video_subtitle_style_arib">ARIB 風格（半透明）</string>
+    <string name="video_subtitle_style_arib">ARIB 風格（黑底）</string>
     <string name="video_subtitle_style_system">跟隨系統設定</string>
     <string name="video_subtitle_style_box">背景框</string>
     <string name="video_subtitle_size_small">小</string>

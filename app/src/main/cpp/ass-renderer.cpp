@@ -87,12 +87,19 @@ Java_com_beeregg2001_komorebi_NativeLib_setAssStyle(JNIEnv *, jobject, jlong han
     style.FontName = empty;
     style.ScaleX = 1;
     style.ScaleY = 1;
-    style.BorderStyle = styleMode == 3 ? 3 : 1;
+    style.BorderStyle = (styleMode == 3 || styleMode == 4) ? 3 : 1;
     style.Outline = styleMode == 0 || styleMode == 2 ? 0 : 2;
     style.Shadow = styleMode == 1 ? 1 : styleMode == 2 ? 2 : 0;
+    int overrideFlags = ASS_OVERRIDE_BIT_SELECTIVE_FONT_SCALE | ASS_OVERRIDE_BIT_BORDER;
+    if (styleMode == 3 || styleMode == 4) {
+        style.PrimaryColour = 0xFFFFFF00;
+        style.SecondaryColour = 0xFFFFFF00;
+        style.OutlineColour = styleMode == 3 ? 0x00000000 : 0x00000052;
+        style.BackColour = 0x00000000;
+        overrideFlags |= ASS_OVERRIDE_BIT_COLORS;
+    }
     ass_set_selective_style_override(ctx->renderer, &style);
-    ass_set_selective_style_override_enabled(ctx->renderer,
-        ASS_OVERRIDE_BIT_SELECTIVE_FONT_SCALE | ASS_OVERRIDE_BIT_BORDER);
+    ass_set_selective_style_override_enabled(ctx->renderer, overrideFlags);
     ass_set_font_scale(ctx->renderer, scale);
 }
 

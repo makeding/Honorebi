@@ -21,7 +21,7 @@
     <string name="video_subtitle_external_vtt">外掛 VTT</string>
     <string name="video_subtitle_style_plain">シンプル（縁なし）</string>
     <string name="video_subtitle_style_outline">枠線あり</string>
-    <string name="video_subtitle_style_arib">ARIB 風（半透明）</string>
+    <string name="video_subtitle_style_arib">ARIB 風（黒背景）</string>
     <string name="video_subtitle_style_system">システム設定に従う</string>
     <string name="video_subtitle_style_box">背景ボックス</string>
     <string name="video_subtitle_size_small">小</string>
