@@ -62,8 +62,8 @@ fun RecordListItem(
     konomiIp: String,
     konomiPort: String,
     onClick: () -> Unit,
-    onLongClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
+    onLongClick: (() -> Unit)? = null,
     isPersistentFocused: Boolean = false,
     timeFormat: String = "24H"
 ) {

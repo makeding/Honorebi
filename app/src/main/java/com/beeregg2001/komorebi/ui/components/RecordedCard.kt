@@ -53,8 +53,8 @@ fun RecordedCard(
     konomiIp: String,
     konomiPort: String,
     onClick: () -> Unit,
-    onLongClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
+    onLongClick: (() -> Unit)? = null,
     showResumeLabel: Boolean = false,
     isScrolling: () -> Boolean = { false }
 ) {
