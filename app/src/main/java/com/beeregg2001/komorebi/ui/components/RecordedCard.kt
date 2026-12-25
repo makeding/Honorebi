@@ -28,6 +28,7 @@ import com.beeregg2001.komorebi.common.LocalSpoilerBlurEnabled
 import com.beeregg2001.komorebi.common.UrlBuilder
 import com.beeregg2001.komorebi.common.maskSpoilerTitle
 import com.beeregg2001.komorebi.data.model.RecordedProgram
+import com.beeregg2001.komorebi.ui.components.tvConfirmOrMenuAction
 import com.beeregg2001.komorebi.ui.theme.KomorebiTheme
 import com.beeregg2001.komorebi.ui.theme.StatusAnalyzingColor
 import com.beeregg2001.komorebi.ui.theme.StatusRecordingColor
@@ -52,6 +53,7 @@ fun RecordedCard(
     konomiIp: String,
     konomiPort: String,
     onClick: () -> Unit,
+    onLongClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
     showResumeLabel: Boolean = false,
     isScrolling: () -> Boolean = { false }
@@ -109,6 +111,13 @@ fun RecordedCard(
         modifier = modifier
             .width(185.dp)
             .height(104.dp)
+            .then(
+                if (isPlayable && onLongClick != null) {
+                    Modifier.tvConfirmOrMenuAction(onClick = onClick, onMenuAction = onLongClick)
+                } else {
+                    Modifier
+                }
+            )
             .onFocusChanged { isFocused = it.isFocused }
             .alpha(if (isPlayable) 1f else 0.5f),
         shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(TvCardRadiusGrid)),

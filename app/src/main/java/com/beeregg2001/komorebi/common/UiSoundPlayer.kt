@@ -110,7 +110,7 @@ internal class UiSoundPlayer(
 
     companion object {
         private const val SAMPLE_RATE_HZ = 24_000
-        private const val MOVE_COOLDOWN_MS = 45L
+        private const val MOVE_COOLDOWN_MS = 95L
 
         internal fun synthesizeTone(
             durationMs: Int,

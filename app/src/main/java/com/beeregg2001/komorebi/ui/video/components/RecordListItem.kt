@@ -36,6 +36,7 @@ import com.beeregg2001.komorebi.ui.components.isPlayableForBrowse
 import com.beeregg2001.komorebi.ui.components.isRecordingInProgress
 import com.beeregg2001.komorebi.ui.components.recordedThumbnailCacheKey
 import com.beeregg2001.komorebi.ui.components.recordedThumbnailModel
+import com.beeregg2001.komorebi.ui.components.tvConfirmOrMenuAction
 import com.beeregg2001.komorebi.ui.theme.KomorebiTheme
 import com.beeregg2001.komorebi.ui.theme.StatusAnalyzingColor
 import com.beeregg2001.komorebi.ui.theme.StatusRecordingColor
@@ -61,6 +62,7 @@ fun RecordListItem(
     konomiIp: String,
     konomiPort: String,
     onClick: () -> Unit,
+    onLongClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
     isPersistentFocused: Boolean = false,
     timeFormat: String = "24H"
@@ -145,6 +147,13 @@ fun RecordListItem(
         modifier = modifier
             .fillMaxWidth()
             .height(56.dp)
+            .then(
+                if (isPlayable && onLongClick != null) {
+                    Modifier.tvConfirmOrMenuAction(onClick = onClick, onMenuAction = onLongClick)
+                } else {
+                    Modifier
+                }
+            )
             .onFocusChanged { isFocused = it.isFocused }
             .alpha(if (isPlayable) 1f else 0.5f),
         shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(TvCardRadiusListRow)),

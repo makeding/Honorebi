@@ -573,7 +573,9 @@ fun HomeLauncherScreen(
 
                         Key.DirectionCenter,
                         Key.Enter,
-                        Key.NumPadEnter -> uiSoundPlayer.play(UiSoundEffect.SELECT)
+                        Key.NumPadEnter -> if (event.nativeKeyEvent.repeatCount == 0) {
+                            uiSoundPlayer.play(UiSoundEffect.SELECT)
+                        }
 
                         else -> Unit
                     }

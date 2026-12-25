@@ -52,6 +52,7 @@ fun RecordGridContent(
     searchInputFocusRequester: FocusRequester,
     backButtonFocusRequester: FocusRequester,
     onProgramClick: (RecordedProgram, Double?) -> Unit,
+    onProgramLongClick: ((RecordedProgram) -> Unit)? = null,
     onOpenNavPane: () -> Unit,
     ticketManager: FocusTicketManager,
     onFirstItemBound: (Boolean) -> Unit = {},
@@ -173,6 +174,7 @@ fun RecordGridContent(
                     backendType = backendType,
                     isScrolling = isScrollingLambda,
                     onClick = { onProgramClick(program, null) },
+                    onLongClick = onProgramLongClick?.let { cb -> { cb(program) } },
                     modifier = itemModifier
                         .onFocusChanged {
                             if (it.isFocused) {

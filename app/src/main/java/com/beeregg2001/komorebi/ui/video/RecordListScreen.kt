@@ -24,10 +24,16 @@ import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import android.widget.Toast
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Circle
 import androidx.compose.material.icons.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.filled.LiveTv
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.VideoLibrary
 import androidx.compose.material3.Text
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.*
@@ -69,12 +75,18 @@ import androidx.tv.material3.SurfaceDefaults
 import com.beeregg2001.komorebi.common.safeRequestFocus
 import com.beeregg2001.komorebi.common.safeRequestFocusWithRetry
 import com.beeregg2001.komorebi.data.model.RecordedProgram
+import com.beeregg2001.komorebi.ui.home.SeriesJumpTarget
+import com.beeregg2001.komorebi.ui.home.components.HomeActionDialog
+import com.beeregg2001.komorebi.ui.home.components.HomeActionItem
+import com.beeregg2001.komorebi.ui.home.components.HomeActionRole
+import com.beeregg2001.komorebi.ui.home.resolveSeriesJumpTarget
 import com.beeregg2001.komorebi.ui.theme.KomorebiTheme
 import com.beeregg2001.komorebi.ui.video.components.*
 import com.beeregg2001.komorebi.viewmodel.RecordSortOrder
 import com.beeregg2001.komorebi.viewmodel.RecordSortType
 import com.beeregg2001.komorebi.viewmodel.RecordViewModel
 import com.beeregg2001.komorebi.viewmodel.SeriesInfo
+import com.beeregg2001.komorebi.viewmodel.SettingsViewModel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -83,6 +95,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun RecordListScreen(
     viewModel: RecordViewModel = hiltViewModel(),
+    settingViewModel: SettingsViewModel = hiltViewModel(),
     konomiIp: String,
     konomiPort: String,
     customTitle: String? = null,
@@ -197,6 +210,8 @@ fun RecordListScreen(
         mylistEntries.filter { it.type == "RecordedProgram" }.map { it.id }.toSet()
     }
     val mylistPrograms by viewModel.mylistPrograms.collectAsState()
+    val backendType by settingViewModel.backendType.collectAsState()
+    var actionMenuProgram by remember { mutableStateOf<RecordedProgram?>(null) }
     val isMylistLoading by viewModel.isMylistLoading.collectAsState()
     val mylistError by viewModel.mylistError.collectAsState()
     val captures by viewModel.captures.collectAsState()
@@ -737,6 +752,7 @@ fun RecordListScreen(
                                         expandedSeries = expandedSeries,
                                         onSeriesClick = { series -> series.seriesId?.let(viewModel::toggleSeries) },
                                         onProgramClick = onProgramClick,
+                                        onProgramLongClick = { actionMenuProgram = it },
                                         onOpenNavPane = handleOpenNavPane,
                                         isListView = true,
                                         firstItemFocusRequester = focuses.firstItem,
@@ -770,6 +786,7 @@ fun RecordListScreen(
                                         searchInputFocusRequester = focuses.searchInput,
                                         backButtonFocusRequester = focuses.backButton,
                                         onProgramClick = onProgramClick,
+                                        onProgramLongClick = { actionMenuProgram = it },
                                         onSeriesSearch = { keyword ->
                                             executeSearch(keyword); focusedProgram?.id?.let {
                                             ticketManager.issue(
@@ -861,6 +878,7 @@ fun RecordListScreen(
                                         expandedSeries = expandedSeries,
                                         onSeriesClick = { series -> series.seriesId?.let(viewModel::toggleSeries) },
                                         onProgramClick = onProgramClick,
+                                        onProgramLongClick = { actionMenuProgram = it },
                                         onOpenNavPane = handleOpenNavPane,
                                         firstItemFocusRequester = focuses.firstItem,
                                         contentContainerFocusRequester = focuses.contentContainer,
@@ -891,6 +909,7 @@ fun RecordListScreen(
                                         searchInputFocusRequester = focuses.searchInput,
                                         backButtonFocusRequester = focuses.backButton,
                                         onProgramClick = onProgramClick,
+                                        onProgramLongClick = { actionMenuProgram = it },
                                         onOpenNavPane = handleOpenNavPane,
                                         ticketManager = ticketManager,
                                         onFocusedItemChanged = {
@@ -970,6 +989,115 @@ fun RecordListScreen(
                     focuses.sortButton.safeRequestFocus("CloseSort")
                 }
             )
+
+            actionMenuProgram?.let { program ->
+                val isTifBackend = backendType.equals("TIF", ignoreCase = true)
+                val seriesTarget = if (!isTifBackend) {
+                    resolveSeriesJumpTarget(
+                        rawTitle = program.title,
+                        explicitSeriesId = program.seriesId,
+                        explicitSeriesName = program.seriesName,
+                        groupedSeries = groupedSeries,
+                    )
+                } else {
+                    null
+                }
+                val inMylist = program.id in mylistProgramIds
+                val actions = buildList {
+                    add(
+                        HomeActionItem(
+                            id = "play",
+                            label = if (program.playbackPosition > 5.0) {
+                                stringResource(R.string.home_detail_5)
+                            } else {
+                                stringResource(R.string.home_detail_6)
+                            },
+                            icon = Icons.Default.PlayArrow,
+                            role = HomeActionRole.PRIMARY,
+                            onClick = {
+                                actionMenuProgram = null
+                                onProgramClick(program, null)
+                            },
+                        )
+                    )
+                    if (seriesTarget != null) {
+                        add(
+                            HomeActionItem(
+                                id = "series",
+                                label = if (seriesTarget is SeriesJumpTarget.BySeriesId) {
+                                    stringResource(R.string.home_conditional_3)
+                                } else {
+                                    stringResource(R.string.home_conditional_4)
+                                },
+                                subtitle = seriesTarget.displayTitle,
+                                icon = Icons.Default.VideoLibrary,
+                                onClick = {
+                                    actionMenuProgram = null
+                                    when (seriesTarget) {
+                                        is SeriesJumpTarget.BySeriesId -> {
+                                            viewModel.openSeriesRecordings(
+                                                seriesTarget.seriesId,
+                                                seriesTarget.displayTitle,
+                                            )
+                                        }
+                                        is SeriesJumpTarget.ByKeyword -> {
+                                            executeSearch(seriesTarget.query)
+                                        }
+                                    }
+                                },
+                            )
+                        )
+                    }
+                    val channelId = program.channel?.id?.takeIf { it.isNotBlank() }
+                    if (channelId != null && !isTifBackend) {
+                        add(
+                            HomeActionItem(
+                                id = "channel_recordings",
+                                label = stringResource(R.string.home_extra_1),
+                                subtitle = program.channel?.name,
+                                icon = Icons.Default.LiveTv,
+                                onClick = {
+                                    actionMenuProgram = null
+                                    viewModel.updateChannel(channelId)
+                                },
+                            )
+                        )
+                    }
+                    if (backendType == "KONOMITV") {
+                        add(
+                            HomeActionItem(
+                                id = "mylist",
+                                label = if (inMylist) {
+                                    stringResource(R.string.home_conditional_5)
+                                } else {
+                                    stringResource(R.string.home_conditional_6)
+                                },
+                                icon = if (inMylist) Icons.Default.Bookmark else Icons.Default.BookmarkBorder,
+                                onClick = {
+                                    actionMenuProgram = null
+                                    viewModel.toggleMylist(program)
+                                    Toast.makeText(
+                                        context,
+                                        context.getString(
+                                            if (inMylist) R.string.home_mylist_removed else R.string.home_mylist_added
+                                        ),
+                                        Toast.LENGTH_SHORT,
+                                    ).show()
+                                },
+                            )
+                        )
+                    }
+                }
+                HomeActionDialog(
+                    title = program.title,
+                    subtitle = program.channel?.name?.takeIf { it.isNotBlank() },
+                    actions = actions,
+                    onDismiss = {
+                        actionMenuProgram = null
+                        ticketManager.issue(FocusTicket.TARGET_ID, program.id)
+                    },
+                )
+            }
         }
 
         RecordScreenTopBar(

@@ -128,6 +128,7 @@ fun HomeContents(
     var actionMenuHistoryFromHero by remember { mutableStateOf(false) }
     var actionMenuRecording by remember { mutableStateOf<RecordedProgram?>(null) }
     var actionMenuJellyfin by remember { mutableStateOf<JellyfinVodItem?>(null) }
+    var actionMenuJellyfinFromHero by remember { mutableStateOf(false) }
     var actionMenuJellyfinSection by remember { mutableStateOf("jellyfin") }
     var actionMenuLastWatchedChannel by remember { mutableStateOf<Channel?>(null) }
     var actionMenuLastWatchedFromHero by remember { mutableStateOf(false) }
@@ -487,6 +488,10 @@ fun HomeContents(
                         actionMenuHistoryFromHero = true
                         actionMenuHistory = it
                     },
+                    onJellyfinLongClick = {
+                        actionMenuJellyfinFromHero = true
+                        actionMenuJellyfin = it
+                    },
                     onChannelLongClick = { ch ->
                         actionMenuLastWatchedFromHero = true
                         actionMenuLastWatchedChannel = resolveMatchingChannel(ch.id, groupedChannels) ?: ch
@@ -638,6 +643,7 @@ fun HomeContents(
                         }
                     },
                     onItemLongClick = {
+                        actionMenuJellyfinFromHero = false
                         actionMenuJellyfinSection = "jellyfin"
                         actionMenuJellyfin = it
                     },
@@ -666,6 +672,7 @@ fun HomeContents(
                         onPlayAudioQueue(jellyfinAudioHomeItems, index, false, "HOME_RECENT_AUDIO")
                     },
                     onItemLongClick = {
+                        actionMenuJellyfinFromHero = false
                         actionMenuJellyfinSection = "jellyfinAudio"
                         actionMenuJellyfin = it
                     },
@@ -1003,6 +1010,7 @@ fun HomeContents(
             item = item,
             onPlay = {
                 actionMenuJellyfin = null
+                actionMenuJellyfinFromHero = false
                 if (item.isAudio) {
                     onPlayAudioQueue(listOf(item), 0, false, "HOME_RECENT_AUDIO")
                 } else {
@@ -1011,10 +1019,12 @@ fun HomeContents(
             },
             onOpenSeries = { seriesTarget ->
                 actionMenuJellyfin = null
+                actionMenuJellyfinFromHero = false
                 onOpenJellyfinEntry(JellyfinLibraryEntry.Series(seriesTarget))
             },
             onOpenLibrary = {
                 actionMenuJellyfin = null
+                actionMenuJellyfinFromHero = false
                 val targetMode = if (item.isAudio || item.isMusicAlbum || item.isMusicArtist || item.isPlaylist) {
                     JellyfinLibraryMode.MUSIC
                 } else {
@@ -1024,7 +1034,12 @@ fun HomeContents(
             },
             onDismiss = {
                 actionMenuJellyfin = null
-                focusMemory.remember(tabIndex, actionMenuJellyfinSection, item.id)
+                if (actionMenuJellyfinFromHero) {
+                    actionMenuJellyfinFromHero = false
+                    externalFocusRequester.safeRequestFocus("HomeHeroJellyfinActionDismiss")
+                } else {
+                    focusMemory.remember(tabIndex, actionMenuJellyfinSection, item.id)
+                }
             },
         )
     }

@@ -76,6 +76,7 @@ fun RecordListContent(
     searchInputFocusRequester: FocusRequester,
     backButtonFocusRequester: FocusRequester,
     onProgramClick: (RecordedProgram, Double?) -> Unit,
+    onProgramLongClick: ((RecordedProgram) -> Unit)? = null,
     onSeriesSearch: (String) -> Unit,
     isDetailVisible: Boolean,
     onDetailStateChange: (Boolean) -> Unit,
@@ -208,6 +209,7 @@ fun RecordListContent(
                         program = program, konomiIp = konomiIp, konomiPort = konomiPort,
                         backendType = backendType,
                         onClick = { onProgramClick(program, null) },
+                        onLongClick = onProgramLongClick?.let { cb -> { cb(program) } },
                         isPersistentFocused = (isSideMenuOpen || isDetailVisible) &&
                                 (if (isDetailVisible) detailProgram?.id == program.id else focusedProgram?.id == program.id),
                         modifier = Modifier

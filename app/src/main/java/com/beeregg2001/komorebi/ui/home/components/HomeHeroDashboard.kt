@@ -154,6 +154,7 @@ fun QuickResumeHeroCard(
     onChannelClick: (Channel) -> Unit,
     onNavigateToTab: (String) -> Unit,
     onHistoryLongClick: ((KonomiHistoryProgram) -> Unit)? = null,
+    onJellyfinLongClick: ((JellyfinVodItem) -> Unit)? = null,
     onChannelLongClick: ((Channel) -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
@@ -298,7 +299,7 @@ fun QuickResumeHeroCard(
     }
     val heroLongClick: (() -> Unit)? = when (target) {
         is QuickResumeTarget.Recorded -> onHistoryLongClick?.let { cb -> { cb(target.history) } }
-        is QuickResumeTarget.Jellyfin -> null
+        is QuickResumeTarget.Jellyfin -> onJellyfinLongClick?.let { cb -> { cb(target.item) } }
         is QuickResumeTarget.Live -> onChannelLongClick?.let { cb -> { cb(target.channel) } }
         QuickResumeTarget.Empty -> null
     }
