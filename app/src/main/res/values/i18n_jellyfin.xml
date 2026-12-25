@@ -19,6 +19,7 @@
     <string name="jellyfin_no_media_source">Jellyfin が再生可能なメディアソースを返しませんでした。</string>
     <string name="jellyfin_invalid_channel_id">Jellyfin のチャンネル ID が不正です。</string>
     <string name="jellyfin_auth_failed">Jellyfin の認証に失敗しました。</string>
+    <string name="jellyfin_session_expired">Jellyfin のログインが無効になりました。接続設定から再ログインしてください。(HTTP 401)</string>
     <string name="jellyfin_invalid_response">Jellyfin の応答解析に失敗しました。</string>
     <string name="jellyfin_disabled">Jellyfin 連携が設定で無効になっています。</string>
     <string name="jellyfin_invalid_credentials">Jellyfin のユーザー名またはパスワードが正しくありません。</string>

@@ -129,7 +129,9 @@ fun ConnectionSettingsContent(
                     row(3, context.getString(R.string.setting_text_33dedd9357ad), prefs.jellyfinUsername.ifBlank { context.getString(R.string.setting_text_975e90dbbccd) }, Icons.Default.AccountCircle,
                         itemRs[2], FocusRequester.Cancel, action = onLogoutJellyfin)
                 } else {
-                    val loginSubtitle = if (prefs.jellyfinUrl.isBlank()) {
+                    val loginSubtitle = if (prefs.jellyfinUsername.isNotBlank() && prefs.jellyfinAccessToken.isBlank()) {
+                        context.getString(R.string.jellyfin_session_expired)
+                    } else if (prefs.jellyfinUrl.isBlank()) {
                         context.getString(R.string.setting_text_b961f1617ccf)
                     } else {
                         context.getString(R.string.setting_text_f4eae20f544f)

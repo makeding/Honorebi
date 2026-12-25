@@ -1245,7 +1245,10 @@ class JellyfinClientRepository @Inject constructor(
                             )
                         }
                         val message = when (res.code) {
-                            401, 403 -> authErrorMessage
+                            401 -> if (request.header(JellyfinAuthHeader.HEADER_NAME)?.contains("Token=\"") == true)
+                                context.getString(com.beeregg2001.komorebi.R.string.jellyfin_session_expired)
+                            else authErrorMessage
+                            403 -> authErrorMessage
                             else -> detail?.let { "Jellyfin API HTTP ${res.code}: $it" }
                                 ?: context.getString(com.beeregg2001.komorebi.R.string.jellyfin_http_error, res.code)
                         }

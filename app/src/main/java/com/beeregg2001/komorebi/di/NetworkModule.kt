@@ -13,6 +13,8 @@ import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinServerConfig
 import com.beeregg2001.komorebi.data.api.jellyfin.isReady
 import com.beeregg2001.komorebi.data.api.jellyfin.toServerConfig
 import com.beeregg2001.komorebi.data.auth.HonomiSessionStore
+import com.beeregg2001.komorebi.data.auth.HonomiAuthRepository
+import com.beeregg2001.komorebi.data.api.interceptor.BackendApiException
 import com.beeregg2001.komorebi.data.api.interceptor.CloudflareAccessConfiguration
 import com.beeregg2001.komorebi.data.api.interceptor.CloudflareAccessInterceptor
 import com.beeregg2001.komorebi.data.network.purposeScopedHttpClient
@@ -57,6 +59,7 @@ object NetworkModule {
     fun provideOkHttpClient(
         settingsRepository: SettingsRepository,
         sessionStore: HonomiSessionStore,
+        authRepository: dagger.Lazy<HonomiAuthRepository>,
         cloudflareAccessInterceptor: CloudflareAccessInterceptor,
         @Named("sharedConnectionPool") connectionPool: ConnectionPool,
     ): OkHttpClient {
@@ -79,17 +82,27 @@ object NetworkModule {
             addInterceptor(Interceptor { chain ->
                 val request = chain.request()
                 val pinnedHistory = request.tag(HistorySyncBackendTarget::class.java)
-                if (pinnedHistory != null) {
-                    return@Interceptor chain.proceed(
-                        request.newBuilder().header("Authorization", pinnedHistory.authorization).build()
-                    )
-                }
                 val session = sessionStore.current()
                 val requestOrigin = "${request.url.scheme}://${request.url.host}:${request.url.port}"
-                val authenticated = if (session != null && session.origin == requestOrigin) {
+                val authenticated = if (pinnedHistory != null) {
+                    request.newBuilder().header("Authorization", pinnedHistory.authorization).build()
+                } else if (session != null && session.origin == requestOrigin) {
                     request.newBuilder().header("Authorization", "Bearer ${session.token}").build()
                 } else request
-                chain.proceed(authenticated)
+                val isSessionRequest = session != null && session.origin == requestOrigin &&
+                    authenticated.header("Authorization") == "Bearer ${session.token}"
+                try {
+                    val response = chain.proceed(authenticated)
+                    if (isSessionRequest && response.code == 401 && response.priorResponse == null) {
+                        authRepository.get().expireSession(session!!)
+                    }
+                    response
+                } catch (failure: BackendApiException) {
+                    if (isSessionRequest && failure.status == 401 && failure.safeCode == "BACKEND_AUTH_DENIED") {
+                        authRepository.get().expireSession(session!!)
+                    }
+                    throw failure
+                }
             })
             // WebSocket handshakes execute application interceptors but not network
             // interceptors, so scope the first handshake here as well.
@@ -103,9 +116,22 @@ object NetworkModule {
     @Singleton
     @Named("access")
     fun provideAccessOkHttpClient(
+        settingsRepository: SettingsRepository,
         cloudflareAccessInterceptor: CloudflareAccessInterceptor,
         @Named("sharedConnectionPool") connectionPool: ConnectionPool,
     ): OkHttpClient = purposeScopedHttpClient(connectionPool) {
+        addInterceptor(Interceptor { chain ->
+            val request = chain.request()
+            val response = chain.proceed(request)
+            val authorization = request.header(JellyfinAuthHeader.HEADER_NAME)
+            if (response.code == 401 && response.priorResponse == null && authorization != null &&
+                request.tag(HeaderProfileBackend::class.java)?.id == HeaderProfileBackends.JELLYFIN
+            ) {
+                val origin = "${request.url.scheme}://${request.url.host}:${request.url.port}"
+                runBlocking { settingsRepository.expireJellyfinSession(authorization, origin) }
+            }
+            response
+        })
         addInterceptor(cloudflareAccessInterceptor)
         addNetworkInterceptor(cloudflareAccessInterceptor)
     }

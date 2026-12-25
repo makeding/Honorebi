@@ -19,6 +19,7 @@
     <string name="jellyfin_no_media_source">Jellyfin did not return a playable media source.</string>
     <string name="jellyfin_invalid_channel_id">Invalid Jellyfin channel ID.</string>
     <string name="jellyfin_auth_failed">Jellyfin authentication failed.</string>
+    <string name="jellyfin_session_expired">Your Jellyfin session is no longer valid. Sign in again in Connection Settings. (HTTP 401)</string>
     <string name="jellyfin_invalid_response">Failed to parse Jellyfin response.</string>
     <string name="jellyfin_disabled">Jellyfin integration is disabled in Settings.</string>
     <string name="jellyfin_invalid_credentials">Invalid Jellyfin username or password.</string>

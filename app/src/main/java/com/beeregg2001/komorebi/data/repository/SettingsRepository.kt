@@ -36,6 +36,9 @@ import com.beeregg2001.komorebi.data.network.HeaderProfileConfiguration
 import com.beeregg2001.komorebi.data.network.HeaderProfileTarget
 import com.beeregg2001.komorebi.data.network.legacyCloudflareProfile
 import com.beeregg2001.komorebi.data.api.jellyfin.isReady
+import com.beeregg2001.komorebi.data.api.jellyfin.toServerConfig
+import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinAuthHeader
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
@@ -1040,6 +1043,21 @@ class SettingsRepository @Inject constructor(
 
     suspend fun jellyfinSettingsSnapshot(): JellyfinSettingsSnapshot =
         context.dataStore.data.first().toJellyfinSettingsSnapshot()
+
+    suspend fun expireJellyfinSession(authorization: String, origin: String) = networkSettingsMutex.withLock {
+        context.dataStore.edit { settings ->
+            val config = settings.toJellyfinSettingsSnapshot().toServerConfig()
+            val url = config.normalizedUrl.toHttpUrlOrNull()
+            if (config.isReady && url != null &&
+                "${url.scheme}://${url.host}:${url.port}" == origin &&
+                JellyfinAuthHeader.build(config) == authorization
+            ) {
+                settings.remove(JELLYFIN_ACCESS_TOKEN)
+                settings.remove(JELLYFIN_USER_ID)
+                settings.syncAccount(KomorebiAccount(context))
+            }
+        }
+    }
 
     suspend fun saveJellyfinCredentials(
         url: String,

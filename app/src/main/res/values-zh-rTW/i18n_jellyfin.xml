@@ -19,6 +19,7 @@
     <string name="jellyfin_no_media_source">Jellyfin 未回傳可播放的媒體來源。</string>
     <string name="jellyfin_invalid_channel_id">Jellyfin 頻道 ID 無效。</string>
     <string name="jellyfin_auth_failed">Jellyfin 驗證失敗。</string>
+    <string name="jellyfin_session_expired">Jellyfin 登入已失效，請在連線設定中重新登入。（HTTP 401）</string>
     <string name="jellyfin_invalid_response">解析 Jellyfin 回應失敗。</string>
     <string name="jellyfin_disabled">Jellyfin 連動已在設定中停用。</string>
     <string name="jellyfin_invalid_credentials">Jellyfin 使用者名稱或密碼不正確。</string>

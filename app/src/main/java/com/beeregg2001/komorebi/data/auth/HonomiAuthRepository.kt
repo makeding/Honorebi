@@ -71,8 +71,10 @@ class HonomiAuthRepository @Inject constructor(
             HonomiSession(canonicalOrigin(origin), token, user.id, user.name).also {
                 currentCoroutineContext().ensureActive()
                 check(maySaveSession()) { "設定ページの有効期限が切れました。テレビで開き直してください。" }
-                sessionStore.save(it)
-                _session.value = it
+                synchronized(sessionStore) {
+                    sessionStore.save(it)
+                    _session.value = it
+                }
             }
         }
     }
@@ -82,8 +84,19 @@ class HonomiAuthRepository @Inject constructor(
     }
 
     fun logout() {
-        sessionStore.clear()
-        _session.value = null
+        synchronized(sessionStore) {
+            sessionStore.clear()
+            _session.value = null
+        }
+    }
+
+    fun expireSession(session: HonomiSession) {
+        synchronized(sessionStore) {
+            if (sessionStore.isCurrent(session)) {
+                sessionStore.clear()
+                _session.value = null
+            }
+        }
     }
 
     private suspend fun currentOrigin(): HttpUrl {
