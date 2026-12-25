@@ -33,6 +33,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import com.beeregg2001.komorebi.ui.components.HonorebiMark
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -112,8 +113,7 @@ internal fun AccountRecoveryLandingContent(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Image(
-                            painter = painterResource(id = R.drawable.honorebi_mark),
+                        HonorebiMark(
                             contentDescription = stringResource(id = R.string.app_name),
                             modifier = Modifier
                                 .size(32.dp)

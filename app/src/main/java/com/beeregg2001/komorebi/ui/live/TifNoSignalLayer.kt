@@ -33,6 +33,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.drawWithContent
+import com.beeregg2001.komorebi.ui.components.HonorebiMark
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.BlendMode
@@ -497,8 +498,7 @@ private fun HonorebiBounceLockup(
                         }
                     },
             )
-            Image(
-                painter = painterResource(id = R.drawable.honorebi_mark),
+            HonorebiMark(
                 contentDescription = null,
                 modifier = Modifier.size(76.dp),
             )

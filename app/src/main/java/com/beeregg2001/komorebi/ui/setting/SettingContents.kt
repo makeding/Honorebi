@@ -21,6 +21,7 @@ import androidx.compose.material.icons.automirrored.filled.Launch
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.*
 import androidx.compose.runtime.*
+import com.beeregg2001.komorebi.ui.components.HonorebiMark
 import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
@@ -1741,8 +1742,7 @@ fun AppInfoContent(
                         }
                 )
             } else {
-                Image(
-                    painter = painterResource(R.drawable.honorebi_mark),
+                HonorebiMark(
                     contentDescription = "Honorebi",
                     modifier = Modifier.size(112.dp)
                 )

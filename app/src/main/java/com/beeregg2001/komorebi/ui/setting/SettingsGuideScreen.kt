@@ -32,6 +32,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import com.beeregg2001.komorebi.ui.components.HonorebiMark
 import androidx.annotation.StringRes
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -101,8 +102,7 @@ internal fun SettingsGuideScreen(
             .padding(horizontal = 72.dp, vertical = 32.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Image(
-                painter = painterResource(R.drawable.honorebi_mark),
+            HonorebiMark(
                 contentDescription = null,
                 modifier = Modifier.size(60.dp),
             )

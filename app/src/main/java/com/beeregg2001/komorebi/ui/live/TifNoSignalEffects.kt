@@ -5,6 +5,7 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
+import com.beeregg2001.komorebi.ui.components.HonorebiMark
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -649,8 +650,7 @@ private fun AribScrollingColorBarsEffect(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Image(
-                        painter = painterResource(id = R.drawable.honorebi_mark),
+                    HonorebiMark(
                         contentDescription = null,
                         modifier = Modifier.size(40.dp),
                     )

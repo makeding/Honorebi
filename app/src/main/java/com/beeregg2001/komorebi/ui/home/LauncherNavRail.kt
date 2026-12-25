@@ -76,6 +76,7 @@ import androidx.tv.material3.Text
 import com.beeregg2001.komorebi.BuildConfig
 import com.beeregg2001.komorebi.R
 import com.beeregg2001.komorebi.common.safeRequestFocus
+import com.beeregg2001.komorebi.ui.components.HonorebiMark
 import com.beeregg2001.komorebi.ui.theme.KomorebiTheme
 import com.beeregg2001.komorebi.ui.theme.TvCardFocusBorderWidth
 import com.beeregg2001.komorebi.ui.theme.TvCardRadiusListRow
@@ -269,8 +270,7 @@ internal fun LauncherNavRail(
                     .fillMaxHeight(),
                 contentAlignment = Alignment.Center,
             ) {
-                Image(
-                    painter = painterResource(R.drawable.honorebi_mark),
+                HonorebiMark(
                     contentDescription = null,
                     modifier = Modifier.size(34.dp),
                 )
