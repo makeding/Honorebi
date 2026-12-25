@@ -75,6 +75,7 @@ class HonomiAuthRepository @Inject constructor(
                     sessionStore.save(it)
                     _session.value = it
                 }
+                settingsRepository.setHonomiSessionExpired(false)
             }
         }
     }
@@ -90,13 +91,15 @@ class HonomiAuthRepository @Inject constructor(
         }
     }
 
-    fun expireSession(session: HonomiSession) {
-        synchronized(sessionStore) {
+    suspend fun expireSession(session: HonomiSession) {
+        val expired = synchronized(sessionStore) {
             if (sessionStore.isCurrent(session)) {
                 sessionStore.clear()
                 _session.value = null
-            }
+                true
+            } else false
         }
+        if (expired) settingsRepository.setHonomiSessionExpired(true)
     }
 
     private suspend fun currentOrigin(): HttpUrl {

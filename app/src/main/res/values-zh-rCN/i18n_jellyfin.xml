@@ -20,6 +20,10 @@
     <string name="jellyfin_invalid_channel_id">Jellyfin 频道 ID 无效。</string>
     <string name="jellyfin_auth_failed">Jellyfin 认证失败。</string>
     <string name="jellyfin_session_expired">Jellyfin 登录已失效，请在连接设置中重新登录。（HTTP 401）</string>
+    <string name="session_expired_title">登录已失效</string>
+    <string name="session_expired_message">%1$s 的登录已失效，请重新登录。（HTTP 401）</string>
+    <string name="session_expired_sign_in">重新登录</string>
+    <string name="session_expired_later">稍后</string>
     <string name="jellyfin_invalid_response">解析 Jellyfin 响应失败。</string>
     <string name="jellyfin_disabled">Jellyfin 联动已在设置中禁用。</string>
     <string name="jellyfin_invalid_credentials">Jellyfin 用户名或密码不正确。</string>

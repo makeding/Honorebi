@@ -94,12 +94,12 @@ object NetworkModule {
                 try {
                     val response = chain.proceed(authenticated)
                     if (isSessionRequest && response.code == 401 && response.priorResponse == null) {
-                        authRepository.get().expireSession(session!!)
+                        runBlocking { authRepository.get().expireSession(session!!) }
                     }
                     response
                 } catch (failure: BackendApiException) {
                     if (isSessionRequest && failure.status == 401 && failure.safeCode == "BACKEND_AUTH_DENIED") {
-                        authRepository.get().expireSession(session!!)
+                        runBlocking { authRepository.get().expireSession(session!!) }
                     }
                     throw failure
                 }

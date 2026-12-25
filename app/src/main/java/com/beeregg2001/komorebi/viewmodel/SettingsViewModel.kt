@@ -160,6 +160,10 @@ class SettingsViewModel @Inject constructor(
     private val _dataRefreshRevision = MutableStateFlow(0)
     val dataRefreshRevision: StateFlow<Int> = _dataRefreshRevision.asStateFlow()
     val honomiSession: StateFlow<HonomiSession?> by lazy { honomiAuthRepository.get().session }
+    val expiredSessions = settingsRepository.expiredSessions
+    val jellyfinSessionSettings = settingsRepository.jellyfinSettings
+    fun dismissExpiredJellyfinSession() { viewModelScope.launch { settingsRepository.dismissJellyfinSessionExpired() } }
+    fun dismissExpiredHonomiSession() { viewModelScope.launch { settingsRepository.setHonomiSessionExpired(false) } }
     private val _honomiLoginInProgress = MutableStateFlow(false)
     val honomiLoginInProgress: StateFlow<Boolean> = _honomiLoginInProgress
 

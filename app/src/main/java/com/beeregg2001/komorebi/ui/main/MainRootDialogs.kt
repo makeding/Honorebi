@@ -459,9 +459,11 @@ fun MainRootDialogs(
 
     val setupViewModel: SettingsViewModel = androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel()
     val accountRecoveryState by setupViewModel.accountRecoveryState.collectAsState()
+    val expiredSessions by setupViewModel.expiredSessions.collectAsState(initial = false to false)
+    val hasExpiredSession = expiredSessions.first || expiredSessions.second
     var initialQrOpen by remember { mutableStateOf(false) }
-    LaunchedEffect(isSettingsInitialized, accountRecoveryState.isPending, state.isSettingsOpen, state.isSplashFinished) {
-        if (!isSettingsInitialized && !accountRecoveryState.isPending && !state.isSettingsOpen && state.isSplashFinished) {
+    LaunchedEffect(isSettingsInitialized, accountRecoveryState.isPending, state.isSettingsOpen, state.isSplashFinished, hasExpiredSession) {
+        if (!isSettingsInitialized && !accountRecoveryState.isPending && !state.isSettingsOpen && state.isSplashFinished && !hasExpiredSession) {
             initialQrOpen = true
         }
     }
@@ -471,7 +473,7 @@ fun MainRootDialogs(
             onImportPrevious = { setupViewModel.importSavedAccountAndSettings() },
             onStartFresh = { setupViewModel.startFreshFromAccountRecovery() },
         )
-    } else if ((!isSettingsInitialized || initialQrOpen) && !state.isSettingsOpen && state.isSplashFinished) {
+    } else if ((!isSettingsInitialized || initialQrOpen) && !state.isSettingsOpen && state.isSplashFinished && !hasExpiredSession) {
         val setupState by setupViewModel.connectionSetupState.collectAsState()
         val setupIp by setupViewModel.localIpAddress.collectAsState()
         com.beeregg2001.komorebi.ui.setting.ConnectionSetupDialog(
@@ -514,6 +516,10 @@ fun MainRootDialogs(
                 }
             }
         )
+    }
+
+    if ((state.isSplashFinished || hasExpiredSession) && !accountRecoveryState.isPending && !state.isSettingsOpen) {
+        SessionExpiredDialog(setupViewModel)
     }
 
     if (updateState is UpdateState.UpdateAvailable) {

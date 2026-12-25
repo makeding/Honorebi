@@ -432,6 +432,8 @@ class SettingsRepository @Inject constructor(
         val JELLYFIN_USER_ID = stringPreferencesKey("jellyfin_user_id")
         val JELLYFIN_ACCESS_TOKEN = stringPreferencesKey("jellyfin_access_token")
         val JELLYFIN_DEVICE_ID = stringPreferencesKey("jellyfin_device_id")
+        val JELLYFIN_SESSION_EXPIRED = booleanPreferencesKey("jellyfin_session_expired")
+        val HONOMI_SESSION_EXPIRED = booleanPreferencesKey("honomi_session_expired")
     }
 
     val isInitialized: Flow<Boolean> = context.dataStore.data
@@ -1044,6 +1046,21 @@ class SettingsRepository @Inject constructor(
     suspend fun jellyfinSettingsSnapshot(): JellyfinSettingsSnapshot =
         context.dataStore.data.first().toJellyfinSettingsSnapshot()
 
+    val expiredSessions: Flow<Pair<Boolean, Boolean>> = context.dataStore.data.map { settings ->
+        val jellyfin = settings[JELLYFIN_SESSION_EXPIRED] ?: (
+            !settings[JELLYFIN_USERNAME].isNullOrBlank() && settings[JELLYFIN_ACCESS_TOKEN].isNullOrBlank()
+        )
+        jellyfin to (settings[HONOMI_SESSION_EXPIRED] == true)
+    }
+
+    suspend fun setHonomiSessionExpired(expired: Boolean) {
+        context.dataStore.edit { it[HONOMI_SESSION_EXPIRED] = expired }
+    }
+
+    suspend fun dismissJellyfinSessionExpired() {
+        context.dataStore.edit { it[JELLYFIN_SESSION_EXPIRED] = false }
+    }
+
     suspend fun expireJellyfinSession(authorization: String, origin: String) = networkSettingsMutex.withLock {
         context.dataStore.edit { settings ->
             val config = settings.toJellyfinSettingsSnapshot().toServerConfig()
@@ -1054,6 +1071,7 @@ class SettingsRepository @Inject constructor(
             ) {
                 settings.remove(JELLYFIN_ACCESS_TOKEN)
                 settings.remove(JELLYFIN_USER_ID)
+                settings[JELLYFIN_SESSION_EXPIRED] = true
                 settings.syncAccount(KomorebiAccount(context))
             }
         }
@@ -1081,6 +1099,7 @@ class SettingsRepository @Inject constructor(
             settings[JELLYFIN_USERNAME] = username.trim()
             settings[JELLYFIN_USER_ID] = userId.trim()
             settings[JELLYFIN_ACCESS_TOKEN] = cleanToken
+            settings[JELLYFIN_SESSION_EXPIRED] = false
             settings[JELLYFIN_DEVICE_ID] = resolvedDeviceId
             settings.syncAccount(KomorebiAccount(context))
             snapshot = settings.toJellyfinSettingsSnapshot()
