@@ -22,10 +22,10 @@ enum class SmbSubtitleHorizontalAlign {
     RIGHT,
 }
 
-enum class SmbSubtitleStyle(val key: String, val label: Int) {
+enum class SmbSubtitleStyle(val key: String, val label: Int, val fontScale: Float = 1f) {
     PLAIN("PLAIN", R.string.video_subtitle_style_plain),
     OUTLINE("OUTLINE", R.string.video_subtitle_style_outline),
-    ARIB("ARIB", R.string.video_subtitle_style_arib),
+    ARIB("ARIB", R.string.video_subtitle_style_arib, fontScale = 1.35f),
     SYSTEM("SYSTEM", R.string.video_subtitle_style_system),
     BOX("BOX", R.string.video_subtitle_style_box);
 

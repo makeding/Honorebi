@@ -73,7 +73,7 @@ fun StandardSubtitleLayer(
                     } else {
                         view.setFixedTextSize(
                             android.util.TypedValue.COMPLEX_UNIT_SP,
-                            subtitleSize.fontSizeSp.toFloat(),
+                            subtitleSize.fontSizeSp * subtitleStyle.fontScale,
                         )
                     }
                     when (subtitleStyle) {
@@ -101,7 +101,7 @@ fun StandardSubtitleLayer(
                         SmbSubtitleStyle.ARIB -> view.setStyle(
                             CaptionStyleCompat(
                                 android.graphics.Color.WHITE,
-                                android.graphics.Color.BLACK,
+                                0x8F000000.toInt(),
                                 android.graphics.Color.TRANSPARENT,
                                 CaptionStyleCompat.EDGE_TYPE_OUTLINE,
                                 android.graphics.Color.BLACK,

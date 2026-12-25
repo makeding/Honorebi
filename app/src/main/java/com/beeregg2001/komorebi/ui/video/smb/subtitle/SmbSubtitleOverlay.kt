@@ -255,7 +255,7 @@ private fun SubtitleCueItem(
     } else {
         1f
     }
-    val effectiveScale = sysScale * cue.fontScale
+    val effectiveScale = sysScale * subtitleStyle.fontScale * cue.fontScale
     val textAlign = when (cue.horizontalAlign) {
         SmbSubtitleHorizontalAlign.LEFT -> TextAlign.Start
         SmbSubtitleHorizontalAlign.CENTER -> TextAlign.Center
@@ -358,7 +358,7 @@ private fun SubtitleCueItem(
                 Box(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
-                        .background(Color.Black, RoundedCornerShape(2.dp))
+                        .background(Color.Black.copy(alpha = 0.56f), RoundedCornerShape(2.dp))
                         .padding(horizontal = 10.dp, vertical = 4.dp),
                 ) {
                     CueGlyphText(

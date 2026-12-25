@@ -83,7 +83,7 @@ fun AssSubtitleOverlay(data: ByteArray, player: Player, shiftMs: Long, fontScale
     }
     val system = if (style == SmbSubtitleStyle.SYSTEM) rememberSystemCaptionStyle() else null
     val styleMode = assStyleMode(style, system?.enabled == true, system?.edgeType)
-    val scale = fontScale * (system?.takeIf { it.enabled }?.fontScale ?: 1f)
+    val scale = fontScale * style.fontScale * (system?.takeIf { it.enabled }?.fontScale ?: 1f)
     LaunchedEffect(handle, scale, styleMode) { native.setAssStyle(handle, scale, styleMode) }
     var origin by remember { mutableStateOf(Offset.Zero) }
     key(handle, player) {
@@ -106,7 +106,7 @@ fun AssSubtitleOverlay(data: ByteArray, player: Player, shiftMs: Long, fontScale
 fun AssEmbeddedSubtitleOverlay(controller: AssTrackController, player: Player, fontScale: Float, style: SmbSubtitleStyle, obstacles: List<Rect>, progress: Float, modifier: Modifier = Modifier) {
     val system = if (style == SmbSubtitleStyle.SYSTEM) rememberSystemCaptionStyle() else null
     val styleMode = assStyleMode(style, system?.enabled == true, system?.edgeType)
-    val scale = fontScale * (system?.takeIf { it.enabled }?.fontScale ?: 1f)
+    val scale = fontScale * style.fontScale * (system?.takeIf { it.enabled }?.fontScale ?: 1f)
     val revision by controller.revision.collectAsState()
     LaunchedEffect(controller, scale, styleMode) { controller.style(scale, styleMode) }
     var origin by remember { mutableStateOf(Offset.Zero) }

@@ -94,7 +94,7 @@ Java_com_beeregg2001_komorebi_NativeLib_setAssStyle(JNIEnv *, jobject, jlong han
     if (styleMode == 3 || styleMode == 4) {
         style.PrimaryColour = 0xFFFFFF00;
         style.SecondaryColour = 0xFFFFFF00;
-        style.OutlineColour = styleMode == 3 ? 0x00000000 : 0x00000052;
+        style.OutlineColour = styleMode == 3 ? 0x00000070 : 0x00000052;
         style.BackColour = 0x00000000;
         overrideFlags |= ASS_OVERRIDE_BIT_COLORS;
     }
