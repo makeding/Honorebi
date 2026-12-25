@@ -55,8 +55,16 @@ class AppUpdater @Inject constructor(
     @ApplicationContext private val context: Context,
     @Named("access") private val client: OkHttpClient = OkHttpClient(),
 ) {
-    internal constructor(context: Context, versionJsonUrl: String) : this(context) {
+    private var versionJsonUrl = VERSION_JSON_URL
+    private var nowMs: () -> Long = System::currentTimeMillis
+
+    internal constructor(
+        context: Context,
+        versionJsonUrl: String,
+        nowMs: () -> Long = System::currentTimeMillis,
+    ) : this(context) {
         this.versionJsonUrl = versionJsonUrl
+        this.nowMs = nowMs
     }
 
     private val installPreferences = context.getSharedPreferences("update_install", Context.MODE_PRIVATE)
@@ -65,8 +73,6 @@ class AppUpdater @Inject constructor(
     private val _updateState = MutableStateFlow(restoreInstallState())
     val updateState: StateFlow<UpdateState> = _updateState.asStateFlow()
 
-    private var versionJsonUrl = VERSION_JSON_URL
-
     // ★ 修正: 引数に receiveBetaUpdates フラグを追加し、デフォルトは false (Stable) とする
     suspend fun checkForUpdates(receiveBetaUpdates: Boolean = false, userInitiated: Boolean = false) = withContext(Dispatchers.IO) {
         if (!checkMutex.tryLock()) return@withContext
@@ -74,6 +80,9 @@ class AppUpdater @Inject constructor(
             if (isInstallPending()) return@withContext
             val previousState = _updateState.value
             if (!userInitiated && previousState is UpdateState.Error && previousState.installationFailure) {
+                return@withContext
+            }
+            if (!userInitiated && isAutoCheckInCooldown(receiveBetaUpdates)) {
                 return@withContext
             }
             if (userInitiated && previousState is UpdateState.Error) clearFailedInstall()
@@ -113,6 +122,7 @@ class AppUpdater @Inject constructor(
                 } else {
                     _updateState.value = UpdateState.UpToDate
                 }
+                recordSuccessfulCheck(receiveBetaUpdates)
             } else {
                 _updateState.value = UpdateState.Error(context.getString(R.string.updater_check_failed))
             }
@@ -376,8 +386,27 @@ class AppUpdater @Inject constructor(
         _updateState.compareAndSet(update, UpdateState.Idle)
     }
 
+    private fun isAutoCheckInCooldown(receiveBetaUpdates: Boolean): Boolean {
+        val lastCheckMs = installPreferences.getLong(KEY_LAST_CHECK_MS, 0L)
+        if (lastCheckMs <= 0L) return false
+        val lastBeta = installPreferences.getBoolean(KEY_LAST_CHECK_BETA, false)
+        if (lastBeta != receiveBetaUpdates) return false
+        val elapsedMs = nowMs() - lastCheckMs
+        return elapsedMs in 0 until AUTO_CHECK_INTERVAL_MS
+    }
+
+    private fun recordSuccessfulCheck(receiveBetaUpdates: Boolean) {
+        installPreferences.edit()
+            .putLong(KEY_LAST_CHECK_MS, nowMs())
+            .putBoolean(KEY_LAST_CHECK_BETA, receiveBetaUpdates)
+            .apply()
+    }
+
     internal companion object {
         const val INSTALL_RESULT_ACTION = "com.beeregg2001.komorebi.UPDATE_INSTALL_RESULT"
         private const val VERSION_JSON_URL = "https://raw.githubusercontent.com/makeding/Honorebi/main/version.json"
+        internal const val AUTO_CHECK_INTERVAL_MS = 12L * 60 * 60 * 1000
+        private const val KEY_LAST_CHECK_MS = "last_update_check_ms"
+        private const val KEY_LAST_CHECK_BETA = "last_update_check_beta"
     }
 }

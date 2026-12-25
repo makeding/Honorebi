@@ -109,7 +109,7 @@ internal fun SessionExpiredDialog(viewModel: SettingsViewModel) {
                 }
                 ThemedDialogSurface(width = 520.dp) {
                     Text(
-                        stringResource(R.string.session_expired_title),
+                        stringResource(R.string.session_expired_title, service),
                         style = MaterialTheme.typography.headlineSmall,
                         fontWeight = FontWeight.Bold,
                         color = colors.textPrimary,

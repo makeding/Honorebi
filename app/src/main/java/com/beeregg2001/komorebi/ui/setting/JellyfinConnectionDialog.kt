@@ -66,13 +66,13 @@ fun JellyfinConnectionDialog(
         if (initialUsername.isNotBlank() && hostLabel.isNotBlank()) "$initialUsername @ $hostLabel"
         else hostLabel.ifBlank { context.getString(R.string.setting_text_975e90dbbccd) }
     }
-    val statusText = error ?: when {
+    val statusText: String? = error ?: when {
         quickCode != null -> context.getString(R.string.setting_jellyfin_quick_code, quickCode)
         quickJob != null -> context.getString(R.string.setting_text_7e24d4c1ad6b)
         saving -> context.getString(R.string.setting_text_e3d87a18ab2d)
         normalizedUrl.isBlank() -> context.getString(R.string.setting_text_5ba29cec2856)
         isConnected -> context.getString(R.string.setting_jellyfin_connected_to, connectedSummary)
-        else -> context.getString(R.string.setting_text_7d02ab5ea209)
+        else -> null
     }
     val isWarningStatus = error != null || normalizedUrl.isBlank()
 
@@ -92,18 +92,61 @@ fun JellyfinConnectionDialog(
     ) {
         ThemedDialogSurface(width = 620.dp) {
             Column(modifier = Modifier.heightIn(max = 540.dp)) {
-                Text(
-                    context.getString(R.string.setting_text_f92e5c91ca76),
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold,
-                )
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    context.getString(R.string.setting_jellyfin_server_url, normalizedUrl.ifBlank { initialUrl }),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = colors.textSecondary,
-                )
-                Spacer(Modifier.height(10.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                        Text(
+                            context.getString(R.string.setting_text_f92e5c91ca76),
+                            style = MaterialTheme.typography.headlineSmall,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            context.getString(R.string.setting_jellyfin_server_url, normalizedUrl.ifBlank { initialUrl }),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = colors.textSecondary,
+                        )
+                    }
+                    DialogActionButton(
+                        role = DialogActionRole.Secondary,
+                        enabled = normalizedUrl.isNotBlank() && !saving,
+                        onClick = {
+                            if (quickJob != null) {
+                                quickJob?.cancel(); quickJob = null; quickCode = null
+                            } else {
+                                error = null
+                                quickJob = scope.launch {
+                                    try {
+                                        val session = onQuickStart(normalizedUrl)
+                                        quickCode = session.code
+                                        val connected = kotlinx.coroutines.withTimeoutOrNull(600_000) {
+                                            while (true) {
+                                                delay(5000)
+                                                if (onQuickPoll(session)) break
+                                            }
+                                            true
+                                        } ?: false
+                                        if (connected) { isClosing = true; onDismiss() }
+                                        else error = context.getString(R.string.setting_text_17ccb5de9ba6)
+                                    } catch (cancelled: CancellationException) {
+                                        throw cancelled
+                                    } catch (failure: Exception) {
+                                        error = failure.message ?: context.getString(R.string.setting_text_ecfe31c2fae0)
+                                    } finally { quickCode = null; quickJob = null }
+                                }
+                            }
+                        },
+                    ) {
+                        Text(
+                            if (quickJob != null) context.getString(R.string.setting_text_e2cd1711cd80)
+                            else context.getString(R.string.setting_text_3344ddaead10)
+                        )
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
 
                 Column(
                     modifier = Modifier
@@ -139,57 +182,24 @@ fun JellyfinConnectionDialog(
                     }
                 }
 
-                Spacer(Modifier.height(8.dp))
-
-                DialogActionButton(
-                    role = DialogActionRole.Secondary,
-                    enabled = normalizedUrl.isNotBlank() && !saving,
-                    onClick = {
-                        if (quickJob != null) {
-                            quickJob?.cancel(); quickJob = null; quickCode = null
-                        } else {
-                            error = null
-                            quickJob = scope.launch {
-                                try {
-                                    val session = onQuickStart(normalizedUrl)
-                                    quickCode = session.code
-                                    val connected = kotlinx.coroutines.withTimeoutOrNull(600_000) {
-                                        while (true) {
-                                            delay(5000)
-                                            if (onQuickPoll(session)) break
-                                        }
-                                        true
-                                    } ?: false
-                                    if (connected) { isClosing = true; onDismiss() }
-                                    else error = context.getString(R.string.setting_text_17ccb5de9ba6)
-                                } catch (cancelled: CancellationException) {
-                                    throw cancelled
-                                } catch (failure: Exception) {
-                                    error = failure.message ?: context.getString(R.string.setting_text_ecfe31c2fae0)
-                                } finally { quickCode = null; quickJob = null }
-                            }
-                        }
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                ) { Text(if (quickJob != null) context.getString(R.string.setting_text_e2cd1711cd80) else context.getString(R.string.setting_text_3344ddaead10)) }
-
-                Spacer(Modifier.height(8.dp))
-
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 36.dp)
-                        .testTag("jellyfin-status"),
-                    contentAlignment = Alignment.CenterStart,
-                ) {
-                    Text(
-                        text = statusText,
-                        color = if (isWarningStatus) colors.danger else colors.textSecondary,
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
+                if (statusText != null) {
+                    Spacer(Modifier.height(10.dp))
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 24.dp)
+                            .testTag("jellyfin-status"),
+                        contentAlignment = Alignment.CenterStart,
+                    ) {
+                        Text(
+                            text = statusText,
+                            color = if (isWarningStatus) colors.danger else colors.textSecondary,
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    }
                 }
 
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(16.dp))
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),

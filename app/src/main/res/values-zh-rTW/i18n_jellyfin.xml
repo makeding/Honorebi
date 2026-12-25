@@ -20,7 +20,7 @@
     <string name="jellyfin_invalid_channel_id">Jellyfin 頻道 ID 無效。</string>
     <string name="jellyfin_auth_failed">Jellyfin 驗證失敗。</string>
     <string name="jellyfin_session_expired">Jellyfin 登入已失效，請在連線設定中重新登入。（HTTP 401）</string>
-    <string name="session_expired_title">登入已失效</string>
+    <string name="session_expired_title">%1$s 登入已失效</string>
     <string name="session_expired_message">%1$s 的登入已失效，請重新登入。（HTTP 401）</string>
     <string name="session_expired_sign_in">重新登入</string>
     <string name="session_expired_later">稍後</string>

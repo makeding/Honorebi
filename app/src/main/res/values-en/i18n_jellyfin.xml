@@ -20,7 +20,7 @@
     <string name="jellyfin_invalid_channel_id">Invalid Jellyfin channel ID.</string>
     <string name="jellyfin_auth_failed">Jellyfin authentication failed.</string>
     <string name="jellyfin_session_expired">Your Jellyfin session is no longer valid. Sign in again in Connection Settings. (HTTP 401)</string>
-    <string name="session_expired_title">Session expired</string>
+    <string name="session_expired_title">%1$s session expired</string>
     <string name="session_expired_message">Your %1$s session is no longer valid. Sign in again. (HTTP 401)</string>
     <string name="session_expired_sign_in">Sign in</string>
     <string name="session_expired_later">Later</string>

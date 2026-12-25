@@ -90,4 +90,46 @@ class AppUpdaterAutomaticCheckTest {
             assertEquals(0, server.requestCount)
         }
     }
+
+    @Test fun automaticCheckIsThrottledDuringCooldownAndRunsAfterInterval() = runBlocking {
+        preferences.edit().clear().commit()
+        var currentTimeMs = 1_000_000L
+        MockWebServer().use { server ->
+            val updater = AppUpdater(context, server.url("/version.json").toString()) { currentTimeMs }
+            val manifest = """{"versionCode":0,"versionName":"current","releaseNotes":"notes","apkUrl":"https://example.test/app.apk"}"""
+            server.enqueue(MockResponse().setBody(manifest))
+            updater.checkForUpdates(receiveBetaUpdates = false)
+            assertEquals(1, server.requestCount)
+
+            currentTimeMs += AppUpdater.AUTO_CHECK_INTERVAL_MS - 1L
+            updater.checkForUpdates(receiveBetaUpdates = false)
+            assertEquals(1, server.requestCount)
+
+            currentTimeMs += 1L
+            server.enqueue(MockResponse().setBody(manifest))
+            updater.checkForUpdates(receiveBetaUpdates = false)
+            assertEquals(2, server.requestCount)
+        }
+    }
+
+    @Test fun manualCheckAndChannelChangeBypassCooldown() = runBlocking {
+        preferences.edit().clear().commit()
+        var currentTimeMs = 2_000_000L
+        MockWebServer().use { server ->
+            val updater = AppUpdater(context, server.url("/version.json").toString()) { currentTimeMs }
+            val manifest = """{"versionCode":0,"versionName":"current","releaseNotes":"notes","apkUrl":"https://example.test/app.apk"}"""
+            server.enqueue(MockResponse().setBody(manifest))
+            updater.checkForUpdates(receiveBetaUpdates = false)
+            assertEquals(1, server.requestCount)
+
+            currentTimeMs += 5_000L
+            server.enqueue(MockResponse().setBody(manifest))
+            updater.checkForUpdates(receiveBetaUpdates = false, userInitiated = true)
+            assertEquals(2, server.requestCount)
+
+            server.enqueue(MockResponse().setBody(manifest))
+            updater.checkForUpdates(receiveBetaUpdates = true)
+            assertEquals(3, server.requestCount)
+        }
+    }
 }

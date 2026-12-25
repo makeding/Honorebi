@@ -20,7 +20,7 @@
     <string name="jellyfin_invalid_channel_id">Jellyfin のチャンネル ID が不正です。</string>
     <string name="jellyfin_auth_failed">Jellyfin の認証に失敗しました。</string>
     <string name="jellyfin_session_expired">Jellyfin のログインが無効になりました。接続設定から再ログインしてください。(HTTP 401)</string>
-    <string name="session_expired_title">ログインの有効期限切れ</string>
+    <string name="session_expired_title">%1$s のログイン期限切れ</string>
     <string name="session_expired_message">%1$s のログインが無効になりました。もう一度ログインしてください。(HTTP 401)</string>
     <string name="session_expired_sign_in">再ログイン</string>
     <string name="session_expired_later">後で</string>
