@@ -9,16 +9,22 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.tv.material3.MaterialTheme
+import androidx.tv.material3.Surface
+import androidx.tv.material3.SurfaceDefaults
 import androidx.tv.material3.Text
 import com.beeregg2001.komorebi.common.safeRequestFocus
 import com.beeregg2001.komorebi.data.ConnectionSourcePolicy
@@ -27,6 +33,7 @@ import com.beeregg2001.komorebi.ui.components.DialogActionRole
 import com.beeregg2001.komorebi.ui.components.DialogBackdropScrim
 import com.beeregg2001.komorebi.ui.components.ThemedDialogSurface
 import com.beeregg2001.komorebi.ui.theme.KomorebiTheme
+import com.beeregg2001.komorebi.ui.theme.tnum
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -56,7 +63,14 @@ fun JellyfinConnectionDialog(
     val scope = rememberCoroutineScope()
     val scrollState = rememberScrollState()
     val usernameFocus = remember { FocusRequester() }
+    val quickCancelFocus = remember { FocusRequester() }
     LaunchedEffect(Unit) { delay(150); usernameFocus.safeRequestFocus() }
+    LaunchedEffect(quickJob != null) {
+        if (quickJob != null) {
+            delay(100)
+            quickCancelFocus.safeRequestFocus()
+        }
+    }
 
     val canSubmit = normalizedUrl.isNotBlank() && username.isNotBlank()
     val hostLabel = remember(initialUrl) {
@@ -67,7 +81,7 @@ fun JellyfinConnectionDialog(
         else hostLabel.ifBlank { context.getString(R.string.setting_text_975e90dbbccd) }
     }
     val statusText: String? = error ?: when {
-        quickCode != null -> context.getString(R.string.setting_jellyfin_quick_code, quickCode)
+        quickCode != null -> null
         quickJob != null -> context.getString(R.string.setting_text_7e24d4c1ad6b)
         saving -> context.getString(R.string.setting_text_e3d87a18ab2d)
         normalizedUrl.isBlank() -> context.getString(R.string.setting_text_5ba29cec2856)
@@ -97,26 +111,16 @@ fun JellyfinConnectionDialog(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
-                        Text(
-                            context.getString(R.string.setting_text_f92e5c91ca76),
-                            style = MaterialTheme.typography.headlineSmall,
-                            fontWeight = FontWeight.Bold,
-                        )
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            context.getString(R.string.setting_jellyfin_server_url, normalizedUrl.ifBlank { initialUrl }),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = colors.textSecondary,
-                        )
-                    }
-                    DialogActionButton(
-                        role = DialogActionRole.Secondary,
-                        enabled = normalizedUrl.isNotBlank() && !saving,
-                        onClick = {
-                            if (quickJob != null) {
-                                quickJob?.cancel(); quickJob = null; quickCode = null
-                            } else {
+                    Text(
+                        context.getString(R.string.setting_text_f92e5c91ca76),
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    if (quickJob == null) {
+                        DialogActionButton(
+                            role = DialogActionRole.Secondary,
+                            enabled = normalizedUrl.isNotBlank() && !saving,
+                            onClick = {
                                 error = null
                                 quickJob = scope.launch {
                                     try {
@@ -137,65 +141,115 @@ fun JellyfinConnectionDialog(
                                         error = failure.message ?: context.getString(R.string.setting_text_ecfe31c2fae0)
                                     } finally { quickCode = null; quickJob = null }
                                 }
-                            }
-                        },
-                    ) {
-                        Text(
-                            if (quickJob != null) context.getString(R.string.setting_text_e2cd1711cd80)
-                            else context.getString(R.string.setting_text_3344ddaead10)
-                        )
+                            },
+                        ) {
+                            Text(context.getString(R.string.setting_text_3344ddaead10))
+                        }
                     }
                 }
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    context.getString(R.string.setting_jellyfin_server_url, normalizedUrl.ifBlank { initialUrl }),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colors.textSecondary,
+                )
                 Spacer(Modifier.height(12.dp))
 
-                Column(
-                    modifier = Modifier
-                        .weight(1f, fill = false)
-                        .verticalScroll(scrollState),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(
-                            context.getString(R.string.setting_text_7d25d9bcaa8b),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = colors.textSecondary,
-                        )
-                        DialogTextField(
-                            value = username,
-                            onValueChange = { if (!saving) { username = it; error = null } },
-                            placeholder = context.getString(R.string.setting_text_7d25d9bcaa8b),
-                            focusRequester = usernameFocus,
-                        )
-                    }
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(
-                            context.getString(R.string.setting_text_a9694dc2e83b),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = colors.textSecondary,
-                        )
-                        DialogTextField(
-                            value = password,
-                            onValueChange = { if (!saving) { password = it; error = null } },
-                            placeholder = context.getString(R.string.setting_text_e2d5ec499eca),
-                            isPassword = true,
-                        )
-                    }
-                }
-
-                if (statusText != null) {
-                    Spacer(Modifier.height(10.dp))
-                    Box(
+                if (quickJob != null) {
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        colors = SurfaceDefaults.colors(containerColor = colors.surfaceElevated),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(min = 24.dp)
                             .testTag("jellyfin-status"),
-                        contentAlignment = Alignment.CenterStart,
                     ) {
-                        Text(
-                            text = statusText,
-                            color = if (isWarningStatus) colors.danger else colors.textSecondary,
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 24.dp, vertical = 28.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(14.dp),
+                        ) {
+                            if (quickCode != null) {
+                                Text(
+                                    text = quickCode!!.chunked(3).joinToString(" "),
+                                    style = MaterialTheme.typography.displayLarge.tnum,
+                                    fontSize = 64.sp,
+                                    lineHeight = 72.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    letterSpacing = 10.sp,
+                                    color = colors.accent,
+                                    textAlign = TextAlign.Center,
+                                )
+                                Text(
+                                    text = context.getString(R.string.setting_jellyfin_quick_code, quickCode),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = colors.textSecondary,
+                                    textAlign = TextAlign.Center,
+                                )
+                            } else {
+                                androidx.compose.material3.CircularProgressIndicator(
+                                    modifier = Modifier.size(40.dp),
+                                )
+                                Text(
+                                    text = context.getString(R.string.setting_text_7e24d4c1ad6b),
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = colors.textSecondary,
+                                    textAlign = TextAlign.Center,
+                                )
+                            }
+                        }
+                    }
+                } else {
+                    Column(
+                        modifier = Modifier
+                            .weight(1f, fill = false)
+                            .verticalScroll(scrollState),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(
+                                context.getString(R.string.setting_text_7d25d9bcaa8b),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = colors.textSecondary,
+                            )
+                            DialogTextField(
+                                value = username,
+                                onValueChange = { if (!saving) { username = it; error = null } },
+                                placeholder = context.getString(R.string.setting_text_7d25d9bcaa8b),
+                                focusRequester = usernameFocus,
+                            )
+                        }
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(
+                                context.getString(R.string.setting_text_a9694dc2e83b),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = colors.textSecondary,
+                            )
+                            DialogTextField(
+                                value = password,
+                                onValueChange = { if (!saving) { password = it; error = null } },
+                                placeholder = context.getString(R.string.setting_text_e2d5ec499eca),
+                                isPassword = true,
+                            )
+                        }
+                    }
+
+                    if (statusText != null) {
+                        Spacer(Modifier.height(10.dp))
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 24.dp)
+                                .testTag("jellyfin-status"),
+                            contentAlignment = Alignment.CenterStart,
+                        ) {
+                            Text(
+                                text = statusText,
+                                color = if (isWarningStatus) colors.danger else colors.textSecondary,
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                        }
                     }
                 }
 
@@ -205,54 +259,79 @@ fun JellyfinConnectionDialog(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    DialogActionButton(
-                        role = DialogActionRole.Secondary,
-                        onClick = { isClosing = true; onDismiss() },
-                        modifier = Modifier.weight(1f),
-                        enabled = !saving,
-                    ) { Text(stringResource(R.string.setting_text_269b0f92e460)) }
-
-                    if (isConnected) {
+                    if (quickJob != null) {
                         DialogActionButton(
-                            role = DialogActionRole.Destructive,
+                            role = DialogActionRole.Secondary,
                             onClick = {
+                                quickJob?.cancel()
+                                quickJob = null
+                                quickCode = null
+                                scope.launch { delay(100); usernameFocus.safeRequestFocus() }
+                            },
+                            modifier = Modifier.weight(1f).focusRequester(quickCancelFocus),
+                        ) { Text(context.getString(R.string.setting_text_e2cd1711cd80)) }
+
+                        DialogActionButton(
+                            role = DialogActionRole.Secondary,
+                            onClick = {
+                                quickJob?.cancel()
+                                quickJob = null
+                                quickCode = null
                                 isClosing = true
-                                onDisconnect()
                                 onDismiss()
                             },
-                            modifier = Modifier.weight(1f).testTag("jellyfin-disconnect"),
+                            modifier = Modifier.weight(1f),
+                        ) { Text(stringResource(R.string.setting_text_269b0f92e460)) }
+                    } else {
+                        DialogActionButton(
+                            role = DialogActionRole.Secondary,
+                            onClick = { isClosing = true; onDismiss() },
+                            modifier = Modifier.weight(1f),
                             enabled = !saving,
-                        ) { Text(stringResource(R.string.setting_text_092575584aa9)) }
-                    }
+                        ) { Text(stringResource(R.string.setting_text_269b0f92e460)) }
 
-                    DialogActionButton(
-                        role = DialogActionRole.Primary,
-                        onClick = {
-                            if (!canSubmit) return@DialogActionButton
-                            saving = true
-                            error = null
-                            scope.launch {
-                                try {
-                                    onConnect(normalizedUrl, username, password, "")
-                                        .onSuccess {
-                                            isClosing = true
-                                            onDismiss()
-                                        }
-                                        .onFailure { err ->
-                                            error = err.message ?: context.getString(R.string.setting_text_7d6a75d6eb53)
-                                        }
-                                } catch (cancelled: CancellationException) {
-                                    throw cancelled
-                                } catch (_: Exception) {
-                                    error = context.getString(R.string.setting_text_7d6a75d6eb53)
-                                } finally {
-                                    saving = false
+                        if (isConnected) {
+                            DialogActionButton(
+                                role = DialogActionRole.Destructive,
+                                onClick = {
+                                    isClosing = true
+                                    onDisconnect()
+                                    onDismiss()
+                                },
+                                modifier = Modifier.weight(1f).testTag("jellyfin-disconnect"),
+                                enabled = !saving,
+                            ) { Text(stringResource(R.string.setting_text_092575584aa9)) }
+                        }
+
+                        DialogActionButton(
+                            role = DialogActionRole.Primary,
+                            onClick = {
+                                if (!canSubmit) return@DialogActionButton
+                                saving = true
+                                error = null
+                                scope.launch {
+                                    try {
+                                        onConnect(normalizedUrl, username, password, "")
+                                            .onSuccess {
+                                                isClosing = true
+                                                onDismiss()
+                                            }
+                                            .onFailure { err ->
+                                                error = err.message ?: context.getString(R.string.setting_text_7d6a75d6eb53)
+                                            }
+                                    } catch (cancelled: CancellationException) {
+                                        throw cancelled
+                                    } catch (_: Exception) {
+                                        error = context.getString(R.string.setting_text_7d6a75d6eb53)
+                                    } finally {
+                                        saving = false
+                                    }
                                 }
-                            }
-                        },
-                        modifier = Modifier.weight(1f).testTag("jellyfin-connect"),
-                        enabled = !saving && quickJob == null && canSubmit,
-                    ) { Text(if (saving) context.getString(R.string.setting_text_281e2ad74aa2) else context.getString(R.string.setting_text_af988131e745)) }
+                            },
+                            modifier = Modifier.weight(1f).testTag("jellyfin-connect"),
+                            enabled = !saving && canSubmit,
+                        ) { Text(if (saving) context.getString(R.string.setting_text_281e2ad74aa2) else context.getString(R.string.setting_text_af988131e745)) }
+                    }
                 }
             }
         }

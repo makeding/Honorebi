@@ -47,10 +47,11 @@ class NetworkClientResourcesTest {
         val cloudflareAccess = CloudflareAccessInterceptor(settingsRepository)
         val pool = ConnectionPool()
 
-        val access = NetworkModule.provideAccessOkHttpClient(cloudflareAccess, pool)
+        val access = NetworkModule.provideAccessOkHttpClient(settingsRepository, cloudflareAccess, pool)
         val image = NetworkModule.provideImageOkHttpClient(settingsRepository, cloudflareAccess, pool)
 
-        assertEquals(listOf(cloudflareAccess), access.interceptors)
+        assertEquals(2, access.interceptors.size)
+        assertEquals(cloudflareAccess, access.interceptors.last())
         assertEquals(listOf(cloudflareAccess), access.networkInterceptors)
         assertEquals(1, image.interceptors.size)
         assertEquals(listOf(cloudflareAccess), image.networkInterceptors)
