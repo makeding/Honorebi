@@ -1,21 +1,22 @@
 {
-  "versionCode": 50,
-  "versionName": "1.2.13-huggy",
-  "releaseNotes": "Honorebi 1.2.13。SMB接続テスト・再生・タイトル表示と字幕機能（ASS/SRT外部字幕・自動マッチング・タイミング調整・スタイル設定）を強化し、SMB視聴履歴とサムネイル取得、視聴履歴の個別削除（HonomiTVアカウント同期対応）、SMBフォルダ単位の「視聴履歴を記録しない」設定、ホーム「続きから見る」の完了済み除外および長押しメニューの操作性を改善しました。",
-  "apkUrl": "https://github.com/makeding/Honorebi/releases/download/v1.2.13-huggy/app-universal-release.apk",
+  "versionCode": 67,
+  "versionName": "1.3.0-huggy",
+  "releaseNotes": "Honorebi 1.3.0。Jellyfin 統合（ライブTV・VOD・音楽/カラオケ・同期歌詞/フリガナ対応）、libass による ASS 字幕レンダリングと字幕スタイル強化、自動 CM スキップ、EPGStation v2 対応、ホーム「続きから見る」および各種カードの長押しアクションメニュー拡充、x86_64 対応、および多数のフォーカス・安定性改善を行いました。",
+  "apkUrl": "https://github.com/makeding/Honorebi/releases/download/v1.3.0-huggy/app-universal-release.apk",
   "apkUrls": {
-    "arm64-v8a": "https://github.com/makeding/Honorebi/releases/download/v1.2.13-huggy/app-arm64-v8a-release.apk",
-    "armeabi-v7a": "https://github.com/makeding/Honorebi/releases/download/v1.2.13-huggy/app-armeabi-v7a-release.apk"
+    "arm64-v8a": "https://github.com/makeding/Honorebi/releases/download/v1.3.0-huggy/app-arm64-v8a-release.apk",
+    "armeabi-v7a": "https://github.com/makeding/Honorebi/releases/download/v1.3.0-huggy/app-armeabi-v7a-release.apk",
+    "x86_64": "https://github.com/makeding/Honorebi/releases/download/v1.3.0-huggy/app-x86_64-release.apk"
   },
   "beta": {
-    "versionCode": 66,
-    "versionName": "1.3.0-beta13-huggy",
-    "releaseNotes": "Honorebi 1.3.0 beta13。SMB ブラウザでファイル数が多いフォルダや再生終了後の復帰時に発生していたソート・重複キーによるクラッシュを修正し、異常エントリへの耐性を向上しました。また、録画一覧での放送中シリーズ詳細表示・マイリストの録画済み絞り込み、Jellyfin ライブラリのシリーズ詳細フォーカスと画像読み込み、接続ソース表示とダイアログレイアウトを改善しました。",
-    "apkUrl": "https://github.com/makeding/Honorebi/releases/download/v1.3.0-beta13-huggy/app-universal-release.apk",
+    "versionCode": 67,
+    "versionName": "1.3.0-huggy",
+    "releaseNotes": "Honorebi 1.3.0。Jellyfin 統合（ライブTV・VOD・音楽/カラオケ・同期歌詞/フリガナ対応）、libass による ASS 字幕レンダリングと字幕スタイル強化、自動 CM スキップ、EPGStation v2 対応、ホーム「続きから見る」および各種カードの長押しアクションメニュー拡充、x86_64 対応、および多数のフォーカス・安定性改善を行いました。",
+    "apkUrl": "https://github.com/makeding/Honorebi/releases/download/v1.3.0-huggy/app-universal-release.apk",
     "apkUrls": {
-      "arm64-v8a": "https://github.com/makeding/Honorebi/releases/download/v1.3.0-beta13-huggy/app-arm64-v8a-release.apk",
-      "armeabi-v7a": "https://github.com/makeding/Honorebi/releases/download/v1.3.0-beta13-huggy/app-armeabi-v7a-release.apk",
-      "x86_64": "https://github.com/makeding/Honorebi/releases/download/v1.3.0-beta13-huggy/app-x86_64-release.apk"
+      "arm64-v8a": "https://github.com/makeding/Honorebi/releases/download/v1.3.0-huggy/app-arm64-v8a-release.apk",
+      "armeabi-v7a": "https://github.com/makeding/Honorebi/releases/download/v1.3.0-huggy/app-armeabi-v7a-release.apk",
+      "x86_64": "https://github.com/makeding/Honorebi/releases/download/v1.3.0-huggy/app-x86_64-release.apk"
     }
   }
 }
