@@ -71,7 +71,7 @@ internal fun SessionExpiredDialog(viewModel: SettingsViewModel) {
             onConnect = { url, username, password, token ->
                 viewModel.connectJellyfin(url, username, password, token).map { Unit }
             },
-            onDisconnect = { viewModel.disconnectJellyfin() },
+            onDisconnect = { viewModel.disconnectJellyfin(); Unit },
             onQuickStart = { viewModel.startJellyfinQuickConnect(it) },
             onQuickPoll = { viewModel.pollJellyfinQuickConnect(it) },
         )
