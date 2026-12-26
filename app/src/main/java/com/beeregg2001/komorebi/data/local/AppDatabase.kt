@@ -17,7 +17,7 @@ import com.beeregg2001.komorebi.data.local.entity.*
         EpgChannelEntity::class,
         EpgProgramEntity::class
     ],
-    version = 15,
+    version = 16,
     exportSchema = false
 )
 @TypeConverters(Converters::class)
@@ -31,4 +31,8 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun syncMetaDao(): SyncMetaDao
 
     abstract fun epgDao(): EpgDao
+
+    companion object {
+        const val DEFAULT_PROFILE_ID = "default"
+    }
 }

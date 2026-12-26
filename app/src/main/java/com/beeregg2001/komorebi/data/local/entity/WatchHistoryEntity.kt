@@ -1,11 +1,15 @@
 package com.beeregg2001.komorebi.data.local.entity
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
-import androidx.room.PrimaryKey
+import com.beeregg2001.komorebi.data.local.AppDatabase
 
-@Entity(tableName = "watch_history")
+@Entity(
+    tableName = "watch_history",
+    primaryKeys = ["profileId", "id"],
+)
 data class WatchHistoryEntity(
-    @PrimaryKey val id: Int,
+    val id: Int,
     val title: String,
     val description: String,
     val detailJson: String?, // ★ MapからStringに変更し、JSONとして保存する
@@ -19,5 +23,7 @@ data class WatchHistoryEntity(
     val tileRows: Int = 1,
     val tileInterval: Double = 10.0,
     val tileWidth: Int = 320,
-    val tileHeight: Int = 180
+    val tileHeight: Int = 180,
+    @ColumnInfo(defaultValue = "'default'")
+    val profileId: String = AppDatabase.DEFAULT_PROFILE_ID,
 )

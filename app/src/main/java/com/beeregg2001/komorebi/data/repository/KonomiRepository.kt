@@ -10,6 +10,7 @@ import com.beeregg2001.komorebi.data.api.HistorySyncBackendTarget
 import com.beeregg2001.komorebi.data.api.KonomiApi
 import com.beeregg2001.komorebi.data.auth.HonomiSession
 import com.beeregg2001.komorebi.data.auth.HonomiSessionStore
+import com.beeregg2001.komorebi.data.local.AppDatabase
 import com.beeregg2001.komorebi.data.model.*
 import com.google.gson.JsonArray
 import com.google.gson.JsonObject
@@ -52,8 +53,39 @@ class KonomiRepository @Inject constructor(
     private var jikkyoChannelsCache: JSONArray? = null
 
     private val mylistPrefs = context.getSharedPreferences("komorebi_mylist", Context.MODE_PRIVATE)
-    private val _mylistEntries = MutableStateFlow(loadLocalMylist())
+    private val mylistLock = Any()
+    private var activeProfileId: String = DEFAULT_PROFILE_ID
+    private val _mylistEntries = MutableStateFlow<List<MylistEntry>>(emptyList())
     val mylistEntries: StateFlow<List<MylistEntry>> = _mylistEntries.asStateFlow()
+
+    init {
+        synchronized(mylistLock) {
+            migrateLegacyMylistLocked()
+            _mylistEntries.value = loadLocalMylistLocked(activeProfileId)
+        }
+    }
+
+    fun switchProfile(profileId: String) {
+        val target = profileId.ifBlank { DEFAULT_PROFILE_ID }
+        synchronized(mylistLock) {
+            if (activeProfileId == target) return
+            activeProfileId = target
+            _mylistEntries.value = loadLocalMylistLocked(target)
+        }
+        _currentUser.value = null
+    }
+
+    fun clearProfileMylist(profileId: String) {
+        val target = profileId.ifBlank { DEFAULT_PROFILE_ID }
+        synchronized(mylistLock) {
+            mylistPrefs.edit().remove(mylistKey(target)).apply()
+            if (activeProfileId == target) {
+                _mylistEntries.value = emptyList()
+            }
+        }
+    }
+
+    private fun mylistKey(profileId: String): String = "$KEY_MYLIST_PREFIX$profileId"
 
     private fun target(session: HonomiSession): HistorySyncBackendTarget =
         HistorySyncBackendTarget(
@@ -61,8 +93,18 @@ class KonomiRepository @Inject constructor(
             authorization = "Bearer ${session.token}",
         )
 
-    private fun loadLocalMylist(): List<MylistEntry> = runCatching {
-        val raw = mylistPrefs.getString("entries", null) ?: return emptyList()
+    private fun migrateLegacyMylistLocked() {
+        if (!mylistPrefs.contains(KEY_LEGACY_MYLIST)) return
+        val defaultKey = mylistKey(DEFAULT_PROFILE_ID)
+        val editor = mylistPrefs.edit().remove(KEY_LEGACY_MYLIST)
+        if (!mylistPrefs.contains(defaultKey)) {
+            mylistPrefs.getString(KEY_LEGACY_MYLIST, null)?.let { editor.putString(defaultKey, it) }
+        }
+        editor.apply()
+    }
+
+    private fun loadLocalMylistLocked(profileId: String): List<MylistEntry> = runCatching {
+        val raw = mylistPrefs.getString(mylistKey(profileId), null) ?: return emptyList()
         val arr = JSONArray(raw)
         buildList {
             for (i in 0 until arr.length()) {
@@ -75,7 +117,7 @@ class KonomiRepository @Inject constructor(
         }
     }.getOrDefault(emptyList())
 
-    private fun saveLocalMylist(entries: List<MylistEntry>) {
+    private fun saveLocalMylistLocked(entries: List<MylistEntry>, profileId: String) {
         val arr = JSONArray()
         entries.forEach { entry ->
             arr.put(JSONObject().apply {
@@ -84,7 +126,13 @@ class KonomiRepository @Inject constructor(
                 put("created_at", entry.createdAt)
             })
         }
-        mylistPrefs.edit().putString("entries", arr.toString()).apply()
+        mylistPrefs.edit().putString(mylistKey(profileId), arr.toString()).apply()
+    }
+
+    companion object {
+        const val DEFAULT_PROFILE_ID = AppDatabase.DEFAULT_PROFILE_ID
+        private const val KEY_LEGACY_MYLIST = "entries"
+        private const val KEY_MYLIST_PREFIX = "entries_"
     }
 
     /**
@@ -239,12 +287,17 @@ class KonomiRepository @Inject constructor(
             .onFailure { if (it is CancellationException) throw it }
 
     suspend fun refreshMylist(): Result<List<MylistEntry>> {
+        val profileId = synchronized(mylistLock) { activeProfileId }
         val session = sessionStore.current() ?: return Result.success(_mylistEntries.value)
         return try {
             val clientSettings = apiService.getClientSettings(target(session))
             val parsed = parseMylistFromClientSettings(clientSettings)
-            _mylistEntries.value = parsed
-            saveLocalMylist(parsed)
+            synchronized(mylistLock) {
+                if (activeProfileId == profileId && sessionStore.isCurrent(session)) {
+                    saveLocalMylistLocked(parsed, profileId)
+                    _mylistEntries.value = parsed
+                }
+            }
             Result.success(parsed)
         } catch (e: Exception) {
             if (e is CancellationException) throw e
@@ -263,31 +316,39 @@ class KonomiRepository @Inject constructor(
 
     suspend fun addToMylist(id: Int, type: String = "RecordedProgram"): Result<Unit> {
         val nowSec = System.currentTimeMillis() / 1000.0
-        val updatedLocal = (_mylistEntries.value.filterNot { it.id == id && it.type == type } +
-            MylistEntry(type = type, id = id, createdAt = nowSec))
-        _mylistEntries.value = updatedLocal
-        saveLocalMylist(updatedLocal)
+        val profileId = synchronized(mylistLock) {
+            val current = _mylistEntries.value
+            val updatedLocal = current.filterNot { it.id == id && it.type == type } +
+                MylistEntry(type = type, id = id, createdAt = nowSec)
+            _mylistEntries.value = updatedLocal
+            saveLocalMylistLocked(updatedLocal, activeProfileId)
+            activeProfileId
+        }
 
         val session = sessionStore.current() ?: return Result.success(Unit)
-        return syncMylistToServer(session) { list ->
+        return syncMylistToServer(session, profileId) { list ->
             list.filterNot { it.id == id && it.type == type } +
                 MylistEntry(type = type, id = id, createdAt = nowSec)
         }
     }
 
     suspend fun removeFromMylist(id: Int, type: String = "RecordedProgram"): Result<Unit> {
-        val updatedLocal = _mylistEntries.value.filterNot { it.id == id && it.type == type }
-        _mylistEntries.value = updatedLocal
-        saveLocalMylist(updatedLocal)
+        val profileId = synchronized(mylistLock) {
+            val updatedLocal = _mylistEntries.value.filterNot { it.id == id && it.type == type }
+            _mylistEntries.value = updatedLocal
+            saveLocalMylistLocked(updatedLocal, activeProfileId)
+            activeProfileId
+        }
 
         val session = sessionStore.current() ?: return Result.success(Unit)
-        return syncMylistToServer(session) { list ->
+        return syncMylistToServer(session, profileId) { list ->
             list.filterNot { it.id == id && it.type == type }
         }
     }
 
     private suspend fun syncMylistToServer(
         session: HonomiSession,
+        profileId: String,
         transform: (List<MylistEntry>) -> List<MylistEntry>,
     ): Result<Unit> {
         return try {
@@ -311,8 +372,12 @@ class KonomiRepository @Inject constructor(
             if (!response.isSuccessful) {
                 throw java.io.IOException("HTTP ${response.code()}")
             }
-            _mylistEntries.value = nextList
-            saveLocalMylist(nextList)
+            synchronized(mylistLock) {
+                if (activeProfileId == profileId && sessionStore.isCurrent(session)) {
+                    saveLocalMylistLocked(nextList, profileId)
+                    _mylistEntries.value = nextList
+                }
+            }
             Result.success(Unit)
         } catch (e: Exception) {
             if (e is CancellationException) throw e

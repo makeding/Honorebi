@@ -4,6 +4,8 @@ import android.app.Application
 import androidx.test.core.app.ApplicationProvider
 import com.beeregg2001.komorebi.data.SettingsRepository
 import com.beeregg2001.komorebi.data.api.KonomiApi
+import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinServerConfig
+import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinVodItem
 import com.beeregg2001.komorebi.data.auth.HonomiSession
 import com.beeregg2001.komorebi.data.auth.HonomiSessionStore
 import com.beeregg2001.komorebi.data.local.dao.LastChannelDao
@@ -17,6 +19,7 @@ import com.beeregg2001.komorebi.data.model.WatchedHistoryItem
 import com.beeregg2001.komorebi.data.model.WatchedHistoryPayload
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
 import okhttp3.mockwebserver.MockResponse
@@ -39,7 +42,7 @@ import java.util.concurrent.ConcurrentHashMap
 class WatchHistoryRepositoryTest {
 
     private class FakeWatchHistoryDao : WatchHistoryDao {
-        val entries = ConcurrentHashMap<Int, WatchHistoryEntity>()
+        private val entries = ConcurrentHashMap<Pair<String, Int>, WatchHistoryEntity>()
         private val flow = MutableStateFlow<List<WatchHistoryEntity>>(emptyList())
 
         private fun publish() {
@@ -47,27 +50,36 @@ class WatchHistoryRepositoryTest {
         }
 
         override suspend fun insertOrUpdate(history: WatchHistoryEntity) {
-            entries[history.id] = history
+            entries[history.profileId to history.id] = history
             publish()
         }
 
         override suspend fun insertOrUpdateAll(histories: List<WatchHistoryEntity>) {
-            histories.forEach { entries[it.id] = it }
+            histories.forEach { entries[it.profileId to it.id] = it }
             publish()
         }
 
-        override fun getAllHistory(): Flow<List<WatchHistoryEntity>> = flow
+        override fun getAllHistory(profileId: String): Flow<List<WatchHistoryEntity>> =
+            flow.map { list ->
+                list.filter { it.profileId == profileId }
+            }
 
-        override suspend fun getAllHistoryOnce(): List<WatchHistoryEntity> =
-            entries.values.sortedByDescending { it.watchedAt }
+        override suspend fun getAllHistoryOnce(profileId: String): List<WatchHistoryEntity> =
+            entries.values.filter { it.profileId == profileId }.sortedByDescending { it.watchedAt }
 
-        override suspend fun getById(id: Int): WatchHistoryEntity? = entries[id]
+        override suspend fun getById(id: Int, profileId: String): WatchHistoryEntity? =
+            entries[profileId to id]
 
-        override suspend fun getByIds(ids: List<Int>): List<WatchHistoryEntity> =
-            ids.mapNotNull { entries[it] }
+        override suspend fun getByIds(ids: List<Int>, profileId: String): List<WatchHistoryEntity> =
+            ids.mapNotNull { entries[profileId to it] }
 
-        override suspend fun deleteById(id: Int) {
-            entries.remove(id)
+        override suspend fun deleteById(id: Int, profileId: String) {
+            entries.remove(profileId to id)
+            publish()
+        }
+
+        override suspend fun clearForProfile(profileId: String) {
+            entries.keys.removeAll { it.first == profileId }
             publish()
         }
 
@@ -78,13 +90,47 @@ class WatchHistoryRepositoryTest {
     }
 
     private class FakeLastChannelDao : LastChannelDao {
-        override suspend fun deleteByNetworkAndServiceId(networkId: Long, serviceId: Long) = Unit
-        override suspend fun deleteByChannelId(channelId: String) = Unit
-        override suspend fun insert(entity: LastChannelEntity) = Unit
-        override fun getLastChannels(): Flow<List<LastChannelEntity>> = MutableStateFlow(emptyList())
-        override fun getLastChannelsForBackend(tif: Boolean): Flow<List<LastChannelEntity>> =
-            MutableStateFlow(emptyList())
-        override suspend fun clearAll() = Unit
+        val entries = mutableListOf<LastChannelEntity>()
+
+        override suspend fun deleteByNetworkAndServiceId(
+            networkId: Long,
+            serviceId: Long,
+            profileId: String,
+        ) {
+            entries.removeAll {
+                it.profileId == profileId && !it.channelId.startsWith("tif:") &&
+                    it.networkId == networkId && it.serviceId == serviceId
+            }
+        }
+
+        override suspend fun deleteByChannelId(channelId: String, profileId: String) {
+            entries.removeAll { it.profileId == profileId && it.channelId == channelId }
+        }
+
+        override suspend fun insert(entity: LastChannelEntity) {
+            entries.add(entity)
+        }
+
+        override fun getLastChannels(profileId: String): Flow<List<LastChannelEntity>> =
+            MutableStateFlow(entries.filter { it.profileId == profileId })
+
+        override fun getLastChannelsForBackend(
+            tif: Boolean,
+            profileId: String,
+        ): Flow<List<LastChannelEntity>> = MutableStateFlow(
+            entries.filter {
+                it.profileId == profileId &&
+                    ((tif && it.channelId.startsWith("tif:")) || (!tif && !it.channelId.startsWith("tif:")))
+            }
+        )
+
+        override suspend fun clearForProfile(profileId: String) {
+            entries.removeAll { it.profileId == profileId }
+        }
+
+        override suspend fun clearAll() {
+            entries.clear()
+        }
     }
 
     private lateinit var server: MockWebServer
@@ -234,5 +280,131 @@ class WatchHistoryRepositoryTest {
         val req = server.takeRequest()
         assertEquals("DELETE", req.method)
         assertTrue(req.path!!.endsWith("/api/settings/client/watched-history"))
+    }
+
+    @Test
+    fun `switchProfile isolates local history and clearProfileData removes only target profile`() = runBlocking {
+        dao.insertOrUpdate(entity(501, pos = 10.0).copy(profileId = "default"))
+        dao.insertOrUpdate(entity(501, pos = 99.0).copy(profileId = "child"))
+        dao.insertOrUpdate(entity(502, pos = 42.0).copy(profileId = "child"))
+
+        assertEquals(listOf(501), dao.getAllHistoryOnce("default").map { it.id })
+        assertEquals(10.0, repo.getHistoryEntityById(501)?.playbackPosition ?: -1.0, 0.01)
+
+        repo.switchProfile("child")
+        assertEquals(99.0, repo.getHistoryEntityById(501)?.playbackPosition ?: -1.0, 0.01)
+        assertEquals(42.0, repo.getHistoryEntityById(502)?.playbackPosition ?: -1.0, 0.01)
+
+        repo.clearProfileData("child")
+        assertTrue(dao.getAllHistoryOnce("child").isEmpty())
+        assertEquals(1, dao.getAllHistoryOnce("default").size)
+        assertEquals(10.0, dao.getById(501, "default")?.playbackPosition ?: -1.0, 0.01)
+    }
+
+    @Test
+    fun `enqueueWatchHistorySave captures profileId at call time and switchProfile does not leak`() = runBlocking {
+        val program = RecordedProgram(
+            id = 601,
+            title = "Delayed Save Program",
+            description = "",
+            detail = null,
+            startTime = "2026-12-01T00:00:00+09:00",
+            endTime = "2026-12-01T00:30:00+09:00",
+            duration = 1800.0,
+            isPartiallyRecorded = false,
+            playbackPosition = 0.0,
+            recordedVideo = RecordedVideo(
+                id = 601,
+                status = "Recorded",
+                filePath = "/tmp/test.ts",
+                recordingStartTime = "2026-12-01T00:00:00+09:00",
+                recordingEndTime = "2026-12-01T00:30:00+09:00",
+                duration = 1800.0,
+                containerFormat = "MPEG-TS",
+                videoCodec = "MPEG2",
+                audioCodec = "AAC",
+                hasKeyFrames = true,
+            ),
+        )
+
+        repo.enqueueWatchHistorySave(program, 250.0, 1800.0)
+        repo.switchProfile("other")
+
+        // Give IO dispatcher a moment to complete or cancel any pending save job
+        kotlinx.coroutines.delay(150)
+
+        assertNull(dao.getById(601, "other"))
+    }
+
+    @Test
+    fun `konomiRepository mylist migrates legacy entries and isolates per profile`() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Application>()
+        val prefs = context.getSharedPreferences("komorebi_mylist", android.content.Context.MODE_PRIVATE)
+        prefs.edit()
+            .clear()
+            .putString("entries", """[{"type":"RecordedProgram","id":77,"created_at":123.0}]""")
+            .commit()
+
+        val settings = SettingsRepository(context)
+        val localRepo = KonomiRepository(api, settings, sessionStore, context)
+
+        assertEquals(listOf(77), localRepo.mylistEntries.value.map { it.id })
+        org.junit.Assert.assertFalse(prefs.contains("entries"))
+        assertTrue(prefs.contains("entries_default"))
+
+        localRepo.switchProfile("child")
+        assertTrue(localRepo.mylistEntries.value.isEmpty())
+        assertNull(localRepo.currentUser.value)
+
+        sessionStore.clear()
+        localRepo.addToMylist(88)
+        assertEquals(listOf(88), localRepo.mylistEntries.value.map { it.id })
+
+        localRepo.switchProfile("default")
+        assertEquals(listOf(77), localRepo.mylistEntries.value.map { it.id })
+
+        localRepo.clearProfileMylist("child")
+        localRepo.switchProfile("child")
+        assertTrue(localRepo.mylistEntries.value.isEmpty())
+
+        localRepo.switchProfile("default")
+        assertEquals(listOf(77), localRepo.mylistEntries.value.map { it.id })
+    }
+
+    @Test
+    fun `homeSnapshotCache isolates jellyfin feed per profile`() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Application>()
+        val cache = HomeSnapshotCache(context)
+        cache.clearJellyfinFeed("default")
+        cache.clearJellyfinFeed("child")
+
+        val defaultConfig = JellyfinServerConfig(
+            url = "http://jellyfin.local:8096",
+            userId = "user-default",
+            accessToken = "token-default",
+            deviceId = "dev-default",
+            enabled = true,
+        )
+        val childConfig = JellyfinServerConfig(
+            url = "http://jellyfin.local:8096",
+            userId = "user-child",
+            accessToken = "token-child",
+            deviceId = "dev-child",
+            enabled = true,
+        )
+
+        val defaultItem = JellyfinVodItem(id = "jf-1", name = "Default Movie", type = "Movie")
+        val childItem = JellyfinVodItem(id = "jf-2", name = "Child Cartoon", type = "Movie")
+
+        cache.saveJellyfinFeed(defaultConfig, listOf(defaultItem), emptyList(), emptyList(), profileId = "default")
+        cache.saveJellyfinFeed(childConfig, listOf(childItem), emptyList(), emptyList(), profileId = "child")
+
+        assertEquals(listOf("jf-1"), cache.loadJellyfinFeed(defaultConfig, "default")?.resumeItems?.map { it.id })
+        assertEquals(listOf("jf-2"), cache.loadJellyfinFeed(childConfig, "child")?.resumeItems?.map { it.id })
+        assertNull(cache.loadJellyfinFeed(childConfig, "default"))
+
+        cache.clearJellyfinFeed("child")
+        assertNull(cache.loadJellyfinFeed(childConfig, "child"))
+        assertEquals(listOf("jf-1"), cache.loadJellyfinFeed(defaultConfig, "default")?.resumeItems?.map { it.id })
     }
 }

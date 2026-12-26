@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.annotation.Keep
 import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinServerConfig
 import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinVodItem
+import com.beeregg2001.komorebi.data.local.AppDatabase
 import com.beeregg2001.komorebi.data.model.EpgProgram
 import com.beeregg2001.komorebi.util.SharedGson
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -44,24 +45,38 @@ class HomeSnapshotCache @Inject constructor(
     private val cacheDir by lazy {
         File(context.cacheDir, "home_snapshots").apply { mkdirs() }
     }
-    private val jellyfinFile by lazy { File(cacheDir, "jellyfin_home_feed.json") }
+    private val legacyJellyfinFile by lazy { File(cacheDir, "jellyfin_home_feed.json") }
     private val genrePickupFile by lazy { File(cacheDir, "genre_pickup.json") }
 
-    suspend fun loadJellyfinFeed(config: JellyfinServerConfig): JellyfinHomeFeedSnapshot? =
-        withContext(Dispatchers.IO) {
-            val expectedKey = jellyfinConfigKey(config)
-            readJson(jellyfinFile, JellyfinHomeFeedSnapshot::class.java)
-                ?.takeIf { it.configKey == expectedKey }
-        }
+    private fun jellyfinFileFor(profileId: String): File {
+        val sanitized = sanitizeProfileId(profileId)
+        return File(cacheDir, "jellyfin_home_feed_$sanitized.json")
+    }
+
+    suspend fun loadJellyfinFeed(
+        config: JellyfinServerConfig,
+        profileId: String = DEFAULT_PROFILE_ID,
+    ): JellyfinHomeFeedSnapshot? = withContext(Dispatchers.IO) {
+        val expectedKey = jellyfinConfigKey(config)
+        val file = jellyfinFileFor(profileId)
+        val snapshot = readJson(file, JellyfinHomeFeedSnapshot::class.java)
+            ?: if (sanitizeProfileId(profileId) == DEFAULT_PROFILE_ID) {
+                readJson(legacyJellyfinFile, JellyfinHomeFeedSnapshot::class.java)
+            } else {
+                null
+            }
+        snapshot?.takeIf { it.configKey == expectedKey }
+    }
 
     suspend fun saveJellyfinFeed(
         config: JellyfinServerConfig,
         resumeItems: List<JellyfinVodItem>,
         latestItems: List<JellyfinVodItem>,
         recentAudioItems: List<JellyfinVodItem>,
+        profileId: String = DEFAULT_PROFILE_ID,
     ) = withContext(Dispatchers.IO) {
         writeJson(
-            jellyfinFile,
+            jellyfinFileFor(profileId),
             JellyfinHomeFeedSnapshot(
                 configKey = jellyfinConfigKey(config),
                 savedAtMs = System.currentTimeMillis(),
@@ -72,8 +87,15 @@ class HomeSnapshotCache @Inject constructor(
         )
     }
 
-    suspend fun clearJellyfinFeed() = withContext(Dispatchers.IO) {
-        runCatching { if (jellyfinFile.exists()) jellyfinFile.delete() }
+    suspend fun clearJellyfinFeed(profileId: String = DEFAULT_PROFILE_ID) = withContext(Dispatchers.IO) {
+        val sanitized = sanitizeProfileId(profileId)
+        runCatching {
+            val file = jellyfinFileFor(sanitized)
+            if (file.exists()) file.delete()
+            if (sanitized == DEFAULT_PROFILE_ID && legacyJellyfinFile.exists()) {
+                legacyJellyfinFile.delete()
+            }
+        }
     }
 
     suspend fun loadGenrePickup(cacheKey: String, maxAgeMs: Long = GENRE_PICKUP_MAX_AGE_MS): GenrePickupSnapshot? =
@@ -126,7 +148,15 @@ class HomeSnapshotCache @Inject constructor(
         }
     }
 
+    private fun sanitizeProfileId(profileId: String): String {
+        val trimmed = profileId.trim()
+        if (trimmed.isEmpty()) return DEFAULT_PROFILE_ID
+        val sanitized = trimmed.replace(Regex("[^a-zA-Z0-9_-]"), "_")
+        return sanitized.ifBlank { DEFAULT_PROFILE_ID }
+    }
+
     companion object {
+        const val DEFAULT_PROFILE_ID = AppDatabase.DEFAULT_PROFILE_ID
         const val GENRE_PICKUP_MAX_AGE_MS = 6L * 60L * 60L * 1000L
     }
 }

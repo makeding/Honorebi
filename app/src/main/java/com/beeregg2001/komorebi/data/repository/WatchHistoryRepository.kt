@@ -6,6 +6,7 @@ import android.util.Log
 import androidx.annotation.RequiresApi
 import com.beeregg2001.komorebi.data.api.KonomiApi
 import com.beeregg2001.komorebi.data.api.HistorySyncBackendTarget
+import com.beeregg2001.komorebi.data.local.AppDatabase
 import com.beeregg2001.komorebi.data.local.dao.LastChannelDao
 import com.beeregg2001.komorebi.data.local.dao.WatchHistoryDao
 import com.beeregg2001.komorebi.data.local.entity.WatchHistoryEntity
@@ -27,10 +28,15 @@ import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.launch
@@ -50,15 +56,20 @@ class WatchHistoryRepository @Inject constructor(
 ) {
     companion object {
         private const val TAG = "WatchHistoryRepository"
+        const val DEFAULT_PROFILE_ID = AppDatabase.DEFAULT_PROFILE_ID
         private const val SYNC_PREF_NAME = "watch_history_sync_prefs"
         private const val KEY_PENDING_DELETES = "pending_deletes_json"
         private const val KEY_PENDING_CLEAR_AT = "pending_clear_at_json"
+        private const val KEY_HISTORY_OWNER_PREFIX = "history_owner_"
     }
 
     private val syncPrefs by lazy { context.getSharedPreferences(SYNC_PREF_NAME, Context.MODE_PRIVATE) }
     private val syncLock = Any()
     private val pendingDeleteMapType = object : TypeToken<MutableMap<String, MutableMap<Int, Long>>>() {}.type
     private val pendingClearMapType = object : TypeToken<MutableMap<String, Long>>() {}.type
+
+    private val _activeProfileId = MutableStateFlow(DEFAULT_PROFILE_ID)
+    val activeProfileId: StateFlow<String> = _activeProfileId.asStateFlow()
 
     private val saveExceptionHandler = CoroutineExceptionHandler { _, throwable ->
         Log.e(TAG, "Unhandled exception in watch history saveScope", throwable)
@@ -70,22 +81,60 @@ class WatchHistoryRepository @Inject constructor(
     private fun target(session: HonomiSession) =
         HistorySyncBackendTarget(session.origin, "Bearer ${session.token}")
 
+    fun switchProfile(profileId: String) {
+        val nextId = profileId.ifBlank { DEFAULT_PROFILE_ID }
+        if (_activeProfileId.value == nextId) return
+        cancelPendingJobs()
+        _activeProfileId.value = nextId
+    }
+
+    suspend fun clearProfileData(profileId: String) {
+        val targetId = profileId.ifBlank { DEFAULT_PROFILE_ID }
+        if (_activeProfileId.value == targetId) {
+            cancelPendingJobs()
+        }
+        watchHistoryDao.clearForProfile(targetId)
+        lastChannelDao.clearForProfile(targetId)
+        clearSyncMetadataForProfile(targetId)
+    }
+
+    suspend fun clearLocalHistoryForProfile(profileId: String) {
+        val targetId = profileId.ifBlank { DEFAULT_PROFILE_ID }
+        if (_activeProfileId.value == targetId) {
+            pendingSaveJobs.values.toList().forEach { it.cancel() }
+            pendingSaveJobs.clear()
+        }
+        watchHistoryDao.clearForProfile(targetId)
+        clearSyncMetadataForProfile(targetId)
+    }
+
+    private fun cancelPendingJobs() {
+        pendingSaveJobs.values.toList().forEach { it.cancel() }
+        pendingSaveJobs.clear()
+        pendingLiveSaveJobs.values.toList().forEach { it.cancel() }
+        pendingLiveSaveJobs.clear()
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
     @RequiresApi(Build.VERSION_CODES.O)
     fun getWatchHistoryFlow(): Flow<List<KonomiHistoryProgram>> {
-        return watchHistoryDao.getAllHistory().map { entities ->
-            entities.map { KonomiDataMapper.toUiModel(it) }
+        return _activeProfileId.flatMapLatest { pid ->
+            watchHistoryDao.getAllHistory(pid).map { entities ->
+                entities.map { KonomiDataMapper.toUiModel(it) }
+            }
         }
     }
 
     @RequiresApi(Build.VERSION_CODES.O)
     suspend fun refreshHistoryFromApi() {
+        val profileId = _activeProfileId.value
         val session = sessionStore.current() ?: return
-        val owner = sessionIdentity(session)
+        val owner = syncOwnerKey(profileId, session)
         try {
-            if (!flushPendingDeletes(session, owner)) return
+            if (!flushPendingDeletes(session, owner, profileId)) return
             val response = apiService.getSyncedWatchHistory(target(session))
-            if (sessionStore.isCurrent(session)) {
-                applyRemoteHistory(response.items, owner, isAuthoritativeSnapshot = true)
+            if (_activeProfileId.value == profileId && sessionStore.isCurrent(session)) {
+                applyRemoteHistory(response.items, owner, isAuthoritativeSnapshot = true, profileId = profileId)
             }
         } catch (e: CancellationException) {
             throw e
@@ -94,7 +143,7 @@ class WatchHistoryRepository @Inject constructor(
     }
 
     suspend fun saveWatchHistory(program: RecordedProgram, positionSeconds: Double, durationSeconds: Double? = null) {
-        saveWatchHistory(program, positionSeconds, durationSeconds, sessionStore.current())
+        saveWatchHistory(program, positionSeconds, durationSeconds, sessionStore.current(), _activeProfileId.value)
     }
 
     private suspend fun saveWatchHistory(
@@ -102,13 +151,14 @@ class WatchHistoryRepository @Inject constructor(
         positionSeconds: Double,
         durationSeconds: Double?,
         session: HonomiSession?,
+        profileId: String,
     ) {
-        // 1. ローカルDBに保存
-        val entity = KonomiDataMapper.toEntity(program, positionSeconds)
+        // 1. ローカルDBに保存（呼び出し時点のprofileIdを固定して別プロフィールへの混入を防ぐ）
+        val entity = KonomiDataMapper.toEntity(program, positionSeconds).copy(profileId = profileId)
         watchHistoryDao.insertOrUpdate(entity)
 
-        if (session != null && sessionStore.isCurrent(session)) {
-            val owner = sessionIdentity(session)
+        if (session != null && _activeProfileId.value == profileId && sessionStore.isCurrent(session)) {
+            val owner = syncOwnerKey(profileId, session)
             clearPendingDelete(owner, program.id)
             val now = entity.watchedAt / 1000.0
             val duration = durationSeconds ?: program.recordedVideo.duration.takeUnless { program.requiresRawMmtsPlayback }
@@ -119,7 +169,9 @@ class WatchHistoryRepository @Inject constructor(
                     WatchedHistoryPayload(listOf(WatchedHistoryItem(program.id, positionSeconds, now, now)), progress),
                     target(session),
                 )
-                if (sessionStore.isCurrent(session)) applyRemoteHistory(response.items, owner)
+                if (_activeProfileId.value == profileId && sessionStore.isCurrent(session)) {
+                    applyRemoteHistory(response.items, owner, profileId = profileId)
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
@@ -128,19 +180,21 @@ class WatchHistoryRepository @Inject constructor(
     }
 
     suspend fun syncWithServer() {
+        val profileId = _activeProfileId.value
         val session = sessionStore.current() ?: return
-        val owner = sessionIdentity(session)
-        val previousOwner = sessionStore.historyOwner()
-        if (previousOwner != null && !sessionStore.isHistoryOwner(session)) {
+        val owner = syncOwnerKey(profileId, session)
+        val previousOwner = getHistoryOwner(profileId)
+        val currentIdentity = sessionIdentity(session)
+        if (previousOwner != null && previousOwner != currentIdentity) {
             val remoteItems = apiService.getSyncedWatchHistory(target(session)).items
-            if (!sessionStore.isCurrent(session)) return
-            watchHistoryDao.clearAll()
-            applyRemoteHistory(remoteItems, owner, isAuthoritativeSnapshot = true)
-            sessionStore.markHistoryOwner(session)
+            if (_activeProfileId.value != profileId || !sessionStore.isCurrent(session)) return
+            watchHistoryDao.clearForProfile(profileId)
+            applyRemoteHistory(remoteItems, owner, isAuthoritativeSnapshot = true, profileId = profileId)
+            markHistoryOwner(profileId, session)
             return
         }
-        flushPendingDeletes(session, owner)
-        val localItems = watchHistoryDao.getAllHistoryOnce().map {
+        flushPendingDeletes(session, owner, profileId)
+        val localItems = watchHistoryDao.getAllHistoryOnce(profileId).map {
             WatchedHistoryItem(
                 videoId = it.id,
                 playbackPosition = it.playbackPosition,
@@ -149,21 +203,24 @@ class WatchHistoryRepository @Inject constructor(
             )
         }
         val merged = apiService.updateSyncedWatchHistory(WatchedHistoryPayload(localItems), target(session))
-        if (!sessionStore.isCurrent(session)) return
-        applyRemoteHistory(merged.items, owner)
-        sessionStore.markHistoryOwner(session)
+        if (_activeProfileId.value != profileId || !sessionStore.isCurrent(session)) return
+        applyRemoteHistory(merged.items, owner, profileId = profileId)
+        markHistoryOwner(profileId, session)
     }
 
     private suspend fun applyRemoteHistory(
         items: List<WatchedHistoryItem>,
         owner: String? = null,
         isAuthoritativeSnapshot: Boolean = false,
+        profileId: String = _activeProfileId.value,
     ) {
         if (isAuthoritativeSnapshot) {
             val remoteIds = items.map { it.videoId }.toSet()
-            watchHistoryDao.getAllHistoryOnce().forEach { local ->
-                if (local.id !in remoteIds && !pendingSaveJobs.containsKey(local.id)) {
-                    watchHistoryDao.deleteById(local.id)
+            watchHistoryDao.getAllHistoryOnce(profileId).forEach { local ->
+                if (local.id !in remoteIds &&
+                    !(_activeProfileId.value == profileId && pendingSaveJobs.containsKey(local.id))
+                ) {
+                    watchHistoryDao.deleteById(local.id, profileId)
                 }
             }
         }
@@ -172,7 +229,7 @@ class WatchHistoryRepository @Inject constructor(
             if (owner != null && isSuppressedByPendingDelete(owner, remote.videoId, watchedAt)) {
                 return@forEach
             }
-            val local = watchHistoryDao.getById(remote.videoId)
+            val local = watchHistoryDao.getById(remote.videoId, profileId)
             if (local != null && watchedAt > local.watchedAt) {
                 watchHistoryDao.insertOrUpdate(
                     local.copy(playbackPosition = remote.playbackPosition, watchedAt = watchedAt)
@@ -180,7 +237,8 @@ class WatchHistoryRepository @Inject constructor(
             } else if (local == null) {
                 konomiRepository.getRecordedProgram(remote.videoId).getOrNull()?.let { program ->
                     watchHistoryDao.insertOrUpdate(
-                        KonomiDataMapper.toEntity(program, remote.playbackPosition).copy(watchedAt = watchedAt)
+                        KonomiDataMapper.toEntity(program, remote.playbackPosition)
+                            .copy(watchedAt = watchedAt, profileId = profileId)
                     )
                 }
             }
@@ -194,11 +252,12 @@ class WatchHistoryRepository @Inject constructor(
      */
     fun enqueueWatchHistorySave(program: RecordedProgram, positionSeconds: Double, durationSeconds: Double? = null) {
         val programId = program.id
+        val profileId = _activeProfileId.value
         val session = sessionStore.current()
         var previousJob: Job? = null
         val job = saveScope.launch(start = CoroutineStart.LAZY) {
             previousJob?.cancelAndJoin()
-            saveWatchHistory(program, positionSeconds, durationSeconds, session)
+            saveWatchHistory(program, positionSeconds, durationSeconds, session, profileId)
         }
         previousJob = pendingSaveJobs.put(programId, job)
         previousJob?.cancel()
@@ -213,21 +272,28 @@ class WatchHistoryRepository @Inject constructor(
      */
     fun createLiveWatchHistorySaver(): ((LiveHistoryPlaybackProgress) -> Unit)? {
         val session = sessionStore.current() ?: return null
-        return { progress -> enqueueLiveWatchHistorySave(session, progress) }
+        val profileId = _activeProfileId.value
+        return { progress -> enqueueLiveWatchHistorySave(session, profileId, progress) }
     }
 
-    private fun enqueueLiveWatchHistorySave(session: HonomiSession, progress: LiveHistoryPlaybackProgress) {
-        val key = "${session.origin}|${session.userId}|${progress.channel_id}"
+    private fun enqueueLiveWatchHistorySave(
+        session: HonomiSession,
+        profileId: String,
+        progress: LiveHistoryPlaybackProgress,
+    ) {
+        val key = "$profileId|${session.origin}|${session.userId}|${progress.channel_id}"
         var previousJob: Job? = null
         val job = saveScope.launch(start = CoroutineStart.LAZY) {
             previousJob?.cancelAndJoin()
-            if (!sessionStore.isCurrent(session)) return@launch
+            if (_activeProfileId.value != profileId || !sessionStore.isCurrent(session)) return@launch
             try {
                 val response = apiService.updateSyncedWatchHistory(
                     WatchedHistoryPayload(items = emptyList(), live_playback_progress = progress),
                     target(session),
                 )
-                if (sessionStore.isCurrent(session)) applyRemoteHistory(response.items, sessionIdentity(session))
+                if (_activeProfileId.value == profileId && sessionStore.isCurrent(session)) {
+                    applyRemoteHistory(response.items, syncOwnerKey(profileId, session), profileId = profileId)
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
@@ -246,51 +312,62 @@ class WatchHistoryRepository @Inject constructor(
     /**
      * ローカルDBにキャッシュされている視聴履歴（レジュームポイント）をFlowとして取得します。
      */
-    fun getLocalWatchHistory(): Flow<List<WatchHistoryEntity>> = watchHistoryDao.getAllHistory()
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun getLocalWatchHistory(): Flow<List<WatchHistoryEntity>> =
+        _activeProfileId.flatMapLatest { pid ->
+            watchHistoryDao.getAllHistory(pid)
+        }
 
     suspend fun getHistoryEntityById(id: Int): WatchHistoryEntity? {
-        return watchHistoryDao.getById(id)
+        return watchHistoryDao.getById(id, _activeProfileId.value)
     }
 
     /**
      * アプリ内で最後に視聴したチャンネル（放送局）のリストをローカルDBから取得します。
      */
-    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
-    fun getLastChannels() = settingsRepository.backendType.flatMapLatest {
-        lastChannelDao.getLastChannelsForBackend(it == "TIF")
-    }
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun getLastChannels() = combine(
+        _activeProfileId,
+        settingsRepository.backendType,
+    ) { pid, backendType -> pid to (backendType == "TIF") }
+        .flatMapLatest { (pid, isTif) ->
+            lastChannelDao.getLastChannelsForBackend(tif = isTif, profileId = pid)
+        }
 
     /**
      * 複数の録画番組の視聴履歴をローカルDBから一括で取得します。
      * 同期時の差分チェックなどでパフォーマンスを向上させるために使用します。
      */
     suspend fun getHistoryEntitiesByIds(ids: List<Int>): List<WatchHistoryEntity> {
-        return watchHistoryDao.getByIds(ids)
+        return watchHistoryDao.getByIds(ids, _activeProfileId.value)
     }
 
     suspend fun saveToLocalHistory(entity: WatchHistoryEntity) {
-        watchHistoryDao.insertOrUpdate(entity)
+        val profileId = _activeProfileId.value
+        watchHistoryDao.insertOrUpdate(entity.copy(profileId = profileId))
     }
 
     /**
      * サーバーから取得した最新の視聴履歴リストをローカルDBへ一括保存します。
      */
     suspend fun saveAllToLocalHistory(entities: List<WatchHistoryEntity>) {
-        watchHistoryDao.insertOrUpdateAll(entities)
+        val profileId = _activeProfileId.value
+        watchHistoryDao.insertOrUpdateAll(entities.map { it.copy(profileId = profileId) })
     }
 
     suspend fun deleteWatchHistory(programId: Int) {
+        val profileId = _activeProfileId.value
         pendingSaveJobs.remove(programId)?.cancelAndJoin()
         val deletedAtMs = System.currentTimeMillis()
-        watchHistoryDao.deleteById(programId)
+        watchHistoryDao.deleteById(programId, profileId)
         val session = sessionStore.current() ?: return
-        val owner = sessionIdentity(session)
+        val owner = syncOwnerKey(profileId, session)
         markPendingDelete(owner, programId, deletedAtMs)
         try {
             val response = apiService.deleteSyncedWatchHistoryItem(programId, target(session))
-            if (sessionStore.isCurrent(session)) {
+            if (_activeProfileId.value == profileId && sessionStore.isCurrent(session)) {
                 clearPendingDelete(owner, programId)
-                applyRemoteHistory(response.items, owner, isAuthoritativeSnapshot = true)
+                applyRemoteHistory(response.items, owner, isAuthoritativeSnapshot = true, profileId = profileId)
             }
         } catch (e: CancellationException) {
             throw e
@@ -302,19 +379,20 @@ class WatchHistoryRepository @Inject constructor(
 
     // ★追加: 履歴の全削除 (localOnly vs local + cloud)
     suspend fun clearWatchHistory(includeCloud: Boolean = true): Result<Unit> {
+        val profileId = _activeProfileId.value
         pendingSaveJobs.values.toList().forEach { it.cancel() }
         pendingSaveJobs.clear()
         val clearedAtMs = System.currentTimeMillis()
-        watchHistoryDao.clearAll()
+        watchHistoryDao.clearForProfile(profileId)
         if (!includeCloud) {
             return Result.success(Unit)
         }
         val session = sessionStore.current() ?: return Result.success(Unit)
-        val owner = sessionIdentity(session)
+        val owner = syncOwnerKey(profileId, session)
         markPendingClear(owner, clearedAtMs)
         return try {
             apiService.clearSyncedWatchHistory(target(session))
-            if (sessionStore.isCurrent(session)) {
+            if (_activeProfileId.value == profileId && sessionStore.isCurrent(session)) {
                 clearPendingClear(owner)
                 clearAllPendingDeletes(owner)
             }
@@ -328,12 +406,62 @@ class WatchHistoryRepository @Inject constructor(
 
     private fun sessionIdentity(session: HonomiSession): String = "${session.origin}|${session.userId}"
 
-    private suspend fun flushPendingDeletes(session: HonomiSession, owner: String): Boolean {
+    private fun syncOwnerKey(profileId: String, session: HonomiSession): String =
+        "$profileId|${session.origin}|${session.userId}"
+
+    private fun getHistoryOwner(profileId: String): String? {
+        synchronized(syncLock) {
+            val key = "$KEY_HISTORY_OWNER_PREFIX$profileId"
+            syncPrefs.getString(key, null)?.let { return it }
+            if (profileId == DEFAULT_PROFILE_ID) {
+                val legacy = sessionStore.historyOwner()
+                if (legacy != null) {
+                    syncPrefs.edit().putString(key, legacy).apply()
+                    return legacy
+                }
+            }
+            return null
+        }
+    }
+
+    private fun markHistoryOwner(profileId: String, session: HonomiSession) {
+        synchronized(syncLock) {
+            syncPrefs.edit()
+                .putString("$KEY_HISTORY_OWNER_PREFIX$profileId", sessionIdentity(session))
+                .apply()
+        }
+        if (profileId == DEFAULT_PROFILE_ID) {
+            sessionStore.markHistoryOwner(session)
+        }
+    }
+
+    private fun clearSyncMetadataForProfile(profileId: String) {
+        val prefix = "$profileId|"
+        synchronized(syncLock) {
+            val deletes = loadPendingDeletesLocked()
+            val deletesChanged = deletes.keys.removeAll { it.startsWith(prefix) }
+            if (deletesChanged) {
+                savePendingDeletesLocked(deletes)
+            }
+            val clears = loadPendingClearsLocked()
+            val clearsChanged = clears.keys.removeAll { it.startsWith(prefix) }
+            if (clearsChanged) {
+                savePendingClearsLocked(clears)
+            }
+            syncPrefs.edit().remove("$KEY_HISTORY_OWNER_PREFIX$profileId").apply()
+        }
+    }
+
+    private suspend fun flushPendingDeletes(
+        session: HonomiSession,
+        owner: String,
+        profileId: String,
+    ): Boolean {
         val pendingClearAt = getPendingClearAt(owner)
         if (pendingClearAt != null) {
             try {
                 apiService.clearSyncedWatchHistory(target(session))
-                if (!sessionStore.isCurrent(session)) return false
+                if (_activeProfileId.value != profileId || !sessionStore.isCurrent(session)) return false
                 clearPendingClear(owner)
                 clearAllPendingDeletes(owner)
             } catch (e: CancellationException) {
@@ -344,14 +472,14 @@ class WatchHistoryRepository @Inject constructor(
         }
         val pendingDeletes = getPendingDeletes(owner)
         for ((videoId, _) in pendingDeletes) {
-            if (!sessionStore.isCurrent(session)) return false
+            if (_activeProfileId.value != profileId || !sessionStore.isCurrent(session)) return false
             if (pendingSaveJobs.containsKey(videoId)) {
                 clearPendingDelete(owner, videoId)
                 continue
             }
             try {
                 apiService.deleteSyncedWatchHistoryItem(videoId, target(session))
-                if (sessionStore.isCurrent(session)) {
+                if (_activeProfileId.value == profileId && sessionStore.isCurrent(session)) {
                     clearPendingDelete(owner, videoId)
                 }
             } catch (e: CancellationException) {

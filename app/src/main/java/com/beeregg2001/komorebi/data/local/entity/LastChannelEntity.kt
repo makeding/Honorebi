@@ -1,7 +1,9 @@
 package com.beeregg2001.komorebi.data.local.entity
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
+import com.beeregg2001.komorebi.data.local.AppDatabase
 
 @Entity(tableName = "last_watched_channel")
 data class LastChannelEntity(
@@ -12,5 +14,7 @@ data class LastChannelEntity(
     val channelNumber: String?,
     val networkId: Long,
     val serviceId: Long,
-    val updatedAt: Long = System.currentTimeMillis()
+    val updatedAt: Long = System.currentTimeMillis(),
+    @ColumnInfo(defaultValue = "'default'")
+    val profileId: String = AppDatabase.DEFAULT_PROFILE_ID,
 )

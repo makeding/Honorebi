@@ -1,10 +1,14 @@
 package com.beeregg2001.komorebi.data.repository
 
 import android.app.Application
+import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.beeregg2001.komorebi.ui.video.smb.SmbItem
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -14,6 +18,16 @@ import java.io.File
 @RunWith(RobolectricTestRunner::class)
 @Config(application = Application::class, sdk = [28])
 class SmbWatchHistoryStoreTest {
+    private lateinit var context: Context
+
+    @Before
+    fun setUp() {
+        context = ApplicationProvider.getApplicationContext<Application>()
+        context.getSharedPreferences("smb_watch_history_prefs", Context.MODE_PRIVATE)
+            .edit()
+            .clear()
+            .commit()
+    }
     @Test
     fun savesResumesUpdatesThumbnailAndProjectsToHistoryProgram() {
         val context = ApplicationProvider.getApplicationContext<Application>()
@@ -142,5 +156,82 @@ class SmbWatchHistoryStoreTest {
         org.junit.Assert.assertFalse(stillEnabled)
         store.saveProgress(secretNested, 50_000L, 300_000L)
         assertEquals(50_000L, store.resumePositionMs(secretNested.path))
+    }
+
+    @Test
+    fun migratesLegacyKeysToDefaultProfileAndCleansUpLegacyKeys() {
+        val prefs = context.getSharedPreferences("smb_watch_history_prefs", Context.MODE_PRIVATE)
+        val legacyJson = """[{"path":"smb://192.168.1.50:445/share/legacy.mkv","name":"legacy.mkv","sizeBytes":100,"lastModifiedMs":1000,"playbackPositionSec":42.0,"durationSec":600.0,"watchedAtMs":5000}]"""
+        prefs.edit()
+            .putString("items_json", legacyJson)
+            .putStringSet("no_history_folders", setOf("smb://192.168.1.50:445/private"))
+            .commit()
+
+        val store = SmbWatchHistoryStore(context)
+
+        assertEquals(1, store.historyFlow.value.size)
+        assertEquals("smb://192.168.1.50:445/share/legacy.mkv", store.historyFlow.value.first().path)
+        assertEquals(42_000L, store.resumePositionMs("smb://192.168.1.50:445/share/legacy.mkv"))
+        assertTrue(store.isHistoryDisabledForPath("smb://192.168.1.50:445/private/video.mkv"))
+        assertFalse(prefs.contains("items_json"))
+        assertFalse(prefs.contains("no_history_folders"))
+        assertTrue(prefs.contains("items_json_default"))
+        assertTrue(prefs.contains("no_history_folders_default"))
+    }
+
+    @Test
+    fun switchProfileAndClearProfileDataIsolatesHistoryNoHistoryFoldersAndThumbnails() {
+        val store = SmbWatchHistoryStore(context)
+        val sharedItem = SmbItem(
+            name = "shared_movie.mkv",
+            path = "smb://192.168.1.50:445/shared/shared_movie.mkv",
+            isDirectory = false,
+            size = 1024L,
+            lastModified = 1000L,
+        )
+        val childOnlyItem = SmbItem(
+            name = "child_show.mkv",
+            path = "smb://192.168.1.50:445/kids/child_show.mkv",
+            isDirectory = false,
+            size = 2048L,
+            lastModified = 2000L,
+        )
+        val sharedThumb = com.beeregg2001.komorebi.ui.video.smb.SmbThumbnailCapturer
+            .cacheFileFor(context, sharedItem.path)
+            .apply { writeBytes(byteArrayOf(1, 2, 3)) }
+        val childThumb = com.beeregg2001.komorebi.ui.video.smb.SmbThumbnailCapturer
+            .cacheFileFor(context, childOnlyItem.path)
+            .apply { writeBytes(byteArrayOf(4, 5, 6)) }
+
+        store.saveProgress(sharedItem, 100_000L, 600_000L, sharedThumb.absolutePath)
+        store.toggleNoHistoryFolder("smb://192.168.1.50:445/default_secret/")
+
+        // Switch to child profile: default items & no-history folders are hidden
+        store.switchProfile("child")
+        assertTrue(store.historyFlow.value.isEmpty())
+        assertTrue(store.noHistoryFoldersFlow.value.isEmpty())
+        assertFalse(store.isHistoryDisabledForPath("smb://192.168.1.50:445/default_secret/clip.mkv"))
+
+        store.saveProgress(sharedItem, 250_000L, 600_000L, sharedThumb.absolutePath)
+        store.saveProgress(childOnlyItem, 75_000L, 300_000L, childThumb.absolutePath)
+        store.toggleNoHistoryFolder("smb://192.168.1.50:445/child_secret/")
+        assertEquals(2, store.historyFlow.value.size)
+
+        // Switching back to default shows original default progress
+        store.switchProfile("default")
+        assertEquals(100_000L, store.resumePositionMs(sharedItem.path))
+        assertEquals(0L, store.resumePositionMs(childOnlyItem.path))
+        assertTrue(store.isHistoryDisabledForPath("smb://192.168.1.50:445/default_secret/clip.mkv"))
+        assertFalse(store.isHistoryDisabledForPath("smb://192.168.1.50:445/child_secret/clip.mkv"))
+
+        // Clear child profile: removes child's data & unreferenced childThumb, preserves sharedThumb & default data
+        store.clearProfileData("child")
+        assertFalse(childThumb.exists())
+        assertTrue(sharedThumb.exists())
+        assertEquals(100_000L, store.resumePositionMs(sharedItem.path))
+
+        store.switchProfile("child")
+        assertTrue(store.historyFlow.value.isEmpty())
+        assertTrue(store.noHistoryFoldersFlow.value.isEmpty())
     }
 }
