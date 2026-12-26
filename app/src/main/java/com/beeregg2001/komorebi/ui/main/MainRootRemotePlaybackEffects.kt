@@ -18,6 +18,13 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.LocalContext
 import androidx.media3.common.util.UnstableApi
 import com.beeregg2001.komorebi.data.model.Channel
@@ -140,6 +147,18 @@ internal fun MainRootRemotePlaybackEffects(
     val scope = rememberCoroutineScope()
     val currentOnRemotePlaybackOpened by rememberUpdatedState(onRemotePlaybackOpened)
     val currentOnRemotePlaybackInteraction by rememberUpdatedState(onRemotePlaybackInteraction)
+    var remoteMessage by remember { mutableStateOf<JellyfinRemoteCommand.Message?>(null) }
+    LaunchedEffect(remoteMessage) {
+        remoteMessage?.timeoutMs?.takeIf { it > 0 }?.let { delay(it); remoteMessage = null }
+    }
+    remoteMessage?.let { message ->
+        AlertDialog(
+            onDismissRequest = { remoteMessage = null },
+            title = { Text(message.title) },
+            text = { Text(message.text, modifier = Modifier.verticalScroll(rememberScrollState())) },
+            confirmButton = { TextButton(onClick = { remoteMessage = null }) { Text(stringResource(android.R.string.ok)) } },
+        )
+    }
 
     val hideEmptyInputs by settingsViewModel.tifHideEmptyInputs.collectAsState()
     val integrationActive by settingsViewModel.tifIntegrationActive.collectAsState()
@@ -331,6 +350,10 @@ internal fun MainRootRemotePlaybackEffects(
             }
         }
         remoteControlViewModel.jellyfinClient.commands.collect { command ->
+            if (command is JellyfinRemoteCommand.Message) {
+                remoteMessage = command
+                return@collect
+            }
             if (command !is JellyfinRemoteCommand.Open && state.playbackState.isPlaybackActive) {
                 currentOnRemotePlaybackInteraction()
             }

@@ -1,6 +1,8 @@
 package com.beeregg2001.komorebi.data.api.jellyfin
 
 import android.os.Build
+import android.content.Context
+import android.provider.Settings
 import com.beeregg2001.komorebi.BuildConfig
 import com.beeregg2001.komorebi.data.JellyfinSettingsSnapshot
 
@@ -43,6 +45,11 @@ object JellyfinAuthHeader {
     const val DEFAULT_CLIENT = "Honorebi"
     const val DEFAULT_DEVICE = "Android TV"
     const val DEFAULT_DEVICE_ID = "honorebi-android"
+    private lateinit var applicationContext: Context
+
+    fun initialize(context: Context) {
+        applicationContext = context.applicationContext
+    }
 
     fun build(
         deviceId: String,
@@ -76,7 +83,8 @@ object JellyfinAuthHeader {
         value.replace("\"", "").replace("\r", "").replace("\n", "").trim()
 
     private fun defaultDeviceName(): String =
-        runCatching { Build.MODEL }.getOrNull()?.takeIf { it.isNotBlank() } ?: DEFAULT_DEVICE
+        (if (::applicationContext.isInitialized) Settings.Global.getString(applicationContext.contentResolver, Settings.Global.DEVICE_NAME) else null)
+            ?.takeIf { it.isNotBlank() } ?: Build.MODEL?.takeIf { it.isNotBlank() } ?: DEFAULT_DEVICE
 
     private fun defaultAppVersion(): String =
         runCatching { BuildConfig.VERSION_NAME }.getOrNull()?.takeIf { it.isNotBlank() } ?: "1.0.0"

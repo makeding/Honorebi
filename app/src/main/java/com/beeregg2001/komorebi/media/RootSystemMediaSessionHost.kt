@@ -322,6 +322,7 @@ fun RootSystemMediaSessionHost(
                     }
                 }
                 is JellyfinRemoteCommand.Open -> Unit
+                is JellyfinRemoteCommand.Message -> Unit
             }
         }
     }

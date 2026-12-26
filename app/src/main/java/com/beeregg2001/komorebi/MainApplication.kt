@@ -93,6 +93,7 @@ class MainApplication : Application(), Configuration.Provider, ImageLoaderFactor
 
     override fun onCreate() {
         super.onCreate()
+        com.beeregg2001.komorebi.data.api.jellyfin.JellyfinAuthHeader.initialize(this)
         if (AppRestart.isRestartProcess(this)) return
 
         appScope.launch {

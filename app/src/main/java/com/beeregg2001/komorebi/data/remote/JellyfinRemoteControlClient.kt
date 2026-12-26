@@ -1,5 +1,8 @@
 package com.beeregg2001.komorebi.data.remote
 
+import android.content.Context
+import android.util.Base64
+import dagger.hilt.android.qualifiers.ApplicationContext
 import com.beeregg2001.komorebi.data.SettingsRepository
 import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinAuthHeader
 import com.beeregg2001.komorebi.data.api.jellyfin.toServerConfig
@@ -38,11 +41,13 @@ sealed interface JellyfinRemoteCommand {
     data class Open(val itemIds: List<String>, val command: String, val startIndex: Int, val positionMs: Long) : JellyfinRemoteCommand
     data class Transport(val command: String, val positionMs: Long? = null) : JellyfinRemoteCommand
     data class General(val command: String, val argument: String? = null) : JellyfinRemoteCommand
+    data class Message(val title: String, val text: String, val timeoutMs: Long?) : JellyfinRemoteCommand
 }
 
 @Singleton
 class JellyfinRemoteControlClient @Inject constructor(
     private val settings: SettingsRepository,
+    @ApplicationContext private val context: Context,
     @Named("access") client: OkHttpClient,
 ) {
     private val socketClient = client.newBuilder().pingInterval(30, TimeUnit.SECONDS).build()
@@ -68,7 +73,10 @@ class JellyfinRemoteControlClient @Inject constructor(
                 val socket = socketClient.newWebSocket(request, object : WebSocketListener() {
                     override fun onOpen(webSocket: WebSocket, response: Response) {
                         registration = launch(Dispatchers.IO) {
-                            val caps = """{"PlayableMediaTypes":["Audio","Video"],"SupportsMediaControl":true,"SupportedCommands":["VolumeUp","VolumeDown","ToggleMute","Mute","Unmute","SetVolume"]}"""
+                            val icon = context.assets.open("honorebi-outline.svg").use { it.readBytes() }
+                            val caps = JsonParser.parseString("""{"PlayableMediaTypes":["Audio","Video"],"SupportsMediaControl":true,"SupportedCommands":["VolumeUp","VolumeDown","ToggleMute","Mute","Unmute","SetVolume","DisplayMessage"]}""").asJsonObject.apply {
+                                addProperty("IconUrl", "data:image/svg+xml;base64,${Base64.encodeToString(icon, Base64.NO_WRAP)}")
+                            }.toString()
                             val post = Request.Builder()
                                 .url(base.newBuilder().addPathSegments("Sessions/Capabilities/Full").build())
                                 .tag(HeaderProfileBackend::class.java, HeaderProfileBackend(HeaderProfileBackends.JELLYFIN))
@@ -110,10 +118,19 @@ class JellyfinRemoteControlClient @Inject constructor(
                                 data.get("Command").asString,
                                 data.get("SeekPositionTicks")?.takeUnless { it.isJsonNull }?.asLong?.div(10_000L),
                             ))
-                            "GeneralCommand" -> commandsMutable.tryEmit(JellyfinRemoteCommand.General(
-                                data.get("Name").asString,
-                                data.getAsJsonObject("Arguments")?.get("Volume")?.asString,
-                            ))
+                            "GeneralCommand" -> {
+                                val name = data.get("Name").asString
+                                val args = data.getAsJsonObject("Arguments")
+                                if (name == "DisplayMessage") {
+                                    commandsMutable.tryEmit(JellyfinRemoteCommand.Message(
+                                        args?.get("Header")?.asString.orEmpty(),
+                                        args?.get("Text")?.asString.orEmpty(),
+                                        args?.get("TimeoutMs")?.asString?.toLongOrNull(),
+                                    ))
+                                } else {
+                                    commandsMutable.tryEmit(JellyfinRemoteCommand.General(name, args?.get("Volume")?.asString))
+                                }
+                            }
                         }
                     }
                     override fun onClosing(webSocket: WebSocket, code: Int, reason: String) { webSocket.close(code, reason) }
