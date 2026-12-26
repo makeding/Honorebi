@@ -32,13 +32,17 @@ import com.beeregg2001.komorebi.data.StartupFocusTarget
 import com.beeregg2001.komorebi.data.model.Channel
 import com.beeregg2001.komorebi.data.model.NHKExclusionMode
 import com.beeregg2001.komorebi.data.model.StreamQuality
+import com.beeregg2001.komorebi.data.profile.ProfileStartupBehavior
 import com.beeregg2001.komorebi.ui.components.DialogActionRole
 import com.beeregg2001.komorebi.ui.components.LocalShowToast
 import com.beeregg2001.komorebi.ui.player.DanmakuEngineMode
 import com.beeregg2001.komorebi.util.AppRestart
 import com.beeregg2001.komorebi.viewmodel.ChannelViewModel
+import com.beeregg2001.komorebi.viewmodel.ProfileUiState
+import com.beeregg2001.komorebi.viewmodel.ProfileViewModel
 import com.beeregg2001.komorebi.viewmodel.SettingsViewModel
 import kotlinx.coroutines.launch
+import java.io.File
 
 @OptIn(ExperimentalFoundationApi::class)
 internal object AppInfoBringIntoViewSpec : BringIntoViewSpec {
@@ -73,6 +77,11 @@ internal fun ColumnScope.SettingCategoryContentHost(
     repository: SettingsRepository,
     viewModel: SettingsViewModel,
     channelViewModel: ChannelViewModel,
+    profileViewModel: ProfileViewModel,
+    profileUiState: ProfileUiState,
+    profileAvatarFiles: Map<String, File>,
+    profileMemberRs: List<FocusRequester>,
+    onOpenProfilePicker: () -> Unit,
     mainScrollState: ScrollState,
     flatChannels: List<Channel>,
     availableQualities: List<StreamQuality>,
@@ -120,6 +129,17 @@ internal fun ColumnScope.SettingCategoryContentHost(
     )
     val showToast = LocalShowToast.current
     val focusRequesters = controller.focusRequesters
+    val cloudflareAccessConfig by repository.cloudflareAccessConfiguration.collectAsState()
+    val availableHeaderProfiles = remember(cloudflareAccessConfig) {
+        cloudflareAccessConfig.headerProfiles?.settings?.profiles.orEmpty()
+    }
+    val requireOwnerGuard: (() -> Unit) -> Unit = { action ->
+        if (profileUiState.canModifyOwnerProtected) {
+            action()
+        } else {
+            controller.activeDialog = SettingDialogState.OwnerGuard(onAuthorized = action)
+        }
+    }
     val themeSeason = resolveSettingThemeSeason(prefs.currentThemeName)
     val isLightTheme = isLightSettingTheme(prefs.currentThemeName)
 
@@ -171,6 +191,58 @@ internal fun ColumnScope.SettingCategoryContentHost(
     )
 
     when (activeCategory) {
+        SettingsCategory.PROFILE -> ProfileSettingsContent(
+            registry = profileUiState.registry,
+            activeProfile = profileUiState.activeProfile,
+            visibleSmbServers = prefs.smbServerList,
+            avatarFiles = profileAvatarFiles,
+            itemRs = focusRequesters.itemRequesters(SettingsCategory.PROFILE),
+            memberItemRs = profileMemberRs,
+            sidebarR = focusRequesters.categoryRequester(SettingsCategory.PROFILE),
+            onClick = { controller.recordRestoreTarget(it, SettingsCategory.PROFILE) },
+            onSwitchProfile = onOpenProfilePicker,
+            onEditProfile = { target ->
+                val isOtherLocked = target.id != profileUiState.activeProfile.id && !profileUiState.canModifyOwnerProtected
+                if (isOtherLocked) {
+                    requireOwnerGuard {
+                        controller.activeDialog = SettingDialogState.EditProfile(target)
+                    }
+                } else {
+                    controller.activeDialog = SettingDialogState.EditProfile(target)
+                }
+            },
+            onOpenHonomiAccount = {
+                if (prefs.konomiIp.isBlank() || prefs.konomiIp == com.beeregg2001.komorebi.data.ConnectionSourcePolicy.KONOMI_PLACEHOLDER) {
+                    controller.commitCategory(SettingsCategory.CONNECTION)
+                } else {
+                    onHonomiAccountClick()
+                }
+            },
+            onOpenJellyfinAccount = {
+                if (prefs.jellyfinUrl.isBlank()) {
+                    controller.commitCategory(SettingsCategory.CONNECTION)
+                } else {
+                    controller.activeDialog = SettingDialogState.JellyfinConnection
+                }
+            },
+            onOpenSmbSettings = {
+                controller.commitCategory(SettingsCategory.CONNECTION)
+            },
+            onToggleStartupBehavior = {
+                requireOwnerGuard {
+                    val nextBehavior = if (profileUiState.registry.startupBehavior == ProfileStartupBehavior.ASK_WHEN_MULTIPLE) {
+                        ProfileStartupBehavior.AUTO_ENTER_LAST
+                    } else {
+                        ProfileStartupBehavior.ASK_WHEN_MULTIPLE
+                    }
+                    profileViewModel.setStartupBehavior(nextBehavior)
+                }
+            },
+            onAddProfile = {
+                controller.activeDialog = SettingDialogState.AddProfile
+            },
+        )
+
         SettingsCategory.GENERAL -> GeneralSettingsContent(
             startupTabOptions.firstOrNull { it.second == prefs.startupTab }?.first ?: prefs.startupTab,
             context.getString(prefs.startupFocusTarget.labelRes),
@@ -296,7 +368,13 @@ internal fun ColumnScope.SettingCategoryContentHost(
             focusRequesters.categoryRequester(SettingsCategory.GENERAL),
         ) { controller.recordRestoreTarget(it, SettingsCategory.GENERAL) }
 
-        SettingsCategory.CONNECTION -> ConnectionSettingsContent(
+        SettingsCategory.CONNECTION -> {
+            val activeProfile = profileUiState.activeProfile
+            val honomiUseShared = activeProfile.honomiAccount.useSharedServer
+            val honomiCustomHeaderId = activeProfile.honomiAccount.customHeaderProfileId
+            val jellyfinUseShared = activeProfile.jellyfinAccount.useSharedServer
+            val jellyfinCustomHeaderId = activeProfile.jellyfinAccount.customHeaderProfileId
+            ConnectionSettingsContent(
             prefs = prefs,
             onSearchServers = { jellyfin ->
                 scope.launch {
@@ -312,10 +390,30 @@ internal fun ColumnScope.SettingCategoryContentHost(
                                 "",
                             ) { address ->
                                 val selected = servers.first { it.address == address }
-                                if (jellyfin) viewModel.updateJellyfinUrl(selected.address)
-                                else {
-                                    viewModel.updateKonomiIp(selected.address)
-                                    viewModel.updateKonomiPort(selected.port.toString())
+                                if (jellyfin) {
+                                    if (!jellyfinUseShared) {
+                                        profileViewModel.updateJellyfinBackendConfig(
+                                            profileId = activeProfile.id,
+                                            useSharedServer = false,
+                                            customUrl = selected.address,
+                                            customHeaderProfileId = jellyfinCustomHeaderId,
+                                        )
+                                    } else {
+                                        viewModel.updateJellyfinUrl(selected.address)
+                                    }
+                                } else {
+                                    if (!honomiUseShared) {
+                                        profileViewModel.updateHonomiBackendConfig(
+                                            profileId = activeProfile.id,
+                                            useSharedServer = false,
+                                            customIp = selected.address,
+                                            customPort = selected.port.toString(),
+                                            customHeaderProfileId = honomiCustomHeaderId,
+                                        )
+                                    } else {
+                                        viewModel.updateKonomiIp(selected.address)
+                                        viewModel.updateKonomiPort(selected.port.toString())
+                                    }
                                 }
                             }
                         }
@@ -351,8 +449,32 @@ internal fun ColumnScope.SettingCategoryContentHost(
                 }
                 controller.activeDialog = SettingDialogState.Input(displayTitle, value) { input ->
                     when (title) {
-                        "KonomiTV (IPアドレス)" -> viewModel.updateKonomiIp(input)
-                        "KonomiTV (ポート)" -> viewModel.updateKonomiPort(input)
+                        "KonomiTV (IPアドレス)" -> {
+                            if (!honomiUseShared) {
+                                profileViewModel.updateHonomiBackendConfig(
+                                    profileId = activeProfile.id,
+                                    useSharedServer = false,
+                                    customIp = input,
+                                    customPort = prefs.konomiPort,
+                                    customHeaderProfileId = honomiCustomHeaderId,
+                                )
+                            } else {
+                                viewModel.updateKonomiIp(input)
+                            }
+                        }
+                        "KonomiTV (ポート)" -> {
+                            if (!honomiUseShared) {
+                                profileViewModel.updateHonomiBackendConfig(
+                                    profileId = activeProfile.id,
+                                    useSharedServer = false,
+                                    customIp = prefs.konomiIp,
+                                    customPort = input,
+                                    customHeaderProfileId = honomiCustomHeaderId,
+                                )
+                            } else {
+                                viewModel.updateKonomiPort(input)
+                            }
+                        }
                         "EDCB (IPアドレス)" -> viewModel.updateEdcbIp(input)
                         "EDCB (TCPポート)" -> viewModel.updateEdcbPort(input)
                         "Mirakurun (IPアドレス)" -> viewModel.updateMirakurunIp(input)
@@ -361,6 +483,13 @@ internal fun ColumnScope.SettingCategoryContentHost(
                                 com.beeregg2001.komorebi.data.ConnectionSourcePolicy.normalizeJellyfinUrl(input).isBlank()
                             ) {
                                 showToast(context.getString(R.string.setting_text_4f39be1728bb))
+                            } else if (!jellyfinUseShared) {
+                                profileViewModel.updateJellyfinBackendConfig(
+                                    profileId = activeProfile.id,
+                                    useSharedServer = false,
+                                    customUrl = input,
+                                    customHeaderProfileId = jellyfinCustomHeaderId,
+                                )
                             } else {
                                 viewModel.updateJellyfinUrl(input)
                             }
@@ -439,7 +568,83 @@ internal fun ColumnScope.SettingCategoryContentHost(
             isDialogOpen = controller.isDialogOpen,
             onClick = { controller.recordRestoreTarget(it, SettingsCategory.CONNECTION) },
             tifIntegrationEnabled = prefs.tifIntegrationEnabled,
+            isOwnerOrElevated = profileUiState.canModifyOwnerProtected,
+            honomiUseSharedServer = honomiUseShared,
+            honomiCustomHeaderProfileId = honomiCustomHeaderId,
+            jellyfinUseSharedServer = jellyfinUseShared,
+            jellyfinCustomHeaderProfileId = jellyfinCustomHeaderId,
+            availableHeaderProfiles = availableHeaderProfiles,
+            onSelectHonomiConnectionMode = {
+                controller.activeDialog = SettingDialogState.Selection(
+                    title = context.getString(R.string.profile_backend_connection_mode),
+                    options = listOf(
+                        context.getString(R.string.profile_backend_use_shared) to "SHARED",
+                        context.getString(R.string.profile_backend_use_dedicated) to "DEDICATED",
+                    ),
+                    current = if (honomiUseShared) "SHARED" else "DEDICATED",
+                ) { choice ->
+                    profileViewModel.updateHonomiBackendConfig(
+                        profileId = activeProfile.id,
+                        useSharedServer = choice == "SHARED",
+                        customIp = activeProfile.honomiAccount.customIp,
+                        customPort = activeProfile.honomiAccount.customPort,
+                        customHeaderProfileId = activeProfile.honomiAccount.customHeaderProfileId,
+                    )
+                }
+            },
+            onSelectHonomiCustomHeaderProfile = {
+                val options = listOf(context.getString(R.string.profile_backend_header_none) to "") +
+                    availableHeaderProfiles.map { it.name to it.id }
+                controller.activeDialog = SettingDialogState.Selection(
+                    title = context.getString(R.string.profile_backend_header_profile),
+                    options = options,
+                    current = honomiCustomHeaderId.orEmpty(),
+                ) { selectedId ->
+                    profileViewModel.updateHonomiBackendConfig(
+                        profileId = activeProfile.id,
+                        useSharedServer = false,
+                        customIp = activeProfile.honomiAccount.customIp,
+                        customPort = activeProfile.honomiAccount.customPort,
+                        customHeaderProfileId = selectedId.ifBlank { null },
+                    )
+                }
+            },
+            onSelectJellyfinConnectionMode = {
+                controller.activeDialog = SettingDialogState.Selection(
+                    title = context.getString(R.string.profile_backend_connection_mode),
+                    options = listOf(
+                        context.getString(R.string.profile_backend_use_shared) to "SHARED",
+                        context.getString(R.string.profile_backend_use_dedicated) to "DEDICATED",
+                    ),
+                    current = if (jellyfinUseShared) "SHARED" else "DEDICATED",
+                ) { choice ->
+                    profileViewModel.updateJellyfinBackendConfig(
+                        profileId = activeProfile.id,
+                        useSharedServer = choice == "SHARED",
+                        customUrl = activeProfile.jellyfinAccount.customUrl,
+                        customHeaderProfileId = activeProfile.jellyfinAccount.customHeaderProfileId,
+                    )
+                }
+            },
+            onSelectJellyfinCustomHeaderProfile = {
+                val options = listOf(context.getString(R.string.profile_backend_header_none) to "") +
+                    availableHeaderProfiles.map { it.name to it.id }
+                controller.activeDialog = SettingDialogState.Selection(
+                    title = context.getString(R.string.profile_backend_header_profile),
+                    options = options,
+                    current = jellyfinCustomHeaderId.orEmpty(),
+                ) { selectedId ->
+                    profileViewModel.updateJellyfinBackendConfig(
+                        profileId = activeProfile.id,
+                        useSharedServer = false,
+                        customUrl = activeProfile.jellyfinAccount.customUrl,
+                        customHeaderProfileId = selectedId.ifBlank { null },
+                    )
+                }
+            },
+            onRequireOwnerGuard = requireOwnerGuard,
         )
+        }
 
         SettingsCategory.DEEP_TV -> DeepTvIntegrationSettingsContent(
             supported = tifSupported,
@@ -462,13 +667,21 @@ internal fun ColumnScope.SettingCategoryContentHost(
                 if (!tifSupported) {
                     showToast(context.getString(R.string.setting_text_a15a0bd98556))
                 } else {
-                    viewModel.toggleTifIntegration()
+                    requireOwnerGuard {
+                        viewModel.toggleTifIntegration()
+                    }
                 }
             },
-            onToggleHideEmpty = { viewModel.toggleTifHideEmptyInputs() },
+            onToggleHideEmpty = {
+                requireOwnerGuard {
+                    viewModel.toggleTifHideEmptyInputs()
+                }
+            },
             onToggleShowTuners = {
-                scope.launch {
-                    repository.saveBoolean(SettingsRepository.TIF_SHOW_TUNER_INPUTS, !prefs.tifShowTunerInputs)
+                requireOwnerGuard {
+                    scope.launch {
+                        repository.saveBoolean(SettingsRepository.TIF_SHOW_TUNER_INPUTS, !prefs.tifShowTunerInputs)
+                    }
                 }
             },
             onEditNoSignalStyle = {

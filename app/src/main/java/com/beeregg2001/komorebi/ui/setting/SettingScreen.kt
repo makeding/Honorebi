@@ -10,6 +10,7 @@ import androidx.annotation.RequiresApi
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -30,6 +31,7 @@ import com.beeregg2001.komorebi.data.model.DeviceAuthRequest
 import com.beeregg2001.komorebi.data.repository.tif.TifInput
 import com.beeregg2001.komorebi.ui.home.LocalUpgradeTourActive
 import com.beeregg2001.komorebi.viewmodel.ChannelViewModel
+import com.beeregg2001.komorebi.viewmodel.ProfileViewModel
 import com.beeregg2001.komorebi.viewmodel.SettingsViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -65,8 +67,11 @@ fun SettingsScreen(
     onClearWatchHistory: (Boolean) -> Unit = {},
     destination: SettingsDestination = SettingsDestination.Default,
     onOpenWhatsNew: () -> Unit = {},
+    onOpenProfilePicker: () -> Unit = {},
+    onSwitchAndLinkProfile: (String) -> Unit = {},
     viewModel: SettingsViewModel = hiltViewModel(),
-    channelViewModel: ChannelViewModel = hiltViewModel()
+    channelViewModel: ChannelViewModel = hiltViewModel(),
+    profileViewModel: ProfileViewModel = hiltViewModel(),
 ) {
     SettingsMenuScreen(
         onBack = onBack,
@@ -74,8 +79,11 @@ fun SettingsScreen(
         onClearWatchHistory = onClearWatchHistory,
         destination = destination,
         onOpenWhatsNew = onOpenWhatsNew,
+        onOpenProfilePicker = onOpenProfilePicker,
+        onSwitchAndLinkProfile = onSwitchAndLinkProfile,
         viewModel = viewModel,
         channelViewModel = channelViewModel,
+        profileViewModel = profileViewModel,
     )
 }
 
@@ -88,8 +96,11 @@ private fun SettingsMenuScreen(
     onClearWatchHistory: (Boolean) -> Unit = {},
     destination: SettingsDestination = SettingsDestination.Default,
     onOpenWhatsNew: () -> Unit = {},
+    onOpenProfilePicker: () -> Unit = {},
+    onSwitchAndLinkProfile: (String) -> Unit = {},
     viewModel: SettingsViewModel,
     channelViewModel: ChannelViewModel,
+    profileViewModel: ProfileViewModel,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -140,6 +151,18 @@ private fun SettingsMenuScreen(
         remember(prefs.postRecordingBatchList) { List(prefs.postRecordingBatchList.size) { FocusRequester() } }
     val smbItemRs =
         remember(prefs.smbServerList) { List(prefs.smbServerList.size) { FocusRequester() } }
+    val profileUiState by profileViewModel.uiState.collectAsState()
+    val profileAvatarFiles = remember(profileUiState.profiles) {
+        profileUiState.profiles.associate { profile ->
+            profile.id to profileViewModel.avatarManager.avatarFile(profile.id)
+        }
+    }
+    val profileMemberRs =
+        remember(profileUiState.profiles.size) { List(profileUiState.profiles.size) { FocusRequester() } }
+
+    DisposableEffect(profileViewModel) {
+        onDispose { profileViewModel.clearOwnerElevation() }
+    }
 
     val mainScrollState = rememberScrollState()
     val sidebarScrollState = rememberScrollState()
@@ -152,7 +175,10 @@ private fun SettingsMenuScreen(
         mainScrollState = mainScrollState,
         sidebarScrollState = sidebarScrollState,
         onCloseDialog = closeDialog,
-        onBack = onBack,
+        onBack = {
+            profileViewModel.clearOwnerElevation()
+            onBack()
+        },
         categoryContent = { activeCategory ->
             SettingCategoryContentHost(
                 activeCategory = activeCategory,
@@ -161,6 +187,11 @@ private fun SettingsMenuScreen(
                 repository = repository,
                 viewModel = viewModel,
                 channelViewModel = channelViewModel,
+                profileViewModel = profileViewModel,
+                profileUiState = profileUiState,
+                profileAvatarFiles = profileAvatarFiles,
+                profileMemberRs = profileMemberRs,
+                onOpenProfilePicker = onOpenProfilePicker,
                 mainScrollState = mainScrollState,
                 flatChannels = flatChannels,
                 availableQualities = availableQualities,
@@ -212,6 +243,10 @@ private fun SettingsMenuScreen(
                 prefs = prefs,
                 repository = repository,
                 viewModel = viewModel,
+                profileViewModel = profileViewModel,
+                profileUiState = profileUiState,
+                profileAvatarFiles = profileAvatarFiles,
+                onSwitchAndLinkProfile = onSwitchAndLinkProfile,
                 homeEnvironment = homeEnvironment,
                 isDefaultHome = isDefaultHome,
                 screensaverImages = screensaverImages,

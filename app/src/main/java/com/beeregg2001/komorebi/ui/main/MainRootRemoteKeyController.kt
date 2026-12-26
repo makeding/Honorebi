@@ -64,6 +64,7 @@ internal class MainRootRemoteKeyController(
         showMainContent: Boolean,
         isUpgradeTourActive: Boolean,
         hostModals: RootHostModalState,
+        isProfileGateLocked: Boolean = false,
     ): RemoteKeyContext {
         val liveChannel = state.playbackState.livePlayback?.channel
         val isLiveFullscreen = liveChannel != null && !state.playbackState.isMiniPlayerMode
@@ -80,6 +81,7 @@ internal class MainRootRemoteKeyController(
             showMainContent = showMainContent,
             isUpgradeTourActive = isUpgradeTourActive,
             hostModals = hostModals,
+            isProfileGateLocked = isProfileGateLocked,
         )
         return RemoteKeyContext(
             isInOsPip = isInOsPip,

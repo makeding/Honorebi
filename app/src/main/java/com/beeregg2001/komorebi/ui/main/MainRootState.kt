@@ -3,6 +3,8 @@ package com.beeregg2001.komorebi.ui.main
 import androidx.compose.runtime.*
 import com.beeregg2001.komorebi.ui.player.PlaybackSessionState
 import com.beeregg2001.komorebi.data.model.*
+import com.beeregg2001.komorebi.navigation.PlaybackOpenRequest
+import com.beeregg2001.komorebi.ui.profile.ProfilePickerMode
 import com.beeregg2001.komorebi.ui.setting.SettingsDestination
 import com.beeregg2001.komorebi.ui.video.smb.SmbItem
 import com.beeregg2001.komorebi.viewmodel.StartupSettingsSnapshot
@@ -98,6 +100,10 @@ class MainRootState {
     var isEpgJumpMenuOpen by mutableStateOf(false)
     var isSettingsOpen by mutableStateOf(false)
     var settingsDestination by mutableStateOf<SettingsDestination>(SettingsDestination.Default)
+    var isProfilePickerOpen by mutableStateOf(false)
+    var profilePickerMode by mutableStateOf(ProfilePickerMode.IN_APP_SWITCHER)
+    var pendingDeepLinkWhileLocked by mutableStateOf<PlaybackOpenRequest?>(null)
+    var hasEvaluatedStartupGate by mutableStateOf(false)
     var remotePlaybackFocusTick by mutableIntStateOf(0)
         private set
 
@@ -150,6 +156,15 @@ class MainRootState {
     fun closeSettings() {
         isSettingsOpen = false
         settingsDestination = SettingsDestination.Default
+    }
+
+    fun openProfilePicker(mode: ProfilePickerMode) {
+        profilePickerMode = mode
+        isProfilePickerOpen = true
+    }
+
+    fun closeProfilePicker() {
+        isProfilePickerOpen = false
     }
 
     /** Called only after the latest remote open has resolved to an allowed target. */
@@ -222,8 +237,11 @@ class MainRootState {
     fun hasUpgradeTourBlockingOverlay(
         isSettingsInitialized: Boolean,
         hostModals: RootHostModalState = RootHostModalState(),
+        isProfileGateLocked: Boolean = false,
     ): Boolean =
         !isSettingsInitialized ||
+            isProfileGateLocked ||
+            isProfilePickerOpen ||
             hostModals.hasAnyModal ||
             hasAiOverlay() ||
             hasRootOverlayDestination()
@@ -232,8 +250,11 @@ class MainRootState {
         showMainContent: Boolean,
         isUpgradeTourActive: Boolean = false,
         hostModals: RootHostModalState = RootHostModalState(),
+        isProfileGateLocked: Boolean = false,
     ): Boolean =
         !showMainContent ||
+            isProfileGateLocked ||
+            isProfilePickerOpen ||
             isUpgradeTourActive ||
             hostModals.hasAnyModal ||
             hasRootOverlayDestination()

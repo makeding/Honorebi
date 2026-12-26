@@ -17,9 +17,11 @@ import com.beeregg2001.komorebi.data.model.Channel
 import com.beeregg2001.komorebi.media.IdleSystemMediaSession
 import com.beeregg2001.komorebi.ui.components.DEFAULT_TOAST_DURATION_MS
 import com.beeregg2001.komorebi.ui.player.PlaybackTarget
+import com.beeregg2001.komorebi.ui.profile.ProfilePickerMode
 import com.beeregg2001.komorebi.viewmodel.ChannelViewModel
 import com.beeregg2001.komorebi.viewmodel.EpgViewModel
 import com.beeregg2001.komorebi.viewmodel.HomeViewModel
+import com.beeregg2001.komorebi.viewmodel.ProfileViewModel
 import com.beeregg2001.komorebi.viewmodel.RecordViewModel
 import com.beeregg2001.komorebi.viewmodel.ReserveViewModel
 import com.beeregg2001.komorebi.viewmodel.SettingsViewModel
@@ -54,12 +56,15 @@ internal fun isMainSystemReady(
     tifBackend: Boolean,
     isChannelLoading: Boolean,
     hasAnyChannels: Boolean,
+    isProfileGateLocked: Boolean = false,
 ): Boolean =
     ((state.isDataReady && state.isSplashFinished) || (!isSettingsInitialized && state.isSplashFinished)) &&
         state.hasAppliedStartupTab &&
         (startupChannelSetting == "OFF" ||
             state.hasAppliedStartupChannel ||
             state.isOfflineMode ||
+            isProfileGateLocked ||
+            state.isProfilePickerOpen ||
             (tifBackend && !isChannelLoading && !hasAnyChannels))
 
 @UnstableApi
@@ -76,12 +81,15 @@ internal fun MainRootStartupEffects(
     settingsViewModel: SettingsViewModel,
     recordViewModel: RecordViewModel,
     reserveViewModel: ReserveViewModel,
+    profileViewModel: ProfileViewModel,
     backendType: String?,
     tifActive: Boolean,
     groupedChannels: Map<String, List<Channel>>,
     isChannelLoading: Boolean,
     isChannelError: Boolean,
     isSettingsInitialized: Boolean,
+    isAccountRecoveryPending: Boolean,
+    isProfileGateLocked: Boolean,
     isEpgReady: Boolean,
     isNetworkAvailable: Boolean,
     hideAppsTab: Boolean,
@@ -138,14 +146,47 @@ internal fun MainRootStartupEffects(
     }
 
     LaunchedEffect(
+        isSettingsInitialized,
+        isAccountRecoveryPending,
+        state.isSplashFinished,
+    ) {
+        if (isSettingsInitialized &&
+            !isAccountRecoveryPending &&
+            state.isSplashFinished &&
+            !state.hasEvaluatedStartupGate
+        ) {
+            state.hasEvaluatedStartupGate = true
+            profileViewModel.initializeStartupGate { isLocked ->
+                if (isLocked) {
+                    state.openProfilePicker(ProfilePickerMode.STARTUP_GATE)
+                }
+            }
+        }
+    }
+
+    LaunchedEffect(
         groupedChannels,
         state.hasAppliedStartupTab,
+        state.hasEvaluatedStartupGate,
+        isProfileGateLocked,
+        state.isProfilePickerOpen,
+        state.pendingDeepLinkWhileLocked,
         startupChannelSetting,
         homeIntentVersion,
         isSettingsInitialized,
         isChannelLoading,
     ) {
-        if (homeIntentVersion == 0 && isSettingsInitialized && state.hasAppliedStartupTab && !state.hasAppliedStartupChannel && !isChannelLoading && groupedChannels.isNotEmpty()) {
+        if (homeIntentVersion == 0 &&
+            isSettingsInitialized &&
+            state.hasAppliedStartupTab &&
+            state.hasEvaluatedStartupGate &&
+            !isProfileGateLocked &&
+            !state.isProfilePickerOpen &&
+            state.pendingDeepLinkWhileLocked == null &&
+            !state.hasAppliedStartupChannel &&
+            !isChannelLoading &&
+            groupedChannels.isNotEmpty()
+        ) {
             val desiredStartupChannel = startupChannelSetting ?: return@LaunchedEffect
             val flatChannels = groupedChannels.values.flatten()
             if (flatChannels.isEmpty() || desiredStartupChannel == "OFF") {

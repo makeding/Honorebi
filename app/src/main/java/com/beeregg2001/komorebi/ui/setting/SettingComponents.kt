@@ -76,6 +76,8 @@ import com.beeregg2001.komorebi.ui.components.ThemedDialogSurface
 import com.beeregg2001.komorebi.ui.components.dialogForeground
 import com.beeregg2001.komorebi.viewmodel.SettingsViewModel
 import com.beeregg2001.komorebi.viewmodel.SmbServer
+import com.beeregg2001.komorebi.data.profile.DEFAULT_OWNER_PROFILE_ID
+import com.beeregg2001.komorebi.data.profile.UserProfile
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.EncodeHintType
 import com.google.zxing.qrcode.QRCodeWriter
@@ -178,9 +180,16 @@ sealed class SettingDialogState {
 
     data class SmbAction(val target: SmbServer) : SettingDialogState()
     data class SmbSetup(val target: SmbServer? = null) : SettingDialogState()
-    data class SmbManualInput(val target: SmbServer? = null, val onConfirm: (SmbServer) -> Unit) :
-        SettingDialogState()
+    data class SmbManualInput(
+        val target: SmbServer? = null,
+        val canShareWithOthers: Boolean = true,
+        val ownerProfileId: String = DEFAULT_OWNER_PROFILE_ID,
+        val onConfirm: (SmbServer) -> Unit,
+    ) : SettingDialogState()
     object JellyfinConnection : SettingDialogState()
+    data class OwnerGuard(val onAuthorized: () -> Unit) : SettingDialogState()
+    object AddProfile : SettingDialogState()
+    data class EditProfile(val target: UserProfile) : SettingDialogState()
 }
 
 data class Category(val name: String, val icon: ImageVector)
@@ -1105,7 +1114,9 @@ fun BatchInputDialog(onDismiss: () -> Unit, onConfirm: (String, String) -> Unit)
 fun SmbManualInputDialog(
     target: SmbServer?,
     onDismiss: () -> Unit,
-    onConfirm: (SmbServer) -> Unit
+    onConfirm: (SmbServer) -> Unit,
+    canShareWithOthers: Boolean = true,
+    ownerProfileId: String = DEFAULT_OWNER_PROFILE_ID,
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val colors = KomorebiTheme.colors
@@ -1114,6 +1125,11 @@ fun SmbManualInputDialog(
     var port by remember { mutableStateOf(target?.port ?: "445") }
     var user by remember { mutableStateOf(target?.user ?: "") }
     var password by remember { mutableStateOf(target?.password ?: "") }
+    var isShared by remember(target?.id, canShareWithOthers) {
+        mutableStateOf(
+            if (!canShareWithOthers) false else (target?.isShared ?: true),
+        )
+    }
 
     val focusRequester = remember { FocusRequester() }
     val scrollState = rememberScrollState()
@@ -1211,6 +1227,31 @@ fun SmbManualInputDialog(
                         )
                     }
 
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        val shareValue = stringResource(
+                            if (isShared) R.string.smb_share_badge_shared else R.string.smb_share_badge_private,
+                        )
+                        SettingItem(
+                            title = stringResource(R.string.smb_share_toggle_label),
+                            value = shareValue,
+                            icon = if (isShared) Icons.Default.Group else Icons.Default.Lock,
+                            enabled = canShareWithOthers,
+                            onClick = {
+                                if (canShareWithOthers) {
+                                    isShared = !isShared
+                                }
+                            },
+                        )
+                        if (!canShareWithOthers) {
+                            Text(
+                                text = stringResource(R.string.smb_share_owner_only_hint),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.textMuted,
+                                modifier = Modifier.padding(horizontal = 8.dp),
+                            )
+                        }
+                    }
+
                     // ★ 究極の解決策: ボタンをスクロールコンテナの中に移動！
                     // これにより、パスワード欄から「下キー」を押すとシステムが自然にスクロールしてボタンへ移動してくれます。
                     Row(
@@ -1224,7 +1265,20 @@ fun SmbManualInputDialog(
                                 if (name.isNotBlank() && ip.isNotBlank()) {
                                     isClosing = true
                                     val id = target?.id ?: java.util.UUID.randomUUID().toString()
-                                    onConfirm(SmbServer(id, name, ip, port, user, password))
+                                    val effectiveShared = if (canShareWithOthers) isShared else false
+                                    val effectiveOwnerId = target?.ownerProfileId ?: ownerProfileId
+                                    onConfirm(
+                                        SmbServer(
+                                            id = id,
+                                            name = name,
+                                            ip = ip,
+                                            port = port,
+                                            user = user,
+                                            password = password,
+                                            isShared = effectiveShared,
+                                            ownerProfileId = effectiveOwnerId,
+                                        ),
+                                    )
                                 }
                             }, modifier = Modifier.weight(1f),
                             enabled = name.isNotBlank() && ip.isNotBlank()

@@ -29,6 +29,7 @@ internal class SettingFocusRequesters {
 
     // カテゴリごとの項目フォーカスリクエスタ
     val itemFocusRequesters: Map<SettingsCategory, List<FocusRequester>> = mapOf(
+        SettingsCategory.PROFILE to List(ProfileSettingsItemIndex.COUNT) { FocusRequester() },
         SettingsCategory.GENERAL to List(12) { FocusRequester() },
         SettingsCategory.CONNECTION to List(ConnectionItemIndex.COUNT) { FocusRequester() },
         SettingsCategory.PLAYBACK to List(12) { FocusRequester() },

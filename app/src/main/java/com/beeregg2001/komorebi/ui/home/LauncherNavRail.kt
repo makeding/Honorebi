@@ -68,6 +68,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.Icon
@@ -76,7 +77,9 @@ import androidx.tv.material3.Text
 import com.beeregg2001.komorebi.BuildConfig
 import com.beeregg2001.komorebi.R
 import com.beeregg2001.komorebi.common.safeRequestFocus
+import com.beeregg2001.komorebi.data.profile.UserProfile
 import com.beeregg2001.komorebi.ui.components.HonorebiMark
+import com.beeregg2001.komorebi.ui.profile.ProfileAvatarView
 import com.beeregg2001.komorebi.ui.theme.KomorebiTheme
 import com.beeregg2001.komorebi.ui.theme.TvCardFocusBorderWidth
 import com.beeregg2001.komorebi.ui.theme.TvCardRadiusListRow
@@ -85,6 +88,7 @@ import com.beeregg2001.komorebi.ui.theme.TvRailExpandedWidth
 import com.beeregg2001.komorebi.ui.theme.TvRailSelectedIndicatorVerticalInset
 import com.beeregg2001.komorebi.ui.theme.TvRailSelectedIndicatorWidth
 import kotlinx.coroutines.delay
+import java.io.File
 
 private val RAIL_ITEM_HEIGHT = 44.dp
 private val RAIL_ICON_SIZE = 24.dp
@@ -121,6 +125,10 @@ internal fun LauncherNavRail(
     settingsItemFocusRequester: FocusRequester,
     settingsCanFocus: Boolean = true,
     tabsCanFocus: Boolean = true,
+    activeProfile: UserProfile? = null,
+    activeProfileAvatarFile: File? = null,
+    profileItemFocusRequester: FocusRequester = remember { FocusRequester() },
+    onOpenProfilePicker: () -> Unit = {},
     onTabFocused: (LauncherTab) -> Unit,
     onTabActivated: (LauncherTab) -> Unit = onTabFocused,
     onOpenSettings: () -> Unit,
@@ -324,7 +332,8 @@ internal fun LauncherNavRail(
                     .focusRequester(controller.tabRequester(tab))
                     .focusProperties {
                         up = prevTab?.let { controller.tabRequester(it) } ?: upEdgeFocusRequester
-                        down = nextTab?.let { controller.tabRequester(it) } ?: settingsItemFocusRequester
+                        down = nextTab?.let { controller.tabRequester(it) }
+                            ?: if (activeProfile != null) profileItemFocusRequester else settingsItemFocusRequester
                         right = FocusRequester.Cancel
                         left = FocusRequester.Cancel
                         canFocus = canFocusTab
@@ -375,12 +384,63 @@ internal fun LauncherNavRail(
                 .background(colors.borderSubtle),
         )
 
+        var isProfileFocused by remember { mutableStateOf(false) }
+        val profileInteractionSource = remember { MutableInteractionSource() }
         var isSettingsFocused by remember { mutableStateOf(false) }
         val settingsInteractionSource = remember { MutableInteractionSource() }
         val versionItemFocusRequester = remember { FocusRequester() }
         var isVersionFocused by remember { mutableStateOf(false) }
         val versionInteractionSource = remember { MutableInteractionSource() }
         val lastVisibleTab = focusableTabs.lastOrNull()
+
+        if (activeProfile != null) {
+            RailProfileItem(
+                profile = activeProfile,
+                avatarFile = activeProfileAvatarFile,
+                isFocused = isProfileFocused,
+                contentColor = if (isProfileFocused) colors.textPrimary else colors.textSecondary,
+                labelAlpha = labelAlpha,
+                modifier = Modifier
+                    .testTag("launcher-rail-profile")
+                    .focusRequester(profileItemFocusRequester)
+                    .focusProperties {
+                        up = lastVisibleTab?.let { controller.tabRequester(it) } ?: upEdgeFocusRequester
+                        down = settingsItemFocusRequester
+                        left = FocusRequester.Cancel
+                        right = FocusRequester.Cancel
+                        canFocus = effectiveSettingsCanFocus
+                    }
+                    .onFocusChanged { focusState ->
+                        isProfileFocused = focusState.isFocused
+                        if (focusState.isFocused) {
+                            if (!suppressInitialExpand) interactionTick++
+                            onSettingsFocused()
+                        }
+                    }
+                    .onPreviewKeyEvent { event ->
+                        if (event.type == KeyEventType.KeyDown &&
+                            event.key == Key.DirectionRight &&
+                            controller.isActiveContentReady
+                        ) {
+                            val activeTab = controller.selectedTab
+                            onPrepareEnterContent()
+                            if (!controller.contentRequester(activeTab).safeRequestFocus("RailProfileRight")) {
+                                focusManager.moveFocus(FocusDirection.Right)
+                            }
+                            true
+                        } else {
+                            false
+                        }
+                    }
+                    .clickable(
+                        enabled = effectiveSettingsCanFocus,
+                        interactionSource = profileInteractionSource,
+                        indication = null,
+                        onClick = onOpenProfilePicker,
+                    ),
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+        }
 
         RailItemSurface(
             isSelected = false,
@@ -393,7 +453,11 @@ internal fun LauncherNavRail(
                 .testTag("launcher-rail-settings")
                 .focusRequester(settingsItemFocusRequester)
                 .focusProperties {
-                    up = lastVisibleTab?.let { controller.tabRequester(it) } ?: upEdgeFocusRequester
+                    up = if (activeProfile != null) {
+                        profileItemFocusRequester
+                    } else {
+                        lastVisibleTab?.let { controller.tabRequester(it) } ?: upEdgeFocusRequester
+                    }
                     down = versionItemFocusRequester
                     left = FocusRequester.Cancel
                     right = FocusRequester.Cancel
@@ -591,6 +655,76 @@ private fun RailItemSurface(
             style = MaterialTheme.typography.titleSmall,
             color = contentColor,
             maxLines = 1,
+            softWrap = false,
+            modifier = Modifier
+                .padding(end = 12.dp)
+                .graphicsLayer { alpha = labelAlpha },
+        )
+    }
+}
+
+@Composable
+private fun RailProfileItem(
+    profile: UserProfile,
+    avatarFile: File?,
+    isFocused: Boolean,
+    contentColor: Color,
+    labelAlpha: Float,
+    modifier: Modifier = Modifier,
+) {
+    val colors = KomorebiTheme.colors
+
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(RAIL_ITEM_HEIGHT)
+            .drawBehind {
+                val insetX = RAIL_ITEM_HORIZONTAL_INSET.toPx()
+                val insetY = RAIL_ITEM_VERTICAL_INSET.toPx()
+                val cornerPx = TvCardRadiusListRow.toPx()
+                val bgTopLeft = Offset(insetX, insetY)
+                val bgSize = Size(
+                    width = (size.width - insetX * 2f).coerceAtLeast(0f),
+                    height = (size.height - insetY * 2f).coerceAtLeast(0f),
+                )
+
+                if (isFocused) {
+                    drawRoundRect(
+                        color = colors.surface2,
+                        topLeft = bgTopLeft,
+                        size = bgSize,
+                        cornerRadius = CornerRadius(cornerPx, cornerPx),
+                    )
+                    drawRoundRect(
+                        color = colors.accent,
+                        topLeft = bgTopLeft,
+                        size = bgSize,
+                        cornerRadius = CornerRadius(cornerPx, cornerPx),
+                        style = Stroke(width = TvCardFocusBorderWidth.toPx()),
+                    )
+                }
+            },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier
+                .width(TvRailCollapsedWidth)
+                .fillMaxHeight(),
+            contentAlignment = Alignment.Center,
+        ) {
+            ProfileAvatarView(
+                profile = profile,
+                size = 30.dp,
+                avatarFile = avatarFile,
+            )
+        }
+
+        Text(
+            text = profile.name,
+            style = MaterialTheme.typography.titleSmall,
+            color = contentColor,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
             softWrap = false,
             modifier = Modifier
                 .padding(end = 12.dp)

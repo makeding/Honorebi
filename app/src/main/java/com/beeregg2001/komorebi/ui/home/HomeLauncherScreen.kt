@@ -151,6 +151,9 @@ fun HomeLauncherScreen(
     overlayReturnFocusTick: Int = 0,
     onOverlayReturnConsumed: () -> Unit = {},
     notificationCenterViewModel: NotificationCenterViewModel = hiltViewModel(),
+    activeProfile: com.beeregg2001.komorebi.data.profile.UserProfile? = null,
+    activeProfileAvatarFile: java.io.File? = null,
+    onOpenProfilePicker: () -> Unit = {},
 ) {
     val isUpgradeTourActive = LocalUpgradeTourActive.current
     val ui = rememberHomeLauncherState(
@@ -389,6 +392,7 @@ fun HomeLauncherScreen(
 
     val returnPlayerFocusRequester = remember { FocusRequester() }
     val inputSourceFocusRequester = remember { FocusRequester() }
+    val railProfileFocusRequester = remember { FocusRequester() }
     val railSettingsFocusRequester = remember { FocusRequester() }
     val wifiSettingsFocusRequester = remember { FocusRequester() }
     val bellFocusRequester = remember { FocusRequester() }
@@ -1175,6 +1179,10 @@ fun HomeLauncherScreen(
                 isEpgJumping = isEpgJumpingActive,
                 upEdgeFocusRequester = topBarEntryRequester,
                 settingsItemFocusRequester = railSettingsFocusRequester,
+                activeProfile = activeProfile,
+                activeProfileAvatarFile = activeProfileAvatarFile,
+                profileItemFocusRequester = railProfileFocusRequester,
+                onOpenProfilePicker = onOpenProfilePicker,
                 onTabFocused = { tab ->
                     focusMemory.clear()
                     isEnteringContentFromRail = false

@@ -23,12 +23,17 @@ import androidx.tv.material3.ExperimentalTvMaterial3Api
 import com.beeregg2001.komorebi.data.SettingsRepository
 import com.beeregg2001.komorebi.data.model.DeviceAuthRequest
 import com.beeregg2001.komorebi.ui.components.LocalShowToast
+import com.beeregg2001.komorebi.ui.profile.OwnerGuardDialog
+import com.beeregg2001.komorebi.ui.profile.ProfileEditDialog
 import com.beeregg2001.komorebi.ui.screensaver.PlayerScreensaverContent
 import com.beeregg2001.komorebi.ui.screensaver.ScreensaverContent
 import com.beeregg2001.komorebi.ui.screensaver.rememberUpcomingRecordings
+import com.beeregg2001.komorebi.viewmodel.ProfileUiState
+import com.beeregg2001.komorebi.viewmodel.ProfileViewModel
 import com.beeregg2001.komorebi.viewmodel.SettingsViewModel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import java.io.File
 
 @Composable
 internal fun BoxScope.SettingDialogsHost(
@@ -36,6 +41,10 @@ internal fun BoxScope.SettingDialogsHost(
     prefs: SettingPreferences,
     repository: SettingsRepository,
     viewModel: SettingsViewModel,
+    profileViewModel: ProfileViewModel,
+    profileUiState: ProfileUiState,
+    profileAvatarFiles: Map<String, File>,
+    onSwitchAndLinkProfile: (String) -> Unit,
     homeEnvironment: HomeEnvironment,
     isDefaultHome: Boolean,
     screensaverImages: List<String>,
@@ -267,7 +276,12 @@ internal fun BoxScope.SettingDialogsHost(
                     controller.activeDialog = SettingDialogState.ConfirmClear(
                         context.getString(R.string.setting_text_57d60761dd2f),
                         context.getString(R.string.setting_text_553120ac1f50 , state.target.name),
-                    ) { viewModel.deleteSmbServer(state.target.id) }
+                    ) {
+                        viewModel.deleteSmbServer(
+                            serverId = state.target.id,
+                            ownerElevated = profileUiState.canModifyOwnerProtected,
+                        )
+                    }
                 }
             },
         )
@@ -284,17 +298,139 @@ internal fun BoxScope.SettingDialogsHost(
                 onDismiss = { onCloseDialog() },
                 onManualInput = {
                     viewModel.stopGeminiLocalServer()
-                    controller.activeDialog =
-                        SettingDialogState.SmbManualInput(state.target) { viewModel.saveSmbServer(it) }
+                    controller.activeDialog = SettingDialogState.SmbManualInput(
+                        target = state.target,
+                        canShareWithOthers = profileUiState.canModifyOwnerProtected,
+                        ownerProfileId = profileUiState.activeProfile.id,
+                    ) { server ->
+                        viewModel.saveSmbServer(
+                            server = server,
+                            ownerElevated = profileUiState.canModifyOwnerProtected,
+                        )
+                    }
                 },
             )
         }
 
         is SettingDialogState.SmbManualInput -> {
             SmbManualInputDialog(
-                state.target,
-                { onCloseDialog() },
-                { viewModel.saveSmbServer(it); onCloseDialog() },
+                target = state.target,
+                onDismiss = { onCloseDialog() },
+                onConfirm = { server ->
+                    viewModel.saveSmbServer(
+                        server = server,
+                        ownerElevated = profileUiState.canModifyOwnerProtected,
+                    )
+                    onCloseDialog()
+                },
+                canShareWithOthers = state.canShareWithOthers,
+                ownerProfileId = state.ownerProfileId,
+            )
+        }
+
+        is SettingDialogState.OwnerGuard -> {
+            val owner = profileUiState.ownerProfile
+            if (owner == null) {
+                onCloseDialog()
+            } else {
+                OwnerGuardDialog(
+                    ownerProfile = owner,
+                    avatarFile = profileAvatarFiles[owner.id],
+                    cooldownRemainingSec = profileUiState.pinCooldownRemainingSec,
+                    onVerifyOwnerPin = { rawPin ->
+                        profileViewModel.verifyOwnerPinForElevation(rawPin)
+                    },
+                    onOwnerPinVerified = {
+                        val beforeDialog = controller.activeDialog
+                        state.onAuthorized()
+                        if (controller.activeDialog === beforeDialog) {
+                            onCloseDialog()
+                        }
+                    },
+                    onSwitchToOwner = {
+                        onCloseDialog()
+                        profileViewModel.switchProfile(owner.id)
+                    },
+                    onDismiss = { onCloseDialog() },
+                )
+            }
+        }
+
+        SettingDialogState.AddProfile -> {
+            ProfileEditDialog(
+                existingProfile = null,
+                canTransferOwnership = false,
+                pinCooldownRemainingSec = profileUiState.pinCooldownRemainingSec,
+                onCreated = { name, avatar, rawPin, switchAndLinkNow ->
+                    onCloseDialog()
+                    profileViewModel.createProfile(
+                        name = name,
+                        avatar = avatar,
+                        rawPin = rawPin,
+                        onCreated = { created ->
+                            if (switchAndLinkNow) {
+                                onSwitchAndLinkProfile(created.id)
+                            }
+                        },
+                        onError = { err ->
+                            showToast(err.message ?: context.getString(R.string.components_unknown_error))
+                        },
+                    )
+                },
+                onDismiss = { onCloseDialog() },
+            )
+        }
+
+        is SettingDialogState.EditProfile -> {
+            val latestTarget = profileUiState.profiles.find { it.id == state.target.id } ?: state.target
+            ProfileEditDialog(
+                existingProfile = latestTarget,
+                avatarFile = profileAvatarFiles[latestTarget.id],
+                canTransferOwnership = profileUiState.activeProfile.isOwner && !latestTarget.isOwner,
+                onVerifyPin = { id, rawPin -> profileViewModel.verifyPin(id, rawPin) },
+                pinCooldownRemainingSec = profileUiState.pinCooldownRemainingSec,
+                onUpdated = { id, name, avatar, pinUpdate ->
+                    onCloseDialog()
+                    profileViewModel.updateProfile(
+                        profileId = id,
+                        name = name,
+                        avatar = avatar,
+                        pinUpdate = pinUpdate,
+                        onError = { err ->
+                            showToast(err.message ?: context.getString(R.string.components_unknown_error))
+                        },
+                    )
+                },
+                onDelete = { id ->
+                    if (!profileUiState.canModifyOwnerProtected) {
+                        controller.activeDialog = SettingDialogState.OwnerGuard {
+                            profileViewModel.deleteProfile(
+                                profileId = id,
+                                onError = { err ->
+                                    showToast(err.message ?: context.getString(R.string.components_unknown_error))
+                                },
+                            )
+                        }
+                    } else {
+                        onCloseDialog()
+                        profileViewModel.deleteProfile(
+                            profileId = id,
+                            onError = { err ->
+                                showToast(err.message ?: context.getString(R.string.components_unknown_error))
+                            },
+                        )
+                    }
+                },
+                onTransferOwnership = { id ->
+                    onCloseDialog()
+                    profileViewModel.transferOwnership(
+                        profileId = id,
+                        onError = { err ->
+                            showToast(err.message ?: context.getString(R.string.components_unknown_error))
+                        },
+                    )
+                },
+                onDismiss = { onCloseDialog() },
             )
         }
 

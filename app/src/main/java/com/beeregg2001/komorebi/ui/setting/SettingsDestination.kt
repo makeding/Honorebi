@@ -3,6 +3,7 @@ package com.beeregg2001.komorebi.ui.setting
 enum class SettingsCategory(
     val isUiGroupChild: Boolean = false,
 ) {
+    PROFILE,
     GENERAL,
     CONNECTION,
     DEEP_TV,
@@ -16,6 +17,7 @@ enum class SettingsCategory(
 
     companion object {
         val SIDEBAR_ORDER: List<SettingsCategory> = listOf(
+            PROFILE,
             GENERAL,
             CONNECTION,
             DEEP_TV,

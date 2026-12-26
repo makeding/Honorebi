@@ -30,6 +30,7 @@ import com.beeregg2001.komorebi.data.model.Channel
 import com.beeregg2001.komorebi.data.model.KonomiHistoryProgram
 import com.beeregg2001.komorebi.data.model.ReservationCondition
 import com.beeregg2001.komorebi.data.model.ReserveItem
+import com.beeregg2001.komorebi.data.profile.UserProfile
 import com.beeregg2001.komorebi.notification.InternalNowPlayingState
 import com.beeregg2001.komorebi.notification.MediaTransportAction
 import com.beeregg2001.komorebi.notification.NotificationCenterViewModel
@@ -37,6 +38,7 @@ import com.beeregg2001.komorebi.ui.home.HomeLauncherScreen
 import com.beeregg2001.komorebi.ui.player.AudioRepeatMode
 import com.beeregg2001.komorebi.ui.player.JellyfinAudioOrigin
 import com.beeregg2001.komorebi.ui.player.PlaybackTarget
+import com.beeregg2001.komorebi.ui.profile.ProfilePickerMode
 import com.beeregg2001.komorebi.ui.reserve.ConditionEditDialog
 import com.beeregg2001.komorebi.ui.setting.SettingsCategory
 import com.beeregg2001.komorebi.ui.setting.SettingsDestination
@@ -45,6 +47,7 @@ import com.beeregg2001.komorebi.ui.video.RecordListScreen
 import com.beeregg2001.komorebi.viewmodel.*
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import java.io.File
 
 @UnstableApi
 @RequiresApi(Build.VERSION_CODES.O)
@@ -80,6 +83,9 @@ fun MainRootBackground(
     hasPendingHomeIntent: () -> Boolean = { false },
     systemPlaybackIsPlaying: Boolean = true,
     onSendInternalMediaAction: ((MediaTransportAction) -> Unit)? = null,
+    isProfileGateLocked: Boolean = false,
+    activeProfile: UserProfile? = null,
+    activeProfileAvatarFile: File? = null,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -377,7 +383,10 @@ fun MainRootBackground(
                         onOpenAppInfo = {
                             state.openSettings(SettingsDestination.Item(SettingsFocusTarget.APP_INFO_VERSION))
                         },
-                        isFullScreenOverlayOpen = state.hasLauncherFullScreenOverlay(),
+                        isFullScreenOverlayOpen = state.hasLauncherFullScreenOverlay() || state.isProfilePickerOpen || isProfileGateLocked,
+                        activeProfile = activeProfile,
+                        activeProfileAvatarFile = activeProfileAvatarFile,
+                        onOpenProfilePicker = { state.openProfilePicker(ProfilePickerMode.IN_APP_SWITCHER) },
                         onShowAllRecordings = { state.isRecordListOpen = true },
                         onShowSeriesList = { state.isSeriesListOpen = true },
                         onShowSmbLibrary = { state.isSmbLibraryOpen = true },

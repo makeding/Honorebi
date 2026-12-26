@@ -40,6 +40,14 @@ import com.beeregg2001.komorebi.common.LocalSpoilerBlurEnabled
 import com.beeregg2001.komorebi.common.LocalRandomGachaEnabled
 import com.beeregg2001.komorebi.common.detectJikkyoFestival
 import com.beeregg2001.komorebi.data.BackgroundPlaybackMode
+import com.beeregg2001.komorebi.data.profile.UserProfile
+import com.beeregg2001.komorebi.ui.profile.OwnerGuardDialog
+import com.beeregg2001.komorebi.ui.profile.ProfileEditDialog
+import com.beeregg2001.komorebi.ui.profile.ProfilePickerMode
+import com.beeregg2001.komorebi.ui.profile.ProfilePickerScreen
+import com.beeregg2001.komorebi.ui.profile.ProfilePinDialog
+import com.beeregg2001.komorebi.ui.profile.ProfilePinDialogMode
+import com.beeregg2001.komorebi.viewmodel.ProfileViewModel
 import com.beeregg2001.komorebi.media.RootSystemMediaSessionHost
 import com.beeregg2001.komorebi.navigation.PlaybackOpenRequest
 import com.beeregg2001.komorebi.notification.MediaTransportAction
@@ -80,6 +88,13 @@ import java.time.LocalTime
 private const val TAG = "MainRootScreen"
 private const val AI_FEATURES_ENABLED = false
 
+private sealed interface MainProfileModal {
+    data class PinVerify(val target: UserProfile, val forEdit: Boolean = false) : MainProfileModal
+    data object AddProfile : MainProfileModal
+    data class EditProfile(val target: UserProfile) : MainProfileModal
+    data class OwnerGuard(val onAuthorized: () -> Unit) : MainProfileModal
+}
+
 @UnstableApi
 @RequiresApi(Build.VERSION_CODES.O)
 @Composable
@@ -93,6 +108,7 @@ fun MainRootScreen(
     aiConciergeViewModel: AiConciergeViewModel? = if (AI_FEATURES_ENABLED) hiltViewModel() else null,
     remoteControlViewModel: RemoteControlViewModel = hiltViewModel(),
     notificationCenterViewModel: NotificationCenterViewModel = hiltViewModel(),
+    profileViewModel: ProfileViewModel = hiltViewModel(),
     homeIntentVersion: Int = 0,
     latestHomeIntentVersion: () -> Int = { homeIntentVersion },
     settingsIntentVersion: Int = 0,
@@ -108,6 +124,14 @@ fun MainRootScreen(
 ) {
     val context = LocalContext.current
     val state = rememberMainRootState()
+    val profileUiState by profileViewModel.uiState.collectAsState()
+    val profileAvatarFiles = remember(profileUiState.profiles) {
+        profileUiState.profiles.associate { profile ->
+            profile.id to profileViewModel.avatarManager.avatarFile(profile.id)
+        }
+    }
+    var pendingOpenProfileSettingsAfterSwitch by remember { mutableStateOf(false) }
+    var activeProfileModal by remember { mutableStateOf<MainProfileModal?>(null) }
     val settingsDataRefreshRevision by settingsViewModel.dataRefreshRevision.collectAsState()
     val navController = rememberMainRootNavigationController(
         state = state,
@@ -133,6 +157,7 @@ fun MainRootScreen(
         remoteControlViewModel = remoteControlViewModel,
         launchedFromDeepLink = launchedFromDeepLink,
         deepLinkRequests = deepLinkRequests,
+        isProfileGateLocked = profileUiState.isGateLocked,
         onRemotePlaybackOpened = { remote ->
             remotePlaybackActive = remote
             onRemotePlaybackOpened()
@@ -209,6 +234,7 @@ fun MainRootScreen(
     val isChannelError by channelViewModel.connectionError.collectAsState()
     val channelErrorReason by channelViewModel.channelError.collectAsState()
     val isSettingsInitialized by settingsViewModel.isSettingsInitialized.collectAsState()
+    val accountRecoveryState by settingsViewModel.accountRecoveryState.collectAsState()
     val upgradeCheckState by settingsViewModel.upgradeCheckState.collectAsState()
     val upgradeTourState = remember {
         UpgradeTourHostState(
@@ -365,6 +391,7 @@ fun MainRootScreen(
         tifBackend = tif,
         isChannelLoading = isChannelLoading,
         hasAnyChannels = groupedChannels.isNotEmpty(),
+        isProfileGateLocked = profileUiState.isGateLocked,
     )
     val startupRenderPlan = startupRenderPlan(
         isSystemReady = isSystemReady,
@@ -379,6 +406,34 @@ fun MainRootScreen(
             !isSettingsInitialized && state.isSplashFinished
     }
 
+    LaunchedEffect(profileViewModel) {
+        profileViewModel.profileSwitchEvents.collect { event ->
+            if (event.fromProfileId != event.toProfileId) {
+                state.playbackState.resetPlayback()
+                state.clearRootOverlays()
+                val updatedStartup = settingsViewModel.loadStartupSettings()
+                state.startupSettings = updatedStartup
+                val visibleTabs = state.getVisibleTabs(updatedStartup.hideAppsTab)
+                val targetIdx = visibleTabs.indexOf(event.startupTab)
+                state.currentTabIndex = if (targetIdx >= 0) targetIdx else 0
+                if (pendingOpenProfileSettingsAfterSwitch) {
+                    pendingOpenProfileSettingsAfterSwitch = false
+                    state.openSettings(SettingsDestination.Category(SettingsCategory.PROFILE))
+                } else if (state.isSettingsOpen) {
+                    state.closeSettings()
+                }
+            } else if (event.konomiServerChanged && state.playbackState.isPlaybackActive) {
+                state.playbackState.resetPlayback()
+            }
+            if (event.konomiServerChanged) {
+                channelViewModel.fetchChannels()
+                epgViewModel.preloadAllEpgData()
+                recordViewModel.fetchRecentRecordings(forceRefresh = true)
+                reserveViewModel.fetchReserves()
+            }
+        }
+    }
+
     MainRootStartupEffects(
         state = state,
         navController = navController,
@@ -390,12 +445,15 @@ fun MainRootScreen(
         settingsViewModel = settingsViewModel,
         recordViewModel = recordViewModel,
         reserveViewModel = reserveViewModel,
+        profileViewModel = profileViewModel,
         backendType = backendType,
         tifActive = tifActive,
         groupedChannels = groupedChannels,
         isChannelLoading = isChannelLoading,
         isChannelError = isChannelError,
         isSettingsInitialized = isSettingsInitialized,
+        isAccountRecoveryPending = accountRecoveryState.isPending,
+        isProfileGateLocked = profileUiState.isGateLocked,
         isEpgReady = isEpgReady,
         isNetworkAvailable = isNetworkAvailable,
         hideAppsTab = hideAppsTab,
@@ -450,6 +508,7 @@ fun MainRootScreen(
                 hasBlockingOverlay = state.hasUpgradeTourBlockingOverlay(
                     isSettingsInitialized = isSettingsInitialized,
                     hostModals = hostModals,
+                    isProfileGateLocked = profileUiState.isGateLocked,
                 ),
                 shouldAutoShow = shouldAutoShowUpgradeTour,
             )
@@ -464,6 +523,7 @@ fun MainRootScreen(
                 showMainContent = startupRenderPlan.showMainContent,
                 isUpgradeTourActive = isUpgradeTourActive,
                 hostModals = hostModals,
+                isProfileGateLocked = profileUiState.isGateLocked,
             )
             val osdState = remember(
                 remoteKeyController.channelNumberBuffer,
@@ -652,6 +712,9 @@ fun MainRootScreen(
                                     notificationCenterViewModel = notificationCenterViewModel,
                                     hasPendingHomeIntent = { latestHomeIntentVersion() != navController.handledHomeIntentVersion },
                                     systemPlaybackIsPlaying = systemPlaybackIsPlaying,
+                                    isProfileGateLocked = profileUiState.isGateLocked,
+                                    activeProfile = profileUiState.activeProfile,
+                                    activeProfileAvatarFile = profileAvatarFiles[profileUiState.activeProfile.id],
                                     onSendInternalMediaAction = { action ->
                                         when (action) {
                                             MediaTransportAction.PLAY_PAUSE ->
@@ -774,6 +837,7 @@ fun MainRootScreen(
                             updateState = visibleUpdateState,
                             timeFormat = timeFormat,
                             isSettingsInitialized = isSettingsInitialized,
+                            isProfileGateLocked = profileUiState.isGateLocked,
                             hasSyncError = hasSyncError,
                             detailFocusRequester = detailFocusRequester,
                             apiKey = if (AI_FEATURES_ENABLED) geminiApiKey else "",
@@ -792,7 +856,214 @@ fun MainRootScreen(
                                     },
                                 )
                             },
+                            onOpenProfilePicker = {
+                                state.openProfilePicker(ProfilePickerMode.IN_APP_SWITCHER)
+                            },
+                            onSwitchAndLinkProfile = { targetProfileId ->
+                                pendingOpenProfileSettingsAfterSwitch = true
+                                profileViewModel.switchProfile(targetProfileId)
+                            },
                         )
+                        if (state.isProfilePickerOpen) {
+                            ProfilePickerScreen(
+                                mode = state.profilePickerMode,
+                                profiles = profileUiState.profiles,
+                                activeProfileId = profileUiState.activeProfile.id,
+                                avatarFiles = profileAvatarFiles,
+                                isBlockedByChildDialog = activeProfileModal != null || showExitDialog,
+                                onSelectProfile = { target ->
+                                    val requiresPin = target.hasPin && (
+                                        state.profilePickerMode == ProfilePickerMode.STARTUP_GATE ||
+                                            target.id != profileUiState.activeProfile.id
+                                        )
+                                    if (requiresPin) {
+                                        activeProfileModal = MainProfileModal.PinVerify(target = target, forEdit = false)
+                                    } else if (state.profilePickerMode == ProfilePickerMode.STARTUP_GATE) {
+                                        profileViewModel.unlockProfile(target.id) {
+                                            state.closeProfilePicker()
+                                        }
+                                    } else {
+                                        state.closeProfilePicker()
+                                        if (target.id != profileUiState.activeProfile.id) {
+                                            profileViewModel.switchProfile(target.id)
+                                        }
+                                    }
+                                },
+                                onAddProfile = {
+                                    activeProfileModal = MainProfileModal.AddProfile
+                                },
+                                onEditProfile = { target ->
+                                    val requiresPinToEdit = target.hasPin && (
+                                        profileUiState.isGateLocked ||
+                                            target.id != profileUiState.activeProfile.id
+                                        )
+                                    if (requiresPinToEdit && !profileUiState.canModifyOwnerProtected) {
+                                        activeProfileModal = MainProfileModal.PinVerify(target = target, forEdit = true)
+                                    } else {
+                                        activeProfileModal = MainProfileModal.EditProfile(target)
+                                    }
+                                },
+                                onBack = {
+                                    if (state.profilePickerMode == ProfilePickerMode.STARTUP_GATE) {
+                                        showExitDialog = true
+                                    } else {
+                                        state.closeProfilePicker()
+                                    }
+                                },
+                                modifier = Modifier.zIndex(80f),
+                            )
+                        }
+                        when (val modal = activeProfileModal) {
+                            null -> Unit
+                            is MainProfileModal.PinVerify -> {
+                                Box(modifier = Modifier.fillMaxSize().zIndex(90f)) {
+                                    ProfilePinDialog(
+                                        profile = modal.target,
+                                        mode = ProfilePinDialogMode.VERIFY,
+                                        avatarFile = profileAvatarFiles[modal.target.id],
+                                        cooldownRemainingSec = profileUiState.pinCooldownRemainingSec,
+                                        onVerifyCurrentPin = { rawPin ->
+                                            profileViewModel.verifyPin(modal.target.id, rawPin)
+                                        },
+                                        onVerified = {
+                                            activeProfileModal = null
+                                            if (modal.forEdit) {
+                                                activeProfileModal = MainProfileModal.EditProfile(modal.target)
+                                            } else if (state.profilePickerMode == ProfilePickerMode.STARTUP_GATE) {
+                                                profileViewModel.unlockProfile(modal.target.id) {
+                                                    state.closeProfilePicker()
+                                                }
+                                            } else {
+                                                state.closeProfilePicker()
+                                                if (modal.target.id != profileUiState.activeProfile.id) {
+                                                    profileViewModel.switchProfile(modal.target.id)
+                                                }
+                                            }
+                                        },
+                                        onDismiss = { activeProfileModal = null },
+                                    )
+                                }
+                            }
+                            MainProfileModal.AddProfile -> {
+                                Box(modifier = Modifier.fillMaxSize().zIndex(90f)) {
+                                    ProfileEditDialog(
+                                        existingProfile = null,
+                                        canTransferOwnership = false,
+                                        pinCooldownRemainingSec = profileUiState.pinCooldownRemainingSec,
+                                        onCreated = { name, avatar, rawPin, switchAndLinkNow ->
+                                            activeProfileModal = null
+                                            profileViewModel.createProfile(
+                                                name = name,
+                                                avatar = avatar,
+                                                rawPin = rawPin,
+                                                onCreated = { created ->
+                                                    if (switchAndLinkNow) {
+                                                        pendingOpenProfileSettingsAfterSwitch = true
+                                                        state.closeProfilePicker()
+                                                        if (state.profilePickerMode == ProfilePickerMode.STARTUP_GATE || profileUiState.isGateLocked) {
+                                                            profileViewModel.unlockProfile(created.id)
+                                                        } else {
+                                                            profileViewModel.switchProfile(created.id)
+                                                        }
+                                                    }
+                                                },
+                                                onError = { err ->
+                                                    state.showToast(err.message ?: context.getString(R.string.components_unknown_error))
+                                                },
+                                            )
+                                        },
+                                        onDismiss = { activeProfileModal = null },
+                                    )
+                                }
+                            }
+                            is MainProfileModal.EditProfile -> {
+                                val latestTarget = profileUiState.profiles.find { it.id == modal.target.id } ?: modal.target
+                                Box(modifier = Modifier.fillMaxSize().zIndex(90f)) {
+                                    ProfileEditDialog(
+                                        existingProfile = latestTarget,
+                                        avatarFile = profileAvatarFiles[latestTarget.id],
+                                        canTransferOwnership = profileUiState.activeProfile.isOwner && !latestTarget.isOwner,
+                                        onVerifyPin = { id, rawPin -> profileViewModel.verifyPin(id, rawPin) },
+                                        pinCooldownRemainingSec = profileUiState.pinCooldownRemainingSec,
+                                        onUpdated = { id, name, avatar, pinUpdate ->
+                                            activeProfileModal = null
+                                            profileViewModel.updateProfile(
+                                                profileId = id,
+                                                name = name,
+                                                avatar = avatar,
+                                                pinUpdate = pinUpdate,
+                                                onError = { err ->
+                                                    state.showToast(err.message ?: context.getString(R.string.components_unknown_error))
+                                                },
+                                            )
+                                        },
+                                        onDelete = { id ->
+                                            if (!profileUiState.canModifyOwnerProtected) {
+                                                activeProfileModal = MainProfileModal.OwnerGuard {
+                                                    profileViewModel.deleteProfile(
+                                                        profileId = id,
+                                                        onError = { err ->
+                                                            state.showToast(err.message ?: context.getString(R.string.components_unknown_error))
+                                                        },
+                                                    )
+                                                }
+                                            } else {
+                                                activeProfileModal = null
+                                                profileViewModel.deleteProfile(
+                                                    profileId = id,
+                                                    onError = { err ->
+                                                        state.showToast(err.message ?: context.getString(R.string.components_unknown_error))
+                                                    },
+                                                )
+                                            }
+                                        },
+                                        onTransferOwnership = { id ->
+                                            activeProfileModal = null
+                                            profileViewModel.transferOwnership(
+                                                profileId = id,
+                                                onError = { err ->
+                                                    state.showToast(err.message ?: context.getString(R.string.components_unknown_error))
+                                                },
+                                            )
+                                        },
+                                        onDismiss = { activeProfileModal = null },
+                                    )
+                                }
+                            }
+                            is MainProfileModal.OwnerGuard -> {
+                                val owner = profileUiState.ownerProfile
+                                if (owner == null) {
+                                    activeProfileModal = null
+                                } else {
+                                    Box(modifier = Modifier.fillMaxSize().zIndex(90f)) {
+                                        OwnerGuardDialog(
+                                            ownerProfile = owner,
+                                            avatarFile = profileAvatarFiles[owner.id],
+                                            cooldownRemainingSec = profileUiState.pinCooldownRemainingSec,
+                                            onVerifyOwnerPin = { rawPin ->
+                                                profileViewModel.verifyOwnerPinForElevation(rawPin)
+                                            },
+                                            onOwnerPinVerified = {
+                                                activeProfileModal = null
+                                                modal.onAuthorized()
+                                            },
+                                            onSwitchToOwner = {
+                                                activeProfileModal = null
+                                                if (state.profilePickerMode == ProfilePickerMode.STARTUP_GATE) {
+                                                    profileViewModel.unlockProfile(owner.id) {
+                                                        state.closeProfilePicker()
+                                                    }
+                                                } else {
+                                                    state.closeProfilePicker()
+                                                    profileViewModel.switchProfile(owner.id)
+                                                }
+                                            },
+                                            onDismiss = { activeProfileModal = null },
+                                        )
+                                    }
+                                }
+                            }
+                        }
                         if (isUpgradeTourActive && upgradeTourState.steps.isNotEmpty()) {
                             UpgradeSpotlightOverlay(
                                 steps = upgradeTourState.steps,

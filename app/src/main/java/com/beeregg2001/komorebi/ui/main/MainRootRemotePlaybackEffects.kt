@@ -140,6 +140,7 @@ internal fun MainRootRemotePlaybackEffects(
     remoteControlViewModel: RemoteControlViewModel,
     launchedFromDeepLink: Boolean,
     deepLinkRequests: Flow<PlaybackOpenRequest>,
+    isProfileGateLocked: Boolean = false,
     onRemotePlaybackOpened: (Boolean) -> Unit,
     onRemotePlaybackInteraction: () -> Unit,
 ) {
@@ -214,7 +215,12 @@ internal fun MainRootRemotePlaybackEffects(
         remoteControlViewModel.client.refreshNHKExclusionState()
     }
 
+    val currentIsProfileGateLocked by rememberUpdatedState(isProfileGateLocked)
     fun openPlayback(request: PlaybackOpenRequest) {
+        if (!state.hasEvaluatedStartupGate || currentIsProfileGateLocked || state.isProfilePickerOpen) {
+            state.pendingDeepLinkWhileLocked = request
+            return
+        }
         val intent = state.playbackState.beginPlaybackOpenIntent()
         scope.launch {
             val exclusionLoaded = withTimeoutOrNull(10_000) {
@@ -290,8 +296,27 @@ internal fun MainRootRemotePlaybackEffects(
     LaunchedEffect(deepLinkRequests) {
         deepLinkRequests.collect { request ->
             state.hasAppliedStartupChannel = true
+            if (!state.hasEvaluatedStartupGate || currentIsProfileGateLocked || state.isProfilePickerOpen) {
+                state.pendingDeepLinkWhileLocked = request
+            } else {
+                state.playbackState.dismissPlayerOverlaysForRemoteControl()
+                openPlayback(request)
+            }
+        }
+    }
+
+    LaunchedEffect(
+        state.hasEvaluatedStartupGate,
+        isProfileGateLocked,
+        state.isProfilePickerOpen,
+        state.pendingDeepLinkWhileLocked,
+    ) {
+        if (state.hasEvaluatedStartupGate && !isProfileGateLocked && !state.isProfilePickerOpen) {
+            val pending = state.pendingDeepLinkWhileLocked ?: return@LaunchedEffect
+            state.pendingDeepLinkWhileLocked = null
+            state.hasAppliedStartupChannel = true
             state.playbackState.dismissPlayerOverlaysForRemoteControl()
-            openPlayback(request)
+            openPlayback(pending)
         }
     }
 

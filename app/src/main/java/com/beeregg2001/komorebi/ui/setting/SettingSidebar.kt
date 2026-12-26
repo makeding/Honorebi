@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Comment
+import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.DeleteSweep
@@ -85,6 +86,7 @@ internal fun buildSettingSidebarRows(showDebug: Boolean = false): List<SettingSi
         .filter { it != SettingsCategory.DEBUG || showDebug }
         .map { category ->
             when (category) {
+                SettingsCategory.PROFILE -> SettingSidebarRow(category, R.string.profile_settings_category, Icons.Default.AccountCircle)
                 SettingsCategory.GENERAL -> SettingSidebarRow(category, R.string.appstrings_settings_category_general, Icons.Default.SettingsApplications)
                 SettingsCategory.CONNECTION -> SettingSidebarRow(category, R.string.appstrings_settings_category_connection, Icons.Default.Link)
                 SettingsCategory.DEEP_TV -> SettingSidebarRow(category, R.string.appstrings_settings_category_deep_tv, Icons.Default.SettingsInputHdmi)

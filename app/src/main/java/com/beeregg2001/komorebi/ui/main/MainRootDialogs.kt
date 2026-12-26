@@ -65,6 +65,7 @@ fun MainRootDialogs(
     updateState: UpdateState,
     timeFormat: String,
     isSettingsInitialized: Boolean,
+    isProfileGateLocked: Boolean = false,
     hasSyncError: Boolean,
     detailFocusRequester: FocusRequester,
     apiKey: String, // ★ 追加: 取得したAPIキーを受け取る
@@ -73,6 +74,8 @@ fun MainRootDialogs(
     closeAiConcierge: (Boolean) -> Unit,
     onGoToSettings: () -> Unit, // ★ 追加: 設定画面誘導コールバック
     onOpenWhatsNew: () -> Unit = {},
+    onOpenProfilePicker: () -> Unit = {},
+    onSwitchAndLinkProfile: (String) -> Unit = {},
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -499,6 +502,8 @@ fun MainRootDialogs(
             onBack = onCloseSettings,
             destination = state.settingsDestination,
             onOpenWhatsNew = onOpenWhatsNew,
+            onOpenProfilePicker = onOpenProfilePicker,
+            onSwitchAndLinkProfile = onSwitchAndLinkProfile,
             onClearLastChannel = {
                 homeViewModel.clearLastChannelHistory()
                 state.showToast(context.getString(R.string.components_channel_history_deleted))
@@ -519,6 +524,8 @@ fun MainRootDialogs(
     }
 
     val hasActiveSessionPromptBlocker = state.isSettingsOpen ||
+        isProfileGateLocked ||
+        state.isProfilePickerOpen ||
         state.showConnectionErrorDialog ||
         state.isOfflineMode ||
         state.playbackState.isPlaybackActive ||
