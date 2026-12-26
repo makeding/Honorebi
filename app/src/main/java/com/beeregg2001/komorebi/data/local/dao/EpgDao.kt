@@ -40,4 +40,16 @@ interface EpgDao {
         insertChannels(channels)
         insertPrograms(programs)
     }
+
+    @Query("DELETE FROM epg_program")
+    suspend fun clearPrograms()
+
+    @Query("DELETE FROM epg_channel")
+    suspend fun clearChannels()
+
+    @Transaction
+    suspend fun clearAll() {
+        clearPrograms()
+        clearChannels()
+    }
 }

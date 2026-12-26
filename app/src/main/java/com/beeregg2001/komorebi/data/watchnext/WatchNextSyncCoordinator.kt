@@ -8,6 +8,7 @@ import androidx.annotation.RequiresApi
 import com.beeregg2001.komorebi.data.SettingsRepository
 import com.beeregg2001.komorebi.data.local.entity.WatchHistoryEntity
 import com.beeregg2001.komorebi.data.model.RecordedProgram
+import com.beeregg2001.komorebi.data.profile.ProfileRepository
 import com.beeregg2001.komorebi.data.repository.AppContentStore
 import com.beeregg2001.komorebi.data.repository.NHKExclusionRepository
 import com.beeregg2001.komorebi.data.repository.RecordProvider
@@ -30,6 +31,18 @@ import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 import javax.inject.Singleton
 
+internal fun shouldPublishWatchNext(
+    watchNextEnabled: Boolean,
+    backendType: String,
+    isProfileGateLocked: Boolean,
+    activeProfileHasPin: Boolean,
+): Boolean {
+    if (backendType.isBlank() || backendType == "TIF") return false
+    if (!watchNextEnabled) return false
+    if (isProfileGateLocked || activeProfileHasPin) return false
+    return true
+}
+
 @RequiresApi(Build.VERSION_CODES.O)
 @Singleton
 class WatchNextSyncCoordinator @Inject constructor(
@@ -41,6 +54,7 @@ class WatchNextSyncCoordinator @Inject constructor(
     private val settingsRepository: SettingsRepository,
     private val publisher: WatchNextPublisher,
     private val artworkCache: WatchNextArtworkCache,
+    private val profileRepository: ProfileRepository,
 ) {
     private val started = AtomicBoolean(false)
     private val syncMutex = Mutex()
@@ -80,24 +94,44 @@ class WatchNextSyncCoordinator @Inject constructor(
 
         scope.launch(Dispatchers.IO) {
             combine(
-                watchHistoryRepository.getLocalWatchHistory(),
-                appContentStore.recentRecordings,
-                nhkExclusionRepository.state
-                    .filter { it.isLoaded }
-                    .map { it.isActive to it.channelRevision }
-                    .distinctUntilChanged(),
-                settingsRepository.backendType.distinctUntilChanged(),
-                settingsRepository.deepTvFeatureSettings
-                    .map { it.watchNextEnabled to it.nextEpisodeActive }
-                    .distinctUntilChanged(),
-            ) { history, recentRecordings, (exclusionActive, _), backendType, (watchNextEnabled, nextEpisodeActive) ->
+                combine(
+                    watchHistoryRepository.getLocalWatchHistory(),
+                    appContentStore.recentRecordings,
+                    nhkExclusionRepository.state
+                        .filter { it.isLoaded }
+                        .map { it.isActive to it.channelRevision }
+                        .distinctUntilChanged(),
+                ) { history, recentRecordings, (exclusionActive, _) ->
+                    Triple(history, recentRecordings, exclusionActive)
+                },
+                combine(
+                    settingsRepository.backendType.distinctUntilChanged(),
+                    settingsRepository.deepTvFeatureSettings
+                        .map { it.watchNextEnabled to it.nextEpisodeActive }
+                        .distinctUntilChanged(),
+                    profileRepository.isProfileGateLocked,
+                    profileRepository.activeProfile
+                        .map { it.hasPin }
+                        .distinctUntilChanged(),
+                ) { backendType, (watchNextEnabled, nextEpisodeActive), isGateLocked, activeProfileHasPin ->
+                    PolicySnapshot(
+                        backendType = backendType,
+                        watchNextEnabled = watchNextEnabled,
+                        nextEpisodeActive = nextEpisodeActive,
+                        isProfileGateLocked = isGateLocked,
+                        activeProfileHasPin = activeProfileHasPin,
+                    )
+                },
+            ) { (history, recentRecordings, exclusionActive), policy ->
                 SyncSnapshot(
                     history = history,
                     recentRecordings = recentRecordings,
                     exclusionActive = exclusionActive,
-                    backendType = backendType,
-                    watchNextEnabled = watchNextEnabled,
-                    nextEpisodeActive = nextEpisodeActive,
+                    backendType = policy.backendType,
+                    watchNextEnabled = policy.watchNextEnabled,
+                    nextEpisodeActive = policy.nextEpisodeActive,
+                    isProfileGateLocked = policy.isProfileGateLocked,
+                    activeProfileHasPin = policy.activeProfileHasPin,
                 )
             }
                 .debounce(SYNC_DEBOUNCE_MILLIS)
@@ -126,14 +160,13 @@ class WatchNextSyncCoordinator @Inject constructor(
             cachedFallbackFetchFailed = false
         }
 
-        if (snapshot.backendType.isBlank() || snapshot.backendType == "TIF") {
-            publisher.clearAll()
-            artworkCache.prune(emptySet())
-            lastBackendType = snapshot.backendType
-            return
-        }
-
-        if (!snapshot.watchNextEnabled) {
+        if (!shouldPublishWatchNext(
+                watchNextEnabled = snapshot.watchNextEnabled,
+                backendType = snapshot.backendType,
+                isProfileGateLocked = snapshot.isProfileGateLocked,
+                activeProfileHasPin = snapshot.activeProfileHasPin,
+            )
+        ) {
             publisher.clearAll()
             artworkCache.prune(emptySet())
             lastBackendType = snapshot.backendType
@@ -483,6 +516,14 @@ class WatchNextSyncCoordinator @Inject constructor(
         val fetchFailed: Boolean,
     )
 
+    private data class PolicySnapshot(
+        val backendType: String,
+        val watchNextEnabled: Boolean,
+        val nextEpisodeActive: Boolean,
+        val isProfileGateLocked: Boolean,
+        val activeProfileHasPin: Boolean,
+    )
+
     private data class SyncSnapshot(
         val history: List<WatchHistoryEntity>,
         val recentRecordings: List<RecordedProgram>,
@@ -490,6 +531,8 @@ class WatchNextSyncCoordinator @Inject constructor(
         val backendType: String,
         val watchNextEnabled: Boolean,
         val nextEpisodeActive: Boolean,
+        val isProfileGateLocked: Boolean,
+        val activeProfileHasPin: Boolean,
     )
 
     private companion object {

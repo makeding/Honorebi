@@ -17,6 +17,8 @@ import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinServerConfig
 import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinVodItem
 import com.beeregg2001.komorebi.data.api.jellyfin.isReady
 import com.beeregg2001.komorebi.data.api.jellyfin.toServerConfig
+import com.beeregg2001.komorebi.data.profile.ProfileRepository
+import com.beeregg2001.komorebi.data.profile.ProfileSessionCoordinator
 import com.beeregg2001.komorebi.data.repository.AppContentStore
 import com.beeregg2001.komorebi.data.repository.HomeSnapshotCache
 import com.beeregg2001.komorebi.data.repository.KonomiRepository
@@ -70,6 +72,8 @@ class HomeViewModel @Inject constructor(
     private val jellyfinClientRepository: JellyfinClientRepository,
     private val appContentStore: AppContentStore,
     private val homeSnapshotCache: HomeSnapshotCache,
+    private val profileRepository: ProfileRepository,
+    private val profileSessionCoordinator: ProfileSessionCoordinator,
 ) : ViewModel() {
 
     private val _isLoading = MutableStateFlow(false)
@@ -597,18 +601,19 @@ class HomeViewModel @Inject constructor(
 
         viewModelScope.launch {
             jellyfinConfig.collectLatest { config ->
+                val activeProfileId = profileRepository.activeProfileId.value
                 if (!config.isReady) {
                     jellyfinRefreshJob?.cancel()
                     _rawJellyfinResumeItems.value = emptyList()
                     _rawJellyfinLatestItems.value = emptyList()
                     _rawJellyfinRecentAudio.value = emptyList()
-                    homeSnapshotCache.clearJellyfinFeed()
+                    homeSnapshotCache.clearJellyfinFeed(activeProfileId)
                 } else {
                     if (_rawJellyfinResumeItems.value.isEmpty() &&
                         _rawJellyfinLatestItems.value.isEmpty() &&
                         _rawJellyfinRecentAudio.value.isEmpty()
                     ) {
-                        homeSnapshotCache.loadJellyfinFeed(config)?.let { snapshot ->
+                        homeSnapshotCache.loadJellyfinFeed(config, activeProfileId)?.let { snapshot ->
                             _rawJellyfinResumeItems.value = snapshot.resumeItems
                             _rawJellyfinLatestItems.value = snapshot.latestItems
                             _rawJellyfinRecentAudio.value = snapshot.recentAudioItems
@@ -618,12 +623,31 @@ class HomeViewModel @Inject constructor(
                 }
             }
         }
+
+        viewModelScope.launch {
+            profileSessionCoordinator.profileSwitchEvents.collect { event ->
+                jellyfinRefreshJob?.cancel()
+                _rawJellyfinResumeItems.value = emptyList()
+                _rawJellyfinLatestItems.value = emptyList()
+                _rawJellyfinRecentAudio.value = emptyList()
+                clearFocusMemory()
+                if (event.konomiServerChanged) {
+                    genrePickupJob?.cancel()
+                    _genrePickupPrograms.value = emptyList()
+                    _sharedEpgData.value = emptyList()
+                }
+                isRefreshingHomeData = false
+                refreshHomeData()
+                refreshJellyfinHomeContent(force = true)
+            }
+        }
     }
 
     fun refreshJellyfinHomeContent(force: Boolean = false) {
         if (!force && jellyfinRefreshJob?.isActive == true) return
         if (force) jellyfinRefreshJob?.cancel()
         jellyfinRefreshJob = viewModelScope.launch {
+            val activeProfileId = profileRepository.activeProfileId.value
             val config = settingsRepository.jellyfinSettingsSnapshot().toServerConfig()
             if (!config.isReady) {
                 _rawJellyfinResumeItems.value = emptyList()
@@ -641,6 +665,7 @@ class HomeViewModel @Inject constructor(
                     resumeItems = raw.resumeItems,
                     latestItems = raw.latestItems,
                     recentAudioItems = raw.recentAudioItems,
+                    profileId = activeProfileId,
                 )
             } catch (e: Exception) {
                 if (e is CancellationException) throw e

@@ -8,6 +8,7 @@ import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinAuthHeader
 import com.beeregg2001.komorebi.data.api.jellyfin.toServerConfig
 import com.beeregg2001.komorebi.data.network.HeaderProfileBackend
 import com.beeregg2001.komorebi.data.network.HeaderProfileBackends
+import com.beeregg2001.komorebi.data.profile.ProfileRepository
 import com.google.gson.JsonParser
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -21,6 +22,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -49,6 +51,7 @@ class JellyfinRemoteControlClient @Inject constructor(
     private val settings: SettingsRepository,
     @ApplicationContext private val context: Context,
     @Named("access") client: OkHttpClient,
+    private val profileRepository: ProfileRepository,
 ) {
     private val socketClient = client.newBuilder().pingInterval(30, TimeUnit.SECONDS).build()
     private val commandsMutable = MutableSharedFlow<JellyfinRemoteCommand>(extraBufferCapacity = 64)
@@ -57,8 +60,16 @@ class JellyfinRemoteControlClient @Inject constructor(
     val connections = connectionsMutable.asSharedFlow()
 
     fun start(scope: CoroutineScope) = scope.launch(Dispatchers.IO) {
-        combine(settings.jellyfinSettings, settings.cloudflareAccessConfiguration) { snapshot, network -> snapshot to network }
-            .collectLatest { (snapshot, _) ->
+        combine(
+            settings.jellyfinSettings,
+            settings.cloudflareAccessConfiguration,
+            profileRepository.isProfileGateLocked,
+        ) { snapshot, network, isLocked ->
+            Triple(snapshot, network, isLocked)
+        }
+            .distinctUntilChanged()
+            .collectLatest { (snapshot, _, isLocked) ->
+            if (isLocked) return@collectLatest
             val config = snapshot.toServerConfig()
             if (!config.isReady) return@collectLatest
             while (currentCoroutineContext().isActive) {

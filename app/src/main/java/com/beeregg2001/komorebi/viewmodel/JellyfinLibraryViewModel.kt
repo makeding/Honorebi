@@ -8,6 +8,7 @@ import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinServerConfig
 import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinUserViewDto
 import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinVodItem
 import com.beeregg2001.komorebi.data.api.jellyfin.toServerConfig
+import com.beeregg2001.komorebi.data.profile.ProfileSessionCoordinator
 import com.beeregg2001.komorebi.data.repository.jellyfin.JellyfinClientRepository
 import com.beeregg2001.komorebi.data.repository.jellyfin.JellyfinQueueResumeRepository
 import com.beeregg2001.komorebi.data.repository.jellyfin.JellyfinQueueResume
@@ -215,6 +216,7 @@ class JellyfinLibraryViewModel @Inject constructor(
     private val settingsRepository: SettingsRepository,
     private val sortPreferences: JellyfinSortPreferences,
     private val queueResumeRepository: JellyfinQueueResumeRepository,
+    private val profileSessionCoordinator: ProfileSessionCoordinator,
 ) : ViewModel() {
 
     suspend fun restoredAudioQueue(): Pair<JellyfinQueueResume, List<JellyfinVodItem>>? {
@@ -388,6 +390,50 @@ class JellyfinLibraryViewModel @Inject constructor(
     private var albumJob: Job? = null
     private var artistJob: Job? = null
     private var playlistJob: Job? = null
+
+    init {
+        viewModelScope.launch {
+            profileSessionCoordinator.profileSwitchEvents.collect {
+                resetForProfileSwitch()
+            }
+        }
+    }
+
+    private suspend fun resetForProfileSwitch() {
+        loadJob?.cancel()
+        seriesJob?.cancel()
+        albumJob?.cancel()
+        artistJob?.cancel()
+        playlistJob?.cancel()
+        viewsLoadedForConfig = null
+        lastFilterIdByMode.clear()
+        pendingEntryFocus = false
+        resumeAutoFallback = false
+        _deepLinkEntry.value = null
+        _filters.value = listOf(JellyfinLibraryFilter.Resume, JellyfinLibraryFilter.All)
+        _mode.value = JellyfinLibraryMode.VIDEO
+        _selectedFilterId.value = JellyfinLibraryFilter.FILTER_RESUME_ID
+        _activeMusicCategory.value = null
+        _searchQuery.value = ""
+        _activeSearchQuery.value = ""
+        _sortBy.value = JellyfinVodSortBy.NAME
+        _sortOrder.value = JellyfinVodSortOrder.ASC
+        _items.value = emptyList()
+        _totalCount.value = 0
+        _isLoading.value = false
+        _isLoadingMore.value = false
+        _errorMessage.value = null
+        clearHubState()
+        exitSeriesDetail()
+        exitAlbumDetail()
+        exitArtistDetail()
+        exitPlaylistDetail()
+        val nextConfig = settingsRepository.jellyfinSettingsSnapshot().toServerConfig()
+        _serverConfig.value = nextConfig
+        if (nextConfig.isReady) {
+            ensureLibraryLoaded()
+        }
+    }
 
     fun clearDeepLinkEntry() {
         _deepLinkEntry.value = null

@@ -1,10 +1,15 @@
 package com.beeregg2001.komorebi.viewmodel
 
+import android.content.Context
 import androidx.compose.ui.test.junit4.createComposeRule
 import com.beeregg2001.komorebi.data.SettingsRepository
+import com.beeregg2001.komorebi.data.profile.DEFAULT_OWNER_PROFILE_ID
+import com.beeregg2001.komorebi.data.profile.ProfileSwitchEvent
+import com.beeregg2001.komorebi.data.repository.SmbWatchHistoryStore
 import com.beeregg2001.komorebi.ui.video.smb.SmbDirectoryReader
 import com.beeregg2001.komorebi.ui.video.smb.SmbItem
 import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.collect
 import org.junit.Assert.*
 import org.junit.Rule
@@ -78,6 +83,82 @@ class SmbRecoveryTest {
             subscription.cancel()
             scope.cancel()
         }
+    }
+
+    @Test fun profileSwitchResetsDirectoryStateAndIsolatesPinsAndSearchHistory() {
+        val app = RuntimeEnvironment.getApplication()
+        app.getSharedPreferences("smb_prefs", Context.MODE_PRIVATE).edit()
+            .clear()
+            .putStringSet("pinned_paths", setOf("smb://server:445/share/legacy/"))
+            .commit()
+        app.getSharedPreferences("smb_search_history_pref", Context.MODE_PRIVATE).edit()
+            .clear()
+            .putString("smb_history_list", """["legacy-query"]""")
+            .commit()
+
+        val settings = SettingsRepository(app)
+        runBlocking {
+            settings.saveString(
+                SettingsRepository.SMB_SERVER_LIST,
+                """[{"id":"test","name":"TV","ip":"server/share","port":"445","user":"","password":""}]""",
+            )
+        }
+        val reader = FakeReader()
+        val smbStore = SmbWatchHistoryStore(app)
+        var currentProfile = DEFAULT_OWNER_PROFILE_ID
+        val switchFlow = MutableSharedFlow<ProfileSwitchEvent>(extraBufferCapacity = 4)
+        val vm = SmbViewModel(
+            settingsRepository = settings,
+            context = app,
+            directoryReader = reader,
+            smbWatchHistoryStore = smbStore,
+            activeProfileIdProvider = { currentProfile },
+            profileSwitchEvents = switchFlow,
+        )
+
+        assertEquals(listOf("smb://server:445/share/legacy/"), vm.pinnedFolders.value.map { it.path })
+        assertEquals(listOf("legacy-query"), vm.searchHistory.value)
+
+        vm.initSmb()
+        drainUntil { !vm.isLoading.value && vm.drives.value.isNotEmpty() }
+        assertTrue(vm.currentPath.value.isNotBlank())
+
+        currentProfile = "kid-1"
+        switchFlow.tryEmit(
+            ProfileSwitchEvent(
+                fromProfileId = DEFAULT_OWNER_PROFILE_ID,
+                toProfileId = "kid-1",
+                konomiServerChanged = false,
+                startupTab = "ホーム",
+            ),
+        )
+        drainUntil { vm.drives.value.isEmpty() && vm.currentPath.value.isEmpty() && vm.pinnedFolders.value.isEmpty() }
+
+        assertNull(vm.lastDirectory())
+        assertTrue(vm.searchHistory.value.isEmpty())
+        vm.togglePin(SmbItem("kids", "smb://server:445/kids/", true, 0L, 0L))
+        vm.searchFiles("kids-query")
+        drainUntil { !vm.isLoading.value }
+        assertEquals(listOf("smb://server:445/kids/"), vm.pinnedFolders.value.map { it.path })
+        assertEquals(listOf("kids-query"), vm.searchHistory.value)
+
+        // Switching back to default preserves legacy-migrated owner pins & search
+        currentProfile = DEFAULT_OWNER_PROFILE_ID
+        switchFlow.tryEmit(
+            ProfileSwitchEvent(
+                fromProfileId = "kid-1",
+                toProfileId = DEFAULT_OWNER_PROFILE_ID,
+                konomiServerChanged = false,
+                startupTab = "ホーム",
+            ),
+        )
+        drainUntil { vm.pinnedFolders.value.map { it.path } == listOf("smb://server:445/share/legacy/") }
+        assertEquals(listOf("legacy-query"), vm.searchHistory.value)
+
+        // Cascade delete helper removes kid-1 preferences cleanly
+        SmbViewModel.clearProfileSmbPrefs(app, "kid-1")
+        assertNull(app.getSharedPreferences("smb_prefs", Context.MODE_PRIVATE).getStringSet("pinned_paths_kid-1", null))
+        assertNull(app.getSharedPreferences("smb_search_history_pref", Context.MODE_PRIVATE).getString("smb_history_list_kid-1", null))
     }
 
     private fun drainUntil(condition: () -> Boolean) {

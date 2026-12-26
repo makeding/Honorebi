@@ -10,8 +10,10 @@ import android.os.Build
 import android.provider.Settings
 import android.util.Base64
 import androidx.media3.common.util.Log
+import com.beeregg2001.komorebi.data.auth.HonomiAuthRepository
 import com.beeregg2001.komorebi.data.auth.HonomiSessionStore
 import com.beeregg2001.komorebi.data.model.CmSkipMode
+import com.beeregg2001.komorebi.data.profile.ProfileRepository
 import com.google.gson.Gson
 import com.google.gson.JsonArray
 import com.google.gson.JsonObject
@@ -27,6 +29,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import com.beeregg2001.komorebi.data.SettingsRepository
@@ -189,6 +193,8 @@ class HonomiRemoteControlClient @Inject constructor(
     private val sessionStore: HonomiSessionStore,
     private val nhkExclusionRepository: NHKExclusionRepository,
     private val settingsRepository: SettingsRepository,
+    private val honomiAuthRepository: HonomiAuthRepository,
+    private val profileRepository: ProfileRepository,
 ) {
     private val webSocketClient = okHttpClient.newBuilder()
         .followRedirects(false)
@@ -477,91 +483,96 @@ class HonomiRemoteControlClient @Inject constructor(
                 accessMode = initialMode
             }
             refreshNHKExclusionState()
-            while (currentCoroutineContext().isActive) {
-                try {
-                    val sessionAndDeviceId = withContext(Dispatchers.IO) {
-                        sessionStore.current()?.let { it to sessionStore.remoteDeviceId() }
-                    }
-                    if (sessionAndDeviceId == null) {
-                        delay(RECONNECT_DELAY_MILLISECONDS)
-                        continue
-                    }
-                    val (session, deviceId) = sessionAndDeviceId
-
-                    val completed = CompletableDeferred<Unit>()
-                    val configuredDeviceName = Settings.Global.getString(context.contentResolver, "device_name")
-                        ?: Settings.Secure.getString(context.contentResolver, "bluetooth_name")
-                    val deviceName = configuredDeviceName?.takeIf { it.isNotBlank() } ?: listOf(Build.MANUFACTURER, Build.MODEL)
-                        .filter { it.isNotBlank() }
-                        .joinToString(" ")
-                        .ifBlank { "Komorebi TV" }
-                    val url = session.origin.toHttpUrl().newBuilder()
-                        .addPathSegments("api/remote/receiver")
-                        .addPathSegment(deviceId)
-                        .addQueryParameter("device_name", deviceName)
-                        .build()
-                    val request = Request.Builder()
-                        .url(url)
-                        .header("Authorization", "Bearer ${session.token}")
-                        .build()
-                    val webSocket = webSocketClient.newWebSocket(request, object : WebSocketListener() {
-                        override fun onOpen(webSocket: WebSocket, response: Response) {
-                            synchronized(stateLock) {
-                                activeWebSocket = webSocket
-                                // 再接続時は一時的な Idle で再生中の状態を上書きせず、直前の完全な状態を即座に再送する。
-                                latestStateJson?.let(webSocket::send) ?: sendState(contentType = "Idle")
+            combine(
+                honomiAuthRepository.session,
+                profileRepository.isProfileGateLocked,
+            ) { session, isLocked ->
+                session to isLocked
+            }
+                .distinctUntilChanged()
+                .collectLatest { (session, isLocked) ->
+                    if (isLocked || session == null) return@collectLatest
+                    while (currentCoroutineContext().isActive) {
+                        try {
+                            val deviceId = withContext(Dispatchers.IO) {
+                                sessionStore.remoteDeviceId()
                             }
-                        }
 
-                        override fun onMessage(webSocket: WebSocket, text: String) {
-                            when (val event = parseHonomiRemoteServerEvent(gson, text)) {
-                                HonomiRemoteServerEvent.RequestState -> synchronized(stateLock) {
-                                    latestStateJson?.let(webSocket::send)
-                                }
-                                is HonomiRemoteServerEvent.RequestArtwork -> synchronized(stateLock) {
-                                    val hash = cachedArtworkHash
-                                    val dataUrl = cachedArtworkDataUrl
-                                    if (hash == event.artworkHash && dataUrl != null) {
-                                        val payload = JsonObject().apply {
-                                            addProperty("type", "Artwork")
-                                            addProperty("artwork_hash", hash)
-                                            addProperty("artwork_data_url", dataUrl)
-                                        }
-                                        webSocket.send(gson.toJson(payload))
+                            val completed = CompletableDeferred<Unit>()
+                            val configuredDeviceName = Settings.Global.getString(context.contentResolver, "device_name")
+                                ?: Settings.Secure.getString(context.contentResolver, "bluetooth_name")
+                            val deviceName = configuredDeviceName?.takeIf { it.isNotBlank() } ?: listOf(Build.MANUFACTURER, Build.MODEL)
+                                .filter { it.isNotBlank() }
+                                .joinToString(" ")
+                                .ifBlank { "Komorebi TV" }
+                            val url = session.origin.toHttpUrl().newBuilder()
+                                .addPathSegments("api/remote/receiver")
+                                .addPathSegment(deviceId)
+                                .addQueryParameter("device_name", deviceName)
+                                .build()
+                            val request = Request.Builder()
+                                .url(url)
+                                .header("Authorization", "Bearer ${session.token}")
+                                .build()
+                            val webSocket = webSocketClient.newWebSocket(request, object : WebSocketListener() {
+                                override fun onOpen(webSocket: WebSocket, response: Response) {
+                                    synchronized(stateLock) {
+                                        activeWebSocket = webSocket
+                                        // 再接続時は一時的な Idle で再生中の状態を上書きせず、直前の完全な状態を即座に再送する。
+                                        latestStateJson?.let(webSocket::send) ?: sendState(contentType = "Idle")
                                     }
                                 }
-                                is HonomiRemoteServerEvent.Command -> {
-                                    val mode = synchronized(stateLock) { accessMode }
-                                    if (mode != CastAccessMode.OFF) _commands.tryEmit(event.command)
+
+                                override fun onMessage(webSocket: WebSocket, text: String) {
+                                    when (val event = parseHonomiRemoteServerEvent(gson, text)) {
+                                        HonomiRemoteServerEvent.RequestState -> synchronized(stateLock) {
+                                            latestStateJson?.let(webSocket::send)
+                                        }
+                                        is HonomiRemoteServerEvent.RequestArtwork -> synchronized(stateLock) {
+                                            val hash = cachedArtworkHash
+                                            val dataUrl = cachedArtworkDataUrl
+                                            if (hash == event.artworkHash && dataUrl != null) {
+                                                val payload = JsonObject().apply {
+                                                    addProperty("type", "Artwork")
+                                                    addProperty("artwork_hash", hash)
+                                                    addProperty("artwork_data_url", dataUrl)
+                                                }
+                                                webSocket.send(gson.toJson(payload))
+                                            }
+                                        }
+                                        is HonomiRemoteServerEvent.Command -> {
+                                            val mode = synchronized(stateLock) { accessMode }
+                                            if (mode != CastAccessMode.OFF) _commands.tryEmit(event.command)
+                                        }
+                                        null -> Unit
+                                    }
                                 }
-                                null -> Unit
+
+                                override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
+                                    completed.complete(Unit)
+                                }
+
+                                override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
+                                    Log.w(TAG, "Remote control connection failed; reconnecting.", t)
+                                    completed.complete(Unit)
+                                }
+                            })
+                            try {
+                                completed.await()
+                            } finally {
+                                synchronized(stateLock) {
+                                    if (activeWebSocket === webSocket) activeWebSocket = null
+                                }
+                                webSocket.cancel()
                             }
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (t: Throwable) {
+                            Log.w(TAG, "Remote control loop error; retrying.", t)
                         }
-
-                        override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
-                            completed.complete(Unit)
-                        }
-
-                        override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
-                            Log.w(TAG, "Remote control connection failed; reconnecting.", t)
-                            completed.complete(Unit)
-                        }
-                    })
-                    try {
-                        completed.await()
-                    } finally {
-                        synchronized(stateLock) {
-                            if (activeWebSocket === webSocket) activeWebSocket = null
-                        }
-                        webSocket.cancel()
+                        delay(RECONNECT_DELAY_MILLISECONDS)
                     }
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (t: Throwable) {
-                    Log.w(TAG, "Remote control loop error; retrying.", t)
                 }
-                delay(RECONNECT_DELAY_MILLISECONDS)
-            }
         }
     }
 

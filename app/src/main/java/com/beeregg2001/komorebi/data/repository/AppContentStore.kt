@@ -240,6 +240,27 @@ class AppContentStore internal constructor(
         }
     }
 
+    /** Clears cross-server in-memory channel/recording caches when KonomiTV endpoint changes. */
+    fun clearForServerSwitch() {
+        wakeGeneration.value++
+        hasFetchedChannels = false
+        channelRecoveryPending = false
+        recordingRecoveryPending = false
+        _groupedChannels.value = emptyMap()
+        _liveRows.value = emptyList()
+        _recentRecordings.value = emptyList()
+        _channelError.value = null
+        _recordingError.value = null
+        _connectionError.value = false
+        _sourceErrors.value = emptyMap()
+        channelRetry.reset()
+        recordingRetry.reset()
+        refreshChannels()
+        if (isRecordingPollingEnabled && activeBackend != "TIF") {
+            refreshRecentRecordings()
+        }
+    }
+
     /** Recovery never opts a Live-only session into recording requests. */
     fun refreshAfterRecovery() {
         _recoveryVersion.value++
