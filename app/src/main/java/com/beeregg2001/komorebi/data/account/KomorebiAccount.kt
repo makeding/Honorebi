@@ -4,8 +4,9 @@ import android.accounts.Account
 import android.accounts.AccountManager
 import android.content.Context
 import com.beeregg2001.komorebi.data.auth.HonomiSession
-import com.beeregg2001.komorebi.util.SharedGson
 import com.beeregg2001.komorebi.data.network.HeaderProfileSettings
+import com.beeregg2001.komorebi.data.profile.ProfileRegistry
+import com.beeregg2001.komorebi.util.SharedGson
 
 /** The system account owns the recovery profile and session in a single atomic record. */
 class KomorebiAccount(context: Context) {
@@ -16,6 +17,7 @@ class KomorebiAccount(context: Context) {
         val settings: Map<String, String> = emptyMap(),
         val session: HonomiSession? = null,
         val headerProfiles: HeaderProfileSettings? = null,
+        val profiles: ProfileRegistry? = null,
     )
 
     fun readHeaderProfiles(): HeaderProfileSettings? =
@@ -23,6 +25,18 @@ class KomorebiAccount(context: Context) {
 
     fun saveHeaderProfiles(profiles: HeaderProfileSettings) {
         check(update(create = true) { it.copy(headerProfiles = profiles) })
+    }
+
+    fun readProfiles(): ProfileRegistry? =
+        read()?.profiles
+
+    fun saveProfiles(registry: ProfileRegistry) {
+        check(update(create = true) {
+            it.copy(
+                profiles = registry,
+                session = registry.activeOrDefault()?.honomiAccount?.session,
+            )
+        })
     }
 
     fun read(): Record? = synchronized(lock) {

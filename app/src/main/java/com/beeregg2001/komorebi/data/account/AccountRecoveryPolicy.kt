@@ -5,9 +5,10 @@ import com.beeregg2001.komorebi.data.ConnectionSourcePolicy
 data class AccountRecoverySummary(
     val userName: String? = null,
     val connectionLabels: List<String> = emptyList(),
+    val profileCount: Int = 0,
 ) {
     val hasRecoverableData: Boolean
-        get() = !userName.isNullOrBlank() || connectionLabels.isNotEmpty()
+        get() = !userName.isNullOrBlank() || connectionLabels.isNotEmpty() || profileCount > 0
 }
 
 internal fun shouldPromptAccountRecovery(
@@ -15,14 +16,27 @@ internal fun shouldPromptAccountRecovery(
     record: KomorebiAccount.Record?,
 ): Boolean {
     if (hasConfiguredSettingsInStore || record == null) return false
-    return record.settings.isNotEmpty() || record.session != null
+    return record.settings.isNotEmpty() ||
+        record.session != null ||
+        (record.profiles?.profiles?.isNotEmpty() == true)
 }
 
 internal fun summarizeRecoverableAccount(record: KomorebiAccount.Record?): AccountRecoverySummary {
     if (record == null) return AccountRecoverySummary()
+    val profileCount = record.profiles?.profiles?.size ?: 0
+    val userName = record.session?.userName?.takeIf { it.isNotBlank() }
+        ?: record.profiles?.activeOrDefault()?.honomiAccount?.session?.userName?.takeIf { it.isNotBlank() }
+        ?: record.profiles?.ownerProfile()?.name?.takeIf { it.isNotBlank() }
+    val baseLabels = buildRecoverableConnectionLabels(record.settings)
+    val labels = if (profileCount > 1) {
+        baseLabels + "プロフィール ${profileCount} 件"
+    } else {
+        baseLabels
+    }
     return AccountRecoverySummary(
-        userName = record.session?.userName?.takeIf { it.isNotBlank() },
-        connectionLabels = buildRecoverableConnectionLabels(record.settings),
+        userName = userName,
+        connectionLabels = labels,
+        profileCount = profileCount,
     )
 }
 

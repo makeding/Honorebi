@@ -6,9 +6,7 @@ import com.google.gson.Gson
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl
@@ -28,8 +26,7 @@ class HonomiAuthRepository @Inject constructor(
     private val gson: Gson,
 ) {
     private val loginClient = okHttpClient
-    private val _session = MutableStateFlow(sessionStore.current())
-    val session: StateFlow<HonomiSession?> = _session.asStateFlow()
+    val session: StateFlow<HonomiSession?> = sessionStore.sessionFlow
 
     suspend fun createPairing(): Result<DeviceAuthRequest> = withContext(Dispatchers.IO) {
         runCatching {
@@ -73,7 +70,6 @@ class HonomiAuthRepository @Inject constructor(
                 check(maySaveSession()) { "設定ページの有効期限が切れました。テレビで開き直してください。" }
                 synchronized(sessionStore) {
                     sessionStore.save(it)
-                    _session.value = it
                 }
                 settingsRepository.setHonomiSessionExpired(false)
             }
@@ -81,13 +77,12 @@ class HonomiAuthRepository @Inject constructor(
     }
 
     fun reloadFromStore() {
-        _session.value = sessionStore.current()
+        sessionStore.reloadFromAccount()
     }
 
     suspend fun logout() {
         synchronized(sessionStore) {
             sessionStore.clear()
-            _session.value = null
         }
         settingsRepository.setHonomiSessionExpired(false)
     }
@@ -96,7 +91,6 @@ class HonomiAuthRepository @Inject constructor(
         val expired = synchronized(sessionStore) {
             if (sessionStore.isCurrent(session)) {
                 sessionStore.clear()
-                _session.value = null
                 true
             } else false
         }

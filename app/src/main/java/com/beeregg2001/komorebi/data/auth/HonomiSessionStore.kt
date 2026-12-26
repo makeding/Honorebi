@@ -9,6 +9,12 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import java.util.UUID
 import java.security.KeyStore
@@ -19,21 +25,36 @@ import javax.crypto.spec.GCMParameterSpec
 import javax.inject.Inject
 import javax.inject.Singleton
 import com.beeregg2001.komorebi.data.account.KomorebiAccount
+import com.beeregg2001.komorebi.data.profile.DEFAULT_OWNER_PROFILE_ID
 
 data class HonomiSession(val origin: String, val token: String, val userId: Int, val userName: String)
 
 @Singleton
 class HonomiSessionStore @Inject constructor(@ApplicationContext context: Context) {
+    sealed interface SessionMutation {
+        data class Saved(val profileId: String, val session: HonomiSession) : SessionMutation
+        data class Cleared(val profileId: String) : SessionMutation
+    }
+
     private val preferences = context.getSharedPreferences("honomi_session", Context.MODE_PRIVATE)
     private val account = KomorebiAccount(context)
 
     private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     @Volatile
+    private var activeProfileId: String = DEFAULT_OWNER_PROFILE_ID
+
+    @Volatile
     private var cachedSession: HonomiSession? = null
 
     @Volatile
     private var isLoaded: Boolean = false
+
+    private val _sessionFlow = MutableStateFlow<HonomiSession?>(null)
+    val sessionFlow: StateFlow<HonomiSession?> = _sessionFlow.asStateFlow()
+
+    private val _sessionMutations = MutableSharedFlow<SessionMutation>(extraBufferCapacity = 16)
+    val sessionMutations: SharedFlow<SessionMutation> = _sessionMutations.asSharedFlow()
 
     init {
         warmUpAsync()
@@ -63,6 +84,7 @@ class HonomiSessionStore @Inject constructor(@ApplicationContext context: Contex
             }
             preferences.edit().putBoolean(KEY_SESSION_MIGRATED, true)
                 .remove(KEY_IV).remove(KEY_TOKEN).remove(KEY_ORIGIN).remove(KEY_USER_ID).remove(KEY_USER_NAME).apply()
+            _sessionFlow.value = cachedSession
             isLoaded = true
         }
     }
@@ -75,7 +97,42 @@ class HonomiSessionStore @Inject constructor(@ApplicationContext context: Contex
             return cachedSession
         }
         ensureLoaded()
-        return account.read()?.session.also { cachedSession = it }
+        return account.read()?.session.also {
+            cachedSession = it
+            _sessionFlow.value = it
+        }
+    }
+
+    fun currentProfileId(): String = activeProfileId
+
+    fun setActiveProfileId(profileId: String) {
+        activeProfileId = profileId.ifBlank { DEFAULT_OWNER_PROFILE_ID }
+    }
+
+    /**
+     * Atomically replaces the active session slot during a profile switch without emitting a
+     * user logout/login mutation or clobbering other profiles' saved sessions in ProfileRegistry.
+     */
+    @Synchronized
+    fun replaceActiveSession(
+        session: HonomiSession?,
+        profileId: String = activeProfileId,
+    ) {
+        activeProfileId = profileId.ifBlank { DEFAULT_OWNER_PROFILE_ID }
+        account.update(create = session != null) { it.copy(session = session) }
+        preferences.edit().putBoolean(KEY_SESSION_MIGRATED, true).commit()
+        cachedSession = session
+        isLoaded = true
+        _sessionFlow.value = session
+    }
+
+    @Synchronized
+    fun reloadFromAccount(): HonomiSession? {
+        val loaded = account.read()?.session
+        cachedSession = loaded
+        isLoaded = true
+        _sessionFlow.value = loaded
+        return loaded
     }
 
     /** A background request is only valid for the exact authenticated session that queued it. */
@@ -91,13 +148,39 @@ class HonomiSessionStore @Inject constructor(@ApplicationContext context: Contex
         return deviceId
     }
 
-    fun historyOwner(): String? = preferences.getString(KEY_HISTORY_OWNER, null)
+    private fun historyOwnerKey(profileId: String): String =
+        "$KEY_HISTORY_OWNER_PREFIX${profileId.ifBlank { DEFAULT_OWNER_PROFILE_ID }}"
 
-    fun markHistoryOwner(session: HonomiSession) {
-        preferences.edit().putString(KEY_HISTORY_OWNER, identity(session)).apply()
+    fun historyOwner(profileId: String = activeProfileId): String? {
+        val normalizedId = profileId.ifBlank { DEFAULT_OWNER_PROFILE_ID }
+        val key = historyOwnerKey(normalizedId)
+        val existing = preferences.getString(key, null)
+        if (existing != null) return existing
+        if (normalizedId == DEFAULT_OWNER_PROFILE_ID) {
+            val legacy = preferences.getString(KEY_HISTORY_OWNER, null)
+            if (legacy != null) {
+                preferences.edit()
+                    .putString(key, legacy)
+                    .remove(KEY_HISTORY_OWNER)
+                    .apply()
+                return legacy
+            }
+        }
+        return null
     }
 
-    fun isHistoryOwner(session: HonomiSession): Boolean = historyOwner() == identity(session)
+    fun markHistoryOwner(session: HonomiSession, profileId: String = activeProfileId) {
+        val normalizedId = profileId.ifBlank { DEFAULT_OWNER_PROFILE_ID }
+        preferences.edit().putString(historyOwnerKey(normalizedId), identity(session)).apply()
+    }
+
+    fun isHistoryOwner(session: HonomiSession, profileId: String = activeProfileId): Boolean =
+        historyOwner(profileId) == identity(session)
+
+    fun clearHistoryOwner(profileId: String) {
+        val normalizedId = profileId.ifBlank { DEFAULT_OWNER_PROFILE_ID }
+        preferences.edit().remove(historyOwnerKey(normalizedId)).apply()
+    }
 
     @Synchronized
     fun save(session: HonomiSession) {
@@ -105,6 +188,8 @@ class HonomiSessionStore @Inject constructor(@ApplicationContext context: Contex
         preferences.edit().putBoolean(KEY_SESSION_MIGRATED, true).commit()
         cachedSession = session
         isLoaded = true
+        _sessionFlow.value = session
+        _sessionMutations.tryEmit(SessionMutation.Saved(activeProfileId, session))
     }
 
     @Synchronized
@@ -119,6 +204,8 @@ class HonomiSessionStore @Inject constructor(@ApplicationContext context: Contex
             .apply()
         cachedSession = null
         isLoaded = true
+        _sessionFlow.value = null
+        _sessionMutations.tryEmit(SessionMutation.Cleared(activeProfileId))
     }
 
     private fun load(): HonomiSession? = runCatching {
@@ -169,6 +256,7 @@ class HonomiSessionStore @Inject constructor(@ApplicationContext context: Contex
         const val KEY_USER_ID = "user_id"
         const val KEY_USER_NAME = "user_name"
         const val KEY_HISTORY_OWNER = "history_owner"
+        const val KEY_HISTORY_OWNER_PREFIX = "history_owner_"
         const val KEY_REMOTE_DEVICE_ID = "remote_device_id"
         const val KEY_SESSION_MIGRATED = "system_account_session_migrated"
     }

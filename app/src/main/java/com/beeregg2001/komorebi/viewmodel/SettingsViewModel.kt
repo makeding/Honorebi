@@ -93,8 +93,16 @@ data class SmbServer(
     val ip: String,
     val port: String,
     val user: String,
-    val password: String
-)
+    val password: String,
+    val isShared: Boolean? = null,
+    val ownerProfileId: String? = null,
+) {
+    val effectiveShared: Boolean
+        get() = isShared != false
+
+    fun isVisibleTo(profileId: String): Boolean =
+        effectiveShared || ownerProfileId == profileId
+}
 
 data class StartupSettingsSnapshot(
     val startupTab: String,
@@ -1267,46 +1275,47 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
-    fun saveSmbServer(server: SmbServer) {
+    fun saveSmbServer(server: SmbServer, ownerElevated: Boolean = false) {
         viewModelScope.launch(Dispatchers.IO) {
-            val json = settingsRepository.smbServerList.first()
-            val currentList = try {
-                val type = object : TypeToken<List<SmbServer>>() {}.type
-                gson.fromJson<List<SmbServer>>(json, type) ?: emptyList()
-            } catch (e: Exception) {
-                emptyList()
-            }.toMutableList()
-
-            val existingIndex = currentList.indexOfFirst { it.id == server.id }
-            if (existingIndex != -1) {
-                currentList[existingIndex] = server
-            } else {
-                currentList.add(server)
+            runCatching {
+                settingsRepository.saveSmbServer(
+                    server = server,
+                    isOwnerOrElevated = if (ownerElevated) true else null,
+                )
+            }.onFailure { error ->
+                Log.w("SettingsViewModel", "Failed to save SMB server", error)
             }
-            settingsRepository.saveString(
-                SettingsRepository.SMB_SERVER_LIST,
-                gson.toJson(currentList)
-            )
         }
     }
 
-    fun deleteSmbServer(serverId: String) {
-        viewModelScope.launch(Dispatchers.IO) {
-            val json = settingsRepository.smbServerList.first()
-            val currentList = try {
-                val type = object : TypeToken<List<SmbServer>>() {}.type
-                gson.fromJson<List<SmbServer>>(json, type) ?: emptyList()
-            } catch (e: Exception) {
-                emptyList()
-            }
-
-            val newList = currentList.filter { it.id != serverId }
-            settingsRepository.saveString(
-                SettingsRepository.SMB_SERVER_LIST,
-                gson.toJson(newList)
+    suspend fun saveSmbServerResult(server: SmbServer, ownerElevated: Boolean = false): Result<Unit> =
+        runCatching {
+            settingsRepository.saveSmbServer(
+                server = server,
+                isOwnerOrElevated = if (ownerElevated) true else null,
             )
         }
+
+    fun deleteSmbServer(serverId: String, ownerElevated: Boolean = false) {
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching {
+                settingsRepository.deleteSmbServer(
+                    serverId = serverId,
+                    isOwnerOrElevated = if (ownerElevated) true else null,
+                )
+            }.onFailure { error ->
+                Log.w("SettingsViewModel", "Failed to delete SMB server", error)
+            }
+        }
     }
+
+    suspend fun deleteSmbServerResult(serverId: String, ownerElevated: Boolean = false): Result<Unit> =
+        runCatching {
+            settingsRepository.deleteSmbServer(
+                serverId = serverId,
+                isOwnerOrElevated = if (ownerElevated) true else null,
+            )
+        }
 
     fun updateAppTheme(themeName: String) {
         viewModelScope.launch(Dispatchers.IO) {

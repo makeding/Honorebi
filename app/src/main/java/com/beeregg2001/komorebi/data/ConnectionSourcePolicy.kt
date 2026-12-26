@@ -124,8 +124,15 @@ internal fun HeaderProfileSettings.toConnectionHeaderProfiles(): ConnectionHeade
 )
 @androidx.annotation.Keep
 data class ConnectionSmbSettings(
-    val id: String, val name: String, val ip: String, val port: String = "445", val user: String = "",
-    val password: String? = null, val passwordConfigured: Boolean = false,
+    val id: String,
+    val name: String,
+    val ip: String,
+    val port: String = "445",
+    val user: String = "",
+    val password: String? = null,
+    val passwordConfigured: Boolean = false,
+    val isShared: Boolean? = null,
+    val ownerProfileId: String? = null,
 )
 @androidx.annotation.Keep
 data class ConnectionJellyfinSettings(
@@ -139,10 +146,22 @@ data class ConnectionJellyfinSettings(
 @androidx.annotation.Keep
 data class ConnectionAccountSettings(val userName: String? = null)
 
+internal fun Preferences.activeProfileId(): String =
+    this[SettingsRepository.ACTIVE_PROFILE_ID]?.takeIf { it.isNotBlank() }
+        ?: com.beeregg2001.komorebi.data.profile.DEFAULT_OWNER_PROFILE_ID
+
+internal fun Preferences.activeProfileIsOwner(): Boolean =
+    this[SettingsRepository.ACTIVE_PROFILE_IS_OWNER] ?: true
+
 internal fun Preferences.storedSmbServers(): List<com.beeregg2001.komorebi.viewmodel.SmbServer> =
     SharedGson.instance.fromJson(this[SettingsRepository.SMB_SERVER_LIST] ?: "[]",
         object : com.google.gson.reflect.TypeToken<List<com.beeregg2001.komorebi.viewmodel.SmbServer>>() {}.type)
         ?: emptyList()
+
+internal fun Preferences.visibleSmbServers(): List<com.beeregg2001.komorebi.viewmodel.SmbServer> {
+    val profileId = activeProfileId()
+    return storedSmbServers().filter { it.isVisibleTo(profileId) }
+}
 
 internal fun Preferences.connectionSettingsSnapshot(headerProfiles: HeaderProfileSettings = HeaderProfileSettings()): ConnectionSettingsSnapshot = ConnectionSettingsSnapshot(
     sources = listOf(
@@ -157,8 +176,18 @@ internal fun Preferences.connectionSettingsSnapshot(headerProfiles: HeaderProfil
     preferredSource = this[SettingsRepository.PREFERRED_STREAM_SOURCE] ?: "KONOMITV",
     edcbRecordPlayMethod = this[SettingsRepository.EDCB_RECORD_PLAY_METHOD] ?: "DIRECT",
     headerProfiles = headerProfiles.toConnectionHeaderProfiles(),
-    smbServers = storedSmbServers().map { ConnectionSmbSettings(it.id, it.name, it.ip, it.port, it.user,
-        passwordConfigured = it.password.isNotEmpty()) },
+    smbServers = visibleSmbServers().map {
+        ConnectionSmbSettings(
+            id = it.id,
+            name = it.name,
+            ip = it.ip,
+            port = it.port,
+            user = it.user,
+            passwordConfigured = it.password.isNotEmpty(),
+            isShared = it.isShared,
+            ownerProfileId = it.ownerProfileId,
+        )
+    },
     jellyfin = ConnectionJellyfinSettings(
         enabled = this[SettingsRepository.JELLYFIN_ENABLED] ?: false,
         url = ConnectionSourcePolicy.normalizeJellyfinUrl(this[SettingsRepository.JELLYFIN_URL].orEmpty()),

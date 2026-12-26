@@ -22,6 +22,12 @@ import com.beeregg2001.komorebi.data.account.AccountRecoverySummary
 import com.beeregg2001.komorebi.data.account.KomorebiAccount
 import com.beeregg2001.komorebi.data.account.shouldPromptAccountRecovery
 import com.beeregg2001.komorebi.data.account.summarizeRecoverableAccount
+import com.beeregg2001.komorebi.data.profile.DEFAULT_OWNER_PROFILE_ID
+import com.beeregg2001.komorebi.data.profile.PROFILE_REGISTRY_JSON
+import com.beeregg2001.komorebi.data.profile.ProfileRegistry
+import com.beeregg2001.komorebi.data.profile.ProfileUiPreferences
+import com.beeregg2001.komorebi.data.profile.UserProfile
+import com.beeregg2001.komorebi.data.profile.profileDataStore
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -42,8 +48,11 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.first
@@ -81,8 +90,19 @@ private fun Preferences.hasConfiguredSettings(): Boolean =
         toJellyfinSettingsSnapshot().isReady
 
 private fun androidx.datastore.preferences.core.MutablePreferences.syncAccount(account: KomorebiAccount) {
-    val values = accountSettings()
+    val values = accountSettings().toMutableMap()
     val existing = account.read()
+    val profiles = existing?.profiles
+    if (this[SettingsRepository.HONOMI_USE_SHARED_SERVER] == false && profiles != null) {
+        if (profiles.sharedKonomiIp.isNotBlank()) values["konomi_ip"] = profiles.sharedKonomiIp
+        else values.remove("konomi_ip")
+        if (profiles.sharedKonomiPort.isNotBlank()) values["konomi_port"] = profiles.sharedKonomiPort
+        else values.remove("konomi_port")
+    }
+    if (this[SettingsRepository.JELLYFIN_USE_SHARED_SERVER] == false && profiles != null) {
+        if (profiles.sharedJellyfinUrl.isNotBlank()) values["jellyfin_url"] = profiles.sharedJellyfinUrl
+        else values.remove("jellyfin_url")
+    }
     val configured = hasConfiguredSettings()
     if (existing != null || (this[ACCOUNT_CREATED] != true && configured)) {
         account.update(create = existing == null) { it.copy(settings = values) }
@@ -208,15 +228,66 @@ enum class JellyfinAudioAutoKaraokeMode(val prefValue: String) {
 class SettingsRepository @Inject constructor(
     @ApplicationContext context: Context
 ) {
+    sealed interface SettingsMutation {
+        data class HonomiSessionExpired(val expired: Boolean) : SettingsMutation
+        data class JellyfinChanged(
+            val snapshot: JellyfinSettingsSnapshot,
+            val expired: Boolean,
+            val urlExplicitlyChanged: Boolean = false,
+        ) : SettingsMutation
+        data class UiPreferencesChanged(val prefs: ProfileUiPreferences) : SettingsMutation
+        data class SharedKonomiChanged(val ip: String, val port: String) : SettingsMutation
+        data class ConnectionSettingsSaved(
+            val konomiIp: String,
+            val konomiPort: String,
+            val jellyfin: JellyfinSettingsSnapshot,
+        ) : SettingsMutation
+    }
+
+    data class LegacyProfileMigrationSeed(
+        val konomiIp: String,
+        val konomiPort: String,
+        val jellyfin: JellyfinSettingsSnapshot,
+        val honomiSessionExpired: Boolean,
+        val jellyfinSessionExpired: Boolean,
+        val uiPreferences: ProfileUiPreferences,
+        val hasConfiguredSettings: Boolean,
+        val isPendingAccountRecovery: Boolean,
+    )
+
     private val context: Context = context.applicationContext ?: context
     private val settingsScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val networkSettingsMutex = Mutex()
+    private val _settingsMutations = MutableSharedFlow<SettingsMutation>(extraBufferCapacity = 32)
+    val settingsMutations: SharedFlow<SettingsMutation> = _settingsMutations.asSharedFlow()
+
     private fun Preferences.networkConfiguration(): CloudflareAccessConfiguration {
-        val profiles = KomorebiAccount(context).readHeaderProfiles() ?: HeaderProfileSettings()
+        val sharedProfiles = KomorebiAccount(context).readHeaderProfiles() ?: HeaderProfileSettings()
+        val effectiveAssignments = sharedProfiles.assignments.toMutableMap()
+
+        if (this[HONOMI_USE_SHARED_SERVER] == false) {
+            val customId = this[HONOMI_CUSTOM_HEADER_PROFILE_ID]?.takeIf { it.isNotBlank() }
+            if (customId != null && sharedProfiles.profiles.any { it.id == customId }) {
+                effectiveAssignments[HeaderProfileBackends.KONOMITV] = customId
+            } else {
+                effectiveAssignments.remove(HeaderProfileBackends.KONOMITV)
+            }
+        }
+
+        if (this[JELLYFIN_USE_SHARED_SERVER] == false) {
+            val customId = this[JELLYFIN_CUSTOM_HEADER_PROFILE_ID]?.takeIf { it.isNotBlank() }
+            if (customId != null && sharedProfiles.profiles.any { it.id == customId }) {
+                effectiveAssignments[HeaderProfileBackends.JELLYFIN] = customId
+            } else {
+                effectiveAssignments.remove(HeaderProfileBackends.JELLYFIN)
+            }
+        }
+
+        val effectiveProfiles = sharedProfiles.copy(assignments = effectiveAssignments)
         fun target(id: String, host: String, port: String, scheme: String) =
             HeaderProfileTarget(id, UrlBuilder.formatBaseUrl(host, port, scheme))
         val edcbPort = this[EDCB_HTTP_PORT] ?: "5510"
-        return toCloudflareAccessConfiguration().copy(headerProfiles = HeaderProfileConfiguration(profiles, listOf(
+        return toCloudflareAccessConfiguration().copy(headerProfiles = HeaderProfileConfiguration(effectiveProfiles, listOf(
             target(HeaderProfileBackends.KONOMITV, this[KONOMI_IP].orEmpty(), this[KONOMI_PORT] ?: "7000", "https"),
             target(HeaderProfileBackends.MIRAKURUN, this[MIRAKURUN_IP].orEmpty(), this[MIRAKURUN_PORT] ?: "40772", "http"),
             target(HeaderProfileBackends.EDCB, this[EDCB_IP].orEmpty(), edcbPort.removeSuffix("s"),
@@ -434,6 +505,14 @@ class SettingsRepository @Inject constructor(
         val JELLYFIN_DEVICE_ID = stringPreferencesKey("jellyfin_device_id")
         val JELLYFIN_SESSION_EXPIRED = booleanPreferencesKey("jellyfin_session_expired")
         val HONOMI_SESSION_EXPIRED = booleanPreferencesKey("honomi_session_expired")
+
+        // Multi-profile projection & header routing keys
+        val ACTIVE_PROFILE_ID = stringPreferencesKey("active_profile_id")
+        val ACTIVE_PROFILE_IS_OWNER = booleanPreferencesKey("active_profile_is_owner")
+        val HONOMI_USE_SHARED_SERVER = booleanPreferencesKey("honomi_use_shared_server")
+        val HONOMI_CUSTOM_HEADER_PROFILE_ID = stringPreferencesKey("honomi_custom_header_profile_id")
+        val JELLYFIN_USE_SHARED_SERVER = booleanPreferencesKey("jellyfin_use_shared_server")
+        val JELLYFIN_CUSTOM_HEADER_PROFILE_ID = stringPreferencesKey("jellyfin_custom_header_profile_id")
     }
 
     val isInitialized: Flow<Boolean> = context.dataStore.data
@@ -452,6 +531,12 @@ class SettingsRepository @Inject constructor(
 
     suspend fun restoreFromSystemAccount() = networkSettingsMutex.withLock {
         val record = KomorebiAccount(context).read()
+        val restoredProfiles = record?.profiles?.takeIf { it.profiles.isNotEmpty() }
+        if (restoredProfiles != null) {
+            context.profileDataStore.edit { store ->
+                store[PROFILE_REGISTRY_JSON] = SharedGson.instance.toJson(restoredProfiles)
+            }
+        }
         val saved = context.dataStore.edit { settings ->
             if (record != null && record.settings.isNotEmpty()) {
                 record.settings.forEach { (key, value) ->
@@ -460,13 +545,28 @@ class SettingsRepository @Inject constructor(
                 }
                 settings[ACCOUNT_CREATED] = true
             }
+            if (restoredProfiles != null) {
+                val activeRestored = restoredProfiles.activeOrDefault()
+                if (activeRestored != null) {
+                    settings.applyProfileProjectionToPrefs(activeRestored, restoredProfiles)
+                }
+            }
             settings[PENDING_ACCOUNT_RECOVERY] = false
         }.networkConfiguration()
         cloudflareAccessConfiguration.first { it == saved }
     }
 
+    @androidx.annotation.VisibleForTesting
+    internal suspend fun clearForTesting() = networkSettingsMutex.withLock {
+        KomorebiAccount(context).update { KomorebiAccount.Record() }
+        context.profileDataStore.edit { it.clear() }
+        val saved = context.dataStore.edit { it.clear() }.networkConfiguration()
+        cloudflareAccessConfiguration.first { it == saved }
+    }
+
     suspend fun discardSystemAccountAndStartFresh() = networkSettingsMutex.withLock {
         KomorebiAccount(context).update { KomorebiAccount.Record() }
+        context.profileDataStore.edit { it.clear() }
         context.dataStore.edit { settings ->
             settings[ACCOUNT_CREATED] = false
             settings[PENDING_ACCOUNT_RECOVERY] = false
@@ -827,8 +927,16 @@ class SettingsRepository @Inject constructor(
     val availableStreamQualities: Flow<String> =
         context.dataStore.data.map { it[AVAILABLE_STREAM_QUALITIES] ?: "" }
 
-    // ★ 変更: SMBサーバーのJSONリストを読み出す
-    val smbServerList: Flow<String> = context.dataStore.data.map { it[SMB_SERVER_LIST] ?: "[]" }
+    val activeProfileIdFlow: Flow<String> = context.dataStore.data.map { it.activeProfileId() }
+
+    val allSmbServers: Flow<List<com.beeregg2001.komorebi.viewmodel.SmbServer>> =
+        context.dataStore.data.map { it.storedSmbServers() }
+
+    val visibleSmbServers: Flow<List<com.beeregg2001.komorebi.viewmodel.SmbServer>> =
+        context.dataStore.data.map { it.visibleSmbServers() }
+
+    // Active profile visible SMB servers JSON
+    val smbServerList: Flow<String> = visibleSmbServers.map { SharedGson.instance.toJson(it) }
 
     // ★ 追加: 番組表設定の読み込み (デフォルト: 7ch, 等倍サイズ)
     val epgColumnCount: Flow<String> = context.dataStore.data.map { it[EPG_COLUMN_COUNT] ?: "7" }
@@ -876,22 +984,37 @@ class SettingsRepository @Inject constructor(
         key: androidx.datastore.preferences.core.Preferences.Key<String>,
         value: String
     ) = networkSettingsMutex.withLock {
+        lateinit var editedPrefs: Preferences
         val saved = context.dataStore.edit { settings ->
             settings[key] = value
             if (key in setOf(BACKEND_TYPE, KONOMI_IP, KONOMI_PORT, EDCB_IP, EDCB_PORT, MIRAKURUN_IP, MIRAKURUN_PORT)) {
                 settings[BACKEND_TYPE] = settings.resolvedBackendType()
             }
             if (key.name in accountKeys) settings.syncAccount(KomorebiAccount(context))
+            editedPrefs = settings
         }
             .networkConfiguration()
         cloudflareAccessConfiguration.first { it == saved }
+        when (key) {
+            KONOMI_IP, KONOMI_PORT -> _settingsMutations.tryEmit(
+                SettingsMutation.SharedKonomiChanged(
+                    ip = editedPrefs[KONOMI_IP].orEmpty(),
+                    port = editedPrefs[KONOMI_PORT] ?: "7000",
+                ),
+            )
+            APP_THEME, STARTUP_TAB, HOME_PICKUP_GENRE, HOME_PICKUP_TIME, DEFAULT_RECORD_LIST_VIEW ->
+                _settingsMutations.tryEmit(SettingsMutation.UiPreferencesChanged(editedPrefs.toProfileUiPreferences()))
+        }
     }
 
     suspend fun saveBoolean(
         key: androidx.datastore.preferences.core.Preferences.Key<Boolean>,
         value: Boolean
     ) {
-        context.dataStore.edit { settings -> settings[key] = value }
+        val edited = context.dataStore.edit { settings -> settings[key] = value }
+        if (key in uiPreferenceBooleanKeys) {
+            _settingsMutations.tryEmit(SettingsMutation.UiPreferencesChanged(edited.toProfileUiPreferences()))
+        }
     }
 
     suspend fun connectionSettings(): ConnectionSettingsSnapshot =
@@ -901,12 +1024,110 @@ class SettingsRepository @Inject constructor(
 
     suspend fun storedSmbPassword(serverId: String): String =
         if (serverId.isBlank()) ""
-        else context.dataStore.data.first().storedSmbServers().firstOrNull { it.id == serverId }?.password.orEmpty()
+        else context.dataStore.data.first().visibleSmbServers().firstOrNull { it.id == serverId }?.password.orEmpty()
+
+    suspend fun saveSmbServer(
+        server: com.beeregg2001.komorebi.viewmodel.SmbServer,
+        isOwnerOrElevated: Boolean? = null,
+    ) = networkSettingsMutex.withLock {
+        context.dataStore.edit { settings ->
+            val activeId = settings.activeProfileId()
+            val ownerAllowed = isOwnerOrElevated ?: settings.activeProfileIsOwner()
+            val currentList = settings.storedSmbServers().toMutableList()
+            val existingIndex = currentList.indexOfFirst { it.id == server.id }
+            val existing = if (existingIndex >= 0) currentList[existingIndex] else null
+
+            if (existing != null && !existing.isVisibleTo(activeId)) {
+                throw IllegalArgumentException("他のプロフィールの専用 SMB 設定は変更できません。")
+            }
+
+            val normalized = if (!ownerAllowed) {
+                if (existing != null && existing.effectiveShared) {
+                    throw IllegalArgumentException("共有 SMB の編集にはオーナー権限が必要です。")
+                }
+                if (server.isShared == true) {
+                    throw IllegalArgumentException("共有 SMB の作成にはオーナー権限が必要です。")
+                }
+                server.copy(
+                    isShared = false,
+                    ownerProfileId = existing?.ownerProfileId ?: activeId,
+                )
+            } else {
+                server.copy(
+                    ownerProfileId = server.ownerProfileId ?: existing?.ownerProfileId ?: activeId,
+                )
+            }
+
+            if (existingIndex >= 0) {
+                currentList[existingIndex] = normalized
+            } else {
+                currentList.add(normalized)
+            }
+            settings[SMB_SERVER_LIST] = SharedGson.instance.toJson(currentList)
+            settings.syncAccount(KomorebiAccount(context))
+        }
+    }
+
+    suspend fun deleteSmbServer(
+        serverId: String,
+        isOwnerOrElevated: Boolean? = null,
+    ) = networkSettingsMutex.withLock {
+        context.dataStore.edit { settings ->
+            val activeId = settings.activeProfileId()
+            val ownerAllowed = isOwnerOrElevated ?: settings.activeProfileIsOwner()
+            val currentList = settings.storedSmbServers()
+            val existing = currentList.firstOrNull { it.id == serverId } ?: return@edit
+            if (!existing.isVisibleTo(activeId)) {
+                throw IllegalArgumentException("他のプロフィールの専用 SMB 設定は削除できません。")
+            }
+            if (!ownerAllowed && existing.effectiveShared) {
+                throw IllegalArgumentException("共有 SMB の削除にはオーナー権限が必要です。")
+            }
+            val updated = currentList.filterNot { it.id == serverId }
+            settings[SMB_SERVER_LIST] = SharedGson.instance.toJson(updated)
+            settings.syncAccount(KomorebiAccount(context))
+        }
+    }
+
+    suspend fun normalizeLegacySmbServers(defaultOwnerId: String = DEFAULT_OWNER_PROFILE_ID) =
+        networkSettingsMutex.withLock {
+            context.dataStore.edit { settings ->
+                val currentList = settings.storedSmbServers()
+                if (currentList.isEmpty()) return@edit
+                val normalized = currentList.map { server ->
+                    if (server.isShared == null || server.ownerProfileId == null) {
+                        server.copy(
+                            isShared = server.isShared ?: true,
+                            ownerProfileId = server.ownerProfileId ?: defaultOwnerId,
+                        )
+                    } else {
+                        server
+                    }
+                }
+                if (normalized != currentList) {
+                    settings[SMB_SERVER_LIST] = SharedGson.instance.toJson(normalized)
+                    settings.syncAccount(KomorebiAccount(context))
+                }
+            }
+        }
+
+    suspend fun deletePrivateSmbServersForProfile(profileId: String) =
+        networkSettingsMutex.withLock {
+            context.dataStore.edit { settings ->
+                val currentList = settings.storedSmbServers()
+                val updated = currentList.filterNot { !it.effectiveShared && it.ownerProfileId == profileId }
+                if (updated.size != currentList.size) {
+                    settings[SMB_SERVER_LIST] = SharedGson.instance.toJson(updated)
+                    settings.syncAccount(KomorebiAccount(context))
+                }
+            }
+        }
 
     /** All source fields and the main system become visible in one DataStore transaction. */
     suspend fun saveConnectionSettings(
         snapshot: ConnectionSettingsSnapshot,
         jellyfinUserId: String? = null,
+        isOwnerOrElevated: Boolean? = null,
         beforeCommit: () -> Unit = {},
     ): ConnectionSettingsSnapshot = networkSettingsMutex.withLock {
         val sources = requireNotNull(snapshot.sources) { androidx.core.content.ContextCompat.getContextForLanguage(context).getString(R.string.settings_connection_sources_required) }
@@ -960,12 +1181,72 @@ class SettingsRepository @Inject constructor(
         val account = KomorebiAccount(context)
         val previousProfiles = account.readHeaderProfiles() ?: HeaderProfileSettings()
         val profiles = snapshot.headerProfiles.resolve(previousProfiles, context)
+        lateinit var savedJellyfinSnapshot: JellyfinSettingsSnapshot
         val saved = context.dataStore.edit {
-            val oldSmb = it.storedSmbServers().associateBy { server -> server.id }
-            val smb = snapshot.smbServers.map { server ->
-                com.beeregg2001.komorebi.viewmodel.SmbServer(server.id, server.name.trim(), server.ip.trim(),
-                    server.port.trim(), server.user, server.password ?: oldSmb[server.id]?.password.orEmpty())
+            val activeId = it.activeProfileId()
+            val ownerAllowed = isOwnerOrElevated ?: it.activeProfileIsOwner()
+            val oldSmbList = it.storedSmbServers()
+            val hiddenPrivateOthers = oldSmbList.filter { server -> !server.isVisibleTo(activeId) }
+            val hiddenIds = hiddenPrivateOthers.map { server -> server.id }.toSet()
+            require(snapshot.smbServers.none { server -> server.id in hiddenIds }) {
+                "他のプロフィールの専用 SMB 設定と ID が競合しています。"
             }
+            val visibleOldById = oldSmbList.filter { server -> server.isVisibleTo(activeId) }.associateBy { server -> server.id }
+
+            if (!ownerAllowed) {
+                val submittedById = snapshot.smbServers.associateBy { server -> server.id }
+                visibleOldById.values.filter { old -> old.effectiveShared }.forEach { old ->
+                    val submitted = submittedById[old.id]
+                        ?: throw IllegalArgumentException("共有 SMB の削除にはオーナー権限が必要です。")
+                    if (submitted.isShared == false ||
+                        submitted.name.trim() != old.name.trim() ||
+                        submitted.ip.trim() != old.ip.trim() ||
+                        submitted.port.trim() != old.port.trim() ||
+                        submitted.user != old.user ||
+                        (submitted.password != null && submitted.password != old.password)
+                    ) {
+                        throw IllegalArgumentException("共有 SMB の編集にはオーナー権限が必要です。")
+                    }
+                }
+            }
+
+            val mergedVisibleSmb = snapshot.smbServers.map { server ->
+                val old = visibleOldById[server.id]
+                val resolvedPassword = server.password ?: old?.password.orEmpty()
+                if (!ownerAllowed) {
+                    if (old == null && server.isShared == true) {
+                        throw IllegalArgumentException("共有 SMB の作成にはオーナー権限が必要です。")
+                    }
+                    if (old != null && !old.effectiveShared && server.isShared == true) {
+                        throw IllegalArgumentException("共有 SMB への変更にはオーナー権限が必要です。")
+                    }
+                    val resolvedShared = if (old?.effectiveShared == true) old.isShared else false
+                    val resolvedOwner = old?.ownerProfileId ?: activeId
+                    com.beeregg2001.komorebi.viewmodel.SmbServer(
+                        id = server.id,
+                        name = server.name.trim(),
+                        ip = server.ip.trim(),
+                        port = server.port.trim(),
+                        user = server.user,
+                        password = resolvedPassword,
+                        isShared = resolvedShared,
+                        ownerProfileId = resolvedOwner,
+                    )
+                } else {
+                    com.beeregg2001.komorebi.viewmodel.SmbServer(
+                        id = server.id,
+                        name = server.name.trim(),
+                        ip = server.ip.trim(),
+                        port = server.port.trim(),
+                        user = server.user,
+                        password = resolvedPassword,
+                        isShared = server.isShared,
+                        ownerProfileId = server.ownerProfileId ?: old?.ownerProfileId,
+                    )
+                }
+            }
+            val smb = mergedVisibleSmb + hiddenPrivateOthers
+
             beforeCommit()
             it[KONOMI_IP] = k.host; it[KONOMI_PORT] = k.port
             it[EDCB_IP] = e.host; it[EDCB_PORT] = e.port; it[EDCB_HTTP_PORT] = e.httpPort!!
@@ -1009,8 +1290,16 @@ class SettingsRepository @Inject constructor(
             account.saveHeaderProfiles(profiles)
             it.syncAccount(account)
             it[HEADER_PROFILES_REVISION] = (it[HEADER_PROFILES_REVISION] ?: 0L) + 1L
+            savedJellyfinSnapshot = it.toJellyfinSettingsSnapshot()
         }
         cloudflareAccessConfiguration.first { it == saved.networkConfiguration() }
+        _settingsMutations.tryEmit(
+            SettingsMutation.ConnectionSettingsSaved(
+                konomiIp = k.host,
+                konomiPort = k.port,
+                jellyfin = savedJellyfinSnapshot,
+            ),
+        )
         saved.connectionSettingsSnapshot(profiles)
     }
 
@@ -1022,11 +1311,13 @@ class SettingsRepository @Inject constructor(
     }
 
     suspend fun saveHomeQuickShortcutsJson(json: String) {
-        context.dataStore.edit { settings -> settings[HOME_QUICK_SHORTCUTS] = json }
+        val edited = context.dataStore.edit { settings -> settings[HOME_QUICK_SHORTCUTS] = json }
+        _settingsMutations.tryEmit(SettingsMutation.UiPreferencesChanged(edited.toProfileUiPreferences()))
     }
 
     suspend fun clearHomeQuickShortcuts() {
-        context.dataStore.edit { settings -> settings.remove(HOME_QUICK_SHORTCUTS) }
+        val edited = context.dataStore.edit { settings -> settings.remove(HOME_QUICK_SHORTCUTS) }
+        _settingsMutations.tryEmit(SettingsMutation.UiPreferencesChanged(edited.toProfileUiPreferences()))
     }
 
     suspend fun getOrCreateJellyfinDeviceId(): String = networkSettingsMutex.withLock {
@@ -1059,13 +1350,22 @@ class SettingsRepository @Inject constructor(
 
     suspend fun setHonomiSessionExpired(expired: Boolean) {
         context.dataStore.edit { it[HONOMI_SESSION_EXPIRED] = expired }
+        _settingsMutations.tryEmit(SettingsMutation.HonomiSessionExpired(expired))
     }
 
     suspend fun dismissJellyfinSessionExpired() {
-        context.dataStore.edit { it[JELLYFIN_SESSION_EXPIRED] = false }
+        val edited = context.dataStore.edit { it[JELLYFIN_SESSION_EXPIRED] = false }
+        _settingsMutations.tryEmit(
+            SettingsMutation.JellyfinChanged(
+                snapshot = edited.toJellyfinSettingsSnapshot(),
+                expired = false,
+            ),
+        )
     }
 
     suspend fun expireJellyfinSession(authorization: String, origin: String) = networkSettingsMutex.withLock {
+        var expiredChanged = false
+        lateinit var snapshot: JellyfinSettingsSnapshot
         context.dataStore.edit { settings ->
             val config = settings.toJellyfinSettingsSnapshot().toServerConfig()
             val url = config.normalizedUrl.toHttpUrlOrNull()
@@ -1077,7 +1377,17 @@ class SettingsRepository @Inject constructor(
                 settings.remove(JELLYFIN_USER_ID)
                 settings[JELLYFIN_SESSION_EXPIRED] = true
                 settings.syncAccount(KomorebiAccount(context))
+                expiredChanged = true
             }
+            snapshot = settings.toJellyfinSettingsSnapshot()
+        }
+        if (expiredChanged) {
+            _settingsMutations.tryEmit(
+                SettingsMutation.JellyfinChanged(
+                    snapshot = snapshot,
+                    expired = true,
+                ),
+            )
         }
     }
 
@@ -1109,12 +1419,19 @@ class SettingsRepository @Inject constructor(
             snapshot = settings.toJellyfinSettingsSnapshot()
         }.networkConfiguration()
         cloudflareAccessConfiguration.first { it == saved }
+        _settingsMutations.tryEmit(
+            SettingsMutation.JellyfinChanged(
+                snapshot = snapshot,
+                expired = false,
+            ),
+        )
         snapshot
     }
 
     suspend fun saveJellyfinUrl(rawUrl: String): JellyfinSettingsSnapshot = networkSettingsMutex.withLock {
         val trimmed = rawUrl.trim()
         lateinit var snapshot: JellyfinSettingsSnapshot
+        var sessionExpired = false
         val saved = if (trimmed.isEmpty()) {
             context.dataStore.edit { settings ->
                 settings[JELLYFIN_ENABLED] = false
@@ -1125,6 +1442,7 @@ class SettingsRepository @Inject constructor(
                 settings.remove(JELLYFIN_ACCESS_TOKEN)
                 settings.syncAccount(KomorebiAccount(context))
                 snapshot = settings.toJellyfinSettingsSnapshot()
+                sessionExpired = false
             }.networkConfiguration()
         } else {
             val normalizedUrl = ConnectionSourcePolicy.normalizeJellyfinUrl(trimmed)
@@ -1141,20 +1459,39 @@ class SettingsRepository @Inject constructor(
                 }
                 settings.syncAccount(KomorebiAccount(context))
                 snapshot = settings.toJellyfinSettingsSnapshot()
+                sessionExpired = settings[JELLYFIN_SESSION_EXPIRED] ?: false
             }.networkConfiguration()
         }
         cloudflareAccessConfiguration.first { it == saved }
+        _settingsMutations.tryEmit(
+            SettingsMutation.JellyfinChanged(
+                snapshot = snapshot,
+                expired = sessionExpired,
+                urlExplicitlyChanged = true,
+            ),
+        )
         snapshot
     }
 
     suspend fun setJellyfinEnabled(enabled: Boolean) = networkSettingsMutex.withLock {
+        lateinit var snapshot: JellyfinSettingsSnapshot
+        var sessionExpired = false
         context.dataStore.edit { settings ->
             settings[JELLYFIN_ENABLED] = enabled
             settings.syncAccount(KomorebiAccount(context))
+            snapshot = settings.toJellyfinSettingsSnapshot()
+            sessionExpired = settings[JELLYFIN_SESSION_EXPIRED] ?: false
         }
+        _settingsMutations.tryEmit(
+            SettingsMutation.JellyfinChanged(
+                snapshot = snapshot,
+                expired = sessionExpired,
+            ),
+        )
     }
 
     suspend fun clearJellyfinCredentials(keepUrl: Boolean = false) = networkSettingsMutex.withLock {
+        lateinit var snapshot: JellyfinSettingsSnapshot
         val saved = context.dataStore.edit { settings ->
             settings[JELLYFIN_ENABLED] = false
             settings[JELLYFIN_SESSION_EXPIRED] = false
@@ -1165,9 +1502,170 @@ class SettingsRepository @Inject constructor(
             settings.remove(JELLYFIN_USER_ID)
             settings.remove(JELLYFIN_ACCESS_TOKEN)
             settings.syncAccount(KomorebiAccount(context))
+            snapshot = settings.toJellyfinSettingsSnapshot()
+        }.networkConfiguration()
+        cloudflareAccessConfiguration.first { it == saved }
+        _settingsMutations.tryEmit(
+            SettingsMutation.JellyfinChanged(
+                snapshot = snapshot,
+                expired = false,
+            ),
+        )
+    }
+
+    suspend fun applyProfileProjection(
+        profile: UserProfile,
+        registry: ProfileRegistry,
+    ): CloudflareAccessConfiguration = networkSettingsMutex.withLock {
+        val saved = context.dataStore.edit { settings ->
+            settings.applyProfileProjectionToPrefs(profile, registry)
+            settings[HEADER_PROFILES_REVISION] = (settings[HEADER_PROFILES_REVISION] ?: 0L) + 1L
+        }.networkConfiguration()
+        cloudflareAccessConfiguration.first { it == saved }
+        saved
+    }
+
+    suspend fun setActiveProfileOwnerFlag(isOwner: Boolean) {
+        context.dataStore.edit { settings ->
+            settings[ACTIVE_PROFILE_IS_OWNER] = isOwner
+        }
+    }
+
+    suspend fun markLegacyProfileMigrationActive(
+        profileId: String = DEFAULT_OWNER_PROFILE_ID,
+        isOwner: Boolean = true,
+    ) = networkSettingsMutex.withLock {
+        val saved = context.dataStore.edit { settings ->
+            settings[ACTIVE_PROFILE_ID] = profileId
+            settings[ACTIVE_PROFILE_IS_OWNER] = isOwner
+            settings[HONOMI_USE_SHARED_SERVER] = true
+            settings.remove(HONOMI_CUSTOM_HEADER_PROFILE_ID)
+            settings[JELLYFIN_USE_SHARED_SERVER] = true
+            settings.remove(JELLYFIN_CUSTOM_HEADER_PROFILE_ID)
         }.networkConfiguration()
         cloudflareAccessConfiguration.first { it == saved }
     }
+
+    suspend fun captureCurrentProfileUiPreferences(): ProfileUiPreferences =
+        context.dataStore.data.first().toProfileUiPreferences()
+
+    suspend fun readLegacyProfileMigrationSeed(): LegacyProfileMigrationSeed {
+        val prefs = context.dataStore.data.first()
+        val konomiIp = prefs[KONOMI_IP]?.takeUnless { it == ConnectionSourcePolicy.KONOMI_PLACEHOLDER }.orEmpty()
+        val konomiPort = prefs[KONOMI_PORT]?.ifBlank { "7000" } ?: "7000"
+        return LegacyProfileMigrationSeed(
+            konomiIp = konomiIp,
+            konomiPort = konomiPort,
+            jellyfin = prefs.toJellyfinSettingsSnapshot(),
+            honomiSessionExpired = prefs[HONOMI_SESSION_EXPIRED] ?: false,
+            jellyfinSessionExpired = prefs[JELLYFIN_SESSION_EXPIRED] ?: false,
+            uiPreferences = prefs.toProfileUiPreferences(),
+            hasConfiguredSettings = prefs.hasConfiguredSettings(),
+            isPendingAccountRecovery = prefs[PENDING_ACCOUNT_RECOVERY] == true,
+        )
+    }
+
+    private fun androidx.datastore.preferences.core.MutablePreferences.applyProfileProjectionToPrefs(
+        profile: UserProfile,
+        registry: ProfileRegistry,
+    ) {
+        this[ACTIVE_PROFILE_ID] = profile.id
+        this[ACTIVE_PROFILE_IS_OWNER] = profile.isOwner
+
+        val (resolvedKonomiIp, resolvedKonomiPort) = profile.honomiAccount.resolveEndpoint(
+            sharedIp = registry.sharedKonomiIp,
+            sharedPort = registry.sharedKonomiPort,
+        )
+        if (resolvedKonomiIp.isBlank() || resolvedKonomiIp == ConnectionSourcePolicy.KONOMI_PLACEHOLDER) {
+            remove(KONOMI_IP)
+        } else {
+            this[KONOMI_IP] = resolvedKonomiIp
+        }
+        this[KONOMI_PORT] = resolvedKonomiPort.ifBlank { "7000" }
+        this[HONOMI_USE_SHARED_SERVER] = profile.honomiAccount.useSharedServer
+        val honomiHeaderId = profile.honomiAccount.customHeaderProfileId?.takeIf { it.isNotBlank() }
+        if (honomiHeaderId == null) remove(HONOMI_CUSTOM_HEADER_PROFILE_ID)
+        else this[HONOMI_CUSTOM_HEADER_PROFILE_ID] = honomiHeaderId
+        this[HONOMI_SESSION_EXPIRED] = profile.honomiAccount.sessionExpired
+
+        val resolvedJfUrl = ConnectionSourcePolicy.normalizeJellyfinUrl(
+            profile.jellyfinAccount.resolveUrl(registry.sharedJellyfinUrl),
+        )
+        this[JELLYFIN_USE_SHARED_SERVER] = profile.jellyfinAccount.useSharedServer
+        val jfHeaderId = profile.jellyfinAccount.customHeaderProfileId?.takeIf { it.isNotBlank() }
+        if (jfHeaderId == null) remove(JELLYFIN_CUSTOM_HEADER_PROFILE_ID)
+        else this[JELLYFIN_CUSTOM_HEADER_PROFILE_ID] = jfHeaderId
+        this[JELLYFIN_ENABLED] = profile.jellyfinAccount.enabled
+        if (resolvedJfUrl.isBlank()) remove(JELLYFIN_URL) else this[JELLYFIN_URL] = resolvedJfUrl
+        if (profile.jellyfinAccount.username.isBlank()) remove(JELLYFIN_USERNAME) else this[JELLYFIN_USERNAME] = profile.jellyfinAccount.username
+        if (profile.jellyfinAccount.userId.isBlank()) remove(JELLYFIN_USER_ID) else this[JELLYFIN_USER_ID] = profile.jellyfinAccount.userId
+        if (profile.jellyfinAccount.accessToken.isBlank()) remove(JELLYFIN_ACCESS_TOKEN) else this[JELLYFIN_ACCESS_TOKEN] = profile.jellyfinAccount.accessToken
+        if (profile.jellyfinAccount.deviceId.isBlank()) remove(JELLYFIN_DEVICE_ID) else this[JELLYFIN_DEVICE_ID] = profile.jellyfinAccount.deviceId
+        this[JELLYFIN_SESSION_EXPIRED] = profile.jellyfinAccount.sessionExpired
+
+        val ui = profile.preferences
+        if (ui.appTheme == null) remove(APP_THEME) else this[APP_THEME] = ui.appTheme
+        if (ui.startupTab == null) remove(STARTUP_TAB) else this[STARTUP_TAB] = ui.startupTab
+        val homeVis = ui.homeSectionVisibility
+        if (homeVis == null) {
+            uiPreferenceBooleanKeys.filter { it != HIDE_APPS_TAB }.forEach { remove(it) }
+        } else {
+            this[HOME_SHOW_HISTORY] = homeVis.showHistory
+            this[HOME_SHOW_RECENT_RECORDINGS] = homeVis.showRecentRecordings
+            this[HOME_SHOW_JELLYFIN_VIDEOS] = homeVis.showJellyfinVideos
+            this[HOME_SHOW_JELLYFIN_AUDIO] = homeVis.showJellyfinAudio
+            this[HOME_SHOW_LAST_WATCHED] = homeVis.showLastWatched
+            this[HOME_SHOW_HOT_CHANNELS] = homeVis.showHotChannels
+            this[HOME_SHOW_PICKUP] = homeVis.showPickup
+            this[HOME_SHOW_UPCOMING_RESERVES] = homeVis.showUpcomingReserves
+        }
+        if (ui.homeQuickShortcutsJson == null) remove(HOME_QUICK_SHORTCUTS) else this[HOME_QUICK_SHORTCUTS] = ui.homeQuickShortcutsJson
+        if (ui.homePickupGenre == null) remove(HOME_PICKUP_GENRE) else this[HOME_PICKUP_GENRE] = ui.homePickupGenre
+        if (ui.homePickupTime == null) remove(HOME_PICKUP_TIME) else this[HOME_PICKUP_TIME] = ui.homePickupTime
+        if (ui.defaultRecordListView == null) remove(DEFAULT_RECORD_LIST_VIEW) else this[DEFAULT_RECORD_LIST_VIEW] = ui.defaultRecordListView
+        if (ui.hideAppsTab == null) remove(HIDE_APPS_TAB) else this[HIDE_APPS_TAB] = ui.hideAppsTab
+    }
+
+    private fun Preferences.toProfileUiPreferences(): ProfileUiPreferences {
+        val hasHomeSectionKeys = homeSectionBooleanKeys.any { contains(it) }
+        val homeVis = if (hasHomeSectionKeys) {
+            HomeSectionVisibility(
+                showHistory = this[HOME_SHOW_HISTORY] ?: HomeSection.HISTORY.defaultEnabled,
+                showRecentRecordings = this[HOME_SHOW_RECENT_RECORDINGS] ?: HomeSection.RECENT_RECORDINGS.defaultEnabled,
+                showJellyfinVideos = this[HOME_SHOW_JELLYFIN_VIDEOS] ?: HomeSection.JELLYFIN_VIDEOS.defaultEnabled,
+                showJellyfinAudio = this[HOME_SHOW_JELLYFIN_AUDIO] ?: HomeSection.JELLYFIN_AUDIO.defaultEnabled,
+                showLastWatched = this[HOME_SHOW_LAST_WATCHED] ?: HomeSection.LAST_WATCHED.defaultEnabled,
+                showHotChannels = this[HOME_SHOW_HOT_CHANNELS] ?: HomeSection.HOT_CHANNELS.defaultEnabled,
+                showPickup = this[HOME_SHOW_PICKUP] ?: HomeSection.PICKUP.defaultEnabled,
+                showUpcomingReserves = this[HOME_SHOW_UPCOMING_RESERVES] ?: HomeSection.UPCOMING_RESERVES.defaultEnabled,
+            )
+        } else {
+            null
+        }
+        return ProfileUiPreferences(
+            appTheme = this[APP_THEME],
+            startupTab = this[STARTUP_TAB],
+            homeSectionVisibility = homeVis,
+            homeQuickShortcutsJson = this[HOME_QUICK_SHORTCUTS],
+            homePickupGenre = this[HOME_PICKUP_GENRE],
+            homePickupTime = this[HOME_PICKUP_TIME],
+            defaultRecordListView = this[DEFAULT_RECORD_LIST_VIEW],
+            hideAppsTab = this[HIDE_APPS_TAB],
+        )
+    }
+
+    private val homeSectionBooleanKeys = listOf(
+        HOME_SHOW_HISTORY,
+        HOME_SHOW_RECENT_RECORDINGS,
+        HOME_SHOW_JELLYFIN_VIDEOS,
+        HOME_SHOW_JELLYFIN_AUDIO,
+        HOME_SHOW_LAST_WATCHED,
+        HOME_SHOW_HOT_CHANNELS,
+        HOME_SHOW_PICKUP,
+        HOME_SHOW_UPCOMING_RESERVES,
+    )
+
+    private val uiPreferenceBooleanKeys = homeSectionBooleanKeys + HIDE_APPS_TAB
 
     suspend fun getStreamSourceUrl(source: com.beeregg2001.komorebi.data.model.StreamSource): String {
         val prefs = context.dataStore.data.first()
