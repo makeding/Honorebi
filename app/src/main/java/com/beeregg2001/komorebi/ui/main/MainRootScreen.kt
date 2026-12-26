@@ -713,8 +713,13 @@ fun MainRootScreen(
                                     hasPendingHomeIntent = { latestHomeIntentVersion() != navController.handledHomeIntentVersion },
                                     systemPlaybackIsPlaying = systemPlaybackIsPlaying,
                                     isProfileGateLocked = profileUiState.isGateLocked,
-                                    activeProfile = profileUiState.activeProfile,
-                                    activeProfileAvatarFile = profileAvatarFiles[profileUiState.activeProfile.id],
+                                    activeProfile = if (profileUiState.profiles.size > 1) profileUiState.activeProfile else null,
+                                    activeProfileAvatarFile = if (profileUiState.profiles.size > 1) {
+                                        profileAvatarFiles[profileUiState.activeProfile.id]
+                                    } else {
+                                        null
+                                    },
+                                    showProfileSwitcher = profileUiState.profiles.size > 1,
                                     onSendInternalMediaAction = { action ->
                                         when (action) {
                                             MediaTransportAction.PLAY_PAUSE ->

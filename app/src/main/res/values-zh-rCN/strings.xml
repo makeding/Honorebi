@@ -33,6 +33,7 @@
     <string name="profile_edit_name">名称</string>
     <string name="profile_edit_name_placeholder">输入个人资料名称</string>
     <string name="profile_edit_name_empty_error">请输入名称</string>
+    <string name="profile_edit_avatar">头像</string>
     <string name="profile_edit_avatar_source">头像来源</string>
     <string name="profile_avatar_source_auto">自动 (HonomiTV / Jellyfin)</string>
     <string name="profile_avatar_source_honomitv">HonomiTV 头像</string>
@@ -41,8 +42,8 @@
     <string name="profile_edit_preset_color">配色</string>
     <string name="profile_edit_preset_icon">图标</string>
     <string name="profile_edit_pin_action">PIN 设置</string>
-    <string name="profile_create_switch_and_link">切换并立即配置账号</string>
-    <string name="profile_create_later">稍后设置</string>
+    <string name="profile_create_switch_and_link">创建并配置账号</string>
+    <string name="profile_create_later">创建 / 稍后设置</string>
     <string name="profile_delete_button">删除个人资料</string>
     <string name="profile_delete_confirm_message">确认删除 %1$s？私有 SMB 与本机观看记录将一并清除。</string>
     <string name="profile_delete_owner_forbidden">主账号不可删除</string>

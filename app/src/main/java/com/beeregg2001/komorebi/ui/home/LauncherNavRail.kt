@@ -127,6 +127,7 @@ internal fun LauncherNavRail(
     tabsCanFocus: Boolean = true,
     activeProfile: UserProfile? = null,
     activeProfileAvatarFile: File? = null,
+    showProfileSwitcher: Boolean = activeProfile != null,
     profileItemFocusRequester: FocusRequester = remember { FocusRequester() },
     onOpenProfilePicker: () -> Unit = {},
     onTabFocused: (LauncherTab) -> Unit,
@@ -146,6 +147,7 @@ internal fun LauncherNavRail(
     val isUpgradeTourActive = LocalUpgradeTourActive.current
     val effectiveTabsCanFocus = tabsCanFocus && !isUpgradeTourActive
     val effectiveSettingsCanFocus = settingsCanFocus && !isEpgJumping && !isUpgradeTourActive
+    val renderProfileSwitcher = activeProfile != null && showProfileSwitcher
     val visibleTabs = controller.visibleTabs
     val selectedTab = controller.selectedTab
     val focusableTabs = remember(visibleTabs, isEpgJumping, effectiveTabsCanFocus) {
@@ -333,7 +335,7 @@ internal fun LauncherNavRail(
                     .focusProperties {
                         up = prevTab?.let { controller.tabRequester(it) } ?: upEdgeFocusRequester
                         down = nextTab?.let { controller.tabRequester(it) }
-                            ?: if (activeProfile != null) profileItemFocusRequester else settingsItemFocusRequester
+                            ?: if (renderProfileSwitcher) profileItemFocusRequester else settingsItemFocusRequester
                         right = FocusRequester.Cancel
                         left = FocusRequester.Cancel
                         canFocus = canFocusTab
@@ -393,7 +395,7 @@ internal fun LauncherNavRail(
         val versionInteractionSource = remember { MutableInteractionSource() }
         val lastVisibleTab = focusableTabs.lastOrNull()
 
-        if (activeProfile != null) {
+        if (renderProfileSwitcher && activeProfile != null) {
             RailProfileItem(
                 profile = activeProfile,
                 avatarFile = activeProfileAvatarFile,
@@ -453,7 +455,7 @@ internal fun LauncherNavRail(
                 .testTag("launcher-rail-settings")
                 .focusRequester(settingsItemFocusRequester)
                 .focusProperties {
-                    up = if (activeProfile != null) {
+                    up = if (renderProfileSwitcher) {
                         profileItemFocusRequester
                     } else {
                         lastVisibleTab?.let { controller.tabRequester(it) } ?: upEdgeFocusRequester

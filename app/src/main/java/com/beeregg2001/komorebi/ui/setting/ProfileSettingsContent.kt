@@ -134,26 +134,36 @@ fun ProfileSettingsContent(
         )
 
         // Section 1: Current Profile summary card + quick actions
+        val showSwitchProfile = profiles.size > 1
+        // Reuse itemRs[0] for EDIT_CURRENT in single-user mode so SettingNavigationController.initialContentRequester(PROFILE)
+        // always targets an attached FocusRequester.
+        val editCurrentIndex = if (showSwitchProfile) {
+            ProfileSettingsItemIndex.EDIT_CURRENT
+        } else {
+            ProfileSettingsItemIndex.SWITCH_PROFILE
+        }
         SettingsSection(stringResource(R.string.profile_settings_current_section)) {
             CurrentProfileSummaryCard(
                 profile = activeProfile,
                 avatarFile = avatarFiles[activeProfile.id],
             )
+            if (showSwitchProfile) {
+                fixedRow(
+                    index = ProfileSettingsItemIndex.SWITCH_PROFILE,
+                    title = stringResource(R.string.profile_settings_switch),
+                    value = "${profiles.size} / $MAX_PROFILES",
+                    icon = Icons.Default.SwitchAccount,
+                    up = FocusRequester.Cancel,
+                    down = itemRs[editCurrentIndex],
+                    action = onSwitchProfile,
+                )
+            }
             fixedRow(
-                index = ProfileSettingsItemIndex.SWITCH_PROFILE,
-                title = stringResource(R.string.profile_settings_switch),
-                value = "${profiles.size} / $MAX_PROFILES",
-                icon = Icons.Default.SwitchAccount,
-                up = FocusRequester.Cancel,
-                down = itemRs[ProfileSettingsItemIndex.EDIT_CURRENT],
-                action = onSwitchProfile,
-            )
-            fixedRow(
-                index = ProfileSettingsItemIndex.EDIT_CURRENT,
+                index = editCurrentIndex,
                 title = stringResource(R.string.profile_settings_edit_current),
                 value = activeProfile.name,
                 icon = Icons.Default.Edit,
-                up = itemRs[ProfileSettingsItemIndex.SWITCH_PROFILE],
+                up = if (showSwitchProfile) itemRs[ProfileSettingsItemIndex.SWITCH_PROFILE] else FocusRequester.Cancel,
                 down = itemRs[ProfileSettingsItemIndex.HONOMI_ACCOUNT],
                 action = { onEditProfile(activeProfile) },
             )
@@ -175,7 +185,7 @@ fun ProfileSettingsContent(
                 title = stringResource(R.string.profile_service_honomitv),
                 value = "$honomiModeLabel · $honomiUserLabel",
                 icon = ImageVector.vectorResource(R.drawable.ic_konomitv_logo),
-                up = itemRs[ProfileSettingsItemIndex.EDIT_CURRENT],
+                up = itemRs[editCurrentIndex],
                 down = itemRs[ProfileSettingsItemIndex.JELLYFIN_ACCOUNT],
                 action = onOpenHonomiAccount,
             )

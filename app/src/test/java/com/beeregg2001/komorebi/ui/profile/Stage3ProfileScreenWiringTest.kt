@@ -20,14 +20,18 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.test.printToString
 import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
@@ -36,6 +40,7 @@ import com.beeregg2001.komorebi.data.ConnectionSource
 import com.beeregg2001.komorebi.data.network.HeaderProfile
 import com.beeregg2001.komorebi.data.profile.ProfileHonomiAccount
 import com.beeregg2001.komorebi.data.profile.ProfileJellyfinAccount
+import com.beeregg2001.komorebi.data.profile.ProfileRegistry
 import com.beeregg2001.komorebi.data.profile.UserProfile
 import com.beeregg2001.komorebi.ui.home.LauncherNavRail
 import com.beeregg2001.komorebi.ui.home.LauncherTab
@@ -44,6 +49,7 @@ import com.beeregg2001.komorebi.ui.main.MainRootState
 import com.beeregg2001.komorebi.ui.main.isMainSystemReady
 import com.beeregg2001.komorebi.ui.setting.ConnectionItemIndex
 import com.beeregg2001.komorebi.ui.setting.ConnectionSettingsContent
+import com.beeregg2001.komorebi.ui.setting.ProfileSettingsContent
 import com.beeregg2001.komorebi.ui.setting.ProfileSettingsItemIndex
 import com.beeregg2001.komorebi.ui.setting.SettingFocusRequesters
 import com.beeregg2001.komorebi.ui.setting.SettingPreferences
@@ -188,15 +194,212 @@ class Stage3ProfileScreenWiringTest {
     }
 
     @Test
-    fun settingsSidebarAndFocusRequesters_includeProfileAboveGeneral() {
-        assertEquals(SettingsCategory.PROFILE, SettingsCategory.SIDEBAR_ORDER.first())
-        assertEquals(SettingsCategory.GENERAL, SettingsCategory.SIDEBAR_ORDER[1])
+    fun launcherNavRail_hidesProfileSwitcherWhenSingleUserAndConnectsLastTabToSettings() {
+        val controller = LauncherTabController(
+            initialTab = LauncherTab.HOME,
+            initialVisibleTabs = listOf(LauncherTab.HOME, LauncherTab.LIVE),
+        )
+        val upEdgeRequester = FocusRequester()
+        val settingsRequester = FocusRequester()
+        val profile = UserProfile(id = "p1", name = "Taro", isOwner = true)
+
+        compose.setContent {
+            KomorebiTheme {
+                Column {
+                    Box(
+                        modifier = Modifier
+                            .size(48.dp)
+                            .testTag("top-strip-entry")
+                            .focusRequester(upEdgeRequester)
+                            .focusable(),
+                    )
+                    Row {
+                        LauncherNavRail(
+                            controller = controller,
+                            isEpgJumping = false,
+                            upEdgeFocusRequester = upEdgeRequester,
+                            settingsItemFocusRequester = settingsRequester,
+                            activeProfile = profile,
+                            showProfileSwitcher = false,
+                            onTabFocused = { controller.selectTab(it) },
+                            onOpenSettings = {},
+                            onHasFocusChanged = {},
+                            onBack = {},
+                        )
+                    }
+                }
+            }
+        }
+
+        compose.onNodeWithTag("launcher-rail-profile").assertDoesNotExist()
+        compose.onNodeWithTag("launcher-tab-home").requestFocus().assertIsFocused()
+        compose.onNodeWithTag("launcher-tab-home").performKeyInput { pressKey(Key.DirectionDown) }
+        compose.onNodeWithTag("launcher-tab-live").assertIsFocused()
+        compose.onNodeWithTag("launcher-tab-live").performKeyInput { pressKey(Key.DirectionDown) }
+        compose.onNodeWithTag("launcher-rail-settings").assertIsFocused()
+        compose.onNodeWithTag("launcher-rail-settings").performKeyInput { pressKey(Key.DirectionUp) }
+        compose.onNodeWithTag("launcher-tab-live").assertIsFocused()
+    }
+
+    @Test
+    fun settingsSidebarAndFocusRequesters_placeProfileAfterConnection() {
+        assertEquals(SettingsCategory.GENERAL, SettingsCategory.SIDEBAR_ORDER[0])
+        assertEquals(SettingsCategory.CONNECTION, SettingsCategory.SIDEBAR_ORDER[1])
+        assertEquals(SettingsCategory.PROFILE, SettingsCategory.SIDEBAR_ORDER[2])
         val rows = buildSettingSidebarRows(showDebug = false)
-        assertEquals(SettingsCategory.PROFILE, rows.first().category)
-        assertEquals(R.string.profile_settings_category, rows.first().titleRes)
+        assertEquals(SettingsCategory.GENERAL, rows[0].category)
+        assertEquals(SettingsCategory.CONNECTION, rows[1].category)
+        assertEquals(SettingsCategory.PROFILE, rows[2].category)
+        assertEquals(R.string.profile_settings_category, rows[2].titleRes)
 
         val requesters = SettingFocusRequesters()
         assertEquals(ProfileSettingsItemIndex.COUNT, requesters.itemRequesters(SettingsCategory.PROFILE).size)
+        assertEquals(
+            requesters.itemRequesters(SettingsCategory.PROFILE)[0],
+            requesters.initialContentRequester(SettingsCategory.PROFILE),
+        )
+    }
+
+    @Test
+    fun profileSettingsContent_hidesSwitchRowInSingleUserAndKeepsInitialRequesterAttached() {
+        val owner = UserProfile(id = "default", name = "Owner", isOwner = true)
+        val registry = ProfileRegistry(activeProfileId = owner.id, profiles = listOf(owner))
+        val requesters = SettingFocusRequesters()
+        val itemRs = requesters.itemRequesters(SettingsCategory.PROFILE)
+
+        compose.setContent {
+            KomorebiTheme {
+                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                    ProfileSettingsContent(
+                        registry = registry,
+                        activeProfile = owner,
+                        itemRs = itemRs,
+                        sidebarR = remember { FocusRequester() },
+                        onClick = {},
+                        onSwitchProfile = {},
+                        onEditProfile = {},
+                        onOpenHonomiAccount = {},
+                        onOpenJellyfinAccount = {},
+                        onOpenSmbSettings = {},
+                        onToggleStartupBehavior = {},
+                        onAddProfile = {},
+                    )
+                }
+            }
+        }
+
+        compose.onNodeWithText(context.getString(R.string.profile_settings_switch)).assertDoesNotExist()
+        compose.runOnIdle {
+            requesters.initialContentRequester(SettingsCategory.PROFILE)!!.requestFocus()
+        }
+        compose.onNodeWithText(context.getString(R.string.profile_settings_edit_current)).assertIsFocused()
+            .performKeyInput { pressKey(Key.DirectionDown) }
+        compose.onNode(hasText(context.getString(R.string.profile_service_honomitv)) and hasClickAction())
+            .assertIsFocused()
+            .performKeyInput { pressKey(Key.DirectionUp) }
+        compose.onNodeWithText(context.getString(R.string.profile_settings_edit_current)).assertIsFocused()
+    }
+
+    @Test
+    fun profilePickerScreen_disablesTileFocusWhenBlockedAndRestoresLastTileAndManageMode() {
+        compose.mainClock.autoAdvance = false
+        val p1 = UserProfile(id = "p1", name = "Alice", isOwner = true)
+        val p2 = UserProfile(id = "p2", name = "Bob", isOwner = false)
+        var isBlocked by mutableStateOf(false)
+
+        compose.setContent {
+            KomorebiTheme {
+                ProfilePickerScreen(
+                    mode = ProfilePickerMode.IN_APP_SWITCHER,
+                    profiles = listOf(p1, p2),
+                    activeProfileId = p1.id,
+                    isBlockedByChildDialog = isBlocked,
+                    onSelectProfile = {},
+                    onAddProfile = {},
+                    onEditProfile = {},
+                    onBack = {},
+                )
+            }
+        }
+
+        compose.mainClock.advanceTimeBy(150)
+        compose.waitForIdle()
+        compose.onNodeWithTag("profile-picker-tile-p1").assertIsFocused()
+
+        // Move focus to p2, then block with child dialog
+        compose.onNodeWithTag("profile-picker-tile-p1").performKeyInput { pressKey(Key.DirectionRight) }
+        compose.mainClock.advanceTimeBy(50)
+        compose.waitForIdle()
+        compose.onNodeWithTag("profile-picker-tile-p2").assertIsFocused()
+
+        compose.runOnIdle { isBlocked = true }
+        compose.mainClock.advanceTimeBy(50)
+        compose.waitForIdle()
+        compose.onNodeWithTag("profile-picker-tile-p1").requestFocus()
+        compose.onNodeWithTag("profile-picker-tile-p1").assertIsNotFocused()
+        compose.onNodeWithTag("profile-picker-manage-btn").requestFocus()
+        compose.onNodeWithTag("profile-picker-manage-btn").assertIsNotFocused()
+
+        // Unblock: restores focus to p2 (lastFocusedTileRequester), not p1
+        compose.runOnIdle { isBlocked = false }
+        compose.mainClock.advanceTimeByFrame()
+        compose.mainClock.advanceTimeBy(200)
+        compose.waitForIdle()
+        compose.onNodeWithTag("profile-picker-tile-p2").assertIsFocused()
+
+        // Move Down to Manage button, click it -> enters Manage mode and focuses tile row (p2)
+        compose.onNodeWithTag("profile-picker-tile-p2").performKeyInput { pressKey(Key.DirectionDown) }
+        compose.mainClock.advanceTimeBy(50)
+        compose.waitForIdle()
+        compose.onNodeWithTag("profile-picker-manage-btn").assertIsFocused()
+            .performKeyInput { pressKey(Key.DirectionCenter) }
+        compose.mainClock.advanceTimeBy(200)
+        compose.waitForIdle()
+        compose.onNodeWithText(context.getString(R.string.profile_picker_done)).assertIsDisplayed()
+        compose.onNodeWithTag("profile-picker-tile-p2").assertIsFocused()
+    }
+
+    @Test
+    fun profileEditDialog_avatarSubOverlayRestoresRowFocusAndCreateModeHasDirectActions() {
+        var createdSwitchAndLink: Boolean? = null
+
+        compose.setContent {
+            KomorebiTheme {
+                ProfileEditDialog(
+                    existingProfile = null,
+                    onCreated = { _, _, _, switchAndLink ->
+                        createdSwitchAndLink = switchAndLink
+                    },
+                    onDismiss = {},
+                )
+            }
+        }
+
+        compose.mainClock.advanceTimeBy(150)
+        compose.waitForIdle()
+        compose.onNodeWithTag("profile-edit-name-row").assertIsFocused()
+
+        // Move down to Avatar row, open AvatarCustomizeOverlay, verify background form cannot take focus, then close
+        compose.onNodeWithTag("profile-edit-name-row").performKeyInput { pressKey(Key.DirectionDown) }
+        compose.onNodeWithTag("profile-edit-avatar-row").assertIsFocused()
+            .performKeyInput { pressKey(Key.DirectionCenter) }
+        compose.mainClock.advanceTimeBy(150)
+        compose.waitForIdle()
+
+        compose.onNodeWithTag("profile-avatar-done-btn").assertIsDisplayed()
+        compose.onNodeWithTag("profile-edit-name-row").requestFocus()
+        compose.onNodeWithTag("profile-edit-name-row").assertIsNotFocused()
+
+        compose.onNodeWithTag("profile-avatar-done-btn").requestFocus()
+            .performKeyInput { pressKey(Key.DirectionCenter) }
+        compose.mainClock.advanceTimeBy(300)
+        compose.waitForIdle()
+        // Focus restores directly to Avatar row (never jumps back to Name row)
+        compose.onNodeWithTag("profile-edit-avatar-row").assertIsFocused()
+
+        // Create mode exposes direct Cancel / Create Later / Create & Link buttons without follow-up overlay
+        compose.onNodeWithTag("profile-edit-create-later-btn").assertIsDisplayed()
+        compose.onNodeWithTag("profile-edit-create-link-btn").assertIsDisplayed()
     }
 
     @Test
@@ -336,6 +539,7 @@ class Stage3ProfileScreenWiringTest {
                         scrollState = scroll,
                         isDialogOpen = false,
                         onClick = {},
+                        hasMultipleProfiles = true,
                         isOwnerOrElevated = false,
                         honomiUseSharedServer = honomiShared,
                         honomiCustomHeaderProfileId = "hp1",

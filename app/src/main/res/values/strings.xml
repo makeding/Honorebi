@@ -35,6 +35,7 @@
     <string name="profile_edit_name">名前</string>
     <string name="profile_edit_name_placeholder">プロフィール名を入力</string>
     <string name="profile_edit_name_empty_error">名前を入力してください</string>
+    <string name="profile_edit_avatar">アバター</string>
     <string name="profile_edit_avatar_source">アバター取得元</string>
     <string name="profile_avatar_source_auto">自動 (HonomiTV / Jellyfin)</string>
     <string name="profile_avatar_source_honomitv">HonomiTV アバター</string>
@@ -43,8 +44,8 @@
     <string name="profile_edit_preset_color">カラー</string>
     <string name="profile_edit_preset_icon">アイコン</string>
     <string name="profile_edit_pin_action">PIN 設定</string>
-    <string name="profile_create_switch_and_link">切り替えてアカウント連携へ</string>
-    <string name="profile_create_later">後で設定</string>
+    <string name="profile_create_switch_and_link">作成してアカウント連携</string>
+    <string name="profile_create_later">作成 (後で設定)</string>
     <string name="profile_delete_button">プロフィールを削除</string>
     <string name="profile_delete_confirm_message">「%1$s」を削除しますか？このプロフィール専用の SMB 設定や本機内の視聴履歴も削除されます。</string>
     <string name="profile_delete_owner_forbidden">オーナープロフィールは削除できません</string>

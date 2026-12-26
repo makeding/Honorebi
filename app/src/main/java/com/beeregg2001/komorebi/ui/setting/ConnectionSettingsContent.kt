@@ -54,6 +54,7 @@ fun ConnectionSettingsContent(
     onLogoutJellyfin: () -> Unit = {},
     onSearchServers: (Boolean) -> Unit = {},
     onToggleTrustLocalSelfSignedCerts: (Boolean) -> Unit = {},
+    hasMultipleProfiles: Boolean = false,
     isOwnerOrElevated: Boolean = true,
     honomiUseSharedServer: Boolean = true,
     honomiCustomHeaderProfileId: String? = null,
@@ -123,30 +124,35 @@ fun ConnectionSettingsContent(
             fontWeight = FontWeight.Bold)
         val detail = source
         if (jellyfinDetail) {
+            val showJellyfinConnectionMode = hasMultipleProfiles || !jellyfinUseSharedServer
             row(0, context.getString(R.string.setting_text_ceb84a0388bd), "", Icons.AutoMirrored.Filled.ArrowBack,
                 FocusRequester.Cancel, itemRs[1]) { returnToSources() }
             row(1, context.getString(R.string.setting_text_8b8e9508a75e), "", Icons.Default.QrCode,
-                itemRs[0], modeFocus) {
+                itemRs[0], if (showJellyfinConnectionMode) modeFocus else discoveryFocus) {
                 if (jellyfinUseSharedServer) onRequireOwnerGuard(onWebSetupJellyfin) else onWebSetupJellyfin()
             }
-            SettingsSection(context.getString(R.string.profile_backend_connection_mode)) {
-                SettingItem(
-                    title = context.getString(R.string.profile_backend_connection_mode),
-                    value = context.getString(
-                        if (jellyfinUseSharedServer) R.string.profile_backend_use_shared
-                        else R.string.profile_backend_use_dedicated,
-                    ),
-                    icon = Icons.Default.Dns,
-                    modifier = Modifier.focusRequester(modeFocus).focusProperties {
-                        left = sidebarR; up = itemRs[1]; down = discoveryFocus
-                    },
-                    onClick = { onClick(modeFocus); onSelectJellyfinConnectionMode() },
-                )
+            if (showJellyfinConnectionMode) {
+                SettingsSection(context.getString(R.string.profile_backend_connection_mode)) {
+                    SettingItem(
+                        title = context.getString(R.string.profile_backend_connection_mode),
+                        value = context.getString(
+                            if (jellyfinUseSharedServer) R.string.profile_backend_use_shared
+                            else R.string.profile_backend_use_dedicated,
+                        ),
+                        icon = Icons.Default.Dns,
+                        modifier = Modifier.focusRequester(modeFocus).focusProperties {
+                            left = sidebarR; up = itemRs[1]; down = discoveryFocus
+                        },
+                        onClick = { onClick(modeFocus); onSelectJellyfinConnectionMode() },
+                    )
+                }
             }
             SettingsSection(context.getString(R.string.setting_text_e9f5741c1c36)) {
                 SettingItem(context.getString(R.string.setting_text_ce86cb5673ac), "", Icons.Default.Search,
                     modifier = Modifier.focusRequester(discoveryFocus).focusProperties {
-                        left = sidebarR; up = modeFocus; down = itemRs[2]
+                        left = sidebarR
+                        up = if (showJellyfinConnectionMode) modeFocus else itemRs[1]
+                        down = itemRs[2]
                     }, onClick = {
                         onClick(discoveryFocus)
                         if (jellyfinUseSharedServer) onRequireOwnerGuard { onSearchServers(true) }
@@ -205,15 +211,20 @@ fun ConnectionSettingsContent(
             }
         } else if (detail != null) {
             val isKonomiDetail = detail == ConnectionSource.KONOMITV
+            val showHonomiConnectionMode = isKonomiDetail && (hasMultipleProfiles || !honomiUseSharedServer)
             val requiresOwnerForAddress = !isKonomiDetail || honomiUseSharedServer
             row(0, context.getString(R.string.setting_text_ceb84a0388bd), "", Icons.AutoMirrored.Filled.ArrowBack,
                 FocusRequester.Cancel, itemRs[1]) { returnToSources() }
             row(1, context.getString(R.string.setting_text_8b8e9508a75e), "", Icons.Default.QrCode,
-                itemRs[0], if (isKonomiDetail) modeFocus else itemRs[2]) {
+                itemRs[0], when {
+                    showHonomiConnectionMode -> modeFocus
+                    isKonomiDetail -> discoveryFocus
+                    else -> itemRs[2]
+                }) {
                 if (requiresOwnerForAddress) onRequireOwnerGuard { onWebSetup(detail) }
                 else onWebSetup(detail)
             }
-            if (isKonomiDetail) {
+            if (showHonomiConnectionMode) {
                 SettingsSection(context.getString(R.string.profile_backend_connection_mode)) {
                     SettingItem(
                         title = context.getString(R.string.profile_backend_connection_mode),
@@ -233,7 +244,9 @@ fun ConnectionSettingsContent(
                 if (isKonomiDetail) {
                     SettingItem(context.getString(R.string.setting_text_ce86cb5673ac), "", Icons.Default.Search,
                         modifier = Modifier.focusRequester(discoveryFocus).focusProperties {
-                            left = sidebarR; up = modeFocus; down = itemRs[2]
+                            left = sidebarR
+                            up = if (showHonomiConnectionMode) modeFocus else itemRs[1]
+                            down = itemRs[2]
                         }, onClick = {
                             onClick(discoveryFocus)
                             if (requiresOwnerForAddress) onRequireOwnerGuard { onSearchServers(false) }

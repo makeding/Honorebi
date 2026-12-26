@@ -33,6 +33,7 @@
     <string name="profile_edit_name">Name</string>
     <string name="profile_edit_name_placeholder">Enter profile name</string>
     <string name="profile_edit_name_empty_error">Please enter a name</string>
+    <string name="profile_edit_avatar">Avatar</string>
     <string name="profile_edit_avatar_source">Avatar Source</string>
     <string name="profile_avatar_source_auto">Auto (HonomiTV / Jellyfin)</string>
     <string name="profile_avatar_source_honomitv">HonomiTV Avatar</string>
@@ -41,8 +42,8 @@
     <string name="profile_edit_preset_color">Color</string>
     <string name="profile_edit_preset_icon">Icon</string>
     <string name="profile_edit_pin_action">PIN Settings</string>
-    <string name="profile_create_switch_and_link">Switch &amp; Link Accounts</string>
-    <string name="profile_create_later">Set Up Later</string>
+    <string name="profile_create_switch_and_link">Create &amp; Link</string>
+    <string name="profile_create_later">Create Later</string>
     <string name="profile_delete_button">Delete Profile</string>
     <string name="profile_delete_confirm_message">Delete %1$s? Private SMB servers and local watch history will also be removed.</string>
     <string name="profile_delete_owner_forbidden">Owner profile cannot be deleted</string>

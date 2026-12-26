@@ -188,7 +188,7 @@ class SettingNavigationControllerTest {
         compose.onNodeWithTag("content-PLAYBACK-0").assertIsFocused()
 
         // Focus DISPLAY and trigger D-pad Center click before the 200ms coalesce window elapses.
-        val displayNode = compose.onNodeWithText("画面・外観")
+        val displayNode = compose.onNodeWithText(org.robolectric.RuntimeEnvironment.getApplication().getString(com.beeregg2001.komorebi.R.string.setting_text_0edaedbe0739))
         displayNode.performScrollTo()
         displayNode.requestFocus()
         compose.mainClock.advanceTimeBy(50)

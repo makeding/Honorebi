@@ -153,6 +153,7 @@ fun HomeLauncherScreen(
     notificationCenterViewModel: NotificationCenterViewModel = hiltViewModel(),
     activeProfile: com.beeregg2001.komorebi.data.profile.UserProfile? = null,
     activeProfileAvatarFile: java.io.File? = null,
+    showProfileSwitcher: Boolean = activeProfile != null,
     onOpenProfilePicker: () -> Unit = {},
 ) {
     val isUpgradeTourActive = LocalUpgradeTourActive.current
@@ -1181,6 +1182,7 @@ fun HomeLauncherScreen(
                 settingsItemFocusRequester = railSettingsFocusRequester,
                 activeProfile = activeProfile,
                 activeProfileAvatarFile = activeProfileAvatarFile,
+                showProfileSwitcher = showProfileSwitcher,
                 profileItemFocusRequester = railProfileFocusRequester,
                 onOpenProfilePicker = onOpenProfilePicker,
                 onTabFocused = { tab ->

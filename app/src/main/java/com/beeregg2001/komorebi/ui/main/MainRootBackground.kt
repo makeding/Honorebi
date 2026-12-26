@@ -86,6 +86,7 @@ fun MainRootBackground(
     isProfileGateLocked: Boolean = false,
     activeProfile: UserProfile? = null,
     activeProfileAvatarFile: File? = null,
+    showProfileSwitcher: Boolean = activeProfile != null,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -386,6 +387,7 @@ fun MainRootBackground(
                         isFullScreenOverlayOpen = state.hasLauncherFullScreenOverlay() || state.isProfilePickerOpen || isProfileGateLocked,
                         activeProfile = activeProfile,
                         activeProfileAvatarFile = activeProfileAvatarFile,
+                        showProfileSwitcher = showProfileSwitcher,
                         onOpenProfilePicker = { state.openProfilePicker(ProfilePickerMode.IN_APP_SWITCHER) },
                         onShowAllRecordings = { state.isRecordListOpen = true },
                         onShowSeriesList = { state.isSeriesListOpen = true },

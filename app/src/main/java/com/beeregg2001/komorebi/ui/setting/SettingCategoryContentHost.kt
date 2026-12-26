@@ -568,6 +568,7 @@ internal fun ColumnScope.SettingCategoryContentHost(
             isDialogOpen = controller.isDialogOpen,
             onClick = { controller.recordRestoreTarget(it, SettingsCategory.CONNECTION) },
             tifIntegrationEnabled = prefs.tifIntegrationEnabled,
+            hasMultipleProfiles = profileUiState.profiles.size > 1,
             isOwnerOrElevated = profileUiState.canModifyOwnerProtected,
             honomiUseSharedServer = honomiUseShared,
             honomiCustomHeaderProfileId = honomiCustomHeaderId,

@@ -17,9 +17,9 @@ enum class SettingsCategory(
 
     companion object {
         val SIDEBAR_ORDER: List<SettingsCategory> = listOf(
-            PROFILE,
             GENERAL,
             CONNECTION,
+            PROFILE,
             DEEP_TV,
             PLAYBACK,
             DATA_BROADCASTING,

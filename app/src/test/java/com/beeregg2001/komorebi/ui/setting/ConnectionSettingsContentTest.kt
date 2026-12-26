@@ -182,6 +182,7 @@ class ConnectionSettingsContentTest {
         var jellyfinClicks = 0
         var jellyfinLogoutClicks = 0
         var editedTitle = ""
+        var hasMultipleProfiles by mutableStateOf(false)
         compose.setContent {
             KomorebiTheme(AppTheme.AUTUMN) {
                 val scroll = rememberScrollState()
@@ -192,6 +193,7 @@ class ConnectionSettingsContentTest {
                         preferences, "huggy", {}, {}, {}, emptyList(), {},
                         { title, _ -> editedTitle = title }, {}, {}, {}, {}, {}, requesters,
                         remember { FocusRequester() }, scroll, false, {},
+                        hasMultipleProfiles = hasMultipleProfiles,
                         onEditJellyfin = { jellyfinClicks++ },
                         onLogoutJellyfin = { jellyfinLogoutClicks++ },
                     )
@@ -220,9 +222,18 @@ class ConnectionSettingsContentTest {
             .performKeyInput { pressKey(Key.DirectionUp) }
         compose.onAllNodes(hasText("スマホで設定") and hasClickAction())[1].assertIsFocused()
 
-        // Enter Jellyfin detail sub-page
+        // Single-user mode: 接続先モード is hidden and スマホで設定 <-> サーバーを検索 chain is preserved
         jellyfinRow.performScrollTo().requestFocus().performKeyInput { pressKey(Key.DirectionCenter) }
         compose.onNodeWithText("Jellyfin 設定").assertIsDisplayed()
+        compose.onNode(hasText("接続先モード") and hasClickAction()).assertDoesNotExist()
+        compose.onNode(hasText("スマホで設定") and hasClickAction()).assertIsFocused()
+            .performKeyInput { pressKey(Key.DirectionDown) }
+        compose.onNode(hasText("サーバーを検索") and hasClickAction()).assertIsFocused()
+            .performKeyInput { pressKey(Key.DirectionUp) }
+        compose.onNode(hasText("スマホで設定") and hasClickAction()).assertIsFocused()
+
+        // Multi-profile mode: 接続先モード appears and sits in スマホで設定 <-> 接続先モード <-> サーバーを検索
+        compose.runOnIdle { hasMultipleProfiles = true }
         compose.onNode(hasText("スマホで設定") and hasClickAction()).assertIsFocused()
             .performKeyInput { pressKey(Key.DirectionDown) }
         compose.onNode(hasText("接続先モード") and hasClickAction()).assertIsFocused()
