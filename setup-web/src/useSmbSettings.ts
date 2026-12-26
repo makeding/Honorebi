@@ -69,6 +69,8 @@ function addSmb() {
     user: "",
     password: null,
     passwordConfigured: false,
+    isShared: true,
+    ownerProfileId: null,
   });
 }
 const addSmbButton = ref<HTMLButtonElement | null>(null)

@@ -102,6 +102,18 @@ const { snapshot, controlsLocked, addSmb, addSmbButton, requestRemove, clearSmbT
           </label>
         </div>
 
+        <label class="smb-share-toggle">
+          <input
+            type="checkbox"
+            :checked="server.isShared !== false"
+            :disabled="controlsLocked"
+            @change="
+              server.isShared = ($event.target as HTMLInputElement).checked
+            "
+          />
+          <span>他のプロフィールと共有する</span>
+        </label>
+
         <div class="smb-actions">
           <button
             class="secondary"
@@ -167,3 +179,21 @@ const { snapshot, controlsLocked, addSmb, addSmbButton, requestRemove, clearSmbT
     <p v-else class="empty-note">SMB サーバーは未登録です。</p>
   </section>
 </template>
+
+<style scoped>
+.smb-share-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.9rem;
+  color: var(--text-secondary);
+  cursor: pointer;
+  user-select: none;
+  width: fit-content;
+}
+
+.smb-share-toggle:has(input:disabled) {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+</style>

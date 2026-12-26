@@ -189,4 +189,64 @@ describe("connection form behavior", () => {
       headerProfiles: { profiles: [], assignments: {} },
     });
   });
+  it("preserves SMB sharing metadata through normalizeSnapshot and saveBody", () => {
+    const snapshot = normalizeSnapshot({
+      smbServers: [
+        {
+          id: "shared-nas",
+          name: "Shared NAS",
+          ip: "192.168.1.10",
+          port: 445,
+          user: "u",
+          passwordConfigured: true,
+          isShared: true,
+          ownerProfileId: "default",
+        },
+        {
+          id: "private-nas",
+          name: "Private NAS",
+          ip: "192.168.1.20",
+          port: 445,
+          user: "u2",
+          passwordConfigured: false,
+          isShared: false,
+          ownerProfileId: "profile-2",
+        },
+        {
+          id: "legacy-nas",
+          name: "Legacy NAS",
+          ip: "192.168.1.30",
+          port: 445,
+          user: "",
+          passwordConfigured: false,
+        },
+      ],
+    });
+    expect(snapshot.smbServers[0]).toMatchObject({
+      isShared: true,
+      ownerProfileId: "default",
+    });
+    expect(snapshot.smbServers[1]).toMatchObject({
+      isShared: false,
+      ownerProfileId: "profile-2",
+    });
+    expect(snapshot.smbServers[2]).toMatchObject({
+      isShared: null,
+      ownerProfileId: null,
+    });
+
+    const body = saveBody(snapshot);
+    expect(body.smbServers[0]).toMatchObject({
+      id: "shared-nas",
+      isShared: true,
+      ownerProfileId: "default",
+    });
+    expect(body.smbServers[1]).toMatchObject({
+      id: "private-nas",
+      isShared: false,
+      ownerProfileId: "profile-2",
+    });
+    expect(body.smbServers[2]).not.toHaveProperty("isShared");
+    expect(body.smbServers[2]).not.toHaveProperty("ownerProfileId");
+  });
 });

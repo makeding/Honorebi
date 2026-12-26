@@ -21,13 +21,15 @@ export function editableSettings(snapshot: ConnectionSnapshot) {
     trustLocalSelfSignedCerts: snapshot.trustLocalSelfSignedCerts,
     headerProfiles: JSON.parse(JSON.stringify(snapshot.headerProfiles)) as ConnectionSnapshot["headerProfiles"],
     smbServers: snapshot.smbServers.map(
-      ({ id, name, ip, port, user, password }) => ({
+      ({ id, name, ip, port, user, password, isShared, ownerProfileId }) => ({
         id,
         name,
         ip,
         port,
         user,
         password,
+        isShared: isShared ?? null,
+        ownerProfileId: ownerProfileId ?? null,
       }),
     ),
     jellyfin: {
@@ -125,6 +127,8 @@ export function applyDraft(
         user: "",
         password: null,
         passwordConfigured: false,
+        isShared: null,
+        ownerProfileId: null,
       };
       result.smbServers.push(server);
     }
@@ -137,6 +141,19 @@ export function applyDraft(
         if (key === "password") server.password = next;
         else if (typeof next === "string") server[key] = next;
       }
+    }
+    if (
+      (typeof edited.isShared === "boolean" || edited.isShared === null) &&
+      changed(edited.isShared, before?.isShared)
+    ) {
+      server.isShared = edited.isShared;
+    }
+    if (
+      (typeof edited.ownerProfileId === "string" ||
+        edited.ownerProfileId === null) &&
+      changed(edited.ownerProfileId, before?.ownerProfileId)
+    ) {
+      server.ownerProfileId = edited.ownerProfileId;
     }
   }
   if (current.jellyfin) {

@@ -1,0 +1,84 @@
+<resources>
+    <!-- Profile Picker -->
+    <string name="profile_picker_title">誰在觀看？</string>
+    <string name="profile_picker_add">新增個人資料</string>
+    <string name="profile_picker_manage">管理個人資料</string>
+    <string name="profile_picker_done">完成</string>
+    <string name="profile_badge_owner">主帳號</string>
+    <string name="profile_service_honomitv">HonomiTV</string>
+    <string name="profile_service_jellyfin">Jellyfin</string>
+    <string name="profile_service_none">未關聯</string>
+    <string name="profile_default_owner_name">主帳號</string>
+    <string name="profile_picker_exit_confirm">確定要退出應用程式嗎？</string>
+    <string name="profile_picker_max_reached">最多可建立 %1$d 個個人資料</string>
+
+    <!-- PIN Dialog -->
+    <string name="profile_pin_enter_title">輸入 4 位 PIN</string>
+    <string name="profile_pin_owner_title">輸入主帳號 PIN</string>
+    <string name="profile_pin_set_title">設定 PIN</string>
+    <string name="profile_pin_confirm_title">再次輸入以確認 PIN</string>
+    <string name="profile_pin_change_title">修改 PIN</string>
+    <string name="profile_pin_remove_title">移除 PIN</string>
+    <string name="profile_pin_error_incorrect">PIN 不正確</string>
+    <string name="profile_pin_error_mismatch">兩次輸入不一致</string>
+    <string name="profile_pin_error_cooldown">錯誤次數過多，請等待 %1$d 秒</string>
+    <string name="profile_pin_keypad_clear">清除</string>
+    <string name="profile_pin_keypad_delete">刪除</string>
+    <string name="profile_pin_locked_badge">已設 PIN 鎖</string>
+    <string name="profile_pin_not_set">未設定</string>
+
+    <!-- Profile Editor & Creation -->
+    <string name="profile_edit_create_title">新增個人資料</string>
+    <string name="profile_edit_title">編輯個人資料</string>
+    <string name="profile_edit_name">名稱</string>
+    <string name="profile_edit_name_placeholder">輸入個人資料名稱</string>
+    <string name="profile_edit_name_empty_error">請輸入名稱</string>
+    <string name="profile_edit_avatar_source">頭像來源</string>
+    <string name="profile_avatar_source_auto">自動 (HonomiTV / Jellyfin)</string>
+    <string name="profile_avatar_source_honomitv">HonomiTV 頭像</string>
+    <string name="profile_avatar_source_jellyfin">Jellyfin 頭像</string>
+    <string name="profile_avatar_source_preset">內建預設</string>
+    <string name="profile_edit_preset_color">配色</string>
+    <string name="profile_edit_preset_icon">圖示</string>
+    <string name="profile_edit_pin_action">PIN 設定</string>
+    <string name="profile_create_switch_and_link">切換並立即設定帳號</string>
+    <string name="profile_create_later">稍後設定</string>
+    <string name="profile_delete_button">刪除個人資料</string>
+    <string name="profile_delete_confirm_message">確定刪除 %1$s？私有 SMB 與本機觀看記錄將一併清除。</string>
+    <string name="profile_delete_owner_forbidden">主帳號不可刪除</string>
+
+    <!-- Profile Settings Category & Items -->
+    <string name="profile_settings_category">個人資料</string>
+    <string name="profile_settings_current_section">目前的個人資料</string>
+    <string name="profile_settings_switch">切換個人資料</string>
+    <string name="profile_settings_edit_current">編輯目前的個人資料</string>
+    <string name="profile_settings_startup_behavior">啟動時選擇個人資料</string>
+    <string name="profile_settings_startup_ask_multiple">有多個時每次詢問</string>
+    <string name="profile_settings_startup_auto_last">自動進入上次使用的個人資料</string>
+    <string name="profile_settings_account_links">帳號連動</string>
+    <string name="profile_settings_family_members">家庭成員管理</string>
+    <string name="profile_settings_set_as_owner">設為主帳號</string>
+    <string name="profile_settings_set_as_owner_confirm">確定將「%1$s」設為主帳號嗎？</string>
+
+    <!-- Independent Backend Server URLs -->
+    <string name="profile_backend_connection_mode">連線方式</string>
+    <string name="profile_backend_use_shared">使用共享伺服器</string>
+    <string name="profile_backend_use_dedicated">使用此個人資料獨立伺服器</string>
+    <string name="profile_backend_header_profile">Header Profile (獨立伺服器)</string>
+    <string name="profile_backend_header_none">不使用 (預設)</string>
+    <string name="profile_backend_shared_edit_owner_only">修改共享伺服器位址需要主帳號權限</string>
+
+    <!-- Owner Guard -->
+    <string name="profile_owner_guard_title">需要主帳號權限</string>
+    <string name="profile_owner_guard_message">此操作需在主帳號（%1$s）下執行。</string>
+    <string name="profile_owner_guard_switch_button">切換至主帳號</string>
+
+    <!-- SMB Sharing -->
+    <string name="smb_share_toggle_label">共享給其他個人資料</string>
+    <string name="smb_share_badge_shared">共享 (所有個人資料)</string>
+    <string name="smb_share_badge_private">此個人資料專用</string>
+    <string name="smb_share_owner_only_hint">僅主帳號可新增或修改共享 SMB</string>
+
+    <!-- Account Recovery Summary -->
+    <string name="profile_recovery_summary_count">包含 %1$d 個個人資料</string>
+</resources>

@@ -43,4 +43,21 @@ describe('connection drafts across QR sessions', () => {
     expect(restored.smbServers[0].passwordConfigured).toBe(true)
     expect(createDraft(fresh, restored).version).toBe(2)
   })
+  it('preserves SMB isShared and ownerProfileId across draft save and restore', () => {
+    const base = blankSnapshot()
+    base.smbServers = [
+      { id: 'nas1', name: 'NAS1', ip: 'nas1.local', port: '445', user: '', password: null, passwordConfigured: false, isShared: true, ownerProfileId: 'default' },
+    ]
+    const current = structuredClone(base)
+    current.smbServers[0].isShared = false
+    current.smbServers.push({
+      id: 'nas2', name: 'NAS2', ip: 'nas2.local', port: '445', user: '', password: null, passwordConfigured: false, isShared: false, ownerProfileId: 'p2',
+    })
+    const draft = createDraft(base, current)
+    const fresh = structuredClone(base)
+    fresh.smbServers[0].ownerProfileId = 'owner-updated'
+    const restored = applyDraft(fresh, draft)
+    expect(restored.smbServers[0]).toMatchObject({ isShared: false, ownerProfileId: 'owner-updated' })
+    expect(restored.smbServers[1]).toMatchObject({ id: 'nas2', isShared: false, ownerProfileId: 'p2' })
+  })
 })

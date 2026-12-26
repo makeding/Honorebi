@@ -1,0 +1,84 @@
+<resources>
+    <!-- Profile Picker -->
+    <string name="profile_picker_title">Who\'s watching?</string>
+    <string name="profile_picker_add">Add Profile</string>
+    <string name="profile_picker_manage">Manage Profiles</string>
+    <string name="profile_picker_done">Done</string>
+    <string name="profile_badge_owner">Owner</string>
+    <string name="profile_service_honomitv">HonomiTV</string>
+    <string name="profile_service_jellyfin">Jellyfin</string>
+    <string name="profile_service_none">Not linked</string>
+    <string name="profile_default_owner_name">Owner</string>
+    <string name="profile_picker_exit_confirm">Exit app?</string>
+    <string name="profile_picker_max_reached">Up to %1$d profiles can be created</string>
+
+    <!-- PIN Dialog -->
+    <string name="profile_pin_enter_title">Enter 4-digit PIN</string>
+    <string name="profile_pin_owner_title">Enter Owner PIN</string>
+    <string name="profile_pin_set_title">Set PIN</string>
+    <string name="profile_pin_confirm_title">Re-enter PIN to confirm</string>
+    <string name="profile_pin_change_title">Change PIN</string>
+    <string name="profile_pin_remove_title">Remove PIN</string>
+    <string name="profile_pin_error_incorrect">Incorrect PIN</string>
+    <string name="profile_pin_error_mismatch">PINs do not match</string>
+    <string name="profile_pin_error_cooldown">Too many attempts. Wait %1$d s</string>
+    <string name="profile_pin_keypad_clear">Clear</string>
+    <string name="profile_pin_keypad_delete">Delete</string>
+    <string name="profile_pin_locked_badge">PIN locked</string>
+    <string name="profile_pin_not_set">Not set</string>
+
+    <!-- Profile Editor & Creation -->
+    <string name="profile_edit_create_title">New Profile</string>
+    <string name="profile_edit_title">Edit Profile</string>
+    <string name="profile_edit_name">Name</string>
+    <string name="profile_edit_name_placeholder">Enter profile name</string>
+    <string name="profile_edit_name_empty_error">Please enter a name</string>
+    <string name="profile_edit_avatar_source">Avatar Source</string>
+    <string name="profile_avatar_source_auto">Auto (HonomiTV / Jellyfin)</string>
+    <string name="profile_avatar_source_honomitv">HonomiTV Avatar</string>
+    <string name="profile_avatar_source_jellyfin">Jellyfin Avatar</string>
+    <string name="profile_avatar_source_preset">Built-in Preset</string>
+    <string name="profile_edit_preset_color">Color</string>
+    <string name="profile_edit_preset_icon">Icon</string>
+    <string name="profile_edit_pin_action">PIN Settings</string>
+    <string name="profile_create_switch_and_link">Switch &amp; Link Accounts</string>
+    <string name="profile_create_later">Set Up Later</string>
+    <string name="profile_delete_button">Delete Profile</string>
+    <string name="profile_delete_confirm_message">Delete %1$s? Private SMB servers and local watch history will also be removed.</string>
+    <string name="profile_delete_owner_forbidden">Owner profile cannot be deleted</string>
+
+    <!-- Profile Settings Category & Items -->
+    <string name="profile_settings_category">Profiles</string>
+    <string name="profile_settings_current_section">Current Profile</string>
+    <string name="profile_settings_switch">Switch Profile</string>
+    <string name="profile_settings_edit_current">Edit Current Profile</string>
+    <string name="profile_settings_startup_behavior">Profile Selection at Startup</string>
+    <string name="profile_settings_startup_ask_multiple">Ask when multiple</string>
+    <string name="profile_settings_startup_auto_last">Auto-enter last profile</string>
+    <string name="profile_settings_account_links">Linked Accounts</string>
+    <string name="profile_settings_family_members">Family Members</string>
+    <string name="profile_settings_set_as_owner">Set as Owner</string>
+    <string name="profile_settings_set_as_owner_confirm">Transfer ownership to %1$s?</string>
+
+    <!-- Independent Backend Server URLs -->
+    <string name="profile_backend_connection_mode">Connection Mode</string>
+    <string name="profile_backend_use_shared">Use Shared Server</string>
+    <string name="profile_backend_use_dedicated">Use Dedicated Server</string>
+    <string name="profile_backend_header_profile">Header Profile (Dedicated)</string>
+    <string name="profile_backend_header_none">None (Default)</string>
+    <string name="profile_backend_shared_edit_owner_only">Owner permission required to edit shared server address</string>
+
+    <!-- Owner Guard -->
+    <string name="profile_owner_guard_title">Owner Permission Required</string>
+    <string name="profile_owner_guard_message">This action must be performed by the owner (%1$s).</string>
+    <string name="profile_owner_guard_switch_button">Switch to Owner</string>
+
+    <!-- SMB Sharing -->
+    <string name="smb_share_toggle_label">Share with other profiles</string>
+    <string name="smb_share_badge_shared">Shared (All profiles)</string>
+    <string name="smb_share_badge_private">This profile only</string>
+    <string name="smb_share_owner_only_hint">Only the owner can add or edit shared SMB servers</string>
+
+    <!-- Account Recovery Summary -->
+    <string name="profile_recovery_summary_count">Includes %1$d profiles</string>
+</resources>

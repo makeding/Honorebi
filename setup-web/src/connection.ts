@@ -33,6 +33,8 @@ export interface SmbServer {
   user: string;
   password: string | null;
   passwordConfigured: boolean;
+  isShared?: boolean | null;
+  ownerProfileId?: string | null;
 }
 export interface SmbTestResult {
   ok: boolean;
@@ -196,6 +198,9 @@ export function normalizeSnapshot(
       user: typeof s.user === "string" ? s.user : "",
       password: null,
       passwordConfigured: s.passwordConfigured === true,
+      isShared: typeof s.isShared === "boolean" ? s.isShared : null,
+      ownerProfileId:
+        typeof s.ownerProfileId === "string" ? s.ownerProfileId : null,
     })),
     jellyfin: {
       enabled: input.jellyfin?.enabled === true,
@@ -332,14 +337,20 @@ export function saveBody(s: ConnectionSnapshot) {
     preferredSource: s.preferredSource,
     edcbRecordPlayMethod: s.edcbRecordPlayMethod,
     headerProfiles: s.headerProfiles,
-    smbServers: s.smbServers.map(({ id, name, ip, port, user, password }) => ({
-      id,
-      name: name.trim(),
-      ip: ip.trim(),
-      port: String(port),
-      user: user.trim(),
-      ...(password !== null ? { password } : {}),
-    })),
+    smbServers: s.smbServers.map(
+      ({ id, name, ip, port, user, password, isShared, ownerProfileId }) => ({
+        id,
+        name: name.trim(),
+        ip: ip.trim(),
+        port: String(port),
+        user: user.trim(),
+        ...(password !== null ? { password } : {}),
+        ...(typeof isShared === "boolean" ? { isShared } : {}),
+        ...(typeof ownerProfileId === "string" && ownerProfileId !== ""
+          ? { ownerProfileId }
+          : {}),
+      }),
+    ),
     jellyfin: {
       enabled: s.jellyfin.enabled,
       url: s.jellyfin.url.trim(),
