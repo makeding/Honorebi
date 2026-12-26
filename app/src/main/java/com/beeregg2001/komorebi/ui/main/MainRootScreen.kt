@@ -893,11 +893,13 @@ fun MainRootScreen(
                                     activeProfileModal = MainProfileModal.AddProfile
                                 },
                                 onEditProfile = { target ->
+                                    val isAuthenticatedOwner = !profileUiState.isGateLocked &&
+                                        profileUiState.canModifyOwnerProtected
                                     val requiresPinToEdit = target.hasPin && (
                                         profileUiState.isGateLocked ||
                                             target.id != profileUiState.activeProfile.id
                                         )
-                                    if (requiresPinToEdit && !profileUiState.canModifyOwnerProtected) {
+                                    if (requiresPinToEdit && !isAuthenticatedOwner) {
                                         activeProfileModal = MainProfileModal.PinVerify(target = target, forEdit = true)
                                     } else {
                                         activeProfileModal = MainProfileModal.EditProfile(target)
@@ -982,7 +984,9 @@ fun MainRootScreen(
                                     ProfileEditDialog(
                                         existingProfile = latestTarget,
                                         avatarFile = profileAvatarFiles[latestTarget.id],
-                                        canTransferOwnership = profileUiState.activeProfile.isOwner && !latestTarget.isOwner,
+                                        canTransferOwnership = !profileUiState.isGateLocked &&
+                                            profileUiState.activeProfile.isOwner &&
+                                            !latestTarget.isOwner,
                                         onVerifyPin = { id, rawPin -> profileViewModel.verifyPin(id, rawPin) },
                                         pinCooldownRemainingSec = profileUiState.pinCooldownRemainingSec,
                                         onUpdated = { id, name, avatar, pinUpdate ->
@@ -998,7 +1002,7 @@ fun MainRootScreen(
                                             )
                                         },
                                         onDelete = { id ->
-                                            if (!profileUiState.canModifyOwnerProtected) {
+                                            if (profileUiState.isGateLocked || !profileUiState.canModifyOwnerProtected) {
                                                 activeProfileModal = MainProfileModal.OwnerGuard {
                                                     profileViewModel.deleteProfile(
                                                         profileId = id,

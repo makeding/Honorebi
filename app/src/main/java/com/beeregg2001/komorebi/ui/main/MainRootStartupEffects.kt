@@ -145,6 +145,7 @@ internal fun MainRootStartupEffects(
         }
     }
 
+    var startedStartupGateEvaluation by remember { mutableStateOf(false) }
     LaunchedEffect(
         isSettingsInitialized,
         isAccountRecoveryPending,
@@ -153,13 +154,15 @@ internal fun MainRootStartupEffects(
         if (isSettingsInitialized &&
             !isAccountRecoveryPending &&
             state.isSplashFinished &&
+            !startedStartupGateEvaluation &&
             !state.hasEvaluatedStartupGate
         ) {
-            state.hasEvaluatedStartupGate = true
+            startedStartupGateEvaluation = true
             profileViewModel.initializeStartupGate { isLocked ->
                 if (isLocked) {
                     state.openProfilePicker(ProfilePickerMode.STARTUP_GATE)
                 }
+                state.hasEvaluatedStartupGate = true
             }
         }
     }

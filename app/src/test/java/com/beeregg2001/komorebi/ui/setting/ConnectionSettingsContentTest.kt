@@ -27,7 +27,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(application = Application::class, sdk = [28], qualifiers = "w960dp-h540dp-land")
+@Config(application = Application::class, sdk = [28], qualifiers = "ja-rJP-w960dp-h540dp-land")
 class ConnectionSettingsContentTest {
     @get:Rule val compose = createComposeRule()
 
@@ -122,9 +122,13 @@ class ConnectionSettingsContentTest {
         compose.waitUntil { compose.onAllNodes(hasText("EDCB") and hasClickAction()).fetchSemanticsNodes().size == 2 }
         // The settings guide and sidebar both enter via the first requester.
         compose.runOnIdle { entryFocus!!.requestFocus() }
-        row("スマホで設定").assertIsFocused().performKeyInput { pressKey(Key.DirectionDown) }
+        val topPhoneSetup = compose.onNode(
+            hasText("スマホで設定") and hasClickAction() and
+                SemanticsMatcher("top bounds") { it.boundsInRoot.top in 1f..300f },
+        )
+        topPhoneSetup.assertIsFocused().performKeyInput { pressKey(Key.DirectionDown) }
         row("KonomiTV").assertIsFocused().performKeyInput { pressKey(Key.DirectionUp) }
-        row("スマホで設定").assertIsFocused().performKeyInput { pressKey(Key.DirectionCenter) }
+        topPhoneSetup.assertIsFocused().performKeyInput { pressKey(Key.DirectionCenter) }
         assertEquals(1, webClicks)
         assertNull(webSource)
         row("メインシステム").assertIsEnabled()
@@ -203,16 +207,27 @@ class ConnectionSettingsContentTest {
         jellyfinRow.performKeyInput { pressKey(Key.DirectionUp) }
         compose.onNode(hasText("Mirakurun") and hasClickAction()).assertIsFocused()
 
-        compose.onNode(hasText("サービス トークン") and hasClickAction()).performScrollTo().requestFocus()
+        val tlsLabel = androidx.test.core.app.ApplicationProvider
+            .getApplicationContext<android.app.Application>()
+            .getString(com.beeregg2001.komorebi.R.string.setting_text_9333a38bb0cd)
+        compose.onAllNodes(hasText("スマホで設定") and hasClickAction())[1].performScrollTo().requestFocus()
+            .performKeyInput { pressKey(Key.DirectionDown) }
+        compose.onNode(hasText(tlsLabel) and hasClickAction()).assertIsFocused()
             .performKeyInput { pressKey(Key.DirectionDown) }
         compose.onNode(hasText("新しいSMBサーバーを追加") and hasClickAction()).assertIsFocused()
             .performKeyInput { pressKey(Key.DirectionUp) }
-        compose.onNode(hasText("サービス トークン") and hasClickAction()).assertIsFocused()
+        compose.onNode(hasText(tlsLabel) and hasClickAction()).assertIsFocused()
+            .performKeyInput { pressKey(Key.DirectionUp) }
+        compose.onAllNodes(hasText("スマホで設定") and hasClickAction())[1].assertIsFocused()
 
         // Enter Jellyfin detail sub-page
         jellyfinRow.performScrollTo().requestFocus().performKeyInput { pressKey(Key.DirectionCenter) }
         compose.onNodeWithText("Jellyfin 設定").assertIsDisplayed()
         compose.onNode(hasText("スマホで設定") and hasClickAction()).assertIsFocused()
+            .performKeyInput { pressKey(Key.DirectionDown) }
+        compose.onNode(hasText("接続先モード") and hasClickAction()).assertIsFocused()
+            .performKeyInput { pressKey(Key.DirectionDown) }
+        compose.onNode(hasText("サーバーを検索") and hasClickAction()).assertIsFocused()
             .performKeyInput { pressKey(Key.DirectionDown) }
         compose.onNode(hasText("サーバー URL") and hasClickAction()).assertIsFocused()
             .performKeyInput { pressKey(Key.DirectionCenter) }
