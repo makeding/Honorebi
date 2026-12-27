@@ -892,6 +892,7 @@ fun MainRootScreen(
                                 mode = state.profilePickerMode,
                                 profiles = profileUiState.profiles,
                                 activeProfileId = profileUiState.activeProfile.id,
+                                activeThemeName = themeName,
                                 avatarFiles = profileAvatarFiles,
                                 isBlockedByChildDialog = activeProfileModal != null || showExitDialog,
                                 onSelectProfile = { target ->

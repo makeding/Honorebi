@@ -5,8 +5,10 @@
 
 package com.beeregg2001.komorebi.ui.profile
 
+import android.annotation.SuppressLint
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -46,7 +48,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -68,10 +69,14 @@ import com.beeregg2001.komorebi.data.profile.UserProfile
 import com.beeregg2001.komorebi.ui.components.DialogActionButton
 import com.beeregg2001.komorebi.ui.components.DialogActionRole
 import com.beeregg2001.komorebi.ui.components.HonorebiMark
+import com.beeregg2001.komorebi.ui.main.SeasonalDecor
 import com.beeregg2001.komorebi.ui.setting.handleSettingBackKey
+import com.beeregg2001.komorebi.ui.theme.AppTheme
 import com.beeregg2001.komorebi.ui.theme.KomorebiTheme
+import com.beeregg2001.komorebi.ui.theme.getSeasonalBackgroundBrush
 import kotlinx.coroutines.delay
 import java.io.File
+import java.time.LocalTime
 
 enum class ProfilePickerMode {
     STARTUP_GATE,
@@ -83,13 +88,40 @@ private val PICKER_AVATAR_SIZE = 132.dp
 private val PICKER_TILE_SHAPE = RoundedCornerShape(18.dp)
 private val PICKER_FOCUS_BORDER_WIDTH = 3.dp
 private const val PICKER_FOCUS_SCALE = 1.08f
-private val PICKER_CAPTION_RESERVED_HEIGHT = 36.dp
 
+internal fun resolveProfilePreviewTheme(
+    focusedProfile: UserProfile?,
+    activeProfileId: String,
+    activeThemeName: String?,
+    isAddTileFocused: Boolean,
+): AppTheme {
+    val themeKey = when {
+        isAddTileFocused || focusedProfile == null -> activeThemeName
+        focusedProfile.id == activeProfileId ->
+            activeThemeName?.takeIf { it.isNotBlank() } ?: focusedProfile.preferences.appTheme
+        else -> focusedProfile.preferences.appTheme
+    }
+    return runCatching { AppTheme.valueOf(themeKey ?: "MONOTONE") }
+        .getOrDefault(AppTheme.MONOTONE)
+}
+
+internal fun resolveProfilePreviewSeason(theme: AppTheme): String = when (theme) {
+    AppTheme.SPRING, AppTheme.SPRING_LIGHT -> "SPRING"
+    AppTheme.SUMMER, AppTheme.SUMMER_LIGHT -> "SUMMER"
+    AppTheme.AUTUMN, AppTheme.AUTUMN_LIGHT -> "AUTUMN"
+    AppTheme.WINTER_DARK, AppTheme.WINTER_LIGHT -> "WINTER"
+    AppTheme.KOMOREBI, AppTheme.KOMOREBI_DAY, AppTheme.KOMOREBI_NIGHT -> "KOMOREBI"
+    AppTheme.KYLE, AppTheme.KYLE_DAY, AppTheme.KYLE_NIGHT -> "KYLE"
+    else -> "DEFAULT"
+}
+
+@SuppressLint("NewApi")
 @Composable
 fun ProfilePickerScreen(
     mode: ProfilePickerMode,
     profiles: List<UserProfile>,
     activeProfileId: String,
+    activeThemeName: String? = null,
     avatarFiles: Map<String, File> = emptyMap(),
     isBlockedByChildDialog: Boolean = false,
     onSelectProfile: (UserProfile) -> Unit,
@@ -98,7 +130,6 @@ fun ProfilePickerScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val colors = KomorebiTheme.colors
     var isManageMode by remember { mutableStateOf(false) }
 
     val profileIdsKey = remember(profiles) { profiles.map { it.id } }
@@ -184,21 +215,67 @@ fun ProfilePickerScreen(
         wasManageMode = isManageMode
     }
 
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .background(colors.background)
-            .focusGroup()
-            .handleSettingBackKey(enabled = !isBlockedByChildDialog, usePreview = true) {
-                if (isManageMode) {
-                    isManageMode = false
-                    lastFocusedTileRequester.safeRequestFocus("ProfilePicker_ExitManageMode")
-                } else {
-                    onBack()
+    val focusedProfile = remember(profiles, lastFocusedProfileId, activeProfileId) {
+        profiles.firstOrNull { it.id == lastFocusedProfileId }
+            ?: profiles.firstOrNull { it.id == activeProfileId }
+            ?: profiles.firstOrNull()
+    }
+    val previewTheme = remember(focusedProfile, activeProfileId, activeThemeName, lastFocusedWasAddTile) {
+        resolveProfilePreviewTheme(
+            focusedProfile = focusedProfile,
+            activeProfileId = activeProfileId,
+            activeThemeName = activeThemeName,
+            isAddTileFocused = lastFocusedWasAddTile,
+        )
+    }
+
+    KomorebiTheme(theme = previewTheme) {
+        val colors = KomorebiTheme.colors
+        val animatedBackground by animateColorAsState(
+            targetValue = colors.background,
+            animationSpec = tween(durationMillis = 280, easing = FastOutSlowInEasing),
+            label = "picker_preview_background",
+        )
+        val previewSeason = remember(previewTheme) { resolveProfilePreviewSeason(previewTheme) }
+        val previewTime = remember(previewTheme) { LocalTime.now() }
+
+        Box(
+            modifier = modifier
+                .fillMaxSize()
+                .background(animatedBackground)
+                .focusGroup()
+                .handleSettingBackKey(enabled = !isBlockedByChildDialog, usePreview = true) {
+                    if (isManageMode) {
+                        isManageMode = false
+                        lastFocusedTileRequester.safeRequestFocus("ProfilePicker_ExitManageMode")
+                    } else {
+                        onBack()
+                    }
+                },
+        ) {
+            Crossfade(
+                targetState = previewTheme,
+                animationSpec = tween(durationMillis = 280, easing = FastOutSlowInEasing),
+                label = "picker_preview_seasonal_overlay",
+                modifier = Modifier.fillMaxSize(),
+            ) { targetTheme ->
+                KomorebiTheme(theme = targetTheme) {
+                    val targetColors = KomorebiTheme.colors
+                    val targetSeason = remember(targetTheme) { resolveProfilePreviewSeason(targetTheme) }
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(getSeasonalBackgroundBrush(targetTheme, previewTime)),
+                    ) {
+                        SeasonalDecor(
+                            season = targetSeason,
+                            isDark = targetColors.isDark,
+                            modifier = Modifier.align(Alignment.BottomEnd),
+                        )
+                    }
                 }
-            },
-    ) {
-        Column(
+            }
+            Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(horizontal = 48.dp, vertical = 36.dp),
@@ -351,6 +428,7 @@ fun ProfilePickerScreen(
                 )
             }
         }
+        }
     }
 }
 
@@ -366,14 +444,6 @@ private fun ProfilePickerTile(
     val colors = KomorebiTheme.colors
     val interactionSource = remember { MutableInteractionSource() }
     val isFocused by interactionSource.collectIsFocusedAsState()
-
-    val captionAlpha by animateFloatAsState(
-        targetValue = if (isFocused || isManageMode) 1f else 0f,
-        animationSpec = tween(durationMillis = 150, easing = FastOutSlowInEasing),
-        label = "picker_caption_alpha",
-    )
-
-    val secondaryCaption = buildProfileSecondaryCaption(profile)
 
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -431,26 +501,6 @@ private fun ProfilePickerTile(
             textAlign = TextAlign.Center,
             modifier = Modifier.width(156.dp),
         )
-
-        Spacer(Modifier.height(6.dp))
-
-        // Fixed-height slot prevents any vertical jump when focus moves across tiles
-        Box(
-            modifier = Modifier
-                .width(164.dp)
-                .height(PICKER_CAPTION_RESERVED_HEIGHT),
-            contentAlignment = Alignment.TopCenter,
-        ) {
-            Text(
-                text = secondaryCaption,
-                style = MaterialTheme.typography.labelSmall,
-                color = colors.textMuted,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.graphicsLayer { alpha = captionAlpha },
-            )
-        }
     }
 }
 
@@ -509,32 +559,5 @@ private fun AddProfileTile(
             textAlign = TextAlign.Center,
             modifier = Modifier.width(156.dp),
         )
-
-        Spacer(Modifier.height(6.dp))
-
-        Box(
-            modifier = Modifier
-                .width(164.dp)
-                .height(PICKER_CAPTION_RESERVED_HEIGHT),
-        )
     }
-}
-
-@Composable
-private fun buildProfileSecondaryCaption(profile: UserProfile): String {
-    val parts = buildList {
-        if (profile.isOwner) {
-            add(stringResource(R.string.profile_badge_owner))
-        }
-        if (profile.honomiAccount.session != null) {
-            add(stringResource(R.string.profile_service_honomitv))
-        }
-        if (profile.jellyfinAccount.isConfigured) {
-            add(stringResource(R.string.profile_service_jellyfin))
-        }
-        if (isEmpty()) {
-            add(stringResource(R.string.profile_service_none))
-        }
-    }
-    return parts.joinToString(" · ")
 }

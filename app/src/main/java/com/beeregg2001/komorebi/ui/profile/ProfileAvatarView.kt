@@ -108,8 +108,20 @@ fun ProfileAvatarView(
         mutableStateOf(false)
     }
 
+    val isDefaultPlaceholderFile = remember(resolvedFile.absolutePath, cacheKey, profile.avatar.source) {
+        if (profile.avatar.source != ProfileAvatarSource.PRESET &&
+            ProfileAvatarManager.isKonomiDefaultAvatarFile(resolvedFile)
+        ) {
+            runCatching { resolvedFile.delete() }
+            true
+        } else {
+            false
+        }
+    }
+
     val shouldShowLocalFile = profile.avatar.source != ProfileAvatarSource.PRESET &&
         !imageLoadFailed &&
+        !isDefaultPlaceholderFile &&
         resolvedFile.exists() &&
         resolvedFile.length() > 0L
 

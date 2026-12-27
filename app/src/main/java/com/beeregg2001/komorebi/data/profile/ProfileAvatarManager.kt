@@ -18,6 +18,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.File
+import java.security.MessageDigest
 import javax.inject.Inject
 import javax.inject.Named
 import javax.inject.Singleton
@@ -53,6 +54,13 @@ class ProfileAvatarManager @Inject constructor(
         val tmp = File(avatarDir, "${file.name}.tmp")
         runCatching { tmp.delete() }
         runCatching { file.delete() }
+    }
+
+    fun purgeIfKonomiDefaultAvatar(profileId: String): Boolean {
+        val file = avatarFile(profileId)
+        if (!isKonomiDefaultAvatarFile(file)) return false
+        deleteAvatar(profileId)
+        return true
     }
 
     suspend fun syncRemoteAvatar(
@@ -237,6 +245,10 @@ class ProfileAvatarManager @Inject constructor(
             }
             val bytes = response.body.bytes()
             if (bytes.isEmpty()) return@runCatching null
+            if (sourceName == "HONOMI" && isKonomiDefaultAvatar(bytes)) {
+                purgeIfKonomiDefaultAvatar(profileId)
+                return@runCatching null
+            }
             if (!avatarDir.exists()) {
                 avatarDir.mkdirs()
             }
@@ -259,6 +271,29 @@ class ProfileAvatarManager @Inject constructor(
     }.getOrNull()
 
     companion object {
+        // KonomiTV / HonomiTV server/static/account-icons/default.png (25,221 bytes)
+        const val KONOMI_DEFAULT_AVATAR_SIZE_BYTES = 25_221L
+        const val KONOMI_DEFAULT_AVATAR_SHA256 =
+            "d3e4f5f67c8941930bc0daad76ae85bcb97970d9f8f37fbc87943d3aa7bb1dc8"
+
+        fun isKonomiDefaultAvatar(bytes: ByteArray): Boolean {
+            if (bytes.size.toLong() != KONOMI_DEFAULT_AVATAR_SIZE_BYTES) return false
+            val digest = MessageDigest.getInstance("SHA-256").digest(bytes)
+            val hex = buildString(digest.size * 2) {
+                for (b in digest) {
+                    append(((b.toInt() ushr 4) and 0xF).toString(16))
+                    append((b.toInt() and 0xF).toString(16))
+                }
+            }
+            return hex == KONOMI_DEFAULT_AVATAR_SHA256
+        }
+
+        fun isKonomiDefaultAvatarFile(file: File): Boolean = runCatching {
+            file.exists() &&
+                file.length() == KONOMI_DEFAULT_AVATAR_SIZE_BYTES &&
+                isKonomiDefaultAvatar(file.readBytes())
+        }.getOrDefault(false)
+
         val presetColors: List<ProfileAvatarPresetColor> = listOf(
             ProfileAvatarPresetColor("indigo", 0xFF4F5D95),
             ProfileAvatarPresetColor("slate", 0xFF4A6074),

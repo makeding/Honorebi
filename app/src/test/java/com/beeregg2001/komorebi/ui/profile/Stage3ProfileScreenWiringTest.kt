@@ -357,6 +357,53 @@ class Stage3ProfileScreenWiringTest {
         compose.waitForIdle()
         compose.onNodeWithText(context.getString(R.string.profile_picker_done)).assertIsDisplayed()
         compose.onNodeWithTag("profile-picker-tile-p2").assertIsFocused()
+        compose.onNodeWithText(context.getString(R.string.profile_service_none)).assertDoesNotExist()
+    }
+
+    @Test
+    fun profilePicker_resolvesPreviewThemePerFocusedProfile() {
+        val huggy = UserProfile(
+            id = "huggy",
+            name = "huggy",
+            isOwner = true,
+            preferences = com.beeregg2001.komorebi.data.profile.ProfileUiPreferences(appTheme = "SPRING"),
+        )
+        val aka = UserProfile(
+            id = "aka",
+            name = "赤",
+            isOwner = false,
+            preferences = com.beeregg2001.komorebi.data.profile.ProfileUiPreferences(appTheme = "MONOTONE"),
+        )
+
+        // When active profile is "aka" (MONOTONE) and focus moves to "huggy" (SPRING), preview SPRING.
+        val huggyTheme = resolveProfilePreviewTheme(
+            focusedProfile = huggy,
+            activeProfileId = aka.id,
+            activeThemeName = "MONOTONE",
+            isAddTileFocused = false,
+        )
+        assertEquals(com.beeregg2001.komorebi.ui.theme.AppTheme.SPRING, huggyTheme)
+        assertEquals("SPRING", resolveProfilePreviewSeason(huggyTheme))
+
+        // When focusing active profile, live activeThemeName takes precedence over stale snapshot.
+        val activeTheme = resolveProfilePreviewTheme(
+            focusedProfile = aka,
+            activeProfileId = aka.id,
+            activeThemeName = "AUTUMN",
+            isAddTileFocused = false,
+        )
+        assertEquals(com.beeregg2001.komorebi.ui.theme.AppTheme.AUTUMN, activeTheme)
+        assertEquals("AUTUMN", resolveProfilePreviewSeason(activeTheme))
+    }
+
+    @Test
+    fun profileAvatarManager_rejectsKonomiDefaultSilhouetteHashAndAllowsCustomAvatar() {
+        val customBytes = ByteArray(128) { it.toByte() }
+        assertFalse(com.beeregg2001.komorebi.data.profile.ProfileAvatarManager.isKonomiDefaultAvatar(customBytes))
+        val wrongContentSameSize = ByteArray(
+            com.beeregg2001.komorebi.data.profile.ProfileAvatarManager.KONOMI_DEFAULT_AVATAR_SIZE_BYTES.toInt(),
+        ) { 0x5A }
+        assertFalse(com.beeregg2001.komorebi.data.profile.ProfileAvatarManager.isKonomiDefaultAvatar(wrongContentSameSize))
     }
 
     @Test
