@@ -44,7 +44,7 @@ internal suspend fun ApplicationCall.setupFailure(context: Context, error: Excep
 class ConnectionSetupSession(
     val token: String = newSetupSecret(), val source: String? = null,
 ) {
-    internal var jellyfinQuickConnect: com.beeregg2001.komorebi.viewmodel.SettingsViewModel.JellyfinQuickConnect? = null
+    internal var jellyfinQuickConnect: com.beeregg2001.komorebi.data.repository.jellyfin.JellyfinQuickConnect? = null
     @Volatile private var open = true
     private val operations = kotlinx.coroutines.sync.Mutex()
     internal val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO)
@@ -121,8 +121,8 @@ fun Route.connectionSetupRoutes(
     logoutJellyfin: suspend () -> com.beeregg2001.komorebi.data.ConnectionJellyfinSettings = {
         com.beeregg2001.komorebi.data.ConnectionJellyfinSettings()
     },
-    startJellyfinQuick: suspend (JellyfinLoginRequest) -> com.beeregg2001.komorebi.viewmodel.SettingsViewModel.JellyfinQuickConnect = { error("Quick Connect is unavailable") },
-    pollJellyfinQuick: suspend (com.beeregg2001.komorebi.viewmodel.SettingsViewModel.JellyfinQuickConnect) -> Boolean = { error("Quick Connect is unavailable") },
+    startJellyfinQuick: suspend (JellyfinLoginRequest) -> com.beeregg2001.komorebi.data.repository.jellyfin.JellyfinQuickConnect = { error("Quick Connect is unavailable") },
+    pollJellyfinQuick: suspend (com.beeregg2001.komorebi.data.repository.jellyfin.JellyfinQuickConnect) -> Boolean = { error("Quick Connect is unavailable") },
 ) {
     val gson = GsonBuilder().serializeNulls().create()
     get("/connections") {

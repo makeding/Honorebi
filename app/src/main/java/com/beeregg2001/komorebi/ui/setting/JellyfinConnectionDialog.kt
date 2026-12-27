@@ -46,8 +46,8 @@ fun JellyfinConnectionDialog(
     onDismiss: () -> Unit,
     onConnect: suspend (url: String, username: String, password: String, apiToken: String) -> Result<Unit>,
     onDisconnect: () -> Unit,
-    onQuickStart: suspend (String) -> com.beeregg2001.komorebi.viewmodel.SettingsViewModel.JellyfinQuickConnect,
-    onQuickPoll: suspend (com.beeregg2001.komorebi.viewmodel.SettingsViewModel.JellyfinQuickConnect) -> Boolean,
+    onQuickStart: suspend (String) -> com.beeregg2001.komorebi.data.repository.jellyfin.JellyfinQuickConnect,
+    onQuickPoll: suspend (com.beeregg2001.komorebi.data.repository.jellyfin.JellyfinQuickConnect) -> Boolean,
 ) {
     val context = LocalContext.current
     val colors = KomorebiTheme.colors

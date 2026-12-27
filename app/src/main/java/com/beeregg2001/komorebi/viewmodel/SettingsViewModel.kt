@@ -26,24 +26,7 @@ import com.beeregg2001.komorebi.data.network.HeaderProfileTarget
 import com.beeregg2001.komorebi.data.ConnectionSourcePolicy
 import com.beeregg2001.komorebi.data.JellyfinSettingsSnapshot
 import com.beeregg2001.komorebi.data.SettingsRepository
-import com.beeregg2001.komorebi.data.api.interceptor.CloudflareAccessConfiguration
-import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.OkHttpClient
-import okhttp3.Request
-import okhttp3.RequestBody.Companion.toRequestBody
-import javax.inject.Named
-import com.beeregg2001.komorebi.data.local.AppDatabase
-import com.beeregg2001.komorebi.data.sync.RecordSyncEngine
-import com.beeregg2001.komorebi.data.model.StreamQuality
-import com.beeregg2001.komorebi.data.model.CmSkipMode
-import com.beeregg2001.komorebi.data.repository.CacheManager
-import com.beeregg2001.komorebi.data.repository.WatchHistoryRepository
-import com.beeregg2001.komorebi.ui.player.PlaybackQualityCatalog
-import com.beeregg2001.komorebi.util.AppUpdater
-import com.beeregg2001.komorebi.util.UpdateState
-import com.beeregg2001.komorebi.data.auth.HonomiAuthRepository
-import com.beeregg2001.komorebi.data.auth.HonomiSession
-import com.beeregg2001.komorebi.data.model.DeviceAuthRequest
+import com.beeregg2001.komorebi.data.repository.jellyfin.JellyfinAuthService
 import com.beeregg2001.komorebi.data.recordCacheIdentity
 import com.beeregg2001.komorebi.util.SharedGson
 import kotlinx.coroutines.sync.Mutex
@@ -59,26 +42,26 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 import dagger.hilt.android.qualifiers.ApplicationContext
-import io.ktor.server.engine.embeddedServer
-import io.ktor.server.engine.EmbeddedServer
-import io.ktor.server.cio.CIO
-import io.ktor.server.cio.CIOApplicationEngine
-import io.ktor.server.routing.routing
-import io.ktor.server.routing.get
-import io.ktor.server.routing.post
-import io.ktor.server.response.respondText
-import io.ktor.server.request.receiveParameters
-import io.ktor.http.ContentType
-import io.ktor.server.application.call
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import com.beeregg2001.komorebi.setup.*
-import kotlinx.coroutines.flow.asSharedFlow
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
+import okhttp3.OkHttpClient
+import javax.inject.Named
+import com.beeregg2001.komorebi.data.local.AppDatabase
+import com.beeregg2001.komorebi.data.sync.RecordSyncEngine
+import com.beeregg2001.komorebi.data.model.StreamQuality
+import com.beeregg2001.komorebi.data.model.CmSkipMode
+import com.beeregg2001.komorebi.data.repository.CacheManager
+import com.beeregg2001.komorebi.data.repository.WatchHistoryRepository
+import com.beeregg2001.komorebi.ui.player.PlaybackQualityCatalog
+import com.beeregg2001.komorebi.util.AppUpdater
+import com.beeregg2001.komorebi.util.UpdateState
+import com.beeregg2001.komorebi.data.auth.HonomiAuthRepository
+import com.beeregg2001.komorebi.data.auth.HonomiSession
+import com.beeregg2001.komorebi.data.model.DeviceAuthRequest
 
 @Keep
 data class PostRecordingBatch(
@@ -163,6 +146,11 @@ class SettingsViewModel @Inject constructor(
     private val gson get() = SharedGson.instance
     private val connectionUpdateMutex = Mutex()
     internal val screensaverImageStore = ScreensaverImageStore(context, settingsRepository)
+    internal val jellyfinAuthService = JellyfinAuthService(
+        context = context,
+        settingsRepository = settingsRepository,
+        accessOkHttpClient = accessOkHttpClient,
+    )
 
     private val _dynamicQualities = MutableStateFlow<List<StreamQuality>?>(null)
     private val _dataRefreshRevision = MutableStateFlow(0)
@@ -930,270 +918,27 @@ class SettingsViewModel @Inject constructor(
             JellyfinSettingsSnapshot(),
         )
 
-    private fun buildJellyfinAuthHeader(deviceId: String, token: String? = null): String {
-        val device = (android.os.Build.MODEL ?: "Android TV")
-            .replace("\"", "'")
-            .filter { !it.isISOControl() }
-            .ifBlank { "Android TV" }
-        val version = BuildConfig.VERSION_NAME.replace("\"", "'").ifBlank { "1.0.0" }
-        val base = """MediaBrowser Client="Honorebi", Device="$device", DeviceId="$deviceId", Version="$version""""
-        return if (token.isNullOrBlank()) base else """$base, Token="$token""""
-    }
+    suspend fun startJellyfinQuickConnect(
+        rawUrl: String,
+        access: ConnectionHeaderProfiles? = null,
+    ): com.beeregg2001.komorebi.data.repository.jellyfin.JellyfinQuickConnect =
+        jellyfinAuthService.startJellyfinQuickConnect(rawUrl, access)
 
-    private data class JellyfinAuthOutcome(
-        val url: String,
-        val username: String,
-        val userId: String,
-        val accessToken: String,
-        val deviceId: String,
-    )
-
-    data class JellyfinQuickConnect(
-        val code: String,
-        val secret: String,
-        val url: String,
-        val deviceId: String,
-        val access: ConnectionHeaderProfiles?,
-    )
-
-    private suspend fun jellyfinQuickRequest(
-        url: String, deviceId: String, access: ConnectionHeaderProfiles?, path: String, body: String? = null,
-    ): com.google.gson.JsonObject = withContext(Dispatchers.IO) {
-        val builder = Request.Builder().url(url + path)
-            .tag(HeaderProfileBackend::class.java, HeaderProfileBackend(HeaderProfileBackends.JELLYFIN))
-            .tag(CloudflareAccessConfiguration::class.java, effectiveJellyfinAccessConfig(url, access))
-            .header("Authorization", buildJellyfinAuthHeader(deviceId))
-            .header("Accept", "application/json")
-        if (body != null) builder.post(body.toRequestBody("application/json; charset=utf-8".toMediaType()))
-        accessOkHttpClient.newCall(builder.build()).execute().use { response ->
-            val responseBody = response.body.string()
-            if (!response.isSuccessful) throw IllegalStateException(androidx.core.content.ContextCompat.getContextForLanguage(context).getString(R.string.settings_quick_connect_http_error , response.code))
-            ensureNotHtmlResponse(response.header("Content-Type").orEmpty(), responseBody, url)
-            gson.fromJson(responseBody, com.google.gson.JsonObject::class.java)
+    suspend fun pollJellyfinQuickConnect(
+        session: com.beeregg2001.komorebi.data.repository.jellyfin.JellyfinQuickConnect,
+    ): Boolean =
+        jellyfinAuthService.pollJellyfinQuickConnect(session).also { saved ->
+            if (saved) _dataRefreshRevision.value++
         }
-    }
-
-    suspend fun startJellyfinQuickConnect(rawUrl: String, access: ConnectionHeaderProfiles? = null): JellyfinQuickConnect {
-        val url = ConnectionSourcePolicy.normalizeJellyfinUrl(rawUrl)
-        require(url.isNotBlank()) { androidx.core.content.ContextCompat.getContextForLanguage(context).getString(R.string.settings_jellyfin_url_missing) }
-        val deviceId = settingsRepository.getOrCreateJellyfinDeviceId()
-        val result = jellyfinQuickRequest(url, deviceId, access, "/QuickConnect/Initiate", "{}")
-        return JellyfinQuickConnect(result.get("Code").asString, result.get("Secret").asString, url, deviceId, access)
-    }
-
-    suspend fun pollJellyfinQuickConnect(session: JellyfinQuickConnect): Boolean {
-        val encodedSecret = java.net.URLEncoder.encode(session.secret, "UTF-8")
-        val state = jellyfinQuickRequest(session.url, session.deviceId, session.access, "/QuickConnect/Connect?secret=$encodedSecret")
-        if (!state.get("Authenticated").asBoolean) return false
-        val result = jellyfinQuickRequest(session.url, session.deviceId, session.access,
-            "/Users/AuthenticateWithQuickConnect", gson.toJson(mapOf("Secret" to session.secret)))
-        val user = result.getAsJsonObject("User")
-        settingsRepository.saveJellyfinCredentials(
-            url = session.url,
-            username = user.get("Name").asString,
-            userId = user.get("Id").asString,
-            accessToken = result.get("AccessToken").asString,
-            deviceId = session.deviceId,
-            enabled = true,
-        )
-        _dataRefreshRevision.value++
-        return true
-    }
-
-    private fun effectiveJellyfinAccessConfig(
-        normalizedUrl: String,
-        submittedAccess: ConnectionHeaderProfiles? = null,
-    ): CloudflareAccessConfiguration {
-        val base = settingsRepository.cloudflareAccessConfiguration.value
-        val config = base.headerProfiles
-        val profiles = submittedAccess?.resolve(config?.settings ?: HeaderProfileSettings(), context)
-            ?: config?.settings ?: HeaderProfileSettings()
-        return base.copy(
-            headerProfiles = HeaderProfileConfiguration(profiles,
-                config?.targets.orEmpty().filterNot { it.backend == HeaderProfileBackends.JELLYFIN } +
-                    HeaderProfileTarget(HeaderProfileBackends.JELLYFIN, normalizedUrl)),
-        )
-    }
-
-    private fun ensureNotHtmlResponse(contentType: String, body: String, normalizedUrl: String) {
-        if (contentType.contains("text/html", ignoreCase = true) || body.trimStart().startsWith("<")) {
-            Log.w("SettingsViewModel", "Jellyfin returned HTML instead of JSON for $normalizedUrl (possible Cloudflare Access redirect)")
-            throw IllegalStateException(androidx.core.content.ContextCompat.getContextForLanguage(context).getString(R.string.settings_jellyfin_html_response))
-        }
-    }
-
-    private suspend fun authenticateJellyfinCredentials(
-        serverUrl: String,
-        username: String,
-        password: String,
-        apiToken: String,
-        submittedAccess: ConnectionHeaderProfiles? = null,
-    ): JellyfinAuthOutcome = withContext(Dispatchers.IO) {
-        val normalizedUrl = ConnectionSourcePolicy.normalizeJellyfinUrl(serverUrl)
-        require(normalizedUrl.isNotBlank()) {
-            androidx.core.content.ContextCompat.getContextForLanguage(context).getString(R.string.settings_jellyfin_invalid_url_example)
-        }
-        val cleanToken = apiToken.trim()
-        val cleanUser = username.trim()
-        require(cleanToken.isNotBlank() || cleanUser.isNotBlank()) {
-            androidx.core.content.ContextCompat.getContextForLanguage(context).getString(R.string.settings_jellyfin_missing_credentials)
-        }
-        val deviceId = settingsRepository.getOrCreateJellyfinDeviceId()
-        val accessConfig = effectiveJellyfinAccessConfig(normalizedUrl, submittedAccess)
-        try {
-            if (cleanToken.isNotBlank()) {
-                val (resolvedUser, resolvedUserId) = verifyJellyfinApiToken(
-                    normalizedUrl = normalizedUrl,
-                    deviceId = deviceId,
-                    token = cleanToken,
-                    fallbackUsername = cleanUser,
-                    accessConfig = accessConfig,
-                )
-                JellyfinAuthOutcome(
-                    url = normalizedUrl,
-                    username = resolvedUser,
-                    userId = resolvedUserId,
-                    accessToken = cleanToken,
-                    deviceId = deviceId,
-                )
-            } else {
-                val payload = gson.toJson(mapOf("Username" to cleanUser, "Pw" to password))
-                val request = Request.Builder()
-                    .url("$normalizedUrl/Users/AuthenticateByName")
-                    .tag(HeaderProfileBackend::class.java, HeaderProfileBackend(HeaderProfileBackends.JELLYFIN))
-                    .tag(CloudflareAccessConfiguration::class.java, accessConfig)
-                    .header("Authorization", buildJellyfinAuthHeader(deviceId))
-                    .header("Accept", "application/json")
-                    .post(payload.toRequestBody("application/json; charset=utf-8".toMediaType()))
-                    .build()
-                accessOkHttpClient.newCall(request).execute().use { response ->
-                    if (!response.isSuccessful) {
-                        Log.w("SettingsViewModel", "Jellyfin AuthenticateByName failed: HTTP ${response.code} for $normalizedUrl")
-                        throw IllegalStateException(
-                            when (response.code) {
-                                400, 401, 403 -> androidx.core.content.ContextCompat.getContextForLanguage(context).getString(R.string.settings_jellyfin_invalid_credentials)
-                                404 -> androidx.core.content.ContextCompat.getContextForLanguage(context).getString(R.string.settings_jellyfin_server_not_found)
-                                else -> androidx.core.content.ContextCompat.getContextForLanguage(context).getString(R.string.settings_jellyfin_http_error , response.code)
-                            }
-                        )
-                    }
-                    val contentType = response.header("Content-Type").orEmpty()
-                    val body = response.body.string()
-                    ensureNotHtmlResponse(contentType, body, normalizedUrl)
-                    val mapType = object : TypeToken<Map<String, Any?>>() {}.type
-                    val parsed = gson.fromJson<Map<String, Any?>>(body, mapType)
-                        ?: throw IllegalStateException(androidx.core.content.ContextCompat.getContextForLanguage(context).getString(R.string.settings_jellyfin_invalid_response))
-                    val accessToken = (parsed["AccessToken"] as? String)?.trim().orEmpty()
-                    if (accessToken.isBlank()) {
-                        throw IllegalStateException(androidx.core.content.ContextCompat.getContextForLanguage(context).getString(R.string.settings_jellyfin_missing_access_token))
-                    }
-                    @Suppress("UNCHECKED_CAST")
-                    val userMap = parsed["User"] as? Map<String, Any?>
-                    val resolvedUserId = (userMap?.get("Id") as? String).orEmpty()
-                    val resolvedUsername = (userMap?.get("Name") as? String)?.ifBlank { cleanUser } ?: cleanUser
-                    JellyfinAuthOutcome(
-                        url = normalizedUrl,
-                        username = resolvedUsername,
-                        userId = resolvedUserId,
-                        accessToken = accessToken,
-                        deviceId = deviceId,
-                    )
-                }
-            }
-        } catch (cancelled: kotlinx.coroutines.CancellationException) {
-            throw cancelled
-        } catch (e: IllegalArgumentException) {
-            throw e
-        } catch (e: IllegalStateException) {
-            throw e
-        } catch (e: com.google.gson.JsonSyntaxException) {
-            Log.w("SettingsViewModel", "Jellyfin response JSON parse failed for $normalizedUrl", e)
-            throw IllegalStateException(androidx.core.content.ContextCompat.getContextForLanguage(context).getString(R.string.settings_jellyfin_invalid_response))
-        } catch (e: java.io.IOException) {
-            Log.w("SettingsViewModel", "Jellyfin I/O error for $normalizedUrl", e)
-            throw IllegalStateException(androidx.core.content.ContextCompat.getContextForLanguage(context).getString(R.string.settings_jellyfin_network_error))
-        } catch (e: Exception) {
-            Log.w("SettingsViewModel", "Jellyfin unexpected auth error for $normalizedUrl", e)
-            throw IllegalStateException(androidx.core.content.ContextCompat.getContextForLanguage(context).getString(R.string.settings_jellyfin_connect_error))
-        }
-    }
 
     suspend fun connectJellyfin(
         serverUrl: String,
         username: String,
         password: String,
         apiToken: String = "",
-    ): Result<JellyfinSettingsSnapshot> = withContext(Dispatchers.IO) {
-        runCatching {
-            val outcome = authenticateJellyfinCredentials(serverUrl, username, password, apiToken)
-            settingsRepository.saveJellyfinCredentials(
-                url = outcome.url,
-                username = outcome.username,
-                userId = outcome.userId,
-                accessToken = outcome.accessToken,
-                deviceId = outcome.deviceId,
-                enabled = true,
-            ).also { _dataRefreshRevision.value++ }
-        }
-    }
-
-    private fun verifyJellyfinApiToken(
-        normalizedUrl: String,
-        deviceId: String,
-        token: String,
-        fallbackUsername: String,
-        accessConfig: CloudflareAccessConfiguration = effectiveJellyfinAccessConfig(normalizedUrl),
-    ): Pair<String, String> {
-        val meRequest = Request.Builder()
-            .url("$normalizedUrl/Users/Me")
-            .tag(HeaderProfileBackend::class.java, HeaderProfileBackend(HeaderProfileBackends.JELLYFIN))
-            .tag(CloudflareAccessConfiguration::class.java, accessConfig)
-            .header("Authorization", buildJellyfinAuthHeader(deviceId, token))
-            .header("Accept", "application/json")
-            .get()
-            .build()
-        accessOkHttpClient.newCall(meRequest).execute().use { response ->
-            if (response.isSuccessful) {
-                val contentType = response.header("Content-Type").orEmpty()
-                val body = response.body.string()
-                ensureNotHtmlResponse(contentType, body, normalizedUrl)
-                val mapType = object : TypeToken<Map<String, Any?>>() {}.type
-                val parsed = runCatching { gson.fromJson<Map<String, Any?>>(body, mapType) }.getOrNull()
-                val name = (parsed?.get("Name") as? String)?.takeIf { it.isNotBlank() }
-                    ?: fallbackUsername.ifBlank { "API Key" }
-                val id = (parsed?.get("Id") as? String).orEmpty()
-                return name to id
-            }
-            if (response.code == 401 || response.code == 403) {
-                Log.w("SettingsViewModel", "Jellyfin /Users/Me rejected token: HTTP ${response.code} for $normalizedUrl")
-                throw IllegalStateException(androidx.core.content.ContextCompat.getContextForLanguage(context).getString(R.string.settings_jellyfin_invalid_api_token))
-            }
-        }
-        val infoRequest = Request.Builder()
-            .url("$normalizedUrl/System/Info")
-            .tag(HeaderProfileBackend::class.java, HeaderProfileBackend(HeaderProfileBackends.JELLYFIN))
-            .tag(CloudflareAccessConfiguration::class.java, accessConfig)
-            .header("Authorization", buildJellyfinAuthHeader(deviceId, token))
-            .header("Accept", "application/json")
-            .get()
-            .build()
-        accessOkHttpClient.newCall(infoRequest).execute().use { response ->
-            if (!response.isSuccessful) {
-                Log.w("SettingsViewModel", "Jellyfin /System/Info failed: HTTP ${response.code} for $normalizedUrl")
-                throw IllegalStateException(
-                    when (response.code) {
-                        401, 403 -> androidx.core.content.ContextCompat.getContextForLanguage(context).getString(R.string.settings_jellyfin_invalid_api_token)
-                        404 -> androidx.core.content.ContextCompat.getContextForLanguage(context).getString(R.string.settings_jellyfin_server_not_found)
-                        else -> androidx.core.content.ContextCompat.getContextForLanguage(context).getString(R.string.settings_jellyfin_http_error , response.code)
-                    }
-                )
-            }
-            val contentType = response.header("Content-Type").orEmpty()
-            val body = response.body.string()
-            ensureNotHtmlResponse(contentType, body, normalizedUrl)
-            return fallbackUsername.ifBlank { "API Key" } to ""
-        }
-    }
+    ): Result<JellyfinSettingsSnapshot> =
+        jellyfinAuthService.connectJellyfin(serverUrl, username, password, apiToken)
+            .onSuccess { _dataRefreshRevision.value++ }
 
     fun updateJellyfinUrl(rawUrl: String) = viewModelScope.launch(Dispatchers.IO) {
         val before = settingsRepository.jellyfinSettingsSnapshot()
@@ -1454,412 +1199,45 @@ class SettingsViewModel @Inject constructor(
         settingsRepository.saveString(SettingsRepository.LAUNCHER_APP_COLUMNS, value)
     }
 
-    private var ktorServer: EmbeddedServer<CIOApplicationEngine, CIOApplicationEngine.Configuration>? = null
-    private val ktorServerMutex = kotlinx.coroutines.sync.Mutex()
-    private val _localIpAddress = MutableStateFlow(getLocalIpAddress())
-    val localIpAddress: StateFlow<String> = _localIpAddress
+    internal val setupWebServerController = SetupWebServerController(
+        context = context,
+        settingsRepository = settingsRepository,
+        jellyfinAuthService = jellyfinAuthService,
+        screensaverImageStore = screensaverImageStore,
+        coroutineScope = viewModelScope,
+        connectionUpdateMutex = connectionUpdateMutex,
+        onDataChanged = { _dataRefreshRevision.value++ },
+        onConnectionConfigurationChanged = ::connectionConfigurationChanged,
+        currentHonomiUserName = { honomiSession.value?.userName },
+        createHonomiPairing = ::createHonomiPairing,
+        pollHonomiPairing = { pairing, isActive ->
+            honomiAuthRepository.get().pollPairing(pairing, isActive)
+        },
+        onHonomiPaired = { viewModelScope.launch { watchHistoryRepository.syncWithServer() } },
+        onHonomiLogout = ::logoutHonomi,
+    )
 
-    private val _connectionSetupState = MutableStateFlow(com.beeregg2001.komorebi.setup.ConnectionSetupUiState())
-    val connectionSetupState = _connectionSetupState.asStateFlow()
+    val localIpAddress: StateFlow<String> = setupWebServerController.localIpAddress
+    val connectionSetupState: StateFlow<ConnectionSetupUiState> =
+        setupWebServerController.connectionSetupState
 
-    fun startConnectionSetup(source: String? = null) {
-        _connectionSetupState.value.session?.revoke()
-        _connectionSetupState.value = ConnectionSetupUiState(ConnectionSetupSession(source = source))
-        startGeminiLocalServer(
-            errorMessage = androidx.core.content.ContextCompat.getContextForLanguage(context).getString(R.string.settings_setup_page_open_error)
-        )
-    }
+    fun startConnectionSetup(source: String? = null) =
+        setupWebServerController.startConnectionSetup(source)
 
-    fun startScreensaverSetup() {
-        _connectionSetupState.value.session?.revoke()
-        _connectionSetupState.value = ConnectionSetupUiState(ConnectionSetupSession(source = "SCREENSAVER"))
-        startGeminiLocalServer(
-            errorMessage = androidx.core.content.ContextCompat.getContextForLanguage(context).getString(R.string.settings_screensaver_page_open_error)
-        )
-    }
-
-    private suspend fun testJellyfinConnection(
-        req: com.beeregg2001.komorebi.setup.JellyfinConnectionTestRequest,
-    ): com.beeregg2001.komorebi.setup.JellyfinConnectionTestResult = withContext(Dispatchers.IO) {
-        val normalizedUrl = ConnectionSourcePolicy.normalizeJellyfinUrl(req.url)
-        if (normalizedUrl.isBlank()) {
-            return@withContext com.beeregg2001.komorebi.setup.JellyfinConnectionTestResult(
-                ok = false,
-                code = "INVALID_URL",
-                message = androidx.core.content.ContextCompat.getContextForLanguage(context).getString(R.string.settings_jellyfin_invalid_url_example),
-            )
-        }
-        val hasNewSecret = !req.apiToken.isNullOrBlank() || req.password != null
-        val stored = settingsRepository.jellyfinSettingsSnapshot()
-        val existingMatches = stored.url == normalizedUrl && stored.accessToken.isNotBlank() &&
-            (req.username.isBlank() || stored.username == req.username.trim())
-        return@withContext try {
-            if (hasNewSecret || (!existingMatches && req.username.isNotBlank())) {
-                val outcome = authenticateJellyfinCredentials(
-                    serverUrl = normalizedUrl,
-                    username = req.username,
-                    password = req.password.orEmpty(),
-                    apiToken = req.apiToken.orEmpty(),
-                )
-                com.beeregg2001.komorebi.setup.JellyfinConnectionTestResult(
-                    ok = true,
-                    username = outcome.username,
-                    message = androidx.core.content.ContextCompat.getContextForLanguage(context).getString(R.string.settings_jellyfin_connection_success , outcome.username),
-                )
-            } else if (existingMatches) {
-                val deviceId = settingsRepository.getOrCreateJellyfinDeviceId()
-                val (resolvedUser, _) = verifyJellyfinApiToken(
-                    normalizedUrl = normalizedUrl,
-                    deviceId = deviceId,
-                    token = stored.accessToken,
-                    fallbackUsername = stored.username,
-                    accessConfig = effectiveJellyfinAccessConfig(normalizedUrl),
-                )
-                com.beeregg2001.komorebi.setup.JellyfinConnectionTestResult(
-                    ok = true,
-                    username = resolvedUser,
-                    message = androidx.core.content.ContextCompat.getContextForLanguage(context).getString(R.string.settings_jellyfin_connection_success_resolved , resolvedUser),
-                )
-            } else {
-                com.beeregg2001.komorebi.setup.JellyfinConnectionTestResult(
-                    ok = false,
-                    code = "CREDENTIALS_REQUIRED",
-                    message = androidx.core.content.ContextCompat.getContextForLanguage(context).getString(R.string.settings_jellyfin_missing_credentials),
-                )
-            }
-        } catch (cancelled: kotlinx.coroutines.CancellationException) {
-            throw cancelled
-        } catch (e: Exception) {
-            com.beeregg2001.komorebi.setup.JellyfinConnectionTestResult(
-                ok = false,
-                code = "JELLYFIN_AUTH_FAILED",
-                message = e.message ?: androidx.core.content.ContextCompat.getContextForLanguage(context).getString(R.string.settings_jellyfin_connection_failed),
-            )
-        }
-    }
-
-    private suspend fun loginJellyfinFromSetup(
-        req: com.beeregg2001.komorebi.setup.JellyfinLoginRequest,
-    ): com.beeregg2001.komorebi.data.ConnectionJellyfinSettings = connectionUpdateMutex.withLock {
-        val outcome = try {
-            authenticateJellyfinCredentials(
-                serverUrl = req.url,
-                username = req.username,
-                password = req.password.orEmpty(),
-                apiToken = "",
-                submittedAccess = req.headerProfiles,
-            )
-        } catch (cancelled: kotlinx.coroutines.CancellationException) {
-            throw cancelled
-        } catch (e: Exception) {
-            throw IllegalArgumentException(e.message ?: androidx.core.content.ContextCompat.getContextForLanguage(context).getString(R.string.settings_jellyfin_connection_failed))
-        }
-        val active = _connectionSetupState.value.session ?: throw SetupExpiredException()
-        if (!active.accepts(active.token) || _connectionSetupState.value.session !== active) {
-            throw SetupExpiredException()
-        }
-        settingsRepository.saveJellyfinCredentials(
-            url = outcome.url,
-            username = outcome.username,
-            userId = outcome.userId,
-            accessToken = outcome.accessToken,
-            enabled = true,
-        )
-        _dataRefreshRevision.value++
-        com.beeregg2001.komorebi.data.ConnectionJellyfinSettings(
-            enabled = true,
-            url = outcome.url,
-            username = outcome.username,
-            tokenConfigured = true,
-        )
-    }
-
-    private suspend fun logoutJellyfinFromSetup(): com.beeregg2001.komorebi.data.ConnectionJellyfinSettings = connectionUpdateMutex.withLock {
-        val active = _connectionSetupState.value.session ?: throw SetupExpiredException()
-        if (!active.accepts(active.token) || _connectionSetupState.value.session !== active) {
-            throw SetupExpiredException()
-        }
-        settingsRepository.clearJellyfinCredentials(keepUrl = true)
-        _dataRefreshRevision.value++
-        settingsRepository.connectionSettings().jellyfin
-    }
-
-    private suspend fun saveWebConnectionSettings(snapshot: com.beeregg2001.komorebi.data.ConnectionSettingsSnapshot): com.beeregg2001.komorebi.data.ConnectionSettingsSnapshot = connectionUpdateMutex.withLock {
-        val before = settingsRepository.connectionSettings()
-        val beforeJellyfin = settingsRepository.jellyfinSettingsSnapshot()
-        if (settingsRepository.recordCacheOwner.first() == null) {
-            settingsRepository.setRecordCacheOwner(before.recordCacheIdentity() ?: "unowned")
-        }
-        var preparedSnapshot = snapshot
-        var resolvedJellyfinUserId: String? = null
-        val submittedJellyfin = snapshot.jellyfin
-        val jellyfinRawUrl = submittedJellyfin.url.trim()
-        if (jellyfinRawUrl.isEmpty()) {
-            preparedSnapshot = snapshot.copy(
-                jellyfin = com.beeregg2001.komorebi.data.ConnectionJellyfinSettings(
-                    enabled = false,
-                    url = "",
-                    username = "",
-                    password = null,
-                    apiToken = "",
-                ),
-            )
-        } else {
-            val normalizedUrl = ConnectionSourcePolicy.normalizeJellyfinUrl(jellyfinRawUrl)
-            require(normalizedUrl.isNotBlank()) {
-                androidx.core.content.ContextCompat.getContextForLanguage(context).getString(R.string.settings_jellyfin_invalid_url_example)
-            }
-            val submittedToken = submittedJellyfin.apiToken?.trim()
-            val submittedPassword = submittedJellyfin.password
-            val hasNewToken = !submittedToken.isNullOrBlank()
-            val hasNewPassword = submittedPassword != null
-            val existingMatches = beforeJellyfin.url == normalizedUrl &&
-                beforeJellyfin.accessToken.isNotBlank() &&
-                (submittedJellyfin.username.isBlank() || beforeJellyfin.username == submittedJellyfin.username.trim())
-            if (!submittedJellyfin.enabled) {
-                if (existingMatches && beforeJellyfin.enabled) {
-                    resolvedJellyfinUserId = beforeJellyfin.userId
-                    preparedSnapshot = snapshot.copy(
-                        jellyfin = submittedJellyfin.copy(
-                            enabled = true,
-                            url = normalizedUrl,
-                            username = beforeJellyfin.username,
-                            password = null,
-                            apiToken = null,
-                        ),
-                    )
-                } else {
-                    preparedSnapshot = snapshot.copy(
-                        jellyfin = com.beeregg2001.komorebi.data.ConnectionJellyfinSettings(
-                            enabled = false,
-                            url = normalizedUrl,
-                            username = "",
-                            password = null,
-                            apiToken = "",
-                        ),
-                    )
-                }
-            } else if (hasNewToken ||
-                (hasNewPassword && (submittedPassword.isNotEmpty() || !existingMatches)) ||
-                (!existingMatches && submittedJellyfin.username.isNotBlank())
-            ) {
-                val outcome = try {
-                    authenticateJellyfinCredentials(
-                        serverUrl = normalizedUrl,
-                        username = submittedJellyfin.username,
-                        password = submittedPassword.orEmpty(),
-                        apiToken = submittedToken.orEmpty(),
-                        submittedAccess = snapshot.headerProfiles,
-                    )
-                } catch (cancelled: kotlinx.coroutines.CancellationException) {
-                    throw cancelled
-                } catch (e: Exception) {
-                    throw IllegalArgumentException(e.message ?: androidx.core.content.ContextCompat.getContextForLanguage(context).getString(R.string.settings_jellyfin_connection_failed))
-                }
-                resolvedJellyfinUserId = outcome.userId
-                preparedSnapshot = snapshot.copy(
-                    jellyfin = submittedJellyfin.copy(
-                        url = outcome.url,
-                        username = outcome.username,
-                        password = null,
-                        apiToken = outcome.accessToken,
-                    ),
-                )
-            } else if (existingMatches && submittedToken == null) {
-                resolvedJellyfinUserId = beforeJellyfin.userId
-                preparedSnapshot = snapshot.copy(
-                    jellyfin = submittedJellyfin.copy(
-                        url = normalizedUrl,
-                        username = beforeJellyfin.username,
-                        password = null,
-                        apiToken = null,
-                    ),
-                )
-            } else {
-                preparedSnapshot = snapshot.copy(
-                    jellyfin = com.beeregg2001.komorebi.data.ConnectionJellyfinSettings(
-                        enabled = false,
-                        url = normalizedUrl,
-                        username = "",
-                        password = null,
-                        apiToken = "",
-                    ),
-                )
-            }
-        }
-        val active = _connectionSetupState.value.session ?: throw SetupExpiredException()
-        val saved = settingsRepository.saveConnectionSettings(preparedSnapshot, jellyfinUserId = resolvedJellyfinUserId) {
-            if (!active.accepts(active.token) || _connectionSetupState.value.session !== active) throw SetupExpiredException()
-        }
-        connectionConfigurationChanged(before, saved)
-        if (before.jellyfin != saved.jellyfin || resolvedJellyfinUserId != null) {
-            _dataRefreshRevision.value++
-        }
-        saved.copy(account = com.beeregg2001.komorebi.data.ConnectionAccountSettings(honomiSession.value?.userName))
-    }
+    fun startScreensaverSetup() =
+        setupWebServerController.startScreensaverSetup()
 
     fun startGeminiLocalServer(
-        errorMessage: String = androidx.core.content.ContextCompat.getContextForLanguage(context).getString(R.string.settings_setup_page_open_error)
-    ) {
-        val session = _connectionSetupState.value.session
-            ?: ConnectionSetupSession().also { _connectionSetupState.value = ConnectionSetupUiState(it) }
-        _localIpAddress.value = getLocalIpAddress()
+        errorMessage: String = androidx.core.content.ContextCompat.getContextForLanguage(context)
+            .getString(R.string.settings_setup_page_open_error),
+    ) = setupWebServerController.startGeminiLocalServer(errorMessage)
 
-        viewModelScope.launch(Dispatchers.IO) {
-            ktorServerMutex.withLock {
-                if (!session.accepts(session.token) || _connectionSetupState.value.session !== session) {
-                    return@withLock
-                }
-                if (ktorServer != null) return@withLock
-                try {
-                    ktorServer = embeddedServer(CIO, port = 8081) {
-                        routing {
-                            connectionSetupRoutes(
-                                context = context,
-                                session = { _connectionSetupState.value.session },
-                                read = { settingsRepository.connectionSettings().copy(account = com.beeregg2001.komorebi.data.ConnectionAccountSettings(honomiSession.value?.userName)) },
-                                save = { saveWebConnectionSettings(it) },
-                                readAsset = { path -> context.assets.open(path).use { it.readBytes() } },
-                                testSmb = { req ->
-                                    val password = req.password ?: settingsRepository.storedSmbPassword(req.id)
-                                    com.beeregg2001.komorebi.ui.video.smb.SmbConnectionTester.test(
-                                        req.ip, req.port, req.user, password,
-                                    )
-                                },
-                                testJellyfin = { req -> testJellyfinConnection(req) },
-                                loginJellyfin = { req -> loginJellyfinFromSetup(req) },
-                                logoutJellyfin = { logoutJellyfinFromSetup() },
-                                startJellyfinQuick = { req -> startJellyfinQuickConnect(req.url, req.headerProfiles) },
-                                pollJellyfinQuick = { quick -> pollJellyfinQuickConnect(quick) },
-                            )
-                            screensaverSetupRoutes(
-                                session = { _connectionSetupState.value.session },
-                                store = screensaverImageStore,
-                                readAsset = { path -> context.assets.open(path).use { it.readBytes() } },
-                            )
-                            get("/") { call.respondText(getSetupHtml(), ContentType.Text.Html) }
-                            post("/submit") {
-                                val active = _connectionSetupState.value.session
-                                if (active == null) { call.setupExpired(context); return@post }
-                                try {
-                                    active.authorized(call.request.headers["X-Setup-Token"]) {
-                                        val form = call.receiveParameters()
-                                        val key = form["api_key"].orEmpty()
-                                        require(key.isNotBlank()) { "APIキーを入力してください。" }
-                                        if (!active.accepts(active.token)) throw SetupExpiredException()
-                                        settingsRepository.saveString(SettingsRepository.GEMINI_API_KEY, key)
-                                    }
-                                    call.respondText("保存しました。", ContentType.Text.Plain)
-                                } catch (error: Exception) { call.setupFailure(context, error) }
-                            }
-                            connectionAccountRoutes(
-                                context = context,
-                                session = { _connectionSetupState.value.session },
-                                account = { com.beeregg2001.komorebi.data.ConnectionAccountSettings(honomiSession.value?.userName) },
-                                origin = {
-                                    val config = settingsRepository.connectionSettings().sources.first { it.id == "KONOMITV" }
-                                    require(config.host.isNotBlank()) { "KonomiTV の接続先を保存してからログインしてください。" }
-                                    "${config.host}:${config.port}"
-                                },
-                                create = { createHonomiPairing().getOrThrow() },
-                                poll = { pairing, active ->
-                                    honomiAuthRepository.get().pollPairing(pairing) { active.accepts(active.token) }.getOrThrow()?.let {
-                                        viewModelScope.launch { watchHistoryRepository.syncWithServer() }
-                                        com.beeregg2001.komorebi.data.ConnectionAccountSettings(it.userName)
-                                    }
-                                },
-                                logout = { logoutHonomi() },
-                            )
-                        }
-                    }.start(wait = false)
-                    Log.i("SettingsViewModel", "Started Local Server on port 8081")
-                } catch (error: kotlinx.coroutines.CancellationException) {
-                    throw error
-                } catch (error: Exception) {
-                    ktorServer = null
-                    session.revoke()
-                    if (_connectionSetupState.value.session === session) {
-                        _connectionSetupState.value = com.beeregg2001.komorebi.setup.ConnectionSetupUiState(
-                            error = errorMessage,
-                        )
-                    }
-                    Log.e("SettingsViewModel", "Failed to start Local Server", error)
-                }
-            }
-        }
-    }
-
-    fun stopGeminiLocalServer() {
-        _connectionSetupState.value.session?.revoke()
-        _connectionSetupState.value = com.beeregg2001.komorebi.setup.ConnectionSetupUiState()
-        viewModelScope.launch(Dispatchers.IO) {
-            ktorServerMutex.withLock {
-                val stopping = ktorServer
-                ktorServer = null
-                stopping?.stop(gracePeriodMillis = 500, timeoutMillis = 1000)
-                Log.i("SettingsViewModel", "Stopped Local Server")
-            }
-        }
-    }
+    fun stopGeminiLocalServer() =
+        setupWebServerController.stopGeminiLocalServer()
 
     override fun onCleared() {
-        _connectionSetupState.value.session?.revoke()
-        _connectionSetupState.value = com.beeregg2001.komorebi.setup.ConnectionSetupUiState()
-        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.IO).launch {
-            ktorServerMutex.withLock {
-                val stopping = ktorServer
-                ktorServer = null
-                stopping?.stop(gracePeriodMillis = 0, timeoutMillis = 1000)
-            }
-        }
+        setupWebServerController.shutdown()
         super.onCleared()
-    }
-
-    private fun getLocalIpAddress(): String {
-        try {
-            val interfaces = java.net.NetworkInterface.getNetworkInterfaces()
-            for (intf in interfaces) {
-                for (addr in intf.inetAddresses) {
-                    if (!addr.isLoopbackAddress && addr is java.net.Inet4Address) return addr.hostAddress
-                        ?: ""
-                }
-            }
-        } catch (e: Exception) {
-        }
-        return "127.0.0.1"
-    }
-
-    private fun getSetupHtml(): String {
-        return """
-            <!DOCTYPE html>
-            <html lang="ja">
-            <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>AIコンシェルジュ設定</title>
-                <style>body { font-family: sans-serif; background-color: #f0f2f5; display: flex; justify-content: center; padding: 20px; } .card { background: white; padding: 30px; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.1); width: 100%; max-width: 500px;} h2 { color: #1a73e8; text-align: center; } .step { background: #e8f0fe; padding: 15px; border-radius: 8px; margin-bottom: 20px; } .btn { display: block; width: 100%; padding: 15px; background: #34a853; color: white; text-align: center; text-decoration: none; border-radius: 8px; font-weight: bold; font-size: 16px; margin-top: 10px; box-sizing: border-box; } input { width: 100%; padding: 15px; margin: 10px 0; border: 2px solid #ccc; border-radius: 8px; box-sizing: border-box; font-size: 16px; } button { width: 100%; padding: 15px; background: #1a73e8; color: white; border: none; border-radius: 8px; font-size: 16px; font-weight: bold; cursor: pointer; }</style>
-            </head>
-            <body>
-                <div class="card"><h2>AIコンシェルジュ連携</h2>
-                    <div class="step"><p><b>Step 1:</b> 以下のボタンからGoogle AI Studioを開き、APIキー(AIzaSy...)を作成してコピーしてください。</p><a href="https://aistudio.google.com/app/apikey" target="_blank" class="btn">GoogleからAPIキーを取得</a></div>
-                    <div class="step"><p><b>Step 2:</b> コピーしたAPIキーを下に貼り付けて、送信ボタンを押してください。</p>
-                        <form id="setup-form"><input type="password" name="api_key" placeholder="AIzaSy..." required><button type="submit">テレビに送信する</button></form><p id="result" role="status"></p>
-                        <script>
-                        const token = location.hash.slice(1);
-                        const form = document.getElementById('setup-form');
-                        const result = document.getElementById('result');
-                        if (!token) { result.textContent = 'テレビで設定ページを開き直してください。'; form.querySelector('button').disabled = true; }
-                        form.addEventListener('submit', async (event) => {
-                            event.preventDefault(); const button = form.querySelector('button'); button.disabled = true;
-                            try {
-                                const response = await fetch('/submit', {method: 'POST', headers: {'X-Setup-Token': token}, body: new URLSearchParams(new FormData(form))});
-                                if (!response.ok) { const error = await response.json(); throw new Error(error.message); }
-                                result.textContent = await response.text();
-                            } catch (error) { result.textContent = error.message || '保存できませんでした。再試行してください。'; }
-                            finally { button.disabled = false; }
-                        });
-                        </script>
-                    </div>
-                </div>
-            </body></html>
-        """.trimIndent()
     }
 
 }
