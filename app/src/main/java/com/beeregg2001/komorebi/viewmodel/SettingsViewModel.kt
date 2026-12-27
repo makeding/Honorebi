@@ -466,7 +466,7 @@ class SettingsViewModel @Inject constructor(
         settingsRepository.remoteVolumeControlMode.stateIn(
             viewModelScope,
             SharingStarted.Eagerly,
-            com.beeregg2001.komorebi.data.remote.RemoteVolumeControlMode.VOLUME_KEYS,
+            com.beeregg2001.komorebi.data.remote.RemoteVolumeControlMode.DIRECT,
         )
     val isSettingsInitialized: StateFlow<Boolean> = settingsRepository.isInitialized.stateIn(
         viewModelScope,

@@ -20,7 +20,7 @@ enum class RemoteVolumeControlMode(@StringRes val labelRes: Int) {
         fun fromPreference(value: String?): RemoteVolumeControlMode = when (value) {
             DIRECT.name -> DIRECT
             VOLUME_KEYS.name -> VOLUME_KEYS
-            else -> VOLUME_KEYS
+            else -> DIRECT
         }
     }
 }

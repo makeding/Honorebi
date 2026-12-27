@@ -217,7 +217,7 @@ class HonomiRemoteControlClient @Inject constructor(
     private var cachedArtworkDataUrl: String? = null
     private var inputSources: JsonArray? = null
     private var accessMode = CastAccessMode.ACCOUNT
-    private var volumeControlMode = RemoteVolumeControlMode.VOLUME_KEYS
+    private var volumeControlMode = RemoteVolumeControlMode.DIRECT
     private var sourceCommandResult: JsonObject? = null
 
     fun reportInputSignal(sourceId: String, status: String, reason: String? = null) {

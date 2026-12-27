@@ -105,7 +105,7 @@ fun RootSystemMediaSessionHost(
     isPlaybackSwitching: Boolean,
     remoteControlClient: HonomiRemoteControlClient,
     jellyfinRemoteControlClient: JellyfinRemoteControlClient,
-    remoteVolumeControlMode: RemoteVolumeControlMode = RemoteVolumeControlMode.VOLUME_KEYS,
+    remoteVolumeControlMode: RemoteVolumeControlMode = RemoteVolumeControlMode.DIRECT,
     backgroundAudioPlaybackEnabled: Boolean = false,
     isDeviceInteractive: Boolean = true,
     isDeviceInteractiveFlow: StateFlow<Boolean>? = null,

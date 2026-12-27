@@ -62,6 +62,14 @@ class RemoteVolumeControllerTest {
     }
 
     @Test
+    fun defaultPreferenceModeIsDirect() {
+        assertEquals(RemoteVolumeControlMode.DIRECT, RemoteVolumeControlMode.fromPreference(null))
+        assertEquals(RemoteVolumeControlMode.DIRECT, RemoteVolumeControlMode.fromPreference("UNKNOWN"))
+        assertEquals(RemoteVolumeControlMode.VOLUME_KEYS, RemoteVolumeControlMode.fromPreference("VOLUME_KEYS"))
+        assertEquals(RemoteVolumeControlMode.DIRECT, RemoteVolumeControlMode.fromPreference("DIRECT"))
+    }
+
+    @Test
     fun directModeSetsStreamVolumeImmediately() = runTest {
         val backend = FakeSystemVolumeBackend(minVolume = 0, maxVolume = 20, volume = 4)
         val notifications = mutableListOf<Pair<Int, Boolean>>()
