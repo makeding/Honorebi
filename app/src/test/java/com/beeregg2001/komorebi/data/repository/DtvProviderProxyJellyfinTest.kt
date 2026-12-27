@@ -29,6 +29,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
+import java.util.concurrent.TimeUnit
 
 @RunWith(RobolectricTestRunner::class)
 @Config(application = Application::class, sdk = [28])
@@ -255,6 +256,63 @@ class DtvProviderProxyJellyfinTest {
         val response = proxy.getChannels()
         assertEquals(listOf("jellyfin-ch9"), response.iptv.orEmpty().map { it.id })
         assertEquals(0, konomiServer.requestCount)
+    }
+
+    @Test
+    fun getChannels_timesOutSlowDirectJellyfinAndReturnsPrimaryChannels() = runBlocking {
+        configureKonomi()
+        configureJellyfin()
+        proxy.directJellyfinChannelsTimeoutMs = 200L
+
+        konomiServer.enqueue(
+            MockResponse()
+                .setResponseCode(200)
+                .setBody(
+                    """
+                    {
+                      "GR": [
+                        {
+                          "id": "gr011",
+                          "display_channel_id": "gr011",
+                          "name": "NHK総合",
+                          "type": "GR",
+                          "channel_number": "011",
+                          "is_watchable": true,
+                          "is_display": true
+                        }
+                      ],
+                      "IPTV": [
+                        {
+                          "id": "jellyfin-ch3",
+                          "display_channel_id": "jellyfin-ch3",
+                          "name": "CCTV-3 Proxy",
+                          "type": "IPTV",
+                          "channel_number": "3",
+                          "source": "Jellyfin",
+                          "is_watchable": true,
+                          "is_display": true
+                        }
+                      ]
+                    }
+                    """.trimIndent(),
+                ),
+        )
+        jellyfinServer.enqueue(
+            MockResponse()
+                .setResponseCode(200)
+                .setHeadersDelay(2, TimeUnit.SECONDS)
+                .setBody("""{"Items":[{"Id":"ch1","Name":"Slow Direct","Number":"1"}]}"""),
+        )
+
+        val startMs = System.currentTimeMillis()
+        val response = proxy.getChannels()
+        val elapsedMs = System.currentTimeMillis() - startMs
+
+        assertTrue("Expected fast degradation on Jellyfin timeout, took ${elapsedMs}ms", elapsedMs < 1_500L)
+        assertEquals(listOf("gr011"), response.terrestrial.orEmpty().map { it.id })
+        assertEquals(listOf("jellyfin-ch3"), response.iptv.orEmpty().map { it.id })
+        assertEquals(JellyfinChannelOwnership.HONOMITV_PROXY, proxy.ownershipFor("jellyfin-ch3"))
+        assertTrue(response.sourceErrors["IPTV"]?.contains("タイムアウト") == true)
     }
 
     @Test

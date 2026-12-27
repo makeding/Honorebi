@@ -9,6 +9,7 @@ import androidx.compose.runtime.key
 import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinVodItem
 import com.beeregg2001.komorebi.data.model.Channel
 import com.beeregg2001.komorebi.data.model.RecordedProgram
+import com.beeregg2001.komorebi.ui.player.PlaybackTarget
 import com.beeregg2001.komorebi.ui.player.RecordedPlaybackToken
 import com.beeregg2001.komorebi.ui.video.smb.SmbItem
 import com.beeregg2001.komorebi.ui.video.smb.SmbPlaybackMetadata
@@ -35,6 +36,7 @@ fun VideoPlayerScreen(
     onRecordedSwitchTerminalFailure: (RecordedPlaybackToken, RecordedSwitchTerminalFailure) -> Unit = { _, _ -> },
     shouldPersistWatchHistory: () -> Boolean = { true }, onChannelSelect: (Channel) -> Unit = {}, onPlaybackEnded: () -> Unit = {},
     onBackPressed: () -> Unit, onShowToast: (String) -> Unit, isPiPMode: Boolean = false, onPiPRequested: () -> Unit = {},
+    onRegisterBeforePlayerRemoval: (((PlaybackTarget) -> Unit) -> () -> Unit) = { {} },
     videoPlayerViewModel: VideoPlayerViewModel, settingsViewModel: SettingsViewModel,
 ) {
     if (jellyfinItem != null) {
@@ -52,6 +54,7 @@ fun VideoPlayerScreen(
                 onShowToast = onShowToast,
                 isPiPMode = isPiPMode,
                 onPiPRequested = onPiPRequested,
+                onRegisterBeforePlayerRemoval = onRegisterBeforePlayerRemoval,
                 settingsViewModel = settingsViewModel,
             )
         }

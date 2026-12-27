@@ -19,8 +19,10 @@ import com.beeregg2001.komorebi.data.repository.mirakurun.MirakurunEpgRepository
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 import java.time.OffsetDateTime
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.TimeoutException
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -45,6 +47,9 @@ class DtvProviderProxy @Inject constructor(
 ) : LiveProvider, RecordProvider, ReserveProvider, EpgProvider, OnAirProvider {
 
     private val channelOwnership = ConcurrentHashMap<String, JellyfinChannelOwnership>()
+
+    @Volatile
+    internal var directJellyfinChannelsTimeoutMs: Long = DIRECT_JELLYFIN_CHANNELS_TIMEOUT_MS
 
     internal fun ownershipFor(channelId: String): JellyfinChannelOwnership? = channelOwnership[channelId]
 
@@ -139,7 +144,22 @@ class DtvProviderProxy @Inject constructor(
                 if (primaryConfigured) fetchPrimaryChannels() else ChannelApiResponse()
             }
             val directDeferred = async {
-                jellyfinClientRepository.get().getChannels(jellyfinConfig)
+                if (primaryConfigured) {
+                    val timeoutMs = directJellyfinChannelsTimeoutMs
+                    withTimeoutOrNull(timeoutMs) {
+                        jellyfinClientRepository.get().getChannels(jellyfinConfig)
+                    } ?: run {
+                        Log.w(
+                            "DtvProviderProxy",
+                            "Direct Jellyfin getChannels timed out after ${timeoutMs}ms; keeping primary channels.",
+                        )
+                        Result.failure(
+                            TimeoutException("Jellyfin チャンネル取得がタイムアウトしました (${timeoutMs}ms)"),
+                        )
+                    }
+                } else {
+                    jellyfinClientRepository.get().getChannels(jellyfinConfig)
+                }
             }
             primaryDeferred.await() to directDeferred.await()
         }
@@ -353,4 +373,8 @@ class DtvProviderProxy @Inject constructor(
 
     override suspend fun getPinnedEpgPrograms(pinnedChannelIds: String) =
         getEpgProvider().getPinnedEpgPrograms(pinnedChannelIds)
+
+    companion object {
+        internal const val DIRECT_JELLYFIN_CHANNELS_TIMEOUT_MS = 3_000L
+    }
 }

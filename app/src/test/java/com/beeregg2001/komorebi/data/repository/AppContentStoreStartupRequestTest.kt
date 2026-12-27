@@ -130,6 +130,67 @@ class AppContentStoreStartupRequestTest {
         }
     }
 
+    @Test(timeout = 10_000)
+    fun findChannelForOpenResolvesHiddenSubchannelAndQueuedRefreshFollowsInFlight() = runBlocking {
+        val hold = CompletableDeferred<Unit>()
+        val subChannel = Channel(
+            id = "bs102",
+            displayChannelId = "bs102",
+            name = "BS Sub",
+            channelNumber = "102",
+            type = "BS",
+            isWatchable = true,
+            isDisplay = true,
+            is_subchannel = true,
+            programPresent = null,
+            programFollowing = null,
+        )
+        val mainChannel = Channel(
+            id = "gr-1",
+            displayChannelId = "gr011",
+            name = "GR Main",
+            channelNumber = "011",
+            type = "GR",
+            isWatchable = true,
+            isDisplay = true,
+            programPresent = null,
+            programFollowing = null,
+        )
+        val settings = SettingsRepository(RuntimeEnvironment.getApplication())
+        settings.saveBoolean(SettingsRepository.HIDE_SUB_CHANNELS, true)
+        val exclusion = NHKExclusionRepository(settings)
+        exclusion.state.first { it.isLoaded }
+        val provider = FakeLiveProvider().apply {
+            this.hold = hold
+            this.response = ChannelApiResponse(
+                terrestrial = listOf(mainChannel),
+                bs = listOf(subChannel),
+            )
+        }
+        val unusedRecordProvider = Proxy.newProxyInstance(
+            RecordProvider::class.java.classLoader, arrayOf(RecordProvider::class.java),
+        ) { _, _, _ -> error("Channel startup must not request recordings") } as RecordProvider
+        try {
+            val store = AppContentStore(
+                provider, unusedRecordProvider, settings, exclusion, scope, dispatcher,
+                { scheduler.currentTime },
+            )
+            assertEquals(1, provider.requests)
+            // Queue a second refresh while the initial request is still in flight.
+            store.refreshChannels(afterNetworkRecovery = false, queueIfRunning = true)
+            hold.complete(Unit)
+            store.isChannelsLoading.first { !it }
+            assertEquals(2, provider.requests)
+            // Subchannel is filtered out of groupedChannels, but still resolvable for remote open.
+            assertTrue(store.groupedChannels.value.values.flatten().none { it.id == "bs102" })
+            assertEquals("bs102", store.findChannelForOpen("bs102")?.id)
+            assertEquals("gr-1", store.findChannelForOpen("gr-1")?.id)
+            assertEquals("gr-1", store.findChannelForOpen("gr011")?.id)
+        } finally {
+            scope.cancel()
+        }
+    }
+
     private class FakeLiveProvider : LiveProvider {
         var requests = 0
         var maxConcurrent = 0

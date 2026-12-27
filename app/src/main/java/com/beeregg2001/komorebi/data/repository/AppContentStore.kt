@@ -71,6 +71,8 @@ class AppContentStore internal constructor(
     private val _isChannelsRecovering = MutableStateFlow(false)
     val isChannelsRecovering: StateFlow<Boolean> = _isChannelsRecovering.asStateFlow()
 
+    private val _allChannels = MutableStateFlow<List<Channel>>(emptyList())
+
     private val _groupedChannels = MutableStateFlow<Map<String, List<Channel>>>(emptyMap())
     val groupedChannels: StateFlow<Map<String, List<Channel>>> = combine(
         _groupedChannels, nhkExclusionRepository.state,
@@ -156,6 +158,7 @@ class AppContentStore internal constructor(
                     activeBackend = backend
                     wakeGeneration.value++
                     hasFetchedChannels = false
+                    _allChannels.value = emptyList()
                     _groupedChannels.value = emptyMap()
                     _liveRows.value = emptyList()
                     _recentRecordings.value = emptyList()
@@ -204,13 +207,30 @@ class AppContentStore internal constructor(
         wakeGeneration.value++
     }
 
-    fun refreshChannels(afterNetworkRecovery: Boolean = false) {
+    fun refreshChannels(
+        afterNetworkRecovery: Boolean = false,
+        queueIfRunning: Boolean = afterNetworkRecovery,
+    ) {
         channelRecoveryPending = channelRecoveryPending || afterNetworkRecovery
         channelRetry.reset()
         _isChannelsLoading.value = true
         scope.launch {
-            fetchChannelsInternal(queueIfRunning = afterNetworkRecovery)
+            fetchChannelsInternal(queueIfRunning = queueIfRunning)
         }
+    }
+
+    /**
+     * Resolves a channel for remote open or deep link even when subchannels or non-display
+     * stations are hidden from the launcher rail. Callers still enforce NHK exclusion.
+     */
+    fun findChannelForOpen(displayChannelId: String): Channel? {
+        if (!nhkExclusionRepository.state.value.isLoaded) return null
+        _groupedChannels.value.values.flatten()
+            .firstOrNull { it.displayChannelId == displayChannelId }
+            ?.let { return it }
+        val all = _allChannels.value
+        return all.firstOrNull { it.displayChannelId == displayChannelId }
+            ?: all.firstOrNull { it.id == displayChannelId }
     }
 
     fun refreshChannelsIfStale() {
@@ -246,6 +266,7 @@ class AppContentStore internal constructor(
         hasFetchedChannels = false
         channelRecoveryPending = false
         recordingRecoveryPending = false
+        _allChannels.value = emptyList()
         _groupedChannels.value = emptyMap()
         _liveRows.value = emptyList()
         _recentRecordings.value = emptyList()
@@ -373,7 +394,7 @@ class AppContentStore internal constructor(
             if (!appAwake || !channelSourceAvailable() || generation != wakeGeneration.value) return null
             val hideSubChannels = settingsRepository.hideSubChannels.first()
 
-            val processed = withContext(Dispatchers.Default) {
+            val (allChannels, processed) = withContext(Dispatchers.Default) {
                 val rawChannels = listOfNotNull(
                     response.terrestrial,
                     response.bs,
@@ -415,7 +436,7 @@ class AppContentStore internal constructor(
 
                 nhkExclusionRepository.updateChannels(channels)
 
-                filtered.filter { it.isDisplay }.groupBy { it.type }
+                channels to filtered.filter { it.isDisplay }.groupBy { it.type }
             }
 
             val newRows = transformToUiState(processed)
@@ -429,6 +450,9 @@ class AppContentStore internal constructor(
             _channelError.value = null
             channelRetry.reset()
             _sourceErrors.value = response.sourceErrors
+            if (_allChannels.value != allChannels) {
+                _allChannels.value = allChannels
+            }
             if (_groupedChannels.value != processed) {
                 _groupedChannels.value = processed
             }

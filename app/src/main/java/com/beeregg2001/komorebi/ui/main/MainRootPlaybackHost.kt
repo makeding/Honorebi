@@ -338,6 +338,7 @@ fun MainRootPlaybackHost(
                         onPiPRequested = {
                             state.playbackState.enterMiniPlayer()
                         },
+                        onRegisterBeforePlayerRemoval = state.playbackState::registerBeforePlayerRemoval,
                     )
                 }
             }
@@ -378,6 +379,7 @@ fun MainRootPlaybackHost(
                         onBackPressed = { state.playbackState.leavePlayback() },
                         onShowToast = state::showToast,
                         onRegisterAudioTransportActions = onRegisterAudioTransportActions,
+                        onRegisterBeforePlayerRemoval = state.playbackState::registerBeforePlayerRemoval,
                     )
                 }
             }

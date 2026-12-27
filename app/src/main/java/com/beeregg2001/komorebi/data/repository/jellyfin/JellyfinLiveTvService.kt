@@ -29,7 +29,7 @@ internal class JellyfinLiveTvService(
     suspend fun getChannels(
         config: JellyfinServerConfig,
         now: Instant = Instant.now(),
-    ): Result<List<Channel>> = runCatching {
+    ): Result<List<Channel>> = runJellyfinRequest {
         val baseUrl = httpClient.requireReadyConfig(config)
         val url = baseUrl.newBuilder()
             .addPathSegments("LiveTv/Channels")
@@ -53,7 +53,7 @@ internal class JellyfinLiveTvService(
         startTime: String,
         endTime: String? = null,
         channelId: String? = null,
-    ): Result<List<EpgChannelWrapper>> = runCatching {
+    ): Result<List<EpgChannelWrapper>> = runJellyfinRequest {
         val baseUrl = httpClient.requireReadyConfig(config)
         val upstreamChannelId = channelId?.let(JellyfinDtoMapper::stripChannelPrefix)?.takeIf { it.isNotBlank() }
 

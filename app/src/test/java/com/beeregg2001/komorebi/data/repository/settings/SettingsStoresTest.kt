@@ -69,7 +69,7 @@ class SettingsStoresTest {
 
         // Member private SMB is forced private, owned by the active profile, and removed on profile deletion
         val memberProfile = UserProfile(id = "member-1", name = "Member", isOwner = false)
-        repository.projectProfile(memberProfile, ProfileRegistry(activeProfileId = "member-1", profiles = listOf(memberProfile)))
+        repository.applyProfileProjection(memberProfile, ProfileRegistry(activeProfileId = "member-1", profiles = listOf(memberProfile)))
         val memberPrivate = SmbServer(
             id = "smb-member",
             name = "Private",

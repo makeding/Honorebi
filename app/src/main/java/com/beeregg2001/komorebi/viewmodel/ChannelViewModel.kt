@@ -105,6 +105,14 @@ class ChannelViewModel @Inject constructor(
     }
 
     @RequiresApi(Build.VERSION_CODES.O)
+    fun refreshChannelsForOpen() {
+        appContentStore.refreshChannels(afterNetworkRecovery = false, queueIfRunning = true)
+    }
+
+    fun findChannelForOpen(displayChannelId: String): Channel? =
+        appContentStore.findChannelForOpen(displayChannelId)
+
+    @RequiresApi(Build.VERSION_CODES.O)
     fun refreshChannelsIfStale() {
         appContentStore.refreshChannelsIfStale()
     }

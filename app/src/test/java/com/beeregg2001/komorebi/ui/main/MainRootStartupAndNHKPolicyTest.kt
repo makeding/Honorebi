@@ -349,6 +349,11 @@ class MainRootStartupAndNHKPolicyTest {
                 PlaybackOpenRequest.Recording(recordedProgramId = 1, source = PlaybackOpenSource.DeepLink),
             ),
         )
+        assertEquals("无法打开远程指定的频道 [CHANNEL_LOAD_TIMEOUT]", playbackOpenFailureToast("无法打开远程指定的频道", "CHANNEL_LOAD_TIMEOUT"))
+        assertEquals("无法打开远程指定的频道", playbackOpenFailureToast("无法打开远程指定的频道", null))
+        assertEquals("CHANNEL_LOAD_TIMEOUT", resolveLiveOpenFailureCode(isLoading = true, channelError = null))
+        assertEquals("CHANNEL_LOAD_FAILED", resolveLiveOpenFailureCode(isLoading = false, channelError = "network error"))
+        assertEquals("CHANNEL_NOT_FOUND", resolveLiveOpenFailureCode(isLoading = false, channelError = null))
     }
 
     private fun channel(id: String, name: String) = Channel(

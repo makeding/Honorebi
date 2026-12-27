@@ -141,6 +141,7 @@ import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinVodItem
 import com.beeregg2001.komorebi.media.LocalDeviceInteractive
 import com.beeregg2001.komorebi.media.RemotePlaybackCapabilities
 import com.beeregg2001.komorebi.media.SystemMediaSession
+import com.beeregg2001.komorebi.ui.player.PlaybackTarget
 import com.beeregg2001.komorebi.ui.player.PlayerBufferProfile
 import com.beeregg2001.komorebi.ui.player.PlayerProfile
 import com.beeregg2001.komorebi.ui.player.PlayerRuntime
@@ -218,6 +219,7 @@ fun JellyfinAudioPlayerScreen(
     onBackPressed: () -> Unit,
     onShowToast: (String) -> Unit = {},
     onRegisterAudioTransportActions: ((togglePlayPause: () -> Unit, previous: () -> Unit, next: () -> Unit) -> Unit)? = null,
+    onRegisterBeforePlayerRemoval: (((PlaybackTarget) -> Unit) -> () -> Unit) = { {} },
     viewModel: JellyfinAudioPlayerViewModel = hiltViewModel(),
 ) {
     val context = LocalContext.current
@@ -462,13 +464,16 @@ fun JellyfinAudioPlayerScreen(
         viewModel.loadTrack(currentTrack, initialPositionMs)
     }
 
+    val playerReleased = remember(playerRuntime) { java.util.concurrent.atomic.AtomicBoolean(false) }
+
     // Report stopped for the outgoing track when switching tracks or disposing
     DisposableEffect(currentTrack.id, safeIndex, reloadSerial) {
         val trackId = currentTrack.id
         onDispose {
+            if (playerReleased.get()) return@onDispose
             val info = latestPlaybackInfo
             if (latestHasReportedStart && info != null && info.itemId == trackId) {
-                val pos = currentAudioPositionMs(player, positionMs)
+                val pos = runCatching { currentAudioPositionMs(player, positionMs) }.getOrDefault(positionMs)
                 viewModel.reportPlaybackStopped(latestServerConfig, info, pos)
                 viewModel.saveResume(latestServerConfig, queue, unshuffledQueue, safeIndex, pos, repeatModeName, isShuffled)
             }
@@ -532,9 +537,32 @@ fun JellyfinAudioPlayerScreen(
                 playerError = error.localizedMessage ?: context.getString(R.string.video_playback_error, error.errorCodeName)
             }
         })
-        onDispose {
+        fun releasePlayback() {
+            if (!playerReleased.compareAndSet(false, true)) return
+            val pos = runCatching { currentAudioPositionMs(player, positionMs) }.getOrDefault(positionMs)
+            positionMs = pos
+            val info = latestPlaybackInfo
+            if (latestHasReportedStart && info != null && info.itemId == latestTrack.id) {
+                viewModel.reportPlaybackStopped(latestServerConfig, info, pos)
+                viewModel.saveResume(
+                    latestServerConfig,
+                    latestQueue,
+                    latestOriginalQueue,
+                    latestIndex,
+                    pos,
+                    latestRepeatName,
+                    latestShuffled,
+                )
+            }
             removeListener()
             playerRuntime.release()
+        }
+        val unregisterBeforeRemoval = onRegisterBeforePlayerRemoval { previous ->
+            if (previous is PlaybackTarget.JellyfinAudio) releasePlayback()
+        }
+        onDispose {
+            unregisterBeforeRemoval()
+            releasePlayback()
         }
     }
 

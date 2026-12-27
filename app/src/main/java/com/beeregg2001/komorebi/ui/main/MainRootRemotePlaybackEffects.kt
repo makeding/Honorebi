@@ -5,6 +5,7 @@ import android.media.tv.TvInputManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.util.Log
 import androidx.annotation.RequiresApi
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -117,6 +118,8 @@ internal fun excludeCurrentNHKContent(
     invalidatePendingOpens = invalidatePendingOpens,
 )
 
+private const val REMOTE_PLAYBACK_TAG = "MainRootRemotePlayback"
+
 internal fun playbackOpenFailureMessage(request: PlaybackOpenRequest): Int = when (request) {
     is PlaybackOpenRequest.Live -> when (request.source) {
         PlaybackOpenSource.Remote -> R.string.components_remote_channel_error
@@ -126,6 +129,15 @@ internal fun playbackOpenFailureMessage(request: PlaybackOpenRequest): Int = whe
         PlaybackOpenSource.Remote -> R.string.components_remote_recording_error
         PlaybackOpenSource.DeepLink -> R.string.components_recording_error
     }
+}
+
+internal fun playbackOpenFailureToast(baseMessage: String, errorCode: String?): String =
+    if (errorCode.isNullOrBlank()) baseMessage else "$baseMessage [$errorCode]"
+
+internal fun resolveLiveOpenFailureCode(isLoading: Boolean, channelError: String?): String = when {
+    isLoading -> "CHANNEL_LOAD_TIMEOUT"
+    !channelError.isNullOrBlank() -> "CHANNEL_LOAD_FAILED"
+    else -> "CHANNEL_NOT_FOUND"
 }
 
 @UnstableApi
@@ -227,28 +239,62 @@ internal fun MainRootRemotePlaybackEffects(
                 nhkExclusionRepository.state.first { it.isLoaded }
             }
             if (exclusionLoaded == null) {
+                Log.w(REMOTE_PLAYBACK_TAG, "Timed out waiting for NHK exclusion state before opening $request")
                 if (state.playbackState.failPlaybackOpenIntent(intent)) {
-                    state.showToast(context.getString(playbackOpenFailureMessage(request)))
+                    state.showToast(
+                        playbackOpenFailureToast(
+                            context.getString(playbackOpenFailureMessage(request)),
+                            "EXCLUSION_LOAD_TIMEOUT",
+                        ),
+                    )
                 }
                 return@launch
             }
             when (request) {
                 is PlaybackOpenRequest.Live -> {
                     val findChannel = {
-                        channelViewModel.groupedChannels.value.values.flatten()
-                            .firstOrNull { it.displayChannelId == request.displayChannelId }
+                        channelViewModel.findChannelForOpen(request.displayChannelId)
                     }
-                    val channel = findChannel() ?: run {
-                        channelViewModel.fetchChannels()
-                        withTimeoutOrNull(10_000) {
-                            while (findChannel() == null) delay(100)
-                            findChannel()
+                    val channel: Channel? = findChannel() ?: run {
+                        channelViewModel.refreshChannelsForOpen()
+                        var retriedAfterError = false
+                        withTimeoutOrNull<Channel?>(10_000) {
+                            while (true) {
+                                findChannel()?.let { return@withTimeoutOrNull it }
+                                if (!channelViewModel.isLoading.value) {
+                                    findChannel()?.let { return@withTimeoutOrNull it }
+                                    if (channelViewModel.channelError.value != null && !retriedAfterError) {
+                                        retriedAfterError = true
+                                        delay(500)
+                                        channelViewModel.refreshChannelsForOpen()
+                                    } else {
+                                        return@withTimeoutOrNull null
+                                    }
+                                } else {
+                                    delay(100)
+                                }
+                            }
+                            @Suppress("UNREACHABLE_CODE")
+                            null
                         }
                     }
                     when {
                         channel == null -> {
+                            val code = resolveLiveOpenFailureCode(
+                                isLoading = channelViewModel.isLoading.value,
+                                channelError = channelViewModel.channelError.value,
+                            )
+                            Log.w(
+                                REMOTE_PLAYBACK_TAG,
+                                "Failed to resolve live channel '${request.displayChannelId}' (code=$code, channelError=${channelViewModel.channelError.value})",
+                            )
                             if (state.playbackState.failPlaybackOpenIntent(intent)) {
-                                state.showToast(context.getString(playbackOpenFailureMessage(request)))
+                                state.showToast(
+                                    playbackOpenFailureToast(
+                                        context.getString(playbackOpenFailureMessage(request)),
+                                        code,
+                                    ),
+                                )
                             }
                         }
                         nhkExclusionRepository.isExcluded(channel) -> {
@@ -283,8 +329,31 @@ internal fun MainRootRemotePlaybackEffects(
                             state.playbackState.failPlaybackOpenIntent(intent)
                         }
                         ProgramOpenLookup.NotFound -> {
+                            Log.w(
+                                REMOTE_PLAYBACK_TAG,
+                                "Recorded program ${request.recordedProgramId} was not found on server",
+                            )
                             if (state.playbackState.failPlaybackOpenIntent(intent)) {
-                                state.showToast(context.getString(playbackOpenFailureMessage(request)))
+                                state.showToast(
+                                    playbackOpenFailureToast(
+                                        context.getString(playbackOpenFailureMessage(request)),
+                                        "RECORDING_NOT_FOUND",
+                                    ),
+                                )
+                            }
+                        }
+                        is ProgramOpenLookup.Failure -> {
+                            Log.w(
+                                REMOTE_PLAYBACK_TAG,
+                                "Failed to resolve recorded program ${request.recordedProgramId} (code=${lookup.failure.code})",
+                            )
+                            if (state.playbackState.failPlaybackOpenIntent(intent)) {
+                                state.showToast(
+                                    playbackOpenFailureToast(
+                                        context.getString(playbackOpenFailureMessage(request)),
+                                        lookup.failure.code,
+                                    ),
+                                )
                             }
                         }
                     }

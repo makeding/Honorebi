@@ -57,6 +57,33 @@ class PlaybackSessionStateTest {
         assertTrue(state.renderPlaybackTarget is PlaybackTarget.Recorded)
     }
 
+    @Test fun switchingFromJellyfinToLiveOrRecordedReleasesJellyfinBeforeTargetChanges() {
+        val state = PlaybackSessionState()
+        val jellyfinVideo = JellyfinVodItem(
+            id = "jf-video-1",
+            name = "Episode 1",
+            type = "Episode",
+            runTimeTicks = 1_440_000L * JellyfinVodItem.TICKS_PER_MS,
+        )
+        state.enterJellyfin(jellyfinVideo)
+        val released = mutableListOf<PlaybackTarget>()
+        state.registerBeforePlayerRemoval { previous ->
+            assertTrue(state.renderPlaybackTarget is PlaybackTarget.Jellyfin)
+            released += previous
+        }
+
+        state.enterLive(channel())
+        assertEquals(1, released.size)
+        assertTrue(released.single() is PlaybackTarget.Jellyfin)
+        assertTrue(state.renderPlaybackTarget is PlaybackTarget.Live)
+
+        state.enterJellyfin(jellyfinVideo)
+        state.enterRecorded(recording())
+        assertEquals(2, released.size)
+        assertTrue(released.last() is PlaybackTarget.Jellyfin)
+        assertTrue(state.renderPlaybackTarget is PlaybackTarget.Recorded)
+    }
+
     @Test fun resetReleasesBeforeRemovalAndAnOldHostCannotUnregisterTheCurrentHost() {
         val state = PlaybackSessionState()
         state.enterLive(channel())

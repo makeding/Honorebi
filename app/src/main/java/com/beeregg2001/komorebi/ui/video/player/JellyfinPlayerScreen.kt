@@ -125,6 +125,7 @@ import com.beeregg2001.komorebi.media.RemotePlaybackCapabilities
 import com.beeregg2001.komorebi.media.SystemMediaSession
 import com.beeregg2001.komorebi.ui.player.PlaybackLoadingNotice
 import com.beeregg2001.komorebi.ui.player.PlaybackMediaInfo
+import com.beeregg2001.komorebi.ui.player.PlaybackTarget
 import com.beeregg2001.komorebi.ui.player.PlaybackUiCapabilities
 import com.beeregg2001.komorebi.ui.player.PlayerBufferProfile
 import com.beeregg2001.komorebi.ui.player.PlayerControlsAutoHideEffect
@@ -168,6 +169,7 @@ fun JellyfinPlayerScreen(
     isPiPMode: Boolean = false,
     onPiPRequested: () -> Unit = {},
     onItemChanged: (String) -> Unit = {},
+    onRegisterBeforePlayerRemoval: (((PlaybackTarget) -> Unit) -> () -> Unit) = { {} },
     settingsViewModel: SettingsViewModel,
     jellyfinPlayerViewModel: JellyfinPlayerViewModel = hiltViewModel(),
 ) {
@@ -223,6 +225,7 @@ fun JellyfinPlayerScreen(
             onShowToast = onShowToast,
             isPiPMode = isPiPMode,
             onPiPRequested = onPiPRequested,
+            onRegisterBeforePlayerRemoval = onRegisterBeforePlayerRemoval,
             settingsViewModel = settingsViewModel,
             jellyfinPlayerViewModel = jellyfinPlayerViewModel,
         )
@@ -246,6 +249,7 @@ private fun JellyfinPlayerContent(
     onShowToast: (String) -> Unit,
     isPiPMode: Boolean,
     onPiPRequested: () -> Unit,
+    onRegisterBeforePlayerRemoval: (((PlaybackTarget) -> Unit) -> () -> Unit),
     settingsViewModel: SettingsViewModel,
     jellyfinPlayerViewModel: JellyfinPlayerViewModel,
 ) {
@@ -446,8 +450,12 @@ private fun JellyfinPlayerContent(
                 onShowControlsChange(true)
             }
         })
-        onDispose {
-            val pos = currentPositionMs(player, positionMs)
+        var released = false
+        fun releasePlayback() {
+            if (released) return
+            released = true
+            val pos = runCatching { currentPositionMs(player, positionMs) }.getOrDefault(positionMs)
+            positionMs = pos
             val info = playbackInfo
             if (info != null) {
                 jellyfinPlayerViewModel.reportPlaybackStopped(serverConfig, info, pos)
@@ -455,6 +463,13 @@ private fun JellyfinPlayerContent(
             removeListener()
             playerRuntime.release()
             assController.close()
+        }
+        val unregisterBeforeRemoval = onRegisterBeforePlayerRemoval { previous ->
+            if (previous is PlaybackTarget.Jellyfin) releasePlayback()
+        }
+        onDispose {
+            unregisterBeforeRemoval()
+            releasePlayback()
         }
     }
 

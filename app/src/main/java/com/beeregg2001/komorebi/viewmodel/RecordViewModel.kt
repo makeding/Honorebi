@@ -13,6 +13,7 @@ import androidx.paging.filter
 import androidx.paging.map
 import com.beeregg2001.komorebi.data.SettingsRepository
 import com.beeregg2001.komorebi.common.UserFacingFailure
+import com.beeregg2001.komorebi.common.userFacingFailure
 import com.beeregg2001.komorebi.data.local.dao.RecordedProgramDao
 import com.beeregg2001.komorebi.data.mapper.KonomiDataMapper
 import com.beeregg2001.komorebi.data.mapper.RecordDataMapper
@@ -47,7 +48,9 @@ import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import org.json.JSONArray
+import retrofit2.HttpException
 import java.util.concurrent.atomic.AtomicLong
 import javax.inject.Inject
 
@@ -96,6 +99,76 @@ sealed interface ProgramOpenLookup {
     data class Found(val program: RecordedProgram) : ProgramOpenLookup
     data object Excluded : ProgramOpenLookup
     data object NotFound : ProgramOpenLookup
+    data class Failure(val failure: UserFacingFailure) : ProgramOpenLookup
+}
+
+private val PROGRAM_OPEN_RETRY_DELAYS_MS = listOf(300L, 700L)
+private const val PROGRAM_OPEN_ATTEMPT_TIMEOUT_MS = 5_000L
+
+internal suspend fun resolveProgramOpenLookup(
+    videoId: Int,
+    isExclusionLoaded: () -> Boolean,
+    isExcluded: (RecordedProgram) -> Boolean,
+    load: suspend (Int) -> Result<RecordedProgram>,
+    retryDelaysMs: List<Long> = PROGRAM_OPEN_RETRY_DELAYS_MS,
+    attemptTimeoutMs: Long = PROGRAM_OPEN_ATTEMPT_TIMEOUT_MS,
+    sleep: suspend (Long) -> Unit = { delay(it) },
+): ProgramOpenLookup {
+    if (!isExclusionLoaded()) {
+        return ProgramOpenLookup.Failure(
+            UserFacingFailure("除外設定の読み込みが完了していません。", "EXCLUSION_NOT_LOADED"),
+        )
+    }
+    var lastError: Throwable? = null
+    val totalAttempts = retryDelaysMs.size + 1
+    for (attempt in 0 until totalAttempts) {
+        val result = try {
+            withTimeout(attemptTimeoutMs) { load(videoId) }
+        } catch (error: kotlinx.coroutines.TimeoutCancellationException) {
+            Result.failure(error)
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Throwable) {
+            Result.failure(error)
+        }
+
+        if (result.isSuccess) {
+            val program = result.getOrThrow()
+            return if (isExcluded(program)) {
+                ProgramOpenLookup.Excluded
+            } else {
+                ProgramOpenLookup.Found(program)
+            }
+        }
+
+        val error = result.exceptionOrNull()
+        if (error is CancellationException && error !is kotlinx.coroutines.TimeoutCancellationException) {
+            throw error
+        }
+        lastError = error
+        val httpCode = generateSequence(error) { it.cause }
+            .take(8)
+            .filterIsInstance<HttpException>()
+            .firstOrNull()
+            ?.code()
+        if (httpCode == 404) {
+            return ProgramOpenLookup.NotFound
+        }
+        if (httpCode == 401 || httpCode == 403) {
+            Log.w(TAG, "Program open lookup rejected for videoId=$videoId (HTTP $httpCode)", error)
+            return ProgramOpenLookup.Failure(userFacingFailure(error, "RECORDING_LOOKUP_FAILED"))
+        }
+
+        Log.w(
+            TAG,
+            "Program open lookup attempt ${attempt + 1}/$totalAttempts failed for videoId=$videoId",
+            error,
+        )
+        if (attempt < retryDelaysMs.size) {
+            sleep(retryDelaysMs[attempt])
+        }
+    }
+    return ProgramOpenLookup.Failure(userFacingFailure(lastError, "RECORDING_LOOKUP_FAILED"))
 }
 
 @OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
@@ -258,14 +331,12 @@ class RecordViewModel @Inject constructor(
 
     /** リモート操作やディープリンクで指定された録画番組を、除外判定込みで解決する。 */
     suspend fun lookupProgramForOpen(videoId: Int): ProgramOpenLookup = withContext(Dispatchers.IO) {
-        if (!nhkExclusionRepository.state.value.isLoaded) return@withContext ProgramOpenLookup.NotFound
-        val program = recordProvider.getRecordedProgram(videoId).getOrNull()
-            ?: return@withContext ProgramOpenLookup.NotFound
-        if (nhkExclusionRepository.isExcluded(program)) {
-            ProgramOpenLookup.Excluded
-        } else {
-            ProgramOpenLookup.Found(program)
-        }
+        resolveProgramOpenLookup(
+            videoId = videoId,
+            isExclusionLoaded = { nhkExclusionRepository.state.value.isLoaded },
+            isExcluded = nhkExclusionRepository::isExcluded,
+            load = recordProvider::getRecordedProgram,
+        )
     }
 
     /** ローカル視聴履歴と再生時間から、ディープリンク時の再開位置（秒）を解決する。 */
