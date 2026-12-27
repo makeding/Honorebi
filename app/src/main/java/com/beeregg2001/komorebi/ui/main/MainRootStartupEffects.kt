@@ -149,11 +149,9 @@ internal fun MainRootStartupEffects(
     LaunchedEffect(
         isSettingsInitialized,
         isAccountRecoveryPending,
-        state.isSplashFinished,
     ) {
         if (isSettingsInitialized &&
             !isAccountRecoveryPending &&
-            state.isSplashFinished &&
             !startedStartupGateEvaluation &&
             !state.hasEvaluatedStartupGate
         ) {

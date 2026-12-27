@@ -65,4 +65,38 @@ class StartupRenderPolicyTest {
         assertFalse(plan.showMainContent)
         assertTrue(plan.showSeasonalDecor)
     }
+
+    @Test
+    fun pendingStartupProfileGate_keepsSplashUpAndBlocksMainContentEvenWhenSystemReady() {
+        val plan = startupRenderPlan(
+            isSystemReady = true,
+            isSettingsInitialized = true,
+            hasConnectionError = false,
+            isSyncingInitial = false,
+            isPlaybackActive = false,
+            isStartupProfileGatePending = true,
+            isStartupProfileGateBlocking = false,
+        )
+
+        assertTrue(plan.showLoading)
+        assertFalse(plan.showMainContent)
+        assertFalse(plan.showSeasonalDecor)
+    }
+
+    @Test
+    fun activeStartupProfileGate_hidesBothSplashAndMainContentToPreventLeakingHome() {
+        val plan = startupRenderPlan(
+            isSystemReady = true,
+            isSettingsInitialized = true,
+            hasConnectionError = false,
+            isSyncingInitial = false,
+            isPlaybackActive = false,
+            isStartupProfileGatePending = false,
+            isStartupProfileGateBlocking = true,
+        )
+
+        assertFalse(plan.showLoading)
+        assertFalse(plan.showMainContent)
+        assertFalse(plan.showSeasonalDecor)
+    }
 }

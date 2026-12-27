@@ -384,6 +384,11 @@ fun MainRootScreen(
         )
     }
 
+    val isStartupProfileGatePending =
+        isSettingsInitialized && !accountRecoveryState.isPending && !state.hasEvaluatedStartupGate
+    val isStartupProfileGateBlocking =
+        profileUiState.isGateLocked ||
+            (state.isProfilePickerOpen && state.profilePickerMode == ProfilePickerMode.STARTUP_GATE)
     val isSystemReady = isMainSystemReady(
         state = state,
         isSettingsInitialized = isSettingsInitialized,
@@ -399,9 +404,12 @@ fun MainRootScreen(
         hasConnectionError = state.showConnectionErrorDialog,
         isSyncingInitial = isSyncingInitial && !tif,
         isPlaybackActive = state.playbackState.isPlaybackActive,
+        isStartupProfileGatePending = isStartupProfileGatePending,
+        isStartupProfileGateBlocking = isStartupProfileGateBlocking,
     )
     ReportDrawnWhen {
         startupRenderPlan.showMainContent ||
+            isStartupProfileGateBlocking ||
             state.showConnectionErrorDialog ||
             !isSettingsInitialized && state.isSplashFinished
     }
@@ -482,7 +490,10 @@ fun MainRootScreen(
     val randomGachaEnabled by settingsViewModel.randomGachaEnabled.collectAsState()
 
     JikkyoFestivalAlertEffect(
-        enabled = jikkyoFestivalAlert == "ON" && !state.isSettingsOpen,
+        enabled = jikkyoFestivalAlert == "ON" &&
+            !state.isSettingsOpen &&
+            !isStartupProfileGatePending &&
+            !isStartupProfileGateBlocking,
         channelViewModel = channelViewModel,
         currentChannelId = state.playbackState.livePlayback?.channel?.id,
         onAlert = state::showToast,
@@ -790,7 +801,12 @@ fun MainRootScreen(
                             }
                         }
 
-                        if (state.showConnectionErrorDialog && isSettingsInitialized && !state.isSettingsOpen) {
+                        if (state.showConnectionErrorDialog &&
+                            isSettingsInitialized &&
+                            !state.isSettingsOpen &&
+                            !isStartupProfileGatePending &&
+                            !isStartupProfileGateBlocking
+                        ) {
                             val hasOfflineCache = remember(
                                 groupedChannels,
                                 watchHistory,
@@ -844,7 +860,7 @@ fun MainRootScreen(
                             updateState = visibleUpdateState,
                             timeFormat = timeFormat,
                             isSettingsInitialized = isSettingsInitialized,
-                            isProfileGateLocked = profileUiState.isGateLocked,
+                            isProfileGateLocked = profileUiState.isGateLocked || isStartupProfileGatePending,
                             hasSyncError = hasSyncError,
                             detailFocusRequester = detailFocusRequester,
                             apiKey = if (AI_FEATURES_ENABLED) geminiApiKey else "",

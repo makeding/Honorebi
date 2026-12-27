@@ -17,7 +17,28 @@ internal fun startupRenderPlan(
     hasConnectionError: Boolean,
     isSyncingInitial: Boolean,
     isPlaybackActive: Boolean,
+    isStartupProfileGatePending: Boolean = false,
+    isStartupProfileGateBlocking: Boolean = false,
 ): StartupRenderPlan {
+    // While the startup profile gate is active, never compose Home behind the picker
+    // (prevents flashing or leaking the previous profile's main screen on launch).
+    if (isStartupProfileGateBlocking) {
+        return StartupRenderPlan(
+            showLoading = false,
+            showMainContent = false,
+            showSeasonalDecor = false,
+        )
+    }
+    // Keep the lightweight splash on screen until the startup profile gate has been
+    // evaluated so Home never flashes before the picker opens.
+    if (isStartupProfileGatePending) {
+        return StartupRenderPlan(
+            showLoading = isSettingsInitialized,
+            showMainContent = false,
+            showSeasonalDecor = false,
+        )
+    }
+
     // Do not use MainRootState.isUiReady here. It is reported by HomeContents only after
     // that hierarchy has been composed, so using it would put the splash and HomeContents
     // on screen at the same time (or create a circular readiness dependency).
