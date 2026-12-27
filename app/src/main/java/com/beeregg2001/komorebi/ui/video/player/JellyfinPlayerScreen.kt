@@ -127,13 +127,18 @@ import com.beeregg2001.komorebi.ui.player.PlaybackLoadingNotice
 import com.beeregg2001.komorebi.ui.player.PlaybackMediaInfo
 import com.beeregg2001.komorebi.ui.player.PlaybackUiCapabilities
 import com.beeregg2001.komorebi.ui.player.PlayerBufferProfile
+import com.beeregg2001.komorebi.ui.player.PlayerControlsAutoHideEffect
 import com.beeregg2001.komorebi.ui.player.PlayerCropMode
+import com.beeregg2001.komorebi.ui.player.PlayerDirectionalSeekCancelEffect
+import com.beeregg2001.komorebi.ui.player.PlayerPlaybackSpeedEffect
 import com.beeregg2001.komorebi.ui.player.PlayerProfile
 import com.beeregg2001.komorebi.ui.player.PlayerRuntime
 import com.beeregg2001.komorebi.ui.player.PlayerScreenOffOverlay
+import com.beeregg2001.komorebi.ui.player.PlayerScreenOffVideoTrackEffect
 import com.beeregg2001.komorebi.ui.player.PlayerSurface
 import com.beeregg2001.komorebi.ui.player.PlayerWallClock
 import com.beeregg2001.komorebi.ui.player.PlayerZoomOrigin
+import com.beeregg2001.komorebi.ui.player.rememberPlayerScreenOffState
 import com.beeregg2001.komorebi.ui.screensaver.TrackPlayerIdle
 import com.beeregg2001.komorebi.ui.theme.KomorebiTheme
 import com.beeregg2001.komorebi.ui.theme.tnum
@@ -258,11 +263,7 @@ private fun JellyfinPlayerContent(
     val smbSubtitleSize = remember(smbSubtitleSizeStr) { SmbSubtitleSize.fromKey(smbSubtitleSizeStr) }
     val isModern = playerUiMode == "MODERN"
 
-    var isScreenOff by remember { mutableStateOf(false) }
-    val isDeviceInteractive = LocalDeviceInteractive.current
-    LaunchedEffect(isDeviceInteractive, isPiPMode) {
-        if (!isDeviceInteractive || isPiPMode) isScreenOff = false
-    }
+    var isScreenOff by rememberPlayerScreenOffState(isPiPMode)
 
     val playbackInfo by jellyfinPlayerViewModel.playbackInfo.collectAsState()
     val serverConfig by jellyfinPlayerViewModel.serverConfig.collectAsState()
@@ -482,22 +483,19 @@ private fun JellyfinPlayerContent(
         playerRuntime.load(mediaItem, initialPositionMs.coerceAtLeast(0L), playWhenReady = true)
     }
 
-    LaunchedEffect(playerRuntime, videoPlaybackSpeedStr) {
-        val saved = videoPlaybackSpeedStr.toFloatOrNull()?.takeIf { it in PLAYBACK_SPEEDS } ?: 1.0f
-        state.currentSpeed = saved
-        player.setPlaybackSpeed(saved)
-    }
+    PlayerPlaybackSpeedEffect(
+        player = player,
+        savedSpeedStr = videoPlaybackSpeedStr,
+        playbackSpeeds = PLAYBACK_SPEEDS,
+        onSpeedApplied = { state.currentSpeed = it },
+        key = playerRuntime,
+    )
 
     LaunchedEffect(isModern) {
         if (isModern) onSubMenuToggle(false) else isModernSettingsOpen = false
     }
 
-    LaunchedEffect(player, isScreenOff) {
-        player.trackSelectionParameters = player.trackSelectionParameters
-            .buildUpon()
-            .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, isScreenOff)
-            .build()
-    }
+    PlayerScreenOffVideoTrackEffect(player = player, isScreenOff = isScreenOff)
 
     // Report Sessions/Playing once ready, and Progress every 10s
     LaunchedEffect(isReady, playbackInfo?.playSessionId) {
@@ -628,29 +626,16 @@ private fun JellyfinPlayerContent(
             isReady && activeError == null && state.crop.mode == PlayerCropMode.HIDDEN,
         durationMs = durationMs,
     )
-    LaunchedEffect(showControls) { if (!showControls) state.directionalSeek.cancel() }
-    LaunchedEffect(
-        showControls,
-        isSubMenuOpen,
-        isModernSettingsOpen,
-        isProgramInfoOpen,
-        isTrackPanelOpen,
-        state.crop.mode,
-        state.lastInteractionTime,
-        state.isSeekBarFocused,
-        state.directionalSeek.isHolding,
-        state.isPlayerPlaying,
-        isPiPMode,
-    ) {
-        if (!isPiPMode && showControls && state.isPlayerPlaying && !isSubMenuOpen &&
+    PlayerDirectionalSeekCancelEffect(showControls = showControls, onCancel = state.directionalSeek::cancel)
+    PlayerControlsAutoHideEffect(
+        enabled = !isPiPMode && showControls && state.isPlayerPlaying && !isSubMenuOpen &&
             !isModernSettingsOpen && !isProgramInfoOpen && !isTrackPanelOpen &&
             !state.isSeekBarFocused && !state.directionalSeek.isHolding &&
-            state.crop.mode == PlayerCropMode.HIDDEN
-        ) {
-            delay(5_000L)
-            onShowControlsChange(false)
-        }
-    }
+            state.crop.mode == PlayerCropMode.HIDDEN,
+        delayMs = 5_000L,
+        lastInteractionTime = state.lastInteractionTime,
+        onAutoHide = { onShowControlsChange(false) },
+    )
 
     val displayTitle = remember(item) {
         buildString {
@@ -1216,395 +1201,8 @@ private fun JellyfinPlayerContent(
     }
 }
 
-@Composable
-private fun JellyfinTrackPanel(
-    player: Player,
-    audioGroups: List<Tracks.Group>,
-    textGroups: List<Tracks.Group>,
-    playbackInfo: JellyfinVodPlaybackInfo?,
-    isSubtitleEnabled: Boolean,
-    subtitleStyle: SmbSubtitleStyle,
-    subtitleSize: SmbSubtitleSize,
-    onSelectSubtitleOff: () -> Unit,
-    onSelectSubtitleTrack: (Tracks.Group) -> Unit,
-    onSelectAudioTrack: (Tracks.Group) -> Unit,
-    onCycleStyle: () -> Unit,
-    onCycleSize: () -> Unit,
-    onClose: () -> Unit,
-) {
-    val colors = KomorebiTheme.colors
-    val context = LocalContext.current
-    val isTextDisabled = player.trackSelectionParameters.disabledTrackTypes.contains(C.TRACK_TYPE_TEXT)
-    val isSubtitleOff = !isSubtitleEnabled || isTextDisabled || textGroups.none { it.isSelected }
-    val selectedTint = if (colors.isDark) colors.accent else Color.White
-    val subtitleTracks = remember(textGroups, playbackInfo) {
-        textGroups.mapIndexed { idx, group ->
-            val format = group.getTrackFormat(0)
-            val label = format.label?.takeIf { it.isNotBlank() }
-                ?: playbackInfo?.subtitleStreams?.getOrNull(idx)?.displayTitle
-                ?: format.language?.let { context.getString(R.string.video_subtitle_with_language, it) }
-                ?: context.getString(R.string.video_subtitle_number, idx + 1)
-            SmbSubtitleTrack(
-                id = "jf:$idx",
-                label = label,
-                sourceType = SmbSubtitleSourceType.EMBEDDED,
-                embeddedGroupIndex = idx,
-            )
-        }
-    }
-    val selectedTrackId = if (isSubtitleOff) null else textGroups.indexOfFirst { it.isSelected }.takeIf { it >= 0 }?.let { "jf:$it" }
-
-    SmbSubtitlePanel(
-        tracks = subtitleTracks,
-        selectedTrackId = selectedTrackId,
-        isSubtitleEnabled = !isSubtitleOff,
-        subtitleStyle = subtitleStyle,
-        subtitleSize = subtitleSize,
-        title = stringResource(R.string.video_ui_a18ef0dc08d6),
-        showExternalPicker = false,
-        showShiftControl = false,
-        onSelectOff = onSelectSubtitleOff,
-        onSelectTrack = { track ->
-            textGroups.getOrNull(track.embeddedGroupIndex)?.let(onSelectSubtitleTrack)
-        },
-        onCycleStyle = onCycleStyle,
-        onCycleSize = onCycleSize,
-        audioSection = if (audioGroups.isNotEmpty()) {
-            {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        Icons.Default.Audiotrack,
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp),
-                        tint = Color.White.copy(alpha = 0.72f),
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    Text(
-                        text = stringResource(R.string.video_ui_a1e9a7cfd669),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = Color.White.copy(alpha = 0.72f),
-                    )
-                }
-                audioGroups.forEachIndexed { idx, group ->
-                    val label = resolveAudioLabel(context, group, idx, playbackInfo)
-                    TrackPanelRow(
-                        title = label,
-                        selected = group.isSelected,
-                        selectedTint = selectedTint,
-                        onClick = { onSelectAudioTrack(group) },
-                    )
-                }
-            }
-        } else null,
-        onClose = onClose,
-    )
-}
-
-@Composable
-private fun TrackPanelActionRow(
-    title: String,
-    subtitle: String,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    onClick: () -> Unit,
-) {
-    Button(
-        onClick = onClick,
-        modifier = Modifier.fillMaxWidth(),
-        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
-        colors = ButtonDefaults.colors(
-            containerColor = Color.White.copy(alpha = 0.08f),
-            contentColor = Color.White,
-            focusedContainerColor = Color.White,
-            focusedContentColor = Color.Black,
-        ),
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            modifier = Modifier.size(18.dp),
-        )
-        Spacer(Modifier.width(10.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.Medium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = LocalContentColor.current.copy(alpha = 0.72f),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-    }
-}
-
-@Composable
-private fun JellyfinCornerLogoBadge(
-    itemId: String,
-    contentDescription: String,
-    logoUrl: String,
-    bannerUrl: String,
-    serverConfig: JellyfinServerConfig,
-    modifier: Modifier = Modifier,
-) {
-    val context = LocalContext.current
-    var imageTier by remember(itemId, logoUrl, bannerUrl) { mutableIntStateOf(0) }
-    var imageLoaded by remember(itemId, logoUrl, bannerUrl) { mutableStateOf(false) }
-
-    val currentArtUrl = when (imageTier) {
-        0 -> logoUrl
-        1 -> bannerUrl
-        else -> ""
-    }
-    if (currentArtUrl.isBlank()) return
-
-    val imageRequest = remember(currentArtUrl, serverConfig) {
-        ImageRequest.Builder(context)
-            .data(currentArtUrl)
-            .addHeader(JellyfinAuthHeader.HEADER_NAME, JellyfinAuthHeader.build(serverConfig))
-            .crossfade(false)
-            .build()
-    }
-
-    AsyncImage(
-        model = imageRequest,
-        contentDescription = contentDescription,
-        contentScale = ContentScale.Fit,
-        modifier = modifier
-            .heightIn(max = 52.dp)
-            .widthIn(max = 260.dp)
-            .alpha(if (imageLoaded) 1f else 0f)
-            .then(if (imageTier == 1) Modifier.clip(RoundedCornerShape(6.dp)) else Modifier),
-        onSuccess = { imageLoaded = true },
-        onError = {
-            imageLoaded = false
-            imageTier += 1
-        },
-    )
-}
-
-@Composable
-private fun TrackPanelRow(
-    title: String,
-    selected: Boolean,
-    selectedTint: Color,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Button(
-        onClick = onClick,
-        modifier = modifier.fillMaxWidth(),
-        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
-        colors = ButtonDefaults.colors(
-            containerColor = if (selected) Color.White.copy(alpha = 0.20f) else Color.White.copy(alpha = 0.08f),
-            contentColor = Color.White,
-            focusedContainerColor = Color.White,
-            focusedContentColor = Color.Black,
-        ),
-    ) {
-        Icon(
-            imageVector = if (selected) Icons.Default.CheckCircle else Icons.Default.RadioButtonUnchecked,
-            contentDescription = null,
-            tint = if (selected && LocalContentColor.current == Color.White) selectedTint else LocalContentColor.current,
-            modifier = Modifier.size(18.dp),
-        )
-        Spacer(Modifier.width(10.dp))
-        Text(
-            text = title,
-            style = MaterialTheme.typography.bodyMedium,
-            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
-        )
-    }
-}
-
-@Composable
-private fun JellyfinProgramInfoPanel(
-    item: JellyfinVodItem,
-    logoUrl: String,
-    bannerUrl: String,
-    serverConfig: JellyfinServerConfig,
-    closeFocusRequester: FocusRequester,
-    onClose: () -> Unit,
-) {
-    val colors = KomorebiTheme.colors
-    val context = LocalContext.current
-    val scrollState = rememberScrollState()
-    val scope = rememberCoroutineScope()
-
-    var imageTier by remember(item.id, logoUrl, bannerUrl) { mutableIntStateOf(0) }
-    var imageLoaded by remember(item.id, logoUrl, bannerUrl) { mutableStateOf(false) }
-
-    val currentArtUrl = when (imageTier) {
-        0 -> logoUrl
-        1 -> bannerUrl
-        else -> ""
-    }
-    val imageRequest = remember(currentArtUrl, serverConfig) {
-        if (currentArtUrl.isBlank()) {
-            null
-        } else {
-            ImageRequest.Builder(context)
-                .data(currentArtUrl)
-                .addHeader(JellyfinAuthHeader.HEADER_NAME, JellyfinAuthHeader.build(serverConfig))
-                .crossfade(false)
-                .build()
-        }
-    }
-
-    val localeConfig = androidx.compose.ui.platform.LocalConfiguration.current
-    val titleText = remember(item, imageLoaded, localeConfig) {
-        if (imageLoaded && item.isEpisode && !item.seriesName.isNullOrBlank()) {
-            val epPrefix = item.indexNumber?.let { context.getString(R.string.video_episode_number, it) + " " } ?: ""
-            "$epPrefix${item.name}"
-        } else {
-            buildString {
-                if (!item.seriesName.isNullOrBlank() && item.seriesName != item.name) {
-                    append(item.seriesName).append(" ")
-                }
-                if (item.isEpisode && item.indexNumber != null) {
-                    append(context.getString(R.string.video_episode_number, item.indexNumber)).append(" ")
-                }
-                append(item.name)
-            }
-        }
-    }
-
-    val metaLine = remember(item, localeConfig) {
-        val durationMin = (item.durationMs / 60_000L).toInt()
-        listOfNotNull(
-            item.parentIndexNumber?.let { context.getString(R.string.video_season, it) },
-            item.productionYear?.let { context.getString(R.string.video_year, it) },
-            durationMin.takeIf { it > 0 }?.let { context.getString(R.string.video_minutes, it) },
-        ).joinToString(" · ")
-    }
-
-    val metadataRows = remember(item, localeConfig) {
-        val durationMin = (item.durationMs / 60_000L).toInt()
-        buildList {
-            item.seriesName?.takeIf { it.isNotBlank() }?.let { add(context.getString(R.string.video_category_series_short) to it) }
-            val epLabel = when {
-                item.parentIndexNumber != null && item.indexNumber != null ->
-                    "S${item.parentIndexNumber} E${item.indexNumber}"
-                item.indexNumber != null -> context.getString(R.string.video_episode_number, item.indexNumber)
-                else -> null
-            }
-            epLabel?.let { add(context.getString(R.string.video_info_episode) to it) }
-            item.productionYear?.let { add(context.getString(R.string.video_info_release_year) to context.getString(R.string.video_year, it)) }
-            durationMin.takeIf { it > 0 }?.let { add(context.getString(R.string.video_info_play_duration) to context.getString(R.string.video_minutes, it)) }
-            item.communityRating?.takeIf { it > 0f }?.let { add(context.getString(R.string.video_info_rating) to "★ %.1f".format(it)) }
-            add(context.getString(R.string.video_info_source) to "Jellyfin")
-        }
-    }
-
-    BackHandler { onClose() }
-
-    PlayerProgramPanel(
-        channelName = item.seriesName?.takeIf { it.isNotBlank() } ?: "Jellyfin",
-        logoUrl = "",
-        shouldCropLogo = false,
-        title = titleText,
-        description = item.overview,
-        detail = null,
-        metadata = metadataRows,
-        scrollState = scrollState,
-        emptyDescriptionText = stringResource(R.string.video_no_overview),
-        emptyDetailText = null,
-        modifier = Modifier
-            .zIndex(30f)
-            .onPreviewKeyEvent { event ->
-                if (event.type == KeyEventType.KeyDown) {
-                    when (event.key) {
-                        Key.DirectionDown -> {
-                            scope.launch {
-                                scrollState.animateScrollTo((scrollState.value + 160).coerceAtMost(scrollState.maxValue))
-                            }
-                            true
-                        }
-                        Key.DirectionUp -> {
-                            scope.launch {
-                                scrollState.animateScrollTo((scrollState.value - 160).coerceAtLeast(0))
-                            }
-                            true
-                        }
-                        Key.Back, Key.Escape -> {
-                            onClose()
-                            true
-                        }
-                        else -> false
-                    }
-                } else false
-            },
-        header = if (imageRequest != null && imageTier == 0) {
-            {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(45.dp),
-                    contentAlignment = Alignment.CenterStart,
-                ) {
-                    AsyncImage(
-                        model = imageRequest,
-                        contentDescription = item.seriesName ?: item.name,
-                        contentScale = ContentScale.Fit,
-                        modifier = Modifier
-                            .heightIn(max = 45.dp)
-                            .widthIn(max = 320.dp),
-                        onSuccess = { imageLoaded = true },
-                        onError = {
-                            imageLoaded = false
-                            imageTier += 1
-                        },
-                    )
-                }
-            }
-        } else null,
-        feedback = {
-            Text(
-                text = stringResource(R.string.video_ui_a1ac3e00dc18),
-                color = Color.White.copy(alpha = 0.8f),
-                modifier = Modifier.weight(1f),
-            )
-            Button(
-                onClick = onClose,
-                modifier = Modifier
-                    .width(120.dp)
-                    .focusRequester(closeFocusRequester),
-                colors = ButtonDefaults.colors(
-                    containerColor = Color.White.copy(alpha = 0.14f),
-                    contentColor = Color.White,
-                    focusedContainerColor = Color.White,
-                    focusedContentColor = Color.Black,
-                ),
-            ) {
-                Text(stringResource(R.string.video_text_f6c244f98893))
-            }
-        },
-    )
-}
-
 private fun currentPositionMs(player: Player, fallback: Long): Long =
     player.currentPosition.takeUnless { it == C.TIME_UNSET || it < 0L } ?: fallback
-
-private fun resolveAudioLabel(
-    context: android.content.Context,
-    group: Tracks.Group,
-    index: Int,
-    playbackInfo: JellyfinVodPlaybackInfo?,
-): String {
-    val format = group.getTrackFormat(0)
-    return format.label?.takeIf { it.isNotBlank() }
-        ?: playbackInfo?.audioStreams?.getOrNull(index)?.displayTitle
-        ?: format.language?.let { context.getString(R.string.video_audio_with_language, it) }
-        ?: context.getString(R.string.video_audio_number, index + 1)
-}
 
 private fun subtitleMimeType(codec: String?, url: String?): String {
     val lowerCodec = codec?.lowercase().orEmpty()

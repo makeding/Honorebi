@@ -46,10 +46,15 @@ import com.beeregg2001.komorebi.ui.player.B60MediaPlane
 import com.beeregg2001.komorebi.ui.player.DataBroadcastingColorKey
 import com.beeregg2001.komorebi.ui.player.DataBroadcastingRemoteCommand
 import com.beeregg2001.komorebi.ui.player.rememberDataBroadcastingInputState
+import com.beeregg2001.komorebi.ui.player.PlayerControlsAutoHideEffect
 import com.beeregg2001.komorebi.ui.player.PlayerCropMode
+import com.beeregg2001.komorebi.ui.player.PlayerDirectionalSeekCancelEffect
+import com.beeregg2001.komorebi.ui.player.PlayerPlaybackSpeedEffect
+import com.beeregg2001.komorebi.ui.player.PlayerScreenOffVideoTrackEffect
 import com.beeregg2001.komorebi.ui.player.PlaybackMediaInfo
 import com.beeregg2001.komorebi.ui.player.PlaybackSourceFeedback
 import com.beeregg2001.komorebi.ui.player.PlaybackSourceRequest
+import com.beeregg2001.komorebi.ui.player.rememberPlayerScreenOffState
 import com.beeregg2001.komorebi.ui.subtitle.NativeCaptionCue
 import com.beeregg2001.komorebi.ui.subtitle.NativeCaptionLanguage
 import com.beeregg2001.komorebi.ui.video.player.policy.NEXT_EPISODE_COUNTDOWN_WINDOW_MS
@@ -61,7 +66,6 @@ import com.beeregg2001.komorebi.ui.video.player.policy.RecordedSwitchTerminalFai
 import com.beeregg2001.komorebi.ui.video.player.policy.resolveCompletedRecordingAutomationDurationMs
 import com.beeregg2001.komorebi.ui.video.player.policy.resolveRecordingChaseTimelineDurationMs
 import com.beeregg2001.komorebi.ui.video.player.policy.resolveCompletedRecordingTimelineDurationMs
-import com.beeregg2001.komorebi.ui.video.player.policy.RecordedNetworkRecoveryDecision
 import com.beeregg2001.komorebi.ui.video.player.policy.RecordedNetworkRecoveryGate
 import com.beeregg2001.komorebi.ui.video.player.policy.RecordedNetworkRetry
 import com.beeregg2001.komorebi.ui.video.player.policy.RecordedTsRecoveryPolicy
@@ -166,11 +170,8 @@ internal fun RecordedPlayerScreen(
     val scope = rememberCoroutineScope()
 
     var currentProgram by remember(initialProgram) { mutableStateOf(initialProgram) }
-    var isScreenOff by remember { mutableStateOf(false) }
+    var isScreenOff by rememberPlayerScreenOffState(isPiPMode)
     val isDeviceInteractive = com.beeregg2001.komorebi.media.LocalDeviceInteractive.current
-    LaunchedEffect(isDeviceInteractive, isPiPMode) {
-        if (!isDeviceInteractive || isPiPMode) isScreenOff = false
-    }
     val fetchedDetail by videoPlayerViewModel.programDetail.collectAsState()
 
     val tiledThumbnailUrl by videoPlayerViewModel.tiledThumbnailUrl.collectAsState()
@@ -191,22 +192,6 @@ internal fun RecordedPlayerScreen(
     val isModern = playerUiMode == "MODERN"
     var isBuffering by remember { mutableStateOf(true) }
 
-    LaunchedEffect(initialProgram.id, recordedPlaybackToken, backendType) {
-        if (!recordedPlaybackFence.accepts()) return@LaunchedEffect
-        currentProgram = initialProgram
-        videoPlayerViewModel.fetchProgramDetail(initialProgram.id)
-        if (backendType != "KONOMITV" || initialProgram.recordedVideo.containerFormat.isNotBlank()) {
-            videoPlayerViewModel.fetchAvailableQualities(initialProgram)
-        }
-    }
-
-    LaunchedEffect(fetchedDetail, recordedPlaybackToken) {
-        if (recordedPlaybackFence.accepts() && fetchedDetail != null && fetchedDetail?.id == initialProgram.id) {
-            videoPlayerViewModel.fetchAvailableQualities(fetchedDetail!!)
-            currentProgram = fetchedDetail!!
-        }
-    }
-
     val qualityReady = isQualitiesLoaded && qualitiesProgramId == currentProgram.id &&
         (backendType != "KONOMITV" || currentProgram.recordedVideo.containerFormat.isNotBlank())
     val containerDetailError = detailRequest.error.takeIf {
@@ -218,9 +203,6 @@ internal fun RecordedPlayerScreen(
     } else null
     val entryError = containerDetailError ?: qualityLoadError
     val detailRetryFocusRequester = remember { FocusRequester() }
-    LaunchedEffect(entryError) {
-        if (entryError != null) detailRetryFocusRequester.safeRequestFocus(TAG)
-    }
 
     val isRecordingChasePlayback =
         currentProgram.isRecording || currentProgram.recordedVideo.status == "Recording"
@@ -323,32 +305,6 @@ internal fun RecordedPlayerScreen(
     val recordedSeekStepSeconds by settingsViewModel.recordedSeekStepSeconds.collectAsState()
     SideEffect { vs.quickSeekStepMs = recordedSeekStepSeconds * 1_000L }
 
-    LaunchedEffect(
-        availableQualities,
-        qualityReady,
-        currentProgram.id,
-        currentVideoQualityStr,
-        preferOriginalMpegTs,
-        requiresRawMmtsPlayback
-    ) {
-        if (qualityReady && availableQualities.isNotEmpty()) {
-            val selected = chooseRecordedQuality(
-                availableQualities = availableQualities,
-                currentQuality = vs.currentQuality,
-                savedQuality = currentVideoQualityStr,
-                preferOriginalMpegTs = preferOriginalMpegTs == "ON",
-                isMmtRecording = requiresRawMmtsPlayback,
-                mmtsInitialQualityApplied = mmtsInitialQualityApplied,
-            )
-            val wasAvailable = availableQualities.any { it.value == vs.currentQuality.value }
-            vs.currentQuality = selected
-            if (shouldPersistRecordedQuality(selected, currentVideoQualityStr, wasAvailable)) {
-                videoPlayerViewModel.saveVideoQuality(selected.value)
-            }
-            if (requiresRawMmtsPlayback) mmtsInitialQualityApplied = true
-        }
-    }
-
     val commentSpeedStr by settingsViewModel.commentSpeed.collectAsState()
     val commentFontSizeStr by settingsViewModel.commentFontSize.collectAsState()
     val commentOpacityStr by settingsViewModel.commentOpacity.collectAsState()
@@ -368,12 +324,28 @@ internal fun RecordedPlayerScreen(
     val commentMaxLines = commentMaxLinesStr.toIntOrNull() ?: 0
     val commentEngine = remember(commentEngineStr) { DanmakuEngineMode.fromId(commentEngineStr) }
 
-    LaunchedEffect(commentDefaultDisplayStr) {
-        vs.isCommentEnabled = commentDefaultDisplayStr == "ON"
-    }
-    LaunchedEffect(videoSubtitleDefaultStr) {
-        vs.isSubtitleEnabled = videoSubtitleDefaultStr == "ON"
-    }
+    RecordedProgramEntryEffects(
+        initialProgram = initialProgram,
+        currentProgram = currentProgram,
+        recordedPlaybackToken = recordedPlaybackToken,
+        recordedPlaybackFence = recordedPlaybackFence,
+        backendType = backendType,
+        fetchedDetail = fetchedDetail,
+        entryError = entryError,
+        detailRetryFocusRequester = detailRetryFocusRequester,
+        availableQualities = availableQualities,
+        qualityReady = qualityReady,
+        currentVideoQualityStr = currentVideoQualityStr,
+        preferOriginalMpegTs = preferOriginalMpegTs,
+        requiresRawMmtsPlayback = requiresRawMmtsPlayback,
+        mmtsInitialQualityApplied = mmtsInitialQualityApplied,
+        commentDefaultDisplayStr = commentDefaultDisplayStr,
+        videoSubtitleDefaultStr = videoSubtitleDefaultStr,
+        vs = vs,
+        videoPlayerViewModel = videoPlayerViewModel,
+        onCurrentProgramChanged = { currentProgram = it },
+        onMmtsInitialQualityApplied = { mmtsInitialQualityApplied = true },
+    )
 
 
     val allComments = rememberRecordedComments(
@@ -515,6 +487,9 @@ internal fun RecordedPlayerScreen(
     val networkRecoveryGate = remember(currentProgram.id) {
         RecordedNetworkRecoveryGate(initiallyAvailable = isNetworkAvailable)
     }
+    val recoveryCoordinator = remember(currentProgram.id, recordedPlaybackToken) {
+        RecordedPlaybackRecoveryCoordinator(networkRecoveryGate)
+    }
     var isWaitingForNetworkRecovery by remember(currentProgram.id) {
         mutableStateOf(false)
     }
@@ -584,17 +559,11 @@ internal fun RecordedPlayerScreen(
         }
     }
     val recoverExpiredStreamSession: suspend (ExoPlayer) -> Boolean = { player ->
-        if (
-            networkRecoveryGate.onFailure(
-                RecordedNetworkRetry.RenewStreamSession,
-                networkAvailableRef.get(),
-            ) == RecordedNetworkRecoveryDecision.WaitForNetwork
-        ) {
-            isWaitingForNetworkRecovery = true
-            true
-        } else {
-            renewStreamSession(player)
-        }
+        recoveryCoordinator.tryRenewOrPark(
+            isNetworkAvailable = networkAvailableRef.get(),
+            onWaitingChanged = { isWaitingForNetworkRecovery = it },
+            onRenewSession = { renewStreamSession(player) },
+        )
     }
     val dataBroadcastingCallback = remember(
         dataBroadcastingStore,
@@ -657,12 +626,13 @@ internal fun RecordedPlayerScreen(
                 tsRecoveryPolicy.pendingError = true
                 return@rememberManagedExoPlayer PlayerErrorRecovery.Handled
             }
-            val networkRetry = RecordedNetworkRetry.RenewStreamSession
             if (
-                networkRecoveryGate.onFailure(networkRetry, networkAvailableRef.get()) ==
-                RecordedNetworkRecoveryDecision.WaitForNetwork
+                recoveryCoordinator.shouldParkOnFailure(
+                    retry = RecordedNetworkRetry.RenewStreamSession,
+                    isNetworkAvailable = networkAvailableRef.get(),
+                    onWaitingChanged = { isWaitingForNetworkRecovery = it },
+                )
             ) {
-                isWaitingForNetworkRecovery = true
                 return@rememberManagedExoPlayer PlayerErrorRecovery.Handled
             }
             val token = currentPlaybackFence.tokenOrNull()
@@ -744,103 +714,38 @@ internal fun RecordedPlayerScreen(
     com.beeregg2001.komorebi.ui.screensaver.TrackPlayerIdle(exoPlayer, currentProgram.title, currentProgram.channel?.name.orEmpty())
 
 
-    LaunchedEffect(exoPlayer, isScreenOff) {
-        exoPlayer.trackSelectionParameters = exoPlayer.trackSelectionParameters
-            .buildUpon()
-            .setTrackTypeDisabled(androidx.media3.common.C.TRACK_TYPE_VIDEO, isScreenOff)
-            .build()
-    }
-
-    LaunchedEffect(exoPlayer, videoPlaybackSpeedStr) {
-        val saved = videoPlaybackSpeedStr.toFloatOrNull()?.takeIf { it in PLAYBACK_SPEEDS } ?: 1.0f
-        vs.currentSpeed = saved
-        exoPlayer.setPlaybackSpeed(saved)
-    }
+    PlayerScreenOffVideoTrackEffect(player = exoPlayer, isScreenOff = isScreenOff)
+    PlayerPlaybackSpeedEffect(
+        player = exoPlayer,
+        savedSpeedStr = videoPlaybackSpeedStr,
+        playbackSpeeds = PLAYBACK_SPEEDS,
+        onSpeedApplied = { vs.currentSpeed = it },
+    )
 
     val showHdrRenderMode = isHdrRenderModeSupported &&
         rememberHlgToneMappingContent(videoTracks, currentProgram.id)
 
-    LaunchedEffect(isNetworkAvailable, exoPlayer, networkRecoveryGate, recordedPlaybackToken) {
-        when (val decision = networkRecoveryGate.onNetworkChanged(isNetworkAvailable)) {
-            is RecordedNetworkRecoveryDecision.Retry -> when (decision.operation) {
-                RecordedNetworkRetry.ResolveInitialUrl -> initialUrlRetryNonce++
-                RecordedNetworkRetry.RepreparePlayer -> {
-                    delay(500L)
-                    if (!currentPlaybackFence.accepts()) return@LaunchedEffect
-                    exoPlayer.prepare()
-                    exoPlayer.playWhenReady = true
-                    isWaitingForNetworkRecovery = false
-                }
-                RecordedNetworkRetry.RenewStreamSession -> {
-                    // The old playlist may have expired while offline. Mint a
-                    // fresh session instead of preparing the stale URL.
-                    delay(500L)
-                    var renewed = renewStreamSession(exoPlayer)
-                    if (!renewed && networkAvailableRef.get()) {
-                        delay(1_000L)
-                        renewed = renewStreamSession(exoPlayer)
-                    }
-                    if (!renewed) {
-                        if (!networkAvailableRef.get()) {
-                            networkRecoveryGate.onFailure(
-                                RecordedNetworkRetry.RenewStreamSession,
-                                networkAvailable = false,
-                            )
-                        } else {
-                            isWaitingForNetworkRecovery = false
-                            currentPlaybackFence.tokenOrNull()?.let { token ->
-                                if (currentPlaybackFence.accepts()) currentTerminalSwitchFailure(
-                                    token, RecordedSwitchTerminalFailure.SessionRenewalFailed,
-                                )
-                            }
-                        }
-                    } else {
-                        isWaitingForNetworkRecovery = false
-                    }
-                }
-            }
-            else -> Unit
-        }
-    }
-
-    // A player can transition through READY more than once while buffering or
-    // renewing a stream. Root only needs the first READY for this program to
-    // commit a pending A -> B handoff, so report it exactly once.
     val currentOnProgramReady by rememberUpdatedState(onProgramReady)
-    var hasReportedProgramReady by remember(recordedPlaybackToken) { mutableStateOf(false) }
     var renderedFrameGeneration by remember(exoPlayer, recordedPlaybackToken) { mutableIntStateOf(0) }
     var isActuallyPlaying by remember(exoPlayer, recordedPlaybackToken) {
         mutableStateOf(exoPlayer.isPlaying)
     }
-    DisposableEffect(exoPlayer, recordedPlaybackToken) {
-        fun reportReadyOnce() {
-            val token = currentPlaybackFence.tokenOrNull()
-            if (!hasReportedProgramReady && token != null && currentPlaybackFence.accepts()) {
-                hasReportedProgramReady = true
-                networkRecoveryGate.onReady()
-                isWaitingForNetworkRecovery = false
-                currentOnProgramReady(currentProgram.id, token)
-            }
-        }
-
-        val listener = object : Player.Listener {
-            override fun onRenderedFirstFrame() {
-                renderedFrameGeneration++
-            }
-
-            override fun onPlaybackStateChanged(playbackState: Int) {
-                if (playbackState == Player.STATE_READY) reportReadyOnce()
-            }
-
-            override fun onIsPlayingChanged(isPlaying: Boolean) {
-                isActuallyPlaying = isPlaying
-            }
-        }
-        exoPlayer.addListener(listener)
-        isActuallyPlaying = exoPlayer.isPlaying
-        if (exoPlayer.playbackState == Player.STATE_READY) reportReadyOnce()
-        onDispose { exoPlayer.removeListener(listener) }
-    }
+    RecordedNetworkAndReadyEffects(
+        isNetworkAvailable = isNetworkAvailable,
+        networkAvailableRef = networkAvailableRef,
+        exoPlayer = exoPlayer,
+        recoveryCoordinator = recoveryCoordinator,
+        recordedPlaybackToken = recordedPlaybackToken,
+        currentPlaybackFence = currentPlaybackFence,
+        currentProgramId = currentProgram.id,
+        onRetryInitialUrl = { initialUrlRetryNonce++ },
+        onRenewSession = renewStreamSession,
+        onWaitingChanged = { isWaitingForNetworkRecovery = it },
+        onTerminalSwitchFailure = currentTerminalSwitchFailure,
+        onProgramReady = currentOnProgramReady,
+        onRenderedFirstFrame = { renderedFrameGeneration++ },
+        onIsPlayingChanged = { isActuallyPlaying = it },
+    )
 
     com.beeregg2001.komorebi.ui.subtitle.UpdateRecordedCaptionState(
         recordedCaptions, vs.isSubtitleEnabled, currentSubtitleLanguageId, exoPlayer,
@@ -857,37 +762,6 @@ internal fun RecordedPlayerScreen(
     )
     val getCurrentPositionMs = positionReaders.current
     val getBufferedPositionMs = positionReaders.buffered
-
-    // This state feeds playback recovery and persistence.  Display-only progress is
-    // sampled by PlayerControls while visible so it cannot recompose the whole player.
-    val playbackStatePollIntervalMs = IDLE_PLAYBACK_STATE_POLL_MS
-    LaunchedEffect(
-        exoPlayer,
-        currentProgram.id,
-        isLiveStream,
-        isRecordingChasePlayback,
-        playbackStatePollIntervalMs
-    ) {
-        while (isActive) {
-            val currentPosition = getCurrentPositionMs()
-            if (vs.pendingSeekPositionMs == null) {
-                playbackPositionMs = currentPosition
-            }
-
-            bufferedPositionMs = getBufferedPositionMs()
-
-            val rawDuration = exoPlayer.duration
-            if (rawDuration != C.TIME_UNSET && rawDuration > 0L) {
-                playbackDurationMs = if (isLiveStream && !isRecordingChasePlayback) {
-                    vs.playbackOffsetMs + rawDuration
-                } else {
-                    rawDuration
-                }.coerceAtLeast(playbackDurationMs)
-            }
-
-            delay(playbackStatePollIntervalMs)
-        }
-    }
 
     val konomiIp by settingsViewModel.konomiIp.collectAsState(initial = "")
     val konomiPort by settingsViewModel.konomiPort.collectAsState(initial = "")
@@ -925,11 +799,8 @@ internal fun RecordedPlayerScreen(
         currentProgram.recordedVideo.containerFormat.equals("MPEG-TS", ignoreCase = true) &&
             vs.currentQuality.value == StreamQuality.ORIGINAL_MPEG_TS_VALUE
         )
-    val rawMmtsSeekCoordinator = remember(exoPlayer, currentProgram.id) {
-        RawMmtsSeekCoordinator()
-    }
-    var pendingRawMmtsSeekJob by remember(exoPlayer, currentProgram.id) {
-        mutableStateOf<Job?>(null)
+    val rawMmtsSeekScheduler = remember(exoPlayer, currentProgram.id) {
+        RawMmtsSeekScheduler()
     }
     var activeRawMmtsSeekPositionMs by remember(exoPlayer, currentProgram.id) {
         mutableStateOf<Long?>(null)
@@ -939,50 +810,23 @@ internal fun RecordedPlayerScreen(
     }
 
     fun scheduleRawMmtsSeekCommit() {
-        pendingRawMmtsSeekJob?.cancel()
-        pendingRawMmtsSeekJob = scope.launch {
-            delay(RAW_MMTS_SEEK_DEBOUNCE_MS)
-            rawMmtsSeekCoordinator.beginNext()?.let { targetMs ->
-                activeRawMmtsSeekPositionMs = targetMs
-                exoPlayer.seekTo(targetMs)
-            }
-            pendingRawMmtsSeekJob = null
-        }
+        rawMmtsSeekScheduler.scheduleCommit(
+            scope = scope,
+            onActiveTargetChanged = { activeRawMmtsSeekPositionMs = it },
+            onSeekTarget = { targetMs -> exoPlayer.seekTo(targetMs) },
+        )
     }
 
-    LaunchedEffect(exoPlayer, activeRawMmtsSeekPositionMs) {
-        val activeTargetMs = activeRawMmtsSeekPositionMs ?: return@LaunchedEffect
-        val startedAt = SystemClock.elapsedRealtime()
-        delay(RAW_MMTS_SEEK_MIN_SETTLE_MS)
-        while (isActive) {
-            val playbackSettled =
-                (exoPlayer.playbackState == Player.STATE_READY ||
-                    exoPlayer.playbackState == Player.STATE_ENDED)
-            if (playbackSettled) break
-            if (SystemClock.elapsedRealtime() - startedAt >= RAW_MMTS_SEEK_SETTLE_TIMEOUT_MS) {
-                Log.w(TAG, "Raw MMTS seek settle timed out at position_ms=$activeTargetMs")
-                break
-            }
-            delay(50L)
-        }
-
-        val hasQueuedTarget = rawMmtsSeekCoordinator.finish(activeTargetMs)
-        activeRawMmtsSeekPositionMs = null
-        if (hasQueuedTarget) {
-            scheduleRawMmtsSeekCommit()
-        } else if (vs.pendingSeekPositionMs == activeTargetMs) {
-            vs.pendingSeekPositionMs = null
-        }
-    }
-
-    DisposableEffect(exoPlayer, currentProgram.id) {
-        onDispose {
-            pendingRawMmtsSeekJob?.cancel()
-            pendingRawMmtsSeekJob = null
-            seekResolveJob?.cancel()
-            rawMmtsSeekCoordinator.reset()
-        }
-    }
+    RecordedRawMmtsSeekEffects(
+        exoPlayer = exoPlayer,
+        programId = currentProgram.id,
+        activeRawMmtsSeekPositionMs = activeRawMmtsSeekPositionMs,
+        rawMmtsSeekScheduler = rawMmtsSeekScheduler,
+        vs = vs,
+        onActiveTargetChanged = { activeRawMmtsSeekPositionMs = it },
+        onScheduleNext = { scheduleRawMmtsSeekCommit() },
+        onDisposeCleanup = { seekResolveJob?.cancel() },
+    )
 
     val totalDurationForControls =
         if (isRecordingChasePlayback) {
@@ -1012,32 +856,6 @@ internal fun RecordedPlayerScreen(
         }
 
     val historyPlaybackDurationMs by rememberUpdatedState(trustedPlaybackEndDurationMs)
-
-    LaunchedEffect(isSubMenuOpen, currentProgram.id) {
-        if (!isSubMenuOpen) openQuickVideosOnSubMenuOpen = false
-    }
-
-    LaunchedEffect(currentProgram.id, trustedPlaybackEndDurationMs) {
-        if (
-            trustedPlaybackEndDurationMs <= PLAYBACK_END_FALLBACK_WINDOW_MS
-        ) {
-            return@LaunchedEffect
-        }
-        while (isActive && !hasHandledPlaybackEnd) {
-            val remainingMs = trustedPlaybackEndDurationMs - getCurrentPositionMs()
-            if (remainingMs in 0..PLAYBACK_END_FALLBACK_WINDOW_MS) {
-                delay(remainingMs + PLAYBACK_END_FALLBACK_GRACE_MS)
-                if (
-                    !hasHandledPlaybackEnd &&
-                    exoPlayer.playbackState == Player.STATE_READY &&
-                    getCurrentPositionMs() >= trustedPlaybackEndDurationMs - 1_500L
-                ) {
-                    handlePlaybackEnded()
-                }
-            }
-            delay(500L)
-        }
-    }
 
     val canOpenSceneSearch =
         !isRecordingChasePlayback &&
@@ -1130,7 +948,7 @@ internal fun RecordedPlayerScreen(
                 }
             }
             if (usesSerializedRawMmtsSeek) {
-                rawMmtsSeekCoordinator.request(safeTarget)
+                rawMmtsSeekScheduler.request(safeTarget)
                 if (currentProgram.id != 0) {
                     // Player がまだ旧位置で BUFFERING 中でも、退出時に失わないよう
                     // 最終 UI 目標を先にチェックポイントする。
@@ -1179,43 +997,6 @@ internal fun RecordedPlayerScreen(
     val currentAutoCmSeek by rememberUpdatedState(performSeek)
     val currentAutoCmToast by rememberUpdatedState(onShowToast)
     var autoCmSkipCooldownUntilMs by remember(recordedPlaybackToken) { mutableLongStateOf(0L) }
-    LaunchedEffect(
-        exoPlayer,
-        recordedPlaybackToken,
-        cmSkipMode,
-        chapters,
-        isActuallyPlaying,
-        showControls,
-        isSeekingPreviewVisible,
-        vs.directionalSeek.isHolding,
-        vs.pendingSeekPositionMs,
-        deferredSeek.targetMs,
-    ) {
-        if (!shouldRunAutoCmSkipPolling(cmSkipMode, chapters, isActuallyPlaying) ||
-            showControls || isSeekingPreviewVisible || vs.directionalSeek.isHolding ||
-            vs.pendingSeekPositionMs != null || deferredSeek.targetMs != null) {
-            return@LaunchedEffect
-        }
-        while (isActive && exoPlayer.isPlaying) {
-            val cooldownRemainingMs = autoCmSkipCooldownUntilMs - SystemClock.elapsedRealtime()
-            if (cooldownRemainingMs > 0L) delay(cooldownRemainingMs)
-            if (!exoPlayer.isPlaying) return@LaunchedEffect
-            val positionMs = getCurrentPositionMs()
-            val selectedCm = manuallySelectedCm
-            if (selectedCm != null && positionMs !in selectedCm.startTimeMs until selectedCm.endTimeMs) {
-                manuallySelectedCm = null
-            }
-            val targetMs = if (manuallySelectedCm == null) autoCmSkipTargetMs(positionMs, chapters) else null
-            if (targetMs != null) {
-                currentAutoCmSeek(targetMs)
-                manuallySelectedCm = null
-                currentAutoCmToast(context.getString(com.beeregg2001.komorebi.R.string.video_cm_skipped))
-                autoCmSkipCooldownUntilMs = SystemClock.elapsedRealtime() + 3_500L
-            } else {
-                delay(500)
-            }
-        }
-    }
 
     var isFirstLoad by remember { mutableStateOf(true) }
     var preparedPlaybackKey by remember { mutableStateOf<String?>(null) }
@@ -1242,351 +1023,98 @@ internal fun RecordedPlayerScreen(
         bufferedPositionMs = 0L
     }
 
-    LaunchedEffect(
-        exoPlayer,
-        currentProgram.id,
-        vs.currentQuality.value,
-        qualityOptionsKey,
-        qualityReady,
-        isRecordingChasePlayback,
-        initialUrlRetryNonce,
-        recordedPlaybackToken,
-    ) {
-        val playbackKey = "video:${currentProgram.id}:${vs.currentQuality.value}:$isRecordingChasePlayback"
-        if (preparedPlaybackKey == playbackKey && exoPlayer.mediaItemCount > 0) {
-            return@LaunchedEffect
-        }
+    RecordedSourcePrepareEffect(
+        exoPlayer = exoPlayer,
+        currentProgram = currentProgram,
+        vs = vs,
+        backendType = backendType,
+        qualitiesProgramId = qualitiesProgramId,
+        isQualitiesLoaded = isQualitiesLoaded,
+        availableQualities = availableQualities,
+        qualityOptionsKey = qualityOptionsKey,
+        qualityReady = qualityReady,
+        isRecordingChasePlayback = isRecordingChasePlayback,
+        currentSessionId = currentSessionId,
+        effectiveInitialPositionMs = effectiveInitialPositionMs,
+        initialUrlRetryNonce = initialUrlRetryNonce,
+        recordedPlaybackToken = recordedPlaybackToken,
+        currentPlaybackFence = currentPlaybackFence,
+        networkAvailableRef = networkAvailableRef,
+        recoveryCoordinator = recoveryCoordinator,
+        switchFailureBudget = switchFailureBudget,
+        currentStreamUrlRef = currentStreamUrlRef,
+        seekResolver = seekResolver,
+        videoPlayerViewModel = videoPlayerViewModel,
+        isFirstLoadProvider = { isFirstLoad },
+        onFirstLoadConsumed = { isFirstLoad = false },
+        preparedPlaybackKeyProvider = { preparedPlaybackKey },
+        onPreparedPlaybackKeyChanged = { preparedPlaybackKey = it },
+        pendingPlayerResumePositionMsProvider = { pendingPlayerResumePositionMs },
+        onPendingPlayerResumePositionMsChanged = { pendingPlayerResumePositionMs = it },
+        playbackPositionMsProvider = { playbackPositionMs },
+        getCurrentPositionMs = getCurrentPositionMs,
+        sourceRequestProvider = { sourceRequest },
+        onSourceRequestChanged = { sourceRequest = it },
+        onBufferingChanged = { isBuffering = it },
+        onWaitingChanged = { isWaitingForNetworkRecovery = it },
+        onChasePlaylistRefreshed = { lastChasePlaylistRefreshAt = it },
+        onRetryInitialUrl = { initialUrlRetryNonce++ },
+        onTerminalSwitchFailure = currentTerminalSwitchFailure,
+        buildVideoMediaItem = buildVideoMediaItem,
+    )
 
-        if (
-            networkRecoveryGate.onFailure(
-                RecordedNetworkRetry.ResolveInitialUrl,
-                networkAvailableRef.get(),
-            ) == RecordedNetworkRecoveryDecision.WaitForNetwork
-        ) {
-            isBuffering = true
-            isWaitingForNetworkRecovery = true
-            return@LaunchedEffect
-        }
+    RecordedPlaybackPollingEffects(
+        exoPlayer = exoPlayer,
+        currentProgram = currentProgram,
+        isLiveStream = isLiveStream,
+        isRecordingChasePlayback = isRecordingChasePlayback,
+        vs = vs,
+        currentSessionId = currentSessionId,
+        recordedPlaybackToken = recordedPlaybackToken,
+        currentPlaybackFence = currentPlaybackFence,
+        trustedPlaybackEndDurationMs = trustedPlaybackEndDurationMs,
+        historyPlaybackDurationMs = historyPlaybackDurationMs,
+        playbackDurationMsProvider = { playbackDurationMs },
+        hasHandledPlaybackEndProvider = { hasHandledPlaybackEnd },
+        lastChasePlaylistRefreshAtProvider = { lastChasePlaylistRefreshAt },
+        onChasePlaylistRefreshed = { lastChasePlaylistRefreshAt = it },
+        currentStreamUrlRef = currentStreamUrlRef,
+        videoPlayerViewModel = videoPlayerViewModel,
+        getCurrentPositionMs = getCurrentPositionMs,
+        getBufferedPositionMs = getBufferedPositionMs,
+        onPlaybackStateSampled = { sampledPos, sampledBuffered, sampledDuration ->
+            if (sampledPos != null) playbackPositionMs = sampledPos
+            bufferedPositionMs = sampledBuffered
+            if (sampledDuration != null) playbackDurationMs = sampledDuration
+        },
+        onBufferingChanged = { isBuffering = it },
+        onPlaybackEnded = handlePlaybackEnded,
+        buildVideoMediaItem = buildVideoMediaItem,
+    )
 
+    RecordedStreamMaintenanceEffect(
+        currentProgram = currentProgram,
+        vs = vs,
+        currentSessionId = currentSessionId,
+        isNetworkAvailable = isNetworkAvailable,
+        isWaitingForNetworkRecovery = isWaitingForNetworkRecovery,
+        isDeviceInteractive = isDeviceInteractive,
+        currentStreamUrlRef = currentStreamUrlRef,
+        videoPlayerViewModel = videoPlayerViewModel,
+    )
 
-        if (!canResolveRecordedPlaybackUrl(currentProgram, backendType, qualitiesProgramId,
-                isQualitiesLoaded, availableQualities, vs.currentQuality)) return@LaunchedEffect
-
-        isBuffering = true
-        sourceRequest = PlaybackSourceRequest.Pending(
-            (sourceRequest as? PlaybackSourceRequest.Failed)?.failure
-                ?: (sourceRequest as? PlaybackSourceRequest.Pending)?.previousFailure
-        )
-        val resumePositionMs = resolveRecreatedPlayerStartPositionMs(
-            explicitResumePositionMs = pendingPlayerResumePositionMs,
-            isFirstLoad = isFirstLoad,
-            retainedPlaybackPositionMs = playbackPositionMs,
-        )
-        val offsetPositionMs = when {
-            resumePositionMs != null -> resumePositionMs
-            isFirstLoad && effectiveInitialPositionMs > 0 -> effectiveInitialPositionMs
-            else -> getCurrentPositionMs()
-        }
-        vs.playbackOffsetMs = offsetPositionMs
-        val offsetSec = offsetPositionMs / 1000.0
-
-        val requestToken = recordedPlaybackToken
-        val source = videoPlayerViewModel.resolvePlaybackSource(
-            currentProgram.id,
-            vs.currentQuality.value,
-            currentSessionId,
-            offsetSec,
-            isRecordingChasePlayback
-        )
-
-        if (!currentPlaybackFence.accepts()) return@LaunchedEffect
-        val url = source.url
-        if (url.isNotBlank()) {
-            sourceRequest = PlaybackSourceRequest.Ready
-            isWaitingForNetworkRecovery = false
-            currentStreamUrlRef.set(url)
-            val mediaItem = buildVideoMediaItem(url)
-            val startPositionMs = when {
-                resumePositionMs != null && (!source.usesTranscodingLiveWindow || isRecordingChasePlayback) ->
-                    resumePositionMs
-                isFirstLoad && effectiveInitialPositionMs > 0 &&
-                    (!source.usesTranscodingLiveWindow || isRecordingChasePlayback) -> effectiveInitialPositionMs
-                else -> null
-            }
-            if (startPositionMs != null) {
-                exoPlayer.setMediaItem(mediaItem, seekResolver.resolve(startPositionMs))
-            } else {
-                exoPlayer.setMediaItem(mediaItem)
-            }
-            isFirstLoad = false
-            if (isRecordingChasePlayback) {
-                lastChasePlaylistRefreshAt = System.currentTimeMillis()
-            }
-            exoPlayer.prepare()
-            preparedPlaybackKey = playbackKey
-            exoPlayer.playWhenReady = true
-            pendingPlayerResumePositionMs = null
-        } else {
-            if (
-                networkRecoveryGate.onFailure(
-                    RecordedNetworkRetry.ResolveInitialUrl,
-                    networkAvailableRef.get(),
-                ) == RecordedNetworkRecoveryDecision.WaitForNetwork
-            ) {
-                isWaitingForNetworkRecovery = true
-                return@LaunchedEffect
-            }
-            val token = requestToken
-            val decision = switchFailureBudget?.onInitialUrlUnavailable()
-            when (decision) {
-                RecordedSwitchFailureDecision.RetryInitialUrl -> {
-                    // A freshly-created recorded session can race the backend's
-                    // URL minting. Retry just once; ordinary enter keeps its
-                    // existing non-terminal behavior because it has no budget.
-                    delay(1_000L)
-                    if (currentPlaybackFence.accepts()) initialUrlRetryNonce++
-                }
-                is RecordedSwitchFailureDecision.Terminal -> {
-                    if (token != null && currentPlaybackFence.accepts()) currentTerminalSwitchFailure(token, decision.failure)
-                }
-                null -> {
-                    isBuffering = false
-                    sourceRequest = PlaybackSourceRequest.Failed(source.failure
-                        ?: com.beeregg2001.komorebi.common.userFacingFailure(null, "RECORDED_SOURCE"))
-                }
-                else -> Unit
-            }
-        }
-    }
-
-    LaunchedEffect(
-        exoPlayer,
-        currentProgram.id,
-        vs.currentQuality.value,
-        currentSessionId,
-        isRecordingChasePlayback,
-        recordedPlaybackToken,
-    ) {
-        if (
-            !isRecordingChasePlayback ||
-            vs.currentQuality.isRawMmts ||
-            vs.currentQuality.value == StreamQuality.ORIGINAL_MPEG_TS_VALUE
-        ) {
-            return@LaunchedEffect
-        }
-        while (isActive) {
-            delay(5_000L)
-            if (!exoPlayer.playWhenReady || currentProgram.id == 0 || vs.currentQuality.value.isBlank()) {
-                continue
-            }
-            val now = System.currentTimeMillis()
-            if (now - lastChasePlaylistRefreshAt < CHASE_PLAYBACK_PLAYLIST_REFRESH_INTERVAL_MS) {
-                continue
-            }
-
-            val currentPos = getCurrentPositionMs()
-            if (currentPos <= 0L) {
-                lastChasePlaylistRefreshAt = now
-                continue
-            }
-            val remainingBufferMs = (exoPlayer.bufferedPosition - exoPlayer.currentPosition).coerceAtLeast(0L)
-            if (
-                exoPlayer.playbackState != Player.STATE_BUFFERING &&
-                remainingBufferMs > CHASE_PLAYBACK_REFRESH_BUFFER_THRESHOLD_MS
-            ) {
-                continue
-            }
-
-            lastChasePlaylistRefreshAt = now
-            val newUrl = videoPlayerViewModel.resolveStreamUrl(
-                currentProgram.id,
-                vs.currentQuality.value,
-                currentSessionId,
-                currentPos / 1000.0,
-                isRecordingChasePlayback
-            )
-            if (!currentPlaybackFence.accepts()) return@LaunchedEffect
-            if (newUrl.isNotEmpty()) {
-                Log.i(
-                    TAG,
-                    "Refreshing chase playback playlist. [video=${currentProgram.id}, position_ms=$currentPos]"
-                )
-                isBuffering = true
-                currentStreamUrlRef.set(newUrl)
-                exoPlayer.setMediaItem(buildVideoMediaItem(newUrl))
-                exoPlayer.prepare()
-                exoPlayer.seekTo(currentPos)
-                exoPlayer.playWhenReady = true
-            }
-        }
-    }
-
-    LaunchedEffect(exoPlayer, currentProgram.id, isLiveStream, isRecordingChasePlayback) {
-        if (currentProgram.id == 0) return@LaunchedEffect
-        var lastCheckpointPositionMs = -1L
-        while (isActive) {
-            delay(WATCH_HISTORY_CHECKPOINT_INTERVAL_MS)
-            if (exoPlayer.mediaItemCount == 0) continue
-            val positionMs = vs.pendingSeekPositionMs ?: getCurrentPositionMs()
-            if (positionMs < 5_000L) continue
-            if (
-                lastCheckpointPositionMs >= 0L &&
-                kotlin.math.abs(positionMs - lastCheckpointPositionMs) < 5_000L
-            ) {
-                continue
-            }
-            videoPlayerViewModel.updateWatchHistory(currentProgram, positionMs / 1000.0, historyPlaybackDurationMs / 1000.0)
-            lastCheckpointPositionMs = positionMs
-        }
-    }
-
-    LaunchedEffect(isSceneSearchOpen, ui.isChapterListOpen, ui.isKeyframeGridOpen) {
-        if (isSceneSearchOpen || ui.isChapterListOpen || ui.isKeyframeGridOpen) {
-            vs.wasPlayingBeforeSceneSearch = exoPlayer.isPlaying
-            if (vs.wasPlayingBeforeSceneSearch) exoPlayer.pause()
-        } else if (vs.wasPlayingBeforeSceneSearch) {
-            exoPlayer.play()
-        }
-    }
-
-    LaunchedEffect(vs.indicatorState) {
-        if (vs.indicatorState != null) {
-            delay(2000); vs.indicatorState = null
-        }
-    }
-
-    LaunchedEffect(
-        isDataBroadcastingAvailable,
-        isDataBroadcastingActive,
-        isDataBroadcastingBlank,
-        isPiPMode
-    ) {
-        if ((!isDataBroadcastingAvailable || isPiPMode) && isDataBroadcastingMode) {
-            closeDataBroadcasting()
-        } else if (!isDataBroadcastingActive || isDataBroadcastingBlank) {
-            dataBroadcastingInput.reset()
-        } else {
-            dataBroadcastingInput.onDataBroadcastingActivated(dataBroadcastingSettings.virtualRemoteMode)
-        }
-    }
-
-    LaunchedEffect(
-        isDataBroadcastingActive,
-        dataBroadcastingInput.isVirtualRemoteVisible,
-        dataBroadcastingInput.virtualRemoteInteractionSequence,
-        dataBroadcastingSettings.virtualRemoteMode,
-    ) {
-        if (
-            isDataBroadcastingActive &&
-            dataBroadcastingInput.isVirtualRemoteVisible &&
-            dataBroadcastingSettings.virtualRemoteMode !=
-                com.beeregg2001.komorebi.data.DataBroadcastingVirtualRemoteMode.ALWAYS
-        ) {
-            delay(10_000L)
-            dataBroadcastingInput.closeVirtualRemote()
-        }
-    }
-
-    DisposableEffect(
-        currentProgram.recordedVideo.id,
-        vs.currentQuality.value,
-        currentSessionId,
-        isNetworkAvailable,
-        isWaitingForNetworkRecovery,
-        isDeviceInteractive,
-    ) {
-        if (
-            isDeviceInteractive &&
-            isNetworkAvailable &&
-            !isWaitingForNetworkRecovery &&
-            !vs.currentQuality.isRawMmts &&
-            vs.currentQuality.value != StreamQuality.ORIGINAL_MPEG_TS_VALUE
-        ) {
-            videoPlayerViewModel.startStreamMaintenance(
-                currentProgram,
-                vs.currentQuality.value,
-                currentSessionId
-            ) { currentStreamUrlRef.get() }
-        }
-        onDispose { videoPlayerViewModel.stopStreamMaintenance() }
-    }
-
-    LaunchedEffect(showControls) {
-        if (!showControls) isStandbyPausedOsdPending = false
-    }
-
-    LaunchedEffect(vs.lastInteractionTime) {
-        if (isStandbyPausedOsdPending && vs.lastInteractionTime > 0L) {
-            isStandbyPausedOsdPending = false
-        }
-    }
-
-    LaunchedEffect(
-        showControls,
-        isStandbyPausedOsdPending,
-        isSubMenuOpen,
-        isSceneSearchOpen,
-        ui.isChapterListOpen,
-        ui.isProgramInfoOpen,
-        ui.isModernSettingsOpen,
-        vs.crop.mode,
-        vs.lastInteractionTime,
-        vs.isSeekBarFocused,
-        vs.directionalSeek.isHolding
-    ) {
-        if (showControls && !isSubMenuOpen && !isSceneSearchOpen && !ui.isChapterListOpen &&
+    PlayerControlsAutoHideEffect(
+        enabled = showControls && !isSubMenuOpen && !isSceneSearchOpen && !ui.isChapterListOpen &&
             !ui.isProgramInfoOpen && !ui.isModernSettingsOpen && !vs.isSeekBarFocused &&
             !vs.directionalSeek.isHolding &&
-            vs.crop.mode == PlayerCropMode.HIDDEN
-        ) {
-            delay(if (isStandbyPausedOsdPending) 60_000L else 5_000L)
+            vs.crop.mode == PlayerCropMode.HIDDEN,
+        delayMs = if (isStandbyPausedOsdPending) 60_000L else 5_000L,
+        lastInteractionTime = vs.lastInteractionTime,
+        onAutoHide = {
             isStandbyPausedOsdPending = false
             onShowControlsChange(false)
-        }
-    }
-
-    LaunchedEffect(
-        isSubMenuOpen,
-        isSceneSearchOpen,
-        ui.isChapterListOpen,
-        ui.isProgramInfoOpen,
-        ui.isModernSettingsOpen,
-        showControls,
-        recordedPlaybackFence.identity,
-        vs.crop.mode,
-        showSourceFeedback,
-    ) {
-        if (isPiPMode) return@LaunchedEffect
-        val isImmediateModernControlsFocus =
-            sourceRequest == PlaybackSourceRequest.Ready &&
-                !isSubMenuOpen &&
-                showControls &&
-                isModern &&
-                !isSubOverlayOpen
-        if (isImmediateModernControlsFocus) {
-            withFrameNanos { }
-        } else {
-            delay(150)
-        }
-        if (sourceRequest != PlaybackSourceRequest.Ready) {
-            // The retry surface owns focus until it disappears. Re-entering modern
-            // controls must restore focus even if they were already visible before it.
-            ui.wasControlsVisible = false
-            return@LaunchedEffect
-        }
-
-        if (isSubMenuOpen) {
-            ui.subMenuFocusRequester.safeRequestFocus(TAG)
-        } else if (showControls && isModern && !isSubOverlayOpen && vs.crop.mode == PlayerCropMode.HIDDEN) {
-            if (!ui.wasControlsVisible) {
-                ui.playerControlsFocusRequester.safeRequestFocus(TAG)
-            }
-        } else if (!isSubOverlayOpen && vs.crop.mode == PlayerCropMode.HIDDEN) {
-            ui.mainFocusRequester.safeRequestFocus(TAG)
-        }
-
-        ui.wasControlsVisible = showControls
-    }
+        },
+    )
 
     val seriesQuickPrograms = remember(currentProgram, recentRecordings) {
         buildRecordedSeriesQuickPrograms(currentProgram, recentRecordings)
@@ -1702,25 +1230,11 @@ internal fun RecordedPlayerScreen(
         isDataBroadcastingAvailable = isDataBroadcastingAvailable,
         isDataBroadcastingActive = isDataBroadcastingActive,
     )
-    LaunchedEffect(nextSeriesProgram?.id) {
-        nextEpisodeProgramForEnd = nextSeriesProgram
-    }
     val refreshQuickMenuVideos: () -> Unit = {
         videoPlayerViewModel.refreshQuickVideoCandidates(currentProgram, recentRecordings)
     }
     val recentRecordingsQuickKey = remember(recentRecordings) {
         recentRecordings.take(24).joinToString(separator = "|") { "${it.id}:${it.recordedVideo.status}" }
-    }
-    LaunchedEffect(currentProgram.id, recentRecordingsQuickKey, showControls, isSubOverlayOpen) {
-        if (showControls || isSubOverlayOpen) {
-            videoPlayerViewModel.cancelQuickVideoRefresh()
-            return@LaunchedEffect
-        }
-        delay(QUICK_MENU_REFRESH_DEBOUNCE_MS)
-        if (showControls || isSubOverlayOpen) {
-            return@LaunchedEffect
-        }
-        refreshQuickMenuVideos()
     }
 
     val nextEpisodeCountdownStartMs = remember(
@@ -1763,7 +1277,7 @@ internal fun RecordedPlayerScreen(
             vs.crop.mode == PlayerCropMode.HIDDEN,
         durationMs = totalDurationForControls,
     )
-    LaunchedEffect(showControls) { if (!showControls) vs.directionalSeek.cancel() }
+    PlayerDirectionalSeekCancelEffect(showControls = showControls, onCancel = vs.directionalSeek::cancel)
 
     val nextEpisodeCountdownProgress = recordedCountdownProgress(
         nextEpisodeCountdownStartMs,
@@ -1771,29 +1285,59 @@ internal fun RecordedPlayerScreen(
         nextEpisodeCountdownRemainingMs
     )
 
-    // サブオーバーレイ（クイックメニュー・シーン検索等）を開いている間は自動再生しない。
-    // 閉じた時に再評価するため isSubOverlayOpen をキーに含める。
-    LaunchedEffect(
-        showNextEpisodeCountdown,
-        nextEpisodeCountdownRemainingMs,
-        nextSeriesProgram?.id,
-        isSubOverlayOpen
-    ) {
-        val nextEpisode = nextSeriesProgram
-        if (
-            showNextEpisodeCountdown &&
-            !isSubOverlayOpen &&
-            nextEpisodeCountdownRemainingMs <= 500L &&
-            !hasAutoStartedNextEpisode &&
-            !isNextEpisodeCountdownCancelled
-        ) {
-            nextEpisode?.let {
-                hasAutoStartedNextEpisode = true
-                hasHandledPlaybackEnd = true
-                onProgramSelect(it, RecordedProgramSelectionReason.NextEpisode)
-            }
-        }
-    }
+    RecordedOverlayAndFocusEffects(
+        context = context,
+        exoPlayer = exoPlayer,
+        vs = vs,
+        ui = ui,
+        recordedPlaybackToken = recordedPlaybackToken,
+        recordedPlaybackFence = recordedPlaybackFence,
+        currentProgramId = currentProgram.id,
+        recentRecordingsQuickKey = recentRecordingsQuickKey,
+        isModern = isModern,
+        isPiPMode = isPiPMode,
+        showControls = showControls,
+        isSubMenuOpen = isSubMenuOpen,
+        isSceneSearchOpen = isSceneSearchOpen,
+        isSubOverlayOpen = isSubOverlayOpen,
+        showSourceFeedback = showSourceFeedback,
+        sourceRequest = sourceRequest,
+        isSeekingPreviewVisible = isSeekingPreviewVisible,
+        cmSkipMode = cmSkipMode,
+        chapters = chapters,
+        isActuallyPlaying = isActuallyPlaying,
+        deferredSeekTargetMs = deferredSeek.targetMs,
+        manuallySelectedCmProvider = { manuallySelectedCm },
+        onManuallySelectedCmChanged = { manuallySelectedCm = it },
+        autoCmSkipCooldownUntilMsProvider = { autoCmSkipCooldownUntilMs },
+        onAutoCmSkipCooldownUntilMsChanged = { autoCmSkipCooldownUntilMs = it },
+        getCurrentPositionMs = getCurrentPositionMs,
+        onAutoCmSeek = currentAutoCmSeek,
+        onShowToast = currentAutoCmToast,
+        isDataBroadcastingAvailable = isDataBroadcastingAvailable,
+        isDataBroadcastingActive = isDataBroadcastingActive,
+        isDataBroadcastingBlank = isDataBroadcastingBlank,
+        isDataBroadcastingMode = isDataBroadcastingMode,
+        dataBroadcastingInput = dataBroadcastingInput,
+        dataBroadcastingVirtualRemoteMode = dataBroadcastingSettings.virtualRemoteMode,
+        closeDataBroadcasting = closeDataBroadcasting,
+        isStandbyPausedOsdPending = isStandbyPausedOsdPending,
+        onStandbyPausedOsdPendingChanged = { isStandbyPausedOsdPending = it },
+        onClearOpenQuickVideosOnSubMenuOpen = { openQuickVideosOnSubMenuOpen = false },
+        refreshQuickMenuVideos = refreshQuickMenuVideos,
+        videoPlayerViewModel = videoPlayerViewModel,
+        nextSeriesProgram = nextSeriesProgram,
+        onNextEpisodeProgramForEndChanged = { nextEpisodeProgramForEnd = it },
+        showNextEpisodeCountdown = showNextEpisodeCountdown,
+        nextEpisodeCountdownRemainingMs = nextEpisodeCountdownRemainingMs,
+        hasAutoStartedNextEpisode = hasAutoStartedNextEpisode,
+        isNextEpisodeCountdownCancelled = isNextEpisodeCountdownCancelled,
+        onTriggerNextEpisode = { nextEpisode ->
+            hasAutoStartedNextEpisode = true
+            hasHandledPlaybackEnd = true
+            onProgramSelect(nextEpisode, RecordedProgramSelectionReason.NextEpisode)
+        },
+    )
     val playNextEpisodeNow: () -> Unit = {
         val nextEpisode = nextSeriesProgram
         if (nextEpisode != null && !hasAutoStartedNextEpisode) {

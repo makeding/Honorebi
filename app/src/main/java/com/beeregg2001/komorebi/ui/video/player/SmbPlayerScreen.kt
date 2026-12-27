@@ -58,10 +58,15 @@ import com.beeregg2001.komorebi.media.RemotePlaybackCapabilities
 import com.beeregg2001.komorebi.media.SystemMediaSession
 import com.beeregg2001.komorebi.ui.player.PlaybackSourceFeedback
 import com.beeregg2001.komorebi.ui.player.PlaybackSourceRequest
+import com.beeregg2001.komorebi.ui.player.PlayerControlsAutoHideEffect
 import com.beeregg2001.komorebi.ui.player.PlayerCropMode
+import com.beeregg2001.komorebi.ui.player.PlayerDirectionalSeekCancelEffect
+import com.beeregg2001.komorebi.ui.player.PlayerPlaybackSpeedEffect
+import com.beeregg2001.komorebi.ui.player.PlayerScreenOffVideoTrackEffect
 import com.beeregg2001.komorebi.ui.player.PlayerSurface
 import com.beeregg2001.komorebi.ui.player.PlaybackMediaInfo
 import com.beeregg2001.komorebi.ui.player.PlaybackUiCapabilities
+import com.beeregg2001.komorebi.ui.player.rememberPlayerScreenOffState
 import com.beeregg2001.komorebi.data.model.CmSkipMode
 import com.beeregg2001.komorebi.ui.player.PlayerProgramPanel
 import com.beeregg2001.komorebi.ui.player.PlayerProgramPresentation
@@ -154,11 +159,7 @@ private fun SmbPlayerContent(
     onPlayNextEpisode: (SmbItem) -> Unit,
 ) {
     val state = rememberVideoPlayerState()
-    var isScreenOff by remember { mutableStateOf(false) }
-    val isDeviceInteractive = com.beeregg2001.komorebi.media.LocalDeviceInteractive.current
-    LaunchedEffect(isDeviceInteractive, isPiPMode) {
-        if (!isDeviceInteractive || isPiPMode) isScreenOff = false
-    }
+    var isScreenOff by rememberPlayerScreenOffState(isPiPMode)
     val fence = remember(metadata.stableId) {
         RecordedPlaybackFence(token = null, isCurrent = { true }, identity = metadata.stableId)
     }
@@ -415,11 +416,12 @@ private fun SmbPlayerContent(
         player.prepare()
         player.playWhenReady = true
     }
-    LaunchedEffect(player, videoPlaybackSpeedStr) {
-        val saved = videoPlaybackSpeedStr.toFloatOrNull()?.takeIf { it in PLAYBACK_SPEEDS } ?: 1.0f
-        state.currentSpeed = saved
-        player.setPlaybackSpeed(saved)
-    }
+    PlayerPlaybackSpeedEffect(
+        player = player,
+        savedSpeedStr = videoPlaybackSpeedStr,
+        playbackSpeeds = PLAYBACK_SPEEDS,
+        onSpeedApplied = { state.currentSpeed = it },
+    )
     LaunchedEffect(smbSubtitleEnabledStr) {
         state.isSubtitleEnabled = smbSubtitleEnabledStr == "ON"
     }
@@ -764,33 +766,17 @@ private fun SmbPlayerContent(
             state.crop.mode == com.beeregg2001.komorebi.ui.player.PlayerCropMode.HIDDEN,
         durationMs = durationMs,
     )
-    LaunchedEffect(showControls) { if (!showControls) state.directionalSeek.cancel() }
-    LaunchedEffect(
-        showControls,
-        isSubMenuOpen,
-        isModernSettingsOpen,
-        isProgramInfoOpen,
-        anySubtitleOverlayOpen,
-        state.crop.mode,
-        state.lastInteractionTime,
-        state.isSeekBarFocused,
-        state.directionalSeek.isHolding,
-    ) {
-        if (showControls && !isSubMenuOpen && !isModernSettingsOpen && !isProgramInfoOpen &&
+    PlayerDirectionalSeekCancelEffect(showControls = showControls, onCancel = state.directionalSeek::cancel)
+    PlayerControlsAutoHideEffect(
+        enabled = showControls && !isSubMenuOpen && !isModernSettingsOpen && !isProgramInfoOpen &&
             !anySubtitleOverlayOpen && !state.isSeekBarFocused &&
             !state.directionalSeek.isHolding &&
-            state.crop.mode == PlayerCropMode.HIDDEN
-        ) {
-            kotlinx.coroutines.delay(5_000L)
-            onShowControlsChange(false)
-        }
-    }
-    LaunchedEffect(player, isScreenOff) {
-        player.trackSelectionParameters = player.trackSelectionParameters
-            .buildUpon()
-            .setTrackTypeDisabled(androidx.media3.common.C.TRACK_TYPE_VIDEO, isScreenOff)
-            .build()
-    }
+            state.crop.mode == PlayerCropMode.HIDDEN,
+        delayMs = 5_000L,
+        lastInteractionTime = state.lastInteractionTime,
+        onAutoHide = { onShowControlsChange(false) },
+    )
+    PlayerScreenOffVideoTrackEffect(player = player, isScreenOff = isScreenOff)
 
     BackHandler(enabled = !isPiPMode && sourceRequest != PlaybackSourceRequest.Ready) {
         onBackPressed()
