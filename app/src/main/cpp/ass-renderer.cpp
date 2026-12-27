@@ -1,17 +1,180 @@
 #include <android/bitmap.h>
 #include <jni.h>
+#include <algorithm>
+#include <cctype>
 #include <cstdint>
 #include <cstring>
 #include <string>
 #include <vector>
 #include <libass/ass.h>
 
+namespace {
+
+constexpr int ASS_STYLE_MODE_ARIB = 3;
+constexpr double ARIB_SAFE_BOTTOM_MARGIN_FRACTION = 0.085;
+constexpr double MAX_NORMAL_DIALOGUE_MARGIN_FRACTION = 0.25;
+
+bool startsWithTag(const char *p, const char *tag) {
+    const size_t len = std::strlen(tag);
+    if (std::strncmp(p, tag, len) != 0) return false;
+    const char next = p[len];
+    return next == '\0' || next == '\\' || next == '}' || next == '(' ||
+           std::isdigit(static_cast<unsigned char>(next)) || next == '-' || next == '+' || next == '.';
+}
+
+struct EventOverrideAnalysis {
+    bool isEffectOrPositioned = false;
+    int inlineValign = -1; // -1 = unset, 0 = bottom, 4 = top, 8 = middle
+};
+
+EventOverrideAnalysis analyzeEventText(const char *text) {
+    EventOverrideAnalysis result{};
+    if (!text) return result;
+    const char *p = text;
+    while (*p) {
+        if (p[0] == '\\' && p[1] != '\0') {
+            p += 2;
+            continue;
+        }
+        if (*p != '{') {
+            ++p;
+            continue;
+        }
+        ++p;
+        while (*p && *p != '}') {
+            if (*p == '\\') {
+                const char *tag = p + 1;
+                if (startsWithTag(tag, "pos") || startsWithTag(tag, "move") ||
+                    startsWithTag(tag, "clip") || startsWithTag(tag, "iclip") ||
+                    startsWithTag(tag, "org") || startsWithTag(tag, "pbo") ||
+                    startsWithTag(tag, "t") ||
+                    startsWithTag(tag, "kf") || startsWithTag(tag, "ko") ||
+                    startsWithTag(tag, "kt") || startsWithTag(tag, "k") ||
+                    (tag[0] == 'p' && (tag[1] == '\0' || tag[1] == '\\' || tag[1] == '}' ||
+                                       std::isdigit(static_cast<unsigned char>(tag[1]))))) {
+                    result.isEffectOrPositioned = true;
+                } else if (tag[0] == 'a' && tag[1] == 'n' &&
+                           std::isdigit(static_cast<unsigned char>(tag[2]))) {
+                    const int num = tag[2] - '0';
+                    if (num >= 1 && num <= 3) result.inlineValign = VALIGN_SUB;
+                    else if (num >= 4 && num <= 6) result.inlineValign = VALIGN_CENTER;
+                    else if (num >= 7 && num <= 9) result.inlineValign = VALIGN_TOP;
+                } else if (tag[0] == 'a' && std::isdigit(static_cast<unsigned char>(tag[1]))) {
+                    int num = tag[1] - '0';
+                    if (std::isdigit(static_cast<unsigned char>(tag[2]))) {
+                        num = num * 10 + (tag[2] - '0');
+                    }
+                    if (num >= 1 && num <= 3) result.inlineValign = VALIGN_SUB;
+                    else if (num >= 5 && num <= 7) result.inlineValign = VALIGN_TOP;
+                    else if (num >= 9 && num <= 11) result.inlineValign = VALIGN_CENTER;
+                }
+            }
+            ++p;
+        }
+        if (*p == '}') ++p;
+    }
+    return result;
+}
+
+bool isLikelyNonDialogueStyleName(const char *name) {
+    if (!name || !*name) return false;
+    std::string lower;
+    for (const char *p = name; *p; ++p) {
+        lower.push_back(static_cast<char>(std::tolower(static_cast<unsigned char>(*p))));
+    }
+    static constexpr const char *kKeywords[] = {
+        "sign", "title", "lyric", "kara", "staff", "credit", "note",
+        "logo", "banner", "screen", "top", "rubi", "ruby", "furi",
+        "opening", "ending",
+    };
+    for (const char *kw : kKeywords) {
+        if (lower.find(kw) != std::string::npos) return true;
+    }
+    return lower == "op" || lower == "ed" ||
+           lower.rfind("op_", 0) == 0 || lower.rfind("ed_", 0) == 0 ||
+           lower.rfind("op-", 0) == 0 || lower.rfind("ed-", 0) == 0 ||
+           lower.rfind("op ", 0) == 0 || lower.rfind("ed ", 0) == 0;
+}
+
+double computeMedian(std::vector<double> &values) {
+    if (values.empty()) return 0.0;
+    const size_t mid = values.size() / 2;
+    std::nth_element(values.begin(), values.begin() + mid, values.end());
+    return values[mid];
+}
+
+double computeAribSafeLinePosition(const ASS_Track *track) {
+    if (!track) return 0.0;
+    const double playResY = track->PlayResY > 0 ? static_cast<double>(track->PlayResY) : 288.0;
+    std::vector<double> dialogueMargins;
+
+    if (track->n_events > 0) {
+        dialogueMargins.reserve(static_cast<size_t>(track->n_events));
+        for (int i = 0; i < track->n_events; ++i) {
+            const ASS_Event &event = track->events[i];
+            if (event.Effect && event.Effect[0] != '\0') continue;
+            if (event.Style < 0 || event.Style >= track->n_styles) continue;
+            const ASS_Style &style = track->styles[event.Style];
+            const EventOverrideAnalysis analysis = analyzeEventText(event.Text);
+            if (analysis.isEffectOrPositioned) continue;
+            const int valign = analysis.inlineValign >= 0
+                ? analysis.inlineValign
+                : (style.Alignment & 12);
+            if (valign != VALIGN_SUB) continue;
+            const int marginV = event.MarginV > 0 ? event.MarginV : style.MarginV;
+            const double ratio = std::max(0.0, static_cast<double>(marginV) / playResY);
+            if (ratio > MAX_NORMAL_DIALOGUE_MARGIN_FRACTION) continue;
+            dialogueMargins.push_back(ratio);
+        }
+        // If the track is overwhelmingly signs/effects (e.g. a signs-only track), leave untouched.
+        if (dialogueMargins.empty() ||
+            (track->n_events >= 10 && dialogueMargins.size() * 10 < static_cast<size_t>(track->n_events))) {
+            return 0.0;
+        }
+    } else if (track->n_styles > 0) {
+        // Header-only embedded track (e.g. Matroska before samples arrive): inspect declared styles.
+        std::vector<double> preferredMargins;
+        std::vector<double> fallbackMargins;
+        for (int i = 0; i < track->n_styles; ++i) {
+            const ASS_Style &style = track->styles[i];
+            if ((style.Alignment & 12) != VALIGN_SUB) continue;
+            const double ratio = std::max(0.0, static_cast<double>(style.MarginV) / playResY);
+            if (ratio > MAX_NORMAL_DIALOGUE_MARGIN_FRACTION) continue;
+            if (isLikelyNonDialogueStyleName(style.Name)) {
+                fallbackMargins.push_back(ratio);
+            } else {
+                preferredMargins.push_back(ratio);
+            }
+        }
+        dialogueMargins = !preferredMargins.empty() ? std::move(preferredMargins) : std::move(fallbackMargins);
+        if (dialogueMargins.empty()) return 0.0;
+    } else {
+        return 0.0;
+    }
+
+    const double baselineMargin = computeMedian(dialogueMargins);
+    if (baselineMargin >= ARIB_SAFE_BOTTOM_MARGIN_FRACTION) return 0.0;
+    const double linePosition =
+        ((ARIB_SAFE_BOTTOM_MARGIN_FRACTION - baselineMargin) / (1.0 - baselineMargin)) * 100.0;
+    return std::clamp(linePosition, 0.0, 15.0);
+}
+
+} // namespace
+
 struct AssRenderer {
     ASS_Library *library;
     ASS_Renderer *renderer;
     ASS_Track *track;
     std::string fontPath;
+    int styleMode;
 };
+
+static void applyAribLinePosition(AssRenderer *ctx) {
+    if (!ctx || !ctx->renderer) return;
+    const double linePosition =
+        ctx->styleMode == ASS_STYLE_MODE_ARIB ? computeAribSafeLinePosition(ctx->track) : 0.0;
+    ass_set_line_position(ctx->renderer, linePosition);
+}
 
 extern "C" JNIEXPORT jlong JNICALL
 Java_com_beeregg2001_komorebi_NativeLib_openAssRenderer(JNIEnv *env, jobject, jstring fontPath) {
@@ -46,6 +209,7 @@ Java_com_beeregg2001_komorebi_NativeLib_setAssData(JNIEnv *env, jobject, jlong h
     jbyte *bytes = env->GetByteArrayElements(data, nullptr);
     ctx->track = ass_read_memory(ctx->library, reinterpret_cast<char *>(bytes), size, nullptr);
     env->ReleaseByteArrayElements(data, bytes, JNI_ABORT);
+    applyAribLinePosition(ctx);
 }
 
 extern "C" JNIEXPORT void JNICALL
@@ -56,6 +220,7 @@ Java_com_beeregg2001_komorebi_NativeLib_setAssHeader(JNIEnv *env, jobject, jlong
     jbyte *bytes = env->GetByteArrayElements(data, nullptr);
     ass_process_codec_private(ctx->track, reinterpret_cast<char *>(bytes), env->GetArrayLength(data));
     env->ReleaseByteArrayElements(data, bytes, JNI_ABORT);
+    applyAribLinePosition(ctx);
 }
 
 extern "C" JNIEXPORT void JNICALL
@@ -63,6 +228,7 @@ Java_com_beeregg2001_komorebi_NativeLib_resetAssTrack(JNIEnv *, jobject, jlong h
     auto *ctx = reinterpret_cast<AssRenderer *>(handle);
     ass_free_track(ctx->track);
     ctx->track = ass_new_track(ctx->library);
+    applyAribLinePosition(ctx);
 }
 
 extern "C" JNIEXPORT void JNICALL
@@ -81,6 +247,7 @@ Java_com_beeregg2001_komorebi_NativeLib_flushAss(JNIEnv *, jobject, jlong handle
 extern "C" JNIEXPORT void JNICALL
 Java_com_beeregg2001_komorebi_NativeLib_setAssStyle(JNIEnv *, jobject, jlong handle, jfloat scale, jint styleMode) {
     auto *ctx = reinterpret_cast<AssRenderer *>(handle);
+    ctx->styleMode = styleMode;
     ASS_Style style{};
     static char empty[] = "";
     style.Name = empty;
@@ -101,6 +268,7 @@ Java_com_beeregg2001_komorebi_NativeLib_setAssStyle(JNIEnv *, jobject, jlong han
     ass_set_selective_style_override(ctx->renderer, &style);
     ass_set_selective_style_override_enabled(ctx->renderer, overrideFlags);
     ass_set_font_scale(ctx->renderer, scale);
+    applyAribLinePosition(ctx);
 }
 
 extern "C" JNIEXPORT void JNICALL

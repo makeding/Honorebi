@@ -174,7 +174,7 @@
     <string name="home_tour_34">家族ごとに使えるマルチプロフィール</string>
     <string name="home_tour_35">家族や用途別にプロフィールを作成でき、PIN ロックとオーナー権限で共有設定を保護します。視聴履歴・前回チャンネル・ホームキャッシュ・Watch Next がプロフィール単位で分離されます。</string>
     <string name="home_tour_36">Honorebi 1.4 • 字幕 &amp; 再生</string>
-    <string name="home_tour_37">libass 字幕描画 &amp; 自動 CM スキップ</string>
+    <string name="home_tour_37">libass 字幕 &amp; 自動 CM スキップ</string>
     <string name="home_tour_38">SMB・Jellyfin の ASS / SSA 字幕を libass で高精度に描画し、ARIB 字幕スタイルやサイズ調整も強化しました。録画番組の自動 CM スキップや、再生異常時の自動リカバリも備えています。</string>
     <string name="home_tour_39">Honorebi 1.4 • リモート制御 &amp; TV 統合</string>
     <string name="home_tour_40">リモート音量制御 &amp; Cast 連携強化</string>

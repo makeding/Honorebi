@@ -98,7 +98,8 @@ internal fun resolveSettingContentScrollAction(
     isUpgradeTourActive: Boolean,
     destination: SettingsDestination,
 ): SettingContentScrollAction = when {
-    isUpgradeTourActive && activeCategory == SettingsCategory.COMMENT ->
+    isUpgradeTourActive &&
+        (activeCategory == SettingsCategory.COMMENT || activeCategory == SettingsCategory.PLAYBACK) ->
         SettingContentScrollAction.SCROLL_TO_BOTTOM_AFTER_FRAME
     isUpgradeTourActive && activeCategory == SettingsCategory.CONNECTION ->
         SettingContentScrollAction.SCROLL_TO_CONNECTION_SOURCES_AFTER_FRAME
@@ -309,6 +310,9 @@ internal fun SettingNavigationEffects(
         ) {
             SettingContentScrollAction.SCROLL_TO_BOTTOM_AFTER_FRAME -> {
                 withFrameNanos { }
+                if (mainScrollState.maxValue == 0 || mainScrollState.maxValue == Int.MAX_VALUE) {
+                    withFrameNanos { }
+                }
                 mainScrollState.scrollTo(mainScrollState.maxValue)
             }
             SettingContentScrollAction.SCROLL_TO_CONNECTION_SOURCES_AFTER_FRAME -> {

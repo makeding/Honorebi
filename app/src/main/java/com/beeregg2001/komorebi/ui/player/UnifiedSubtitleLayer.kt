@@ -119,6 +119,10 @@ fun StandardSubtitleLayer(
                             )
                         )
                     }
+                    view.setBottomPaddingFraction(
+                        if (subtitleStyle == SmbSubtitleStyle.ARIB) 0.09f
+                        else SubtitleView.DEFAULT_BOTTOM_PADDING_FRACTION,
+                    )
                     view.setCues(filteredEmbeddedCues)
                 },
                 modifier = Modifier.fillMaxSize(),

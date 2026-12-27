@@ -163,10 +163,11 @@ fun SmbSubtitleOverlay(
                 SmbSubtitleHorizontalAlign.CENTER -> Alignment.CenterHorizontally
                 SmbSubtitleHorizontalAlign.RIGHT -> Alignment.End
             }
+            val baseBottomPadding = if (subtitleStyle == SmbSubtitleStyle.ARIB) 48.dp else 36.dp
             val cellPadding = when (vAlign) {
                 SmbSubtitleVerticalAlign.TOP -> Modifier.padding(top = 36.dp, start = 48.dp, end = 48.dp)
                 SmbSubtitleVerticalAlign.MIDDLE -> Modifier.padding(horizontal = 48.dp)
-                SmbSubtitleVerticalAlign.BOTTOM -> Modifier.padding(bottom = 36.dp + bottomLiftDp, start = 48.dp, end = 48.dp)
+                SmbSubtitleVerticalAlign.BOTTOM -> Modifier.padding(bottom = baseBottomPadding + bottomLiftDp, start = 48.dp, end = 48.dp)
             }
             SubtitleCueStack(
                 cues = cellCues,
