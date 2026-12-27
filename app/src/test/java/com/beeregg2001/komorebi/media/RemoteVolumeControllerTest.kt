@@ -18,7 +18,7 @@ class RemoteVolumeControllerTest {
     private class FakeSystemVolumeBackend(
         override val minVolume: Int = 0,
         override val maxVolume: Int = 15,
-        var volume: Int = 5,
+        @JvmField var volume: Int = 5,
         var muted: Boolean = false,
         override val isVolumeFixed: Boolean = false,
         var stepSize: Int = 1,
