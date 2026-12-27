@@ -26,6 +26,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
@@ -389,6 +390,14 @@ fun MainRootScreen(
     val isStartupProfileGateBlocking =
         profileUiState.isGateLocked ||
             (state.isProfilePickerOpen && state.profilePickerMode == ProfilePickerMode.STARTUP_GATE)
+    val isAnyProfileOverlayOpen =
+        state.isProfilePickerOpen || activeProfileModal != null || profileUiState.isGateLocked || isStartupProfileGatePending
+    LaunchedEffect(isAnyProfileOverlayOpen) {
+        if (isAnyProfileOverlayOpen) {
+            remoteKeyController.channelNumberBuffer = ""
+            remoteKeyController.clearNotFound()
+        }
+    }
     val isSystemReady = isMainSystemReady(
         state = state,
         isSettingsInitialized = isSettingsInitialized,
@@ -534,7 +543,7 @@ fun MainRootScreen(
                 showMainContent = startupRenderPlan.showMainContent,
                 isUpgradeTourActive = isUpgradeTourActive,
                 hostModals = hostModals,
-                isProfileGateLocked = profileUiState.isGateLocked,
+                isProfileGateLocked = isAnyProfileOverlayOpen,
             )
             val osdState = remember(
                 remoteKeyController.channelNumberBuffer,
@@ -693,7 +702,16 @@ fun MainRootScreen(
                         }
 
                         if (startupRenderPlan.showMainContent) {
-                            Box(modifier = Modifier.fillMaxSize()) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .focusProperties {
+                                        canFocus = !isAnyProfileOverlayOpen
+                                        onEnter = {
+                                            if (isAnyProfileOverlayOpen) cancelFocusChange()
+                                        }
+                                    },
+                            ) {
                                 MainRootBackground(
                                     state = state,
                                     channelViewModel = channelViewModel,
@@ -847,6 +865,16 @@ fun MainRootScreen(
                             )
                         }
 
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .focusProperties {
+                                    canFocus = !isAnyProfileOverlayOpen
+                                    onEnter = {
+                                        if (isAnyProfileOverlayOpen) cancelFocusChange()
+                                    }
+                                },
+                        ) {
                         MainRootDialogs(
                             state = state,
                             channelViewModel = channelViewModel,
@@ -860,7 +888,7 @@ fun MainRootScreen(
                             updateState = visibleUpdateState,
                             timeFormat = timeFormat,
                             isSettingsInitialized = isSettingsInitialized,
-                            isProfileGateLocked = profileUiState.isGateLocked || isStartupProfileGatePending,
+                            isProfileGateLocked = isAnyProfileOverlayOpen,
                             hasSyncError = hasSyncError,
                             detailFocusRequester = detailFocusRequester,
                             apiKey = if (AI_FEATURES_ENABLED) geminiApiKey else "",
@@ -887,6 +915,7 @@ fun MainRootScreen(
                                 profileViewModel.switchProfile(targetProfileId)
                             },
                         )
+                        }
                         if (state.isProfilePickerOpen) {
                             ProfilePickerScreen(
                                 mode = state.profilePickerMode,
@@ -906,11 +935,12 @@ fun MainRootScreen(
                                         profileViewModel.unlockProfile(target.id) {
                                             state.closeProfilePicker()
                                         }
+                                    } else if (target.id != profileUiState.activeProfile.id) {
+                                        profileViewModel.switchProfile(target.id) {
+                                            state.closeProfilePicker()
+                                        }
                                     } else {
                                         state.closeProfilePicker()
-                                        if (target.id != profileUiState.activeProfile.id) {
-                                            profileViewModel.switchProfile(target.id)
-                                        }
                                     }
                                 },
                                 onAddProfile = {
@@ -959,11 +989,12 @@ fun MainRootScreen(
                                                 profileViewModel.unlockProfile(modal.target.id) {
                                                     state.closeProfilePicker()
                                                 }
+                                            } else if (modal.target.id != profileUiState.activeProfile.id) {
+                                                profileViewModel.switchProfile(modal.target.id) {
+                                                    state.closeProfilePicker()
+                                                }
                                             } else {
                                                 state.closeProfilePicker()
-                                                if (modal.target.id != profileUiState.activeProfile.id) {
-                                                    profileViewModel.switchProfile(modal.target.id)
-                                                }
                                             }
                                         },
                                         onDismiss = { activeProfileModal = null },

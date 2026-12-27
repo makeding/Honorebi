@@ -34,6 +34,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -142,7 +143,7 @@ fun ProfilePinDialog(
     val cancelRequester = remember { FocusRequester() }
 
     LaunchedEffect(Unit) {
-        delay(80)
+        withFrameNanos { }
         keypadRequesters[0].safeRequestFocusWithRetry("ProfilePinDialog_Initial")
     }
 
@@ -266,30 +267,27 @@ fun ProfilePinDialog(
                 onDismiss()
             }
             .onPreviewKeyEvent { event ->
+                if (isClosing) return@onPreviewKeyEvent true
+                val code = event.nativeKeyEvent.keyCode
+                val isHandledPinKey =
+                    code in AndroidKeyEvent.KEYCODE_0..AndroidKeyEvent.KEYCODE_9 ||
+                        code in AndroidKeyEvent.KEYCODE_NUMPAD_0..AndroidKeyEvent.KEYCODE_NUMPAD_9 ||
+                        code == AndroidKeyEvent.KEYCODE_DEL ||
+                        code == AndroidKeyEvent.KEYCODE_CLEAR
+                if (!isHandledPinKey) return@onPreviewKeyEvent false
                 if (event.type == KeyEventType.KeyDown && event.nativeKeyEvent.repeatCount == 0) {
-                    val code = event.nativeKeyEvent.keyCode
                     when {
                         code in AndroidKeyEvent.KEYCODE_0..AndroidKeyEvent.KEYCODE_9 -> {
                             appendDigit(('0'.code + (code - AndroidKeyEvent.KEYCODE_0)).toChar())
-                            true
                         }
                         code in AndroidKeyEvent.KEYCODE_NUMPAD_0..AndroidKeyEvent.KEYCODE_NUMPAD_9 -> {
                             appendDigit(('0'.code + (code - AndroidKeyEvent.KEYCODE_NUMPAD_0)).toChar())
-                            true
                         }
-                        code == AndroidKeyEvent.KEYCODE_DEL -> {
-                            backspace()
-                            true
-                        }
-                        code == AndroidKeyEvent.KEYCODE_CLEAR -> {
-                            clearDigits()
-                            true
-                        }
-                        else -> false
+                        code == AndroidKeyEvent.KEYCODE_DEL -> backspace()
+                        code == AndroidKeyEvent.KEYCODE_CLEAR -> clearDigits()
                     }
-                } else {
-                    false
                 }
+                true
             },
         contentAlignment = Alignment.Center,
     ) {
