@@ -8,6 +8,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.LocalDensity
@@ -309,19 +310,19 @@ internal fun SettingNavigationEffects(
             )
         ) {
             SettingContentScrollAction.SCROLL_TO_BOTTOM_AFTER_FRAME -> {
-                withFrameNanos { }
-                if (mainScrollState.maxValue == 0 || mainScrollState.maxValue == Int.MAX_VALUE) {
-                    withFrameNanos { }
+                snapshotFlow { mainScrollState.maxValue }.collect { maxValue ->
+                    if (maxValue in 1 until Int.MAX_VALUE) {
+                        mainScrollState.scrollTo(maxValue)
+                    }
                 }
-                mainScrollState.scrollTo(mainScrollState.maxValue)
             }
             SettingContentScrollAction.SCROLL_TO_CONNECTION_SOURCES_AFTER_FRAME -> {
-                withFrameNanos { }
-                if (mainScrollState.maxValue == 0 || mainScrollState.maxValue == Int.MAX_VALUE) {
-                    withFrameNanos { }
-                }
                 val offsetPx = with(density) { 144.dp.roundToPx() }
-                mainScrollState.scrollTo(offsetPx.coerceAtMost(mainScrollState.maxValue))
+                snapshotFlow { mainScrollState.maxValue }.collect { maxValue ->
+                    if (maxValue in 1 until Int.MAX_VALUE) {
+                        mainScrollState.scrollTo(offsetPx.coerceAtMost(maxValue))
+                    }
+                }
             }
             SettingContentScrollAction.SCROLL_TO_TOP -> {
                 mainScrollState.scrollTo(0)

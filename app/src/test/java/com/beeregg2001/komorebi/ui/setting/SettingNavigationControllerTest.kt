@@ -6,9 +6,12 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -578,6 +581,58 @@ class SettingNavigationControllerTest {
                 destination = SettingsDestination.DeviceCapabilities,
             ),
         )
+    }
+
+    @Test
+    fun settingNavigationEffects_scrollsConnectionPastQrAndPlaybackToBottomDuringUpgradeTour() {
+        var destination by mutableStateOf<SettingsDestination>(
+            SettingsDestination.Category(SettingsCategory.CONNECTION),
+        )
+        lateinit var scrollState: androidx.compose.foundation.ScrollState
+
+        compose.setContent {
+            KomorebiTheme {
+                CompositionLocalProvider(LocalUpgradeTourActive provides true) {
+                    val controller = rememberSettingNavigationController(destination)
+                    scrollState = rememberScrollState()
+                    SettingNavigationEffects(
+                        controller = controller,
+                        destination = destination,
+                        mainScrollState = scrollState,
+                    )
+                    Column(
+                        modifier = Modifier
+                            .size(width = 400.dp, height = 200.dp)
+                            .verticalScroll(scrollState),
+                    ) {
+                        val contentHeight = when (controller.activeCategory) {
+                            SettingsCategory.PROFILE -> 120.dp
+                            else -> 900.dp
+                        }
+                        Box(modifier = Modifier.size(width = 400.dp, height = contentHeight))
+                    }
+                }
+            }
+        }
+
+        compose.waitForIdle()
+        assertTrue("CONNECTION should scroll past QR header (was ${scrollState.value})", scrollState.value > 0)
+        assertTrue("CONNECTION should not jump to bottom (was ${scrollState.value} / ${scrollState.maxValue})", scrollState.value < scrollState.maxValue)
+
+        // Transition to short PROFILE category (resets scroll to 0, maxValue = 0)
+        compose.runOnIdle {
+            destination = SettingsDestination.Category(SettingsCategory.PROFILE)
+        }
+        compose.waitForIdle()
+        assertEquals(0, scrollState.value)
+
+        // Transition from short PROFILE to tall PLAYBACK category: must scroll all the way to bottom!
+        compose.runOnIdle {
+            destination = SettingsDestination.Category(SettingsCategory.PLAYBACK)
+        }
+        compose.waitForIdle()
+        assertTrue("PLAYBACK should have positive maxValue", scrollState.maxValue > 0)
+        assertEquals(scrollState.maxValue, scrollState.value)
     }
 
     @Test
