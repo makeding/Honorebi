@@ -157,8 +157,8 @@ class JellyfinDtoMapperTest {
         assertEquals("jellyfin-ch-ok", epg.channel_id)
         assertEquals(2700, epg.duration)
         assertTrue(epg.title.isNotBlank())
-        assertEquals(1, epg.genres.size)
-        assertEquals("Drama", epg.genres[0].major)
+        assertEquals(1, epg.genres?.size)
+        assertEquals("Drama", epg.genres?.firstOrNull()?.major)
     }
 
     @Test

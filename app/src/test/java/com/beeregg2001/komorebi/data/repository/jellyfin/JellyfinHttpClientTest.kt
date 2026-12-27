@@ -94,13 +94,13 @@ class JellyfinHttpClientTest {
         val url = baseUrl.newBuilder().addPathSegments("Users/u/Views").build()
 
         val authReq = httpClient.authorizedRequestBuilder(url, baseUrl, config).get().build()
-        assertEquals(HeaderProfileBackends.JELLYFIN, authReq.tag(HeaderProfileBackend::class.java)?.backend)
-        assertEquals("http://${baseUrl.host}:${baseUrl.port}", authReq.tag(LiveSessionBackendTarget::class.java)?.origin)
+        assertEquals(HeaderProfileBackends.JELLYFIN, authReq.tag(HeaderProfileBackend::class.java)?.id)
+        assertEquals("http://${baseUrl.host}:${baseUrl.port}", authReq.tag(LiveSessionBackendTarget::class.java)?.baseUrl)
         assertTrue(authReq.header(JellyfinAuthHeader.HEADER_NAME).orEmpty().contains("Token=\"tok-1\""))
 
         val unauthReq = httpClient.unauthenticatedRequestBuilder(url, baseUrl, "dev-x").get().build()
-        assertEquals(HeaderProfileBackends.JELLYFIN, unauthReq.tag(HeaderProfileBackend::class.java)?.backend)
-        assertEquals(config.url, unauthReq.tag(LiveSessionBackendTarget::class.java)?.origin)
+        assertEquals(HeaderProfileBackends.JELLYFIN, unauthReq.tag(HeaderProfileBackend::class.java)?.id)
+        assertEquals(config.url, unauthReq.tag(LiveSessionBackendTarget::class.java)?.baseUrl)
         assertTrue(unauthReq.header(JellyfinAuthHeader.HEADER_NAME).orEmpty().contains("DeviceId=\"dev-x\""))
         assertTrue(!unauthReq.header(JellyfinAuthHeader.HEADER_NAME).orEmpty().contains("Token="))
     }

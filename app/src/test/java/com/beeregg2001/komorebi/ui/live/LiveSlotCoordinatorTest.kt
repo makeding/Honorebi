@@ -65,7 +65,12 @@ class LiveSlotCoordinatorTest {
         id = id,
         displayChannelId = displayId,
         name = "Ch $id",
+        channelNumber = "011",
         type = "GR",
+        isWatchable = true,
+        isDisplay = true,
+        programPresent = null,
+        programFollowing = null,
     )
 
     private val defaultQuality = StreamQuality(label = "1080p", value = "1080p")
@@ -96,7 +101,7 @@ class LiveSlotCoordinatorTest {
     }
 
     private class FakeSubtitleEngine : LiveSubtitleEngine {
-        var fontId: String? = null
+        var appliedFontId: String? = null
         var resetCalls = 0
         var flushCalls = 0
         var languageId: Int? = null
@@ -104,7 +109,7 @@ class LiveSlotCoordinatorTest {
         var b24Result: CaptionDecodeRouter.DecodeResult? = null
         var b62Result: CaptionDecodeRouter.DecodeResult? = null
 
-        override fun setFontId(fontId: String) { this.fontId = fontId }
+        override fun setFontId(fontId: String) { this.appliedFontId = fontId }
         override fun reset(languageId: Int) { resetCalls++; this.languageId = languageId }
         override fun flush() { flushCalls++ }
         override fun switchLanguage(languageId: Int) { this.languageId = languageId }
@@ -240,7 +245,7 @@ class LiveSlotCoordinatorTest {
         channelSessions = sessions,
         backend = backend,
         subtitleEngine = subtitleEngine,
-        rawMmtsLayerController = RawMmtsLayerController(),
+        rawMmtsLayerController = null,
         strings = testStrings,
         isNetworkAvailable = isNetworkAvailable,
         isChannelAllowed = isChannelAllowed,
@@ -560,12 +565,15 @@ class LiveSlotCoordinatorTest {
             subtitleEngine = subtitleEngine,
         )
         try {
-            val lang = NativeCaptionLanguage(id = 1, iso639Code = "jpn", displayName = "日本語")
+            val lang = NativeCaptionLanguage(id = 1, iso6392Code = "jpn")
             val cue = NativeCaptionCue(
-                type = NativeCaptionCue.TYPE_CAPTION,
                 ptsMs = 1_000L,
-                clear = false,
-                lines = emptyList(),
+                durationMs = 0L,
+                clearScreen = false,
+                planeWidth = 960,
+                planeHeight = 540,
+                images = emptyList(),
+                type = NativeCaptionCue.TYPE_CAPTION,
             )
             subtitleEngine.b62Result = CaptionDecodeRouter.DecodeResult(
                 type = NativeCaptionCue.TYPE_CAPTION,
@@ -577,9 +585,15 @@ class LiveSlotCoordinatorTest {
             coordinator.play(testChannel("gr1"), StreamSource.KONOMITV, false, defaultQuality)
             val staleToken = requireNotNull(coordinator.sessionToken.value)
             val sample = B62SubtitleSample(
-                type = NativeCaptionCue.TYPE_CAPTION,
-                data = byteArrayOf(1, 2, 3),
                 timeUs = 1_000_000L,
+                data = byteArrayOf(1, 2, 3),
+                type = NativeCaptionCue.TYPE_CAPTION,
+                operationMode = 0,
+                timingMode = 0,
+                referenceStartTimeUs = null,
+                mpuSequenceNumber = null,
+                resources = emptyList(),
+                discontinuity = false,
             )
             coordinator.enqueueB62Subtitle(staleToken, sample)
             assertEquals(listOf(lang), coordinator.subtitleLanguages.value)

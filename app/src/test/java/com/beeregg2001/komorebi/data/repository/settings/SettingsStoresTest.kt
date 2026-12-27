@@ -67,7 +67,9 @@ class SettingsStoresTest {
         } catch (_: IllegalArgumentException) {
         }
 
-        // Member private SMB is forced private and removed on profile deletion
+        // Member private SMB is forced private, owned by the active profile, and removed on profile deletion
+        val memberProfile = UserProfile(id = "member-1", name = "Member", isOwner = false)
+        repository.projectProfile(memberProfile, ProfileRegistry(activeProfileId = "member-1", profiles = listOf(memberProfile)))
         val memberPrivate = SmbServer(
             id = "smb-member",
             name = "Private",
@@ -76,9 +78,12 @@ class SettingsStoresTest {
             user = "u",
             password = "p",
             isShared = null,
-            ownerProfileId = "member-1",
+            ownerProfileId = "spoofed-other",
         )
         repository.saveSmbServer(memberPrivate, isOwnerOrElevated = false)
+        val savedMember = repository.allSmbServers.first().first { it.id == "smb-member" }
+        assertEquals(false, savedMember.isShared)
+        assertEquals("member-1", savedMember.ownerProfileId)
         assertEquals(2, repository.allSmbServers.first().size)
         repository.deletePrivateSmbServersForProfile("member-1")
         assertEquals(listOf("smb-shared"), repository.allSmbServers.first().map { it.id })
@@ -116,7 +121,7 @@ class SettingsStoresTest {
     fun profileProjectionStoreProjectsAndCapturesUiAndBackendPreferences() = runBlocking {
         val dedicated = UserProfile(
             id = "p-kid",
-            displayName = "Kid",
+            name = "Kid",
             isOwner = false,
             honomiAccount = ProfileHonomiAccount(
                 useSharedServer = false,

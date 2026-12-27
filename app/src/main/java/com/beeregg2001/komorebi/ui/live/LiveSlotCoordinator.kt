@@ -307,7 +307,7 @@ internal class LiveSlotCoordinator(
     private val channelSessions: LiveChannelSessionCoordinator,
     private val backend: LiveSlotBackend,
     private val subtitleEngine: LiveSubtitleEngine,
-    private val rawMmtsLayerController: RawMmtsLayerController,
+    private val rawMmtsLayerController: RawMmtsLayerController? = null,
     private val strings: LiveSlotStrings,
     private val isNetworkAvailable: () -> Boolean,
     private val isChannelAllowed: (Channel) -> Boolean,
@@ -362,7 +362,8 @@ internal class LiveSlotCoordinator(
     private val _subtitleLanguages = MutableStateFlow<List<NativeCaptionLanguage>>(emptyList())
     val subtitleLanguages: StateFlow<List<NativeCaptionLanguage>> = _subtitleLanguages.asStateFlow()
 
-    val rawMmtsQualities: StateFlow<List<StreamQuality>> = rawMmtsLayerController.qualities
+    val rawMmtsQualities: StateFlow<List<StreamQuality>> =
+        rawMmtsLayerController?.qualities ?: MutableStateFlow(emptyList())
 
     private val captionFence = CaptionGenerationFence { true }
     private val b62SubtitleSamples = CoroutineChannel<SessionB62SubtitleSample>(
@@ -504,20 +505,20 @@ internal class LiveSlotCoordinator(
         mainAudio: Boolean,
     ): TrackSelectionParameters? {
         val player = _player.value ?: return null
-        return rawMmtsLayerController.buildLayerSelection(player, videoPacketId, mainAudio)
+        return rawMmtsLayerController?.buildLayerSelection(player, videoPacketId, mainAudio)
     }
 
     fun applyRawMmtsLayerSelection(quality: StreamQuality, parameters: TrackSelectionParameters) {
         val player = _player.value ?: return
         player.trackSelectionParameters = parameters
-        rawMmtsLayerController.setLayerMode(quality.videoPacketId, null)
+        rawMmtsLayerController?.setLayerMode(quality.videoPacketId, null)
         _currentQuality = quality
     }
 
     fun switchRawMmtsAudio(mainAudio: Boolean): Boolean {
         if (_currentQuality?.isRawMmts != true) return false
         val player = _player.value ?: return false
-        val parameters = rawMmtsLayerController.buildAudioSelection(player, mainAudio)
+        val parameters = rawMmtsLayerController?.buildAudioSelection(player, mainAudio)
             ?: return false
         player.trackSelectionParameters = parameters
         return true
@@ -718,7 +719,7 @@ internal class LiveSlotCoordinator(
         )
         _player.value = null
         clearRuntimeState()
-        rawMmtsLayerController.reset()
+        rawMmtsLayerController?.reset()
         activeRuntimeHandle = null
         if (releaseSlot) slotController.stop(reason) else slotController.releasePlayback(reason)
         behavior.onStopPollingIfIdle()

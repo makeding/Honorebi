@@ -11,7 +11,7 @@ import com.beeregg2001.komorebi.data.model.StreamSource
  * and lazily creates a saver only after the first valid observation for a KonomiTV stream.
  */
 internal class LiveHistorySessionCoordinator(
-    private val createSaver: () -> (LiveHistoryPlaybackProgress) -> Unit,
+    private val createSaver: () -> ((LiveHistoryPlaybackProgress) -> Unit)?,
     private val checkpointIntervalMs: Long = DEFAULT_CHECKPOINT_INTERVAL_MS,
 ) {
     private val tracker = LiveHistoryTracker()

@@ -380,7 +380,7 @@ class LivePlayerViewModel @Inject constructor(
                     livePlaybackSourceResolver.attachRawMmtsLayerSelection(
                         runtime = runtime,
                         request = request,
-                        controller = controller,
+                        rawMmtsLayerController = controller,
                         acceptsCurrentSession = acceptsCurrentSession,
                         onNotice = { _playbackNotices.tryEmit(it) },
                     )

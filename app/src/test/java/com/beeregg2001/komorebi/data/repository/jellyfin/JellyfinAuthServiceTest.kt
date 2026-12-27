@@ -124,7 +124,7 @@ class JellyfinAuthServiceTest {
             seenPaths += req.url.encodedPath
             assertEquals(
                 HeaderProfileBackends.JELLYFIN,
-                req.tag(HeaderProfileBackend::class.java)?.backend,
+                req.tag(HeaderProfileBackend::class.java)?.id,
             )
             seenHeaderConfigs += req.tag(CloudflareAccessConfiguration::class.java)
             when (req.url.encodedPath) {
