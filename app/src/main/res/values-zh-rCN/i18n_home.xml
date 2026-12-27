@@ -166,7 +166,7 @@
     <string name="home_tour_26">可在硬件渲染（标准）和自研的 OpenGL ES 3.0（Beta）之间切换。同时实现弹幕热词计数器（草・ｷﾀ━）、弹幕高能预警、章节解析强化及播放器下键操作提速。</string>
     <string name="home_tour_27">Honorebi 1.4 • Jellyfin 集成</string>
     <string name="home_tour_28">Jellyfin 影音、直播与音乐/卡拉OK</string>
-    <string name="home_tour_29">正式支持 Jellyfin 视频库、直播电视与音乐播放，内置同步歌词（含假名注音）、卡拉OK 舞台与播放队列续播；同时扩充了首页“继续观看”及各类卡片的长按快捷菜单。</string>
+    <string name="home_tour_29">正式支持 Jellyfin 视频库、直播电视与音乐播放，内置同步歌词（含假名注音）、卡拉OK 舞台与播放队列续播；同时扩充了首页“继续观看”及各类卡片的长按快捷菜单。\n* 卡拉OK 的完整功能需在 Jellyfin 服务端启用对应插件（详情参考 README）。</string>
     <string name="home_tour_30">Honorebi 1.4 • 连接与媒体源</string>
     <string name="home_tour_31">Jellyfin、EPGStation v2 与 SMB 配置</string>
     <string name="home_tour_32">可在此添加 Jellyfin 服务器与 EPGStation v2，支持局域网自动发现和手机扫码网页配置。每个用户资料还可独立选择专用服务器或控制 SMB 共享目录可见范围。</string>

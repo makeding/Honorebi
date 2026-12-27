@@ -166,7 +166,7 @@
     <string name="home_tour_26">ハードウェア描画（標準）と独自実装の OpenGL ES 3.0（Beta）を切り替えられます。実況ワードカウンター（草・ｷﾀ━）や実況お祭りアラート、チャプター解析強化、プレイヤー下キー操作の高速化も実装しました。</string>
     <string name="home_tour_27">Honorebi 1.4 • Jellyfin 統合</string>
     <string name="home_tour_28">Jellyfin（動画・ライブTV・音楽/カラオケ）</string>
-    <string name="home_tour_29">Jellyfin の動画ライブラリ・ライブTV・音楽再生に本格対応しました。同期歌詞（ルビ対応）・カラオケステージ・再生キュー管理に加え、ホームの「続きから見る」や各種カードの長押しアクションメニューも拡充しています。</string>
+    <string name="home_tour_29">Jellyfin の動画ライブラリ・ライブTV・音楽再生に本格対応しました。同期歌詞（ルビ対応）・カラオケステージ・再生キュー管理に加え、ホームの「続きから見る」や各種カードの長押しアクションメニューも拡充しています。\n* カラオケのフル機能には Jellyfin 側プラグインの有効化が必要です（詳細は README を参照）。</string>
     <string name="home_tour_30">Honorebi 1.4 • 接続 &amp; ソース</string>
     <string name="home_tour_31">Jellyfin・EPGStation v2・SMB 連携</string>
     <string name="home_tour_32">ここから Jellyfin サーバーや EPGStation v2 を追加でき、ローカル自動検出やスマホからの QR Web 設定にも対応しています。プロフィールごとに専用サーバーや SMB 共有の公開範囲を切り替えることも可能です。</string>

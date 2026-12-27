@@ -34,6 +34,7 @@ KonomiTV 系バックエンドとの相性、録画・追いかけ再生、字�
 ### 🎧 Jellyfin 統合（VOD・音楽・カラオケ）
 * **独立した Jellyfin タブ**: 動画 (VOD) と音楽ライブラリを専用タブから閲覧でき、サーバー／ユーザー／ライブラリ単位のソート記憶・ランダム順、`HomeSnapshotCache` による高速表示、内蔵／外部字幕に対応しています。
 * **音楽プレイヤー & カラオケモード**: 同期／非同期歌詞（ルビ・オフセット調整・間奏表示）、カラオケステージ、再生キューの保存・シャッフル・クラウドレジューム、音源バリエーション切替、アーティストロゴ表示、お気に入り、バックグラウンド再生・メディアコントロールに対応しています。
+  * **※ カラオケ機能向け Jellyfin プラグイン**: 歌詞のルビ（フリガナ）表示、音源バリエーション（インスト等）切替、再生キューのクラウドレジューム、歌詞付き曲一覧などの一部機能は Jellyfin サーバー側プラグイン [makeding/jellyfin-plugin-lrclib](https://github.com/makeding/jellyfin-plugin-lrclib) に依存します。Jellyfin 管理画面の「プラグイン → リポジトリ」に `https://lrclib.pages.dev/repo.json` を追加して導入してください。
 * **リモート再生制御**: 別の Jellyfin クライアントから再生・停止・シーク・キュー操作・音量調整ができ、プレイリストの展開や既存プレイヤー／カラオケ画面の維持に対応しています。
 
 ### 📁 SMB ファイルライブラリ
@@ -60,6 +61,7 @@ KonomiTV 系バックエンドとの相性、録画・追いかけ再生、字�
 * **初回セットアップ**: 初回起動時に、画面の案内に従って接続先（HonomiTV / KonomiTV、EDCB、EPGStation、Jellyfin、および必要に応じた Mirakurun）を設定します。
 * **KonomiTV を利用する場合**: この fork は [makeding/HonomiTV](https://github.com/makeding/HonomiTV) fork との併用を前提にしています。録画再生や追いかけ再生など、一部の挙動はこの HonomiTV fork 側の API / ストリーミング実装に合わせています。
 * **EDCB を利用する場合**: 録画番組への「直接アクセス」や「トランスコード視聴」を利用するためには、連携スクリプトの配置が必要です。各リリースに添付されている `Komorebi Configurator`（Windows用）または `setup.sh`（Linux用）を実行し、最新の `resolver.lua` を設定してください。
+* **Jellyfin のカラオケ機能を利用する場合**: 歌詞のルビ表示、音源バリエーション切替、再生キューのクラウドレジューム、歌詞付き曲一覧など一部のカラオケ機能を利用するには、Jellyfin のプラグインリポジトリに `https://lrclib.pages.dev/repo.json` を登録し、[makeding/jellyfin-plugin-lrclib](https://github.com/makeding/jellyfin-plugin-lrclib) をインストールしてください。
 
 ### ヘッダープロファイル / Cloudflare Access
 
@@ -113,6 +115,7 @@ Jellyfin の動画 (VOD) と音楽ライブラリを独立したタブから利�
 
 * **動画・音楽ライブラリ**: サーバー・ユーザー・ライブラリごとのソート設定とランダム順の保持、`HomeSnapshotCache` によるホーム画面の高速表示、内蔵／外部字幕の切り替えに対応しています。
 * **音楽プレイヤー & カラオケモード**: 同期／非同期歌詞（ルビ対応・オフセット調整）、カラオケステージ、再生キューの保存・シャッフル・レジューム、音源バリエーション切替、アーティストロゴ表示、お気に入り、バックグラウンド再生・メディアコントロールを備えています。
+  * ルビ表示・音源バリエーション切替・クラウドレジューム・歌詞付き曲一覧などの一部機能には、Jellyfin プラグイン [makeding/jellyfin-plugin-lrclib](https://github.com/makeding/jellyfin-plugin-lrclib)（リポジトリ: `https://lrclib.pages.dev/repo.json`）が必要です。
 
 ### 📡 ライブタブ & ライブ視聴画面 (Live Player)
 現在放送中のテレビ番組を、直感的な操作で快適に探して視聴するための機能群です。
@@ -221,6 +224,7 @@ UI は Android のシステムフォントを使用します。字幕用のフ�
 * Git サブモジュール（`libaribcaption` / `libaribtlv` / `tlvdemux`）を取得してください。
 * パッチ済み Media3 アーティファクト（`1.11.1-komorebi7`）は `local_repo/` に含まれており、音声用の FFmpeg デコーダーは `org.jellyfin.media3:media3-ffmpeg-decoder` を利用するため、`media/` のクローンや手動の FFmpeg クロスコンパイルは不要です。
 * `third_party/media3/` のパッチを更新して `local_repo/` を再生成する場合のみ、`scripts/build-media3-local.sh` を使用します。
+* 関連バックエンド／プラグイン: [makeding/HonomiTV](https://github.com/makeding/HonomiTV)（推奨テレビバックエンド）、[makeding/jellyfin-plugin-lrclib](https://github.com/makeding/jellyfin-plugin-lrclib)（Jellyfin カラオケ向けプラグイン、リポジトリ URL: `https://lrclib.pages.dev/repo.json`）
 
 ```sh
 git submodule update --init --recursive

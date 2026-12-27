@@ -166,7 +166,7 @@
     <string name="home_tour_26">Switch between Hardware rendering (default) and OpenGL ES 3.0 (Beta). Also adds live buzzword counters (草・ｷﾀ━), festival alerts, better chapter analysis, and faster player navigation.</string>
     <string name="home_tour_27">Honorebi 1.4 • Jellyfin Integration</string>
     <string name="home_tour_28">Jellyfin VOD, Live TV &amp; Music / Karaoke</string>
-    <string name="home_tour_29">Full Jellyfin support for VOD, Live TV, and music playback—including synced lyrics with furigana, karaoke stage, and queue resume. Home Continue Watching and long-press card action menus have also been expanded.</string>
+    <string name="home_tour_29">Full Jellyfin support for VOD, Live TV, and music playback—including synced lyrics with furigana, karaoke stage, and queue resume. Home Continue Watching and long-press card action menus have also been expanded.\n* Full karaoke features require enabling the Jellyfin server plugin (see README).</string>
     <string name="home_tour_30">Honorebi 1.4 • Connections &amp; Sources</string>
     <string name="home_tour_31">Jellyfin, EPGStation v2 &amp; SMB Setup</string>
     <string name="home_tour_32">Add Jellyfin servers and EPGStation v2 right here with LAN auto-discovery or QR web setup from your phone. Each profile can also use its own dedicated backend or control SMB share visibility.</string>
