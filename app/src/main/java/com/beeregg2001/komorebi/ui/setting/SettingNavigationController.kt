@@ -10,6 +10,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.dp
 import com.beeregg2001.komorebi.common.safeRequestFocus
 import com.beeregg2001.komorebi.common.safeRequestFocusWithRetry
 import com.beeregg2001.komorebi.ui.home.LocalUpgradeTourActive
@@ -87,6 +89,7 @@ internal enum class SettingBackDisposition {
 internal enum class SettingContentScrollAction {
     NONE,
     SCROLL_TO_TOP,
+    SCROLL_TO_CONNECTION_SOURCES_AFTER_FRAME,
     SCROLL_TO_BOTTOM_AFTER_FRAME,
 }
 
@@ -97,6 +100,8 @@ internal fun resolveSettingContentScrollAction(
 ): SettingContentScrollAction = when {
     isUpgradeTourActive && activeCategory == SettingsCategory.COMMENT ->
         SettingContentScrollAction.SCROLL_TO_BOTTOM_AFTER_FRAME
+    isUpgradeTourActive && activeCategory == SettingsCategory.CONNECTION ->
+        SettingContentScrollAction.SCROLL_TO_CONNECTION_SOURCES_AFTER_FRAME
     isUpgradeTourActive ->
         SettingContentScrollAction.SCROLL_TO_TOP
     destination !is SettingsDestination.Item || activeCategory != destination.category ->
@@ -268,6 +273,7 @@ internal fun SettingNavigationEffects(
     mainScrollState: ScrollState,
 ) {
     val isUpgradeTourActive = LocalUpgradeTourActive.current
+    val density = LocalDensity.current
 
     // Coalesce rapid D-pad scrubs on the settings sidebar before swapping the right-hand content tree.
     LaunchedEffect(controller, controller.selectedCategory, isUpgradeTourActive) {
@@ -304,6 +310,14 @@ internal fun SettingNavigationEffects(
             SettingContentScrollAction.SCROLL_TO_BOTTOM_AFTER_FRAME -> {
                 withFrameNanos { }
                 mainScrollState.scrollTo(mainScrollState.maxValue)
+            }
+            SettingContentScrollAction.SCROLL_TO_CONNECTION_SOURCES_AFTER_FRAME -> {
+                withFrameNanos { }
+                if (mainScrollState.maxValue == 0 || mainScrollState.maxValue == Int.MAX_VALUE) {
+                    withFrameNanos { }
+                }
+                val offsetPx = with(density) { 144.dp.roundToPx() }
+                mainScrollState.scrollTo(offsetPx.coerceAtMost(mainScrollState.maxValue))
             }
             SettingContentScrollAction.SCROLL_TO_TOP -> {
                 mainScrollState.scrollTo(0)

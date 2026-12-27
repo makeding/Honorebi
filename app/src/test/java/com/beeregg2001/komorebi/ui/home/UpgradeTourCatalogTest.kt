@@ -223,7 +223,7 @@ class UpgradeTourCatalogTest {
             ),
             currentSteps.map { it.targetId },
         )
-        assertTrue(app.getString(currentSteps[0].description).contains("Jellyfin"))
+        assertTrue(app.getString(currentSteps[0].description).contains("長押し"))
         assertTrue(app.getString(currentSteps[1].description).contains("Jellyfin"))
         assertTrue(app.getString(currentSteps[2].description).contains("プロフィール"))
         assertTrue(app.getString(currentSteps[3].description).contains("libass"))

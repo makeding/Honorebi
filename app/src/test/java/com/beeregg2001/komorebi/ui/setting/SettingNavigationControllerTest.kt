@@ -523,6 +523,14 @@ class SettingNavigationControllerTest {
             ),
         )
         assertEquals(
+            SettingContentScrollAction.SCROLL_TO_CONNECTION_SOURCES_AFTER_FRAME,
+            resolveSettingContentScrollAction(
+                activeCategory = SettingsCategory.CONNECTION,
+                isUpgradeTourActive = true,
+                destination = SettingsDestination.Category(SettingsCategory.CONNECTION),
+            ),
+        )
+        assertEquals(
             SettingContentScrollAction.SCROLL_TO_TOP,
             resolveSettingContentScrollAction(
                 activeCategory = SettingsCategory.DEEP_TV,
