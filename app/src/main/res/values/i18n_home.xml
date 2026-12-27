@@ -177,7 +177,7 @@
     <string name="home_tour_37">libass 字幕 &amp; 自動 CM スキップ</string>
     <string name="home_tour_38">SMB・Jellyfin の ASS / SSA 字幕を libass で高精度に描画し、ARIB 字幕スタイルやサイズ調整も強化しました。録画番組の自動 CM スキップや、再生異常時の自動リカバリも備えています。</string>
     <string name="home_tour_39">Honorebi 1.4 • リモート制御 &amp; TV 統合</string>
-    <string name="home_tour_40">リモート音量制御 &amp; Cast 連携強化</string>
+    <string name="home_tour_40">リモート音量制御 &amp; Cast 連携</string>
     <string name="home_tour_41">HonomiTV ウェブ画面や Jellyfin からのリモート操作に対応し、音量調整を「音量キー方式 / 直接調整方式」から選べます。非表示サブチャンネルのリモート起動や、各種エラーハンドリング・安定性も強化しました。</string>
     <string name="home_tour_skip">スキップ</string>
     <string name="home_tour_back">戻る</string>

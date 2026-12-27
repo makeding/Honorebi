@@ -542,11 +542,19 @@ class SettingNavigationControllerTest {
             ),
         )
         assertEquals(
-            SettingContentScrollAction.SCROLL_TO_TOP,
+            SettingContentScrollAction.SCROLL_TO_BOTTOM_AFTER_FRAME,
             resolveSettingContentScrollAction(
                 activeCategory = SettingsCategory.DEEP_TV,
                 isUpgradeTourActive = true,
                 destination = SettingsDestination.Category(SettingsCategory.DEEP_TV),
+            ),
+        )
+        assertEquals(
+            SettingContentScrollAction.SCROLL_TO_TOP,
+            resolveSettingContentScrollAction(
+                activeCategory = SettingsCategory.PROFILE,
+                isUpgradeTourActive = true,
+                destination = SettingsDestination.Category(SettingsCategory.PROFILE),
             ),
         )
         assertEquals(
@@ -632,6 +640,14 @@ class SettingNavigationControllerTest {
         }
         compose.waitForIdle()
         assertTrue("PLAYBACK should have positive maxValue", scrollState.maxValue > 0)
+        assertEquals(scrollState.maxValue, scrollState.value)
+
+        // Transition to DEEP_TV category: must also scroll to bottom (Cast & Remote Volume Control)!
+        compose.runOnIdle {
+            destination = SettingsDestination.Category(SettingsCategory.DEEP_TV)
+        }
+        compose.waitForIdle()
+        assertTrue("DEEP_TV should have positive maxValue", scrollState.maxValue > 0)
         assertEquals(scrollState.maxValue, scrollState.value)
     }
 

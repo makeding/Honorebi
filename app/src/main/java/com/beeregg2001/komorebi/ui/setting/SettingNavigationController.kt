@@ -100,7 +100,9 @@ internal fun resolveSettingContentScrollAction(
     destination: SettingsDestination,
 ): SettingContentScrollAction = when {
     isUpgradeTourActive &&
-        (activeCategory == SettingsCategory.COMMENT || activeCategory == SettingsCategory.PLAYBACK) ->
+        (activeCategory == SettingsCategory.COMMENT ||
+            activeCategory == SettingsCategory.PLAYBACK ||
+            activeCategory == SettingsCategory.DEEP_TV) ->
         SettingContentScrollAction.SCROLL_TO_BOTTOM_AFTER_FRAME
     isUpgradeTourActive && activeCategory == SettingsCategory.CONNECTION ->
         SettingContentScrollAction.SCROLL_TO_CONNECTION_SOURCES_AFTER_FRAME
