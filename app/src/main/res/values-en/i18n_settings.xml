@@ -545,4 +545,8 @@
     <string name="setting_remote_volume_mode_direct">Direct</string>
     <string name="setting_remote_volume_note_keys">Slightly slower, but compatible with HDMI-CEC devices.</string>
     <string name="setting_remote_volume_note_direct">Fast response, but may misbehave with HDMI-CEC devices.</string>
+    <string name="setting_cache_clear_profile_avatar_title">Clear Profile Avatar Cache</string>
+    <string name="setting_cache_clear_profile_avatar_confirm_title">Clear Profile Avatar Cache?</string>
+    <string name="setting_cache_clear_profile_avatar_confirm_msg">Deletes cached profile avatar images so they are fetched fresh from the server.</string>
+    <string name="setting_cache_clear_profile_avatar_done">Cleared profile avatar cache</string>
 </resources>

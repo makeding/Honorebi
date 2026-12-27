@@ -56,6 +56,14 @@ class ProfileAvatarManager @Inject constructor(
         runCatching { file.delete() }
     }
 
+    fun clearAllAvatars() {
+        runCatching {
+            if (avatarDir.exists()) {
+                avatarDir.listFiles()?.forEach { it.delete() }
+            }
+        }
+    }
+
     fun purgeIfKonomiDefaultAvatar(profileId: String): Boolean {
         val file = avatarFile(profileId)
         if (!isKonomiDefaultAvatarFile(file)) return false
@@ -69,27 +77,49 @@ class ProfileAvatarManager @Inject constructor(
         sharedKonomiPort: String,
         sharedJellyfinUrl: String,
         headerProfiles: HeaderProfileSettings,
+        forceRefresh: Boolean = false,
     ): AvatarSyncResult = withContext(Dispatchers.IO) {
-        when (profile.avatar.source) {
-            ProfileAvatarSource.PRESET -> AvatarSyncResult(
+        if (profile.avatar.source == ProfileAvatarSource.PRESET) {
+            return@withContext AvatarSyncResult(
                 updated = false,
                 resolvedSource = "PRESET",
                 updatedAtMs = profile.avatar.cachedUpdatedAtMs,
             )
+        }
 
+        if (!forceRefresh) {
+            purgeIfKonomiDefaultAvatar(profile.id)
+            if (hasCachedAvatar(profile.id)) {
+                return@withContext AvatarSyncResult(
+                    updated = false,
+                    resolvedSource = profile.avatar.cachedRemoteSource,
+                    updatedAtMs = profile.avatar.cachedUpdatedAtMs,
+                )
+            }
+            if (profile.avatar.cachedRemoteSource == AVATAR_CACHE_NONE &&
+                profile.avatar.cachedUpdatedAtMs > 0L
+            ) {
+                return@withContext AvatarSyncResult(
+                    updated = false,
+                    resolvedSource = AVATAR_CACHE_NONE,
+                    updatedAtMs = profile.avatar.cachedUpdatedAtMs,
+                )
+            }
+        }
+
+        val downloaded = when (profile.avatar.source) {
+            ProfileAvatarSource.PRESET -> null
             ProfileAvatarSource.HONOMI -> tryDownloadHonomiAvatar(
                 profile = profile,
                 sharedKonomiIp = sharedKonomiIp,
                 sharedKonomiPort = sharedKonomiPort,
                 headerProfiles = headerProfiles,
-            ) ?: AvatarSyncResult(false, null, profile.avatar.cachedUpdatedAtMs)
-
+            )
             ProfileAvatarSource.JELLYFIN -> tryDownloadJellyfinAvatar(
                 profile = profile,
                 sharedJellyfinUrl = sharedJellyfinUrl,
                 headerProfiles = headerProfiles,
-            ) ?: AvatarSyncResult(false, null, profile.avatar.cachedUpdatedAtMs)
-
+            )
             ProfileAvatarSource.AUTO -> tryDownloadHonomiAvatar(
                 profile = profile,
                 sharedKonomiIp = sharedKonomiIp,
@@ -99,8 +129,14 @@ class ProfileAvatarManager @Inject constructor(
                 profile = profile,
                 sharedJellyfinUrl = sharedJellyfinUrl,
                 headerProfiles = headerProfiles,
-            ) ?: AvatarSyncResult(false, null, profile.avatar.cachedUpdatedAtMs)
+            )
         }
+
+        downloaded ?: AvatarSyncResult(
+            updated = true,
+            resolvedSource = AVATAR_CACHE_NONE,
+            updatedAtMs = System.currentTimeMillis(),
+        )
     }
 
     private fun tryDownloadHonomiAvatar(
@@ -271,6 +307,8 @@ class ProfileAvatarManager @Inject constructor(
     }.getOrNull()
 
     companion object {
+        const val AVATAR_CACHE_NONE = "NONE"
+
         // KonomiTV / HonomiTV server/static/account-icons/default.png (25,221 bytes)
         const val KONOMI_DEFAULT_AVATAR_SIZE_BYTES = 25_221L
         const val KONOMI_DEFAULT_AVATAR_SHA256 =

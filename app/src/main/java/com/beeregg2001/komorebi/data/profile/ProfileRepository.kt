@@ -2,6 +2,7 @@ package com.beeregg2001.komorebi.data.profile
 
 import android.content.Context
 import androidx.datastore.preferences.core.edit
+import coil.imageLoader
 import com.beeregg2001.komorebi.common.UrlBuilder
 import com.beeregg2001.komorebi.data.ConnectionSourcePolicy
 import com.beeregg2001.komorebi.data.SettingsRepository
@@ -212,9 +213,15 @@ class ProfileRepository @Inject constructor(
             ProfilePinUpdate.Clear -> null
             is ProfilePinUpdate.Set -> ProfilePinHasher.hash(pinUpdate.rawPin)
         }
+        val nextAvatar = if (avatar != null && avatar.source != existing.avatar.source) {
+            avatarManager.deleteAvatar(profileId)
+            avatar.copy(cachedRemoteSource = null, cachedUpdatedAtMs = 0L)
+        } else {
+            avatar ?: existing.avatar
+        }
         val updatedProfile = existing.copy(
             name = updatedName,
-            avatar = avatar ?: existing.avatar,
+            avatar = nextAvatar,
             pin = updatedPin,
         )
         val updated = current.copy(
@@ -468,7 +475,10 @@ class ProfileRepository @Inject constructor(
         persistRegistryLocked(updated, syncToAccount = hasAccountPresence(updated))
     }
 
-    suspend fun syncRemoteAvatar(profileId: String): ProfileAvatarManager.AvatarSyncResult {
+    suspend fun syncRemoteAvatar(
+        profileId: String,
+        forceRefresh: Boolean = false,
+    ): ProfileAvatarManager.AvatarSyncResult {
         val snapshot = registryMutex.withLock { ensureInitializedLocked() }
         val target = snapshot.findProfile(profileId)
             ?: return ProfileAvatarManager.AvatarSyncResult(false, null, 0L)
@@ -479,6 +489,7 @@ class ProfileRepository @Inject constructor(
             sharedKonomiPort = snapshot.sharedKonomiPort,
             sharedJellyfinUrl = snapshot.sharedJellyfinUrl,
             headerProfiles = headerProfiles,
+            forceRefresh = forceRefresh,
         )
         if (result.updated) {
             registryMutex.withLock {
@@ -497,6 +508,25 @@ class ProfileRepository @Inject constructor(
             }
         }
         return result
+    }
+
+    suspend fun clearAllAvatarCaches() {
+        avatarManager.clearAllAvatars()
+        runCatching { context.imageLoader.memoryCache?.clear() }
+        registryMutex.withLock {
+            val current = ensureInitializedLocked()
+            val updated = current.copy(
+                profiles = current.profiles.map { profile ->
+                    profile.copy(
+                        avatar = profile.avatar.copy(
+                            cachedRemoteSource = null,
+                            cachedUpdatedAtMs = 0L,
+                        ),
+                    )
+                },
+            )
+            persistRegistryLocked(updated, syncToAccount = hasAccountPresence(updated))
+        }
     }
 
     private suspend fun ensureInitializedLocked(): ProfileRegistry {

@@ -545,4 +545,8 @@
     <string name="setting_remote_volume_mode_direct">直接调整</string>
     <string name="setting_remote_volume_note_keys">调整稍慢，但支持 HDMI-CEC 设备。</string>
     <string name="setting_remote_volume_note_direct">响应快，但连接 HDMI-CEC 时可能会异常。</string>
+    <string name="setting_cache_clear_profile_avatar_title">清除用户头像缓存</string>
+    <string name="setting_cache_clear_profile_avatar_confirm_title">清除用户头像缓存？</string>
+    <string name="setting_cache_clear_profile_avatar_confirm_msg">将删除本地缓存的用户头像图片，并重新从服务器获取。</string>
+    <string name="setting_cache_clear_profile_avatar_done">已清除用户头像缓存</string>
 </resources>

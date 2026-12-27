@@ -9,12 +9,14 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import com.beeregg2001.komorebi.R
 import com.beeregg2001.komorebi.ui.components.LocalShowToast
+import com.beeregg2001.komorebi.viewmodel.ProfileViewModel
 import com.beeregg2001.komorebi.viewmodel.SettingsViewModel
 
 @Composable
 internal fun ColumnScope.CacheCategorySection(
     controller: SettingNavigationController,
     viewModel: SettingsViewModel,
+    profileViewModel: ProfileViewModel,
     onClearLastChannel: () -> Unit,
     onClearWatchHistory: (includeCloud: Boolean) -> Unit,
 ) {
@@ -29,6 +31,7 @@ internal fun ColumnScope.CacheCategorySection(
                 context.getString(R.string.setting_text_65015730ade8),
             ) {
                 viewModel.clearAllCache()
+                profileViewModel.clearAvatarCache()
                 showToast(context.getString(R.string.setting_text_6c6545c03b8e))
             }
         },
@@ -68,6 +71,15 @@ internal fun ColumnScope.CacheCategorySection(
                 showToast(context.getString(R.string.setting_text_2945c935750f))
             }
         },
+        onClearProfileAvatars = {
+            controller.activeDialog = SettingDialogState.ConfirmClear(
+                context.getString(R.string.setting_cache_clear_profile_avatar_confirm_title),
+                context.getString(R.string.setting_cache_clear_profile_avatar_confirm_msg),
+            ) {
+                profileViewModel.clearAvatarCache()
+                showToast(context.getString(R.string.setting_cache_clear_profile_avatar_done))
+            }
+        },
         // 履歴の削除はキャッシュ一括削除とは独立。グローバル削除では消さない。
         onClearChannelHistory = {
             controller.activeDialog = SettingDialogState.ConfirmClear(
@@ -88,6 +100,7 @@ internal fun ColumnScope.CacheCategorySection(
         thumbR = focusRequesters.itemRequesters(SettingsCategory.CACHE)[2],
         epgR = focusRequesters.itemRequesters(SettingsCategory.CACHE)[3],
         recordingR = focusRequesters.itemRequesters(SettingsCategory.CACHE)[4],
+        profileAvatarR = focusRequesters.itemRequesters(SettingsCategory.CACHE)[7],
         channelHistoryR = focusRequesters.itemRequesters(SettingsCategory.CACHE)[5],
         watchHistoryR = focusRequesters.itemRequesters(SettingsCategory.CACHE)[6],
         sidebarR = focusRequesters.categoryRequester(SettingsCategory.CACHE),

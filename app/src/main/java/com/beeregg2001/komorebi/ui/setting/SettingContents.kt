@@ -1539,6 +1539,7 @@ fun CacheManagementContent(
     onClearThumbnail: () -> Unit,
     onClearEpg: () -> Unit,
     onClearRecording: () -> Unit,
+    onClearProfileAvatars: () -> Unit = {},
     onClearChannelHistory: () -> Unit,
     onClearWatchHistory: () -> Unit,
     allR: FocusRequester,
@@ -1546,6 +1547,7 @@ fun CacheManagementContent(
     thumbR: FocusRequester,
     epgR: FocusRequester,
     recordingR: FocusRequester,
+    profileAvatarR: FocusRequester = remember { FocusRequester() },
     channelHistoryR: FocusRequester,
     watchHistoryR: FocusRequester,
     sidebarR: FocusRequester,
@@ -1640,9 +1642,22 @@ fun CacheManagementContent(
                         .focusProperties {
                             left = sidebarR
                             up = epgR
-                            down = channelHistoryR
+                            down = profileAvatarR
                         },
                     onClick = { onClick(recordingR); onClearRecording() }
+                )
+                SettingItem(
+                    title = context.getString(R.string.setting_cache_clear_profile_avatar_title),
+                    value = "",
+                    icon = Icons.Default.AccountCircle,
+                    modifier = Modifier
+                        .focusRequester(profileAvatarR)
+                        .focusProperties {
+                            left = sidebarR
+                            up = recordingR
+                            down = channelHistoryR
+                        },
+                    onClick = { onClick(profileAvatarR); onClearProfileAvatars() }
                 )
             }
         }
@@ -1656,7 +1671,7 @@ fun CacheManagementContent(
                     .focusRequester(channelHistoryR)
                     .focusProperties {
                         left = sidebarR
-                        up = if (individualExpanded) recordingR else individualToggleR
+                        up = if (individualExpanded) profileAvatarR else individualToggleR
                         down = watchHistoryR
                     },
                 onClick = { onClick(channelHistoryR); onClearChannelHistory() })

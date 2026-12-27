@@ -201,6 +201,7 @@ internal fun ColumnScope.SettingCategoryContentHost(
         SettingsCategory.CACHE -> CacheCategorySection(
             controller = controller,
             viewModel = viewModel,
+            profileViewModel = profileViewModel,
             onClearLastChannel = onClearLastChannel,
             onClearWatchHistory = onClearWatchHistory,
         )

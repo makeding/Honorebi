@@ -40,7 +40,7 @@ internal class SettingFocusRequesters {
         SettingsCategory.COMMENT to List(CommentItemIndex.COUNT) { FocusRequester() },
         SettingsCategory.DISPLAY to List(13) { FocusRequester() },
         SettingsCategory.DEEP_TV to List(DeepTvItemIndex.COUNT) { FocusRequester() },
-        SettingsCategory.CACHE to List(7) { FocusRequester() },
+        SettingsCategory.CACHE to List(8) { FocusRequester() },
         SettingsCategory.APP_INFO to List(AppInfoItemIndex.COUNT) { FocusRequester() },
         SettingsCategory.DEBUG to List(DebugItemIndex.COUNT) { FocusRequester() },
     )

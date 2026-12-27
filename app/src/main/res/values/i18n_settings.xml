@@ -545,4 +545,8 @@
     <string name="setting_remote_volume_mode_direct">直接指定</string>
     <string name="setting_remote_volume_note_keys">反応はやや遅くなりますが、HDMI-CEC 機器に対応します。</string>
     <string name="setting_remote_volume_note_direct">高速に反映されますが、HDMI-CEC 接続時は正常に動作しない場合があります。</string>
+    <string name="setting_cache_clear_profile_avatar_title">プロフィールアバターキャッシュ削除</string>
+    <string name="setting_cache_clear_profile_avatar_confirm_title">アバターキャッシュを削除しますか？</string>
+    <string name="setting_cache_clear_profile_avatar_confirm_msg">保存済みのプロフィールアバター画像を削除し、サーバーから再取得します。</string>
+    <string name="setting_cache_clear_profile_avatar_done">プロフィールアバターキャッシュを削除しました</string>
 </resources>

@@ -348,8 +348,23 @@ class ProfileViewModel @Inject constructor(
     ) {
         viewModelScope.launch {
             try {
-                val result = profileRepository.syncRemoteAvatar(profileId)
+                val result = profileRepository.syncRemoteAvatar(profileId, forceRefresh = true)
                 onComplete?.invoke(result)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (t: Throwable) {
+                _errorMessage.value = t.message
+            }
+        }
+    }
+
+    fun clearAvatarCache(onComplete: (() -> Unit)? = null) {
+        viewModelScope.launch {
+            try {
+                profileRepository.clearAllAvatarCaches()
+                val activeId = profileRepository.activeProfile.value.id
+                profileRepository.syncRemoteAvatar(activeId, forceRefresh = true)
+                onComplete?.invoke()
             } catch (e: CancellationException) {
                 throw e
             } catch (t: Throwable) {
