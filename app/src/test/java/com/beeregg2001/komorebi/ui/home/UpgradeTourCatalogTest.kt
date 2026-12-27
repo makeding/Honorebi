@@ -184,10 +184,10 @@ class UpgradeTourCatalogTest {
     }
 
     @Test
-    fun currentAndFuture12xVersionsProvideAllFiveTourSteps() {
-        val currentSteps = UpgradeTourCatalog.tourForVersion(BuildConfig.VERSION_CODE)
-        assertEquals(5, currentSteps.size)
-        assertTrue(currentSteps.all { org.robolectric.RuntimeEnvironment.getApplication().getString(it.badge).startsWith("Honorebi 1.2 ") })
+    fun legacy12xVersionsProvideAllFive12TourSteps() {
+        val legacySteps = UpgradeTourCatalog.tourForVersion(42)
+        assertEquals(5, legacySteps.size)
+        assertTrue(legacySteps.all { org.robolectric.RuntimeEnvironment.getApplication().getString(it.badge).startsWith("Honorebi 1.2 ") })
         assertEquals(
             listOf(
                 UpgradeTourTargetId.NAV_RAIL,
@@ -196,19 +196,66 @@ class UpgradeTourCatalogTest {
                 UpgradeTourTargetId.DEEP_TV_SETTING,
                 UpgradeTourTargetId.COMMENT_ENGINE_SETTING,
             ),
-            currentSteps.map { it.targetId },
+            legacySteps.map { it.targetId },
         )
-        assertTrue(org.robolectric.RuntimeEnvironment.getApplication().getString(currentSteps[1].description).contains("録画シーク秒数"))
-        assertTrue(org.robolectric.RuntimeEnvironment.getApplication().getString(currentSteps[3].description).contains("画面オフ再生"))
-        assertTrue(org.robolectric.RuntimeEnvironment.getApplication().getString(currentSteps[4].description).contains("実況ワードカウンター"))
-        assertEquals(UpgradeTourCatalog.VERSION_CODE_1_2_0, UpgradeTourCatalog.tourIntroducedVersionFor(BuildConfig.VERSION_CODE))
-
-        val nextSteps = UpgradeTourCatalog.tourForVersion(BuildConfig.VERSION_CODE + 1)
-        assertEquals(5, nextSteps.size)
-        assertTrue(nextSteps.all { org.robolectric.RuntimeEnvironment.getApplication().getString(it.badge).startsWith("Honorebi 1.2 ") })
+        assertTrue(org.robolectric.RuntimeEnvironment.getApplication().getString(legacySteps[1].description).contains("録画シーク秒数"))
+        assertTrue(org.robolectric.RuntimeEnvironment.getApplication().getString(legacySteps[3].description).contains("画面オフ再生"))
+        assertTrue(org.robolectric.RuntimeEnvironment.getApplication().getString(legacySteps[4].description).contains("実況ワードカウンター"))
+        assertEquals(UpgradeTourCatalog.VERSION_CODE_1_2_0, UpgradeTourCatalog.tourIntroducedVersionFor(42))
 
         assertTrue(UpgradeTourCatalog.tourForVersion(34).isEmpty())
         assertEquals(null, UpgradeTourCatalog.tourIntroducedVersionFor(34))
+    }
+
+    @Test
+    fun currentAndFuture14xVersionsProvideAllFive14TourSteps() {
+        val app = org.robolectric.RuntimeEnvironment.getApplication()
+        val currentSteps = UpgradeTourCatalog.tourForVersion(BuildConfig.VERSION_CODE)
+        assertEquals(5, currentSteps.size)
+        assertTrue(currentSteps.all { app.getString(it.badge).startsWith("Honorebi 1.4 ") })
+        assertEquals(
+            listOf(
+                UpgradeTourTargetId.CONTENT_STAGE,
+                UpgradeTourTargetId.CONNECTION_SETTING,
+                UpgradeTourTargetId.PROFILE_SETTING,
+                UpgradeTourTargetId.PLAYBACK_SETTING,
+                UpgradeTourTargetId.DEEP_TV_SETTING,
+            ),
+            currentSteps.map { it.targetId },
+        )
+        assertTrue(app.getString(currentSteps[0].description).contains("Jellyfin"))
+        assertTrue(app.getString(currentSteps[1].description).contains("Jellyfin"))
+        assertTrue(app.getString(currentSteps[2].description).contains("プロフィール"))
+        assertTrue(app.getString(currentSteps[3].description).contains("libass"))
+        assertTrue(app.getString(currentSteps[4].description).contains("音量"))
+        assertEquals(UpgradeTourCatalog.VERSION_CODE_1_4_0, UpgradeTourCatalog.tourIntroducedVersionFor(BuildConfig.VERSION_CODE))
+
+        val nextSteps = UpgradeTourCatalog.tourForVersion(BuildConfig.VERSION_CODE + 1)
+        assertEquals(5, nextSteps.size)
+        assertTrue(nextSteps.all { app.getString(it.badge).startsWith("Honorebi 1.4 ") })
+        assertEquals(UpgradeTourCatalog.VERSION_CODE_1_4_0, UpgradeTourCatalog.tourIntroducedVersionFor(BuildConfig.VERSION_CODE + 1))
+    }
+
+    @Test
+    fun upgradeFrom130To140ShowsTourButPatchUpgradeFrom140DoesNotAutoPopup() {
+        assertTrue(
+            shouldShowUpgradeLandingTour(
+                lastSeenVersionCode = 67,
+                currentVersionCode = UpgradeTourCatalog.VERSION_CODE_1_4_0,
+                isSettingsInitialized = true,
+                hasTourForCurrentVersion = true,
+                tourIntroducedVersionCode = UpgradeTourCatalog.VERSION_CODE_1_4_0,
+            ),
+        )
+        assertFalse(
+            shouldShowUpgradeLandingTour(
+                lastSeenVersionCode = UpgradeTourCatalog.VERSION_CODE_1_4_0,
+                currentVersionCode = UpgradeTourCatalog.VERSION_CODE_1_4_0 + 1,
+                isSettingsInitialized = true,
+                hasTourForCurrentVersion = true,
+                tourIntroducedVersionCode = UpgradeTourCatalog.VERSION_CODE_1_4_0,
+            ),
+        )
     }
 
     @Test

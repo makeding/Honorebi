@@ -5,6 +5,9 @@ enum class UpgradeTourTargetId {
     NAV_RAIL,
     SYSTEM_STRIP,
     CONTENT_STAGE,
+    CONNECTION_SETTING,
+    PROFILE_SETTING,
+    PLAYBACK_SETTING,
     DEEP_TV_SETTING,
     COMMENT_ENGINE_SETTING,
 }
@@ -42,12 +45,60 @@ object UpgradeTourCatalog {
     const val VERSION_CODE_1_2_0 = 35
     const val VERSION_CODE_1_2_1 = 36
     const val VERSION_CODE_1_2_2 = 37
+    const val VERSION_CODE_1_4_0 = 68
 
-    fun tourIntroducedVersionFor(versionCode: Int): Int? =
-        if (versionCode >= VERSION_CODE_1_2_0) VERSION_CODE_1_2_0 else null
+    fun tourIntroducedVersionFor(versionCode: Int): Int? = when {
+        versionCode >= VERSION_CODE_1_4_0 -> VERSION_CODE_1_4_0
+        versionCode >= VERSION_CODE_1_2_0 -> VERSION_CODE_1_2_0
+        else -> null
+    }
 
     fun tourForVersion(versionCode: Int): List<UpgradeTourStep> {
         if (versionCode < VERSION_CODE_1_2_0) return emptyList()
+        if (versionCode >= VERSION_CODE_1_4_0) {
+            return listOf(
+                UpgradeTourStep(
+                    targetId = UpgradeTourTargetId.CONTENT_STAGE,
+                    shape = UpgradeSpotlightShape.ROUNDED_RECT,
+                    badge = R.string.home_tour_27,
+                    title = R.string.home_tour_28,
+                    description = R.string.home_tour_29,
+                    placement = UpgradeCalloutPlacement.BOTTOM_CENTER,
+                ),
+                UpgradeTourStep(
+                    targetId = UpgradeTourTargetId.CONNECTION_SETTING,
+                    shape = UpgradeSpotlightShape.ROUNDED_RECT,
+                    badge = R.string.home_tour_30,
+                    title = R.string.home_tour_31,
+                    description = R.string.home_tour_32,
+                    placement = UpgradeCalloutPlacement.LEFT_SIDE_PANEL,
+                ),
+                UpgradeTourStep(
+                    targetId = UpgradeTourTargetId.PROFILE_SETTING,
+                    shape = UpgradeSpotlightShape.ROUNDED_RECT,
+                    badge = R.string.home_tour_33,
+                    title = R.string.home_tour_34,
+                    description = R.string.home_tour_35,
+                    placement = UpgradeCalloutPlacement.LEFT_SIDE_PANEL,
+                ),
+                UpgradeTourStep(
+                    targetId = UpgradeTourTargetId.PLAYBACK_SETTING,
+                    shape = UpgradeSpotlightShape.ROUNDED_RECT,
+                    badge = R.string.home_tour_36,
+                    title = R.string.home_tour_37,
+                    description = R.string.home_tour_38,
+                    placement = UpgradeCalloutPlacement.LEFT_SIDE_PANEL,
+                ),
+                UpgradeTourStep(
+                    targetId = UpgradeTourTargetId.DEEP_TV_SETTING,
+                    shape = UpgradeSpotlightShape.ROUNDED_RECT,
+                    badge = R.string.home_tour_39,
+                    title = R.string.home_tour_40,
+                    description = R.string.home_tour_41,
+                    placement = UpgradeCalloutPlacement.LEFT_SIDE_PANEL,
+                ),
+            )
+        }
         if (versionCode <= VERSION_CODE_1_2_2) {
             return listOf(
                 UpgradeTourStep(

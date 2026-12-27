@@ -562,6 +562,52 @@ class MainRootStateTest {
     }
 
     @Test
+    fun upgradeTourHostState_v140StepsOpenConnectionProfilePlaybackAndDeepTvSettings() {
+        val rootState = MainRootState()
+        val steps = UpgradeTourCatalog.tourForVersion(UpgradeTourCatalog.VERSION_CODE_1_4_0)
+        val tourState = UpgradeTourHostState(
+            steps = steps,
+            introducedVersionCode = UpgradeTourCatalog.tourIntroducedVersionFor(UpgradeTourCatalog.VERSION_CODE_1_4_0),
+        )
+        var markSeenCalls = 0
+
+        assertTrue(tourState.openManually(onCloseSettings = { rootState.closeSettings() }, onUnavailable = {}))
+
+        // Step 0 stays on Home content stage.
+        tourState.handleStepChanged(0, rootState)
+        assertFalse(tourState.isControllingSettings)
+        assertFalse(rootState.isSettingsOpen)
+
+        // Step 1 opens Connection settings (Jellyfin / EPGStation / SMB).
+        tourState.handleStepChanged(1, rootState)
+        assertTrue(tourState.isControllingSettings)
+        assertEquals(SettingsDestination.Category(SettingsCategory.CONNECTION), rootState.settingsDestination)
+
+        // Step 2 opens Profile settings.
+        tourState.handleStepChanged(2, rootState)
+        assertEquals(SettingsDestination.Category(SettingsCategory.PROFILE), rootState.settingsDestination)
+
+        // Step 3 opens Playback settings.
+        tourState.handleStepChanged(3, rootState)
+        assertEquals(SettingsDestination.Category(SettingsCategory.PLAYBACK), rootState.settingsDestination)
+
+        // Step 4 opens Deep TV settings.
+        tourState.handleStepChanged(4, rootState)
+        assertEquals(SettingsDestination.Category(SettingsCategory.DEEP_TV), rootState.settingsDestination)
+
+        // Stepping back to step 0 closes settings cleanly.
+        tourState.handleStepChanged(0, rootState)
+        assertFalse(tourState.isControllingSettings)
+        assertFalse(rootState.isSettingsOpen)
+
+        // Finishing from a settings step closes settings and marks seen.
+        tourState.handleStepChanged(2, rootState)
+        tourState.finish(rootState) { markSeenCalls++ }
+        assertFalse(rootState.isSettingsOpen)
+        assertEquals(1, markSeenCalls)
+    }
+
+    @Test
     fun upgradeTourHostState_homeIntentDismissesOnNonSettingsStepsAndIsNoOpWhenInactive() {
         val rootState = MainRootState()
         val tourState = UpgradeTourHostState(

@@ -66,6 +66,18 @@ internal class UpgradeTourHostState(
 
     fun handleStepChanged(stepIndex: Int, state: MainRootState) {
         when (steps.getOrNull(stepIndex)?.targetId) {
+            UpgradeTourTargetId.CONNECTION_SETTING -> {
+                isControllingSettings = true
+                state.openSettings(SettingsDestination.Category(SettingsCategory.CONNECTION))
+            }
+            UpgradeTourTargetId.PROFILE_SETTING -> {
+                isControllingSettings = true
+                state.openSettings(SettingsDestination.Category(SettingsCategory.PROFILE))
+            }
+            UpgradeTourTargetId.PLAYBACK_SETTING -> {
+                isControllingSettings = true
+                state.openSettings(SettingsDestination.Category(SettingsCategory.PLAYBACK))
+            }
             UpgradeTourTargetId.DEEP_TV_SETTING -> {
                 isControllingSettings = true
                 state.openSettings(SettingsDestination.Category(SettingsCategory.DEEP_TV))

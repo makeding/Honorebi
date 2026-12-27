@@ -98,6 +98,9 @@ class UpgradeSpotlightTargets {
     var navRailBounds by mutableStateOf(Rect.Zero)
     var systemStripBounds by mutableStateOf(Rect.Zero)
     var contentStageBounds by mutableStateOf(Rect.Zero)
+    var connectionSettingBounds by mutableStateOf(Rect.Zero)
+    var profileSettingBounds by mutableStateOf(Rect.Zero)
+    var playbackSettingBounds by mutableStateOf(Rect.Zero)
     var deepTvSettingBounds by mutableStateOf(Rect.Zero)
     var commentEngineSettingBounds by mutableStateOf(Rect.Zero)
 
@@ -105,6 +108,9 @@ class UpgradeSpotlightTargets {
         UpgradeTourTargetId.NAV_RAIL -> navRailBounds
         UpgradeTourTargetId.SYSTEM_STRIP -> systemStripBounds
         UpgradeTourTargetId.CONTENT_STAGE -> contentStageBounds
+        UpgradeTourTargetId.CONNECTION_SETTING -> connectionSettingBounds
+        UpgradeTourTargetId.PROFILE_SETTING -> profileSettingBounds
+        UpgradeTourTargetId.PLAYBACK_SETTING -> playbackSettingBounds
         UpgradeTourTargetId.DEEP_TV_SETTING -> deepTvSettingBounds
         UpgradeTourTargetId.COMMENT_ENGINE_SETTING -> commentEngineSettingBounds
     }
@@ -114,6 +120,9 @@ class UpgradeSpotlightTargets {
             UpgradeTourTargetId.NAV_RAIL -> navRailBounds = bounds
             UpgradeTourTargetId.SYSTEM_STRIP -> systemStripBounds = bounds
             UpgradeTourTargetId.CONTENT_STAGE -> contentStageBounds = bounds
+            UpgradeTourTargetId.CONNECTION_SETTING -> connectionSettingBounds = bounds
+            UpgradeTourTargetId.PROFILE_SETTING -> profileSettingBounds = bounds
+            UpgradeTourTargetId.PLAYBACK_SETTING -> playbackSettingBounds = bounds
             UpgradeTourTargetId.DEEP_TV_SETTING -> deepTvSettingBounds = bounds
             UpgradeTourTargetId.COMMENT_ENGINE_SETTING -> commentEngineSettingBounds = bounds
         }

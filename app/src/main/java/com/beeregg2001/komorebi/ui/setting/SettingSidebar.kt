@@ -333,6 +333,18 @@ internal fun SettingScaffold(
                     .fillMaxHeight()
                     .padding(vertical = 48.dp, horizontal = 64.dp)
                     .upgradeSpotlightTarget(
+                        UpgradeTourTargetId.CONNECTION_SETTING,
+                        enabled = controller.activeCategory == SettingsCategory.CONNECTION,
+                    )
+                    .upgradeSpotlightTarget(
+                        UpgradeTourTargetId.PROFILE_SETTING,
+                        enabled = controller.activeCategory == SettingsCategory.PROFILE,
+                    )
+                    .upgradeSpotlightTarget(
+                        UpgradeTourTargetId.PLAYBACK_SETTING,
+                        enabled = controller.activeCategory == SettingsCategory.PLAYBACK,
+                    )
+                    .upgradeSpotlightTarget(
                         UpgradeTourTargetId.DEEP_TV_SETTING,
                         enabled = controller.activeCategory == SettingsCategory.DEEP_TV,
                     ),
