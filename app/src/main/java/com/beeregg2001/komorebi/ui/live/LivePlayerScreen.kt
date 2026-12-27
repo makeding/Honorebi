@@ -133,9 +133,8 @@ fun LivePlayerScreen(
     val isDeviceInteractive = com.beeregg2001.komorebi.media.LocalDeviceInteractive.current
     val powerManager = remember(uiContext) { uiContext.getSystemService(PowerManager::class.java) }
     val lifecycleOwner = LocalLifecycleOwner.current
-    val currentKeepPlayingInBackground by rememberUpdatedState(
+    val currentKeepPlayingInBackground =
         com.beeregg2001.komorebi.media.LocalBackgroundAudioPlaybackEnabled.current
-    )
     var hasStoppedByLifecycle by remember { mutableStateOf(false) }
     val channelBrowserOpenTrace = remember { ChannelBrowserOpenTrace() }
 
@@ -325,10 +324,6 @@ fun LivePlayerScreen(
 
     val mainError by livePlayerViewModel.mainPlayerError.collectAsState()
     val mainErrorIsCapabilityRelated by livePlayerViewModel.mainPlayerErrorIsCapabilityRelated.collectAsState()
-
-    LaunchedEffect(livePlayerViewModel) {
-        livePlayerViewModel.playbackNotices.collect(onShowToast)
-    }
     val mainStatus by livePlayerViewModel.mainSseStatus.collectAsState()
     val mainDetail by livePlayerViewModel.mainSseDetail.collectAsState()
     val dualStatus by livePlayerViewModel.dualSseStatus.collectAsState()
@@ -344,19 +339,6 @@ fun LivePlayerScreen(
         StreamQuality.RAW_MMTS_PRIMARY_VALUE
     } else {
         ps.currentQuality.value
-    }
-
-    LaunchedEffect(currentChannelItem.id, effectiveAvailableQualities) {
-        if (ps.currentQuality.isRawMmts &&
-            effectiveAvailableQualities.none { it.value == ps.currentQuality.value }) {
-            val automatic = effectiveAvailableQualities.firstOrNull()
-                ?: StreamQuality.rawMmtsQualities(currentChannelItem).first()
-            if (livePlayerViewModel.switchRawMmtsLayer(
-                    automatic, ps.currentAudioMode == AudioMode.MAIN)) {
-                ps.currentQuality = automatic
-                onShowToast(uiContext.getString(R.string.live_screen_quality_reset))
-            }
-        }
     }
 
     val currentLiveQualityStr by settingsViewModel.liveQuality.collectAsState()
@@ -385,29 +367,6 @@ fun LivePlayerScreen(
         liveSlotQuality(availableQualities, currentChannelItem, currentLiveQualityStr, ps.currentStreamSource).value
     }
     var isB24PreloadReady by remember(currentChannelItem.id, b24ApiQuality) { mutableStateOf(false) }
-    LaunchedEffect(
-        currentChannelItem.id,
-        b24ApiQuality,
-        isB24Channel,
-        dataBroadcastingSettings.preloadB24InBackground,
-        mainRuntimeState.playbackState,
-        isPiPMode,
-        ps.isDualDisplayMode,
-    ) {
-        if (!isB24Channel ||
-            !dataBroadcastingSettings.preloadB24InBackground ||
-            isPiPMode ||
-            ps.isDualDisplayMode
-        ) {
-            isB24PreloadReady = false
-            return@LaunchedEffect
-        }
-        if (isB24PreloadReady) return@LaunchedEffect
-        if (mainRuntimeState.playbackState == Player.STATE_READY) {
-            delay(5_000L)
-            isB24PreloadReady = true
-        }
-    }
     val dispatchDataBroadcastingRemoteKey: (String) -> Unit = { key ->
         dataBroadcastingRemoteSequence += 1L
         dataBroadcastingRemoteCommand = DataBroadcastingRemoteCommand(
@@ -454,81 +413,7 @@ fun LivePlayerScreen(
         }
     }
 
-    LaunchedEffect(mainError, mainStatus, mainDetail) {
-        ps.playerError = mainError
-        ps.sseStatus = mainStatus
-        ps.sseDetail = mainDetail
-    }
-
-    LaunchedEffect(dualStatus, dualDetail) {
-        ps.dualSseStatus = dualStatus
-        ps.dualSseDetail = dualDetail
-    }
-
     var isSourceInitialized by remember { mutableStateOf(false) }
-
-    LaunchedEffect(Unit) {
-        if (!isSourceInitialized) {
-            ps.currentStreamSource = livePlayerViewModel.getInitialStreamSource()
-            ps.isEdcbDirect = livePlayerViewModel.getInitialEdcbDirect()
-            isSourceInitialized = true
-        }
-    }
-
-    LaunchedEffect(ps.currentStreamSource, ps.isEdcbDirect) {
-        livePlayerViewModel.fetchAvailableQualities(ps.currentStreamSource, ps.isEdcbDirect)
-    }
-
-    var bs4kInitialQualityApplied by remember(currentChannelItem.id) { mutableStateOf(false) }
-    LaunchedEffect(
-        effectiveAvailableQualities,
-        isQualitiesLoaded,
-        currentLiveQualityStr,
-        currentChannelItem.id
-    ) {
-        if (isQualitiesLoaded && effectiveAvailableQualities.isNotEmpty()) {
-            val isBs4k = currentChannelItem.type.equals("BS4K", ignoreCase = true)
-            val matched = when {
-                isBs4k && !bs4kInitialQualityApplied -> effectiveAvailableQualities.firstOrNull { it.isRawMmts }
-                isBs4k -> effectiveAvailableQualities.firstOrNull { it.value == ps.currentQuality.value }
-                else -> effectiveAvailableQualities.find { it.value == currentLiveQualityStr }
-            }
-            if (matched != null) {
-                ps.currentQuality = matched
-            } else {
-                val fallback = effectiveAvailableQualities.first()
-                ps.currentQuality = fallback
-                if (!fallback.isRawMmts && !currentChannelItem.supportsLiveStreamSession()) {
-                    Log.w(
-                        TAG,
-                        "User's liveQuality ($currentLiveQualityStr) is not in the list. Falling back to default."
-                    )
-                    livePlayerViewModel.saveLiveQuality(fallback.value)
-                }
-            }
-            if (isBs4k) bs4kInitialQualityApplied = true
-        }
-    }
-
-    LaunchedEffect(isPiPMode) {
-        if (isPiPMode) {
-            if ((ps.currentStreamSource == StreamSource.MIRAKURUN || ps.currentStreamSource == StreamSource.EDCB) && allowMirakurunDual != "ON") {
-                ps.previousStreamSource = ps.currentStreamSource
-                if (availableSources.contains(StreamSource.KONOMITV)) {
-                    ps.currentStreamSource = StreamSource.KONOMITV
-                    onShowToast(uiContext.getString(R.string.live_screen_switched_konomi))
-                }
-            }
-        } else {
-            if (!ps.isDualDisplayMode && ps.previousStreamSource != null) {
-                if (availableSources.contains(ps.previousStreamSource!!)) {
-                    ps.currentStreamSource = ps.previousStreamSource!!
-                    onShowToast(uiContext.getString(R.string.live_screen_restored_source))
-                }
-                ps.previousStreamSource = null
-            }
-        }
-    }
 
     val videoWidth = mainRuntimeState.videoSize.width
     val videoHeight = mainRuntimeState.videoSize.height
@@ -542,16 +427,6 @@ fun LivePlayerScreen(
     val hasMainRenderedFirstFrame = mainRuntimeState.renderedFrameGeneration > 0
     var lastChannelIdForSwitchHint by remember { mutableStateOf(currentChannelItem.id) }
     var isChannelSwitchDebouncing by remember { mutableStateOf(false) }
-
-    LaunchedEffect(currentChannelItem.id) {
-        if (currentChannelItem.id == lastChannelIdForSwitchHint) return@LaunchedEffect
-        lastChannelIdForSwitchHint = currentChannelItem.id
-        isChannelSwitchDebouncing = true
-        delay(LivePlayerViewModel.CHANNEL_SWITCH_STREAM_DEBOUNCE_MS)
-        isChannelSwitchDebouncing = false
-    }
-
-    LaunchedEffect(isMainPlaying) { ps.isPlayerPlaying = isMainPlaying }
 
     val toggleLiveAudio: () -> Unit = {
         val nextAudioMode =
@@ -668,157 +543,88 @@ fun LivePlayerScreen(
         ),
     )
 
-    DisposableEffect(Unit) {
-        onDispose {
-            Log.d(
-                TAG,
-                "LivePlayerScreen disposed: channel=${currentChannelItem.displayChannelId}, " +
-                    "releasing players to free hardware decoders."
-            )
-            livePlayerViewModel.releasePlayers("screen_dispose")
-            channelViewModel.setLiveOverlayPollingActive(false)
-        }
-    }
-
-    // The root has the single process-wide connectivity observer. Feed its current state
-    // into the live slot gate so an offline media/SSE callback waits for an online edge.
-    LaunchedEffect(isNetworkAvailable) {
-        livePlayerViewModel.onDeviceNetworkChanged(isNetworkAvailable)
-    }
-
-    fun stopLiveForLifecycle(reason: String) {
-        if (!hasStoppedByLifecycle) {
-            hasStoppedByLifecycle = true
-            livePlayerViewModel.releasePlayers(reason)
-        }
-    }
-
-    fun resumeLiveNow(reason: String) {
-        Log.i(
-            TAG,
-            "Live screen resuming ($reason): channel=${currentChannelItem.displayChannelId}"
-        )
-        hasStoppedByLifecycle = false
-        ps.retryKey++
-        if (ps.isDualDisplayMode) livePlayerViewModel.retryDual()
-        channelViewModel.fetchChannels()
-    }
-
-    fun resumeLiveIfStopped(reason: String) {
-        if (hasStoppedByLifecycle &&
-            powerManager?.isInteractive != false &&
-            lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
-        ) {
-            resumeLiveNow(reason)
-        }
-    }
-
-    LaunchedEffect(isDeviceInteractive) {
-        if (!isDeviceInteractive) {
-            isScreenOff = false
-            stopLiveForLifecycle("screen_off_standby")
-        } else {
-            resumeLiveIfStopped("screen_on")
-        }
-    }
-
-    LaunchedEffect(
-        currentChannelItem.id,
-        ps.currentStreamSource,
-        ps.isEdcbDirect,
-        ps.retryKey,
-        streamRestartQualityKey,
-        isSourceInitialized,
-        isQualitiesLoaded,
-        isTifChannel,
-        hasStoppedByLifecycle,
-    ) {
-        if (powerManager?.isInteractive == false || !isDeviceInteractive ||
-            (!currentKeepPlayingInBackground &&
-                !lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED))
-        ) {
-            hasStoppedByLifecycle = true
-            return@LaunchedEffect
-        }
-        if (hasStoppedByLifecycle) return@LaunchedEffect
-        if (isTifChannel) {
-            livePlayerViewModel.releasePlayers("tif_source_selected")
-            return@LaunchedEffect
-        }
-        if (!isSourceInitialized || !isQualitiesLoaded) return@LaunchedEffect
-        if (currentChannelItem.displayChannelId.isBlank() || currentChannelItem.displayChannelId == "null") return@LaunchedEffect
-
-        if (ps.currentQuality.value.isBlank()) return@LaunchedEffect
-
-        if (effectiveAvailableQualities.isNotEmpty() &&
-            effectiveAvailableQualities.none { it.value == ps.currentQuality.value }
-        ) {
-            return@LaunchedEffect
-        }
-
-        livePlayerViewModel.playMainChannel(
-            channel = currentChannelItem,
-            source = ps.currentStreamSource,
-            isEdcbDirect = ps.isEdcbDirect,
-            quality = ps.currentQuality,
-            onPlaybackRequestCommitted = onChannelPlaybackCommitted
-        )
-        delay(300); mainFocusRequester.safeRequestFocus(TAG)
-    }
-
-    LaunchedEffect(
-        ps.dualRightChannel?.id,
-        ps.currentStreamSource,
-        ps.isEdcbDirect,
-        ps.isDualDisplayMode,
-        dualQualityKey,
-        isSourceInitialized,
-        isQualitiesLoaded,
-        hasStoppedByLifecycle,
-    ) {
-        if (hasStoppedByLifecycle || powerManager?.isInteractive == false || !isDeviceInteractive ||
-            (!currentKeepPlayingInBackground &&
-                !lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED))
-        ) return@LaunchedEffect
-        if (!isSourceInitialized || !isQualitiesLoaded) return@LaunchedEffect
-
-        val rightChannel = ps.dualRightChannel
-        if (ps.isDualDisplayMode && rightChannel != null) {
-            if (rightChannel.displayChannelId.isBlank() || rightChannel.displayChannelId == "null") return@LaunchedEffect
-            if (dualQuality == null || dualQuality.value.isBlank()) return@LaunchedEffect
-
-            livePlayerViewModel.playDualChannel(
-                channel = rightChannel,
-                source = ps.currentStreamSource,
-                isEdcbDirect = ps.isEdcbDirect,
-                quality = dualQuality
-            )
-        } else {
-            livePlayerViewModel.stopDualPlayer()
-        }
-    }
-
-    LaunchedEffect(ps.isDualDisplayMode, ps.activeDualPlayerIndex, mainPlayer, dualPlayer) {
-        val mainVol = if (ps.isDualDisplayMode && ps.activeDualPlayerIndex != 0) 0f else 1f
-        val dualVol = if (ps.isDualDisplayMode && ps.activeDualPlayerIndex == 1) 1f else 0f
-        livePlayerViewModel.setVolumes(mainVol, dualVol)
-    }
-
-    LaunchedEffect(isSubtitleEnabled) {
-        livePlayerViewModel.setSubtitlesEnabled(isSubtitleEnabled)
-    }
-
     val commentWordCounterSetting by settingsViewModel.commentWordCounter.collectAsState()
-    val commentWordCounterEnabled by rememberUpdatedState(commentWordCounterSetting == "ON")
+    val commentWordCounterEnabled = commentWordCounterSetting == "ON"
     val jikkyoWordCounter = remember { com.beeregg2001.komorebi.common.JikkyoWordCounter() }
-    val currentOnShowToast by rememberUpdatedState(onShowToast)
-    DisposableEffect(Unit) {
-        onDispose {
-            if (commentWordCounterEnabled) {
-                jikkyoWordCounter.formatSummary(uiContext)?.let { currentOnShowToast(it) }
-            }
-        }
+
+    val cancelPendingActions = {
+        chasePlaybackFence.invalidate()
+        chaseLookupJob?.cancel()
+        chaseLookupJob = null
+        isChasePlaybackResolving = false
+        chasePlaybackMessage = null
+        recordActionGeneration++
+        isRecordActionPending = false
+        recordActionMessage = null
     }
+
+    LiveLifecycleRecoveryEffects(
+        tag = TAG,
+        currentChannelItem = currentChannelItem,
+        ps = ps,
+        livePlayerViewModel = livePlayerViewModel,
+        channelViewModel = channelViewModel,
+        mainPlayer = mainPlayer,
+        isNetworkAvailable = isNetworkAvailable,
+        isDeviceInteractive = isDeviceInteractive,
+        isPiPMode = isPiPMode,
+        isScreenOff = isScreenOff,
+        onScreenOffChange = { isScreenOff = it },
+        hasStoppedByLifecycle = hasStoppedByLifecycle,
+        onHasStoppedByLifecycleChange = { hasStoppedByLifecycle = it },
+        keepPlayingInBackground = currentKeepPlayingInBackground,
+        powerManager = powerManager,
+        lifecycleOwner = lifecycleOwner,
+        commentWordCounterEnabled = commentWordCounterEnabled,
+        jikkyoWordCounter = jikkyoWordCounter,
+        onShowToast = onShowToast,
+        onCancelPendingActions = cancelPendingActions,
+        onDisposePendingActions = {
+            chasePlaybackFence.invalidate()
+            chaseLookupJob?.cancel()
+            recordActionGeneration++
+        },
+    )
+
+    LivePlaybackControlEffects(
+        tag = TAG,
+        currentChannelItem = currentChannelItem,
+        ps = ps,
+        livePlayerViewModel = livePlayerViewModel,
+        mainPlayer = mainPlayer,
+        dualPlayer = dualPlayer,
+        mainError = mainError,
+        mainStatus = mainStatus,
+        mainDetail = mainDetail,
+        dualStatus = dualStatus,
+        dualDetail = dualDetail,
+        isMainPlaying = isMainPlaying,
+        availableSources = availableSources,
+        effectiveAvailableQualities = effectiveAvailableQualities,
+        isQualitiesLoaded = isQualitiesLoaded,
+        currentLiveQualityStr = currentLiveQualityStr,
+        streamRestartQualityKey = streamRestartQualityKey,
+        dualQuality = dualQuality,
+        dualQualityKey = dualQualityKey,
+        allowMirakurunDual = allowMirakurunDual,
+        isSourceInitialized = isSourceInitialized,
+        onSourceInitializedChange = { isSourceInitialized = it },
+        isTifChannel = isTifChannel,
+        isPiPMode = isPiPMode,
+        isDeviceInteractive = isDeviceInteractive,
+        keepPlayingInBackground = currentKeepPlayingInBackground,
+        hasStoppedByLifecycle = hasStoppedByLifecycle,
+        onHasStoppedByLifecycleChange = { hasStoppedByLifecycle = it },
+        powerManager = powerManager,
+        lifecycleOwner = lifecycleOwner,
+        isSubtitleEnabled = isSubtitleEnabled,
+        lastChannelIdForSwitchHint = lastChannelIdForSwitchHint,
+        onLastChannelIdForSwitchHintChange = { lastChannelIdForSwitchHint = it },
+        onChannelSwitchDebouncingChange = { isChannelSwitchDebouncing = it },
+        mainFocusRequester = mainFocusRequester,
+        onChannelPlaybackCommitted = onChannelPlaybackCommitted,
+        onShowToast = onShowToast,
+    )
 
     val runLiveComments = isCommentEnabled && isHeavyUiReady && ps.isPlayerPlaying &&
         !ps.isDualDisplayMode
@@ -833,131 +639,6 @@ fun LivePlayerScreen(
         },
     )
 
-    DisposableEffect(lifecycleOwner) {
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_PAUSE || event == Lifecycle.Event.ON_STOP) {
-                chasePlaybackFence.invalidate()
-                chaseLookupJob?.cancel()
-                chaseLookupJob = null
-                isChasePlaybackResolving = false
-                chasePlaybackMessage = null
-                recordActionGeneration++
-                isRecordActionPending = false
-                recordActionMessage = null
-            }
-            if (event == Lifecycle.Event.ON_PAUSE) {
-                if (powerManager?.isInteractive == false) {
-                    Log.i(
-                        TAG,
-                        "Live screen lifecycle ON_PAUSE standby: releasing players for channel=${currentChannelItem.displayChannelId}"
-                    )
-                    stopLiveForLifecycle("lifecycle_on_pause_standby")
-                }
-            } else if (event == Lifecycle.Event.ON_STOP) {
-                val isStandby = powerManager?.isInteractive == false
-                if (currentKeepPlayingInBackground && !isStandby) {
-                    Log.i(
-                        TAG,
-                        "Live screen lifecycle ON_STOP: keeping audio alive in background for channel=${currentChannelItem.displayChannelId}"
-                    )
-                } else {
-                    val reason = if (isStandby) {
-                        "lifecycle_on_stop_standby"
-                    } else {
-                        "lifecycle_on_stop"
-                    }
-                    Log.w(
-                        TAG,
-                        "Live screen lifecycle ON_STOP: reason=$reason, channel=${currentChannelItem.displayChannelId}, " +
-                            "state=${lifecycleOwner.lifecycle.currentState}"
-                    )
-                    stopLiveForLifecycle(reason)
-                }
-            } else if (event == Lifecycle.Event.ON_START || event == Lifecycle.Event.ON_RESUME) {
-                Log.i(
-                    TAG,
-                    "Live screen lifecycle ${event.name}: channel=${currentChannelItem.displayChannelId}, " +
-                        "wasStopped=$hasStoppedByLifecycle"
-                )
-                resumeLiveIfStopped(event.name)
-            }
-        }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
-    }
-
-    LaunchedEffect(currentChannelItem.id) {
-        chasePlaybackFence.invalidate()
-        chaseLookupJob?.cancel()
-        chaseLookupJob = null
-        isChasePlaybackResolving = false
-        chasePlaybackMessage = null
-        recordActionGeneration++
-        isRecordActionPending = false
-        recordActionMessage = null
-    }
-
-    DisposableEffect(Unit) {
-        onDispose {
-            chasePlaybackFence.invalidate()
-            chaseLookupJob?.cancel()
-            recordActionGeneration++
-        }
-    }
-
-    LaunchedEffect(currentChannelItem.id, ps.retryKey) {
-        onManualOverlayChange(false); onPinnedOverlayChange(false); onShowOverlayChange(true); scrollState.scrollTo(
-        0
-    )
-        delay(PLAYER_CONTROLS_AUTO_HIDE_MS)
-        if (!currentIsManualOverlay && !currentIsPinnedOverlay && !currentIsSubMenuOpen) onShowOverlayChange(
-            false
-        )
-    }
-
-    // ユーザー操作 (手元のキー入力) のたびに非表示タイマーを起動し直す。
-    // 録画側の lastInteractionTime 再起動と同じ挙動。強制的な再表示は行わない。
-    LaunchedEffect(ps.lastInteractionTime) {
-        if (currentIsManualOverlay || currentIsPinnedOverlay) return@LaunchedEffect
-        delay(PLAYER_CONTROLS_AUTO_HIDE_MS)
-        if (!currentIsManualOverlay && !currentIsPinnedOverlay && !currentIsSubMenuOpen) {
-            onShowOverlayChange(false)
-        }
-    }
-
-    LaunchedEffect(Unit) {
-        delay(800); isHeavyUiReady = true
-    }
-
-    LaunchedEffect(
-        isDataBroadcastingActive,
-        dataBroadcastingInput.isVirtualRemoteVisible,
-        dataBroadcastingInput.virtualRemoteInteractionSequence,
-        dataBroadcastingSettings.virtualRemoteMode,
-    ) {
-        if (isDataBroadcastingActive &&
-            dataBroadcastingInput.isVirtualRemoteVisible &&
-            dataBroadcastingSettings.virtualRemoteMode != DataBroadcastingVirtualRemoteMode.ALWAYS
-        ) {
-            delay(10_000L)
-            dataBroadcastingInput.closeVirtualRemote()
-        }
-    }
-
-    LaunchedEffect(
-        isDataBroadcastingActive,
-        isDataBroadcastingBlank,
-        isPiPMode,
-        ps.isDualDisplayMode
-    ) {
-        if (!isDataBroadcastingActive || isDataBroadcastingBlank ||
-            isPiPMode || ps.isDualDisplayMode
-        ) {
-            isB60CaptionSubscribed = false
-            dataBroadcastingInput.reset()
-        }
-    }
-
     val isUiVisible =
         isSubMenuOpen || isMiniListOpen || showOverlay || isPinnedOverlay || ps.crop.mode != PlayerCropMode.HIDDEN
     // Retry focus belongs to the foreground interactive surface.
@@ -970,67 +651,38 @@ fun LivePlayerScreen(
         label = "liveOverlaySubtitleAvoidance"
     )
 
-    LaunchedEffect(isUiVisible, isPiPMode) {
-        channelViewModel.setLiveOverlayPollingActive(!isPiPMode && isUiVisible)
-    }
-
-    LaunchedEffect(isMiniListOpen) {
-        if (!isMiniListOpen) {
-            isMiniPlayerSelectionPending = false
-            if (!currentIsManualOverlay && !currentIsSubMenuOpen && !isPiPMode && ps.crop.mode == PlayerCropMode.HIDDEN) {
-                awaitNextFrame()
-                mainFocusRequester.safeRequestFocusWithRetry(
-                    tag = TAG,
-                    maxRetries = 6,
-                    delayMillis = 80L,
-                    isCurrent = {
-                        !isMiniListOpen && !currentIsManualOverlay && !currentIsSubMenuOpen &&
-                            !isPiPMode && ps.crop.mode == PlayerCropMode.HIDDEN
-                    }
-                )
-            }
-        }
-    }
-
-    LaunchedEffect(isSubMenuOpen) {
-        if (isSubMenuOpen && !isPiPMode) {
-            awaitNextFrame()
-            subMenuFocusRequester.safeRequestFocusWithRetry(
-                tag = TAG,
-                maxRetries = 6,
-                delayMillis = 80L,
-                isCurrent = { isSubMenuOpen && !isPiPMode }
-            )
-        } else if (
-            !isPiPMode &&
-            !currentIsMiniListOpen &&
-            !currentIsManualOverlay &&
-            !currentIsPinnedOverlay &&
-            ps.crop.mode == PlayerCropMode.HIDDEN
-        ) {
-            delay(120)
-            mainFocusRequester.safeRequestFocusWithRetry(
-                tag = TAG,
-                maxRetries = 6,
-                delayMillis = 80L,
-                isCurrent = {
-                    !isSubMenuOpen && !isPiPMode &&
-                        !currentIsMiniListOpen && !currentIsManualOverlay &&
-                        !currentIsPinnedOverlay && ps.crop.mode == PlayerCropMode.HIDDEN
-                }
-            )
-        }
-    }
-
-    LaunchedEffect(currentChannelItem.id, currentChannelItem.displayChannelId) {
-        channelViewModel.prefetchChannelLogoUrls(listOf(currentChannelItem))
-    }
-
-    LaunchedEffect(displayFlatChannels) {
-        if (displayFlatChannels.isNotEmpty()) {
-            channelViewModel.prefetchChannelLogoUrls(displayFlatChannels)
-        }
-    }
+    LiveOverlayAndFocusEffects(
+        tag = TAG,
+        currentChannelItem = currentChannelItem,
+        displayFlatChannels = displayFlatChannels,
+        ps = ps,
+        channelViewModel = channelViewModel,
+        scrollState = scrollState,
+        isUiVisible = isUiVisible,
+        isPiPMode = isPiPMode,
+        isMiniListOpen = isMiniListOpen,
+        isSubMenuOpen = isSubMenuOpen,
+        isManualOverlay = isManualOverlay,
+        isPinnedOverlay = isPinnedOverlay,
+        onShowOverlayChange = onShowOverlayChange,
+        onManualOverlayChange = onManualOverlayChange,
+        onPinnedOverlayChange = onPinnedOverlayChange,
+        onMiniPlayerSelectionPendingChange = { isMiniPlayerSelectionPending = it },
+        onHeavyUiReadyChange = { isHeavyUiReady = it },
+        mainFocusRequester = mainFocusRequester,
+        subMenuFocusRequester = subMenuFocusRequester,
+        isB24Channel = isB24Channel,
+        b24ApiQuality = b24ApiQuality,
+        preloadB24InBackground = dataBroadcastingSettings.preloadB24InBackground,
+        mainPlaybackState = mainPlaybackState,
+        isB24PreloadReady = isB24PreloadReady,
+        onB24PreloadReadyChange = { isB24PreloadReady = it },
+        isDataBroadcastingActive = isDataBroadcastingActive,
+        isDataBroadcastingBlank = isDataBroadcastingBlank,
+        virtualRemoteMode = dataBroadcastingSettings.virtualRemoteMode,
+        dataBroadcastingInput = dataBroadcastingInput,
+        onB60CaptionSubscribedChange = { isB60CaptionSubscribed = it },
+    )
 
     var playerRootOrigin by remember { mutableStateOf(Offset.Zero) }
     Box(
@@ -1378,14 +1030,10 @@ fun LivePlayerScreen(
 
         val isSignalInfoOverlayVisible =
             !isPiPMode && !ps.isDualDisplayMode && ps.isSignalInfoVisible && ps.playerError == null && !isUiVisible
-        DisposableEffect(livePlayerViewModel, isSignalInfoOverlayVisible) {
-            livePlayerViewModel.setSignalInfoEnabled(isSignalInfoOverlayVisible)
-            onDispose {
-                if (isSignalInfoOverlayVisible) {
-                    livePlayerViewModel.setSignalInfoEnabled(false)
-                }
-            }
-        }
+        LiveSignalInfoPollingEffect(
+            livePlayerViewModel = livePlayerViewModel,
+            isSignalInfoOverlayVisible = isSignalInfoOverlayVisible,
+        )
         androidx.compose.animation.AnimatedVisibility(
             visible = isSignalInfoOverlayVisible,
             enter = fadeIn(),
@@ -1742,19 +1390,6 @@ fun LivePlayerScreen(
                     isScreenOff = true
                 },
             )
-        }
-
-        LaunchedEffect(isPiPMode) {
-            if (isPiPMode) isScreenOff = false
-        }
-
-        LaunchedEffect(mainPlayer, isScreenOff) {
-            mainPlayer?.let { player ->
-                player.trackSelectionParameters = player.trackSelectionParameters
-                    .buildUpon()
-                    .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, isScreenOff)
-                    .build()
-            }
         }
 
         if (isScreenOff && !isPiPMode) {
