@@ -577,6 +577,7 @@ fun MainRootScreen(
                 LocalUpgradeTourActive provides isUpgradeTourActive,
                 LocalShowToast provides showToast,
             ) {
+                val remoteVolumeControlMode by settingsViewModel.remoteVolumeControlMode.collectAsState()
                 RootSystemMediaSessionHost(
                     playbackSessionEpoch = state.playbackState.playbackSessionEpoch,
                     remoteContentType = resolveRemoteContentType(),
@@ -584,6 +585,7 @@ fun MainRootScreen(
                     isPlaybackSwitching = state.playbackState.playbackPhase is PlaybackPhase.Switching,
                     remoteControlClient = remoteControlViewModel.client,
                     jellyfinRemoteControlClient = remoteControlViewModel.jellyfinClient,
+                    remoteVolumeControlMode = remoteVolumeControlMode,
                     backgroundAudioPlaybackEnabled = backgroundAudioPlaybackEnabled,
                     isDeviceInteractive = appWakeState.isInteractive,
                     isDeviceInteractiveFlow = appWakeState.isInteractiveFlow,

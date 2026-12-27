@@ -7,6 +7,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.platform.LocalContext
@@ -14,6 +15,7 @@ import com.beeregg2001.komorebi.data.remote.HonomiRemoteCommand
 import com.beeregg2001.komorebi.data.remote.HonomiRemoteControlClient
 import com.beeregg2001.komorebi.data.remote.JellyfinRemoteCommand
 import com.beeregg2001.komorebi.data.remote.JellyfinRemoteControlClient
+import com.beeregg2001.komorebi.data.remote.RemoteVolumeControlMode
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.drop
@@ -58,7 +60,8 @@ internal fun shouldDispatchRemoteTransport(
     is HonomiRemoteCommand.DataBroadcastKey -> !isPlaybackSwitching && (remoteContentType == "Live" || remoteContentType == "Recorded")
     HonomiRemoteCommand.VolumeUp,
     HonomiRemoteCommand.VolumeDown,
-    HonomiRemoteCommand.VolumeMute -> true
+    HonomiRemoteCommand.VolumeMute,
+    is HonomiRemoteCommand.SetVolume -> true
     // 画面遷移と CM スキップ設定の変更は再生セッションではなくアプリ全体の状態を触るため、
     // MainRootScreen 側のコレクターが担当する。
     is HonomiRemoteCommand.OpenLive,
@@ -102,6 +105,7 @@ fun RootSystemMediaSessionHost(
     isPlaybackSwitching: Boolean,
     remoteControlClient: HonomiRemoteControlClient,
     jellyfinRemoteControlClient: JellyfinRemoteControlClient,
+    remoteVolumeControlMode: RemoteVolumeControlMode = RemoteVolumeControlMode.VOLUME_KEYS,
     backgroundAudioPlaybackEnabled: Boolean = false,
     isDeviceInteractive: Boolean = true,
     isDeviceInteractiveFlow: StateFlow<Boolean>? = null,
@@ -127,6 +131,21 @@ fun RootSystemMediaSessionHost(
     val context = LocalContext.current.applicationContext
     val controller = remember(context) { SystemMediaSessionController(context) }
     val audioManager = remember(context) { context.getSystemService(AudioManager::class.java) }
+    val currentVolumeControlMode by rememberUpdatedState(remoteVolumeControlMode)
+    val volumeScope = rememberCoroutineScope()
+    val volumeController = remember(audioManager, volumeScope, remoteControlClient) {
+        RemoteVolumeController(
+            backend = AndroidSystemVolumeBackend(audioManager),
+            scope = volumeScope,
+            modeProvider = { currentVolumeControlMode },
+            onVolumeChanged = { level, muted ->
+                remoteControlClient.updateVolumeState(volumeLevel = level, isMuted = muted)
+            },
+        )
+    }
+    DisposableEffect(volumeController) {
+        onDispose { volumeController.cancelPendingRamp() }
+    }
     val currentContentType by rememberUpdatedState(remoteContentType)
     val currentSeriesId by rememberUpdatedState(remoteSeriesId)
     val currentPlaybackSwitching by rememberUpdatedState(isPlaybackSwitching)
@@ -189,6 +208,8 @@ fun RootSystemMediaSessionHost(
             isKaraokeEnabled = state?.isKaraokeEnabled == true,
             hasPrevious = state?.hasPrevious == true,
             hasNext = state?.hasNext == true,
+            volumeLevel = volumeController.currentVolumePercent(),
+            isMuted = volumeController.isMuted(),
         )
     }
 
@@ -267,21 +288,10 @@ fun RootSystemMediaSessionHost(
                 HonomiRemoteCommand.CyclePlaybackSpeed -> controller.cyclePlaybackSpeed()
                 HonomiRemoteCommand.ToggleKaraoke -> controller.toggleKaraoke()
                 is HonomiRemoteCommand.DataBroadcastKey -> controller.dispatchDataBroadcastKey(command.key)
-                HonomiRemoteCommand.VolumeUp -> audioManager.adjustStreamVolume(
-                    AudioManager.STREAM_MUSIC,
-                    AudioManager.ADJUST_RAISE,
-                    AudioManager.FLAG_SHOW_UI,
-                )
-                HonomiRemoteCommand.VolumeDown -> audioManager.adjustStreamVolume(
-                    AudioManager.STREAM_MUSIC,
-                    AudioManager.ADJUST_LOWER,
-                    AudioManager.FLAG_SHOW_UI,
-                )
-                HonomiRemoteCommand.VolumeMute -> audioManager.adjustStreamVolume(
-                    AudioManager.STREAM_MUSIC,
-                    AudioManager.ADJUST_TOGGLE_MUTE,
-                    AudioManager.FLAG_SHOW_UI,
-                )
+                HonomiRemoteCommand.VolumeUp -> volumeController.volumeUp()
+                HonomiRemoteCommand.VolumeDown -> volumeController.volumeDown()
+                HonomiRemoteCommand.VolumeMute -> volumeController.toggleMute()
+                is HonomiRemoteCommand.SetVolume -> volumeController.setVolumePercent(command.volume)
                 is HonomiRemoteCommand.OpenLive,
                 is HonomiRemoteCommand.SelectSource,
                 is HonomiRemoteCommand.OpenRecording,
@@ -312,13 +322,13 @@ fun RootSystemMediaSessionHost(
                     sendCurrentState()
                 }
                 is JellyfinRemoteCommand.General -> when (command.command) {
-                    "VolumeUp" -> audioManager.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_RAISE, AudioManager.FLAG_SHOW_UI)
-                    "VolumeDown" -> audioManager.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_LOWER, AudioManager.FLAG_SHOW_UI)
-                    "ToggleMute" -> audioManager.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_TOGGLE_MUTE, AudioManager.FLAG_SHOW_UI)
-                    "Mute" -> audioManager.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_MUTE, AudioManager.FLAG_SHOW_UI)
-                    "Unmute" -> audioManager.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_UNMUTE, AudioManager.FLAG_SHOW_UI)
-                    "SetVolume" -> command.argument?.toIntOrNull()?.coerceIn(0, 100)?.let { level ->
-                        audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, level * audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC) / 100, AudioManager.FLAG_SHOW_UI)
+                    "VolumeUp" -> volumeController.volumeUp()
+                    "VolumeDown" -> volumeController.volumeDown()
+                    "ToggleMute" -> volumeController.toggleMute()
+                    "Mute" -> volumeController.mute()
+                    "Unmute" -> volumeController.unmute()
+                    "SetVolume" -> command.argument?.toIntOrNull()?.let { level ->
+                        volumeController.setVolumePercent(level)
                     }
                 }
                 is JellyfinRemoteCommand.Open -> Unit

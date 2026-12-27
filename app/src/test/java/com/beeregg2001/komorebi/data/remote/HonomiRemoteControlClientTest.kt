@@ -41,6 +41,18 @@ class HonomiRemoteControlClientTest {
             HonomiRemoteCommand.VolumeMute,
             parseHonomiRemoteCommand(gson, """{"type":"Command","command":{"type":"VolumeMute"}}"""),
         )
+        assertEquals(
+            HonomiRemoteCommand.SetVolume(65),
+            parseHonomiRemoteCommand(gson, """{"type":"Command","command":{"type":"SetVolume","volume":65}}"""),
+        )
+        assertEquals(
+            HonomiRemoteCommand.SetVolume(100),
+            parseHonomiRemoteCommand(gson, """{"type":"Command","command":{"type":"SetVolume","volume":120}}"""),
+        )
+        assertEquals(
+            HonomiRemoteCommand.SetVolume(0),
+            parseHonomiRemoteCommand(gson, """{"type":"Command","command":{"type":"SetVolume","volume":-10}}"""),
+        )
         assertNull(parseHonomiRemoteCommand(gson, """{"type":"Unknown"}"""))
     }
 

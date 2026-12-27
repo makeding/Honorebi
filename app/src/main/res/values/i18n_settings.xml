@@ -539,4 +539,10 @@
     <string name="setting_startup_focus_content">コンテンツ先頭</string>
     <string name="setting_self_signed_warning_title">【警告】自己署名証明書を信頼しますか？</string>
     <string name="setting_self_signed_warning_message">この設定を有効にすると、ローカルネットワーク内の自己署名証明書を検証せずに信頼します。\n信頼できる自宅 LAN でのみ使用してください。中間者攻撃や通信の盗聴・改ざんのリスクが高まります。</string>
+    <string name="setting_remote_control_section">キャスト・リモート操作</string>
+    <string name="setting_remote_volume_control_title">リモート音量調整方式</string>
+    <string name="setting_remote_volume_mode_keys">音量キー (+/-)</string>
+    <string name="setting_remote_volume_mode_direct">直接指定</string>
+    <string name="setting_remote_volume_note_keys">反応はやや遅くなりますが、HDMI-CEC 機器に対応します。</string>
+    <string name="setting_remote_volume_note_direct">高速に反映されますが、HDMI-CEC 接続時は正常に動作しない場合があります。</string>
 </resources>

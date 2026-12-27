@@ -462,6 +462,12 @@ class SettingsViewModel @Inject constructor(
         SharingStarted.Eagerly,
         DeepTvFeatureSettings(),
     )
+    val remoteVolumeControlMode: StateFlow<com.beeregg2001.komorebi.data.remote.RemoteVolumeControlMode> =
+        settingsRepository.remoteVolumeControlMode.stateIn(
+            viewModelScope,
+            SharingStarted.Eagerly,
+            com.beeregg2001.komorebi.data.remote.RemoteVolumeControlMode.VOLUME_KEYS,
+        )
     val isSettingsInitialized: StateFlow<Boolean> = settingsRepository.isInitialized.stateIn(
         viewModelScope,
         SharingStarted.WhileSubscribed(5000),

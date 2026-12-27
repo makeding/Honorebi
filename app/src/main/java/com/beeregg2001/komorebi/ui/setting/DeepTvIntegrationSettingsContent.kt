@@ -54,7 +54,8 @@ object DeepTvItemIndex {
     const val TIF_NO_SIGNAL = 9
     const val CAST_ACCESS = 10
     const val TIF_SHOW_TUNERS = 11
-    const val COUNT = 12
+    const val REMOTE_VOLUME_CONTROL = 12
+    const val COUNT = 13
 }
 
 private enum class DeepTvSubPage { ROOT, HOME_CHANNELS, REMOTE, TIF }
@@ -250,12 +251,20 @@ fun DeepTvIntegrationSettingsContent(
                     )
                 }
 
-                SettingsSection(stringResource(R.string.setting_text_7f8861c2d4c2)) {
+                SettingsSection(stringResource(R.string.setting_remote_control_section)) {
                     CastAccessSettings(
                         modifier = Modifier.settingItemFocus(
                             requester = itemRs[DeepTvItemIndex.CAST_ACCESS],
                             sidebarR = sidebarR,
                             upR = hubTifR,
+                            downR = itemRs[DeepTvItemIndex.REMOTE_VOLUME_CONTROL],
+                        ),
+                    )
+                    RemoteVolumeControlSettings(
+                        modifier = Modifier.settingItemFocus(
+                            requester = itemRs[DeepTvItemIndex.REMOTE_VOLUME_CONTROL],
+                            sidebarR = sidebarR,
+                            upR = itemRs[DeepTvItemIndex.CAST_ACCESS],
                             downR = FocusRequester.Cancel,
                         ),
                     )

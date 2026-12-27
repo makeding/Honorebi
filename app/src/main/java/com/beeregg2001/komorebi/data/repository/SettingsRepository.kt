@@ -355,6 +355,7 @@ class SettingsRepository @Inject constructor(
         val TIF_INTEGRATION_ENABLED = booleanPreferencesKey("tif_integration_enabled")
         val TIF_HIDE_EMPTY_INPUTS = booleanPreferencesKey("tif_hide_empty_inputs")
         val CAST_ACCESS_MODE = stringPreferencesKey("cast_access_mode")
+        val REMOTE_VOLUME_CONTROL_MODE = stringPreferencesKey("remote_volume_control_mode")
         val JELLYFIN_AUDIO_AUTO_KARAOKE_MODE = stringPreferencesKey("jellyfin_audio_auto_karaoke_mode")
         val TIF_SHOW_TUNER_INPUTS = booleanPreferencesKey("tif_show_tuner_inputs")
         val TIF_NO_SIGNAL_STYLE = stringPreferencesKey("tif_no_signal_style")
@@ -661,6 +662,12 @@ class SettingsRepository @Inject constructor(
         context.dataStore.data.map {
             it[CAST_ACCESS_MODE]?.let(com.beeregg2001.komorebi.data.remote.CastAccessMode::valueOf)
                 ?: com.beeregg2001.komorebi.data.remote.CastAccessMode.ACCOUNT
+        }
+    val remoteVolumeControlMode: Flow<com.beeregg2001.komorebi.data.remote.RemoteVolumeControlMode> =
+        context.dataStore.data.map {
+            com.beeregg2001.komorebi.data.remote.RemoteVolumeControlMode.fromPreference(
+                it[REMOTE_VOLUME_CONTROL_MODE],
+            )
         }
     val jellyfinAudioAutoKaraokeMode: Flow<JellyfinAudioAutoKaraokeMode> =
         context.dataStore.data.map {

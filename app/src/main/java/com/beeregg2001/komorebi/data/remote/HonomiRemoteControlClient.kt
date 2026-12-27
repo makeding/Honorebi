@@ -85,6 +85,7 @@ sealed interface HonomiRemoteCommand {
     data object VolumeUp : HonomiRemoteCommand
     data object VolumeDown : HonomiRemoteCommand
     data object VolumeMute : HonomiRemoteCommand
+    data class SetVolume(val volume: Int) : HonomiRemoteCommand
     data object CycleAudioTrack : HonomiRemoteCommand
     data object ToggleSubtitle : HonomiRemoteCommand
     data object CycleSubtitleLanguage : HonomiRemoteCommand
@@ -151,6 +152,10 @@ internal fun parseHonomiRemoteCommand(gson: Gson, text: String): HonomiRemoteCom
         "VolumeUp" -> HonomiRemoteCommand.VolumeUp
         "VolumeDown" -> HonomiRemoteCommand.VolumeDown
         "VolumeMute" -> HonomiRemoteCommand.VolumeMute
+        "SetVolume" -> {
+            val volume = command.get("volume")?.takeUnless { it.isJsonNull }?.asInt
+            if (volume != null) HonomiRemoteCommand.SetVolume(volume.coerceIn(0, 100)) else null
+        }
         "CycleAudioTrack" -> HonomiRemoteCommand.CycleAudioTrack
         "ToggleSubtitle" -> HonomiRemoteCommand.ToggleSubtitle
         "CycleSubtitleLanguage" -> HonomiRemoteCommand.CycleSubtitleLanguage
@@ -212,6 +217,7 @@ class HonomiRemoteControlClient @Inject constructor(
     private var cachedArtworkDataUrl: String? = null
     private var inputSources: JsonArray? = null
     private var accessMode = CastAccessMode.ACCOUNT
+    private var volumeControlMode = RemoteVolumeControlMode.VOLUME_KEYS
     private var sourceCommandResult: JsonObject? = null
 
     fun reportInputSignal(sourceId: String, status: String, reason: String? = null) {
@@ -278,6 +284,21 @@ class HonomiRemoteControlClient @Inject constructor(
         }
     }
 
+    fun updateVolumeState(volumeLevel: Int, isMuted: Boolean) {
+        synchronized(stateLock) {
+            val current = latestStateJson?.let { gson.fromJson(it, JsonObject::class.java) } ?: return
+            val audioManager = context.getSystemService(AudioManager::class.java)
+            current.addProperty("can_adjust_volume", !audioManager.isVolumeFixed)
+            current.addProperty("volume_control_mode", volumeControlMode.toRemoteValue())
+            current.addProperty("volume_level", volumeLevel.coerceIn(0, 100))
+            current.addProperty("is_muted", isMuted)
+            current.addProperty("state_sequence", ++stateSequence)
+            val json = gson.toJson(current)
+            latestStateJson = json
+            activeWebSocket?.send(json)
+        }
+    }
+
     fun refreshNHKExclusionState() {
         synchronized(stateLock) {
             val current = latestStateJson?.let { gson.fromJson(it, JsonObject::class.java) } ?: JsonObject().apply {
@@ -290,6 +311,7 @@ class HonomiRemoteControlClient @Inject constructor(
             }
             addNHKExclusionState(current)
             current.addProperty("access_mode", accessMode.name)
+            current.addProperty("volume_control_mode", volumeControlMode.toRemoteValue())
             current.addProperty("state_sequence", ++stateSequence)
             val json = gson.toJson(current)
             latestStateJson = json
@@ -383,8 +405,22 @@ class HonomiRemoteControlClient @Inject constructor(
         isKaraokeEnabled: Boolean = false,
         hasPrevious: Boolean = false,
         hasNext: Boolean = false,
+        volumeLevel: Int? = null,
+        isMuted: Boolean? = null,
     ) {
         synchronized(stateLock) {
+            val audioManager = context.getSystemService(AudioManager::class.java)
+            val resolvedVolumeLevel = volumeLevel?.coerceIn(0, 100) ?: run {
+                val min = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                    audioManager.getStreamMinVolume(AudioManager.STREAM_MUSIC)
+                } else {
+                    0
+                }
+                val max = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+                val current = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)
+                com.beeregg2001.komorebi.media.RemoteVolumeController.indexToPercent(current, min, max)
+            }
+            val resolvedIsMuted = isMuted ?: audioManager.isStreamMute(AudioManager.STREAM_MUSIC)
             val state = JsonObject().apply {
                 addProperty("type", "State")
                 addProperty("access_mode", accessMode.name)
@@ -395,7 +431,7 @@ class HonomiRemoteControlClient @Inject constructor(
                             "OpenLive", "OpenRecording", "Play", "Pause", "Stop",
                             "NextTrack", "PreviousTrack",
                             "SeekRelative", "SeekTo", "SkipChapter", "SkipCM", "SetCMSkipMode",
-                            "EnableTemporaryNHKHide", "VolumeUp", "VolumeDown", "VolumeMute",
+                            "EnableTemporaryNHKHide", "VolumeUp", "VolumeDown", "VolumeMute", "SetVolume",
                             "SelectSource", "CycleAudioTrack", "ToggleSubtitle",
                             "CycleSubtitleLanguage", "SetPlaybackSpeed", "CyclePlaybackSpeed",
                             "ToggleKaraoke", "DataBroadcastKey",
@@ -413,10 +449,10 @@ class HonomiRemoteControlClient @Inject constructor(
                 addProperty("is_playing", isPlaying)
                 addProperty("is_buffering", isBuffering)
                 addProperty("can_seek", canSeek)
-                addProperty(
-                    "can_adjust_volume",
-                    !context.getSystemService(AudioManager::class.java).isVolumeFixed,
-                )
+                addProperty("can_adjust_volume", !audioManager.isVolumeFixed)
+                addProperty("volume_control_mode", volumeControlMode.toRemoteValue())
+                addProperty("volume_level", resolvedVolumeLevel)
+                addProperty("is_muted", resolvedIsMuted)
                 positionSeconds?.let { addProperty("position_seconds", it) }
                 durationSeconds?.let { addProperty("duration_seconds", it) }
                 playbackRate?.let { addProperty("playback_rate", it) }
@@ -478,9 +514,19 @@ class HonomiRemoteControlClient @Inject constructor(
                     refreshNHKExclusionState()
                 }
             }
+            launch {
+                settingsRepository.remoteVolumeControlMode.distinctUntilChanged().collect { mode ->
+                    synchronized(stateLock) {
+                        volumeControlMode = mode
+                    }
+                    refreshNHKExclusionState()
+                }
+            }
             val initialMode = settingsRepository.castAccessMode.first()
+            val initialVolumeMode = settingsRepository.remoteVolumeControlMode.first()
             synchronized(stateLock) {
                 accessMode = initialMode
+                volumeControlMode = initialVolumeMode
             }
             refreshNHKExclusionState()
             combine(

@@ -123,6 +123,7 @@ internal fun shouldDismissPlayerOverlaysForRemoteCommand(command: HonomiRemoteCo
     HonomiRemoteCommand.VolumeUp,
     HonomiRemoteCommand.VolumeDown,
     HonomiRemoteCommand.VolumeMute,
+    is HonomiRemoteCommand.SetVolume,
     is HonomiRemoteCommand.SetCMSkipMode,
     is HonomiRemoteCommand.EnableTemporaryNHKHide,
     HonomiRemoteCommand.CycleAudioTrack,

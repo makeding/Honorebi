@@ -59,6 +59,8 @@ class RemoteTransportGateTest {
         assertTrue(shouldDispatchRemoteTransport(HonomiRemoteCommand.VolumeDown, "Live", true))
         assertTrue(shouldDispatchRemoteTransport(HonomiRemoteCommand.VolumeMute, "Recorded", true))
         assertTrue(shouldDispatchRemoteTransport(HonomiRemoteCommand.VolumeUp, "Input", false))
+        assertTrue(shouldDispatchRemoteTransport(HonomiRemoteCommand.SetVolume(50), "Idle", false))
+        assertTrue(shouldDispatchRemoteTransport(HonomiRemoteCommand.SetVolume(75), "Live", true))
     }
 
     @Test

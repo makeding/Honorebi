@@ -539,4 +539,10 @@
     <string name="setting_startup_focus_content">内容首项</string>
     <string name="setting_self_signed_warning_title">【警告】确定要信任自签名证书吗？</string>
     <string name="setting_self_signed_warning_message">开启后将不再校验本地网络中的自签名证书。\n请仅在可信的家庭局域网内使用，否则会增加通信被窃听或遭受中间人攻击的风险。</string>
+    <string name="setting_remote_control_section">投屏与远程控制</string>
+    <string name="setting_remote_volume_control_title">远程音量调节方式</string>
+    <string name="setting_remote_volume_mode_keys">手动音量按键 (+/-)</string>
+    <string name="setting_remote_volume_mode_direct">直接调整</string>
+    <string name="setting_remote_volume_note_keys">调整稍慢，但支持 HDMI-CEC 设备。</string>
+    <string name="setting_remote_volume_note_direct">响应快，但连接 HDMI-CEC 时可能会异常。</string>
 </resources>

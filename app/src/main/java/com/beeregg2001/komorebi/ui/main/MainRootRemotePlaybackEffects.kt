@@ -487,6 +487,7 @@ internal fun MainRootRemotePlaybackEffects(
                 HonomiRemoteCommand.VolumeUp,
                 HonomiRemoteCommand.VolumeDown,
                 HonomiRemoteCommand.VolumeMute,
+                is HonomiRemoteCommand.SetVolume,
                 HonomiRemoteCommand.CycleAudioTrack,
                 HonomiRemoteCommand.ToggleSubtitle,
                 HonomiRemoteCommand.CycleSubtitleLanguage,

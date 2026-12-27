@@ -539,4 +539,10 @@
     <string name="setting_startup_focus_content">First content item</string>
     <string name="setting_self_signed_warning_title">[Warning] Trust self-signed certificates?</string>
     <string name="setting_self_signed_warning_message">Enabling this trusts self-signed certificates on your local network without standard verification.\nOnly use this on a trusted home LAN, as it increases the risk of interception or man-in-the-middle attacks.</string>
+    <string name="setting_remote_control_section">Cast &amp; Remote Control</string>
+    <string name="setting_remote_volume_control_title">Remote Volume Control Mode</string>
+    <string name="setting_remote_volume_mode_keys">Volume Keys (+/-)</string>
+    <string name="setting_remote_volume_mode_direct">Direct</string>
+    <string name="setting_remote_volume_note_keys">Slightly slower, but compatible with HDMI-CEC devices.</string>
+    <string name="setting_remote_volume_note_direct">Fast response, but may misbehave with HDMI-CEC devices.</string>
 </resources>

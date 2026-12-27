@@ -386,6 +386,7 @@ class PlaybackSessionStateTest {
             HonomiRemoteCommand.VolumeUp,
             HonomiRemoteCommand.VolumeDown,
             HonomiRemoteCommand.VolumeMute,
+            HonomiRemoteCommand.SetVolume(45),
             HonomiRemoteCommand.SetCMSkipMode(CmSkipMode.AUTO),
             HonomiRemoteCommand.CycleAudioTrack,
             HonomiRemoteCommand.ToggleSubtitle,
