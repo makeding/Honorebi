@@ -308,6 +308,32 @@ class ProfileViewModel @Inject constructor(
         }
     }
 
+    fun setAllowAddProfileOnPicker(enabled: Boolean) {
+        viewModelScope.launch {
+            _errorMessage.value = null
+            try {
+                profileRepository.setPickerOptions(allowAddProfileOnPicker = enabled)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (t: Throwable) {
+                _errorMessage.value = t.message
+            }
+        }
+    }
+
+    fun setAllowGuestMode(enabled: Boolean) {
+        viewModelScope.launch {
+            _errorMessage.value = null
+            try {
+                profileRepository.setPickerOptions(allowGuestMode = enabled)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (t: Throwable) {
+                _errorMessage.value = t.message
+            }
+        }
+    }
+
     fun updateHonomiBackendConfig(
         profileId: String,
         useSharedServer: Boolean,

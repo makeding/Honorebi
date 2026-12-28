@@ -76,8 +76,24 @@ internal fun ColumnScope.ProfileCategorySection(
                 profileViewModel.setStartupBehavior(nextBehavior)
             }
         },
+        onToggleAllowAddProfileOnPicker = {
+            requireOwnerGuard {
+                profileViewModel.setAllowAddProfileOnPicker(!profileUiState.registry.isAddProfileOnPickerEnabled)
+            }
+        },
+        onToggleAllowGuestMode = {
+            requireOwnerGuard {
+                profileViewModel.setAllowGuestMode(!profileUiState.registry.isGuestModeEnabled)
+            }
+        },
         onAddProfile = {
-            controller.activeDialog = SettingDialogState.AddProfile
+            if (!profileUiState.registry.isAddProfileOnPickerEnabled) {
+                requireOwnerGuard {
+                    controller.activeDialog = SettingDialogState.AddProfile
+                }
+            } else {
+                controller.activeDialog = SettingDialogState.AddProfile
+            }
         },
     )
 }

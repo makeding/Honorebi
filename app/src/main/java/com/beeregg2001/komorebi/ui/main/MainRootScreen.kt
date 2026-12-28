@@ -958,6 +958,7 @@ fun MainRootScreen(
                                 activeThemeName = themeName,
                                 avatarFiles = profileAvatarFiles,
                                 isBlockedByChildDialog = activeProfileModal != null || showExitDialog || showProfilePickerTvInputs,
+                                allowAddProfile = profileUiState.registry.isAddProfileOnPickerEnabled,
                                 onSelectProfile = { target ->
                                     val requiresPin = target.hasPin && (
                                         state.profilePickerMode == ProfilePickerMode.STARTUP_GATE ||
@@ -977,15 +978,19 @@ fun MainRootScreen(
                                         state.closeProfilePicker()
                                     }
                                 },
-                                onSelectGuest = {
-                                    if (profileUiState.activeProfile.isGuest && state.profilePickerMode == ProfilePickerMode.IN_APP_SWITCHER) {
-                                        state.closeProfilePicker()
-                                    } else {
-                                        profileViewModel.enterGuestMode {
+                                onSelectGuest = if (profileUiState.registry.isGuestModeEnabled) {
+                                    {
+                                        if (profileUiState.activeProfile.isGuest && state.profilePickerMode == ProfilePickerMode.IN_APP_SWITCHER) {
                                             state.closeProfilePicker()
-                                            state.showToast(context.getString(R.string.profile_guest_entered_toast))
+                                        } else {
+                                            profileViewModel.enterGuestMode {
+                                                state.closeProfilePicker()
+                                                state.showToast(context.getString(R.string.profile_guest_entered_toast))
+                                            }
                                         }
                                     }
+                                } else {
+                                    null
                                 },
                                 onAddProfile = {
                                     activeProfileModal = MainProfileModal.AddProfile

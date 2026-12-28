@@ -26,6 +26,7 @@ import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.PersonAdd
+import androidx.compose.material.icons.filled.PersonOutline
 import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material.icons.filled.SwitchAccount
 import androidx.compose.runtime.Composable
@@ -67,8 +68,10 @@ internal object ProfileSettingsItemIndex {
     const val JELLYFIN_ACCOUNT = 3
     const val SMB_SHORTCUT = 4
     const val STARTUP_BEHAVIOR = 5
-    const val ADD_PROFILE = 6
-    const val COUNT = 7
+    const val PICKER_ALLOW_ADD = 6
+    const val PICKER_ALLOW_GUEST = 7
+    const val ADD_PROFILE = 8
+    const val COUNT = 9
 }
 
 @Composable
@@ -89,6 +92,8 @@ fun ProfileSettingsContent(
     onOpenJellyfinAccount: () -> Unit,
     onOpenSmbSettings: () -> Unit,
     onToggleStartupBehavior: () -> Unit,
+    onToggleAllowAddProfileOnPicker: () -> Unit = {},
+    onToggleAllowGuestMode: () -> Unit = {},
     onAddProfile: () -> Unit,
 ) {
     val colors = KomorebiTheme.colors
@@ -153,7 +158,7 @@ fun ProfileSettingsContent(
                     index = ProfileSettingsItemIndex.SWITCH_PROFILE,
                     title = stringResource(R.string.profile_settings_switch),
                     value = if (activeProfile.isGuest) {
-                        stringResource(R.string.profile_guest_subtitle)
+                        activeProfile.name
                     } else {
                         "${profiles.size} / $MAX_PROFILES"
                     },
@@ -252,12 +257,38 @@ fun ProfileSettingsContent(
                 value = startupLabel,
                 icon = Icons.AutoMirrored.Filled.Login,
                 up = itemRs[ProfileSettingsItemIndex.SMB_SHORTCUT],
+                down = itemRs[ProfileSettingsItemIndex.PICKER_ALLOW_ADD],
+                action = onToggleStartupBehavior,
+            )
+
+            fixedRow(
+                index = ProfileSettingsItemIndex.PICKER_ALLOW_ADD,
+                title = stringResource(R.string.profile_settings_picker_allow_add),
+                value = stringResource(
+                    if (registry.isAddProfileOnPickerEnabled) R.string.profile_option_on
+                    else R.string.profile_option_off,
+                ),
+                icon = Icons.Default.PersonAdd,
+                up = itemRs[ProfileSettingsItemIndex.STARTUP_BEHAVIOR],
+                down = itemRs[ProfileSettingsItemIndex.PICKER_ALLOW_GUEST],
+                action = onToggleAllowAddProfileOnPicker,
+            )
+
+            fixedRow(
+                index = ProfileSettingsItemIndex.PICKER_ALLOW_GUEST,
+                title = stringResource(R.string.profile_settings_picker_allow_guest),
+                value = stringResource(
+                    if (registry.isGuestModeEnabled) R.string.profile_option_on
+                    else R.string.profile_option_off,
+                ),
+                icon = Icons.Default.PersonOutline,
+                up = itemRs[ProfileSettingsItemIndex.PICKER_ALLOW_ADD],
                 down = if (canAddProfile) {
                     itemRs[ProfileSettingsItemIndex.ADD_PROFILE]
                 } else {
                     firstMemberRequester
                 },
-                action = onToggleStartupBehavior,
+                action = onToggleAllowGuestMode,
             )
 
             fixedRow(
@@ -270,7 +301,7 @@ fun ProfileSettingsContent(
                 },
                 icon = Icons.Default.PersonAdd,
                 enabled = canAddProfile,
-                up = itemRs[ProfileSettingsItemIndex.STARTUP_BEHAVIOR],
+                up = itemRs[ProfileSettingsItemIndex.PICKER_ALLOW_GUEST],
                 down = firstMemberRequester,
                 action = onAddProfile,
             )
@@ -280,7 +311,7 @@ fun ProfileSettingsContent(
                 val upRequester = when {
                     index > 0 -> memberItemRs[index - 1]
                     canAddProfile -> itemRs[ProfileSettingsItemIndex.ADD_PROFILE]
-                    else -> itemRs[ProfileSettingsItemIndex.STARTUP_BEHAVIOR]
+                    else -> itemRs[ProfileSettingsItemIndex.PICKER_ALLOW_GUEST]
                 }
                 val downRequester = memberItemRs.getOrNull(index + 1) ?: FocusRequester.Cancel
 

@@ -146,10 +146,18 @@ data class ProfileRegistry(
     val profiles: List<UserProfile> = emptyList(),
     val activeProfileId: String? = null,
     val startupBehavior: ProfileStartupBehavior = ProfileStartupBehavior.ASK_WHEN_MULTIPLE,
+    val allowAddProfileOnPicker: Boolean? = null,
+    val allowGuestMode: Boolean? = null,
     val sharedKonomiIp: String = "",
     val sharedKonomiPort: String = "7000",
     val sharedJellyfinUrl: String = "",
 ) {
+    val isAddProfileOnPickerEnabled: Boolean
+        get() = allowAddProfileOnPicker != false
+
+    val isGuestModeEnabled: Boolean
+        get() = allowGuestMode != false
+
     fun findProfile(profileId: String?): UserProfile? =
         if (profileId.isNullOrBlank()) null else profiles.firstOrNull { it.id == profileId }
 

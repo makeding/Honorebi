@@ -130,6 +130,7 @@ fun ProfilePickerScreen(
     activeThemeName: String? = null,
     avatarFiles: Map<String, File> = emptyMap(),
     isBlockedByChildDialog: Boolean = false,
+    allowAddProfile: Boolean = true,
     onSelectProfile: (UserProfile) -> Unit,
     onSelectGuest: (() -> Unit)? = null,
     onAddProfile: () -> Unit,
@@ -153,8 +154,8 @@ fun ProfilePickerScreen(
     val tileRequesters = remember(profileIdsKey) {
         profiles.associate { it.id to FocusRequester() }
     }
-    val guestTileRequester = remember { FocusRequester() }
-    val addTileRequester = remember { FocusRequester() }
+    val guestButtonRequester = remember { FocusRequester() }
+    val addButtonRequester = remember { FocusRequester() }
     val manageButtonRequester = remember { FocusRequester() }
     val stripMediaPillRequester = remember { FocusRequester() }
     val stripInputRequester = remember { FocusRequester() }
@@ -163,49 +164,39 @@ fun ProfilePickerScreen(
     val stripClockRequester = remember { FocusRequester() }
     val rowState = rememberLazyListState()
 
-    val canAddProfile = profiles.size < MAX_PROFILES
-    val showGuestTile = !isManageMode && onSelectGuest != null
+    val canAddProfile = allowAddProfile && profiles.size < MAX_PROFILES
+    val showGuestButton = !isManageMode && onSelectGuest != null
     val effectiveShowInputSource = showInputSource && onLaunchInputSourcePicker != null
     val topBarEntryRequester = if (effectiveShowInputSource) {
         stripInputRequester
     } else {
         stripSystemSettingsRequester
     }
-    val activeIndex = remember(profiles, activeProfileId, showGuestTile) {
-        if (activeProfileId == GUEST_PROFILE_ID && showGuestTile) {
-            profiles.size
-        } else {
-            profiles.indexOfFirst { it.id == activeProfileId }.coerceAtLeast(0)
-        }
+    val activeIndex = remember(profiles, activeProfileId) {
+        profiles.indexOfFirst { it.id == activeProfileId }.coerceAtLeast(0)
     }
     var hasDoneInitialFocus by remember { mutableStateOf(false) }
     var wasBlockedByChildDialog by remember { mutableStateOf(isBlockedByChildDialog) }
     var wasManageMode by remember { mutableStateOf(false) }
     var lastFocusedProfileId by remember { mutableStateOf<String?>(activeProfileId) }
-    var lastFocusedWasGuestTile by remember { mutableStateOf(activeProfileId == GUEST_PROFILE_ID) }
-    var lastFocusedWasAddTile by remember { mutableStateOf(false) }
+    var lastFocusedWasGuest by remember { mutableStateOf(activeProfileId == GUEST_PROFILE_ID) }
+    var lastFocusedWasAdd by remember { mutableStateOf(false) }
     // Updated synchronously at top of composition so sibling focus-eviction during
-    // LazyRow recomposition can never overwrite lastFocusedProfileId / lastFocusedWasAddTile.
+    // LazyRow recomposition can never overwrite lastFocusedProfileId / lastFocusedWasAdd.
     val isBlockedState = remember { mutableStateOf(isBlockedByChildDialog) }
     isBlockedState.value = isBlockedByChildDialog
 
     val lastFocusedTileRequester = remember(
-        lastFocusedWasAddTile,
-        lastFocusedWasGuestTile,
         lastFocusedProfileId,
         tileRequesters,
-        showGuestTile,
-        canAddProfile,
         activeProfileId,
     ) {
         when {
-            lastFocusedWasAddTile && canAddProfile -> addTileRequester
-            lastFocusedWasGuestTile && showGuestTile -> guestTileRequester
             lastFocusedProfileId != null && tileRequesters.containsKey(lastFocusedProfileId) ->
                 tileRequesters.getValue(lastFocusedProfileId!!)
             else -> tileRequesters[activeProfileId]
                 ?: profiles.firstOrNull()?.let { tileRequesters[it.id] }
-                ?: if (showGuestTile) guestTileRequester else addTileRequester
+                ?: manageButtonRequester
         }
     }
 
@@ -219,33 +210,34 @@ fun ProfilePickerScreen(
 
         if (!hasDoneInitialFocus) {
             hasDoneInitialFocus = true
-            if (profiles.isNotEmpty() || showGuestTile) {
+            if (profiles.isNotEmpty()) {
                 rowState.scrollToItem(activeIndex)
             }
             delay(60)
-            val target = if (activeProfileId == GUEST_PROFILE_ID && showGuestTile) {
-                guestTileRequester
+            val target = if (activeProfileId == GUEST_PROFILE_ID && showGuestButton) {
+                guestButtonRequester
             } else {
                 tileRequesters[activeProfileId]
                     ?: profiles.firstOrNull()?.let { tileRequesters[it.id] }
-                    ?: if (showGuestTile) guestTileRequester else addTileRequester
+                    ?: manageButtonRequester
             }
             target.safeRequestFocusWithRetry("ProfilePicker_InitialFocus")
         } else if (returningFromChildDialog) {
-            val targetIndex = when {
-                lastFocusedWasAddTile && canAddProfile -> profiles.size + (if (showGuestTile) 1 else 0)
-                lastFocusedWasGuestTile && showGuestTile -> profiles.size
-                else -> profiles.indexOfFirst { it.id == lastFocusedProfileId }
+            if (lastFocusedWasAdd && canAddProfile) {
+                delay(60)
+                addButtonRequester.safeRequestFocusWithRetry("ProfilePicker_RestoreAddFocus")
+            } else {
+                val targetIndex = profiles.indexOfFirst { it.id == lastFocusedProfileId }
                     .takeIf { it >= 0 }
                     ?: activeIndex
+                val resolvedIndex = targetIndex.coerceAtLeast(0)
+                val isAlreadyVisible = rowState.layoutInfo.visibleItemsInfo.any { it.index == resolvedIndex }
+                if (!isAlreadyVisible && profiles.isNotEmpty()) {
+                    rowState.scrollToItem(resolvedIndex)
+                }
+                delay(60)
+                lastFocusedTileRequester.safeRequestFocusWithRetry("ProfilePicker_RestoreFocus")
             }
-            val resolvedIndex = targetIndex.coerceAtLeast(0)
-            val isAlreadyVisible = rowState.layoutInfo.visibleItemsInfo.any { it.index == resolvedIndex }
-            if (!isAlreadyVisible && (profiles.isNotEmpty() || showGuestTile || canAddProfile)) {
-                rowState.scrollToItem(resolvedIndex)
-            }
-            delay(60)
-            lastFocusedTileRequester.safeRequestFocusWithRetry("ProfilePicker_RestoreFocus")
         }
     }
 
@@ -266,17 +258,17 @@ fun ProfilePickerScreen(
         focusedProfile,
         activeProfileId,
         activeThemeName,
-        lastFocusedWasAddTile,
-        lastFocusedWasGuestTile,
+        lastFocusedWasAdd,
+        lastFocusedWasGuest,
     ) {
-        if (lastFocusedWasGuestTile) {
+        if (lastFocusedWasGuest) {
             AppTheme.MONOTONE
         } else {
             resolveProfilePreviewTheme(
                 focusedProfile = focusedProfile,
                 activeProfileId = activeProfileId,
                 activeThemeName = activeThemeName,
-                isAddTileFocused = lastFocusedWasAddTile,
+                isAddTileFocused = lastFocusedWasAdd,
             )
         }
     }
@@ -363,7 +355,7 @@ fun ProfilePickerScreen(
                 )
             }
 
-            // Center horizontal row of profile tiles + optional "+ Add Profile" tile
+            // Center horizontal row of profile tiles
             LazyRow(
                 state = rowState,
                 modifier = Modifier.fillMaxWidth(),
@@ -381,11 +373,10 @@ fun ProfilePickerScreen(
                     } else {
                         tileRequesters[profiles[index - 1].id] ?: FocusRequester.Default
                     }
-                    val rightRequester = when {
-                        index < profiles.lastIndex -> tileRequesters[profiles[index + 1].id] ?: FocusRequester.Default
-                        showGuestTile -> guestTileRequester
-                        canAddProfile -> addTileRequester
-                        else -> FocusRequester.Cancel
+                    val rightRequester = if (index < profiles.lastIndex) {
+                        tileRequesters[profiles[index + 1].id] ?: FocusRequester.Default
+                    } else {
+                        FocusRequester.Cancel
                     }
 
                     ProfilePickerTile(
@@ -406,14 +397,14 @@ fun ProfilePickerScreen(
                             .onFocusChanged { focusState ->
                                 if (focusState.isFocused && !isBlockedState.value) {
                                     lastFocusedProfileId = profile.id
-                                    lastFocusedWasGuestTile = false
-                                    lastFocusedWasAddTile = false
+                                    lastFocusedWasGuest = false
+                                    lastFocusedWasAdd = false
                                 }
                             },
                         onClick = {
                             lastFocusedProfileId = profile.id
-                            lastFocusedWasGuestTile = false
-                            lastFocusedWasAddTile = false
+                            lastFocusedWasGuest = false
+                            lastFocusedWasAdd = false
                             if (isManageMode) {
                                 onEditProfile(profile)
                             } else {
@@ -422,103 +413,127 @@ fun ProfilePickerScreen(
                         },
                     )
                 }
+            }
 
-                if (showGuestTile) {
-                    item(key = "__guest_profile__") {
-                        val leftRequester = profiles.lastOrNull()?.let { tileRequesters[it.id] }
-                            ?: FocusRequester.Cancel
-                        val rightRequester = if (canAddProfile) addTileRequester else FocusRequester.Cancel
-                        GuestProfileTile(
-                            isCurrentActive = mode == ProfilePickerMode.IN_APP_SWITCHER && activeProfileId == GUEST_PROFILE_ID,
-                            modifier = Modifier
-                                .testTag("profile-picker-guest-tile")
-                                .focusRequester(guestTileRequester)
-                                .focusProperties {
-                                    canFocus = !isBlockedByChildDialog
-                                    left = leftRequester
-                                    right = rightRequester
-                                    up = if (showTopStatusBar) topBarEntryRequester else FocusRequester.Cancel
-                                    down = manageButtonRequester
+            // Bottom action row: [Guest?] [Manage/Done] [Add Profile?]
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (showGuestButton) {
+                    val isGuestActive = mode == ProfilePickerMode.IN_APP_SWITCHER && activeProfileId == GUEST_PROFILE_ID
+                    DialogActionButton(
+                        role = if (isGuestActive) DialogActionRole.Primary else DialogActionRole.Secondary,
+                        onClick = {
+                            lastFocusedWasGuest = true
+                            lastFocusedWasAdd = false
+                            onSelectGuest?.invoke()
+                        },
+                        modifier = Modifier
+                            .testTag("profile-picker-guest-btn")
+                            .focusRequester(guestButtonRequester)
+                            .focusProperties {
+                                canFocus = !isBlockedByChildDialog
+                                up = lastFocusedTileRequester
+                                down = FocusRequester.Cancel
+                                left = FocusRequester.Cancel
+                                right = manageButtonRequester
+                            }
+                            .onFocusChanged { focusState ->
+                                if (focusState.isFocused && !isBlockedState.value) {
+                                    lastFocusedWasGuest = true
+                                    lastFocusedWasAdd = false
                                 }
-                                .onFocusChanged { focusState ->
-                                    if (focusState.isFocused && !isBlockedState.value) {
-                                        lastFocusedWasGuestTile = true
-                                        lastFocusedWasAddTile = false
-                                    }
-                                },
-                            onClick = {
-                                lastFocusedWasGuestTile = true
-                                lastFocusedWasAddTile = false
-                                onSelectGuest?.invoke()
                             },
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.PersonOutline,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = stringResource(R.string.profile_guest_name),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
                         )
                     }
+                }
+
+                DialogActionButton(
+                    role = if (isManageMode) DialogActionRole.Primary else DialogActionRole.Secondary,
+                    onClick = { isManageMode = !isManageMode },
+                    modifier = Modifier
+                        .testTag("profile-picker-manage-btn")
+                        .focusRequester(manageButtonRequester)
+                        .focusProperties {
+                            canFocus = !isBlockedByChildDialog
+                            up = lastFocusedTileRequester
+                            down = FocusRequester.Cancel
+                            left = if (showGuestButton) guestButtonRequester else FocusRequester.Cancel
+                            right = if (canAddProfile) addButtonRequester else FocusRequester.Cancel
+                        }
+                        .onFocusChanged { focusState ->
+                            if (focusState.isFocused && !isBlockedState.value) {
+                                lastFocusedWasGuest = false
+                                lastFocusedWasAdd = false
+                            }
+                        },
+                ) {
+                    Icon(
+                        imageVector = if (isManageMode) Icons.Default.Check else Icons.Default.Edit,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = stringResource(
+                            if (isManageMode) R.string.profile_picker_done
+                            else R.string.profile_picker_manage,
+                        ),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                    )
                 }
 
                 if (canAddProfile) {
-                    item(key = "__add_profile__") {
-                        val leftRequester = if (showGuestTile) {
-                            guestTileRequester
-                        } else {
-                            profiles.lastOrNull()?.let { tileRequesters[it.id] }
-                                ?: FocusRequester.Cancel
-                        }
-                        AddProfileTile(
-                            modifier = Modifier
-                                .testTag("profile-picker-add-tile")
-                                .focusRequester(addTileRequester)
-                                .focusProperties {
-                                    canFocus = !isBlockedByChildDialog
-                                    left = leftRequester
-                                    right = FocusRequester.Cancel
-                                    up = if (showTopStatusBar) topBarEntryRequester else FocusRequester.Cancel
-                                    down = manageButtonRequester
+                    DialogActionButton(
+                        role = DialogActionRole.Secondary,
+                        onClick = {
+                            lastFocusedWasGuest = false
+                            lastFocusedWasAdd = true
+                            onAddProfile()
+                        },
+                        modifier = Modifier
+                            .testTag("profile-picker-add-tile")
+                            .focusRequester(addButtonRequester)
+                            .focusProperties {
+                                canFocus = !isBlockedByChildDialog
+                                up = lastFocusedTileRequester
+                                down = FocusRequester.Cancel
+                                left = manageButtonRequester
+                                right = FocusRequester.Cancel
+                            }
+                            .onFocusChanged { focusState ->
+                                if (focusState.isFocused && !isBlockedState.value) {
+                                    lastFocusedWasGuest = false
+                                    lastFocusedWasAdd = true
                                 }
-                                .onFocusChanged { focusState ->
-                                    if (focusState.isFocused && !isBlockedState.value) {
-                                        lastFocusedWasGuestTile = false
-                                        lastFocusedWasAddTile = true
-                                    }
-                                },
-                            onClick = {
-                                lastFocusedWasGuestTile = false
-                                lastFocusedWasAddTile = true
-                                onAddProfile()
                             },
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Add,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = stringResource(R.string.profile_picker_add),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
                         )
                     }
                 }
-            }
-
-            // Bottom manage/done toggle button
-            DialogActionButton(
-                role = if (isManageMode) DialogActionRole.Primary else DialogActionRole.Secondary,
-                onClick = { isManageMode = !isManageMode },
-                modifier = Modifier
-                    .testTag("profile-picker-manage-btn")
-                    .focusRequester(manageButtonRequester)
-                    .focusProperties {
-                        canFocus = !isBlockedByChildDialog
-                        up = lastFocusedTileRequester
-                        down = FocusRequester.Cancel
-                        left = FocusRequester.Cancel
-                        right = FocusRequester.Cancel
-                    },
-            ) {
-                Icon(
-                    imageVector = if (isManageMode) Icons.Default.Check else Icons.Default.Edit,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp),
-                )
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    text = stringResource(
-                        if (isManageMode) R.string.profile_picker_done
-                        else R.string.profile_picker_manage,
-                    ),
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
-                )
             }
         }
 
@@ -558,79 +573,6 @@ fun ProfilePickerScreen(
             )
         }
         }
-    }
-}
-
-@Composable
-private fun GuestProfileTile(
-    isCurrentActive: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val colors = KomorebiTheme.colors
-    val interactionSource = remember { MutableInteractionSource() }
-    val isFocused by interactionSource.collectIsFocusedAsState()
-
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Surface(
-            onClick = onClick,
-            interactionSource = interactionSource,
-            modifier = modifier
-                .size(PICKER_TILE_SIZE)
-                .graphicsLayer { clip = false },
-            shape = ClickableSurfaceDefaults.shape(PICKER_TILE_SHAPE),
-            scale = ClickableSurfaceDefaults.scale(focusedScale = PICKER_FOCUS_SCALE),
-            colors = ClickableSurfaceDefaults.colors(
-                containerColor = colors.surface1,
-                focusedContainerColor = colors.surface2,
-                contentColor = colors.textSecondary,
-                focusedContentColor = colors.textPrimary,
-            ),
-            border = ClickableSurfaceDefaults.border(
-                border = if (isCurrentActive) {
-                    Border(BorderStroke(1.5.dp, colors.accent.copy(alpha = 0.55f)), shape = PICKER_TILE_SHAPE)
-                } else {
-                    Border(BorderStroke(1.dp, colors.borderSubtle), shape = PICKER_TILE_SHAPE)
-                },
-                focusedBorder = Border(
-                    BorderStroke(PICKER_FOCUS_BORDER_WIDTH, colors.accent),
-                    shape = PICKER_TILE_SHAPE,
-                ),
-            ),
-        ) {
-            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Icon(
-                    imageVector = Icons.Default.PersonOutline,
-                    contentDescription = stringResource(R.string.profile_guest_name),
-                    modifier = Modifier.size(48.dp),
-                )
-            }
-        }
-
-        Spacer(Modifier.height(14.dp))
-
-        Text(
-            text = stringResource(R.string.profile_guest_name),
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = if (isFocused || isCurrentActive) FontWeight.Bold else FontWeight.Medium,
-            color = if (isFocused) colors.textPrimary else colors.textSecondary,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.width(156.dp),
-        )
-        Spacer(Modifier.height(2.dp))
-        Text(
-            text = stringResource(R.string.profile_guest_subtitle),
-            style = MaterialTheme.typography.labelSmall,
-            color = colors.textSecondary.copy(alpha = 0.8f),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.width(156.dp),
-        )
     }
 }
 
@@ -697,64 +639,6 @@ private fun ProfilePickerTile(
             text = profile.name,
             style = MaterialTheme.typography.titleMedium,
             fontWeight = if (isFocused || isCurrentActive) FontWeight.Bold else FontWeight.Medium,
-            color = if (isFocused) colors.textPrimary else colors.textSecondary,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.width(156.dp),
-        )
-    }
-}
-
-@Composable
-private fun AddProfileTile(
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val colors = KomorebiTheme.colors
-    val interactionSource = remember { MutableInteractionSource() }
-    val isFocused by interactionSource.collectIsFocusedAsState()
-
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Surface(
-            onClick = onClick,
-            interactionSource = interactionSource,
-            modifier = modifier
-                .size(PICKER_TILE_SIZE)
-                .graphicsLayer { clip = false },
-            shape = ClickableSurfaceDefaults.shape(PICKER_TILE_SHAPE),
-            scale = ClickableSurfaceDefaults.scale(focusedScale = PICKER_FOCUS_SCALE),
-            colors = ClickableSurfaceDefaults.colors(
-                containerColor = colors.surface1,
-                focusedContainerColor = colors.surface2,
-                contentColor = colors.textSecondary,
-                focusedContentColor = colors.textPrimary,
-            ),
-            border = ClickableSurfaceDefaults.border(
-                border = Border(BorderStroke(1.dp, colors.borderSubtle), shape = PICKER_TILE_SHAPE),
-                focusedBorder = Border(
-                    BorderStroke(PICKER_FOCUS_BORDER_WIDTH, colors.accent),
-                    shape = PICKER_TILE_SHAPE,
-                ),
-            ),
-        ) {
-            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Icon(
-                    imageVector = Icons.Default.Add,
-                    contentDescription = stringResource(R.string.profile_picker_add),
-                    modifier = Modifier.size(44.dp),
-                )
-            }
-        }
-
-        Spacer(Modifier.height(14.dp))
-
-        Text(
-            text = stringResource(R.string.profile_picker_add),
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = if (isFocused) FontWeight.Bold else FontWeight.Medium,
             color = if (isFocused) colors.textPrimary else colors.textSecondary,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,

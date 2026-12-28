@@ -281,6 +281,18 @@ class ProfileRepository @Inject constructor(
         persistRegistryLocked(updated, syncToAccount = hasAccountPresence(updated))
     }
 
+    suspend fun setPickerOptions(
+        allowAddProfileOnPicker: Boolean? = null,
+        allowGuestMode: Boolean? = null,
+    ) = registryMutex.withLock {
+        val current = ensureInitializedLocked()
+        val updated = current.copy(
+            allowAddProfileOnPicker = allowAddProfileOnPicker ?: current.allowAddProfileOnPicker,
+            allowGuestMode = allowGuestMode ?: current.allowGuestMode,
+        )
+        persistRegistryLocked(updated, syncToAccount = hasAccountPresence(updated))
+    }
+
     fun guestProfile(): UserProfile = createGuestProfile(defaultGuestName(context))
 
     suspend fun activateGuestProfile(): ProfileSwitchResult = registryMutex.withLock {
