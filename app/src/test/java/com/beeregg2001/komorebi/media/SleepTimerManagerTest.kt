@@ -1,8 +1,10 @@
 package com.beeregg2001.komorebi.media
 
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -55,11 +57,12 @@ class SleepTimerManagerTest {
             assertFalse(manager.notifyContentEnded())
 
             manager.setEndOfProgram()
+            val expired = async(start = CoroutineStart.UNDISPATCHED) {
+                withTimeout(1_000L) { manager.expiredEvents.first() }
+            }
             assertTrue(manager.notifyContentEnded())
             assertEquals(SleepTimerMode.OFF, manager.state.value.mode)
-            withTimeout(1_000L) {
-                manager.expiredEvents.first()
-            }
+            expired.await()
         } finally {
             scope.cancel()
         }

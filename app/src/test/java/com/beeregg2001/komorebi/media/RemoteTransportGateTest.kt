@@ -108,7 +108,7 @@ class RemoteTransportGateTest {
         assertFalse(shouldDispatchRemoteTransport(HonomiRemoteCommand.ToggleScreenOff, "Live", true))
         assertFalse(
             shouldDispatchRemoteTransport(
-                HonomiRemoteCommand.SetSleepTimer(com.beeregg2001.komorebi.data.remote.HonomiRemoteSleepTimerMode.DURATION, 30),
+                HonomiRemoteCommand.SetSleepTimer("Minutes", 30),
                 "Live",
                 false,
             )

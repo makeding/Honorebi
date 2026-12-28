@@ -22,6 +22,7 @@ import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.LiveTv
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.PlayCircle
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.VideoLibrary
 import androidx.compose.runtime.*
 import androidx.compose.runtime.withFrameNanos
@@ -410,6 +411,9 @@ fun VideoTabContent(
     }
     var actionMenuHistory by remember { mutableStateOf<KonomiHistoryProgram?>(null) }
     var actionMenuRecording by remember { mutableStateOf<RecordedProgram?>(null) }
+    var reanalyzeChannelPicker by remember {
+        mutableStateOf<Pair<RecordedProgram, List<com.beeregg2001.komorebi.data.model.VideoAvailableChannel>>?>(null)
+    }
     var actionMenuJellyfin by remember { mutableStateOf<JellyfinVodItem?>(null) }
 
     fun openSeriesJump(target: SeriesJumpTarget) {
@@ -1336,6 +1340,35 @@ fun VideoTabContent(
                         },
                     )
                 )
+                if (!program.isRecording && program.recordedVideo.status != "Recording") {
+                    add(
+                        HomeActionItem(
+                            id = "reanalyze",
+                            label = stringResource(R.string.video_reanalyze_action),
+                            subtitle = stringResource(R.string.video_reanalyze_subtitle),
+                            icon = Icons.Default.Refresh,
+                            onClick = {
+                                actionMenuRecording = null
+                                recordViewModel.fetchVideoAvailableChannels(program.id) { channelsResult ->
+                                    val channels = channelsResult.getOrDefault(emptyList())
+                                    if (channels.size > 1) {
+                                        reanalyzeChannelPicker = program to channels
+                                    } else {
+                                        showToast(context.getString(R.string.video_reanalyze_started))
+                                        recordViewModel.reanalyzeVideo(program.id, null) { result ->
+                                            showToast(
+                                                context.getString(
+                                                    if (result.isSuccess) R.string.video_reanalyze_completed
+                                                    else R.string.video_reanalyze_failed
+                                                )
+                                            )
+                                        }
+                                    }
+                                }
+                            },
+                        )
+                    )
+                }
             }
             if (!isTifBackend) {
                 add(
@@ -1357,6 +1390,68 @@ fun VideoTabContent(
             actions = actions,
             onDismiss = {
                 actionMenuRecording = null
+                cardFocusRequesters[VideoCardFocus(VideoFocusRow.RECENT, program.id.toString())]
+                    ?.safeRequestFocus(TAG)
+            },
+        )
+    }
+
+    reanalyzeChannelPicker?.let { (program, channels) ->
+        val pickerActions = buildList {
+            add(
+                HomeActionItem(
+                    id = "reanalyze_auto",
+                    label = stringResource(R.string.video_reanalyze_channel_auto),
+                    icon = Icons.Default.Refresh,
+                    role = HomeActionRole.PRIMARY,
+                    onClick = {
+                        reanalyzeChannelPicker = null
+                        showToast(context.getString(R.string.video_reanalyze_started))
+                        recordViewModel.reanalyzeVideo(program.id, null) { result ->
+                            showToast(
+                                context.getString(
+                                    if (result.isSuccess) R.string.video_reanalyze_completed
+                                    else R.string.video_reanalyze_failed
+                                )
+                            )
+                        }
+                    },
+                )
+            )
+            channels.forEach { ch ->
+                val subLabel = buildString {
+                    if (ch.channelType.isNotBlank()) append(ch.channelType).append(" · ")
+                    append("SID ").append(ch.serviceId)
+                    if (ch.isSubchannel) append(" · ").append(context.getString(R.string.video_reanalyze_subchannel))
+                }
+                add(
+                    HomeActionItem(
+                        id = "reanalyze_sid_${ch.serviceId}",
+                        label = ch.channelName.ifBlank { "SID ${ch.serviceId}" },
+                        subtitle = subLabel,
+                        icon = Icons.Default.LiveTv,
+                        onClick = {
+                            reanalyzeChannelPicker = null
+                            showToast(context.getString(R.string.video_reanalyze_started))
+                            recordViewModel.reanalyzeVideo(program.id, ch.serviceId) { result ->
+                                showToast(
+                                    context.getString(
+                                        if (result.isSuccess) R.string.video_reanalyze_completed
+                                        else R.string.video_reanalyze_failed
+                                    )
+                                )
+                            }
+                        },
+                    )
+                )
+            }
+        }
+        HomeActionDialog(
+            title = stringResource(R.string.video_reanalyze_select_channel_title),
+            subtitle = program.title,
+            actions = pickerActions,
+            onDismiss = {
+                reanalyzeChannelPicker = null
                 cardFocusRequesters[VideoCardFocus(VideoFocusRow.RECENT, program.id.toString())]
                     ?.safeRequestFocus(TAG)
             },

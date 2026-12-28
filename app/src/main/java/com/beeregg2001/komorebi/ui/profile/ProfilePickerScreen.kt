@@ -72,8 +72,8 @@ import com.beeregg2001.komorebi.notification.LauncherMediaPillState
 import com.beeregg2001.komorebi.ui.components.DialogActionButton
 import com.beeregg2001.komorebi.ui.components.DialogActionRole
 import com.beeregg2001.komorebi.ui.components.HonorebiMark
-import com.beeregg2001.komorebi.ui.home.HomeConnectionFeedbackKind
 import com.beeregg2001.komorebi.ui.home.LauncherSystemStrip
+import com.beeregg2001.komorebi.ui.home.homeConnectionFeedbackState
 import com.beeregg2001.komorebi.ui.main.NetworkConnectionStatus
 import com.beeregg2001.komorebi.ui.main.SeasonalDecor
 import com.beeregg2001.komorebi.ui.setting.handleSettingBackKey
@@ -137,7 +137,8 @@ fun ProfilePickerScreen(
     onBack: () -> Unit,
     timeFormat: String = "24H",
     networkConnectionStatus: NetworkConnectionStatus = NetworkConnectionStatus.Disconnected,
-    connectionFeedbackKind: HomeConnectionFeedbackKind = HomeConnectionFeedbackKind.Hidden,
+    hasBackendFailure: Boolean = false,
+    isBackendRecoveryInProgress: Boolean = false,
     showInputSource: Boolean = false,
     showTopStatusBar: Boolean = true,
     onLaunchInputSourcePicker: (() -> Unit)? = null,
@@ -522,12 +523,18 @@ fun ProfilePickerScreen(
         }
 
         if (showTopStatusBar) {
+            val connectionFeedback = homeConnectionFeedbackState(
+                networkAvailable = networkConnectionStatus.isAvailable,
+                hasBackendFailure = hasBackendFailure,
+                backendFailureReason = null,
+                recoveryInProgress = isBackendRecoveryInProgress,
+            )
             LauncherSystemStrip(
                 timeFormat = timeFormat,
                 mediaPillState = LauncherMediaPillState.None,
                 showInputSource = effectiveShowInputSource,
                 networkConnectionStatus = networkConnectionStatus,
-                connectionFeedbackKind = connectionFeedbackKind,
+                connectionFeedbackKind = connectionFeedback.kind,
                 canTakeFocus = !isBlockedByChildDialog,
                 returnPlayerFocusRequester = stripMediaPillRequester,
                 inputSourceFocusRequester = stripInputRequester,

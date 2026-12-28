@@ -17,6 +17,7 @@ import androidx.compose.material.icons.filled.Chat
 import androidx.compose.material.icons.filled.Crop
 import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.PictureInPictureAlt
+import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Subtitles
 import androidx.compose.material.icons.filled.Translate
 import androidx.compose.material.icons.filled.VisibilityOff
@@ -240,7 +241,7 @@ fun PlayerSleepTimerTile(
     val colors = KomorebiTheme.colors
     PlayerMenuTile(
         title = stringResource(R.string.player_sleep_timer_title),
-        icon = Icons.Default.Bedtime,
+        icon = Icons.Default.Schedule,
         subtitle = sleepTimerLabel ?: stringResource(R.string.player_sleep_timer_off),
         onClick = onClick,
         style = style,

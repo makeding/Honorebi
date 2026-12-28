@@ -62,12 +62,23 @@ enum class ToruRankingFilterOption(
  * 取得・追加・更新・削除を行います。
  */
 @HiltViewModel
-class ReserveViewModel @Inject constructor(
-    // ★ 修正: KonomiRepositoryへの直接依存を排除し、抽象化されたインターフェースをInject
+class ReserveViewModel private constructor(
     private val reserveProvider: ReserveProvider,
-    private val konomiRepository: dagger.Lazy<KonomiRepository>,
     private val nhkExclusionRepository: com.beeregg2001.komorebi.data.repository.NHKExclusionRepository,
+    private val konomiRepository: dagger.Lazy<KonomiRepository>?,
 ) : ViewModel() {
+
+    @Inject
+    constructor(
+        reserveProvider: ReserveProvider,
+        konomiRepository: dagger.Lazy<KonomiRepository>,
+        nhkExclusionRepository: com.beeregg2001.komorebi.data.repository.NHKExclusionRepository,
+    ) : this(reserveProvider, nhkExclusionRepository, konomiRepository)
+
+    internal constructor(
+        reserveProvider: ReserveProvider,
+        nhkExclusionRepository: com.beeregg2001.komorebi.data.repository.NHKExclusionRepository,
+    ) : this(reserveProvider, nhkExclusionRepository, null)
 
     // ==========================================
     // UI状態の管理 (State)
@@ -134,7 +145,7 @@ class ReserveViewModel @Inject constructor(
                             .onFailure { e -> Log.e(TAG, "Failed to fetch conditions", e) }
                     }
                     launch {
-                        val counts = konomiRepository.get().getToruCounts()
+                        val counts = konomiRepository?.get()?.getToruCounts().orEmpty()
                         if (counts.isNotEmpty()) _toruCounts.value = counts
                     }
                 }
@@ -180,7 +191,7 @@ class ReserveViewModel @Inject constructor(
             _isToruRankingLoading.value = true
             _toruRankingError.value = null
             try {
-                val repo = konomiRepository.get()
+                val repo = konomiRepository?.get() ?: return@launch
                 val counts = repo.getToruCounts()
                 if (counts.isNotEmpty()) _toruCounts.value = counts
                 val response = repo.getToruRanking(

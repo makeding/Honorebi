@@ -55,6 +55,7 @@ import com.beeregg2001.komorebi.ui.player.PlayerLCropTile
 import com.beeregg2001.komorebi.ui.player.PlayerMenuTile
 import com.beeregg2001.komorebi.ui.player.PlayerPiPTile
 import com.beeregg2001.komorebi.ui.player.PlayerScreenOffTile
+import com.beeregg2001.komorebi.ui.player.PlayerSleepTimerTile
 import com.beeregg2001.komorebi.ui.player.PlayerSubtitleLanguageTile
 import com.beeregg2001.komorebi.ui.player.PlayerSubtitleTile
 import com.beeregg2001.komorebi.ui.player.PlayerSubMenuAutoDismissMs

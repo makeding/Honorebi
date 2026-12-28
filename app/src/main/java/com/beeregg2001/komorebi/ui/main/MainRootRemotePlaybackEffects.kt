@@ -546,21 +546,21 @@ internal fun MainRootRemotePlaybackEffects(
                 }
                 is HonomiRemoteCommand.SetSleepTimer -> {
                     when (command.mode) {
-                        com.beeregg2001.komorebi.data.remote.HonomiRemoteSleepTimerMode.OFF -> {
+                        "Off" -> {
                             remoteControlViewModel.sleepTimerManager.cancel()
                             state.showToast(context.getString(R.string.player_sleep_timer_cancelled_toast))
                         }
-                        com.beeregg2001.komorebi.data.remote.HonomiRemoteSleepTimerMode.END_OF_PROGRAM -> {
-                            val next = remoteControlViewModel.sleepTimerManager.setEndOfProgram()
-                            val label = next.formatLabel(context)
+                        "EndOfProgram" -> {
+                            remoteControlViewModel.sleepTimerManager.setEndOfProgram()
+                            val label = remoteControlViewModel.sleepTimerManager.state.value.formatLabel(context)
                             if (label != null) {
                                 state.showToast(context.getString(R.string.player_sleep_timer_set_toast, label))
                             }
                         }
-                        com.beeregg2001.komorebi.data.remote.HonomiRemoteSleepTimerMode.DURATION -> {
+                        "Minutes" -> {
                             val minutes = command.minutes ?: 30
-                            val next = remoteControlViewModel.sleepTimerManager.setMinutes(minutes)
-                            val label = next.formatLabel(context)
+                            remoteControlViewModel.sleepTimerManager.setMinutes(minutes)
+                            val label = remoteControlViewModel.sleepTimerManager.state.value.formatLabel(context)
                             if (label != null) {
                                 state.showToast(context.getString(R.string.player_sleep_timer_set_toast, label))
                             }

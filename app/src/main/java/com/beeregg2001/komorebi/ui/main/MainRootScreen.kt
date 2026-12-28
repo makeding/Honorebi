@@ -595,7 +595,7 @@ fun MainRootScreen(
             LaunchedEffect(remoteControlViewModel.sleepTimerManager) {
                 remoteControlViewModel.sleepTimerManager.expiredEvents.collect {
                     if (state.playbackState.isPlaybackActive) {
-                        state.playbackState.reset()
+                        state.playbackState.resetPlayback()
                         showToast(context.getString(R.string.player_sleep_timer_expired_toast))
                     }
                 }
@@ -951,13 +951,6 @@ fun MainRootScreen(
                                 hasInputs,
                                 inputSourceApp != null,
                             )
-                            val pickerConnectionFeedback = com.beeregg2001.komorebi.ui.home.homeConnectionFeedbackState(
-                                networkAvailable = networkConnectionStatus.isAvailable,
-                                hasBackendFailure = isChannelError,
-                                backendFailureReason = channelErrorReason,
-                                recoveryInProgress = isNetworkAvailable && (isChannelRecovering || state.isConnectionRetryPending),
-                            )
-
                             ProfilePickerScreen(
                                 mode = state.profilePickerMode,
                                 profiles = profileUiState.profiles,
@@ -1019,7 +1012,8 @@ fun MainRootScreen(
                                 },
                                 timeFormat = timeFormat,
                                 networkConnectionStatus = networkConnectionStatus,
-                                connectionFeedbackKind = pickerConnectionFeedback.kind,
+                                hasBackendFailure = isChannelError,
+                                isBackendRecoveryInProgress = isNetworkAvailable && (isChannelRecovering || state.isConnectionRetryPending),
                                 showInputSource = showPickerInputSource,
                                 onLaunchInputSourcePicker = {
                                     if (useTifPicker) {
