@@ -748,11 +748,19 @@ private fun SmbPlayerContent(
                 cycleRecordedPlaybackSpeed(state, player, onShowToast)
                 settingsViewModel.updateVideoPlaybackSpeed(state.currentSpeed)
             },
+            toggleLCrop = {
+                toggleRecordedLCrop(state) {
+                    onShowControlsChange(false)
+                    onSubMenuToggle(false)
+                    isModernSettingsOpen = false
+                }
+            },
             audioMode = state.currentAudioMode.name,
             isSubtitleEnabled = state.isSubtitleEnabled,
             subtitleLanguageId = subtitleLanguageId.toInt(),
             subtitleLanguages = remoteSubtitleLanguages,
             canChangeSpeed = true,
+            isLCropEnabled = state.crop.isEnabled,
         ),
     )
     UpdateRecordedCaptionState(captions, state.isSubtitleEnabled, subtitleLanguageId.toInt(), player) {

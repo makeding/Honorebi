@@ -284,6 +284,12 @@ internal class SystemMediaSessionController(context: Context) {
         playbackStateChangedListener?.invoke()
     }
 
+    fun toggleLCrop() {
+        requireMainLooper()
+        remoteCapabilities()?.toggleLCrop?.invoke()
+        playbackStateChangedListener?.invoke()
+    }
+
     fun dispatchDataBroadcastKey(key: String) {
         requireMainLooper()
         remoteCapabilities()?.dispatchDataBroadcastKey?.invoke(key)
@@ -320,6 +326,7 @@ internal class SystemMediaSessionController(context: Context) {
             isDataBroadcastingAvailable = capabilities?.isDataBroadcastingAvailable == true,
             isDataBroadcastingActive = capabilities?.isDataBroadcastingActive == true,
             isKaraokeEnabled = capabilities?.isKaraokeEnabled == true,
+            isLCropEnabled = capabilities?.isLCropEnabled == true,
             hasPrevious = player.hasPreviousMediaItem(),
             hasNext = player.hasNextMediaItem(),
         )
@@ -371,6 +378,7 @@ data class RemotePlaybackCapabilities(
     val setPlaybackSpeed: ((Float) -> Unit)? = null,
     val cyclePlaybackSpeed: (() -> Unit)? = null,
     val toggleKaraoke: (() -> Unit)? = null,
+    val toggleLCrop: (() -> Unit)? = null,
     val dispatchDataBroadcastKey: ((String) -> Unit)? = null,
     // 追いかけ再生では ExoPlayer の duration が使えないため、再生画面が算出した長さを渡す
     val durationOverrideMs: Long? = null,
@@ -385,6 +393,7 @@ data class RemotePlaybackCapabilities(
     val isDataBroadcastingAvailable: Boolean = false,
     val isDataBroadcastingActive: Boolean = false,
     val isKaraokeEnabled: Boolean = false,
+    val isLCropEnabled: Boolean = false,
     val hasPrevious: Boolean = false,
     val hasNext: Boolean = false,
 )
@@ -411,6 +420,7 @@ internal data class RemotePlaybackState(
     val isDataBroadcastingAvailable: Boolean = false,
     val isDataBroadcastingActive: Boolean = false,
     val isKaraokeEnabled: Boolean = false,
+    val isLCropEnabled: Boolean = false,
     val hasPrevious: Boolean = false,
     val hasNext: Boolean = false,
 )

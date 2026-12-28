@@ -198,7 +198,7 @@ fun SmbListContent(
             ) {
                 val context = LocalContext.current
                 val historyItem = if (item.isDirectory) null else historyByPath[item.path]
-                val thumbnailModel = remember(item.thumbnailUrl, historyItem?.smbThumbnailPath) {
+                val thumbnailModel = remember(item.thumbnailUrl, historyItem?.thumbnailPath) {
                     resolveSmbThumbnailModel(item, historyItem)
                 }
                 Row(
@@ -426,7 +426,7 @@ fun SmbGridContent(
             ) {
                 val context = LocalContext.current
                 val gridHistory = if (item.isDirectory) null else historyByPath[item.path]
-                val thumbnailModel = remember(item.thumbnailUrl, gridHistory?.smbThumbnailPath) {
+                val thumbnailModel = remember(item.thumbnailUrl, gridHistory?.thumbnailPath) {
                     resolveSmbThumbnailModel(item, gridHistory)
                 }
                 var thumbLoaded by remember(thumbnailModel) { mutableStateOf(false) }
@@ -561,7 +561,7 @@ private fun resolveSmbThumbnailModel(
             File(sibling).takeIf { it.exists() }
         }
     }
-    val localHistoryThumb = historyItem?.smbThumbnailPath?.takeIf { it.isNotBlank() }
+    val localHistoryThumb = historyItem?.thumbnailPath?.takeIf { it.isNotBlank() }
     return localHistoryThumb?.let { File(it) }?.takeIf { it.exists() }
 }
 

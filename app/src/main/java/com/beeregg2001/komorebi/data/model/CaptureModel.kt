@@ -67,3 +67,24 @@ data class CaptureChannelItem(
     val name: String = "",
     val type: String = "",
 )
+
+data class CaptureTagItem(
+    val id: Int,
+    val name: String,
+    @SerializedName("capture_count") val captureCount: Int = 0,
+    @SerializedName("created_at") val createdAt: String = "",
+    @SerializedName("updated_at") val updatedAt: String = "",
+)
+
+data class CaptureTagRequest(
+    val name: String,
+)
+
+data class CaptureIDsRequest(
+    @SerializedName("capture_ids") val captureIds: List<Int>,
+)
+
+data class CaptureDeleteResult(
+    @SerializedName("deleted_capture_ids") val deletedCaptureIds: List<Int> = emptyList(),
+    @SerializedName("failed_capture_ids") val failedCaptureIds: List<Int> = emptyList(),
+)

@@ -134,6 +134,7 @@ internal fun shouldDismissPlayerOverlaysForRemoteCommand(command: HonomiRemoteCo
     HonomiRemoteCommand.NextTrack,
     HonomiRemoteCommand.PreviousTrack,
     HonomiRemoteCommand.ToggleKaraoke,
+    HonomiRemoteCommand.ToggleLCrop,
     is HonomiRemoteCommand.DataBroadcastKey -> false
 }
 

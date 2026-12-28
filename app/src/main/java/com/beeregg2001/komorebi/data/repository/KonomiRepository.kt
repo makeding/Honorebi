@@ -423,6 +423,9 @@ class KonomiRepository @Inject constructor(
         cursor: String? = null,
         captureProgramId: Int? = null,
         recordedProgramId: Int? = null,
+        isFavorite: Boolean? = null,
+        tagIds: List<Int>? = null,
+        query: String? = null,
     ): Result<CapturesResponse> = try {
         Result.success(
             apiService.getCaptures(
@@ -431,6 +434,9 @@ class KonomiRepository @Inject constructor(
                 cursor = cursor,
                 captureProgramId = captureProgramId,
                 recordedProgramId = recordedProgramId,
+                isFavorite = isFavorite,
+                tagIds = tagIds?.takeIf { it.isNotEmpty() },
+                query = query?.takeIf { it.isNotBlank() },
             )
         )
     } catch (e: Exception) {
@@ -444,6 +450,56 @@ class KonomiRepository @Inject constructor(
         cursor: String? = null,
     ): Result<CaptureProgramsResponse> = try {
         Result.success(apiService.getCapturePrograms(order = order, limit = limit, cursor = cursor))
+    } catch (e: Exception) {
+        if (e is CancellationException) throw e
+        Result.failure(e)
+    }
+
+    suspend fun getCaptureTags(): Result<List<CaptureTagItem>> = try {
+        Result.success(apiService.getCaptureTags())
+    } catch (e: Exception) {
+        if (e is CancellationException) throw e
+        Result.failure(e)
+    }
+
+    suspend fun createCaptureTag(name: String): Result<CaptureTagItem> = try {
+        Result.success(apiService.createCaptureTag(CaptureTagRequest(name.trim())))
+    } catch (e: Exception) {
+        if (e is CancellationException) throw e
+        Result.failure(e)
+    }
+
+    suspend fun deleteCaptureTag(tagId: Int): Result<Unit> = try {
+        val resp = apiService.deleteCaptureTag(tagId)
+        if (resp.isSuccessful) Result.success(Unit)
+        else Result.failure(retrofit2.HttpException(resp))
+    } catch (e: Exception) {
+        if (e is CancellationException) throw e
+        Result.failure(e)
+    }
+
+    suspend fun setCaptureFavorite(captureId: Int, favorite: Boolean): Result<Unit> = try {
+        val req = CaptureIDsRequest(listOf(captureId))
+        val resp = if (favorite) apiService.addCaptureFavorites(req) else apiService.removeCaptureFavorites(req)
+        if (resp.isSuccessful) Result.success(Unit)
+        else Result.failure(retrofit2.HttpException(resp))
+    } catch (e: Exception) {
+        if (e is CancellationException) throw e
+        Result.failure(e)
+    }
+
+    suspend fun setCaptureTagAssigned(captureId: Int, tagId: Int, assigned: Boolean): Result<Unit> = try {
+        val req = CaptureIDsRequest(listOf(captureId))
+        val resp = if (assigned) apiService.addCaptureTagItems(tagId, req) else apiService.removeCaptureTagItems(tagId, req)
+        if (resp.isSuccessful) Result.success(Unit)
+        else Result.failure(retrofit2.HttpException(resp))
+    } catch (e: Exception) {
+        if (e is CancellationException) throw e
+        Result.failure(e)
+    }
+
+    suspend fun deleteCaptures(captureIds: List<Int>): Result<CaptureDeleteResult> = try {
+        Result.success(apiService.deleteCaptures(CaptureIDsRequest(captureIds)))
     } catch (e: Exception) {
         if (e is CancellationException) throw e
         Result.failure(e)

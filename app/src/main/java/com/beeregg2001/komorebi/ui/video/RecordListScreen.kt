@@ -217,7 +217,13 @@ fun RecordListScreen(
     val captures by viewModel.captures.collectAsState()
     val capturePrograms by viewModel.capturePrograms.collectAsState()
     val captureAlbums by viewModel.captureAlbums.collectAsState()
+    val captureTags by viewModel.captureTags.collectAsState()
     val selectedCaptureProgramId by viewModel.selectedCaptureProgramId.collectAsState()
+    val captureFavoriteOnly by viewModel.captureFavoriteOnly.collectAsState()
+    val selectedCaptureTagId by viewModel.selectedCaptureTagId.collectAsState()
+    val captureSearchQuery by viewModel.captureSearchQuery.collectAsState()
+    val capturesNextCursor by viewModel.capturesNextCursor.collectAsState()
+    val isLoadingMoreCaptures by viewModel.isLoadingMoreCaptures.collectAsState()
     val isCapturesLoading by viewModel.isCapturesLoading.collectAsState()
     val capturesError by viewModel.capturesError.collectAsState()
     val retryRequester = remember { FocusRequester() }
@@ -731,12 +737,27 @@ fun RecordListScreen(
                                         captures = captures,
                                         capturePrograms = capturePrograms,
                                         captureAlbums = captureAlbums,
+                                        captureTags = captureTags,
                                         selectedProgramId = selectedCaptureProgramId,
+                                        favoriteOnly = captureFavoriteOnly,
+                                        selectedTagId = selectedCaptureTagId,
+                                        searchQuery = captureSearchQuery,
+                                        hasMoreCaptures = capturesNextCursor != null,
+                                        isLoadingMore = isLoadingMoreCaptures,
                                         timeFormat = timeFormat,
                                         gridState = gridState,
                                         firstItemFocusRequester = focuses.firstItem,
                                         resolveImageUrl = { cid, hash -> viewModel.getCaptureImageUrl(cid, hash) },
                                         onSelectProgram = { viewModel.selectCaptureProgram(it) },
+                                        onToggleFavoriteFilter = { viewModel.toggleCaptureFavoriteFilter() },
+                                        onSelectTag = { viewModel.selectCaptureTag(it) },
+                                        onSearchQueryChange = { viewModel.setCaptureSearchQuery(it) },
+                                        onResetFilters = { viewModel.resetCaptureFilters() },
+                                        onLoadMore = { viewModel.loadMoreCaptures() },
+                                        onToggleCaptureFavorite = { c, cb -> viewModel.toggleCaptureFavorite(c, cb) },
+                                        onToggleCaptureTag = { c, tid, cb -> viewModel.toggleCaptureTag(c, tid, cb) },
+                                        onCreateCaptureTag = { name, cid, cb -> viewModel.createCaptureTag(name, cid, cb) },
+                                        onDeleteCapture = { cid, cb -> viewModel.deleteCapture(cid, cb) },
                                         onOpenNavPane = handleOpenNavPane,
                                     )
                                 }
@@ -856,12 +877,27 @@ fun RecordListScreen(
                                         captures = captures,
                                         capturePrograms = capturePrograms,
                                         captureAlbums = captureAlbums,
+                                        captureTags = captureTags,
                                         selectedProgramId = selectedCaptureProgramId,
+                                        favoriteOnly = captureFavoriteOnly,
+                                        selectedTagId = selectedCaptureTagId,
+                                        searchQuery = captureSearchQuery,
+                                        hasMoreCaptures = capturesNextCursor != null,
+                                        isLoadingMore = isLoadingMoreCaptures,
                                         timeFormat = timeFormat,
                                         gridState = gridState,
                                         firstItemFocusRequester = focuses.firstItem,
                                         resolveImageUrl = { cid, hash -> viewModel.getCaptureImageUrl(cid, hash) },
                                         onSelectProgram = { viewModel.selectCaptureProgram(it) },
+                                        onToggleFavoriteFilter = { viewModel.toggleCaptureFavoriteFilter() },
+                                        onSelectTag = { viewModel.selectCaptureTag(it) },
+                                        onSearchQueryChange = { viewModel.setCaptureSearchQuery(it) },
+                                        onResetFilters = { viewModel.resetCaptureFilters() },
+                                        onLoadMore = { viewModel.loadMoreCaptures() },
+                                        onToggleCaptureFavorite = { c, cb -> viewModel.toggleCaptureFavorite(c, cb) },
+                                        onToggleCaptureTag = { c, tid, cb -> viewModel.toggleCaptureTag(c, tid, cb) },
+                                        onCreateCaptureTag = { name, cid, cb -> viewModel.createCaptureTag(name, cid, cb) },
+                                        onDeleteCapture = { cid, cb -> viewModel.deleteCapture(cid, cb) },
                                         onOpenNavPane = handleOpenNavPane,
                                     )
                                 }

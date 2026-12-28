@@ -61,4 +61,26 @@
     <string name="video_ui_ed574e084278">完整路徑</string>
     <string name="video_ui_f6a03c887aac">切換劇集</string>
     <string name="video_ui_ff0425f52f97">播放時不記錄歷史</string>
+    <string name="capture_filter_favorites">我的最愛</string>
+    <string name="capture_filter_search">搜尋</string>
+    <string name="capture_search_title">搜尋擷取畫面</string>
+    <string name="capture_search_placeholder">依節目名稱或字幕內容搜尋</string>
+    <string name="capture_search_clear">清除</string>
+    <string name="capture_action_prev">上一張</string>
+    <string name="capture_action_next">下一張</string>
+    <string name="capture_action_favorite_add">加入最愛</string>
+    <string name="capture_action_favorite_remove">移除最愛</string>
+    <string name="capture_action_tags">標籤</string>
+    <string name="capture_action_delete">刪除</string>
+    <string name="capture_tags_dialog_title">編輯標籤</string>
+    <string name="capture_tags_empty">目前沒有標籤，請先建立新標籤。</string>
+    <string name="capture_tags_new_button">建立新標籤</string>
+    <string name="capture_tags_new_placeholder">輸入標籤名稱</string>
+    <string name="capture_delete_confirm_title">確定要刪除此擷取畫面？</string>
+    <string name="capture_delete_confirm_message">此操作會從伺服器永久刪除擷取畫面原檔與紀錄。</string>
+    <string name="capture_action_load_more">載入更多</string>
+    <string name="capture_error_login_required">此操作需要登入 HonomiTV 帳號，請先於設定中登入。</string>
+    <string name="capture_error_admin_required">刪除擷取畫面需要管理員權限，請改用管理員帳號登入後重試。</string>
+    <string name="capture_error_tag_duplicate">已存在相同名稱的標籤，請改用其他名稱。</string>
+    <string name="capture_error_generic">操作失敗，請檢查網路連線後再試一次。</string>
 </resources>

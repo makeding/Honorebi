@@ -515,6 +515,7 @@ fun LivePlayerScreen(
             cycleAudioTrack = toggleLiveAudio,
             toggleSubtitle = toggleLiveSubtitle,
             cycleSubtitleLanguage = toggleLiveSubtitleLanguage,
+            toggleLCrop = toggleLiveLCrop,
             dispatchDataBroadcastKey = { key ->
                 dataBroadcastingInput.reset()
                 if (key == "data") {
@@ -538,6 +539,7 @@ fun LivePlayerScreen(
             subtitleLanguageId = currentSubtitleLanguageId,
             subtitleLanguages = remoteSubtitleLanguages,
             canChangeSpeed = false,
+            isLCropEnabled = ps.crop.isEnabled,
             isDataBroadcastingAvailable = isDataBroadcastingSupported && !ps.isDualDisplayMode,
             isDataBroadcastingActive = isDataBroadcastingActive,
         ),

@@ -20,6 +20,7 @@ import com.beeregg2001.komorebi.data.mapper.RecordDataMapper
 import com.beeregg2001.komorebi.data.model.CaptureItem
 import com.beeregg2001.komorebi.data.model.CaptureProgramAlbumItem
 import com.beeregg2001.komorebi.data.model.CaptureProgramItem
+import com.beeregg2001.komorebi.data.model.CaptureTagItem
 import com.beeregg2001.komorebi.data.model.Channel
 import com.beeregg2001.komorebi.data.model.MylistEntry
 import com.beeregg2001.komorebi.data.model.NHKExclusionState
@@ -241,8 +242,20 @@ class RecordViewModel @Inject constructor(
     val capturePrograms: StateFlow<Map<Int, CaptureProgramItem>> = _capturePrograms.asStateFlow()
     private val _captureAlbums = MutableStateFlow<List<CaptureProgramAlbumItem>>(emptyList())
     val captureAlbums: StateFlow<List<CaptureProgramAlbumItem>> = _captureAlbums.asStateFlow()
+    private val _captureTags = MutableStateFlow<List<CaptureTagItem>>(emptyList())
+    val captureTags: StateFlow<List<CaptureTagItem>> = _captureTags.asStateFlow()
     private val _selectedCaptureProgramId = MutableStateFlow<Int?>(null)
     val selectedCaptureProgramId: StateFlow<Int?> = _selectedCaptureProgramId.asStateFlow()
+    private val _captureFavoriteOnly = MutableStateFlow(false)
+    val captureFavoriteOnly: StateFlow<Boolean> = _captureFavoriteOnly.asStateFlow()
+    private val _selectedCaptureTagId = MutableStateFlow<Int?>(null)
+    val selectedCaptureTagId: StateFlow<Int?> = _selectedCaptureTagId.asStateFlow()
+    private val _captureSearchQuery = MutableStateFlow("")
+    val captureSearchQuery: StateFlow<String> = _captureSearchQuery.asStateFlow()
+    private val _capturesNextCursor = MutableStateFlow<String?>(null)
+    val capturesNextCursor: StateFlow<String?> = _capturesNextCursor.asStateFlow()
+    private val _isLoadingMoreCaptures = MutableStateFlow(false)
+    val isLoadingMoreCaptures: StateFlow<Boolean> = _isLoadingMoreCaptures.asStateFlow()
     private val _isCapturesLoading = MutableStateFlow(false)
     val isCapturesLoading: StateFlow<Boolean> = _isCapturesLoading.asStateFlow()
     private val _capturesError = MutableStateFlow<UserFacingFailure?>(null)
@@ -605,6 +618,7 @@ class RecordViewModel @Inject constructor(
             RecordCategory.CAPTURES -> {
                 loadCaptures(_selectedCaptureProgramId.value)
                 loadCaptureAlbums()
+                loadCaptureTags()
             }
             else -> Unit
         }
@@ -1113,7 +1127,35 @@ class RecordViewModel @Inject constructor(
         loadCaptures(captureProgramId)
     }
 
+    fun toggleCaptureFavoriteFilter() {
+        _captureFavoriteOnly.value = !_captureFavoriteOnly.value
+        loadCaptures()
+    }
+
+    fun selectCaptureTag(tagId: Int?) {
+        _selectedCaptureTagId.value = if (_selectedCaptureTagId.value == tagId) null else tagId
+        loadCaptures()
+    }
+
+    fun setCaptureSearchQuery(query: String) {
+        val trimmed = query.trim()
+        if (_captureSearchQuery.value == trimmed) return
+        _captureSearchQuery.value = trimmed
+        loadCaptures()
+    }
+
+    fun resetCaptureFilters() {
+        _selectedCaptureProgramId.value = null
+        _captureFavoriteOnly.value = false
+        _selectedCaptureTagId.value = null
+        _captureSearchQuery.value = ""
+        loadCaptures(null)
+    }
+
     fun loadCaptures(captureProgramId: Int? = _selectedCaptureProgramId.value) {
+        val favoriteOnly = _captureFavoriteOnly.value
+        val tagId = _selectedCaptureTagId.value
+        val query = _captureSearchQuery.value.takeIf { it.isNotBlank() }
         viewModelScope.launch {
             _isCapturesLoading.value = true
             _capturesError.value = null
@@ -1121,10 +1163,14 @@ class RecordViewModel @Inject constructor(
                 order = "CapturedAtDesc",
                 limit = 80,
                 captureProgramId = captureProgramId,
+                isFavorite = if (favoriteOnly) true else null,
+                tagIds = tagId?.let { listOf(it) },
+                query = query,
             )
             result.onSuccess { resp ->
                 _captures.value = resp.captures
                 _capturePrograms.value = resp.programs.associateBy { it.id }
+                _capturesNextCursor.value = resp.nextCursor
             }.onFailure { err ->
                 _capturesError.value = com.beeregg2001.komorebi.common.userFacingFailure(err, "CAPTURE_LOAD")
             }
@@ -1132,10 +1178,143 @@ class RecordViewModel @Inject constructor(
         }
     }
 
+    fun loadMoreCaptures() {
+        val cursor = _capturesNextCursor.value ?: return
+        if (_isLoadingMoreCaptures.value || _isCapturesLoading.value) return
+        val captureProgramId = _selectedCaptureProgramId.value
+        val favoriteOnly = _captureFavoriteOnly.value
+        val tagId = _selectedCaptureTagId.value
+        val query = _captureSearchQuery.value.takeIf { it.isNotBlank() }
+        viewModelScope.launch {
+            _isLoadingMoreCaptures.value = true
+            val result = konomiRepository.getCaptures(
+                order = "CapturedAtDesc",
+                limit = 80,
+                cursor = cursor,
+                captureProgramId = captureProgramId,
+                isFavorite = if (favoriteOnly) true else null,
+                tagIds = tagId?.let { listOf(it) },
+                query = query,
+            )
+            result.onSuccess { resp ->
+                val existingIds = _captures.value.mapTo(HashSet()) { it.id }
+                _captures.value = _captures.value + resp.captures.filter { it.id !in existingIds }
+                _capturePrograms.value = _capturePrograms.value + resp.programs.associateBy { it.id }
+                _capturesNextCursor.value = resp.nextCursor
+            }
+            _isLoadingMoreCaptures.value = false
+        }
+    }
+
     fun loadCaptureAlbums() {
         viewModelScope.launch {
             konomiRepository.getCapturePrograms(order = "BroadcastAtDesc", limit = 40)
                 .onSuccess { resp -> _captureAlbums.value = resp.programs }
+        }
+    }
+
+    fun loadCaptureTags() {
+        viewModelScope.launch {
+            konomiRepository.getCaptureTags()
+                .onSuccess { tags -> _captureTags.value = tags }
+                .onFailure { _captureTags.value = emptyList() }
+        }
+    }
+
+    fun toggleCaptureFavorite(capture: CaptureItem, onResult: (Result<Boolean>) -> Unit = {}) {
+        val nextFavorite = capture.isFavorite != true
+        viewModelScope.launch {
+            val result = konomiRepository.setCaptureFavorite(capture.id, nextFavorite)
+            result.onSuccess {
+                _captures.value = if (_captureFavoriteOnly.value && !nextFavorite) {
+                    _captures.value.filterNot { it.id == capture.id }
+                } else {
+                    _captures.value.map { item ->
+                        if (item.id == capture.id) item.copy(isFavorite = nextFavorite) else item
+                    }
+                }
+                onResult(Result.success(nextFavorite))
+            }.onFailure { err ->
+                onResult(Result.failure(err))
+            }
+        }
+    }
+
+    fun toggleCaptureTag(capture: CaptureItem, tagId: Int, onResult: (Result<Boolean>) -> Unit = {}) {
+        val currentlyAssigned = capture.tagIds?.contains(tagId) == true
+        val nextAssigned = !currentlyAssigned
+        viewModelScope.launch {
+            val result = konomiRepository.setCaptureTagAssigned(capture.id, tagId, nextAssigned)
+            result.onSuccess {
+                _captures.value = if (_selectedCaptureTagId.value == tagId && !nextAssigned) {
+                    _captures.value.filterNot { it.id == capture.id }
+                } else {
+                    _captures.value.map { item ->
+                        if (item.id != capture.id) item
+                        else {
+                            val currentTags = item.tagIds.orEmpty().toMutableList()
+                            if (nextAssigned) {
+                                if (tagId !in currentTags) currentTags.add(tagId)
+                            } else {
+                                currentTags.remove(tagId)
+                            }
+                            item.copy(tagIds = currentTags)
+                        }
+                    }
+                }
+                loadCaptureTags()
+                onResult(Result.success(nextAssigned))
+            }.onFailure { err ->
+                onResult(Result.failure(err))
+            }
+        }
+    }
+
+    fun createCaptureTag(
+        name: String,
+        attachToCaptureId: Int? = null,
+        onResult: (Result<CaptureTagItem>) -> Unit = {},
+    ) {
+        val trimmed = name.trim()
+        if (trimmed.isEmpty()) return
+        viewModelScope.launch {
+            val createResult = konomiRepository.createCaptureTag(trimmed)
+            createResult.onSuccess { created ->
+                if (attachToCaptureId != null) {
+                    val attachResult = konomiRepository.setCaptureTagAssigned(attachToCaptureId, created.id, true)
+                    if (attachResult.isSuccess) {
+                        _captures.value = _captures.value.map { item ->
+                            if (item.id != attachToCaptureId) item
+                            else {
+                                val nextTags = (item.tagIds.orEmpty() + created.id).distinct()
+                                item.copy(tagIds = nextTags)
+                            }
+                        }
+                    }
+                }
+                loadCaptureTags()
+                onResult(Result.success(created))
+            }.onFailure { err ->
+                onResult(Result.failure(err))
+            }
+        }
+    }
+
+    fun deleteCapture(captureId: Int, onResult: (Result<Unit>) -> Unit = {}) {
+        viewModelScope.launch {
+            val result = konomiRepository.deleteCaptures(listOf(captureId))
+            result.onSuccess { deleteRes ->
+                if (captureId in deleteRes.deletedCaptureIds) {
+                    _captures.value = _captures.value.filterNot { it.id == captureId }
+                    loadCaptureAlbums()
+                    loadCaptureTags()
+                    onResult(Result.success(Unit))
+                } else {
+                    onResult(Result.failure(IllegalStateException("Capture could not be deleted")))
+                }
+            }.onFailure { err ->
+                onResult(Result.failure(err))
+            }
         }
     }
 

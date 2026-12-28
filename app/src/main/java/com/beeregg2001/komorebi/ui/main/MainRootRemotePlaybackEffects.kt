@@ -563,6 +563,7 @@ internal fun MainRootRemotePlaybackEffects(
                 is HonomiRemoteCommand.SetPlaybackSpeed,
                 HonomiRemoteCommand.CyclePlaybackSpeed,
                 HonomiRemoteCommand.ToggleKaraoke,
+                HonomiRemoteCommand.ToggleLCrop,
                 is HonomiRemoteCommand.DataBroadcastKey -> Unit
             }
         }

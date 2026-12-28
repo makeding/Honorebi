@@ -61,4 +61,26 @@
     <string name="video_ui_ed574e084278">完整路径</string>
     <string name="video_ui_f6a03c887aac">切换剧集</string>
     <string name="video_ui_ff0425f52f97">播放时不记录历史</string>
+    <string name="capture_filter_favorites">收藏</string>
+    <string name="capture_filter_search">搜索</string>
+    <string name="capture_search_title">搜索截图</string>
+    <string name="capture_search_placeholder">按节目名或字幕内容搜索</string>
+    <string name="capture_search_clear">清除</string>
+    <string name="capture_action_prev">上一张</string>
+    <string name="capture_action_next">下一张</string>
+    <string name="capture_action_favorite_add">加入收藏</string>
+    <string name="capture_action_favorite_remove">取消收藏</string>
+    <string name="capture_action_tags">标签</string>
+    <string name="capture_action_delete">删除</string>
+    <string name="capture_tags_dialog_title">编辑标签</string>
+    <string name="capture_tags_empty">暂无标签，请先创建新标签。</string>
+    <string name="capture_tags_new_button">新建标签</string>
+    <string name="capture_tags_new_placeholder">输入标签名称</string>
+    <string name="capture_delete_confirm_title">确定删除这张截图？</string>
+    <string name="capture_delete_confirm_message">该操作会从服务器永久删除截图原文件与记录。</string>
+    <string name="capture_action_load_more">加载更多</string>
+    <string name="capture_error_login_required">此操作需要登录 HonomiTV 账号，请先在设置中登录。</string>
+    <string name="capture_error_admin_required">删除截图需要管理员权限，请使用管理员账号登录后重试。</string>
+    <string name="capture_error_tag_duplicate">已存在同名标签，请换一个名称。</string>
+    <string name="capture_error_generic">操作失败，请检查网络连接后重试。</string>
 </resources>

@@ -92,6 +92,7 @@ sealed interface HonomiRemoteCommand {
     data class SetPlaybackSpeed(val speed: Float) : HonomiRemoteCommand
     data object CyclePlaybackSpeed : HonomiRemoteCommand
     data object ToggleKaraoke : HonomiRemoteCommand
+    data object ToggleLCrop : HonomiRemoteCommand
     data class DataBroadcastKey(val key: String) : HonomiRemoteCommand
 }
 
@@ -167,6 +168,7 @@ internal fun parseHonomiRemoteCommand(gson: Gson, text: String): HonomiRemoteCom
         }
         "CyclePlaybackSpeed" -> HonomiRemoteCommand.CyclePlaybackSpeed
         "ToggleKaraoke" -> HonomiRemoteCommand.ToggleKaraoke
+        "ToggleLCrop" -> HonomiRemoteCommand.ToggleLCrop
         "DataBroadcastKey" -> {
             val key = command.get("key")?.asString
             if (key != null && key in VALID_DATA_BROADCAST_KEYS) {
@@ -403,6 +405,7 @@ class HonomiRemoteControlClient @Inject constructor(
         isDataBroadcastingAvailable: Boolean = false,
         isDataBroadcastingActive: Boolean = false,
         isKaraokeEnabled: Boolean = false,
+        isLCropEnabled: Boolean = false,
         hasPrevious: Boolean = false,
         hasNext: Boolean = false,
         volumeLevel: Int? = null,
@@ -434,7 +437,7 @@ class HonomiRemoteControlClient @Inject constructor(
                             "EnableTemporaryNHKHide", "VolumeUp", "VolumeDown", "VolumeMute", "SetVolume",
                             "SelectSource", "CycleAudioTrack", "ToggleSubtitle",
                             "CycleSubtitleLanguage", "SetPlaybackSpeed", "CyclePlaybackSpeed",
-                            "ToggleKaraoke", "DataBroadcastKey",
+                            "ToggleKaraoke", "ToggleLCrop", "DataBroadcastKey",
                         ).forEach { add(it) }
                     })
                 })
@@ -476,6 +479,7 @@ class HonomiRemoteControlClient @Inject constructor(
                 addProperty("is_data_broadcasting_available", isDataBroadcastingAvailable)
                 addProperty("is_data_broadcasting_active", isDataBroadcastingActive)
                 addProperty("is_karaoke_enabled", isKaraokeEnabled)
+                addProperty("is_l_crop_enabled", isLCropEnabled)
                 addProperty("has_previous", hasPrevious)
                 addProperty("has_next", hasNext)
                 // チャプターが空の録画 (CM 判定なし) では、進捗バー側で「チャプターあり」と誤認しないよう配列ごと省く。

@@ -61,4 +61,26 @@
     <string name="video_ui_ed574e084278">Full Path</string>
     <string name="video_ui_f6a03c887aac">Switch Episode</string>
     <string name="video_ui_ff0425f52f97">Play without saving history</string>
+    <string name="capture_filter_favorites">Favorites</string>
+    <string name="capture_filter_search">Search</string>
+    <string name="capture_search_title">Search Captures</string>
+    <string name="capture_search_placeholder">Search by program title or caption</string>
+    <string name="capture_search_clear">Clear</string>
+    <string name="capture_action_prev">Previous</string>
+    <string name="capture_action_next">Next</string>
+    <string name="capture_action_favorite_add">Favorite</string>
+    <string name="capture_action_favorite_remove">Unfavorite</string>
+    <string name="capture_action_tags">Tags</string>
+    <string name="capture_action_delete">Delete</string>
+    <string name="capture_tags_dialog_title">Edit Tags</string>
+    <string name="capture_tags_empty">No tags yet. Create a new tag to organize captures.</string>
+    <string name="capture_tags_new_button">New Tag</string>
+    <string name="capture_tags_new_placeholder">Enter tag name</string>
+    <string name="capture_delete_confirm_title">Delete this capture?</string>
+    <string name="capture_delete_confirm_message">This permanently deletes the capture image file from the server.</string>
+    <string name="capture_action_load_more">Load More</string>
+    <string name="capture_error_login_required">Sign in to your HonomiTV account in Settings to use this action.</string>
+    <string name="capture_error_admin_required">Deleting captures requires an administrator account. Sign in as an admin to continue.</string>
+    <string name="capture_error_tag_duplicate">A tag with that name already exists. Choose a different name.</string>
+    <string name="capture_error_generic">Action failed. Check your connection and try again.</string>
 </resources>

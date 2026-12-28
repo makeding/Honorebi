@@ -122,6 +122,9 @@ interface KonomiApi {
         @Query("cursor") cursor: String? = null,
         @Query("capture_program_id") captureProgramId: Int? = null,
         @Query("recorded_program_id") recordedProgramId: Int? = null,
+        @Query("is_favorite") isFavorite: Boolean? = null,
+        @Query("tag_ids") tagIds: List<Int>? = null,
+        @Query("query") query: String? = null,
     ): CapturesResponse
 
     @GET("api/captures/programs")
@@ -130,6 +133,36 @@ interface KonomiApi {
         @Query("limit") limit: Int = 40,
         @Query("cursor") cursor: String? = null,
     ): CaptureProgramsResponse
+
+    @GET("api/captures/tags")
+    suspend fun getCaptureTags(): List<CaptureTagItem>
+
+    @POST("api/captures/tags")
+    suspend fun createCaptureTag(@Body request: CaptureTagRequest): CaptureTagItem
+
+    @DELETE("api/captures/tags/{tagId}")
+    suspend fun deleteCaptureTag(@Path("tagId") tagId: Int): Response<Unit>
+
+    @POST("api/captures/favorites")
+    suspend fun addCaptureFavorites(@Body request: CaptureIDsRequest): Response<Unit>
+
+    @retrofit2.http.HTTP(method = "DELETE", path = "api/captures/favorites", hasBody = true)
+    suspend fun removeCaptureFavorites(@Body request: CaptureIDsRequest): Response<Unit>
+
+    @POST("api/captures/tags/{tagId}/items")
+    suspend fun addCaptureTagItems(
+        @Path("tagId") tagId: Int,
+        @Body request: CaptureIDsRequest,
+    ): Response<Unit>
+
+    @retrofit2.http.HTTP(method = "DELETE", path = "api/captures/tags/{tagId}/items", hasBody = true)
+    suspend fun removeCaptureTagItems(
+        @Path("tagId") tagId: Int,
+        @Body request: CaptureIDsRequest,
+    ): Response<Unit>
+
+    @retrofit2.http.HTTP(method = "DELETE", path = "api/captures", hasBody = true)
+    suspend fun deleteCaptures(@Body request: CaptureIDsRequest): CaptureDeleteResult
 
     @Multipart
     @POST("api/captures")

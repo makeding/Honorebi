@@ -117,9 +117,15 @@ class EpgSyncEngine @Inject constructor(
         }
     }
 
-    suspend fun clearEpgDatabase() = withContext(Dispatchers.IO) {
-        // ※必要になった時のための全削除メソッド
-        // db.epgDao().deleteAll() などを実装した場合に呼び出す
-        Log.i(TAG, "EPG Database cleared (Not implemented fully yet).")
+    suspend fun clearEpgDatabase() {
+        syncMutex.withLock {
+            withContext(Dispatchers.IO) {
+                db.withTransaction {
+                    db.epgDao().clearAll()
+                    db.epgCacheDao().clearAll()
+                }
+                Log.i(TAG, "EPG database cleared.")
+            }
+        }
     }
 }
