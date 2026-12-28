@@ -986,6 +986,7 @@ fun HomeLauncherScreen(
                                 },
                                 onProgramClick = onReserveSelected,
                                 onConditionClick = onConditionClick,
+                                onRankingProgramClick = onEpgProgramSelected,
                                 konomiIp = konomiIp,
                                 konomiPort = konomiPort,
                                 contentFirstItemRequester = snapshotContentRequester,

@@ -1331,4 +1331,31 @@ class RecordViewModel @Inject constructor(
         }
     }
 
+    fun fetchVideoAvailableChannels(
+        videoId: Int,
+        onResult: (Result<List<com.beeregg2001.komorebi.data.model.VideoAvailableChannel>>) -> Unit,
+    ) {
+        viewModelScope.launch {
+            val result = runCatching { konomiRepository.getVideoAvailableChannels(videoId) }
+            onResult(result)
+        }
+    }
+
+    fun reanalyzeVideo(
+        videoId: Int,
+        selectedServiceId: Int? = null,
+        onResult: (Result<Unit>) -> Unit,
+    ) {
+        viewModelScope.launch {
+            val result = konomiRepository.reanalyzeVideo(
+                videoId = videoId,
+                selectedServiceId = selectedServiceId,
+            )
+            if (result.isSuccess) {
+                fetchRecentRecordings(forceRefresh = true)
+            }
+            onResult(result)
+        }
+    }
+
 }

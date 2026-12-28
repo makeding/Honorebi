@@ -118,6 +118,14 @@
     <string name="video_day_record_list">Recordings by Day</string>
     <string name="video_channel_record_list">Recordings by Channel</string>
     <string name="video_record_list_error">Unable to load recordings</string>
+    <string name="video_reanalyze_action">Reanalyze Metadata</string>
+    <string name="video_reanalyze_subtitle">Regenerate info, thumbnails, and CM markers</string>
+    <string name="video_reanalyze_select_channel_title">Select Channel to Reanalyze</string>
+    <string name="video_reanalyze_channel_auto">Auto (Default)</string>
+    <string name="video_reanalyze_subchannel">Subchannel</string>
+    <string name="video_reanalyze_started">Reanalyzing metadata…</string>
+    <string name="video_reanalyze_completed">Metadata reanalyzed</string>
+    <string name="video_reanalyze_failed">Failed to reanalyze metadata</string>
     <string name="video_no_matching_recordings">No matching recordings</string>
     <string name="video_no_recordings">No recordings available</string>
     <string name="video_sort_date_new">Date Recorded (Newest)</string>

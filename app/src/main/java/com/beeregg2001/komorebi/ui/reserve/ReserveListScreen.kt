@@ -13,8 +13,10 @@ import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.*
 // ★ 追加・変更: 標準の Lazy系のインポート。items も明示的にインポートすることで Argument type mismatch を防ぎます
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import com.beeregg2001.komorebi.ui.components.ReserveListSkeleton
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -31,12 +33,18 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.tv.material3.*
+import com.beeregg2001.komorebi.common.ProgramTimeFormatter
 import com.beeregg2001.komorebi.data.model.Channel
+import com.beeregg2001.komorebi.data.model.EpgProgram
 import com.beeregg2001.komorebi.data.model.ReservationCondition
 import com.beeregg2001.komorebi.data.model.ReserveItem
+import com.beeregg2001.komorebi.data.model.ToruCount
+import com.beeregg2001.komorebi.data.util.toDeviceTime
 import com.beeregg2001.komorebi.ui.components.KeywordConditionCard
 import com.beeregg2001.komorebi.ui.components.ReserveCard
+import com.beeregg2001.komorebi.ui.epg.ToruCountBadge
 import com.beeregg2001.komorebi.viewmodel.ReserveViewModel
+import com.beeregg2001.komorebi.viewmodel.ToruRankingFilterOption
 import com.beeregg2001.komorebi.ui.theme.KomorebiTheme
 import com.beeregg2001.komorebi.common.safeRequestFocusWithRetry
 import com.beeregg2001.komorebi.viewmodel.ChannelViewModel
@@ -97,6 +105,7 @@ fun ReserveListScreen(
     onBack: () -> Unit,
     onProgramClick: (ReserveItem) -> Unit,
     onConditionClick: (ReservationCondition) -> Unit = {},
+    onRankingProgramClick: (EpgProgram) -> Unit = {},
     konomiIp: String,
     konomiPort: String,
     groupedChannels: Map<String, List<Channel>> = emptyMap(),
@@ -118,14 +127,31 @@ fun ReserveListScreen(
     val reserves by viewModel.reserves.collectAsState()
     val normalReserves by viewModel.normalReserves.collectAsState()
     val conditions by viewModel.conditions.collectAsState()
+    val toruCounts by viewModel.toruCounts.collectAsState()
+    val toruRankingFilter by viewModel.toruRankingFilter.collectAsState()
+    val toruRankingPrograms by viewModel.toruRankingPrograms.collectAsState()
+    val isToruRankingLoading by viewModel.isToruRankingLoading.collectAsState()
+    val toruRankingError by viewModel.toruRankingError.collectAsState()
     val isLoading by viewModel.isLoading.collectAsState()
     val colors = KomorebiTheme.colors
 
     val selectedTabIndex by viewModel.selectedTabIndex.collectAsState()
-    val tabs = listOf(stringResource(R.string.epg_more_23), stringResource(R.string.epg_more_24), stringResource(R.string.epg_more_25))
+    val tabs = listOf(
+        stringResource(R.string.epg_more_23),
+        stringResource(R.string.epg_more_24),
+        stringResource(R.string.epg_more_25),
+        stringResource(R.string.reserve_tab_toru_ranking),
+    )
 
     val listFocusRequester = remember { FocusRequester() }
     val tabFocusRequesters = remember { List(tabs.size) { FocusRequester() } }
+    val rankingListState = rememberLazyListState()
+    val channelById = remember(groupedChannels) {
+        groupedChannels.values.flatten().associateBy { it.id }
+    }
+    val reservedProgramIds = remember(reserves) {
+        reserves.map { it.program.id }.toSet()
+    }
 
     val ticketManager = rememberReserveFocusTicketManager()
 
@@ -140,14 +166,19 @@ fun ReserveListScreen(
     var lastFocusedIndex by remember { mutableIntStateOf(0) }
     var listAreaHasFocus by remember { mutableStateOf(false) }
 
-    val currentIds = remember(selectedTabIndex, reserves, normalReserves, conditions) {
+    val currentIds = remember(selectedTabIndex, reserves, normalReserves, conditions, toruRankingPrograms) {
         when (selectedTabIndex) {
             0 -> reserves.map { it.id }
             1 -> normalReserves.map { it.id }
-            else -> conditions.map { it.id }
+            2 -> conditions.map { it.id }
+            else -> toruRankingPrograms.indices.toList()
         }
     }
-    val showBlockingSpinner = isLoading && currentIds.isEmpty()
+    val showBlockingSpinner = if (selectedTabIndex == 3) {
+        isToruRankingLoading && toruRankingPrograms.isEmpty()
+    } else {
+        isLoading && currentIds.isEmpty()
+    }
 
     LaunchedEffect(Unit) {
         viewModel.refreshAll()
@@ -717,6 +748,242 @@ fun ReserveListScreen(
                                             )
                                         }
                                     )
+                                }
+                            }
+                        }
+                    }
+
+                    else -> {
+                        ToruRankingTabContent(
+                            selectedFilter = toruRankingFilter,
+                            programs = toruRankingPrograms,
+                            toruCounts = toruCounts,
+                            channelById = channelById,
+                            reservedProgramIds = reservedProgramIds,
+                            isLoading = isToruRankingLoading,
+                            errorMessage = toruRankingError,
+                            timeFormat = timeFormat,
+                            listState = rankingListState,
+                            listFocusRequester = listFocusRequester,
+                            targetTabRequester = tabFocusRequesters[3],
+                            leftEdgeFocusRequester = topNavFocusRequester ?: FocusRequester.Cancel,
+                            onSelectFilter = viewModel::selectToruRankingFilter,
+                            onRetry = viewModel::refreshToruRanking,
+                            onProgramClick = onRankingProgramClick,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun toruFilterLabel(option: ToruRankingFilterOption): String = when (option) {
+    ToruRankingFilterOption.ALL -> stringResource(R.string.toru_filter_all)
+    ToruRankingFilterOption.GR -> stringResource(R.string.toru_filter_gr)
+    ToruRankingFilterOption.BS -> stringResource(R.string.toru_filter_bs)
+    ToruRankingFilterOption.CS -> stringResource(R.string.toru_filter_cs)
+    ToruRankingFilterOption.ANIME -> stringResource(R.string.toru_filter_anime)
+    ToruRankingFilterOption.VARIETY -> stringResource(R.string.toru_filter_variety)
+    ToruRankingFilterOption.DRAMA -> stringResource(R.string.toru_filter_drama)
+    ToruRankingFilterOption.DOCUMENTARY -> stringResource(R.string.toru_filter_documentary)
+    ToruRankingFilterOption.SPORTS -> stringResource(R.string.toru_filter_sports)
+    ToruRankingFilterOption.MUSIC -> stringResource(R.string.toru_filter_music)
+    ToruRankingFilterOption.MOVIE -> stringResource(R.string.toru_filter_movie)
+}
+
+@OptIn(ExperimentalTvMaterial3Api::class, ExperimentalComposeUiApi::class)
+@RequiresApi(Build.VERSION_CODES.O)
+@Composable
+private fun ToruRankingTabContent(
+    selectedFilter: ToruRankingFilterOption,
+    programs: List<EpgProgram>,
+    toruCounts: Map<String, ToruCount>,
+    channelById: Map<String, Channel>,
+    reservedProgramIds: Set<String>,
+    isLoading: Boolean,
+    errorMessage: String?,
+    timeFormat: String,
+    listState: androidx.compose.foundation.lazy.LazyListState,
+    listFocusRequester: FocusRequester,
+    targetTabRequester: FocusRequester,
+    leftEdgeFocusRequester: FocusRequester,
+    onSelectFilter: (ToruRankingFilterOption) -> Unit,
+    onRetry: () -> Unit,
+    onProgramClick: (EpgProgram) -> Unit,
+) {
+    val colors = KomorebiTheme.colors
+    val filterOptions = remember { ToruRankingFilterOption.entries }
+    val firstProgramRequester = remember { FocusRequester() }
+    val filterRequesters = remember { List(filterOptions.size) { FocusRequester() } }
+
+    Column(modifier = Modifier.fillMaxSize()) {
+        LazyRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 10.dp),
+        ) {
+            itemsIndexed(filterOptions, key = { _, opt -> opt.name }) { index, option ->
+                val selected = option == selectedFilter
+                Surface(
+                    onClick = { onSelectFilter(option) },
+                    modifier = Modifier
+                        .focusRequester(filterRequesters[index])
+                        .then(if (index == 0) Modifier.focusRequester(listFocusRequester) else Modifier)
+                        .focusProperties {
+                            up = targetTabRequester
+                            if (programs.isNotEmpty()) down = firstProgramRequester
+                            if (index == 0) left = leftEdgeFocusRequester
+                        },
+                    shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(18.dp)),
+                    colors = ClickableSurfaceDefaults.colors(
+                        containerColor = if (selected) colors.accent else colors.surface1,
+                        contentColor = if (selected) colors.onAccent else colors.textSecondary,
+                        focusedContainerColor = if (selected) colors.accent else colors.surface2,
+                        focusedContentColor = if (selected) colors.onAccent else colors.textPrimary,
+                    ),
+                ) {
+                    Text(
+                        text = toruFilterLabel(option),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = if (selected) androidx.compose.ui.text.font.FontWeight.Bold else androidx.compose.ui.text.font.FontWeight.Medium,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                    )
+                }
+            }
+        }
+
+        when {
+            isLoading && programs.isEmpty() -> ReserveListSkeleton()
+            errorMessage != null && programs.isEmpty() -> {
+                Column(
+                    modifier = Modifier.fillMaxSize(),
+                    verticalArrangement = Arrangement.Center,
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Text(
+                        text = stringResource(R.string.toru_ranking_error),
+                        color = colors.textSecondary,
+                        style = MaterialTheme.typography.bodyLarge,
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    Button(
+                        onClick = onRetry,
+                        modifier = Modifier.focusRequester(firstProgramRequester),
+                    ) {
+                        Text(stringResource(R.string.toru_ranking_retry))
+                    }
+                }
+            }
+            programs.isEmpty() -> {
+                EmptyMessage(
+                    message = stringResource(R.string.toru_ranking_empty),
+                    listFocusRequester = firstProgramRequester,
+                    targetTabRequester = filterRequesters[0],
+                    leftEdgeFocusRequester = leftEdgeFocusRequester,
+                )
+            }
+            else -> {
+                LazyColumn(
+                    state = listState,
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    contentPadding = PaddingValues(start = 6.dp, end = 6.dp, top = 6.dp, bottom = 48.dp),
+                    modifier = Modifier.fillMaxSize().focusGroup(),
+                ) {
+                    itemsIndexed(programs, key = { idx, p -> "toru_${idx}_${p.id}" }) { index, program ->
+                        val channelName = channelById[program.channel_id]?.name ?: program.channel_id
+                        val count = toruCounts[program.id]
+                        val isReserved = program.id in reservedProgramIds
+                        val timeText = remember(program.start_time, program.end_time, timeFormat) {
+                            runCatching {
+                                val s = java.time.OffsetDateTime.parse(program.start_time).toDeviceTime()
+                                val e = java.time.OffsetDateTime.parse(program.end_time).toDeviceTime()
+                                ProgramTimeFormatter.formatRange(s, e, timeFormat, "M/d(E)", " ～ ")
+                            }.getOrDefault("")
+                        }
+                        Surface(
+                            onClick = { onProgramClick(program) },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .then(if (index == 0) Modifier.focusRequester(firstProgramRequester) else Modifier)
+                                .focusProperties {
+                                    if (index == 0) up = filterRequesters[filterOptions.indexOf(selectedFilter).coerceAtLeast(0)]
+                                    left = leftEdgeFocusRequester
+                                    right = FocusRequester.Cancel
+                                },
+                            shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(12.dp)),
+                            colors = ClickableSurfaceDefaults.colors(
+                                containerColor = colors.surface1,
+                                contentColor = colors.textPrimary,
+                                focusedContainerColor = colors.surface2,
+                                focusedContentColor = colors.textPrimary,
+                            ),
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 18.dp, vertical = 14.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                            ) {
+                                Text(
+                                    text = "#${index + 1}",
+                                    style = MaterialTheme.typography.titleLarge,
+                                    fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                                    color = if (index < 3) colors.accent else colors.textSecondary,
+                                    modifier = Modifier.width(44.dp),
+                                )
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    ) {
+                                        Text(
+                                            text = channelName,
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = colors.accent,
+                                            maxLines = 1,
+                                        )
+                                        if (timeText.isNotEmpty()) {
+                                            Text(
+                                                text = timeText,
+                                                style = MaterialTheme.typography.labelMedium,
+                                                color = colors.textSecondary,
+                                                maxLines = 1,
+                                            )
+                                        }
+                                        if (isReserved) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .background(Color(0xFFC62828).copy(alpha = 0.25f), RoundedCornerShape(4.dp))
+                                                    .padding(horizontal = 6.dp, vertical = 2.dp),
+                                            ) {
+                                                Text(
+                                                    text = stringResource(R.string.toru_reserved_badge),
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = Color(0xFFFF8A80),
+                                                    fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                                                )
+                                            }
+                                        }
+                                    }
+                                    Text(
+                                        text = program.title,
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+                                        color = colors.textPrimary,
+                                        maxLines = 1,
+                                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                    )
+                                }
+                                if (count != null) {
+                                    ToruCountBadge(toruCount = count)
                                 }
                             }
                         }

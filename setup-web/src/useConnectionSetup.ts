@@ -305,7 +305,7 @@ onBeforeUnmount(() => { stopPolling(); cancelJellyfinQuick(); });
 return { snapshot, state, saving, saved, restoredDraft, error, expired, openId, removeTarget,
 discoveryType, discoveryPending, discoveryResults, discoveryError, accountState, accountError,
 verificationUrl, userCode, configuredSources, canChooseMain, controlsLocked, mainSystem, accountPending,
-pairingValidation, canSave, mainPrompt, discardDraft, load, save, searchServers, chooseServer,
+pairingValidation, canSave, mainPrompt, discardDraft, load, save, request, searchServers, chooseServer,
 jellyfinLoginUsername, jellyfinLoginPassword, jellyfinAuthPending, jellyfinAuthError, jellyfinQuickCode,
 cancelJellyfinQuick, startJellyfinQuick, jellyfinLoggedIn, jellyfinSummary, onJellyfinUrlInput, loginJellyfin, logoutJellyfin,
 smbTestState, clearSmbTest, clearSmbPassword, testSmb, addSmb, addSmbButton, removeCancelButton,

@@ -95,6 +95,16 @@ interface KonomiApi {
     @GET("api/videos/{video_id}")
     suspend fun getRecordedProgram(@Path("video_id") videoId: Int): RecordedProgram
 
+    @GET("api/videos/{video_id}/available-channels")
+    suspend fun getVideoAvailableChannels(@Path("video_id") videoId: Int): List<VideoAvailableChannel>
+
+    @POST("api/videos/{video_id}/reanalyze")
+    suspend fun reanalyzeVideo(
+        @Path("video_id") videoId: Int,
+        @Query("selected_service_id") selectedServiceId: Int? = null,
+        @Query("files_only") filesOnly: Boolean = false,
+    ): Response<Unit>
+
     // --- 視聴維持 ---
     @PUT("api/streams/video/{videoId}/{quality}/keep-alive")
     suspend fun keepAlive(
@@ -243,6 +253,16 @@ interface KonomiApi {
     ): Response<Unit>
 
     // EPG
+    @GET("api/programs/toru-counts")
+    suspend fun getToruCounts(): Map<String, ToruCount>
+
+    @GET("api/programs/toru-ranking")
+    suspend fun getToruRanking(
+        @Query("channel_type") channelType: String? = null,
+        @Query("genre") genre: String? = null,
+        @Query("page") page: Int = 1,
+    ): ToruRankingResponse
+
     @GET("api/programs/gguide")
     suspend fun getGGuide(): GGuideCollection
 

@@ -139,6 +139,14 @@
     <string name="video_day_record_list">曜日別の録画リスト</string>
     <string name="video_channel_record_list">チャンネル別の録画リスト</string>
     <string name="video_record_list_error">録画一覧を読み込めませんでした</string>
+    <string name="video_reanalyze_action">メタデータを再解析</string>
+    <string name="video_reanalyze_subtitle">番組情報・サムネイル・CM区間を再生成</string>
+    <string name="video_reanalyze_select_channel_title">再解析するチャンネルを選択</string>
+    <string name="video_reanalyze_channel_auto">自動選択（デフォルト）</string>
+    <string name="video_reanalyze_subchannel">サブチャンネル</string>
+    <string name="video_reanalyze_started">メタデータの再解析を開始しました…</string>
+    <string name="video_reanalyze_completed">メタデータの再解析が完了しました</string>
+    <string name="video_reanalyze_failed">メタデータの再解析に失敗しました</string>
     <string name="video_no_matching_recordings">一致する録画番組がありません</string>
     <string name="video_no_recordings">録画番組がありません</string>
     <string name="video_sort_date_new">録画日時 (新しい順)</string>

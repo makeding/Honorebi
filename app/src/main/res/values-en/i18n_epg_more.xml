@@ -26,4 +26,21 @@
     <string name="epg_more_25">Auto-Record Rules</string>
     <string name="epg_more_26">No programs are currently scheduled.</string>
     <string name="epg_more_27">No programs are currently scheduled manually.</string>
+    <string name="reserve_tab_toru_ranking">Popular Ranking</string>
+    <string name="toru_count_label">%1$,d Toru</string>
+    <string name="toru_ranking_empty">No ranking data available yet. Wait for HonomiTV to finish syncing Torne counts.</string>
+    <string name="toru_ranking_error">Failed to load reservation ranking.</string>
+    <string name="toru_ranking_retry">Retry</string>
+    <string name="toru_filter_all">All</string>
+    <string name="toru_filter_gr">GR</string>
+    <string name="toru_filter_bs">BS</string>
+    <string name="toru_filter_cs">CS</string>
+    <string name="toru_filter_anime">Anime</string>
+    <string name="toru_filter_variety">Variety</string>
+    <string name="toru_filter_drama">Drama</string>
+    <string name="toru_filter_documentary">Documentary</string>
+    <string name="toru_filter_sports">Sports</string>
+    <string name="toru_filter_music">Music</string>
+    <string name="toru_filter_movie">Movies</string>
+    <string name="toru_reserved_badge">Scheduled</string>
 </resources>

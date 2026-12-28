@@ -118,6 +118,14 @@
     <string name="video_day_record_list">按星期的录像列表</string>
     <string name="video_channel_record_list">按频道的录像列表</string>
     <string name="video_record_list_error">无法加载录像列表</string>
+    <string name="video_reanalyze_action">重新解析元数据</string>
+    <string name="video_reanalyze_subtitle">重新生成节目信息、缩略图与 CM 区间</string>
+    <string name="video_reanalyze_select_channel_title">选择要重新解析的频道</string>
+    <string name="video_reanalyze_channel_auto">自动选择（默认）</string>
+    <string name="video_reanalyze_subchannel">子频道</string>
+    <string name="video_reanalyze_started">正在重新解析元数据…</string>
+    <string name="video_reanalyze_completed">元数据重新解析完成</string>
+    <string name="video_reanalyze_failed">元数据重新解析失败</string>
     <string name="video_no_matching_recordings">没有匹配的录像节目</string>
     <string name="video_no_recordings">没有录像节目</string>
     <string name="video_sort_date_new">录制时间 (从新到旧)</string>

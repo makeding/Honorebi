@@ -36,6 +36,8 @@ import androidx.compose.ui.unit.sp
 import androidx.media3.common.util.UnstableApi
 import androidx.tv.material3.*
 import com.beeregg2001.komorebi.data.model.EpgProgram
+import com.beeregg2001.komorebi.data.model.ToruCount
+import com.beeregg2001.komorebi.data.model.ToruCountLevel
 import com.beeregg2001.komorebi.common.ProgramTimeFormatter
 import com.beeregg2001.komorebi.common.UserFacingFailure
 import com.beeregg2001.komorebi.data.util.toDeviceTime
@@ -79,7 +81,8 @@ fun ProgramDetailScreen(
     onDeleteReserveClick: (EpgProgram) -> Unit = {},
     onBackClick: () -> Unit,
     initialFocusRequester: FocusRequester,
-    timeFormat: String = "24H" // ★ 追加: 12H/24H フォーマットを受け取る
+    timeFormat: String = "24H", // ★ 追加: 12H/24H フォーマットを受け取る
+    toruCount: ToruCount? = null,
 ) {
     // 軽量化された番組データ(ID欠落)の場合、channel_id から自動的に補完する
     val safeProgram = remember(program) {
@@ -464,12 +467,20 @@ fun ProgramDetailScreen(
                     Spacer(modifier = Modifier.height(16.dp))
                 }
                 // ★ 修正: timeFormat に応じた日付・時刻のフォーマット
-                Text(
-                    text = ProgramTimeFormatter.formatRange(startTime.toDeviceTime(), endTime.toDeviceTime(), timeFormat, "yyyy/MM/dd(E)", " ～ "),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = colors.textSecondary,
-                    fontFamily = SystemFontFamily
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Text(
+                        text = ProgramTimeFormatter.formatRange(startTime.toDeviceTime(), endTime.toDeviceTime(), timeFormat, "yyyy/MM/dd(E)", " ～ "),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = colors.textSecondary,
+                        fontFamily = SystemFontFamily
+                    )
+                    if (toruCount != null) {
+                        ToruCountBadge(toruCount = toruCount)
+                    }
+                }
                 Spacer(modifier = Modifier.height(12.dp))
                 Text(
                     text = safeProgram.title,
@@ -538,6 +549,33 @@ fun ProgramDetailScreen(
                 }
             )
         }
+    }
+}
+
+@Composable
+fun ToruCountBadge(
+    toruCount: ToruCount,
+    modifier: Modifier = Modifier,
+) {
+    val colors = KomorebiTheme.colors
+    val (bgColor, fgColor) = when (toruCount.level()) {
+        ToruCountLevel.FESTIVAL -> Color(0xFFD32F2F).copy(alpha = 0.24f) to Color(0xFFFF8A80)
+        ToruCountLevel.SO_MANY -> Color(0xFFE65100).copy(alpha = 0.24f) to Color(0xFFFFAB40)
+        ToruCountLevel.MANY -> Color(0xFFF9A825).copy(alpha = 0.22f) to Color(0xFFFFD54F)
+        ToruCountLevel.NORMAL -> colors.surface2 to colors.textSecondary
+    }
+    Box(
+        modifier = modifier
+            .background(bgColor, androidx.compose.foundation.shape.RoundedCornerShape(6.dp))
+            .padding(horizontal = 8.dp, vertical = 3.dp),
+    ) {
+        Text(
+            text = stringResource(R.string.toru_count_label, toruCount.count),
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.Bold,
+            color = fgColor,
+            maxLines = 1,
+        )
     }
 }
 

@@ -107,6 +107,8 @@ class SettingsViewModel @Inject constructor(
     private val appUpdater: AppUpdater,
     val nhkExclusionRepository: com.beeregg2001.komorebi.data.repository.NHKExclusionRepository,
     private val smbWatchHistoryStore: com.beeregg2001.komorebi.data.repository.SmbWatchHistoryStore,
+    private val profileRepository: com.beeregg2001.komorebi.data.profile.ProfileRepository,
+    private val profileSessionCoordinator: com.beeregg2001.komorebi.data.profile.ProfileSessionCoordinator,
     @Named("access") private val accessOkHttpClient: OkHttpClient,
 ) : ViewModel() {
 
@@ -1221,6 +1223,8 @@ class SettingsViewModel @Inject constructor(
         },
         onHonomiPaired = { viewModelScope.launch { watchHistoryRepository.syncWithServer() } },
         onHonomiLogout = ::logoutHonomi,
+        profileRepository = profileRepository,
+        profileSessionCoordinator = profileSessionCoordinator,
     )
 
     val localIpAddress: StateFlow<String> = setupWebServerController.localIpAddress

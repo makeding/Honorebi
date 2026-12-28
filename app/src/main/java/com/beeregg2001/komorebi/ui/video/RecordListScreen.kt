@@ -33,6 +33,7 @@ import androidx.compose.material.icons.filled.Circle
 import androidx.compose.material.icons.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.filled.LiveTv
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.VideoLibrary
 import androidx.compose.material3.Text
 import androidx.compose.material3.CircularProgressIndicator
@@ -1024,6 +1025,33 @@ fun RecordListScreen(
                 }
             )
 
+            var reanalyzeChannelPicker by remember {
+                mutableStateOf<Pair<RecordedProgram, List<com.beeregg2001.komorebi.data.model.VideoAvailableChannel>>?>(null)
+            }
+            val startReanalyze: (RecordedProgram, Int?) -> Unit = { targetProgram, serviceId ->
+                Toast.makeText(
+                    context,
+                    context.getString(R.string.video_reanalyze_started),
+                    Toast.LENGTH_SHORT,
+                ).show()
+                viewModel.reanalyzeVideo(targetProgram.id, serviceId) { result ->
+                    if (result.isSuccess) {
+                        pagedRecordings.refresh()
+                        Toast.makeText(
+                            context,
+                            context.getString(R.string.video_reanalyze_completed),
+                            Toast.LENGTH_SHORT,
+                        ).show()
+                    } else {
+                        Toast.makeText(
+                            context,
+                            context.getString(R.string.video_reanalyze_failed),
+                            Toast.LENGTH_LONG,
+                        ).show()
+                    }
+                }
+            }
+
             actionMenuProgram?.let { program ->
                 val isTifBackend = backendType.equals("TIF", ignoreCase = true)
                 val seriesTarget = if (!isTifBackend) {
@@ -1120,6 +1148,27 @@ fun RecordListScreen(
                                 },
                             )
                         )
+                        if (!program.isRecording && program.recordedVideo.status != "Recording") {
+                            add(
+                                HomeActionItem(
+                                    id = "reanalyze",
+                                    label = stringResource(R.string.video_reanalyze_action),
+                                    subtitle = stringResource(R.string.video_reanalyze_subtitle),
+                                    icon = Icons.Default.Refresh,
+                                    onClick = {
+                                        actionMenuProgram = null
+                                        viewModel.fetchVideoAvailableChannels(program.id) { channelsResult ->
+                                            val channels = channelsResult.getOrDefault(emptyList())
+                                            if (channels.size > 1) {
+                                                reanalyzeChannelPicker = program to channels
+                                            } else {
+                                                startReanalyze(program, null)
+                                            }
+                                        }
+                                    },
+                                )
+                            )
+                        }
                     }
                 }
                 HomeActionDialog(
@@ -1128,6 +1177,51 @@ fun RecordListScreen(
                     actions = actions,
                     onDismiss = {
                         actionMenuProgram = null
+                        ticketManager.issue(FocusTicket.TARGET_ID, program.id)
+                    },
+                )
+            }
+
+            reanalyzeChannelPicker?.let { (program, channels) ->
+                val pickerActions = buildList {
+                    add(
+                        HomeActionItem(
+                            id = "reanalyze_auto",
+                            label = stringResource(R.string.video_reanalyze_channel_auto),
+                            icon = Icons.Default.Refresh,
+                            role = HomeActionRole.PRIMARY,
+                            onClick = {
+                                reanalyzeChannelPicker = null
+                                startReanalyze(program, null)
+                            },
+                        )
+                    )
+                    channels.forEach { ch ->
+                        val subLabel = buildString {
+                            if (ch.channelType.isNotBlank()) append(ch.channelType).append(" · ")
+                            append("SID ").append(ch.serviceId)
+                            if (ch.isSubchannel) append(" · ").append(context.getString(R.string.video_reanalyze_subchannel))
+                        }
+                        add(
+                            HomeActionItem(
+                                id = "reanalyze_sid_${ch.serviceId}",
+                                label = ch.channelName.ifBlank { "SID ${ch.serviceId}" },
+                                subtitle = subLabel,
+                                icon = Icons.Default.LiveTv,
+                                onClick = {
+                                    reanalyzeChannelPicker = null
+                                    startReanalyze(program, ch.serviceId)
+                                },
+                            )
+                        )
+                    }
+                }
+                HomeActionDialog(
+                    title = stringResource(R.string.video_reanalyze_select_channel_title),
+                    subtitle = program.title,
+                    actions = pickerActions,
+                    onDismiss = {
+                        reanalyzeChannelPicker = null
                         ticketManager.issue(FocusTicket.TARGET_ID, program.id)
                     },
                 )

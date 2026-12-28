@@ -45,3 +45,43 @@ data class EpgProgram(
     val gguideImageUrl: String? = null
 )
 data class EpgGenre(val major: String, val middle: String)
+
+enum class ToruCountLevel {
+    NORMAL,
+    MANY,
+    SO_MANY,
+    FESTIVAL,
+}
+
+@androidx.annotation.Keep
+data class ToruCount(
+    val count: Int = 0,
+    @com.google.gson.annotations.SerializedName("highlight_base") val highlightBase: Int? = null,
+) {
+    fun level(): ToruCountLevel {
+        val base = highlightBase?.takeIf { it > 0 } ?: return ToruCountLevel.NORMAL
+        val ratio = count.toDouble() / base.toDouble()
+        return when {
+            ratio >= 12.0 -> ToruCountLevel.FESTIVAL
+            ratio >= 6.0 -> ToruCountLevel.SO_MANY
+            ratio >= 3.0 -> ToruCountLevel.MANY
+            else -> ToruCountLevel.NORMAL
+        }
+    }
+}
+
+@androidx.annotation.Keep
+data class ToruRankingResponse(
+    val total: Int = 0,
+    val programs: List<EpgProgram> = emptyList(),
+)
+
+@androidx.annotation.Keep
+data class VideoAvailableChannel(
+    @com.google.gson.annotations.SerializedName("service_id") val serviceId: Int = 0,
+    @com.google.gson.annotations.SerializedName("channel_name") val channelName: String = "",
+    @com.google.gson.annotations.SerializedName("network_id") val networkId: Int = 0,
+    @com.google.gson.annotations.SerializedName("channel_type") val channelType: String = "",
+    @com.google.gson.annotations.SerializedName("remocon_id") val remoconId: Int? = null,
+    @com.google.gson.annotations.SerializedName("is_subchannel") val isSubchannel: Boolean = false,
+)

@@ -5,10 +5,13 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.beeregg2001.komorebi.common.UserFacingFailure
 import com.beeregg2001.komorebi.common.userFacingFailure
+import com.beeregg2001.komorebi.data.model.EpgProgram
 import com.beeregg2001.komorebi.data.model.ReservationCondition
 import com.beeregg2001.komorebi.data.model.ReserveItem
 import com.beeregg2001.komorebi.data.model.ReserveRecordSettings
 import com.beeregg2001.komorebi.data.model.ReserveRequest
+import com.beeregg2001.komorebi.data.model.ToruCount
+import com.beeregg2001.komorebi.data.repository.KonomiRepository
 import com.beeregg2001.komorebi.data.repository.ReserveProvider
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
@@ -36,6 +39,23 @@ sealed interface SingleReservationResult {
     data object AlreadySubmitting : SingleReservationResult
 }
 
+enum class ToruRankingFilterOption(
+    val channelType: String? = null,
+    val genre: String? = null,
+) {
+    ALL,
+    GR(channelType = "GR"),
+    BS(channelType = "BS"),
+    CS(channelType = "CS"),
+    ANIME(genre = "アニメ・特撮"),
+    VARIETY(genre = "バラエティ"),
+    DRAMA(genre = "ドラマ"),
+    DOCUMENTARY(genre = "ドキュメンタリー・教養"),
+    SPORTS(genre = "スポーツ"),
+    MUSIC(genre = "音楽"),
+    MOVIE(genre = "映画"),
+}
+
 /**
  * 録画予約タブ（Reserve Tab）のUI状態とビジネスロジックを管理するViewModel。
  * 抽象化された ReserveProvider と通信し、単発の録画予約や自動予約条件（キーワード予約など）の
@@ -45,6 +65,7 @@ sealed interface SingleReservationResult {
 class ReserveViewModel @Inject constructor(
     // ★ 修正: KonomiRepositoryへの直接依存を排除し、抽象化されたインターフェースをInject
     private val reserveProvider: ReserveProvider,
+    private val konomiRepository: dagger.Lazy<KonomiRepository>,
     private val nhkExclusionRepository: com.beeregg2001.komorebi.data.repository.NHKExclusionRepository,
 ) : ViewModel() {
 
@@ -112,6 +133,10 @@ class ReserveViewModel @Inject constructor(
                             }
                             .onFailure { e -> Log.e(TAG, "Failed to fetch conditions", e) }
                     }
+                    launch {
+                        val counts = konomiRepository.get().getToruCounts()
+                        if (counts.isNotEmpty()) _toruCounts.value = counts
+                    }
                 }
             } finally {
                 endLoading(blockLoading = shouldBlock, refreshing = true)
@@ -121,6 +146,58 @@ class ReserveViewModel @Inject constructor(
 
     fun updateTabIndex(index: Int) {
         _selectedTabIndex.value = index
+        if (index == 3 && _toruRankingPrograms.value.isEmpty() && !_isToruRankingLoading.value) {
+            refreshToruRanking()
+        }
+    }
+
+    private var toruRankingJob: Job? = null
+    private val _toruCounts = MutableStateFlow<Map<String, ToruCount>>(emptyMap())
+    val toruCounts: StateFlow<Map<String, ToruCount>> = _toruCounts.asStateFlow()
+
+    private val _toruRankingFilter = MutableStateFlow(ToruRankingFilterOption.ALL)
+    val toruRankingFilter: StateFlow<ToruRankingFilterOption> = _toruRankingFilter.asStateFlow()
+
+    private val _toruRankingPrograms = MutableStateFlow<List<EpgProgram>>(emptyList())
+    val toruRankingPrograms: StateFlow<List<EpgProgram>> = _toruRankingPrograms.asStateFlow()
+
+    private val _isToruRankingLoading = MutableStateFlow(false)
+    val isToruRankingLoading: StateFlow<Boolean> = _isToruRankingLoading.asStateFlow()
+
+    private val _toruRankingError = MutableStateFlow<String?>(null)
+    val toruRankingError: StateFlow<String?> = _toruRankingError.asStateFlow()
+
+    fun selectToruRankingFilter(filter: ToruRankingFilterOption) {
+        if (_toruRankingFilter.value == filter && _toruRankingPrograms.value.isNotEmpty()) return
+        _toruRankingFilter.value = filter
+        refreshToruRanking()
+    }
+
+    fun refreshToruRanking() {
+        val filter = _toruRankingFilter.value
+        toruRankingJob?.cancel()
+        toruRankingJob = viewModelScope.launch {
+            _isToruRankingLoading.value = true
+            _toruRankingError.value = null
+            try {
+                val repo = konomiRepository.get()
+                val counts = repo.getToruCounts()
+                if (counts.isNotEmpty()) _toruCounts.value = counts
+                val response = repo.getToruRanking(
+                    channelType = filter.channelType,
+                    genre = filter.genre,
+                    page = 1,
+                )
+                _toruRankingPrograms.value = response.programs
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, "Failed to fetch toru ranking", e)
+                _toruRankingError.value = e.message ?: "Failed to load ranking"
+            } finally {
+                _isToruRankingLoading.value = false
+            }
+        }
     }
 
     // サーバーから取得したすべての録画予約リスト

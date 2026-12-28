@@ -766,6 +766,42 @@ class KonomiRepository @Inject constructor(
     // ★ 追加: EpgProvider の実装
     suspend fun getGGuide(): GGuideCollection = apiService.getGGuide()
 
+    suspend fun getToruCounts(): Map<String, ToruCount> = runCatching {
+        apiService.getToruCounts()
+    }.getOrElse { error ->
+        if (error is CancellationException) throw error
+        Log.w(TAG, "Failed to fetch toru counts", error)
+        emptyMap()
+    }
+
+    suspend fun getToruRanking(
+        channelType: String? = null,
+        genre: String? = null,
+        page: Int = 1,
+    ): ToruRankingResponse = apiService.getToruRanking(
+        channelType = channelType,
+        genre = genre,
+        page = page,
+    )
+
+    suspend fun getVideoAvailableChannels(videoId: Int): List<VideoAvailableChannel> =
+        apiService.getVideoAvailableChannels(videoId)
+
+    suspend fun reanalyzeVideo(
+        videoId: Int,
+        selectedServiceId: Int? = null,
+        filesOnly: Boolean = false,
+    ): Result<Unit> = runCatching {
+        val response = apiService.reanalyzeVideo(
+            videoId = videoId,
+            selectedServiceId = selectedServiceId,
+            filesOnly = filesOnly,
+        )
+        if (!response.isSuccessful) {
+            throw java.io.IOException("HTTP ${response.code()}")
+        }
+    }
+
     suspend fun getGGuideImageUrl(assetId: String): String {
         val ip = settingsRepository.konomiIp.first()
         val port = settingsRepository.konomiPort.first()

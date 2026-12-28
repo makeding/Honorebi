@@ -11,6 +11,8 @@ import com.beeregg2001.komorebi.data.ConnectionSourcePolicy
 import com.beeregg2001.komorebi.data.SettingsRepository
 import com.beeregg2001.komorebi.data.auth.HonomiSession
 import com.beeregg2001.komorebi.data.model.DeviceAuthRequest
+import com.beeregg2001.komorebi.data.profile.ProfileRepository
+import com.beeregg2001.komorebi.data.profile.ProfileSessionCoordinator
 import com.beeregg2001.komorebi.data.recordCacheIdentity
 import com.beeregg2001.komorebi.data.repository.jellyfin.JellyfinAuthService
 import com.beeregg2001.komorebi.ui.video.smb.SmbConnectionTester
@@ -54,6 +56,8 @@ class SetupWebServerController(
     private val pollHonomiPairing: suspend (DeviceAuthRequest, () -> Boolean) -> Result<HonomiSession?>,
     private val onHonomiPaired: () -> Unit,
     private val onHonomiLogout: () -> Unit,
+    private val profileRepository: ProfileRepository? = null,
+    private val profileSessionCoordinator: ProfileSessionCoordinator? = null,
     private val port: Int = DEFAULT_PORT,
     private val host: String? = null,
     private val localIpProvider: () -> String = ::resolveLocalIpAddress,
@@ -188,6 +192,15 @@ class SetupWebServerController(
                 store = screensaverImageStore,
                 readAsset = { path -> context.assets.open(path).use { it.readBytes() } },
             )
+            if (profileRepository != null && profileSessionCoordinator != null) {
+                profileSetupRoutes(
+                    context = context,
+                    session = { _connectionSetupState.value.session },
+                    profileRepository = profileRepository,
+                    profileSessionCoordinator = profileSessionCoordinator,
+                    onDataChanged = onDataChanged,
+                )
+            }
             get("/") { call.respondText(buildSetupHtml(), ContentType.Text.Html) }
             post("/submit") {
                 val active = _connectionSetupState.value.session

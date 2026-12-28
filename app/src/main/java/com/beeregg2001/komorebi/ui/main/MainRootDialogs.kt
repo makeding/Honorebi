@@ -80,6 +80,7 @@ fun MainRootDialogs(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val isSingleReservationSubmitting by reserveViewModel.isSingleReservationSubmitting.collectAsState()
+    val toruCounts by reserveViewModel.toruCounts.collectAsState()
     var editReservationFailure by remember(state.editingReserveItem?.id) { mutableStateOf<UserFacingFailure?>(null) }
     var newReservationFailure by remember(state.editingNewProgram?.id) { mutableStateOf<UserFacingFailure?>(null) }
     var deleteReservationFailure by remember(state.reserveToDelete?.id) { mutableStateOf<UserFacingFailure?>(null) }
@@ -241,7 +242,8 @@ fun MainRootDialogs(
             isReadOnly = true,
             onBackClick = { state.selectedConditionReserveItem = null },
             initialFocusRequester = detailFocusRequester,
-            timeFormat = timeFormat
+            timeFormat = timeFormat,
+            toruCount = toruCounts[program.id],
         )
     }
 
@@ -257,7 +259,8 @@ fun MainRootDialogs(
                     state.editingReserveItem = latest ?: state.selectedReserve
                 }
             },
-            initialFocusRequester = detailFocusRequester, timeFormat = timeFormat
+            initialFocusRequester = detailFocusRequester, timeFormat = timeFormat,
+            toruCount = toruCounts[program.id],
         )
     }
 
@@ -364,7 +367,8 @@ fun MainRootDialogs(
             },
             onBackClick = { state.epgSelectedProgram = null },
             initialFocusRequester = detailFocusRequester,
-            timeFormat = timeFormat
+            timeFormat = timeFormat,
+            toruCount = toruCounts[state.epgSelectedProgram!!.id],
         )
     }
 

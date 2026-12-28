@@ -118,6 +118,14 @@
     <string name="video_day_record_list">依星期的錄影清單</string>
     <string name="video_channel_record_list">依頻道的錄影清單</string>
     <string name="video_record_list_error">無法載入錄影清單</string>
+    <string name="video_reanalyze_action">重新解析中繼資料</string>
+    <string name="video_reanalyze_subtitle">重新產生節目資訊、縮圖與 CM 區間</string>
+    <string name="video_reanalyze_select_channel_title">選擇要重新解析的頻道</string>
+    <string name="video_reanalyze_channel_auto">自動選擇（預設）</string>
+    <string name="video_reanalyze_subchannel">子頻道</string>
+    <string name="video_reanalyze_started">正在重新解析中繼資料…</string>
+    <string name="video_reanalyze_completed">中繼資料重新解析完成</string>
+    <string name="video_reanalyze_failed">中繼資料重新解析失敗</string>
     <string name="video_no_matching_recordings">沒有相符的錄影節目</string>
     <string name="video_no_recordings">沒有錄影節目</string>
     <string name="video_sort_date_new">錄製時間 (從新到舊)</string>

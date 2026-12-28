@@ -6,10 +6,11 @@ import SourceCards from "./components/SourceCards.vue";
 import JellyfinCard from "./components/JellyfinCard.vue";
 import ConnectionPreferences from "./components/ConnectionPreferences.vue";
 import SmbSettings from "./components/SmbSettings.vue";
+import ProfilesSettings from "./components/ProfilesSettings.vue";
 import honoRebiMark from "../../app/src/main/res/drawable/honorebi_mark.png";
 const vm = useConnectionSetup();
-type Page = "overview" | SourceId | "JELLYFIN" | "access" | "main" | "live" | "smb" | "security";
-const validPages: ReadonlyArray<Page> = ["overview", ...sourceIds, "JELLYFIN", "access", "main", "live", "smb", "security"];
+type Page = "overview" | SourceId | "JELLYFIN" | "access" | "main" | "live" | "smb" | "security" | "profiles";
+const validPages: ReadonlyArray<Page> = ["overview", ...sourceIds, "JELLYFIN", "access", "main", "live", "smb", "security", "profiles"];
 function parsePageFromLocation(): Page | null {
   const param = new URLSearchParams(window.location.search).get("page");
   if (param && (validPages as ReadonlyArray<string>).includes(param)) {
@@ -30,7 +31,7 @@ const page = ref<Page>(parsePageFromLocation() ?? vm.openId.value ?? "overview")
 const pageTitle = computed(() => {
   const source = vm.snapshot.value.sources.find((item) => item.id === page.value);
   if (source) return source.label;
-  return ({ overview: "接続設定", JELLYFIN: "Jellyfin", access: "ヘッダープロファイル", main: "メインシステム", live: "ライブ視聴の優先", smb: "SMB サーバー", security: "セキュリティ" } as Partial<Record<Page, string>>)[page.value] ?? "接続設定";
+  return ({ overview: "接続設定", JELLYFIN: "Jellyfin", access: "ヘッダープロファイル", main: "メインシステム", live: "ライブ視聴の優先", smb: "SMB サーバー", security: "セキュリティ", profiles: "プロフィール管理" } as Partial<Record<Page, string>>)[page.value] ?? "接続設定";
 });
 const pageHeading = ref<HTMLElement | null>(null);
 let pushedDepth = 0;
@@ -158,14 +159,24 @@ const preferenceItems = computed(() => [
               </button>
             </div>
           </div>
+          <div class="overview-group">
+            <h2 class="overview-group-label">プロフィール</h2>
+            <div class="source-list">
+              <button class="source-summary" type="button" :disabled="controlsLocked" @click="navigate('profiles')">
+                <span class="source-summary-body"><strong>プロフィール管理</strong><small>追加・編集・切替・起動時動作</small></span>
+                <span class="chevron" aria-hidden="true">›</span>
+              </button>
+            </div>
+          </div>
         </div>
         <template v-else>
           <SourceCards v-if="page === 'KONOMITV' || page === 'EDCB' || page === 'MIRAKURUN_ONLY'" :vm="vm" :source-id="page" />
           <JellyfinCard v-else-if="page === 'JELLYFIN'" :vm="vm" />
           <SmbSettings v-else-if="page === 'smb'" :vm="vm" />
+          <ProfilesSettings v-else-if="page === 'profiles'" :vm="vm" />
           <ConnectionPreferences v-else :vm="vm" :page="page" />
         </template>
-        <div class="form-footer">
+        <div v-if="page !== 'profiles'" class="form-footer">
           <div v-if="restoredDraft" class="draft-notice">
             未保存の設定を復元しました。<button
               class="secondary"
