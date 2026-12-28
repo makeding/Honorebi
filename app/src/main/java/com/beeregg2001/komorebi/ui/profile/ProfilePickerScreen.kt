@@ -35,6 +35,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.PersonOutline
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -64,11 +65,16 @@ import androidx.tv.material3.Text
 import com.beeregg2001.komorebi.R
 import com.beeregg2001.komorebi.common.safeRequestFocus
 import com.beeregg2001.komorebi.common.safeRequestFocusWithRetry
+import com.beeregg2001.komorebi.data.profile.GUEST_PROFILE_ID
 import com.beeregg2001.komorebi.data.profile.MAX_PROFILES
 import com.beeregg2001.komorebi.data.profile.UserProfile
+import com.beeregg2001.komorebi.notification.LauncherMediaPillState
 import com.beeregg2001.komorebi.ui.components.DialogActionButton
 import com.beeregg2001.komorebi.ui.components.DialogActionRole
 import com.beeregg2001.komorebi.ui.components.HonorebiMark
+import com.beeregg2001.komorebi.ui.home.HomeConnectionFeedbackKind
+import com.beeregg2001.komorebi.ui.home.LauncherSystemStrip
+import com.beeregg2001.komorebi.ui.main.NetworkConnectionStatus
 import com.beeregg2001.komorebi.ui.main.SeasonalDecor
 import com.beeregg2001.komorebi.ui.setting.handleSettingBackKey
 import com.beeregg2001.komorebi.ui.theme.AppTheme
@@ -125,9 +131,19 @@ fun ProfilePickerScreen(
     avatarFiles: Map<String, File> = emptyMap(),
     isBlockedByChildDialog: Boolean = false,
     onSelectProfile: (UserProfile) -> Unit,
+    onSelectGuest: (() -> Unit)? = null,
     onAddProfile: () -> Unit,
     onEditProfile: (UserProfile) -> Unit,
     onBack: () -> Unit,
+    timeFormat: String = "24H",
+    networkConnectionStatus: NetworkConnectionStatus = NetworkConnectionStatus.Disconnected,
+    connectionFeedbackKind: HomeConnectionFeedbackKind = HomeConnectionFeedbackKind.Hidden,
+    showInputSource: Boolean = false,
+    showTopStatusBar: Boolean = true,
+    onLaunchInputSourcePicker: (() -> Unit)? = null,
+    onLaunchWifiSettings: (() -> Unit)? = null,
+    onLaunchSystemSettings: (() -> Unit)? = null,
+    onClockClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     var isManageMode by remember { mutableStateOf(false) }
@@ -136,18 +152,36 @@ fun ProfilePickerScreen(
     val tileRequesters = remember(profileIdsKey) {
         profiles.associate { it.id to FocusRequester() }
     }
+    val guestTileRequester = remember { FocusRequester() }
     val addTileRequester = remember { FocusRequester() }
     val manageButtonRequester = remember { FocusRequester() }
+    val stripMediaPillRequester = remember { FocusRequester() }
+    val stripInputRequester = remember { FocusRequester() }
+    val stripWifiRequester = remember { FocusRequester() }
+    val stripSystemSettingsRequester = remember { FocusRequester() }
+    val stripClockRequester = remember { FocusRequester() }
     val rowState = rememberLazyListState()
 
     val canAddProfile = profiles.size < MAX_PROFILES
-    val activeIndex = remember(profiles, activeProfileId) {
-        profiles.indexOfFirst { it.id == activeProfileId }.coerceAtLeast(0)
+    val showGuestTile = !isManageMode && onSelectGuest != null
+    val effectiveShowInputSource = showInputSource && onLaunchInputSourcePicker != null
+    val topBarEntryRequester = if (effectiveShowInputSource) {
+        stripInputRequester
+    } else {
+        stripSystemSettingsRequester
+    }
+    val activeIndex = remember(profiles, activeProfileId, showGuestTile) {
+        if (activeProfileId == GUEST_PROFILE_ID && showGuestTile) {
+            profiles.size
+        } else {
+            profiles.indexOfFirst { it.id == activeProfileId }.coerceAtLeast(0)
+        }
     }
     var hasDoneInitialFocus by remember { mutableStateOf(false) }
     var wasBlockedByChildDialog by remember { mutableStateOf(isBlockedByChildDialog) }
     var wasManageMode by remember { mutableStateOf(false) }
     var lastFocusedProfileId by remember { mutableStateOf<String?>(activeProfileId) }
+    var lastFocusedWasGuestTile by remember { mutableStateOf(activeProfileId == GUEST_PROFILE_ID) }
     var lastFocusedWasAddTile by remember { mutableStateOf(false) }
     // Updated synchronously at top of composition so sibling focus-eviction during
     // LazyRow recomposition can never overwrite lastFocusedProfileId / lastFocusedWasAddTile.
@@ -156,18 +190,21 @@ fun ProfilePickerScreen(
 
     val lastFocusedTileRequester = remember(
         lastFocusedWasAddTile,
+        lastFocusedWasGuestTile,
         lastFocusedProfileId,
         tileRequesters,
+        showGuestTile,
         canAddProfile,
         activeProfileId,
     ) {
         when {
             lastFocusedWasAddTile && canAddProfile -> addTileRequester
+            lastFocusedWasGuestTile && showGuestTile -> guestTileRequester
             lastFocusedProfileId != null && tileRequesters.containsKey(lastFocusedProfileId) ->
                 tileRequesters.getValue(lastFocusedProfileId!!)
             else -> tileRequesters[activeProfileId]
                 ?: profiles.firstOrNull()?.let { tileRequesters[it.id] }
-                ?: addTileRequester
+                ?: if (showGuestTile) guestTileRequester else addTileRequester
         }
     }
 
@@ -181,25 +218,29 @@ fun ProfilePickerScreen(
 
         if (!hasDoneInitialFocus) {
             hasDoneInitialFocus = true
-            if (profiles.isNotEmpty()) {
+            if (profiles.isNotEmpty() || showGuestTile) {
                 rowState.scrollToItem(activeIndex)
             }
             delay(60)
-            val target = tileRequesters[activeProfileId]
-                ?: profiles.firstOrNull()?.let { tileRequesters[it.id] }
-                ?: addTileRequester
+            val target = if (activeProfileId == GUEST_PROFILE_ID && showGuestTile) {
+                guestTileRequester
+            } else {
+                tileRequesters[activeProfileId]
+                    ?: profiles.firstOrNull()?.let { tileRequesters[it.id] }
+                    ?: if (showGuestTile) guestTileRequester else addTileRequester
+            }
             target.safeRequestFocusWithRetry("ProfilePicker_InitialFocus")
         } else if (returningFromChildDialog) {
-            val targetIndex = if (lastFocusedWasAddTile && canAddProfile) {
-                profiles.size
-            } else {
-                profiles.indexOfFirst { it.id == lastFocusedProfileId }
+            val targetIndex = when {
+                lastFocusedWasAddTile && canAddProfile -> profiles.size + (if (showGuestTile) 1 else 0)
+                lastFocusedWasGuestTile && showGuestTile -> profiles.size
+                else -> profiles.indexOfFirst { it.id == lastFocusedProfileId }
                     .takeIf { it >= 0 }
                     ?: activeIndex
             }
             val resolvedIndex = targetIndex.coerceAtLeast(0)
             val isAlreadyVisible = rowState.layoutInfo.visibleItemsInfo.any { it.index == resolvedIndex }
-            if (!isAlreadyVisible && (profiles.isNotEmpty() || canAddProfile)) {
+            if (!isAlreadyVisible && (profiles.isNotEmpty() || showGuestTile || canAddProfile)) {
                 rowState.scrollToItem(resolvedIndex)
             }
             delay(60)
@@ -220,13 +261,23 @@ fun ProfilePickerScreen(
             ?: profiles.firstOrNull { it.id == activeProfileId }
             ?: profiles.firstOrNull()
     }
-    val previewTheme = remember(focusedProfile, activeProfileId, activeThemeName, lastFocusedWasAddTile) {
-        resolveProfilePreviewTheme(
-            focusedProfile = focusedProfile,
-            activeProfileId = activeProfileId,
-            activeThemeName = activeThemeName,
-            isAddTileFocused = lastFocusedWasAddTile,
-        )
+    val previewTheme = remember(
+        focusedProfile,
+        activeProfileId,
+        activeThemeName,
+        lastFocusedWasAddTile,
+        lastFocusedWasGuestTile,
+    ) {
+        if (lastFocusedWasGuestTile) {
+            AppTheme.MONOTONE
+        } else {
+            resolveProfilePreviewTheme(
+                focusedProfile = focusedProfile,
+                activeProfileId = activeProfileId,
+                activeThemeName = activeThemeName,
+                isAddTileFocused = lastFocusedWasAddTile,
+            )
+        }
     }
 
     KomorebiTheme(theme = previewTheme) {
@@ -331,6 +382,7 @@ fun ProfilePickerScreen(
                     }
                     val rightRequester = when {
                         index < profiles.lastIndex -> tileRequesters[profiles[index + 1].id] ?: FocusRequester.Default
+                        showGuestTile -> guestTileRequester
                         canAddProfile -> addTileRequester
                         else -> FocusRequester.Cancel
                     }
@@ -347,17 +399,19 @@ fun ProfilePickerScreen(
                                 canFocus = !isBlockedByChildDialog
                                 left = leftRequester
                                 right = rightRequester
-                                up = FocusRequester.Cancel
+                                up = if (showTopStatusBar) topBarEntryRequester else FocusRequester.Cancel
                                 down = manageButtonRequester
                             }
                             .onFocusChanged { focusState ->
                                 if (focusState.isFocused && !isBlockedState.value) {
                                     lastFocusedProfileId = profile.id
+                                    lastFocusedWasGuestTile = false
                                     lastFocusedWasAddTile = false
                                 }
                             },
                         onClick = {
                             lastFocusedProfileId = profile.id
+                            lastFocusedWasGuestTile = false
                             lastFocusedWasAddTile = false
                             if (isManageMode) {
                                 onEditProfile(profile)
@@ -368,10 +422,46 @@ fun ProfilePickerScreen(
                     )
                 }
 
-                if (canAddProfile) {
-                    item(key = "__add_profile__") {
+                if (showGuestTile) {
+                    item(key = "__guest_profile__") {
                         val leftRequester = profiles.lastOrNull()?.let { tileRequesters[it.id] }
                             ?: FocusRequester.Cancel
+                        val rightRequester = if (canAddProfile) addTileRequester else FocusRequester.Cancel
+                        GuestProfileTile(
+                            isCurrentActive = mode == ProfilePickerMode.IN_APP_SWITCHER && activeProfileId == GUEST_PROFILE_ID,
+                            modifier = Modifier
+                                .testTag("profile-picker-guest-tile")
+                                .focusRequester(guestTileRequester)
+                                .focusProperties {
+                                    canFocus = !isBlockedByChildDialog
+                                    left = leftRequester
+                                    right = rightRequester
+                                    up = if (showTopStatusBar) topBarEntryRequester else FocusRequester.Cancel
+                                    down = manageButtonRequester
+                                }
+                                .onFocusChanged { focusState ->
+                                    if (focusState.isFocused && !isBlockedState.value) {
+                                        lastFocusedWasGuestTile = true
+                                        lastFocusedWasAddTile = false
+                                    }
+                                },
+                            onClick = {
+                                lastFocusedWasGuestTile = true
+                                lastFocusedWasAddTile = false
+                                onSelectGuest?.invoke()
+                            },
+                        )
+                    }
+                }
+
+                if (canAddProfile) {
+                    item(key = "__add_profile__") {
+                        val leftRequester = if (showGuestTile) {
+                            guestTileRequester
+                        } else {
+                            profiles.lastOrNull()?.let { tileRequesters[it.id] }
+                                ?: FocusRequester.Cancel
+                        }
                         AddProfileTile(
                             modifier = Modifier
                                 .testTag("profile-picker-add-tile")
@@ -380,15 +470,17 @@ fun ProfilePickerScreen(
                                     canFocus = !isBlockedByChildDialog
                                     left = leftRequester
                                     right = FocusRequester.Cancel
-                                    up = FocusRequester.Cancel
+                                    up = if (showTopStatusBar) topBarEntryRequester else FocusRequester.Cancel
                                     down = manageButtonRequester
                                 }
                                 .onFocusChanged { focusState ->
                                     if (focusState.isFocused && !isBlockedState.value) {
+                                        lastFocusedWasGuestTile = false
                                         lastFocusedWasAddTile = true
                                     }
                                 },
                             onClick = {
+                                lastFocusedWasGuestTile = false
                                 lastFocusedWasAddTile = true
                                 onAddProfile()
                             },
@@ -428,7 +520,110 @@ fun ProfilePickerScreen(
                 )
             }
         }
+
+        if (showTopStatusBar) {
+            LauncherSystemStrip(
+                timeFormat = timeFormat,
+                mediaPillState = LauncherMediaPillState.None,
+                showInputSource = effectiveShowInputSource,
+                networkConnectionStatus = networkConnectionStatus,
+                connectionFeedbackKind = connectionFeedbackKind,
+                canTakeFocus = !isBlockedByChildDialog,
+                returnPlayerFocusRequester = stripMediaPillRequester,
+                inputSourceFocusRequester = stripInputRequester,
+                wifiSettingsFocusRequester = stripWifiRequester,
+                systemSettingsFocusRequester = stripSystemSettingsRequester,
+                leftEdgeFocusRequester = FocusRequester.Cancel,
+                downFocusRequester = lastFocusedTileRequester,
+                onMediaPillClick = {},
+                onLaunchInputSourcePicker = { onLaunchInputSourcePicker?.invoke() },
+                onLaunchWifiSettings = { onLaunchWifiSettings?.invoke() },
+                onLaunchSystemSettings = { onLaunchSystemSettings?.invoke() },
+                onHasFocusChanged = {},
+                onBack = { lastFocusedTileRequester.safeRequestFocus("ProfilePicker_StripBack") },
+                clockFocusRequester = stripClockRequester,
+                onClockClick = { onClockClick?.invoke() },
+                isContentReady = true,
+                showBell = false,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(top = 12.dp, end = 24.dp),
+            )
         }
+        }
+    }
+}
+
+@Composable
+private fun GuestProfileTile(
+    isCurrentActive: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = KomorebiTheme.colors
+    val interactionSource = remember { MutableInteractionSource() }
+    val isFocused by interactionSource.collectIsFocusedAsState()
+
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Surface(
+            onClick = onClick,
+            interactionSource = interactionSource,
+            modifier = modifier
+                .size(PICKER_TILE_SIZE)
+                .graphicsLayer { clip = false },
+            shape = ClickableSurfaceDefaults.shape(PICKER_TILE_SHAPE),
+            scale = ClickableSurfaceDefaults.scale(focusedScale = PICKER_FOCUS_SCALE),
+            colors = ClickableSurfaceDefaults.colors(
+                containerColor = colors.surface1,
+                focusedContainerColor = colors.surface2,
+                contentColor = colors.textSecondary,
+                focusedContentColor = colors.textPrimary,
+            ),
+            border = ClickableSurfaceDefaults.border(
+                border = if (isCurrentActive) {
+                    Border(BorderStroke(1.5.dp, colors.accent.copy(alpha = 0.55f)), shape = PICKER_TILE_SHAPE)
+                } else {
+                    Border(BorderStroke(1.dp, colors.borderSubtle), shape = PICKER_TILE_SHAPE)
+                },
+                focusedBorder = Border(
+                    BorderStroke(PICKER_FOCUS_BORDER_WIDTH, colors.accent),
+                    shape = PICKER_TILE_SHAPE,
+                ),
+            ),
+        ) {
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Icon(
+                    imageVector = Icons.Default.PersonOutline,
+                    contentDescription = stringResource(R.string.profile_guest_name),
+                    modifier = Modifier.size(48.dp),
+                )
+            }
+        }
+
+        Spacer(Modifier.height(14.dp))
+
+        Text(
+            text = stringResource(R.string.profile_guest_name),
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = if (isFocused || isCurrentActive) FontWeight.Bold else FontWeight.Medium,
+            color = if (isFocused) colors.textPrimary else colors.textSecondary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.width(156.dp),
+        )
+        Spacer(Modifier.height(2.dp))
+        Text(
+            text = stringResource(R.string.profile_guest_subtitle),
+            style = MaterialTheme.typography.labelSmall,
+            color = colors.textSecondary.copy(alpha = 0.8f),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.width(156.dp),
+        )
     }
 }
 

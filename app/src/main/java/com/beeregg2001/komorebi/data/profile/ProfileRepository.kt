@@ -281,10 +281,45 @@ class ProfileRepository @Inject constructor(
         persistRegistryLocked(updated, syncToAccount = hasAccountPresence(updated))
     }
 
+    fun guestProfile(): UserProfile = createGuestProfile(defaultGuestName(context))
+
+    suspend fun activateGuestProfile(): ProfileSwitchResult = registryMutex.withLock {
+        var current = ensureInitializedLocked()
+        val wasGuest = _activeProfile.value.isGuest
+        if (!wasGuest) {
+            current = captureActiveProfileRuntimeLocked(current)
+            persistRegistryLocked(current, syncToAccount = hasAccountPresence(current))
+        }
+        val previous = if (wasGuest) _activeProfile.value else current.activeOrDefault()!!
+        val guest = guestProfile()
+
+        val konomiChanged = !endpointsEqual(
+            previous.honomiAccount.resolveEndpoint(current.sharedKonomiIp, current.sharedKonomiPort),
+            guest.honomiAccount.resolveEndpoint(current.sharedKonomiIp, current.sharedKonomiPort),
+        )
+        val jellyfinChanged =
+            ConnectionSourcePolicy.normalizeJellyfinUrl(guest.jellyfinAccount.resolveUrl(current.sharedJellyfinUrl)) !=
+                ConnectionSourcePolicy.normalizeJellyfinUrl(previous.jellyfinAccount.resolveUrl(current.sharedJellyfinUrl))
+
+        projectActiveProfileLocked(guest, current)
+        _activeProfile.value = guest
+        _activeProfileId.value = GUEST_PROFILE_ID
+
+        ProfileSwitchResult(
+            previousProfile = previous,
+            targetProfile = guest,
+            konomiEndpointChanged = konomiChanged,
+            jellyfinEndpointChanged = jellyfinChanged,
+        )
+    }
+
     suspend fun activateProfile(profileId: String): ProfileSwitchResult = registryMutex.withLock {
         var current = ensureInitializedLocked()
-        current = captureActiveProfileRuntimeLocked(current)
-        val previous = current.activeOrDefault()!!
+        val wasGuest = _activeProfile.value.isGuest
+        if (!wasGuest) {
+            current = captureActiveProfileRuntimeLocked(current)
+        }
+        val previous = if (wasGuest) _activeProfile.value else current.activeOrDefault()!!
         val target = current.findProfile(profileId)
             ?: throw IllegalArgumentException("プロフィールが見つかりません。")
 
@@ -303,7 +338,7 @@ class ProfileRepository @Inject constructor(
         )
 
         projectActiveProfileLocked(stampedTarget, updated)
-        persistRegistryLocked(updated, syncToAccount = hasAccountPresence(updated))
+        persistRegistryLocked(updated, syncToAccount = hasAccountPresence(updated), preserveGuestActive = false)
 
         ProfileSwitchResult(
             previousProfile = previous,
@@ -656,12 +691,13 @@ class ProfileRepository @Inject constructor(
     }
 
     private suspend fun handleSessionMutationLocked(mutation: HonomiSessionStore.SessionMutation) {
-        if (!_initialized.value) return
+        if (!_initialized.value || _activeProfile.value.isGuest) return
         val current = ensureInitializedLocked()
         val targetId = when (mutation) {
             is HonomiSessionStore.SessionMutation.Saved -> mutation.profileId
             is HonomiSessionStore.SessionMutation.Cleared -> mutation.profileId
         }
+        if (targetId == GUEST_PROFILE_ID) return
         val target = current.findProfile(targetId) ?: current.activeOrDefault() ?: return
         val updatedAccount = when (mutation) {
             is HonomiSessionStore.SessionMutation.Saved -> target.honomiAccount.copy(
@@ -680,7 +716,7 @@ class ProfileRepository @Inject constructor(
     }
 
     private suspend fun handleSettingsMutationLocked(mutation: SettingsRepository.SettingsMutation) {
-        if (!_initialized.value) return
+        if (!_initialized.value || _activeProfile.value.isGuest) return
         val current = ensureInitializedLocked()
         val active = current.activeOrDefault() ?: return
         val updated = when (mutation) {
@@ -786,6 +822,7 @@ class ProfileRepository @Inject constructor(
     private suspend fun persistRegistryLocked(
         registry: ProfileRegistry,
         syncToAccount: Boolean,
+        preserveGuestActive: Boolean = _activeProfile.value.isGuest,
     ) {
         val normalized = normalizeRegistry(registry)
         val json = gson.toJson(normalized)
@@ -796,11 +833,15 @@ class ProfileRepository @Inject constructor(
         if (syncToAccount) {
             KomorebiAccount(context).saveProfiles(normalized)
         }
-        publishRegistry(normalized)
+        publishRegistry(normalized, preserveGuestActive = preserveGuestActive)
     }
 
-    private fun publishRegistry(registry: ProfileRegistry) {
+    private fun publishRegistry(
+        registry: ProfileRegistry,
+        preserveGuestActive: Boolean = false,
+    ) {
         _registry.value = registry
+        if (preserveGuestActive && _activeProfile.value.isGuest) return
         val active = registry.activeOrDefault() ?: defaultFallbackProfile
         _activeProfile.value = active
         _activeProfileId.value = active.id
@@ -852,6 +893,24 @@ class ProfileRepository @Inject constructor(
         val cleanIp = ip.trim()
         if (cleanIp.isEmpty() || cleanIp == ConnectionSourcePolicy.KONOMI_PLACEHOLDER) return ""
         return UrlBuilder.formatBaseUrl(cleanIp, port.trim().ifBlank { "7000" }, "https")
+    }
+
+    private fun defaultGuestName(context: Context): String {
+        val locale = context.resources.configuration.locales.let {
+            if (!it.isEmpty) it[0] else Locale.getDefault()
+        }
+        return when (locale.language.lowercase(Locale.ROOT)) {
+            "ja" -> "ゲスト"
+            "zh" -> {
+                val scriptOrRegion = "${locale.script}_${locale.country}".uppercase(Locale.ROOT)
+                if ("HANT" in scriptOrRegion || locale.country in setOf("TW", "HK", "MO")) {
+                    "訪客"
+                } else {
+                    "访客"
+                }
+            }
+            else -> "Guest"
+        }
     }
 
     private fun defaultOwnerName(context: Context): String {

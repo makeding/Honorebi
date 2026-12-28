@@ -8,6 +8,7 @@ import com.beeregg2001.komorebi.data.HomeSectionVisibility
 import com.beeregg2001.komorebi.data.auth.HonomiSession
 
 const val DEFAULT_OWNER_PROFILE_ID = "default"
+const val GUEST_PROFILE_ID = "guest"
 const val MAX_PROFILES = 8
 const val PROFILE_PIN_LENGTH = 4
 
@@ -110,6 +111,7 @@ data class UserProfile(
     val id: String,
     val name: String,
     val isOwner: Boolean = false,
+    val isGuest: Boolean = false,
     val avatar: ProfileAvatarConfig = ProfileAvatarConfig(),
     val pin: ProfilePinConfig? = null,
     val createdAtMs: Long = System.currentTimeMillis(),
@@ -121,6 +123,22 @@ data class UserProfile(
     val hasPin: Boolean
         get() = pin != null
 }
+
+fun createGuestProfile(name: String): UserProfile = UserProfile(
+    id = GUEST_PROFILE_ID,
+    name = name,
+    isOwner = false,
+    isGuest = true,
+    avatar = ProfileAvatarConfig(
+        source = ProfileAvatarSource.PRESET,
+        presetColorId = "slate",
+        presetIconId = "guest",
+    ),
+    pin = null,
+    honomiAccount = ProfileHonomiAccount(useSharedServer = true, session = null),
+    jellyfinAccount = ProfileJellyfinAccount(useSharedServer = true, enabled = false),
+    preferences = ProfileUiPreferences(),
+)
 
 @Keep
 data class ProfileRegistry(

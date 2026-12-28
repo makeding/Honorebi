@@ -145,6 +145,24 @@ class ProfileViewModel @Inject constructor(
         }
     }
 
+    fun enterGuestMode(onComplete: (() -> Unit)? = null) {
+        viewModelScope.launch {
+            _isSwitching.value = true
+            _errorMessage.value = null
+            _isOwnerElevated.value = false
+            try {
+                sessionCoordinator.enterGuestMode()
+                onComplete?.invoke()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (t: Throwable) {
+                _errorMessage.value = t.message
+            } finally {
+                _isSwitching.value = false
+            }
+        }
+    }
+
     fun switchProfile(profileId: String, onComplete: ((ProfileSwitchEvent) -> Unit)? = null) {
         viewModelScope.launch {
             _isSwitching.value = true

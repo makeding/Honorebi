@@ -134,7 +134,7 @@ fun ProfileSettingsContent(
         )
 
         // Section 1: Current Profile summary card + quick actions
-        val showSwitchProfile = profiles.size > 1
+        val showSwitchProfile = profiles.size > 1 || activeProfile.isGuest
         // Reuse itemRs[0] for EDIT_CURRENT in single-user mode so SettingNavigationController.initialContentRequester(PROFILE)
         // always targets an attached FocusRequester.
         val editCurrentIndex = if (showSwitchProfile) {
@@ -142,6 +142,7 @@ fun ProfileSettingsContent(
         } else {
             ProfileSettingsItemIndex.SWITCH_PROFILE
         }
+        val guestReadonlyLabel = stringResource(R.string.profile_guest_settings_readonly)
         SettingsSection(stringResource(R.string.profile_settings_current_section)) {
             CurrentProfileSummaryCard(
                 profile = activeProfile,
@@ -151,7 +152,11 @@ fun ProfileSettingsContent(
                 fixedRow(
                     index = ProfileSettingsItemIndex.SWITCH_PROFILE,
                     title = stringResource(R.string.profile_settings_switch),
-                    value = "${profiles.size} / $MAX_PROFILES",
+                    value = if (activeProfile.isGuest) {
+                        stringResource(R.string.profile_guest_subtitle)
+                    } else {
+                        "${profiles.size} / $MAX_PROFILES"
+                    },
                     icon = Icons.Default.SwitchAccount,
                     up = FocusRequester.Cancel,
                     down = itemRs[editCurrentIndex],
@@ -161,10 +166,11 @@ fun ProfileSettingsContent(
             fixedRow(
                 index = editCurrentIndex,
                 title = stringResource(R.string.profile_settings_edit_current),
-                value = activeProfile.name,
+                value = if (activeProfile.isGuest) guestReadonlyLabel else activeProfile.name,
                 icon = Icons.Default.Edit,
                 up = if (showSwitchProfile) itemRs[ProfileSettingsItemIndex.SWITCH_PROFILE] else FocusRequester.Cancel,
                 down = itemRs[ProfileSettingsItemIndex.HONOMI_ACCOUNT],
+                enabled = !activeProfile.isGuest,
                 action = { onEditProfile(activeProfile) },
             )
         }
@@ -183,10 +189,11 @@ fun ProfileSettingsContent(
             fixedRow(
                 index = ProfileSettingsItemIndex.HONOMI_ACCOUNT,
                 title = stringResource(R.string.profile_service_honomitv),
-                value = "$honomiModeLabel · $honomiUserLabel",
+                value = if (activeProfile.isGuest) guestReadonlyLabel else "$honomiModeLabel · $honomiUserLabel",
                 icon = ImageVector.vectorResource(R.drawable.ic_konomitv_logo),
                 up = itemRs[editCurrentIndex],
                 down = itemRs[ProfileSettingsItemIndex.JELLYFIN_ACCOUNT],
+                enabled = !activeProfile.isGuest,
                 action = onOpenHonomiAccount,
             )
 
@@ -207,10 +214,11 @@ fun ProfileSettingsContent(
             fixedRow(
                 index = ProfileSettingsItemIndex.JELLYFIN_ACCOUNT,
                 title = stringResource(R.string.profile_service_jellyfin),
-                value = "$jfModeLabel · $jfUserLabel",
+                value = if (activeProfile.isGuest) guestReadonlyLabel else "$jfModeLabel · $jfUserLabel",
                 icon = ImageVector.vectorResource(R.drawable.ic_jellyfin_logo),
                 up = itemRs[ProfileSettingsItemIndex.HONOMI_ACCOUNT],
                 down = itemRs[ProfileSettingsItemIndex.SMB_SHORTCUT],
+                enabled = !activeProfile.isGuest,
                 action = onOpenJellyfinAccount,
             )
 

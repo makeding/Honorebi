@@ -4,6 +4,10 @@
     <string name="profile_picker_add">Add Profile</string>
     <string name="profile_picker_manage">Manage Profiles</string>
     <string name="profile_picker_done">Done</string>
+    <string name="profile_guest_name">Guest</string>
+    <string name="profile_guest_subtitle">Temporary</string>
+    <string name="profile_guest_entered_toast">Entered Guest Mode (activity won\'t be saved)</string>
+    <string name="profile_guest_settings_readonly">Unavailable in Guest Mode</string>
     <string name="profile_badge_owner">Owner</string>
     <string name="profile_service_honomitv">HonomiTV</string>
     <string name="profile_service_jellyfin">Jellyfin</string>

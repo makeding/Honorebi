@@ -754,13 +754,17 @@ fun MainRootScreen(
                                     hasPendingHomeIntent = { latestHomeIntentVersion() != navController.handledHomeIntentVersion },
                                     systemPlaybackIsPlaying = systemPlaybackIsPlaying,
                                     isProfileGateLocked = profileUiState.isGateLocked,
-                                    activeProfile = if (profileUiState.profiles.size > 1) profileUiState.activeProfile else null,
-                                    activeProfileAvatarFile = if (profileUiState.profiles.size > 1) {
+                                    activeProfile = if (profileUiState.profiles.size > 1 || profileUiState.activeProfile.isGuest) {
+                                        profileUiState.activeProfile
+                                    } else {
+                                        null
+                                    },
+                                    activeProfileAvatarFile = if (profileUiState.profiles.size > 1 && !profileUiState.activeProfile.isGuest) {
                                         profileAvatarFiles[profileUiState.activeProfile.id]
                                     } else {
                                         null
                                     },
-                                    showProfileSwitcher = profileUiState.profiles.size > 1,
+                                    showProfileSwitcher = profileUiState.profiles.size > 1 || profileUiState.activeProfile.isGuest,
                                     onSendInternalMediaAction = { action ->
                                         when (action) {
                                             MediaTransportAction.PLAY_PAUSE ->
@@ -927,13 +931,40 @@ fun MainRootScreen(
                         )
                         }
                         if (state.isProfilePickerOpen) {
+                            var showProfilePickerTvInputs by remember { mutableStateOf(false) }
+                            val launcherApps by homeViewModel.launcherApps.collectAsState()
+                            val inputSourceApp = remember(launcherApps) {
+                                launcherApps.firstOrNull { homeViewModel.isPinnedSystemApp(it) }
+                            }
+                            val supportsTvInput = remember(context) {
+                                com.beeregg2001.komorebi.data.repository.tif.TifInput.isSupported(context)
+                            }
+                            val tifHideEmptyInputs by settingsViewModel.tifHideEmptyInputs.collectAsState()
+                            val tifShowTunerInputs by settingsViewModel.tifShowTunerInputs.collectAsState()
+                            val useTifPicker = supportsTvInput && tifActive
+                            val hasInputs = com.beeregg2001.komorebi.ui.home.hasVisibleTvInputs(
+                                useTifPicker,
+                                tifHideEmptyInputs,
+                                tifShowTunerInputs,
+                            )
+                            val showPickerInputSource = com.beeregg2001.komorebi.ui.home.showInputSourceAction(
+                                hasInputs,
+                                inputSourceApp != null,
+                            )
+                            val pickerConnectionFeedback = com.beeregg2001.komorebi.ui.home.homeConnectionFeedbackState(
+                                networkAvailable = networkConnectionStatus.isAvailable,
+                                hasBackendFailure = isChannelError,
+                                backendFailureReason = channelErrorReason,
+                                recoveryInProgress = isNetworkAvailable && (isChannelRecovering || state.isConnectionRetryPending),
+                            )
+
                             ProfilePickerScreen(
                                 mode = state.profilePickerMode,
                                 profiles = profileUiState.profiles,
                                 activeProfileId = profileUiState.activeProfile.id,
                                 activeThemeName = themeName,
                                 avatarFiles = profileAvatarFiles,
-                                isBlockedByChildDialog = activeProfileModal != null || showExitDialog,
+                                isBlockedByChildDialog = activeProfileModal != null || showExitDialog || showProfilePickerTvInputs,
                                 onSelectProfile = { target ->
                                     val requiresPin = target.hasPin && (
                                         state.profilePickerMode == ProfilePickerMode.STARTUP_GATE ||
@@ -951,6 +982,16 @@ fun MainRootScreen(
                                         }
                                     } else {
                                         state.closeProfilePicker()
+                                    }
+                                },
+                                onSelectGuest = {
+                                    if (profileUiState.activeProfile.isGuest && state.profilePickerMode == ProfilePickerMode.IN_APP_SWITCHER) {
+                                        state.closeProfilePicker()
+                                    } else {
+                                        profileViewModel.enterGuestMode {
+                                            state.closeProfilePicker()
+                                            state.showToast(context.getString(R.string.profile_guest_entered_toast))
+                                        }
                                     }
                                 },
                                 onAddProfile = {
@@ -976,8 +1017,60 @@ fun MainRootScreen(
                                         state.closeProfilePicker()
                                     }
                                 },
+                                timeFormat = timeFormat,
+                                networkConnectionStatus = networkConnectionStatus,
+                                connectionFeedbackKind = pickerConnectionFeedback.kind,
+                                showInputSource = showPickerInputSource,
+                                onLaunchInputSourcePicker = {
+                                    if (useTifPicker) {
+                                        showProfilePickerTvInputs = true
+                                    } else {
+                                        inputSourceApp?.let {
+                                            onInternalActivityLaunch()
+                                            homeViewModel.launchInputSourcePicker(it)
+                                        }
+                                    }
+                                },
+                                onLaunchWifiSettings = {
+                                    onInternalActivityLaunch()
+                                    homeViewModel.launchWifiSettings()
+                                },
+                                onLaunchSystemSettings = {
+                                    onInternalActivityLaunch()
+                                    homeViewModel.launchSystemSettings()
+                                },
+                                onClockClick = screensaverHostState.trigger,
                                 modifier = Modifier.zIndex(80f),
                             )
+
+                            if (showProfilePickerTvInputs) {
+                                Box(modifier = Modifier.fillMaxSize().zIndex(92f)) {
+                                    com.beeregg2001.komorebi.ui.home.TvInputSourceDialog(
+                                        onOpenChannel = { channel ->
+                                            showProfilePickerTvInputs = false
+                                            if (state.profilePickerMode == ProfilePickerMode.STARTUP_GATE || profileUiState.isGateLocked) {
+                                                profileViewModel.enterGuestMode {
+                                                    state.closeProfilePicker()
+                                                    state.playbackState.enterLive(channel)
+                                                }
+                                            } else {
+                                                state.closeProfilePicker()
+                                                state.playbackState.enterLive(channel)
+                                            }
+                                        },
+                                        onSystemPicker = inputSourceApp?.let { app ->
+                                            {
+                                                showProfilePickerTvInputs = false
+                                                onInternalActivityLaunch()
+                                                homeViewModel.launchInputSourcePicker(app)
+                                            }
+                                        },
+                                        hideEmptyInputs = tifHideEmptyInputs,
+                                        showTunerChannels = tifShowTunerInputs,
+                                        onDismiss = { showProfilePickerTvInputs = false },
+                                    )
+                                }
+                            }
                         }
                         when (val modal = activeProfileModal) {
                             null -> Unit

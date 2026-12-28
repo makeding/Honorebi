@@ -101,9 +101,29 @@ class ProfileSessionCoordinator internal constructor(
 
     suspend fun initializeOnStartup(): Boolean = switchMutex.withLock {
         val registry = profileRepository.ensureInitialized()
+        clearGuestProfileData()
         val activeId = registry.activeOrDefault()?.id ?: profileRepository.activeProfileId.value
         alignStoresToProfile(activeId)
         profileRepository.evaluateStartupGate()
+    }
+
+    suspend fun enterGuestMode(): ProfileSwitchEvent = switchMutex.withLock {
+        clearGuestProfileData()
+        val result = profileRepository.activateGuestProfile()
+        alignStoresToProfile(GUEST_PROFILE_ID)
+        if (result.konomiEndpointChanged) {
+            crossServerCacheCleaner()
+        }
+        profileRepository.setProfileGateLocked(false)
+        val startupTab = settingsRepository.startupTab.first()
+        val event = ProfileSwitchEvent(
+            fromProfileId = result.previousProfile.id,
+            toProfileId = GUEST_PROFILE_ID,
+            konomiServerChanged = result.konomiEndpointChanged,
+            startupTab = startupTab,
+        )
+        _profileSwitchEvents.emit(event)
+        event
     }
 
     suspend fun unlockStartupProfile(profileId: String) {
@@ -120,6 +140,10 @@ class ProfileSessionCoordinator internal constructor(
         val result = profileRepository.activateProfile(targetProfileId)
         val fromProfileId = result.previousProfile.id
         val toProfileId = result.targetProfile.id
+
+        if (fromProfileId == GUEST_PROFILE_ID) {
+            clearGuestProfileData()
+        }
 
         alignStoresToProfile(toProfileId)
 
@@ -252,6 +276,15 @@ class ProfileSessionCoordinator internal constructor(
             }
         }
         updatedProfile to urlChanged
+    }
+
+    private suspend fun clearGuestProfileData() {
+        watchHistoryRepository.clearProfileData(GUEST_PROFILE_ID)
+        lastChannelRepository.clearProfileData(GUEST_PROFILE_ID)
+        smbWatchHistoryStore.clearProfileData(GUEST_PROFILE_ID)
+        konomiRepository.clearProfileMylist(GUEST_PROFILE_ID)
+        homeSnapshotCache.clearJellyfinFeed(GUEST_PROFILE_ID)
+        SmbViewModel.clearProfileSmbPrefs(context, GUEST_PROFILE_ID)
     }
 
     private fun alignStoresToProfile(profileId: String) {

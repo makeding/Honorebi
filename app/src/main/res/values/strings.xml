@@ -6,6 +6,10 @@
     <string name="profile_picker_add">プロフィールを追加</string>
     <string name="profile_picker_manage">プロフィールを管理</string>
     <string name="profile_picker_done">完了</string>
+    <string name="profile_guest_name">ゲスト</string>
+    <string name="profile_guest_subtitle">一時利用</string>
+    <string name="profile_guest_entered_toast">ゲストモードで開始しました（履歴は保存されません）</string>
+    <string name="profile_guest_settings_readonly">ゲストモードでは変更できません</string>
     <string name="profile_badge_owner">オーナー</string>
     <string name="profile_service_honomitv">HonomiTV</string>
     <string name="profile_service_jellyfin">Jellyfin</string>

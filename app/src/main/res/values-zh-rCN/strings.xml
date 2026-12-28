@@ -4,6 +4,10 @@
     <string name="profile_picker_add">添加个人资料</string>
     <string name="profile_picker_manage">管理个人资料</string>
     <string name="profile_picker_done">完成</string>
+    <string name="profile_guest_name">访客</string>
+    <string name="profile_guest_subtitle">临时使用</string>
+    <string name="profile_guest_entered_toast">已进入访客模式（退出后将清除本次记录）</string>
+    <string name="profile_guest_settings_readonly">访客模式下不可修改</string>
     <string name="profile_badge_owner">主账号</string>
     <string name="profile_service_honomitv">HonomiTV</string>
     <string name="profile_service_jellyfin">Jellyfin</string>

@@ -354,6 +354,7 @@ internal fun LauncherSystemStrip(
     onClockClick: () -> Unit = {},
     isContentReady: Boolean = true,
     isCompactStatusOnly: Boolean = false,
+    showBell: Boolean = true,
     connectionFeedbackKind: HomeConnectionFeedbackKind = HomeConnectionFeedbackKind.Hidden,
     onPreviousTab: (() -> Unit)? = null,
 ) {
@@ -368,7 +369,7 @@ internal fun LauncherSystemStrip(
     var bellFocused by remember { mutableStateOf(false) }
     val hasMediaPill = mediaPillState !is LauncherMediaPillState.None
     val showActionButtons = !isCompactStatusOnly || stripFocused
-    val showBellButton = showActionButtons || notificationCount > 0
+    val showBellButton = showBell && (showActionButtons || notificationCount > 0)
 
     LaunchedEffect(hasMediaPill, showInputSource, showActionButtons, showBellButton) {
         if (!hasMediaPill && mediaPillFocused) {

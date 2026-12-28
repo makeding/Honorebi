@@ -18,6 +18,7 @@ import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.PersonOutline
 import androidx.compose.material.icons.filled.Pets
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Tv
@@ -64,6 +65,7 @@ internal fun resolvePresetIconVector(presetIconId: String): ImageVector? = when 
     "cat" -> Icons.Default.Pets
     "leaf" -> Icons.Default.Eco
     "coffee" -> Icons.Default.LocalCafe
+    "guest" -> Icons.Default.PersonOutline
     else -> null
 }
 
