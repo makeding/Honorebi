@@ -60,4 +60,6 @@
     <string name="jellyfin_favorite_added">Added to Favorites</string>
     <string name="jellyfin_favorite_removed">Removed from Favorites</string>
     <string name="jellyfin_artist_info_failed_short">Failed to load artist info</string>
+    <string name="jellyfin_remote_message_default_title">Message from Jellyfin</string>
+    <string name="jellyfin_remote_message_scroll_hint">Use Up/Down to scroll</string>
 </resources>

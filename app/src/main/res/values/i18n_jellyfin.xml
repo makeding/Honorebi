@@ -60,4 +60,6 @@
     <string name="jellyfin_favorite_added">お気に入りに追加しました</string>
     <string name="jellyfin_favorite_removed">お気に入りから削除しました</string>
     <string name="jellyfin_artist_info_failed_short">アーティスト情報の取得に失敗しました</string>
+    <string name="jellyfin_remote_message_default_title">Jellyfin からのメッセージ</string>
+    <string name="jellyfin_remote_message_scroll_hint">上下キーでスクロール</string>
 </resources>

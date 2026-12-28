@@ -60,4 +60,6 @@
     <string name="jellyfin_favorite_added">已新增至收藏</string>
     <string name="jellyfin_favorite_removed">已從收藏移除</string>
     <string name="jellyfin_artist_info_failed_short">取得演出者資訊失敗</string>
+    <string name="jellyfin_remote_message_default_title">來自 Jellyfin 的訊息</string>
+    <string name="jellyfin_remote_message_scroll_hint">上下方向鍵捲動</string>
 </resources>

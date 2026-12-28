@@ -13,19 +13,13 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.LocalContext
 import androidx.media3.common.util.UnstableApi
 import com.beeregg2001.komorebi.data.model.Channel
@@ -120,6 +114,11 @@ internal fun excludeCurrentNHKContent(
 
 private const val REMOTE_PLAYBACK_TAG = "MainRootRemotePlayback"
 
+private data class PendingRemoteMessage(
+    val id: Long,
+    val message: JellyfinRemoteCommand.Message,
+)
+
 internal fun playbackOpenFailureMessage(request: PlaybackOpenRequest): Int = when (request) {
     is PlaybackOpenRequest.Live -> when (request.source) {
         PlaybackOpenSource.Remote -> R.string.components_remote_channel_error
@@ -160,16 +159,19 @@ internal fun MainRootRemotePlaybackEffects(
     val scope = rememberCoroutineScope()
     val currentOnRemotePlaybackOpened by rememberUpdatedState(onRemotePlaybackOpened)
     val currentOnRemotePlaybackInteraction by rememberUpdatedState(onRemotePlaybackInteraction)
-    var remoteMessage by remember { mutableStateOf<JellyfinRemoteCommand.Message?>(null) }
-    LaunchedEffect(remoteMessage) {
-        remoteMessage?.timeoutMs?.takeIf { it > 0 }?.let { delay(it); remoteMessage = null }
+    var nextRemoteMessageId by remember { mutableLongStateOf(0L) }
+    var remoteMessage by remember { mutableStateOf<PendingRemoteMessage?>(null) }
+    LaunchedEffect(remoteMessage?.id) {
+        remoteMessage?.message?.timeoutMs?.takeIf { it > 0L }?.let {
+            delay(it)
+            remoteMessage = null
+        }
     }
-    remoteMessage?.let { message ->
-        AlertDialog(
-            onDismissRequest = { remoteMessage = null },
-            title = { Text(message.title) },
-            text = { Text(message.text, modifier = Modifier.verticalScroll(rememberScrollState())) },
-            confirmButton = { TextButton(onClick = { remoteMessage = null }) { Text(stringResource(android.R.string.ok)) } },
+    remoteMessage?.let { pending ->
+        JellyfinRemoteMessageDialog(
+            messageId = pending.id,
+            message = pending.message,
+            onDismiss = { remoteMessage = null },
         )
     }
 
@@ -445,7 +447,8 @@ internal fun MainRootRemotePlaybackEffects(
         }
         remoteControlViewModel.jellyfinClient.commands.collect { command ->
             if (command is JellyfinRemoteCommand.Message) {
-                remoteMessage = command
+                nextRemoteMessageId += 1L
+                remoteMessage = PendingRemoteMessage(nextRemoteMessageId, command)
                 return@collect
             }
             if (command !is JellyfinRemoteCommand.Open && state.playbackState.isPlaybackActive) {

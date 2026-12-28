@@ -134,9 +134,9 @@ class JellyfinRemoteControlClient @Inject constructor(
                                 val args = data.getAsJsonObject("Arguments")
                                 if (name == "DisplayMessage") {
                                     commandsMutable.tryEmit(JellyfinRemoteCommand.Message(
-                                        args?.get("Header")?.asString.orEmpty(),
-                                        args?.get("Text")?.asString.orEmpty(),
-                                        args?.get("TimeoutMs")?.asString?.toLongOrNull(),
+                                        args?.get("Header")?.takeUnless { it.isJsonNull }?.asString.orEmpty(),
+                                        args?.get("Text")?.takeUnless { it.isJsonNull }?.asString.orEmpty(),
+                                        args?.get("TimeoutMs")?.takeUnless { it.isJsonNull }?.asString?.toLongOrNull(),
                                     ))
                                 } else {
                                     commandsMutable.tryEmit(JellyfinRemoteCommand.General(name, args?.get("Volume")?.asString))
