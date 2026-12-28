@@ -60,6 +60,10 @@
     <string name="profile_settings_startup_behavior">啟動時選擇個人資料</string>
     <string name="profile_settings_startup_ask_multiple">有多個時每次詢問</string>
     <string name="profile_settings_startup_auto_last">自動進入上次使用的個人資料</string>
+    <string name="profile_settings_picker_allow_add">在選擇頁顯示新增個人資料</string>
+    <string name="profile_settings_picker_allow_guest">允許訪客模式</string>
+    <string name="profile_option_on">開啟</string>
+    <string name="profile_option_off">關閉</string>
     <string name="profile_settings_account_links">帳號連動</string>
     <string name="profile_settings_family_members">家庭成員管理</string>
     <string name="profile_settings_set_as_owner">設為主帳號</string>

@@ -24,6 +24,8 @@ interface SetupProfilesSnapshot {
   activeProfileId: string;
   isGuestActive: boolean;
   startupBehavior: "ASK_WHEN_MULTIPLE" | "AUTO_ENTER_LAST";
+  allowAddProfileOnPicker: boolean;
+  allowGuestMode: boolean;
   maxProfiles: number;
 }
 
@@ -226,6 +228,20 @@ async function setStartupBehavior(behavior: "ASK_WHEN_MULTIPLE" | "AUTO_ENTER_LA
   }
 }
 
+async function updatePickerOptions(patch: { allowAddProfileOnPicker?: boolean; allowGuestMode?: boolean }) {
+  busy.value = true;
+  errorMessage.value = "";
+  message.value = "";
+  try {
+    data.value = (await request("/api/profiles/picker-options", "POST", patch)) as SetupProfilesSnapshot;
+    message.value = "選択画面の表示設定を更新しました。";
+  } catch (err) {
+    errorMessage.value = err instanceof Error ? err.message : "設定を更新できませんでした。";
+  } finally {
+    busy.value = false;
+  }
+}
+
 onMounted(fetchProfiles);
 </script>
 
@@ -241,6 +257,7 @@ onMounted(fetchProfiles);
         </p>
         <div class="inline-actions">
           <button
+            v-if="data.allowGuestMode || data.isGuestActive"
             class="secondary"
             type="button"
             :disabled="isDisabled || data.isGuestActive"
@@ -448,6 +465,24 @@ onMounted(fetchProfiles);
             <span>前回のプロフィールへ自動ログイン</span>
           </label>
         </div>
+        <label class="smb-share-toggle">
+          <input
+            type="checkbox"
+            :checked="data.allowAddProfileOnPicker"
+            :disabled="isDisabled"
+            @change="updatePickerOptions({ allowAddProfileOnPicker: ($event.target as HTMLInputElement).checked })"
+          />
+          <span>選択画面でプロフィール追加を表示</span>
+        </label>
+        <label class="smb-share-toggle">
+          <input
+            type="checkbox"
+            :checked="data.allowGuestMode"
+            :disabled="isDisabled"
+            @change="updatePickerOptions({ allowGuestMode: ($event.target as HTMLInputElement).checked })"
+          />
+          <span>ゲストモードを許可</span>
+        </label>
       </div>
 
       <div v-if="deleteConfirmTarget" class="modal-backdrop">

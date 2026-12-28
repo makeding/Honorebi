@@ -60,6 +60,10 @@
     <string name="profile_settings_startup_behavior">Profile Selection at Startup</string>
     <string name="profile_settings_startup_ask_multiple">Ask when multiple</string>
     <string name="profile_settings_startup_auto_last">Auto-enter last profile</string>
+    <string name="profile_settings_picker_allow_add">Show Add Profile on picker</string>
+    <string name="profile_settings_picker_allow_guest">Allow Guest Mode</string>
+    <string name="profile_option_on">ON</string>
+    <string name="profile_option_off">OFF</string>
     <string name="profile_settings_account_links">Linked Accounts</string>
     <string name="profile_settings_family_members">Family Members</string>
     <string name="profile_settings_set_as_owner">Set as Owner</string>

@@ -45,7 +45,15 @@ data class SetupProfilesSnapshot(
     val activeProfileId: String,
     val isGuestActive: Boolean,
     val startupBehavior: String,
+    val allowAddProfileOnPicker: Boolean = true,
+    val allowGuestMode: Boolean = true,
     val maxProfiles: Int = MAX_PROFILES,
+)
+
+@Keep
+data class PickerOptionsSetupRequest(
+    val allowAddProfileOnPicker: Boolean? = null,
+    val allowGuestMode: Boolean? = null,
 )
 
 @Keep
@@ -101,6 +109,8 @@ private suspend fun buildProfilesSnapshot(profileRepository: ProfileRepository):
         activeProfileId = active.id,
         isGuestActive = active.isGuest,
         startupBehavior = registry.startupBehavior.name,
+        allowAddProfileOnPicker = registry.isAddProfileOnPickerEnabled,
+        allowGuestMode = registry.isGuestModeEnabled,
     )
 }
 
@@ -288,5 +298,27 @@ fun Route.profileSetupRoutes(
             }
             call.respondText(gson.toJson(snapshot), ContentType.Application.Json)
         } catch (error: Exception) { call.setupFailure(context, error, code = "PROFILE_STARTUP_FAILED") }
+    }
+
+    post("/api/profiles/picker-options") {
+        val current = session()
+        call.response.headers.append("Cache-Control", "no-store")
+        if (current == null) { call.setupExpired(context); return@post }
+        try {
+            val snapshot = current.authorized(call.request.headers["X-Setup-Token"]) {
+                val body = call.receiveText()
+                require(body.length <= 4096) { context.getString(R.string.setup_input_too_long) }
+                val req = requireNotNull(gson.fromJson(body, PickerOptionsSetupRequest::class.java)) {
+                    context.getString(R.string.setup_invalid_input)
+                }
+                profileRepository.setPickerOptions(
+                    allowAddProfileOnPicker = req.allowAddProfileOnPicker,
+                    allowGuestMode = req.allowGuestMode,
+                )
+                onDataChanged()
+                buildProfilesSnapshot(profileRepository)
+            }
+            call.respondText(gson.toJson(snapshot), ContentType.Application.Json)
+        } catch (error: Exception) { call.setupFailure(context, error, code = "PROFILE_OPTIONS_FAILED") }
     }
 }

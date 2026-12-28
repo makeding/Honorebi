@@ -62,6 +62,10 @@
     <string name="profile_settings_startup_behavior">起動時のプロフィール選択</string>
     <string name="profile_settings_startup_ask_multiple">複数ある場合は毎回確認</string>
     <string name="profile_settings_startup_auto_last">前回のプロフィールへ自動ログイン</string>
+    <string name="profile_settings_picker_allow_add">選択画面でプロフィール追加を表示</string>
+    <string name="profile_settings_picker_allow_guest">ゲストモードを許可</string>
+    <string name="profile_option_on">ON</string>
+    <string name="profile_option_off">OFF</string>
     <string name="profile_settings_account_links">アカウント連携</string>
     <string name="profile_settings_family_members">ファミリーメンバー管理</string>
     <string name="profile_settings_set_as_owner">オーナーに設定</string>
