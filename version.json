@@ -1,22 +1,22 @@
 {
-  "versionCode": 68,
-  "versionName": "1.4.0-huggy",
-  "releaseNotes": "Honorebi 1.4.0。マルチプロフィール対応、リモート音量制御モード（直接指定／音量キー切替）、ARIB 風字幕の安全領域補正、アップグレードガイド刷新、およびチャンネル起動・安定性改善を行いました。",
-  "apkUrl": "https://github.com/makeding/Honorebi/releases/download/v1.4.0-huggy/app-universal-release.apk",
+  "versionCode": 69,
+  "versionName": "1.4.1-huggy",
+  "releaseNotes": "Honorebi 1.4.1。ゲストモード・プロフィール選択画面のステータスバーと設定管理、スリープタイマー、録画キャプチャ強化、予約数ランキング（トル数）、録画メタデータ再解析、SMB サムネイル、Jellyfin リモートメッセージ表示、および冷起動・EPG 描画・切局・リモコン操作の大幅な高速化と安定性向上を行いました。",
+  "apkUrl": "https://github.com/makeding/Honorebi/releases/download/v1.4.1-huggy/app-universal-release.apk",
   "apkUrls": {
-    "arm64-v8a": "https://github.com/makeding/Honorebi/releases/download/v1.4.0-huggy/app-arm64-v8a-release.apk",
-    "armeabi-v7a": "https://github.com/makeding/Honorebi/releases/download/v1.4.0-huggy/app-armeabi-v7a-release.apk",
-    "x86_64": "https://github.com/makeding/Honorebi/releases/download/v1.4.0-huggy/app-x86_64-release.apk"
+    "arm64-v8a": "https://github.com/makeding/Honorebi/releases/download/v1.4.1-huggy/app-arm64-v8a-release.apk",
+    "armeabi-v7a": "https://github.com/makeding/Honorebi/releases/download/v1.4.1-huggy/app-armeabi-v7a-release.apk",
+    "x86_64": "https://github.com/makeding/Honorebi/releases/download/v1.4.1-huggy/app-x86_64-release.apk"
   },
   "beta": {
-    "versionCode": 68,
-    "versionName": "1.4.0-huggy",
-    "releaseNotes": "Honorebi 1.4.0。マルチプロフィール対応、リモート音量制御モード（直接指定／音量キー切替）、ARIB 風字幕の安全領域補正、アップグレードガイド刷新、およびチャンネル起動・安定性改善を行いました。",
-    "apkUrl": "https://github.com/makeding/Honorebi/releases/download/v1.4.0-huggy/app-universal-release.apk",
+    "versionCode": 69,
+    "versionName": "1.4.1-huggy",
+    "releaseNotes": "Honorebi 1.4.1。ゲストモード・プロフィール選択画面のステータスバーと設定管理、スリープタイマー、録画キャプチャ強化、予約数ランキング（トル数）、録画メタデータ再解析、SMB サムネイル、Jellyfin リモートメッセージ表示、および冷起動・EPG 描画・切局・リモコン操作の大幅な高速化と安定性向上を行いました。",
+    "apkUrl": "https://github.com/makeding/Honorebi/releases/download/v1.4.1-huggy/app-universal-release.apk",
     "apkUrls": {
-      "arm64-v8a": "https://github.com/makeding/Honorebi/releases/download/v1.4.0-huggy/app-arm64-v8a-release.apk",
-      "armeabi-v7a": "https://github.com/makeding/Honorebi/releases/download/v1.4.0-huggy/app-armeabi-v7a-release.apk",
-      "x86_64": "https://github.com/makeding/Honorebi/releases/download/v1.4.0-huggy/app-x86_64-release.apk"
+      "arm64-v8a": "https://github.com/makeding/Honorebi/releases/download/v1.4.1-huggy/app-arm64-v8a-release.apk",
+      "armeabi-v7a": "https://github.com/makeding/Honorebi/releases/download/v1.4.1-huggy/app-armeabi-v7a-release.apk",
+      "x86_64": "https://github.com/makeding/Honorebi/releases/download/v1.4.1-huggy/app-x86_64-release.apk"
     }
   }
 }
