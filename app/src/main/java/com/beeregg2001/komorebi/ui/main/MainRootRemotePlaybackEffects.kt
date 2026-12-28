@@ -544,6 +544,29 @@ internal fun MainRootRemotePlaybackEffects(
                     settingsViewModel.setCmSkipMode(command.mode)
                     state.showToast(context.getString(R.string.components_cm_skip, command.mode.displayLabel))
                 }
+                is HonomiRemoteCommand.SetSleepTimer -> {
+                    when (command.mode) {
+                        com.beeregg2001.komorebi.data.remote.HonomiRemoteSleepTimerMode.OFF -> {
+                            remoteControlViewModel.sleepTimerManager.cancel()
+                            state.showToast(context.getString(R.string.player_sleep_timer_cancelled_toast))
+                        }
+                        com.beeregg2001.komorebi.data.remote.HonomiRemoteSleepTimerMode.END_OF_PROGRAM -> {
+                            val next = remoteControlViewModel.sleepTimerManager.setEndOfProgram()
+                            val label = next.formatLabel(context)
+                            if (label != null) {
+                                state.showToast(context.getString(R.string.player_sleep_timer_set_toast, label))
+                            }
+                        }
+                        com.beeregg2001.komorebi.data.remote.HonomiRemoteSleepTimerMode.DURATION -> {
+                            val minutes = command.minutes ?: 30
+                            val next = remoteControlViewModel.sleepTimerManager.setMinutes(minutes)
+                            val label = next.formatLabel(context)
+                            if (label != null) {
+                                state.showToast(context.getString(R.string.player_sleep_timer_set_toast, label))
+                            }
+                        }
+                    }
+                }
                 HonomiRemoteCommand.Play,
                 HonomiRemoteCommand.Pause,
                 HonomiRemoteCommand.Stop,
@@ -564,6 +587,9 @@ internal fun MainRootRemotePlaybackEffects(
                 HonomiRemoteCommand.CyclePlaybackSpeed,
                 HonomiRemoteCommand.ToggleKaraoke,
                 HonomiRemoteCommand.ToggleLCrop,
+                HonomiRemoteCommand.TakeCapture,
+                HonomiRemoteCommand.ToggleComment,
+                HonomiRemoteCommand.ToggleScreenOff,
                 is HonomiRemoteCommand.DataBroadcastKey -> Unit
             }
         }

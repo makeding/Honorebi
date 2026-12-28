@@ -231,6 +231,25 @@ fun PlayerCaptureTile(
 }
 
 @Composable
+fun PlayerSleepTimerTile(
+    sleepTimerLabel: String?,
+    onClick: () -> Unit,
+    style: PlayerMenuTileStyle,
+    modifier: Modifier = Modifier,
+) {
+    val colors = KomorebiTheme.colors
+    PlayerMenuTile(
+        title = stringResource(R.string.player_sleep_timer_title),
+        icon = Icons.Default.Bedtime,
+        subtitle = sleepTimerLabel ?: stringResource(R.string.player_sleep_timer_off),
+        onClick = onClick,
+        style = style,
+        modifier = modifier,
+        contentColor = if (sleepTimerLabel != null) colors.accent else colors.textPrimary,
+    )
+}
+
+@Composable
 fun PlayerPiPTile(
     onCloseMenu: () -> Unit,
     onPiPRequested: () -> Unit,

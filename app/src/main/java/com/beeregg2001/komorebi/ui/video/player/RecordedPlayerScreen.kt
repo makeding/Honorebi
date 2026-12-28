@@ -456,23 +456,30 @@ internal fun RecordedPlayerScreen(
         isNextEpisodeLandingEligible(currentProgram)
     }
 
+    val sleepTimerManager = com.beeregg2001.komorebi.media.LocalSleepTimerManager.current
+    val sleepTimerState by (sleepTimerManager?.state ?: remember { kotlinx.coroutines.flow.MutableStateFlow(com.beeregg2001.komorebi.media.SleepTimerState()) }).collectAsState()
+
     val handlePlaybackEnded: () -> Unit = {
         if (!hasHandledPlaybackEnd) {
             hasHandledPlaybackEnd = true
-            val nextEpisode = nextEpisodeProgramForEnd
-            if (
-                isNextEpisodeLandingEligible &&
-                nextEpisode != null &&
-                !hasAutoStartedNextEpisode &&
-                !isNextEpisodeCountdownCancelled
-            ) {
-                hasAutoStartedNextEpisode = true
-                onProgramSelect(nextEpisode, RecordedProgramSelectionReason.NextEpisode)
+            if (sleepTimerManager?.state?.value?.mode == com.beeregg2001.komorebi.media.SleepTimerMode.END_OF_PROGRAM) {
+                sleepTimerManager.notifyContentEnded()
             } else {
-                openQuickVideosOnSubMenuOpen = true
-                onPlaybackEnded()
-                onSubMenuToggle(true)
-                onShowControlsChange(false)
+                val nextEpisode = nextEpisodeProgramForEnd
+                if (
+                    isNextEpisodeLandingEligible &&
+                    nextEpisode != null &&
+                    !hasAutoStartedNextEpisode &&
+                    !isNextEpisodeCountdownCancelled
+                ) {
+                    hasAutoStartedNextEpisode = true
+                    onProgramSelect(nextEpisode, RecordedProgramSelectionReason.NextEpisode)
+                } else {
+                    openQuickVideosOnSubMenuOpen = true
+                    onPlaybackEnded()
+                    onSubMenuToggle(true)
+                    onShowControlsChange(false)
+                }
             }
         }
     }
@@ -1185,6 +1192,35 @@ internal fun RecordedPlayerScreen(
             onShowControlsChange(false)
         }
     }
+    val toggleComment: () -> Unit = {
+        toggleRecordedComment(vs, onShowToast)
+    }
+    val triggerRecordedCapture: (() -> Unit)? = if (backendType == "KONOMITV") {
+        {
+            val rootView = (context as? android.app.Activity)?.window?.decorView
+            val surfaceView = com.beeregg2001.komorebi.util.CaptureFrameHelper.findVideoSurfaceView(rootView)
+            scope.launch {
+                val bytes = com.beeregg2001.komorebi.util.CaptureFrameHelper.captureJpeg(surfaceView, rootView)
+                if (bytes == null) {
+                    onShowToast(context.getString(com.beeregg2001.komorebi.R.string.live_screen_capture_failed))
+                } else {
+                    videoPlayerViewModel.uploadCapture(bytes) { result ->
+                        onShowToast(
+                            if (result.isSuccess) context.getString(com.beeregg2001.komorebi.R.string.live_screen_capture_saved)
+                            else context.getString(com.beeregg2001.komorebi.R.string.live_screen_capture_save_failed)
+                        )
+                    }
+                }
+            }
+        }
+    } else null
+    val toggleScreenOff: () -> Unit = {
+        if (!isScreenOff) {
+            onSubMenuToggle(false)
+            ui.isModernSettingsOpen = false
+        }
+        isScreenOff = !isScreenOff
+    }
     RecordedSystemMediaSession(
         player = exoPlayer,
         program = currentProgram,
@@ -1208,6 +1244,9 @@ internal fun RecordedPlayerScreen(
         onSetPlaybackSpeed = setPlaybackSpeed,
         onCyclePlaybackSpeed = toggleSpeed,
         onToggleLCrop = toggleLCrop,
+        onTakeCapture = triggerRecordedCapture,
+        onToggleComment = toggleComment,
+        onToggleScreenOff = toggleScreenOff,
         onDispatchDataBroadcastKey = { key ->
             dataBroadcastingInput.reset()
             if (key == "data") {
@@ -1227,6 +1266,8 @@ internal fun RecordedPlayerScreen(
         subtitleLanguageId = currentSubtitleLanguageId,
         subtitleLanguages = subtitleLanguages,
         isLCropEnabled = vs.crop.isEnabled,
+        isCommentEnabled = vs.isCommentEnabled,
+        isScreenOff = isScreenOff,
         isDataBroadcastingAvailable = isDataBroadcastingAvailable,
         isDataBroadcastingActive = isDataBroadcastingActive,
     )
@@ -1407,9 +1448,6 @@ internal fun RecordedPlayerScreen(
         ui.isModernSettingsOpen = false
         onSubMenuToggle(false)
         vs.lastInteractionTime = System.currentTimeMillis()
-    }
-    val toggleComment: () -> Unit = {
-        toggleRecordedComment(vs, onShowToast)
     }
     val labelContext = LocalContext.current
     val toggleCmSkipMode: () -> Unit = {
@@ -1675,6 +1713,18 @@ internal fun RecordedPlayerScreen(
                 onScreenOff = {
                     onSubMenuToggle(false)
                     isScreenOff = true
+                },
+                onCaptureClick = triggerRecordedCapture,
+                sleepTimerLabel = sleepTimerState.formatLabel(context),
+                onSleepTimerClick = sleepTimerManager?.let { manager ->
+                    {
+                        val next = manager.cyclePreset()
+                        val label = next.formatLabel(context)
+                        onShowToast(
+                            if (label != null) context.getString(com.beeregg2001.komorebi.R.string.player_sleep_timer_set_toast, label)
+                            else context.getString(com.beeregg2001.komorebi.R.string.player_sleep_timer_cancelled_toast)
+                        )
+                    }
                 },
                 isModern = isModern
             )

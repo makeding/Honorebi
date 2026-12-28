@@ -118,6 +118,8 @@ fun LiveTopSubMenuUI(
     onTifSourceSelect: (() -> Unit)? = null,
     isTifSource: Boolean = false,
     onCaptureClick: (() -> Unit)? = null,
+    sleepTimerLabel: String? = null,
+    onSleepTimerClick: (() -> Unit)? = null,
 ) {
     val colors = KomorebiTheme.colors
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -527,6 +529,14 @@ fun LiveTopSubMenuUI(
                     style = LivePlayerMenuTileStyle,
                     modifier = Modifier.focusProperties { down = FocusRequester.Cancel },
                 )
+                if (onSleepTimerClick != null) {
+                    PlayerSleepTimerTile(
+                        sleepTimerLabel = sleepTimerLabel,
+                        onClick = onSleepTimerClick,
+                        style = LivePlayerMenuTileStyle,
+                        modifier = Modifier.focusProperties { down = FocusRequester.Cancel },
+                    )
+                }
                 if (displaySettingsIntent != null) {
                     LiveMenuTileItem(
                         title = stringResource(R.string.live_menu_quality_settings),

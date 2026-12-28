@@ -63,6 +63,16 @@ internal fun shouldDispatchRemoteTransport(
             remoteContentType == "Smb" ||
             remoteContentType == "Jellyfin"
         )
+    HonomiRemoteCommand.TakeCapture,
+    HonomiRemoteCommand.ToggleComment -> !isPlaybackSwitching && (remoteContentType == "Live" || remoteContentType == "Recorded")
+    HonomiRemoteCommand.ToggleScreenOff -> !isPlaybackSwitching && (
+        remoteContentType == "Live" ||
+            remoteContentType == "Recorded" ||
+            remoteContentType == "Smb" ||
+            remoteContentType == "Jellyfin" ||
+            remoteContentType == "JellyfinAudio"
+        )
+    is HonomiRemoteCommand.SetSleepTimer -> false
     is HonomiRemoteCommand.DataBroadcastKey -> !isPlaybackSwitching && (remoteContentType == "Live" || remoteContentType == "Recorded")
     HonomiRemoteCommand.VolumeUp,
     HonomiRemoteCommand.VolumeDown,
@@ -111,6 +121,7 @@ fun RootSystemMediaSessionHost(
     isPlaybackSwitching: Boolean,
     remoteControlClient: HonomiRemoteControlClient,
     jellyfinRemoteControlClient: JellyfinRemoteControlClient,
+    sleepTimerManager: SleepTimerManager? = null,
     remoteVolumeControlMode: RemoteVolumeControlMode = RemoteVolumeControlMode.DIRECT,
     backgroundAudioPlaybackEnabled: Boolean = false,
     isDeviceInteractive: Boolean = true,
@@ -188,6 +199,7 @@ fun RootSystemMediaSessionHost(
         // 外部入力 (HDMI / Aux 等) は SystemMediaSession を持たず TifLivePlayerScreen 側が
         // contentType="Input" と input_signal を直接通知するため、5秒周期ポーリングで Idle 上書きしない。
         if (liveContentType == "Input") return
+        val sleepTimerState = sleepTimerManager?.state?.value
         remoteControlClient.sendState(
             contentType = if (state == null) "Idle" else liveContentType,
             title = state?.title,
@@ -213,6 +225,10 @@ fun RootSystemMediaSessionHost(
             isDataBroadcastingActive = state?.isDataBroadcastingActive == true,
             isKaraokeEnabled = state?.isKaraokeEnabled == true,
             isLCropEnabled = state?.isLCropEnabled == true,
+            isCommentEnabled = state?.isCommentEnabled,
+            isScreenOff = state?.isScreenOff == true,
+            sleepTimerMode = sleepTimerState?.mode?.toRemoteValue() ?: "Off",
+            sleepTimerRemainingSeconds = if (sleepTimerState?.mode == SleepTimerMode.MINUTES) sleepTimerState.remainingSeconds else null,
             hasPrevious = state?.hasPrevious == true,
             hasNext = state?.hasNext == true,
             volumeLevel = volumeController.currentVolumePercent(),
@@ -295,6 +311,10 @@ fun RootSystemMediaSessionHost(
                 HonomiRemoteCommand.CyclePlaybackSpeed -> controller.cyclePlaybackSpeed()
                 HonomiRemoteCommand.ToggleKaraoke -> controller.toggleKaraoke()
                 HonomiRemoteCommand.ToggleLCrop -> controller.toggleLCrop()
+                HonomiRemoteCommand.TakeCapture -> controller.takeCapture()
+                HonomiRemoteCommand.ToggleComment -> controller.toggleComment()
+                HonomiRemoteCommand.ToggleScreenOff -> controller.toggleScreenOff()
+                is HonomiRemoteCommand.SetSleepTimer -> Unit
                 is HonomiRemoteCommand.DataBroadcastKey -> controller.dispatchDataBroadcastKey(command.key)
                 HonomiRemoteCommand.VolumeUp -> volumeController.volumeUp()
                 HonomiRemoteCommand.VolumeDown -> volumeController.volumeDown()

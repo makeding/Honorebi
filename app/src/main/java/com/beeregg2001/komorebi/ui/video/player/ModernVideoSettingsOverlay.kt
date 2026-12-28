@@ -85,6 +85,9 @@ fun AnimatedVisibilityScope.ModernVideoSettingsOverlay(
     capabilities: PlaybackUiCapabilities = PlaybackUiCapabilities.Recorded,
     subtitleSummary: String? = null,
     onSubtitleSettingsClick: (() -> Unit)? = null,
+    onCaptureClick: (() -> Unit)? = null,
+    sleepTimerLabel: String? = null,
+    onSleepTimerClick: (() -> Unit)? = null,
     onClose: () -> Unit
 ) {
     val colors = KomorebiTheme.colors
@@ -244,6 +247,26 @@ fun AnimatedVisibilityScope.ModernVideoSettingsOverlay(
                             modifier = if (initialFocusRow == "crop") Modifier.focusRequester(initialFocusRequester) else Modifier,
                             enabled = capabilities.crop
                         )
+                        if (onCaptureClick != null) {
+                            ModernSettingRow(
+                                title = stringResource(R.string.player_capture),
+                                value = "",
+                                icon = Icons.Default.PhotoCamera,
+                                onClick = {
+                                    onClose()
+                                    onCaptureClick()
+                                },
+                            )
+                        }
+                        if (onSleepTimerClick != null) {
+                            ModernSettingRow(
+                                title = stringResource(R.string.player_sleep_timer_title),
+                                value = sleepTimerLabel ?: stringResource(R.string.video_setting_0d8619aae051),
+                                icon = Icons.Default.Bedtime,
+                                highlight = sleepTimerLabel != null,
+                                onClick = onSleepTimerClick,
+                            )
+                        }
                     }
                 } else if (category == SubMenuCategory.QUALITY) {
                     val selectedIndex = availableQualities.indexOfFirst { it.value == currentQuality.value }

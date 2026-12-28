@@ -533,6 +533,9 @@ internal fun RecordedPlayerMenus(
     onCloseSubMenu: () -> Unit,
     onPiPRequested: () -> Unit = {},
     onScreenOff: () -> Unit = {},
+    onCaptureClick: (() -> Unit)? = null,
+    sleepTimerLabel: String? = null,
+    onSleepTimerClick: (() -> Unit)? = null,
     isModern: Boolean,
 ) {
     AnimatedVisibility(
@@ -556,6 +559,9 @@ internal fun RecordedPlayerMenus(
             onCommentToggle = onCommentToggle,
             onLCropToggle = onLCropToggle,
             onCmSkipModeToggle = onCmSkipModeToggle,
+            onCaptureClick = onCaptureClick,
+            sleepTimerLabel = sleepTimerLabel,
+            onSleepTimerClick = onSleepTimerClick,
             onClose = onCloseModernSettings
         )
     }
@@ -606,6 +612,9 @@ internal fun RecordedPlayerMenus(
             onCloseMenu = onCloseSubMenu,
             onPiPRequested = onPiPRequested,
             onScreenOff = onScreenOff,
+            onCaptureClick = onCaptureClick,
+            sleepTimerLabel = sleepTimerLabel,
+            onSleepTimerClick = onSleepTimerClick,
         )
     }
 
@@ -1024,12 +1033,17 @@ internal fun RecordedSystemMediaSession(
     onSetPlaybackSpeed: ((Float) -> Unit)? = null,
     onCyclePlaybackSpeed: (() -> Unit)? = null,
     onToggleLCrop: (() -> Unit)? = null,
+    onTakeCapture: (() -> Unit)? = null,
+    onToggleComment: (() -> Unit)? = null,
+    onToggleScreenOff: (() -> Unit)? = null,
     onDispatchDataBroadcastKey: ((String) -> Unit)? = null,
     audioMode: String? = null,
     isSubtitleEnabled: Boolean? = null,
     subtitleLanguageId: Int? = null,
     subtitleLanguages: List<NativeCaptionLanguage> = emptyList(),
     isLCropEnabled: Boolean = false,
+    isCommentEnabled: Boolean? = null,
+    isScreenOff: Boolean = false,
     isDataBroadcastingAvailable: Boolean = false,
     isDataBroadcastingActive: Boolean = false,
 ) {
@@ -1086,6 +1100,9 @@ internal fun RecordedSystemMediaSession(
             setPlaybackSpeed = onSetPlaybackSpeed,
             cyclePlaybackSpeed = onCyclePlaybackSpeed,
             toggleLCrop = onToggleLCrop,
+            takeCapture = onTakeCapture,
+            toggleComment = onToggleComment,
+            toggleScreenOff = onToggleScreenOff,
             dispatchDataBroadcastKey = onDispatchDataBroadcastKey,
             durationOverrideMs = totalDurationMs,
             isChasePlayback = isChasePlayback,
@@ -1097,6 +1114,8 @@ internal fun RecordedSystemMediaSession(
             subtitleLanguages = remoteSubtitleLanguages,
             canChangeSpeed = true,
             isLCropEnabled = isLCropEnabled,
+            isCommentEnabled = isCommentEnabled,
+            isScreenOff = isScreenOff,
             isDataBroadcastingAvailable = isDataBroadcastingAvailable,
             isDataBroadcastingActive = isDataBroadcastingActive,
         ),

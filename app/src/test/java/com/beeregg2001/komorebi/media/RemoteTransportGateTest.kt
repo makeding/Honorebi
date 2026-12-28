@@ -90,6 +90,29 @@ class RemoteTransportGateTest {
         assertTrue(shouldDispatchRemoteTransport(HonomiRemoteCommand.ToggleLCrop, "Smb", false))
         assertTrue(shouldDispatchRemoteTransport(HonomiRemoteCommand.ToggleLCrop, "Jellyfin", false))
         assertFalse(shouldDispatchRemoteTransport(HonomiRemoteCommand.ToggleLCrop, "Live", true))
+        assertTrue(shouldDispatchRemoteTransport(HonomiRemoteCommand.TakeCapture, "Live", false))
+        assertTrue(shouldDispatchRemoteTransport(HonomiRemoteCommand.TakeCapture, "Recorded", false))
+        assertFalse(shouldDispatchRemoteTransport(HonomiRemoteCommand.TakeCapture, "Smb", false))
+        assertFalse(shouldDispatchRemoteTransport(HonomiRemoteCommand.TakeCapture, "JellyfinAudio", false))
+        assertFalse(shouldDispatchRemoteTransport(HonomiRemoteCommand.TakeCapture, "Live", true))
+        assertTrue(shouldDispatchRemoteTransport(HonomiRemoteCommand.ToggleComment, "Live", false))
+        assertTrue(shouldDispatchRemoteTransport(HonomiRemoteCommand.ToggleComment, "Recorded", false))
+        assertFalse(shouldDispatchRemoteTransport(HonomiRemoteCommand.ToggleComment, "Jellyfin", false))
+        assertFalse(shouldDispatchRemoteTransport(HonomiRemoteCommand.ToggleComment, "Live", true))
+        assertTrue(shouldDispatchRemoteTransport(HonomiRemoteCommand.ToggleScreenOff, "Live", false))
+        assertTrue(shouldDispatchRemoteTransport(HonomiRemoteCommand.ToggleScreenOff, "Recorded", false))
+        assertTrue(shouldDispatchRemoteTransport(HonomiRemoteCommand.ToggleScreenOff, "Smb", false))
+        assertTrue(shouldDispatchRemoteTransport(HonomiRemoteCommand.ToggleScreenOff, "Jellyfin", false))
+        assertTrue(shouldDispatchRemoteTransport(HonomiRemoteCommand.ToggleScreenOff, "JellyfinAudio", false))
+        assertFalse(shouldDispatchRemoteTransport(HonomiRemoteCommand.ToggleScreenOff, "Idle", false))
+        assertFalse(shouldDispatchRemoteTransport(HonomiRemoteCommand.ToggleScreenOff, "Live", true))
+        assertFalse(
+            shouldDispatchRemoteTransport(
+                HonomiRemoteCommand.SetSleepTimer(com.beeregg2001.komorebi.data.remote.HonomiRemoteSleepTimerMode.DURATION, 30),
+                "Live",
+                false,
+            )
+        )
         assertFalse(shouldDispatchRemoteTransport(HonomiRemoteCommand.SkipChapter(HonomiRemoteSkipDirection.NEXT), "JellyfinAudio", false))
         assertFalse(shouldDispatchRemoteTransport(HonomiRemoteCommand.SkipCM, "JellyfinAudio", false))
         assertFalse(shouldDispatchRemoteTransport(HonomiRemoteCommand.CycleAudioTrack, "JellyfinAudio", false))

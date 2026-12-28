@@ -698,8 +698,12 @@ fun JellyfinAudioPlayerScreen(
                 autoKaraokeDoneForSession = true
                 isKaraokeMode = !isKaraokeMode
             },
+            toggleScreenOff = {
+                isScreenOff = !isScreenOff
+            },
             canChangeSpeed = false,
             isKaraokeEnabled = isKaraokeMode,
+            isScreenOff = isScreenOff,
         ),
     )
 

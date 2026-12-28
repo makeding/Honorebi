@@ -592,10 +592,19 @@ fun MainRootScreen(
                     audioNext = null
                 }
             }
+            LaunchedEffect(remoteControlViewModel.sleepTimerManager) {
+                remoteControlViewModel.sleepTimerManager.expiredEvents.collect {
+                    if (state.playbackState.isPlaybackActive) {
+                        state.playbackState.reset()
+                        showToast(context.getString(R.string.player_sleep_timer_expired_toast))
+                    }
+                }
+            }
             CompositionLocalProvider(
                 LocalUpgradeSpotlightTargets provides spotlightTargets,
                 LocalUpgradeTourActive provides isUpgradeTourActive,
                 LocalShowToast provides showToast,
+                com.beeregg2001.komorebi.media.LocalSleepTimerManager provides remoteControlViewModel.sleepTimerManager,
             ) {
                 val remoteVolumeControlMode by settingsViewModel.remoteVolumeControlMode.collectAsState()
                 RootSystemMediaSessionHost(
@@ -605,6 +614,7 @@ fun MainRootScreen(
                     isPlaybackSwitching = state.playbackState.playbackPhase is PlaybackPhase.Switching,
                     remoteControlClient = remoteControlViewModel.client,
                     jellyfinRemoteControlClient = remoteControlViewModel.jellyfinClient,
+                    sleepTimerManager = remoteControlViewModel.sleepTimerManager,
                     remoteVolumeControlMode = remoteVolumeControlMode,
                     backgroundAudioPlaybackEnabled = backgroundAudioPlaybackEnabled,
                     isDeviceInteractive = appWakeState.isInteractive,

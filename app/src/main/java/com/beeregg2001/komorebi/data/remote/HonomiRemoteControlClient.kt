@@ -93,6 +93,10 @@ sealed interface HonomiRemoteCommand {
     data object CyclePlaybackSpeed : HonomiRemoteCommand
     data object ToggleKaraoke : HonomiRemoteCommand
     data object ToggleLCrop : HonomiRemoteCommand
+    data object TakeCapture : HonomiRemoteCommand
+    data object ToggleComment : HonomiRemoteCommand
+    data object ToggleScreenOff : HonomiRemoteCommand
+    data class SetSleepTimer(val mode: String, val minutes: Int? = null) : HonomiRemoteCommand
     data class DataBroadcastKey(val key: String) : HonomiRemoteCommand
 }
 
@@ -169,6 +173,20 @@ internal fun parseHonomiRemoteCommand(gson: Gson, text: String): HonomiRemoteCom
         "CyclePlaybackSpeed" -> HonomiRemoteCommand.CyclePlaybackSpeed
         "ToggleKaraoke" -> HonomiRemoteCommand.ToggleKaraoke
         "ToggleLCrop" -> HonomiRemoteCommand.ToggleLCrop
+        "TakeCapture" -> HonomiRemoteCommand.TakeCapture
+        "ToggleComment" -> HonomiRemoteCommand.ToggleComment
+        "ToggleScreenOff" -> HonomiRemoteCommand.ToggleScreenOff
+        "SetSleepTimer" -> {
+            val mode = command.get("mode")?.asString
+            val minutes = command.get("minutes")?.takeUnless { it.isJsonNull }?.asInt
+            if (mode == "Off" || mode == "EndOfProgram") {
+                HonomiRemoteCommand.SetSleepTimer(mode, null)
+            } else if (mode == "Minutes" && minutes != null && minutes in 1..360) {
+                HonomiRemoteCommand.SetSleepTimer(mode, minutes)
+            } else {
+                null
+            }
+        }
         "DataBroadcastKey" -> {
             val key = command.get("key")?.asString
             if (key != null && key in VALID_DATA_BROADCAST_KEYS) {
@@ -406,6 +424,10 @@ class HonomiRemoteControlClient @Inject constructor(
         isDataBroadcastingActive: Boolean = false,
         isKaraokeEnabled: Boolean = false,
         isLCropEnabled: Boolean = false,
+        isCommentEnabled: Boolean? = null,
+        isScreenOff: Boolean = false,
+        sleepTimerMode: String = "Off",
+        sleepTimerRemainingSeconds: Int? = null,
         hasPrevious: Boolean = false,
         hasNext: Boolean = false,
         volumeLevel: Int? = null,
@@ -437,7 +459,8 @@ class HonomiRemoteControlClient @Inject constructor(
                             "EnableTemporaryNHKHide", "VolumeUp", "VolumeDown", "VolumeMute", "SetVolume",
                             "SelectSource", "CycleAudioTrack", "ToggleSubtitle",
                             "CycleSubtitleLanguage", "SetPlaybackSpeed", "CyclePlaybackSpeed",
-                            "ToggleKaraoke", "ToggleLCrop", "DataBroadcastKey",
+                            "ToggleKaraoke", "ToggleLCrop", "TakeCapture", "ToggleComment",
+                            "ToggleScreenOff", "SetSleepTimer", "DataBroadcastKey",
                         ).forEach { add(it) }
                     })
                 })
@@ -480,6 +503,10 @@ class HonomiRemoteControlClient @Inject constructor(
                 addProperty("is_data_broadcasting_active", isDataBroadcastingActive)
                 addProperty("is_karaoke_enabled", isKaraokeEnabled)
                 addProperty("is_l_crop_enabled", isLCropEnabled)
+                isCommentEnabled?.let { addProperty("is_comment_enabled", it) }
+                addProperty("is_screen_off", isScreenOff)
+                addProperty("sleep_timer_mode", sleepTimerMode)
+                sleepTimerRemainingSeconds?.let { addProperty("sleep_timer_remaining_seconds", it) }
                 addProperty("has_previous", hasPrevious)
                 addProperty("has_next", hasNext)
                 // チャプターが空の録画 (CM 判定なし) では、進捗バー側で「チャプターあり」と誤認しないよう配列ごと省く。

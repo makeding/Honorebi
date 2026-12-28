@@ -10,6 +10,13 @@
     <string name="player_hide">非表示</string>
     <string name="player_capture">キャプチャ</string>
     <string name="player_save_server">サーバー保存</string>
+    <string name="player_sleep_timer_title">スリープタイマー</string>
+    <string name="player_sleep_timer_off">オフ</string>
+    <string name="player_sleep_timer_minutes">%1$d分</string>
+    <string name="player_sleep_timer_end_of_program">番組終了時</string>
+    <string name="player_sleep_timer_set_toast">スリープタイマー: %1$s</string>
+    <string name="player_sleep_timer_cancelled_toast">スリープタイマーを解除しました</string>
+    <string name="player_sleep_timer_expired_toast">おやすみなさい。再生を停止しました</string>
     <string name="player_small_screen">小画面</string>
     <string name="player_screen_off">画面オフ</string>
     <string name="player_audio_only">音声のみ</string>

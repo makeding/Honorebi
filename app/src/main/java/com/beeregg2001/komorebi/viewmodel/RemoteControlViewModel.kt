@@ -8,6 +8,7 @@ import com.beeregg2001.komorebi.data.repository.jellyfin.JellyfinClientRepositor
 import com.beeregg2001.komorebi.data.SettingsRepository
 import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinVodItem
 import com.beeregg2001.komorebi.data.api.jellyfin.toServerConfig
+import com.beeregg2001.komorebi.media.SleepTimerManager
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 
@@ -17,6 +18,7 @@ class RemoteControlViewModel @Inject constructor(
     val jellyfinClient: JellyfinRemoteControlClient,
     val jellyfinRepository: JellyfinClientRepository,
     val settingsRepository: SettingsRepository,
+    val sleepTimerManager: SleepTimerManager,
 ) : ViewModel() {
     init {
         client.start(viewModelScope)

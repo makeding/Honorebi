@@ -10,6 +10,13 @@
     <string name="player_hide">隱藏</string>
     <string name="player_capture">擷取畫面</string>
     <string name="player_save_server">儲存至伺服器</string>
+    <string name="player_sleep_timer_title">睡眠定時</string>
+    <string name="player_sleep_timer_off">關閉</string>
+    <string name="player_sleep_timer_minutes">%1$d 分鐘</string>
+    <string name="player_sleep_timer_end_of_program">節目結束後</string>
+    <string name="player_sleep_timer_set_toast">睡眠定時：%1$s</string>
+    <string name="player_sleep_timer_cancelled_toast">已取消睡眠定時</string>
+    <string name="player_sleep_timer_expired_toast">晚安，已自動停止播放</string>
     <string name="player_small_screen">小窗</string>
     <string name="player_screen_off">關閉螢幕</string>
     <string name="player_audio_only">僅音訊</string>

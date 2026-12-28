@@ -496,6 +496,40 @@ fun LivePlayerScreen(
         activeSubtitleLanguages.map { HonomiRemoteSubtitleLanguage(id = it.id, displayName = it.displayName) }
     }
 
+    val sleepTimerManager = com.beeregg2001.komorebi.media.LocalSleepTimerManager.current
+    val sleepTimerState by (sleepTimerManager?.state ?: remember { kotlinx.coroutines.flow.MutableStateFlow(com.beeregg2001.komorebi.media.SleepTimerState()) }).collectAsState()
+    var lastLiveProgramKey by remember { mutableStateOf<Pair<String, String?>?>(null) }
+    LaunchedEffect(currentChannelItem.id, currentChannelItem.programPresent?.id) {
+        val currentKey = currentChannelItem.id to currentChannelItem.programPresent?.id
+        val previous = lastLiveProgramKey
+        if (
+            previous != null &&
+            previous.first == currentKey.first &&
+            previous.second != null &&
+            currentKey.second != null &&
+            previous.second != currentKey.second
+        ) {
+            sleepTimerManager?.notifyContentEnded()
+        }
+        lastLiveProgramKey = currentKey
+    }
+    val triggerLiveCapture: () -> Unit = {
+        val rootView = (uiContext as? android.app.Activity)?.window?.decorView
+        val surfaceView = com.beeregg2001.komorebi.util.CaptureFrameHelper.findVideoSurfaceView(rootView)
+        scope.launch {
+            val bytes = com.beeregg2001.komorebi.util.CaptureFrameHelper.captureJpeg(surfaceView, rootView)
+            if (bytes == null) {
+                onShowToast(uiContext.getString(R.string.live_screen_capture_failed))
+            } else {
+                livePlayerViewModel.uploadCapture(bytes) { result ->
+                    onShowToast(
+                        if (result.isSuccess) uiContext.getString(R.string.live_screen_capture_saved)
+                        else uiContext.getString(R.string.live_screen_capture_save_failed)
+                    )
+                }
+            }
+        }
+    }
     SystemMediaSession(
         player = mainPlayer,
         title = currentChannelItem.programPresent?.title ?: currentChannelItem.name,
@@ -516,6 +550,20 @@ fun LivePlayerScreen(
             toggleSubtitle = toggleLiveSubtitle,
             cycleSubtitleLanguage = toggleLiveSubtitleLanguage,
             toggleLCrop = toggleLiveLCrop,
+            takeCapture = triggerLiveCapture,
+            toggleComment = {
+                isCommentEnabled = !isCommentEnabled
+                onShowToast(
+                    String.format(
+                        uiContext.getString(R.string.appstrings_toast_comment_changed),
+                        if (isCommentEnabled) uiContext.getString(R.string.appstrings_state_show) else uiContext.getString(R.string.appstrings_state_hide)
+                    )
+                )
+            },
+            toggleScreenOff = {
+                if (!isScreenOff) onSubMenuToggle(false)
+                isScreenOff = !isScreenOff
+            },
             dispatchDataBroadcastKey = { key ->
                 dataBroadcastingInput.reset()
                 if (key == "data") {
@@ -540,6 +588,8 @@ fun LivePlayerScreen(
             subtitleLanguages = remoteSubtitleLanguages,
             canChangeSpeed = false,
             isLCropEnabled = ps.crop.isEnabled,
+            isCommentEnabled = isCommentEnabled,
+            isScreenOff = isScreenOff,
             isDataBroadcastingAvailable = isDataBroadcastingSupported && !ps.isDualDisplayMode,
             isDataBroadcastingActive = isDataBroadcastingActive,
         ),
@@ -1319,21 +1369,16 @@ fun LivePlayerScreen(
                 shouldCropLogo = shouldCropLogo,
                 onTifSourceSelect = if (hasTifSource) ({ isTifChannel = true; onSubMenuToggle(false) }) else null,
                 isTifSource = isTifChannel,
-                onCaptureClick = {
-                    val rootView = (uiContext as? android.app.Activity)?.window?.decorView
-                    val surfaceView = com.beeregg2001.komorebi.util.CaptureFrameHelper.findVideoSurfaceView(rootView)
-                    scope.launch {
-                        val bytes = com.beeregg2001.komorebi.util.CaptureFrameHelper.captureJpeg(surfaceView, rootView)
-                        if (bytes == null) {
-                            onShowToast(uiContext.getString(R.string.live_screen_capture_failed))
-                        } else {
-                            livePlayerViewModel.uploadCapture(bytes) { result ->
-                                onShowToast(
-                                    if (result.isSuccess) uiContext.getString(R.string.live_screen_capture_saved)
-                                    else uiContext.getString(R.string.live_screen_capture_save_failed)
-                                )
-                            }
-                        }
+                onCaptureClick = triggerLiveCapture,
+                sleepTimerLabel = sleepTimerState.formatLabel(uiContext),
+                onSleepTimerClick = sleepTimerManager?.let { manager ->
+                    {
+                        val next = manager.cyclePreset()
+                        val label = next.formatLabel(uiContext)
+                        onShowToast(
+                            if (label != null) uiContext.getString(R.string.player_sleep_timer_set_toast, label)
+                            else uiContext.getString(R.string.player_sleep_timer_cancelled_toast)
+                        )
                     }
                 },
                 onSourceSelect = { source, isDirect ->

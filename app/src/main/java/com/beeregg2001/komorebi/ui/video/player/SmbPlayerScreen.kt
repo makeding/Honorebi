@@ -755,12 +755,20 @@ private fun SmbPlayerContent(
                     isModernSettingsOpen = false
                 }
             },
+            toggleScreenOff = {
+                if (!isScreenOff) {
+                    onSubMenuToggle(false)
+                    isModernSettingsOpen = false
+                }
+                isScreenOff = !isScreenOff
+            },
             audioMode = state.currentAudioMode.name,
             isSubtitleEnabled = state.isSubtitleEnabled,
             subtitleLanguageId = subtitleLanguageId.toInt(),
             subtitleLanguages = remoteSubtitleLanguages,
             canChangeSpeed = true,
             isLCropEnabled = state.crop.isEnabled,
+            isScreenOff = isScreenOff,
         ),
     )
     UpdateRecordedCaptionState(captions, state.isSubtitleEnabled, subtitleLanguageId.toInt(), player) {

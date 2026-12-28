@@ -290,6 +290,23 @@ internal class SystemMediaSessionController(context: Context) {
         playbackStateChangedListener?.invoke()
     }
 
+    fun takeCapture() {
+        requireMainLooper()
+        remoteCapabilities()?.takeCapture?.invoke()
+    }
+
+    fun toggleComment() {
+        requireMainLooper()
+        remoteCapabilities()?.toggleComment?.invoke()
+        playbackStateChangedListener?.invoke()
+    }
+
+    fun toggleScreenOff() {
+        requireMainLooper()
+        remoteCapabilities()?.toggleScreenOff?.invoke()
+        playbackStateChangedListener?.invoke()
+    }
+
     fun dispatchDataBroadcastKey(key: String) {
         requireMainLooper()
         remoteCapabilities()?.dispatchDataBroadcastKey?.invoke(key)
@@ -327,6 +344,8 @@ internal class SystemMediaSessionController(context: Context) {
             isDataBroadcastingActive = capabilities?.isDataBroadcastingActive == true,
             isKaraokeEnabled = capabilities?.isKaraokeEnabled == true,
             isLCropEnabled = capabilities?.isLCropEnabled == true,
+            isCommentEnabled = capabilities?.isCommentEnabled,
+            isScreenOff = capabilities?.isScreenOff == true,
             hasPrevious = player.hasPreviousMediaItem(),
             hasNext = player.hasNextMediaItem(),
         )
@@ -379,6 +398,9 @@ data class RemotePlaybackCapabilities(
     val cyclePlaybackSpeed: (() -> Unit)? = null,
     val toggleKaraoke: (() -> Unit)? = null,
     val toggleLCrop: (() -> Unit)? = null,
+    val takeCapture: (() -> Unit)? = null,
+    val toggleComment: (() -> Unit)? = null,
+    val toggleScreenOff: (() -> Unit)? = null,
     val dispatchDataBroadcastKey: ((String) -> Unit)? = null,
     // 追いかけ再生では ExoPlayer の duration が使えないため、再生画面が算出した長さを渡す
     val durationOverrideMs: Long? = null,
@@ -394,6 +416,8 @@ data class RemotePlaybackCapabilities(
     val isDataBroadcastingActive: Boolean = false,
     val isKaraokeEnabled: Boolean = false,
     val isLCropEnabled: Boolean = false,
+    val isCommentEnabled: Boolean? = null,
+    val isScreenOff: Boolean = false,
     val hasPrevious: Boolean = false,
     val hasNext: Boolean = false,
 )
@@ -421,6 +445,8 @@ internal data class RemotePlaybackState(
     val isDataBroadcastingActive: Boolean = false,
     val isKaraokeEnabled: Boolean = false,
     val isLCropEnabled: Boolean = false,
+    val isCommentEnabled: Boolean? = null,
+    val isScreenOff: Boolean = false,
     val hasPrevious: Boolean = false,
     val hasNext: Boolean = false,
 )

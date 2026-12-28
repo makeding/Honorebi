@@ -147,6 +147,8 @@ fun VideoTopSubMenuUI(
     onPiPRequested: () -> Unit = {},
     onScreenOff: () -> Unit = {},
     onCaptureClick: (() -> Unit)? = null,
+    sleepTimerLabel: String? = null,
+    onSleepTimerClick: (() -> Unit)? = null,
     capabilities: PlaybackUiCapabilities = PlaybackUiCapabilities.Recorded,
 ) {
     val colors = KomorebiTheme.colors
@@ -519,6 +521,14 @@ fun VideoTopSubMenuUI(
                     style = RecordedPlayerMenuTileStyle,
                     modifier = Modifier.focusProperties { down = FocusRequester.Cancel },
                 )
+                if (onSleepTimerClick != null) {
+                    PlayerSleepTimerTile(
+                        sleepTimerLabel = sleepTimerLabel,
+                        onClick = onSleepTimerClick,
+                        style = RecordedPlayerMenuTileStyle,
+                        modifier = Modifier.focusProperties { down = FocusRequester.Cancel },
+                    )
+                }
                 if (displaySettingsIntent != null) {
                     VideoMenuTileItem(
                         title = stringResource(R.string.video_library_2ded75781cf0),

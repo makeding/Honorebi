@@ -10,6 +10,13 @@
     <string name="player_hide">Hide</string>
     <string name="player_capture">Capture</string>
     <string name="player_save_server">Save to Server</string>
+    <string name="player_sleep_timer_title">Sleep Timer</string>
+    <string name="player_sleep_timer_off">Off</string>
+    <string name="player_sleep_timer_minutes">%1$d min</string>
+    <string name="player_sleep_timer_end_of_program">End of Program</string>
+    <string name="player_sleep_timer_set_toast">Sleep timer: %1$s</string>
+    <string name="player_sleep_timer_cancelled_toast">Sleep timer cancelled</string>
+    <string name="player_sleep_timer_expired_toast">Good night — playback has stopped</string>
     <string name="player_small_screen">Mini Player</string>
     <string name="player_screen_off">Screen Off</string>
     <string name="player_audio_only">Audio Only</string>
