@@ -1,5 +1,6 @@
 package com.beeregg2001.komorebi
 
+import android.app.ActivityManager
 import android.app.Application
 import android.os.Build
 import androidx.hilt.work.HiltWorkerFactory
@@ -58,7 +59,7 @@ class MainApplication : Application(), Configuration.Provider, ImageLoaderFactor
             }
             .memoryCache {
                 MemoryCache.Builder(this)
-                    .maxSizeBytes(IMAGE_MEMORY_CACHE_SIZE_BYTES)
+                    .maxSizeBytes(resolveImageMemoryCacheSizeBytes())
                     .build()
             }
             .diskCache {
@@ -121,13 +122,38 @@ class MainApplication : Application(), Configuration.Provider, ImageLoaderFactor
         }
     }
 
-    private companion object {
+    private fun resolveImageMemoryCacheSizeBytes(): Int {
+        val activityManager = getSystemService(ActivityManager::class.java)
+        return if (activityManager != null) {
+            computeImageMemoryCacheSizeBytes(
+                isLowRamDevice = activityManager.isLowRamDevice,
+                memoryClassMb = activityManager.memoryClass,
+            )
+        } else {
+            LOW_RAM_IMAGE_MEMORY_CACHE_SIZE_BYTES
+        }
+    }
+
+    internal companion object {
         const val RECORD_SYNC_SCHEDULE_DELAY_MS = 10_000L
         const val IMAGE_CACHE_DIRECTORY = "image_cache"
-        const val IMAGE_MEMORY_CACHE_SIZE_BYTES = 12 * 1024 * 1024
+        const val LOW_RAM_IMAGE_MEMORY_CACHE_SIZE_BYTES = 12 * 1024 * 1024
+        const val STANDARD_IMAGE_MEMORY_CACHE_SIZE_BYTES = 32 * 1024 * 1024
+        const val MEDIUM_IMAGE_MEMORY_CACHE_SIZE_BYTES = 36 * 1024 * 1024
+        const val HIGH_IMAGE_MEMORY_CACHE_SIZE_BYTES = 48 * 1024 * 1024
         const val IMAGE_DISK_CACHE_SIZE_BYTES = 32L * 1024 * 1024
         const val CHANNEL_LOGO_CACHE_DIRECTORY = "channel_logo_cache"
         const val CHANNEL_LOGO_MEMORY_CACHE_SIZE_BYTES = 4 * 1024 * 1024
         const val CHANNEL_LOGO_DISK_CACHE_SIZE_BYTES = 24L * 1024 * 1024
+
+        internal fun computeImageMemoryCacheSizeBytes(
+            isLowRamDevice: Boolean,
+            memoryClassMb: Int,
+        ): Int = when {
+            isLowRamDevice || memoryClassMb <= 128 -> LOW_RAM_IMAGE_MEMORY_CACHE_SIZE_BYTES
+            memoryClassMb >= 512 -> HIGH_IMAGE_MEMORY_CACHE_SIZE_BYTES
+            memoryClassMb >= 256 -> MEDIUM_IMAGE_MEMORY_CACHE_SIZE_BYTES
+            else -> STANDARD_IMAGE_MEMORY_CACHE_SIZE_BYTES
+        }
     }
 }

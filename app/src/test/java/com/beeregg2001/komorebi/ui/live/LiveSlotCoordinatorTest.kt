@@ -88,12 +88,14 @@ class LiveSlotCoordinatorTest {
         val listeners = mutableListOf<LiveSlotPlayerListener>()
         var playCalls = 0
         var pauseCalls = 0
+        var stopCalls = 0
         var reprepareCalls = 0
         var lastVolume: Float? = null
         var released = false
 
         override fun play() { playCalls++ }
         override fun pause() { pauseCalls++ }
+        override fun stop() { stopCalls++ }
         override fun reprepare(playWhenReady: Boolean) { reprepareCalls++ }
         override fun setVolume(volume: Float) { lastVolume = volume }
         override fun addListener(listener: LiveSlotPlayerListener) { listeners.add(listener) }
@@ -301,6 +303,39 @@ class LiveSlotCoordinatorTest {
             assertEquals(listOf("gr1", "gr3"), committed)
             assertEquals(listOf("gr1", "gr3"), backend.resolvedChannels)
             assertEquals("gr3", coordinator.currentChannel?.id)
+        } finally {
+            coordinator.stop("test")
+            coordinator.close()
+            scope.cancel()
+        }
+    }
+
+    @Test
+    fun channelSwitchImmediatelyMutesAndPausesOutgoingPlayerBeforeDebounceCompletes() = runBlocking {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+        val backend = FakeBackend()
+        val debounceGate = CompletableDeferred<Unit>()
+        val coordinator = createCoordinator(
+            scope = scope,
+            backend = backend,
+            debounceSwitchMs = 100L,
+            delayFn = { ms -> if (ms == 100L) debounceGate.await() },
+        )
+        try {
+            coordinator.play(testChannel("gr1"), StreamSource.KONOMITV, false, defaultQuality)
+            val outgoing = backend.createdRuntimes.single()
+            assertNull(outgoing.lastVolume)
+            assertEquals(0, outgoing.pauseCalls)
+
+            // Initiate switch while debounce gate holds resolve.
+            coordinator.play(testChannel("gr2"), StreamSource.KONOMITV, false, defaultQuality)
+            assertEquals(0f, outgoing.lastVolume)
+            assertTrue(outgoing.pauseCalls >= 1)
+            assertTrue(coordinator.hasActiveRuntime())
+
+            debounceGate.complete(Unit)
+            assertTrue(outgoing.stopCalls >= 1)
+            assertEquals("gr2", coordinator.currentChannel?.id)
         } finally {
             coordinator.stop("test")
             coordinator.close()

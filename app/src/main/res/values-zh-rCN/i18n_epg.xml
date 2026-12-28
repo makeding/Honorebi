@@ -37,4 +37,12 @@
     <string name="epg_search">搜索节目</string>
     <string name="epg_paid">付费</string>
     <string name="epg_none_parenthesized">(无)</string>
+    <string name="epg_load_error_title">无法加载节目表</string>
+    <string name="epg_load_error_reason_default">请检查服务器连接后重试。</string>
+    <string name="epg_empty_title">暂无可显示的节目表数据</string>
+    <string name="epg_empty_hint">请尝试切换广播类型或重新加载。</string>
+    <string name="epg_retry">重试</string>
+    <string name="epg_reload">重新加载</string>
+    <string name="reserve_load_error_title">无法加载录像预约</string>
+    <string name="reserve_conditions_load_error_title">无法加载自动预约条件</string>
 </resources>

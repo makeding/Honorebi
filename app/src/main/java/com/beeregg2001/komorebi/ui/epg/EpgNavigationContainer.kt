@@ -59,9 +59,10 @@ import com.beeregg2001.komorebi.viewmodel.UiSearchResultItem
 import com.beeregg2001.komorebi.ui.theme.KomorebiTheme
 import com.beeregg2001.komorebi.ui.video.components.RecordSearchHistoryDropdown
 import com.beeregg2001.komorebi.viewmodel.SettingsViewModel
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.yield
+import kotlinx.coroutines.withTimeoutOrNull
 import java.time.OffsetDateTime
 
 @RequiresApi(Build.VERSION_CODES.O)
@@ -98,6 +99,7 @@ fun EpgNavigationContainer(
 ) {
     val scope = rememberCoroutineScope()
     val colors = KomorebiTheme.colors
+    val latestUiState by rememberUpdatedState(uiState)
 
 //    val timeFormat by settingsViewModel.timeFormat.collectAsState()
 
@@ -167,15 +169,15 @@ fun EpgNavigationContainer(
             wasProgramSelected = true
         } else if (wasProgramSelected) {
             wasProgramSelected = false
-            delay(150)
+            awaitNextFrame()
             if (activeSearchQuery.isNotEmpty()) {
                 if (searchResults.isNotEmpty()) {
-                    searchResultsListRequester.safeRequestFocus("DetailToSearchResult")
+                    searchResultsListRequester.safeRequestFocusWithRetry("DetailToSearchResult")
                 } else {
-                    searchResultsBackButtonRequester.safeRequestFocus("DetailToSearchEmpty")
+                    searchResultsBackButtonRequester.safeRequestFocusWithRetry("DetailToSearchEmpty")
                 }
             } else {
-                gridFocusRequester.safeRequestFocus("DetailToGrid")
+                gridFocusRequester.safeRequestFocusWithRetry("DetailToGrid")
             }
         }
     }
@@ -220,10 +222,10 @@ fun EpgNavigationContainer(
         if (activeSearchQuery.isNotEmpty()) {
             wasSearching = true
         } else if (activeSearchQuery.isEmpty() && wasSearching) {
-            delay(300)
+            awaitNextFrame()
             if (!searchButtonRequester.safeRequestFocusWithRetry(
                     tag = "BackFromSearch",
-                    maxRetries = 2,
+                    maxRetries = 4,
                     delayMillis = 50
                 )
             ) {
@@ -237,13 +239,13 @@ fun EpgNavigationContainer(
         if (activeSearchQuery.isNotEmpty()) {
             if (isSearching) {
                 awaitNextFrame()
-                searchResultsBackButtonRequester.safeRequestFocus("Searching_BackBtn")
+                searchResultsBackButtonRequester.safeRequestFocusWithRetry("Searching_BackBtn")
             } else {
-                delay(150)
+                awaitNextFrame()
                 if (searchResults.isNotEmpty()) {
-                    searchResultsListRequester.safeRequestFocus("SearchResults_List")
+                    searchResultsListRequester.safeRequestFocusWithRetry("SearchResults_List")
                 } else {
-                    searchResultsBackButtonRequester.safeRequestFocus("SearchResults_Empty")
+                    searchResultsBackButtonRequester.safeRequestFocusWithRetry("SearchResults_Empty")
                 }
             }
         }
@@ -296,8 +298,13 @@ fun EpgNavigationContainer(
                             val now = OffsetDateTime.now()
                             onUpdateTargetTime(now)
 
-                            delay(400)
-                            gridFocusRequester.safeRequestFocus("EpgNav_JumpNow")
+                            withTimeoutOrNull(400L) {
+                                snapshotFlow { latestUiState }
+                                    .drop(1)
+                                    .first { it is EpgUiState.Success }
+                            }
+                            awaitNextFrame()
+                            gridFocusRequester.safeRequestFocusWithRetry("EpgNav_JumpNow")
                             isInternalJumping = false
                         }
                     },
@@ -568,8 +575,13 @@ fun EpgNavigationContainer(
 
                         onUpdateTargetTime(selectedTime)
 
-                        delay(400)
-                        gridFocusRequester.safeRequestFocus("EpgNav_JumpSelect")
+                        withTimeoutOrNull(400L) {
+                            snapshotFlow { latestUiState }
+                                .drop(1)
+                                .first { it is EpgUiState.Success }
+                        }
+                        awaitNextFrame()
+                        gridFocusRequester.safeRequestFocusWithRetry("EpgNav_JumpSelect")
                         isInternalJumping = false
                     }
                 },

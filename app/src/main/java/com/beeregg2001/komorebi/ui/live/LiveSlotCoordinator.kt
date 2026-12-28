@@ -34,6 +34,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel as CoroutineChannel
@@ -176,6 +178,7 @@ internal interface LiveSlotRuntimeHandle {
     val hasPlayerError: Boolean
     fun play()
     fun pause()
+    fun stop()
     fun reprepare(playWhenReady: Boolean)
     fun setVolume(volume: Float)
     fun addListener(listener: LiveSlotPlayerListener)
@@ -197,6 +200,7 @@ internal class ExoLiveSlotRuntimeHandle(
 
     override fun play() = runtime.play()
     override fun pause() = runtime.pause()
+    override fun stop() = runtime.stop()
     override fun reprepare(playWhenReady: Boolean) = runtime.reprepare(playWhenReady)
     override fun setVolume(volume: Float) {
         runtime.player.volume = volume
@@ -375,6 +379,8 @@ internal class LiveSlotCoordinator(
     private val playbackMutex = Mutex()
     private val playbackHealth = LivePlaybackHealth()
     private val hdrToneMappingRecoveryRunning = AtomicBoolean(false)
+    private val runtimeReleaseScope = CoroutineScope(SupervisorJob() + mainDispatcher)
+    private var pendingRuntimeReleaseJob: Job? = null
 
     private var runtimeStateJob: Job? = null
     private var subtitleConsumerJob: Job? = null
@@ -547,17 +553,28 @@ internal class LiveSlotCoordinator(
             _playerError.value = null
             _playerErrorIsCapabilityRelated.value = false
         }
+        // Silence outgoing audio immediately on channel switch for crisp zapping feedback.
+        muteAndPauseHandle(activeRuntimeHandle, stopStream = !preserveExistingPlayback)
+
         if (!preserveExistingPlayback) {
             behavior.onBeforeStop()
             behavior.onChannelChanged(channel)
             _currentChannel = channel
+            _player.value = null
+            clearRuntimeState()
+            activeRuntimeHandle = null
         }
         behavior.onChannelRequested(channel, token, preserveExistingPlayback)
 
         playbackHealth.reset()
-        val run = slotController.begin(releaseExistingPlayback = !preserveExistingPlayback)
-        if (!preserveExistingPlayback) {
-            activeRuntimeHandle = null
+        val run = if (preserveExistingPlayback) {
+            slotController.begin(releaseExistingPlayback = false)
+        } else {
+            val (nextRun, detachedRuntime) = slotController.beginDetachingRuntime()
+            if (detachedRuntime != null) {
+                scheduleDeferredRuntimeRelease(detachedRuntime)
+            }
+            nextRun
         }
         val job = scope.launch(ioDispatcher, start = CoroutineStart.LAZY) {
             try {
@@ -575,6 +592,7 @@ internal class LiveSlotCoordinator(
                             reason = if (shouldDebounce) "channel_switch" else "start_$label",
                             endSession = false,
                             releaseSlot = false,
+                            deferRuntimeRelease = true,
                         )
                         behavior.onChannelChanged(channel)
                         _currentChannel = channel
@@ -608,6 +626,7 @@ internal class LiveSlotCoordinator(
                     val (audioOutputMode, hdrRenderMode) = backend.loadPlaybackPreferences()
                     if (!channelSessions.isCurrent(token)) return@withCreatedResource
                     withContext(mainDispatcher) {
+                        awaitPendingRuntimeRelease()
                         if (!channelSessions.isCurrent(token)) return@withContext
                         val handle = backend.createRuntime(
                             channel = channel,
@@ -698,8 +717,37 @@ internal class LiveSlotCoordinator(
         job.start()
     }
 
+    private fun muteAndPauseHandle(handle: LiveSlotRuntimeHandle?, stopStream: Boolean = false) {
+        if (handle == null) return
+        runCatching { handle.setVolume(0f) }
+        runCatching { handle.pause() }
+        if (stopStream) {
+            runCatching { handle.stop() }
+        }
+    }
+
+    private fun scheduleDeferredRuntimeRelease(runtime: PlayerRuntime) {
+        val previousJob = pendingRuntimeReleaseJob
+        pendingRuntimeReleaseJob = runtimeReleaseScope.launch {
+            previousJob?.join()
+            withContext(NonCancellable) {
+                runCatching { runtime.release() }
+                    .onFailure { logWarn("$label deferred runtime release failed", it) }
+            }
+        }
+    }
+
+    private suspend fun awaitPendingRuntimeRelease() {
+        val job = pendingRuntimeReleaseJob ?: return
+        job.join()
+        if (pendingRuntimeReleaseJob === job) {
+            pendingRuntimeReleaseJob = null
+        }
+    }
+
     fun stop(reason: String) {
         endSession()
+        muteAndPauseHandle(activeRuntimeHandle, stopStream = true)
         slotController.stop(reason)
         stopSafely(reason = reason, endSession = false, releaseSlot = false)
     }
@@ -709,8 +757,10 @@ internal class LiveSlotCoordinator(
         endSession: Boolean = true,
         releaseSlot: Boolean = true,
         preserveTerminalStatus: Boolean = false,
+        deferRuntimeRelease: Boolean = false,
     ) {
         behavior.onBeforeStop()
+        muteAndPauseHandle(activeRuntimeHandle, stopStream = deferRuntimeRelease)
         logWarn(
             "Stopping $label playback: reason=$reason, " +
                 "player=${_player.value != null}, channel=${_currentChannel?.displayChannelId}, " +
@@ -721,7 +771,16 @@ internal class LiveSlotCoordinator(
         clearRuntimeState()
         rawMmtsLayerController?.reset()
         activeRuntimeHandle = null
-        if (releaseSlot) slotController.stop(reason) else slotController.releasePlayback(reason)
+        if (releaseSlot) {
+            slotController.stop(reason)
+        } else if (deferRuntimeRelease) {
+            val detachedRuntime = slotController.detachPlayback(reason)
+            if (detachedRuntime != null) {
+                scheduleDeferredRuntimeRelease(detachedRuntime)
+            }
+        } else {
+            slotController.releasePlayback(reason)
+        }
         behavior.onStopPollingIfIdle()
         captionFence.reset()
         b62SubtitleSamples.clearPending()

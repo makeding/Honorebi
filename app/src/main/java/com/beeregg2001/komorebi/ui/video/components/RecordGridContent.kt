@@ -24,6 +24,7 @@ import androidx.paging.compose.itemKey
 import com.beeregg2001.komorebi.common.safeRequestFocusWithRetry
 import com.beeregg2001.komorebi.data.model.RecordedProgram
 import com.beeregg2001.komorebi.ui.components.RecordedCard
+import com.beeregg2001.komorebi.ui.focus.awaitNextFrame
 import com.beeregg2001.komorebi.ui.theme.KomorebiTheme
 import com.beeregg2001.komorebi.ui.video.FocusTicket
 import com.beeregg2001.komorebi.ui.video.FocusTicketManager
@@ -147,8 +148,8 @@ fun RecordGridContent(
 
                 LaunchedEffect(targetGeneration) {
                     val generation = targetGeneration ?: return@LaunchedEffect
-                    // 🌟 修正4: スクロールやレイアウトが完了するのを少し待ってから確実にフォーカスを要求する
-                    delay(100)
+                    // 🌟 修正4: レイアウト完了フレームを待ってから確実にフォーカスを要求する
+                    awaitNextFrame()
                     ticketManager.restore(FocusTicket.TARGET_ID, generation, specificRequester, "Ticket_TARGET_ID_Grid")
                 }
 

@@ -46,6 +46,49 @@ class EpgDrawer(
     //   dashPathEffect は予約枠のある番組ごと・毎フレーム生成されていた。
     private val reserveDashEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 5f), 0f)
 
+    // ★ 最適化: ジャンルごとの水平グラデーション Brush を [1f, cwPx - 1f] のローカル座標でキャッシュし、
+    //   各セルは translate(left = x) 内で描画することで毎セル・毎フレームの Shader 生成をゼロにする。
+    private enum class CellBgVariant { NORMAL, PAST, PARTIAL, DUPLICATED }
+
+    private data class GenreBrushKey(
+        val majorGenre: String?,
+        val isPast: Boolean,
+        val isDarkTheme: Boolean,
+        val variant: CellBgVariant,
+        val isFocusedOverlay: Boolean,
+    )
+
+    private val genreBrushCache = HashMap<GenreBrushKey, Brush>(64)
+
+    internal val cachedGenreBrushCount: Int
+        get() = genreBrushCache.size
+
+    private fun getOrCreateGenreBrush(
+        majorGenre: String?,
+        genreColor: Color,
+        bgColor: Color,
+        isPast: Boolean,
+        isDarkTheme: Boolean,
+        variant: CellBgVariant,
+        isFocusedOverlay: Boolean,
+    ): Brush {
+        val key = GenreBrushKey(majorGenre, isPast, isDarkTheme, variant, isFocusedOverlay)
+        return genreBrushCache.getOrPut(key) {
+            val startAlpha =
+                if (isPast) (if (isDarkTheme) 0.1f else 0.03f) else (if (isDarkTheme) 0.2f else 0.06f)
+            val endAlpha =
+                if (isPast) 0.0f else (if (isDarkTheme) 0.05f else 0.01f)
+            val baseColor = if (isFocusedOverlay) bgColor else bgColor.compositeOver(config.colorBg)
+            val startColor = genreColor.copy(alpha = startAlpha).compositeOver(baseColor)
+            val endColor = genreColor.copy(alpha = endAlpha).compositeOver(baseColor)
+            Brush.horizontalGradient(
+                colors = listOf(startColor, endColor),
+                startX = 1f,
+                endX = (config.cwPx - 1f).coerceAtLeast(2f),
+            )
+        }
+    }
+
     // ★ 最適化: フォーカス中番組の終了時刻の 1 件メモ。
     //   従来はフォーカス枠の描画で毎フレーム OffsetDateTime.parse() を呼んでおり、
     //   フォーカス移動アニメーション中に最も重い処理になっていた。
@@ -162,35 +205,35 @@ class EpgDrawer(
                                 if (!isEmpty) {
                                     val majorGenre = p.genres?.firstOrNull()?.major
                                     val genreColor = EpgUtils.getGenreColor(majorGenre)
-
-                                    val startAlpha =
-                                        if (isPast) (if (isDarkTheme) 0.1f else 0.03f) else (if (isDarkTheme) 0.2f else 0.06f)
-                                    val endAlpha =
-                                        if (isPast) 0.0f else (if (isDarkTheme) 0.05f else 0.01f)
-
-                                    val baseColor = bgColor.compositeOver(config.colorBg)
-                                    val startColor =
-                                        genreColor.copy(alpha = startAlpha).compositeOver(baseColor)
-                                    val endColor =
-                                        genreColor.copy(alpha = endAlpha).compositeOver(baseColor)
-
-                                    val gradientBrush = Brush.horizontalGradient(
-                                        colors = listOf(startColor, endColor),
-                                        startX = x + 1f,
-                                        endX = x + config.cwPx - 1f
+                                    val variant = when {
+                                        isPartial -> CellBgVariant.PARTIAL
+                                        isDuplicated -> CellBgVariant.DUPLICATED
+                                        isPast -> CellBgVariant.PAST
+                                        else -> CellBgVariant.NORMAL
+                                    }
+                                    val gradientBrush = getOrCreateGenreBrush(
+                                        majorGenre = majorGenre,
+                                        genreColor = genreColor,
+                                        bgColor = bgColor,
+                                        isPast = isPast,
+                                        isDarkTheme = isDarkTheme,
+                                        variant = variant,
+                                        isFocusedOverlay = false,
                                     )
 
-                                    drawRect(
-                                        brush = gradientBrush,
-                                        topLeft = Offset(x + 1f, py + 1f),
-                                        size = Size(config.cwPx - 2f, (ph - 2f).coerceAtLeast(0f))
-                                    )
+                                    translate(left = x) {
+                                        drawRect(
+                                            brush = gradientBrush,
+                                            topLeft = Offset(1f, py + 1f),
+                                            size = Size((config.cwPx - 2f).coerceAtLeast(0f), (ph - 2f).coerceAtLeast(0f))
+                                        )
 
-                                    drawRect(
-                                        color = genreColor,
-                                        topLeft = Offset(x + 1f, py + 1f),
-                                        size = Size(6f, (ph - 2f).coerceAtLeast(0f))
-                                    )
+                                        drawRect(
+                                            color = genreColor,
+                                            topLeft = Offset(1f, py + 1f),
+                                            size = Size(6f, (ph - 2f).coerceAtLeast(0f))
+                                        )
+                                    }
                                 } else {
                                     drawRect(
                                         color = bgColor,
@@ -387,32 +430,34 @@ class EpgDrawer(
                     if (!isEmpty) {
                         val majorGenre = p.genres?.firstOrNull()?.major
                         val genreColor = EpgUtils.getGenreColor(majorGenre)
-
-                        val startAlpha =
-                            if (isPast) (if (isDarkTheme) 0.1f else 0.03f) else (if (isDarkTheme) 0.2f else 0.06f)
-                        val endAlpha = if (isPast) 0.0f else (if (isDarkTheme) 0.05f else 0.01f)
-
-                        val baseColor = bgColor
-                        val startColor =
-                            genreColor.copy(alpha = startAlpha).compositeOver(baseColor)
-                        val endColor = genreColor.copy(alpha = endAlpha).compositeOver(baseColor)
-
-                        val gradientBrush = Brush.horizontalGradient(
-                            colors = listOf(startColor, endColor),
-                            startX = fx + 1f,
-                            endX = fx + config.cwPx - 1f
+                        val variant = when {
+                            isPartial -> CellBgVariant.PARTIAL
+                            isDuplicated -> CellBgVariant.DUPLICATED
+                            isPast -> CellBgVariant.PAST
+                            else -> CellBgVariant.NORMAL
+                        }
+                        val gradientBrush = getOrCreateGenreBrush(
+                            majorGenre = majorGenre,
+                            genreColor = genreColor,
+                            bgColor = bgColor,
+                            isPast = isPast,
+                            isDarkTheme = isDarkTheme,
+                            variant = variant,
+                            isFocusedOverlay = true,
                         )
 
-                        drawRect(
-                            brush = gradientBrush,
-                            topLeft = Offset(fx + 1f, fy + 1f),
-                            size = Size(config.cwPx - 2f, (fh - 2f).coerceAtLeast(0f))
-                        )
-                        drawRect(
-                            color = genreColor,
-                            topLeft = Offset(fx + 1f, fy + 1f),
-                            size = Size(6f, (fh - 2f).coerceAtLeast(0f))
-                        )
+                        translate(left = fx) {
+                            drawRect(
+                                brush = gradientBrush,
+                                topLeft = Offset(1f, fy + 1f),
+                                size = Size((config.cwPx - 2f).coerceAtLeast(0f), (fh - 2f).coerceAtLeast(0f))
+                            )
+                            drawRect(
+                                color = genreColor,
+                                topLeft = Offset(1f, fy + 1f),
+                                size = Size(6f, (fh - 2f).coerceAtLeast(0f))
+                            )
+                        }
                     } else {
                         drawRect(
                             color = bgColor,

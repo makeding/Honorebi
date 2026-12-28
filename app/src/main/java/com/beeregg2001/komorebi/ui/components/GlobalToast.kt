@@ -14,7 +14,12 @@ import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
@@ -34,6 +39,14 @@ fun GlobalToast(
     modifier: Modifier = Modifier,
 ) {
     val colors = KomorebiTheme.colors
+    var lastMessage by remember { mutableStateOf("") }
+    SideEffect {
+        if (message != null) {
+            lastMessage = message
+        }
+    }
+    val displayMessage = message ?: lastMessage
+
     AnimatedVisibility(
         visible = message != null,
         enter = fadeIn() + slideInVertically { it / 2 },
@@ -56,7 +69,7 @@ fun GlobalToast(
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    text = message.orEmpty(),
+                    text = displayMessage,
                     style = MaterialTheme.typography.titleMedium,
                     color = colors.textPrimary,
                     maxLines = 2,

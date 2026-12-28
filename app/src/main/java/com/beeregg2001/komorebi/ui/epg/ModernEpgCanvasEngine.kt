@@ -4,10 +4,12 @@ package com.beeregg2001.komorebi.ui.epg
 import androidx.compose.ui.res.stringResource
 import com.beeregg2001.komorebi.R
 
+import android.graphics.drawable.BitmapDrawable
 import android.os.Build
 import android.util.Log
 import android.view.KeyEvent as NativeKeyEvent
 import androidx.annotation.RequiresApi
+import androidx.core.graphics.drawable.toBitmap
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.*
 import androidx.compose.animation.expandVertically
@@ -30,28 +32,83 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.painter.BitmapPainter
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.input.key.*
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.tv.material3.*
 import coil.compose.rememberAsyncImagePainter
+import coil.imageLoader
+import coil.request.ImageRequest
+import coil.request.SuccessResult
 import com.beeregg2001.komorebi.data.model.EpgProgram
 import com.beeregg2001.komorebi.data.model.ReserveItem
 import com.beeregg2001.komorebi.ui.epg.engine.*
 import com.beeregg2001.komorebi.viewmodel.EpgUiState
 import com.beeregg2001.komorebi.common.safeRequestFocus
+import com.beeregg2001.komorebi.common.safeRequestFocusWithRetry
 import com.beeregg2001.komorebi.ui.components.rememberChannelLogoImageLoader
+import com.beeregg2001.komorebi.ui.focus.awaitNextFrame
 import com.beeregg2001.komorebi.ui.theme.KomorebiTheme
 import com.beeregg2001.komorebi.viewmodel.SettingsViewModel
 import java.time.Duration
 import java.time.OffsetDateTime
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
+
+private const val MAX_CACHED_GUIDE_PAINTERS = 48
+
+@RequiresApi(Build.VERSION_CODES.O)
+internal fun collectViewportGuideImageUrls(
+    uiChannels: List<UiChannel>,
+    scrollX: Float,
+    scrollY: Float,
+    viewportWidthPx: Float,
+    viewportHeightPx: Float,
+    timeAxisWidthPx: Float,
+    channelWidthPx: Float,
+    headerHeightPx: Float,
+    columnMargin: Int = 1,
+    verticalMarginRatio: Float = 0.35f,
+): Set<String> {
+    if (uiChannels.isEmpty() || channelWidthPx <= 0f || viewportWidthPx <= 0f || viewportHeightPx <= 0f) {
+        return emptySet()
+    }
+    val startCol = (((-scrollX) / channelWidthPx).toInt() - columnMargin).coerceAtLeast(0)
+    val endCol = (((-scrollX + viewportWidthPx - timeAxisWidthPx) / channelWidthPx).toInt() + columnMargin)
+        .coerceAtMost(uiChannels.lastIndex)
+    if (startCol > endCol) return emptySet()
+
+    val verticalMarginPx = viewportHeightPx * verticalMarginRatio
+    val visibleTopY = -scrollY - verticalMarginPx
+    val visibleBottomY = (viewportHeightPx - headerHeightPx - scrollY) + verticalMarginPx
+
+    val urls = LinkedHashSet<String>()
+    for (c in startCol..endCol) {
+        for (uiProg in uiChannels[c].uiPrograms) {
+            if (uiProg.topY + uiProg.height < visibleTopY) continue
+            if (uiProg.topY > visibleBottomY) break
+            if (uiProg.height <= 65f) continue
+            val url = uiProg.program.gguideImageUrl
+            if (!url.isNullOrBlank()) {
+                urls.add(url)
+            }
+        }
+    }
+    return urls
+}
 
 @RequiresApi(Build.VERSION_CODES.O)
 @Composable
@@ -112,10 +169,6 @@ fun ModernEpgCanvasEngine_Smooth(
         rememberAsyncImagePainter(model = url, imageLoader = channelLogoImageLoader)
     }
 
-    val guideImageUrls = (uiState as? EpgUiState.Success)?.data.orEmpty()
-        .flatMap { it.programs }.mapNotNull { it.gguideImageUrl }.distinct()
-    val guidePainters = guideImageUrls.associateWith { url -> rememberAsyncImagePainter(model = url) }
-
     val clockPainter = rememberVectorPainter(Icons.Default.Schedule)
     val reserveMap = remember(reserves) { reserves.associateBy { it.program.id } }
 
@@ -142,6 +195,8 @@ fun ModernEpgCanvasEngine_Smooth(
 
     var lastRequestedTargetTime by remember { mutableStateOf<OffsetDateTime?>(null) }
     var isNextUpdateSeamless by remember { mutableStateOf(false) }
+    val errorOrEmptyFocusRequester = remember { FocusRequester() }
+    val context = LocalContext.current
 
     BoxWithConstraints {
         val w = constraints.maxWidth.toFloat()
@@ -173,6 +228,66 @@ fun ModernEpgCanvasEngine_Smooth(
         val paidLabel = stringResource(R.string.epg_paid)
         val drawer = remember(config, textMeasurer, paidLabel) { EpgDrawer(config, textMeasurer, paidLabel) }
 
+        val guidePainters = remember { mutableStateMapOf<String, Painter>() }
+        val guideTargetWidthPx = remember(config.cwPx) {
+            (config.cwPx - 20f).toInt().coerceIn(64, 512)
+        }
+        val guideTargetHeightPx = remember(config.cwPx) {
+            (config.cwPx * 0.5f).toInt().coerceIn(64, 384)
+        }
+        val visibleGuideUrls by remember(epgState, config, w, h) {
+            derivedStateOf {
+                collectViewportGuideImageUrls(
+                    uiChannels = epgState.uiChannels,
+                    scrollX = epgState.targetScrollX,
+                    scrollY = epgState.targetScrollY,
+                    viewportWidthPx = w,
+                    viewportHeightPx = h,
+                    timeAxisWidthPx = config.twPx,
+                    channelWidthPx = config.cwPx,
+                    headerHeightPx = config.hhAreaPx,
+                )
+            }
+        }
+        LaunchedEffect(visibleGuideUrls, guideTargetWidthPx, guideTargetHeightPx) {
+            if (guidePainters.size > MAX_CACHED_GUIDE_PAINTERS) {
+                val evictKeys = guidePainters.keys.filter { it !in visibleGuideUrls }
+                for (key in evictKeys) {
+                    if (guidePainters.size <= MAX_CACHED_GUIDE_PAINTERS) break
+                    guidePainters.remove(key)
+                }
+            }
+            val missingUrls = visibleGuideUrls.filter { it !in guidePainters }
+            if (missingUrls.isEmpty()) return@LaunchedEffect
+            val imageLoader = context.imageLoader
+            val semaphore = Semaphore(4)
+            missingUrls.forEach { url ->
+                launch {
+                    semaphore.withPermit {
+                        val request = ImageRequest.Builder(context)
+                            .data(url)
+                            .size(guideTargetWidthPx, guideTargetHeightPx)
+                            .allowRgb565(true)
+                            .build()
+                        val result = imageLoader.execute(request)
+                        if (result is SuccessResult) {
+                            val bitmap = (result.drawable as? BitmapDrawable)?.bitmap
+                                ?: runCatching { result.drawable.toBitmap() }.getOrNull()
+                            if (bitmap != null) {
+                                guidePainters[url] = BitmapPainter(bitmap.asImageBitmap())
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        val isEpgError = uiState is EpgUiState.Error
+        val isEpgEmpty = uiState is EpgUiState.Success &&
+            !epgState.isCalculating &&
+            epgState.isInitialized &&
+            !epgState.hasData
+
         LaunchedEffect(w, h) { epgState.updateScreenSize(w, h) }
 
         LaunchedEffect(epgViewModel.epgRestoreTrigger) {
@@ -184,8 +299,8 @@ fun ModernEpgCanvasEngine_Smooth(
 
                 if (now - triggerTime < 1000L && targetCh != null && targetTime != null) {
                     epgState.restoreFocus(targetCh, targetTime)
-                    delay(150)
-                    gridFocusRequester.requestFocus()
+                    awaitNextFrame()
+                    gridFocusRequester.safeRequestFocusWithRetry("Epg_RestoreGrid")
                 }
                 epgViewModel.clearEpgFocus()
             }
@@ -217,9 +332,9 @@ fun ModernEpgCanvasEngine_Smooth(
         LaunchedEffect(isHeaderVisible, pendingHeaderFocusIndex) {
             if (isHeaderVisible && pendingHeaderFocusIndex != null) {
                 val index = pendingHeaderFocusIndex!!
-                delay(50)
-                if (index == -2) topTabFocusRequester.safeRequestFocus("Epg_TopTab")
-                else if (index in subTabFocusRequesters.indices) subTabFocusRequesters[index].safeRequestFocus(
+                awaitNextFrame()
+                if (index == -2) topTabFocusRequester.safeRequestFocusWithRetry("Epg_TopTab")
+                else if (index in subTabFocusRequesters.indices) subTabFocusRequesters[index].safeRequestFocusWithRetry(
                     "Epg_SubTab"
                 )
                 pendingHeaderFocusIndex = null
@@ -261,9 +376,14 @@ fun ModernEpgCanvasEngine_Smooth(
             epgState.targetAnimX, epgState.targetAnimY, epgState.targetAnimH, isJumping
         )
 
+        val currentTypeTabRequester = remember(visibleTabs, currentType, subTabFocusRequesters, jumpButtonFocusRequester) {
+            val idx = visibleTabs.indexOfFirst { it.second == currentType }
+            if (idx in subTabFocusRequesters.indices) subTabFocusRequesters[idx] else jumpButtonFocusRequester
+        }
+
         Column(modifier = Modifier.fillMaxSize()) {
             AnimatedVisibility(
-                visible = isHeaderVisible,
+                visible = isHeaderVisible || isEpgError || isEpgEmpty,
                 enter = expandVertically(),
                 exit = shrinkVertically()
             ) {
@@ -273,7 +393,7 @@ fun ModernEpgCanvasEngine_Smooth(
                     headerFocusRequester = headerFocusRequester,
                     jumpMenuFocusRequester = jumpButtonFocusRequester,
                     searchButtonFocusRequester = searchButtonFocusRequester,
-                    gridFocusRequester = gridFocusRequester,
+                    gridFocusRequester = if (isEpgError || isEpgEmpty) errorOrEmptyFocusRequester else gridFocusRequester,
                     subTabFocusRequesters = subTabFocusRequesters,
                     availableBroadcastingTypes = visibleTabs,
                     onEpgJumpMenuStateChanged = onEpgJumpMenuStateChanged,
@@ -285,6 +405,17 @@ fun ModernEpgCanvasEngine_Smooth(
             }
 
             var isContentFocused by remember { mutableStateOf(false) }
+
+            LaunchedEffect(isEpgError, isEpgEmpty) {
+                if (isEpgError || isEpgEmpty) {
+                    isHeaderVisible = true
+                    onContentReady()
+                    if (isContentFocused) {
+                        awaitNextFrame()
+                        errorOrEmptyFocusRequester.safeRequestFocusWithRetry("Epg_ErrorOrEmpty")
+                    }
+                }
+            }
 
             Box(
                 modifier = Modifier
@@ -444,10 +575,82 @@ fun ModernEpgCanvasEngine_Smooth(
                             })
                 }
 
-                if (uiState is EpgUiState.Loading || epgState.isCalculating || (!hasRenderedFirstFrame && !isJumping)) {
+                if (isEpgError) {
+                    val errorReason = (uiState as EpgUiState.Error).message
+                        .ifBlank { stringResource(R.string.epg_load_error_reason_default) }
+                    EpgStatusPanel(
+                        title = stringResource(R.string.epg_load_error_title),
+                        detail = errorReason,
+                        actionLabel = stringResource(R.string.epg_retry),
+                        actionFocusRequester = errorOrEmptyFocusRequester,
+                        upFocusRequester = currentTypeTabRequester,
+                        leftFocusRequester = mainTabFocusRequester,
+                        onAction = { epgViewModel.refreshEpgData() },
+                    )
+                } else if (isEpgEmpty) {
+                    EpgStatusPanel(
+                        title = stringResource(R.string.epg_empty_title),
+                        detail = stringResource(R.string.epg_empty_hint),
+                        actionLabel = stringResource(R.string.epg_reload),
+                        actionFocusRequester = errorOrEmptyFocusRequester,
+                        upFocusRequester = currentTypeTabRequester,
+                        leftFocusRequester = mainTabFocusRequester,
+                        onAction = { epgViewModel.refreshEpgData() },
+                    )
+                } else if (uiState is EpgUiState.Loading || epgState.isCalculating || (!hasRenderedFirstFrame && !isJumping)) {
                     EpgGridSkeleton()
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun EpgStatusPanel(
+    title: String,
+    detail: String,
+    actionLabel: String,
+    actionFocusRequester: FocusRequester,
+    upFocusRequester: FocusRequester,
+    leftFocusRequester: FocusRequester,
+    onAction: () -> Unit,
+) {
+    val colors = KomorebiTheme.colors
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = 48.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold,
+            color = colors.textPrimary,
+            textAlign = TextAlign.Center,
+        )
+        Spacer(Modifier.height(10.dp))
+        Text(
+            text = detail,
+            style = MaterialTheme.typography.bodyMedium,
+            color = colors.textSecondary,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.widthIn(max = 600.dp),
+        )
+        Spacer(Modifier.height(20.dp))
+        Button(
+            onClick = onAction,
+            modifier = Modifier
+                .focusRequester(actionFocusRequester)
+                .focusProperties {
+                    up = upFocusRequester
+                    left = leftFocusRequester
+                    right = FocusRequester.Cancel
+                    down = FocusRequester.Cancel
+                },
+        ) {
+            Text(text = actionLabel)
         }
     }
 }

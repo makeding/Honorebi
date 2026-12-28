@@ -17,7 +17,7 @@ class CloudflareAccessInterceptor @Inject constructor(
     override fun intercept(chain: Interceptor.Chain): Response {
         val request = chain.request()
         val snapshot = request.tag(CloudflareAccessConfiguration::class.java)
-            ?: settingsRepository.cloudflareAccessConfiguration.value
+            ?: settingsRepository.awaitCloudflareAccessConfigurationBlocking()
         val backend = request.tag(HeaderProfileBackend::class.java)?.id
         val headers = if (backend != null && snapshot.headerProfiles != null)
             snapshot.headerProfiles.headersFor(backend, request.url.toString())

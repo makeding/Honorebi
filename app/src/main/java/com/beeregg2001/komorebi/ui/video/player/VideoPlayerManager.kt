@@ -405,7 +405,7 @@ fun rememberManagedExoPlayer(
         val originalDataSourceFactory = buildRecordedDataSourceFactory(
             nativeLib = nativeLib,
             httpDataSourceFactory = httpDataSourceFactory,
-            accessConfiguration = { accessSettings.cloudflareAccessConfiguration.value },
+            accessConfiguration = { accessSettings.awaitCloudflareAccessConfigurationBlocking() },
             constructionKey = constructionKey,
             smbServerList = smbServerList,
             scope = scope,

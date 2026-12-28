@@ -37,4 +37,12 @@
     <string name="epg_search">Search Guide</string>
     <string name="epg_paid">Paid</string>
     <string name="epg_none_parenthesized">(None)</string>
+    <string name="epg_load_error_title">Could not load program guide</string>
+    <string name="epg_load_error_reason_default">Please check your server connection and try again.</string>
+    <string name="epg_empty_title">No program guide data available</string>
+    <string name="epg_empty_hint">Try switching broadcast types or reloading.</string>
+    <string name="epg_retry">Retry</string>
+    <string name="epg_reload">Reload</string>
+    <string name="reserve_load_error_title">Could not load scheduled recordings</string>
+    <string name="reserve_conditions_load_error_title">Could not load auto-record rules</string>
 </resources>

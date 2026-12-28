@@ -27,6 +27,7 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -318,6 +319,7 @@ fun WatchHistoryCard(
 ) {
     var isFocused by remember { mutableStateOf(false) }
     val colors = KomorebiTheme.colors
+    val channelLogoImageLoader = rememberChannelLogoImageLoader()
     val program = history.program
     val backendType by settingViewModel.backendType.collectAsState()
     val channelId = matchedProgram?.channel?.id.orEmpty()
@@ -377,11 +379,21 @@ fun WatchHistoryCard(
     }
 
     val context = LocalContext.current
-    val imageRequest = remember(matchedProgram?.recordedThumbnailCacheKey(currentThumbnailUrl), currentThumbnailUrl) {
+    val density = LocalDensity.current
+    val thumbWidthPx = remember(density) { with(density) { 216.dp.roundToPx() }.coerceAtLeast(1) }
+    val thumbHeightPx = remember(density) { with(density) { 122.dp.roundToPx() }.coerceAtLeast(1) }
+    val imageRequest = remember(
+        matchedProgram?.recordedThumbnailCacheKey(currentThumbnailUrl),
+        currentThumbnailUrl,
+        thumbWidthPx,
+        thumbHeightPx,
+    ) {
         val thumbnailCacheKey = matchedProgram?.recordedThumbnailCacheKey(currentThumbnailUrl)
             ?: currentThumbnailUrl
         ImageRequest.Builder(context)
             .data(matchedProgram?.recordedThumbnailModel(currentThumbnailUrl) ?: currentThumbnailUrl)
+            .size(thumbWidthPx, thumbHeightPx)
+            .allowRgb565(true)
             .crossfade(false)
             .memoryCacheKey(thumbnailCacheKey)
             .diskCacheKey(thumbnailCacheKey)
@@ -504,6 +516,7 @@ fun WatchHistoryCard(
                     ) {
                         if (logoUrl.isNotBlank()) {
                             AsyncImage(
+                                imageLoader = channelLogoImageLoader,
                                 model = logoUrl,
                                 contentDescription = null,
                                 contentScale = if (shouldCropLogo) ContentScale.Crop else ContentScale.Fit,

@@ -127,6 +127,8 @@ fun ReserveListScreen(
     val reserves by viewModel.reserves.collectAsState()
     val normalReserves by viewModel.normalReserves.collectAsState()
     val conditions by viewModel.conditions.collectAsState()
+    val reservesError by viewModel.reservesError.collectAsState()
+    val conditionsError by viewModel.conditionsError.collectAsState()
     val toruCounts by viewModel.toruCounts.collectAsState()
     val toruRankingFilter by viewModel.toruRankingFilter.collectAsState()
     val toruRankingPrograms by viewModel.toruRankingPrograms.collectAsState()
@@ -504,7 +506,10 @@ fun ReserveListScreen(
                                         "KomorebiFocus",
                                         "[ReserveList] 内部タブから上キー -> TopBar/TopNavへ強制移動"
                                     )
-                                    (topBarFocusRequester ?: topNavFocusRequester)?.requestFocus()
+                                    scope.launch {
+                                        (topBarFocusRequester ?: topNavFocusRequester)
+                                            ?.safeRequestFocusWithRetry("ReserveList_TabUp")
+                                    }
                                     viewModel.clearFocusMemory()
                                     return@onKeyEvent true
                                 }
@@ -537,7 +542,16 @@ fun ReserveListScreen(
             ) { targetIndex ->
                 when (targetIndex) {
                     0 -> {
-                        if (reserves.isEmpty()) {
+                        if (reserves.isEmpty() && reservesError != null) {
+                            ReserveErrorPanel(
+                                title = stringResource(R.string.reserve_load_error_title),
+                                detail = "${reservesError!!.message}（${reservesError!!.code}）",
+                                retryFocusRequester = listFocusRequester,
+                                targetTabRequester = tabFocusRequesters[0],
+                                leftEdgeFocusRequester = topNavFocusRequester ?: FocusRequester.Cancel,
+                                onRetry = { viewModel.fetchReserves(showLoading = true) },
+                            )
+                        } else if (reserves.isEmpty()) {
                             EmptyMessage(
                                 message = stringResource(R.string.epg_more_26),
                                 listFocusRequester = listFocusRequester,
@@ -609,7 +623,16 @@ fun ReserveListScreen(
                     }
 
                     1 -> {
-                        if (normalReserves.isEmpty()) {
+                        if (normalReserves.isEmpty() && reserves.isEmpty() && reservesError != null) {
+                            ReserveErrorPanel(
+                                title = stringResource(R.string.reserve_load_error_title),
+                                detail = "${reservesError!!.message}（${reservesError!!.code}）",
+                                retryFocusRequester = listFocusRequester,
+                                targetTabRequester = tabFocusRequesters[1],
+                                leftEdgeFocusRequester = topNavFocusRequester ?: FocusRequester.Cancel,
+                                onRetry = { viewModel.fetchReserves(showLoading = true) },
+                            )
+                        } else if (normalReserves.isEmpty()) {
                             EmptyMessage(
                                 message = stringResource(R.string.epg_more_27),
                                 listFocusRequester = listFocusRequester,
@@ -681,7 +704,16 @@ fun ReserveListScreen(
                     }
 
                     2 -> {
-                        if (conditions.isEmpty()) {
+                        if (conditions.isEmpty() && conditionsError != null) {
+                            ReserveErrorPanel(
+                                title = stringResource(R.string.reserve_conditions_load_error_title),
+                                detail = "${conditionsError!!.message}（${conditionsError!!.code}）",
+                                retryFocusRequester = listFocusRequester,
+                                targetTabRequester = tabFocusRequesters[2],
+                                leftEdgeFocusRequester = topNavFocusRequester ?: FocusRequester.Cancel,
+                                onRetry = { viewModel.fetchConditions(showLoading = true) },
+                            )
+                        } else if (conditions.isEmpty()) {
                             EmptyMessage(
                                 message = stringResource(R.string.epg_no_keyword_reserves),
                                 listFocusRequester = listFocusRequester,
@@ -990,6 +1022,56 @@ private fun ToruRankingTabContent(
                     }
                 }
             }
+        }
+    }
+}
+
+@OptIn(ExperimentalComposeUiApi::class, ExperimentalTvMaterial3Api::class)
+@Composable
+private fun ReserveErrorPanel(
+    title: String,
+    detail: String,
+    retryFocusRequester: FocusRequester,
+    targetTabRequester: FocusRequester,
+    leftEdgeFocusRequester: FocusRequester = FocusRequester.Cancel,
+    onRetry: () -> Unit,
+) {
+    val colors = KomorebiTheme.colors
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = 48.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(
+            text = title,
+            color = colors.textPrimary,
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+        )
+        Spacer(Modifier.height(10.dp))
+        Text(
+            text = detail,
+            color = colors.textSecondary,
+            style = MaterialTheme.typography.bodyMedium,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            modifier = Modifier.widthIn(max = 600.dp),
+        )
+        Spacer(Modifier.height(20.dp))
+        Button(
+            onClick = onRetry,
+            modifier = Modifier
+                .focusRequester(retryFocusRequester)
+                .focusProperties {
+                    up = targetTabRequester
+                    left = leftEdgeFocusRequester
+                    right = FocusRequester.Cancel
+                    down = FocusRequester.Cancel
+                },
+        ) {
+            Text(text = stringResource(R.string.epg_retry))
         }
     }
 }

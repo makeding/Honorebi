@@ -25,5 +25,6 @@ class SettingsRepositoryAccessSnapshotTest {
         val reader = SettingsRepository(context)
         assertEquals(mapOf("X-Test" to "secret"), reader.awaitCloudflareAccessConfiguration().headersFor("https://tv.example.test:8443/api/channels"))
         assertEquals("https://tv.example.test:8443", reader.cloudflareAccessConfiguration.value.backendBaseUrl)
+        assertEquals("https://tv.example.test:8443", reader.awaitCloudflareAccessConfigurationBlocking().backendBaseUrl)
     }
 }

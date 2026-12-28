@@ -37,4 +37,12 @@
     <string name="epg_search">番組検索</string>
     <string name="epg_paid">有料</string>
     <string name="epg_none_parenthesized">(なし)</string>
+    <string name="epg_load_error_title">番組表を読み込めませんでした</string>
+    <string name="epg_load_error_reason_default">サーバーとの接続を確認して再試行してください。</string>
+    <string name="epg_empty_title">表示できる番組表データがありません</string>
+    <string name="epg_empty_hint">放送種別を切り替えるか、再読み込みをお試しください。</string>
+    <string name="epg_retry">再試行</string>
+    <string name="epg_reload">再読み込み</string>
+    <string name="reserve_load_error_title">録画予約を読み込めませんでした</string>
+    <string name="reserve_conditions_load_error_title">自動予約条件を読み込めませんでした</string>
 </resources>

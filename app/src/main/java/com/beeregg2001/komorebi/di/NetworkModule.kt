@@ -77,7 +77,7 @@ object NetworkModule {
             writeTimeout(30, TimeUnit.SECONDS)
             // ★ 修正: Interceptorを明示的に指定し、SettingsRepositoryから正しくURLを取得する
             addInterceptor(BackendOriginInterceptor {
-                settingsRepository.cloudflareAccessConfiguration.value
+                settingsRepository.awaitCloudflareAccessConfigurationBlocking()
             })
             addInterceptor(Interceptor { chain ->
                 val request = chain.request()
@@ -238,7 +238,7 @@ object NetworkModule {
                     val combinedPath = "/" + (baseSegments + originalSegments).joinToString("/")
                     urlBuilder.encodedPath(combinedPath)
                 }
-                val snapshot = settingsRepository.cloudflareAccessConfiguration.value
+                val snapshot = settingsRepository.awaitCloudflareAccessConfigurationBlocking()
                 chain.proceed(
                     request.newBuilder()
                         .url(urlBuilder.build())

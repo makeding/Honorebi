@@ -313,7 +313,7 @@ class LivePlayerViewModel @Inject constructor(
 
     private fun createSlotCoordinator(behavior: LiveSlotBehavior): LiveSlotCoordinator {
         val tsDataSourceFactory = TsReadExDataSourceFactory(NativeLib(), emptyArray()).apply {
-            cloudflareAccessConfiguration = { settingsRepository.cloudflareAccessConfiguration.value }
+            cloudflareAccessConfiguration = { settingsRepository.awaitCloudflareAccessConfigurationBlocking() }
         }
         val rawMmtsLayerController = RawMmtsLayerController()
         val subtitleEngine = NativeLiveSubtitleEngine(

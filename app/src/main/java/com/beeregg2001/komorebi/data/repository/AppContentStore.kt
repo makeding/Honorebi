@@ -174,6 +174,9 @@ class AppContentStore internal constructor(
         }
         startMaintenance()
         scope.launch {
+            withContext(ioDispatcher) {
+                settingsRepository.awaitCloudflareAccessConfiguration()
+            }
             settingsRepository.cloudflareAccessConfiguration.drop(1).collect {
                 channelRetry.reset()
                 recordingRetry.reset()

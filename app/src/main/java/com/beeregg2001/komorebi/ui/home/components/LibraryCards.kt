@@ -35,6 +35,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineHeightStyle
@@ -56,6 +57,7 @@ import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinVodItem
 import com.beeregg2001.komorebi.data.model.KonomiHistoryProgram
 import com.beeregg2001.komorebi.data.model.RecordedProgram
 import com.beeregg2001.komorebi.data.util.toDeviceTime
+import com.beeregg2001.komorebi.ui.components.rememberChannelLogoImageLoader
 import com.beeregg2001.komorebi.ui.components.recordedThumbnailCacheKey
 import com.beeregg2001.komorebi.ui.components.recordedThumbnailModel
 import com.beeregg2001.komorebi.ui.components.tvConfirmOrMenuAction
@@ -152,6 +154,7 @@ private fun BelowCardMetadata(
 ) {
     val colors = KomorebiTheme.colors
     val context = LocalContext.current
+    val channelLogoImageLoader = rememberChannelLogoImageLoader()
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -186,6 +189,7 @@ private fun BelowCardMetadata(
                             .build()
                     }
                     AsyncImage(
+                        imageLoader = channelLogoImageLoader,
                         model = logoRequest,
                         contentDescription = null,
                         contentScale = if (shouldCropLogo) ContentScale.Crop else ContentScale.Fit,
@@ -293,10 +297,21 @@ fun VideoRecentRecordCard(
     }
 
     val context = LocalContext.current
-    val imageRequest = remember(program.recordedThumbnailCacheKey(currentThumbnailUrl), currentThumbnailUrl, allowNetworkImages) {
+    val density = LocalDensity.current
+    val thumbWidthPx = remember(density) { with(density) { VideoCardWidth.roundToPx() }.coerceAtLeast(1) }
+    val thumbHeightPx = remember(density) { with(density) { VideoCardThumbHeight.roundToPx() }.coerceAtLeast(1) }
+    val imageRequest = remember(
+        program.recordedThumbnailCacheKey(currentThumbnailUrl),
+        currentThumbnailUrl,
+        allowNetworkImages,
+        thumbWidthPx,
+        thumbHeightPx,
+    ) {
         val thumbnailCacheKey = program.recordedThumbnailCacheKey(currentThumbnailUrl)
         ImageRequest.Builder(context)
             .data(program.recordedThumbnailModel(currentThumbnailUrl))
+            .size(thumbWidthPx, thumbHeightPx)
+            .allowRgb565(true)
             .placeholder(com.beeregg2001.komorebi.R.drawable.dark_image)
             .error(com.beeregg2001.komorebi.R.drawable.dark_image)
             .fallback(com.beeregg2001.komorebi.R.drawable.dark_image)
@@ -480,11 +495,22 @@ fun VideoWatchHistoryCard(
     }
 
     val context = LocalContext.current
-    val imageRequest = remember(matchedProgram?.recordedThumbnailCacheKey(currentThumbnailUrl), currentThumbnailUrl, allowNetworkImages) {
+    val density = LocalDensity.current
+    val thumbWidthPx = remember(density) { with(density) { VideoCardWidth.roundToPx() }.coerceAtLeast(1) }
+    val thumbHeightPx = remember(density) { with(density) { VideoCardThumbHeight.roundToPx() }.coerceAtLeast(1) }
+    val imageRequest = remember(
+        matchedProgram?.recordedThumbnailCacheKey(currentThumbnailUrl),
+        currentThumbnailUrl,
+        allowNetworkImages,
+        thumbWidthPx,
+        thumbHeightPx,
+    ) {
         val thumbnailCacheKey = matchedProgram?.recordedThumbnailCacheKey(currentThumbnailUrl)
             ?: currentThumbnailUrl
         ImageRequest.Builder(context)
             .data(matchedProgram?.recordedThumbnailModel(currentThumbnailUrl) ?: currentThumbnailUrl)
+            .size(thumbWidthPx, thumbHeightPx)
+            .allowRgb565(true)
             .placeholder(com.beeregg2001.komorebi.R.drawable.dark_image)
             .error(com.beeregg2001.komorebi.R.drawable.dark_image)
             .fallback(com.beeregg2001.komorebi.R.drawable.dark_image)

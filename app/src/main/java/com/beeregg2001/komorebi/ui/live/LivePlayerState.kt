@@ -16,6 +16,8 @@ import com.beeregg2001.komorebi.ui.player.PlayerCropMode
 import com.beeregg2001.komorebi.ui.player.PlayerCropState
 import com.beeregg2001.komorebi.ui.player.handleDirectAdjustKey
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 data class SignalMetadata(
@@ -70,9 +72,15 @@ class LivePlayerState(
 
     var backKeyDownTime by mutableLongStateOf(0L)
     var isBackKeyLongPressed by mutableStateOf(false)
+    private var backLongPressJob: Job? = null
     var previousStreamSource by mutableStateOf<StreamSource?>(null)
 
     val crop = PlayerCropState()
+
+    fun cancelPendingBackLongPress() {
+        backLongPressJob?.cancel()
+        backLongPressJob = null
+    }
 
     fun toggleDualScreenSize() {
         if (activeDualPlayerIndex == 0) {
@@ -134,9 +142,15 @@ class LivePlayerState(
             )
         }
 
-        if (crop.mode == PlayerCropMode.MENU) return false
+        if (crop.mode == PlayerCropMode.MENU) {
+            cancelPendingBackLongPress()
+            return false
+        }
 
-        if ((this.playerError != null && !isDualDisplayMode) || isSubMenuOpen || isMiniListOpen) return false
+        if ((this.playerError != null && !isDualDisplayMode) || isSubMenuOpen || isMiniListOpen) {
+            cancelPendingBackLongPress()
+            return false
+        }
 
         val keyCode = keyEvent.nativeKeyEvent.keyCode
         val isActionDown = keyEvent.type == KeyEventType.KeyDown
@@ -204,6 +218,7 @@ class LivePlayerState(
 
         if (keyCode == android.view.KeyEvent.KEYCODE_BACK || keyCode == android.view.KeyEvent.KEYCODE_ESCAPE) {
             if (this.isDualDisplayMode) {
+                cancelPendingBackLongPress()
                 if (isActionDown) {
                     if (repeatCount == 0) {
                         backKeyDownTime = System.currentTimeMillis()
@@ -227,19 +242,24 @@ class LivePlayerState(
 
             if (isActionDown) {
                 if (repeatCount == 0) {
+                    cancelPendingBackLongPress()
                     backKeyDownTime = System.currentTimeMillis()
                     isBackKeyLongPressed = false
-                } else {
-                    val elapsed = System.currentTimeMillis() - backKeyDownTime
-                    if (!isBackKeyLongPressed && elapsed > 500) {
-                        isBackKeyLongPressed = true
-                        onPiPRequested()
+                    backLongPressJob = scope.launch {
+                        delay(BACK_LONG_PRESS_TIMEOUT_MS)
+                        if (backKeyDownTime > 0L && !isBackKeyLongPressed) {
+                            isBackKeyLongPressed = true
+                            onPiPRequested()
+                        }
                     }
                 }
                 return true
             } else if (isActionUp) {
-                val elapsed = System.currentTimeMillis() - backKeyDownTime
-                if (!isBackKeyLongPressed && elapsed < 500) {
+                cancelPendingBackLongPress()
+                val shouldHandleNormalBack = backKeyDownTime > 0L && !isBackKeyLongPressed
+                backKeyDownTime = 0L
+                isBackKeyLongPressed = false
+                if (shouldHandleNormalBack) {
                     if (showOverlay || isPinnedOverlay) {
                         onShowOverlayChange(false)
                         onManualOverlayChange(false)
@@ -250,8 +270,6 @@ class LivePlayerState(
                         onBackPressed()
                     }
                 }
-                backKeyDownTime = 0L
-                isBackKeyLongPressed = false
                 return true
             }
         }
@@ -296,6 +314,12 @@ class LivePlayerState(
 
         when (keyCode) {
             android.view.KeyEvent.KEYCODE_DPAD_UP -> {
+                if (showOverlay && isManualOverlay && scrollState.value > 0) {
+                    scope.launch {
+                        scrollState.animateScrollTo((scrollState.value - 200).coerceAtLeast(0))
+                    }
+                    return true
+                }
                 if (repeatCount > 0) return true
                 onShowOverlayChange(false)
                 onManualOverlayChange(false)
@@ -306,7 +330,19 @@ class LivePlayerState(
 
             android.view.KeyEvent.KEYCODE_DPAD_DOWN -> {
                 if (showOverlay && isManualOverlay) {
-                    scope.launch { scrollState.animateScrollTo(scrollState.value + 200) }
+                    if (scrollState.value < scrollState.maxValue) {
+                        scope.launch {
+                            scrollState.animateScrollTo(
+                                (scrollState.value + 200).coerceAtMost(scrollState.maxValue)
+                            )
+                        }
+                        return true
+                    }
+                    if (repeatCount > 0) return true
+                    onShowOverlayChange(false)
+                    onManualOverlayChange(false)
+                    onPinnedOverlayChange(false)
+                    onMiniListToggle(true)
                     return true
                 }
                 if (!isDualDisplayMode && repeatCount > 0) return true
@@ -325,13 +361,21 @@ class LivePlayerState(
         return false
     }
 
+    companion object {
+        internal const val BACK_LONG_PRESS_TIMEOUT_MS = 500L
+    }
+
 }
 
 @Composable
 fun rememberLivePlayerState(
     context: Context
 ): LivePlayerState {
-    return remember {
+    val state = remember {
         LivePlayerState(context)
     }
+    DisposableEffect(state) {
+        onDispose { state.cancelPendingBackLongPress() }
+    }
+    return state
 }

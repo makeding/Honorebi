@@ -186,13 +186,19 @@ class SettingsRepository @Inject constructor(
 
     private val _cloudflareAccessConfiguration = MutableStateFlow(CloudflareAccessConfiguration())
     private val cloudflareAccessReady = CompletableDeferred<CloudflareAccessConfiguration>()
-    val cloudflareAccessConfiguration: StateFlow<CloudflareAccessConfiguration>
-        get() {
-            if (!cloudflareAccessReady.isCompleted) {
-                kotlinx.coroutines.runBlocking { cloudflareAccessReady.await() }
-            }
-            return _cloudflareAccessConfiguration.asStateFlow()
+    val cloudflareAccessConfiguration: StateFlow<CloudflareAccessConfiguration> =
+        _cloudflareAccessConfiguration.asStateFlow()
+
+    /**
+     * Returns the latest access configuration, waiting for initial DataStore load if needed.
+     * Call only from background / OkHttp / ExoPlayer loader threads, never the main thread.
+     */
+    fun awaitCloudflareAccessConfigurationBlocking(): CloudflareAccessConfiguration {
+        if (!cloudflareAccessReady.isCompleted) {
+            kotlinx.coroutines.runBlocking { cloudflareAccessReady.await() }
         }
+        return _cloudflareAccessConfiguration.value
+    }
 
     private suspend fun awaitNetworkConfig(expected: CloudflareAccessConfiguration) {
         cloudflareAccessConfiguration.first { it == expected }

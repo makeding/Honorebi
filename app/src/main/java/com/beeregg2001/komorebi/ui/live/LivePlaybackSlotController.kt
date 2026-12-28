@@ -65,6 +65,24 @@ internal class LivePlaybackSlotController(
         return run
     }
 
+    /**
+     * Advances the generation and immediately cancels in-flight jobs, SSE, and upstream lease,
+     * returning any outgoing [PlayerRuntime] so the caller can release it asynchronously without
+     * blocking channel resolution on the main thread.
+     */
+    fun beginDetachingRuntime(): Pair<Run, PlayerRuntime?> {
+        val previous: Resources
+        val run: Run
+        synchronized(lock) {
+            generation += 1
+            playbackBlocked = false
+            previous = takeResourcesLocked()
+            run = Run(generation)
+        }
+        previous.releaseNonRuntime("replaced")
+        return run to previous.runtime
+    }
+
     /** Cancel work and release resources without relying on a cancelled ViewModel scope. */
     fun stop(reason: String) {
         val previous = synchronized(lock) {
@@ -85,6 +103,22 @@ internal class LivePlaybackSlotController(
             }
         }
         previous.release(reason)
+    }
+
+    /**
+     * Detaches current playback resources, immediately cancelling SSE and releasing any upstream
+     * lease, and returns the detached [PlayerRuntime] for deferred main-thread release.
+     */
+    fun detachPlayback(reason: String): PlayerRuntime? {
+        val previous = synchronized(lock) {
+            Resources(null, null, runtime, eventSource, upstreamLease).also {
+                runtime = null
+                eventSource = null
+                upstreamLease = null
+            }
+        }
+        previous.releaseNonRuntime(reason)
+        return previous.runtime
     }
 
     fun isCurrent(run: Run): Boolean = synchronized(lock) { generation == run.epoch }
@@ -230,10 +264,20 @@ internal class LivePlaybackSlotController(
     private inner class Resources(
         private val job: Job?,
         private val recoveryJob: Job?,
-        private val runtime: PlayerRuntime?,
+        val runtime: PlayerRuntime?,
         private val eventSource: EventSource?,
         private val lease: LiveStreamSessionLease?,
     ) {
+        fun releaseNonRuntime(reason: String) {
+            recoveryJob?.cancel(CancellationException("$label recovery stopped: $reason"))
+            job?.cancel(CancellationException("$label stopped: $reason"))
+            try {
+                eventSource?.cancel()
+            } finally {
+                lease?.let { releaseLease(it, reason) }
+            }
+        }
+
         fun release(reason: String) {
             recoveryJob?.cancel(CancellationException("$label recovery stopped: $reason"))
             job?.cancel(CancellationException("$label stopped: $reason"))

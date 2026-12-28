@@ -131,18 +131,38 @@ class ReserveViewModel private constructor(
             try {
                 coroutineScope {
                     launch {
+                        _reservesError.value = null
                         reserveProvider.getReserves()
                             .onSuccess { list ->
-                                if (rGen == reservesGeneration) _reserves.value = list
+                                if (rGen == reservesGeneration) {
+                                    _reserves.value = list
+                                    _reservesError.value = null
+                                }
                             }
-                            .onFailure { e -> Log.e(TAG, "Failed to fetch reservations", e) }
+                            .onFailure { e ->
+                                if (e is CancellationException) throw e
+                                Log.e(TAG, "Failed to fetch reservations", e)
+                                if (rGen == reservesGeneration) {
+                                    _reservesError.value = userFacingFailure(e, "RESERVES_LOAD_FAILED")
+                                }
+                            }
                     }
                     launch {
+                        _conditionsError.value = null
                         reserveProvider.getReservationConditions()
                             .onSuccess { list ->
-                                if (cGen == conditionsGeneration) _conditions.value = list
+                                if (cGen == conditionsGeneration) {
+                                    _conditions.value = list
+                                    _conditionsError.value = null
+                                }
                             }
-                            .onFailure { e -> Log.e(TAG, "Failed to fetch conditions", e) }
+                            .onFailure { e ->
+                                if (e is CancellationException) throw e
+                                Log.e(TAG, "Failed to fetch conditions", e)
+                                if (cGen == conditionsGeneration) {
+                                    _conditionsError.value = userFacingFailure(e, "CONDITIONS_LOAD_FAILED")
+                                }
+                            }
                     }
                     launch {
                         val counts = konomiRepository?.get()?.getToruCounts().orEmpty()
@@ -227,6 +247,12 @@ class ReserveViewModel private constructor(
     private val _conditions = MutableStateFlow<List<ReservationCondition>>(emptyList())
     val conditions: StateFlow<List<ReservationCondition>> = _conditions.asStateFlow()
 
+    private val _reservesError = MutableStateFlow<UserFacingFailure?>(null)
+    val reservesError: StateFlow<UserFacingFailure?> = _reservesError.asStateFlow()
+
+    private val _conditionsError = MutableStateFlow<UserFacingFailure?>(null)
+    val conditionsError: StateFlow<UserFacingFailure?> = _conditionsError.asStateFlow()
+
     // API通信中かどうかを示すローディングフラグ（初回空状態のみ）
     private val _isLoading = MutableStateFlow(false)
     val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
@@ -260,14 +286,24 @@ class ReserveViewModel private constructor(
         reservesFetchJob = viewModelScope.launch {
             val shouldBlock = showLoading && _reserves.value.isEmpty()
             val gen = ++reservesGeneration
+            _reservesError.value = null
             beginLoading(blockLoading = shouldBlock, refreshing = true)
             try {
                 // ★ 修正: reserveProvider のメソッドを呼び出す
                 reserveProvider.getReserves()
                     .onSuccess { list ->
-                        if (gen == reservesGeneration) _reserves.value = list
+                        if (gen == reservesGeneration) {
+                            _reserves.value = list
+                            _reservesError.value = null
+                        }
                     }
-                    .onFailure { e -> Log.e(TAG, "Failed to fetch reservations", e) }
+                    .onFailure { e ->
+                        if (e is CancellationException) throw e
+                        Log.e(TAG, "Failed to fetch reservations", e)
+                        if (gen == reservesGeneration) {
+                            _reservesError.value = userFacingFailure(e, "RESERVES_LOAD_FAILED")
+                        }
+                    }
             } finally {
                 endLoading(blockLoading = shouldBlock, refreshing = true)
             }
@@ -282,14 +318,24 @@ class ReserveViewModel private constructor(
         conditionsFetchJob = viewModelScope.launch {
             val shouldBlock = showLoading && _conditions.value.isEmpty()
             val gen = ++conditionsGeneration
+            _conditionsError.value = null
             beginLoading(blockLoading = shouldBlock, refreshing = true)
             try {
                 // ★ 修正: reserveProvider のメソッドを呼び出す
                 reserveProvider.getReservationConditions()
                     .onSuccess { list ->
-                        if (gen == conditionsGeneration) _conditions.value = list
+                        if (gen == conditionsGeneration) {
+                            _conditions.value = list
+                            _conditionsError.value = null
+                        }
                     }
-                    .onFailure { e -> Log.e(TAG, "Failed to fetch conditions", e) }
+                    .onFailure { e ->
+                        if (e is CancellationException) throw e
+                        Log.e(TAG, "Failed to fetch conditions", e)
+                        if (gen == conditionsGeneration) {
+                            _conditionsError.value = userFacingFailure(e, "CONDITIONS_LOAD_FAILED")
+                        }
+                    }
             } finally {
                 endLoading(blockLoading = shouldBlock, refreshing = true)
             }

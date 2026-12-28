@@ -25,7 +25,7 @@ internal fun visibleHomeTabs(hideAppsTab: Boolean, jellyfin: Boolean = false): L
     LauncherTab.visibleTabs(hideAppsTab, jellyfin = jellyfin).map { it.title }
 
 /** Rapid D-pad tab changes share one render; only the latest quiet target is committed. */
-internal const val TAB_RENDER_COALESCE_MS = 500L
+internal const val TAB_RENDER_COALESCE_MS = 160L
 
 @Stable
 internal class HomeTabRenderState(initialIndex: Int, initialContentKey: String) {

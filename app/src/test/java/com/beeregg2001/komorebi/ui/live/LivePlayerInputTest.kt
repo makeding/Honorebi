@@ -5,7 +5,11 @@ import androidx.compose.foundation.ScrollState
 import androidx.compose.ui.input.key.KeyEvent
 import com.beeregg2001.komorebi.data.model.Channel
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -138,5 +142,120 @@ class LivePlayerInputTest {
         state.playerError = "Error"
         assertFalse(key(AndroidKeyEvent.KEYCODE_DPAD_DOWN))
         assertFalse(overlay)
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test fun backLongPressTriggersPipWithoutKeyRepeatEventsAndSuppressesNormalBack() = runTest {
+        var pipCalls = 0
+        fun send(action: Int, repeat: Int = 0): Boolean = state.handleKeyEvent(
+            KeyEvent(AndroidKeyEvent(0, 0, action, AndroidKeyEvent.KEYCODE_BACK, repeat)),
+            menu, browser, overlay, manual, pinned,
+            channel, mapOf("GR" to listOf(channel)), ScrollState(0), this,
+            { selectedChannel = it; channelSelections++ }, { overlay = it }, { manual = it }, { pinned = it },
+            { menu = it }, { browser = it }, {}, { pipCalls++ }, { exits++ },
+        )
+
+        assertTrue(send(AndroidKeyEvent.ACTION_DOWN, repeat = 0))
+        advanceTimeBy(LivePlayerState.BACK_LONG_PRESS_TIMEOUT_MS - 1L)
+        runCurrent()
+        assertEquals(0, pipCalls)
+
+        advanceTimeBy(1L)
+        runCurrent()
+        assertEquals(1, pipCalls)
+
+        // Releasing Back after PiP fired must not trigger normal Back.
+        assertTrue(send(AndroidKeyEvent.ACTION_UP))
+        assertEquals(0, exits)
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test fun backReleaseBeforeLongPressTimerCancelsPipAndExecutesNormalBack() = runTest {
+        var pipCalls = 0
+        fun send(action: Int): Boolean = state.handleKeyEvent(
+            KeyEvent(AndroidKeyEvent(0, 0, action, AndroidKeyEvent.KEYCODE_BACK, 0)),
+            menu, browser, overlay, manual, pinned,
+            channel, mapOf("GR" to listOf(channel)), ScrollState(0), this,
+            { selectedChannel = it; channelSelections++ }, { overlay = it }, { manual = it }, { pinned = it },
+            { menu = it }, { browser = it }, {}, { pipCalls++ }, { exits++ },
+        )
+
+        assertTrue(send(AndroidKeyEvent.ACTION_DOWN))
+        advanceTimeBy(LivePlayerState.BACK_LONG_PRESS_TIMEOUT_MS - 50L)
+        runCurrent()
+        assertTrue(send(AndroidKeyEvent.ACTION_UP))
+
+        assertEquals(1, exits)
+        advanceTimeBy(1_000L)
+        runCurrent()
+        assertEquals(0, pipCalls)
+    }
+
+    @Test fun manualOverlayAllowsUpScrollWhenScrolledAndOpensSubMenuAtTop() {
+        overlay = true
+        manual = true
+        val scrolledState = ScrollState(initial = 150)
+
+        val handledScrolled = state.handleKeyEvent(
+            KeyEvent(AndroidKeyEvent(0, 0, AndroidKeyEvent.ACTION_DOWN, AndroidKeyEvent.KEYCODE_DPAD_UP, 0)),
+            menu, browser, overlay, manual, pinned,
+            channel, mapOf("GR" to listOf(channel)), scrolledState, CoroutineScope(Job().apply { cancel() }),
+            { selectedChannel = it; channelSelections++ }, { overlay = it }, { manual = it }, { pinned = it },
+            { menu = it }, { browser = it }, {}, {}, { exits++ },
+        )
+        assertTrue(handledScrolled)
+        assertFalse(menu)
+        assertTrue(overlay)
+        assertTrue(manual)
+
+        val atTopState = ScrollState(initial = 0)
+        val handledTop = state.handleKeyEvent(
+            KeyEvent(AndroidKeyEvent(0, 0, AndroidKeyEvent.ACTION_DOWN, AndroidKeyEvent.KEYCODE_DPAD_UP, 0)),
+            menu, browser, overlay, manual, pinned,
+            channel, mapOf("GR" to listOf(channel)), atTopState, CoroutineScope(Job().apply { cancel() }),
+            { selectedChannel = it; channelSelections++ }, { overlay = it }, { manual = it }, { pinned = it },
+            { menu = it }, { browser = it }, {}, {}, { exits++ },
+        )
+        assertTrue(handledTop)
+        assertTrue(menu)
+        assertFalse(overlay)
+        assertFalse(manual)
+    }
+
+    @Test fun manualOverlayDownOpensChannelListAtBottomOrNonOverflow() {
+        overlay = true
+        manual = true
+        val nonOverflowScroll = ScrollState(initial = 0).apply {
+            val field = ScrollState::class.java.getDeclaredField("_maxValueState")
+            field.isAccessible = true
+            @Suppress("UNCHECKED_CAST")
+            (field.get(this) as androidx.compose.runtime.MutableIntState).intValue = 0
+        }
+
+        // Key repeat at bottom must not open channel list accidentally.
+        assertTrue(
+            state.handleKeyEvent(
+                KeyEvent(AndroidKeyEvent(0, 0, AndroidKeyEvent.ACTION_DOWN, AndroidKeyEvent.KEYCODE_DPAD_DOWN, 1)),
+                menu, browser, overlay, manual, pinned,
+                channel, mapOf("GR" to listOf(channel)), nonOverflowScroll, CoroutineScope(Job().apply { cancel() }),
+                { selectedChannel = it; channelSelections++ }, { overlay = it }, { manual = it }, { pinned = it },
+                { menu = it }, { browser = it }, {}, {}, { exits++ },
+            )
+        )
+        assertFalse(browser)
+
+        // Fresh press at bottom opens channel list and dismisses overlay.
+        assertTrue(
+            state.handleKeyEvent(
+                KeyEvent(AndroidKeyEvent(0, 0, AndroidKeyEvent.ACTION_DOWN, AndroidKeyEvent.KEYCODE_DPAD_DOWN, 0)),
+                menu, browser, overlay, manual, pinned,
+                channel, mapOf("GR" to listOf(channel)), nonOverflowScroll, CoroutineScope(Job().apply { cancel() }),
+                { selectedChannel = it; channelSelections++ }, { overlay = it }, { manual = it }, { pinned = it },
+                { menu = it }, { browser = it }, {}, {}, { exits++ },
+            )
+        )
+        assertTrue(browser)
+        assertFalse(overlay)
+        assertFalse(manual)
     }
 }

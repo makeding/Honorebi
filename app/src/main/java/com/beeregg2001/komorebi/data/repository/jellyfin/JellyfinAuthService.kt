@@ -88,7 +88,7 @@ class JellyfinAuthService @Inject constructor(
         normalizedUrl: String,
         submittedAccess: ConnectionHeaderProfiles? = null,
     ): CloudflareAccessConfiguration {
-        val base = settingsRepository.cloudflareAccessConfiguration.value
+        val base = settingsRepository.awaitCloudflareAccessConfigurationBlocking()
         val config = base.headerProfiles
         val profiles = submittedAccess?.resolve(config?.settings ?: HeaderProfileSettings(), context)
             ?: config?.settings ?: HeaderProfileSettings()

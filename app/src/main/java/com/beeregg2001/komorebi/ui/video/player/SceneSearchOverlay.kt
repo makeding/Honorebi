@@ -102,7 +102,7 @@ class TileSheetLoader(
         EntryPointAccessors.fromApplication(
             context.applicationContext,
             PlaybackHttpEntryPoint::class.java,
-        ).settingsRepository().cloudflareAccessConfiguration.value
+        ).settingsRepository().awaitCloudflareAccessConfigurationBlocking()
     },
 ) {
     private val isReleased = AtomicBoolean(false)

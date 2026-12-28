@@ -916,4 +916,57 @@ class LauncherTabControllerTest {
             com.beeregg2001.komorebi.common.UiSoundEffectMode.fromPreference("ON"),
         )
     }
+
+    @Test
+    fun navRailFooterItemsQueueTabActivationOnDirectionRightWhenContentNotReady() {
+        assertEquals(160L, TAB_RENDER_COALESCE_MS)
+        val controller = LauncherTabController(initialTab = LauncherTab.LIVE)
+        assertFalse(controller.isActiveContentReady)
+        val upEdgeRequester = FocusRequester()
+        val settingsRequester = FocusRequester()
+        val profileRequester = FocusRequester()
+        val activatedTabs = mutableListOf<LauncherTab>()
+        val profile = com.beeregg2001.komorebi.data.profile.UserProfile(
+            id = "owner",
+            name = "Owner",
+        )
+
+        compose.setContent {
+            LauncherNavRail(
+                controller = controller,
+                isEpgJumping = false,
+                upEdgeFocusRequester = upEdgeRequester,
+                settingsItemFocusRequester = settingsRequester,
+                settingsCanFocus = true,
+                activeProfile = profile,
+                showProfileSwitcher = true,
+                profileItemFocusRequester = profileRequester,
+                onTabFocused = { controller.selectTab(it) },
+                onTabActivated = { activatedTabs.add(it) },
+                onOpenSettings = {},
+                onHasFocusChanged = {},
+                onBack = {},
+            )
+        }
+
+        // Enter the rail first (rail's focusGroup enter redirects initial entry to the active tab).
+        compose.onNodeWithTag("launcher-tab-live").requestFocus().assertIsFocused()
+
+        compose.runOnIdle { profileRequester.requestFocus() }
+        compose.onNodeWithTag("launcher-rail-profile").assertIsFocused()
+        compose.onNodeWithTag("launcher-rail-profile").performKeyInput { pressKey(Key.DirectionRight) }
+
+        compose.runOnIdle { settingsRequester.requestFocus() }
+        compose.onNodeWithTag("launcher-rail-settings").assertIsFocused()
+        compose.onNodeWithTag("launcher-rail-settings").performKeyInput { pressKey(Key.DirectionRight) }
+
+        compose.onNodeWithTag("launcher-rail-settings").performKeyInput { pressKey(Key.DirectionDown) }
+        compose.onNodeWithTag("launcher-rail-version").assertIsFocused()
+        compose.onNodeWithTag("launcher-rail-version").performKeyInput { pressKey(Key.DirectionRight) }
+
+        assertEquals(
+            listOf(LauncherTab.LIVE, LauncherTab.LIVE, LauncherTab.LIVE),
+            activatedTabs,
+        )
+    }
 }

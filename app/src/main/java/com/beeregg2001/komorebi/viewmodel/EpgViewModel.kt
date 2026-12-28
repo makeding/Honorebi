@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.Build
 import androidx.annotation.OptIn
 import androidx.annotation.RequiresApi
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -47,20 +48,19 @@ class EpgViewModel @OptIn(UnstableApi::class)
 ) : ViewModel() {
 
     private var rawUiState by mutableStateOf<EpgUiState>(EpgUiState.Loading)
-        private set
     private var exclusionState by mutableStateOf(nhkExclusionRepository.state.value)
-    var uiState: EpgUiState
-        get() {
-            val current = rawUiState
-            if (!exclusionState.isLoaded) return EpgUiState.Loading
-            if (current !is EpgUiState.Success) return current
-            val visibleIndices = current.data.indices.filter { !nhkExclusionRepository.isExcluded(current.data[it].channel) }
-            return current.copy(
-                data = visibleIndices.map { current.data[it] },
-                logoUrls = visibleIndices.map { current.logoUrls.getOrElse(it) { "" } },
-            )
-        }
-        private set(value) { rawUiState = value }
+    private val filteredUiState = derivedStateOf {
+        val current = rawUiState
+        if (!exclusionState.isLoaded) return@derivedStateOf EpgUiState.Loading
+        if (current !is EpgUiState.Success) return@derivedStateOf current
+        val visibleIndices = current.data.indices.filter { !nhkExclusionRepository.isExcluded(current.data[it].channel) }
+        current.copy(
+            data = visibleIndices.map { current.data[it] },
+            logoUrls = visibleIndices.map { current.logoUrls.getOrElse(it) { "" } },
+        )
+    }
+    val uiState: EpgUiState
+        get() = filteredUiState.value
 
     private val _isPreloading = MutableStateFlow(true)
     val isPreloading: StateFlow<Boolean> = _isPreloading
@@ -145,7 +145,7 @@ class EpgViewModel @OptIn(UnstableApi::class)
                     fullLogoUrls = emptyList()
                     _searchResults.value = emptyList()
                     _isSearching.value = false
-                    uiState = EpgUiState.Loading
+                    rawUiState = EpgUiState.Loading
                     if (hasStartedInitialLoad) refreshEpgData()
                 }
                 currentBackend = backend
@@ -392,8 +392,8 @@ class EpgViewModel @OptIn(UnstableApi::class)
                 fullLogoUrls = logoMemoryCache[typeToFetch] ?: emptyList()
                 sliceAndEmitEpgData()
             } else {
-                if (uiState !is EpgUiState.Success) {
-                    uiState = EpgUiState.Loading
+                if (rawUiState !is EpgUiState.Success) {
+                    rawUiState = EpgUiState.Loading
                 }
             }
 
@@ -422,12 +422,12 @@ class EpgViewModel @OptIn(UnstableApi::class)
                         repository.clearMemoryCache()
                         fullEpgData = emptyList()
                         fullLogoUrls = emptyList()
-                        uiState = EpgUiState.Error(e.message ?: "Unknown Error")
+                        rawUiState = EpgUiState.Error(e.message ?: "Unknown Error")
                         _isInitialLoadComplete.value = true
                         return@onFailure
                     }
-                    if (uiState !is EpgUiState.Success) {
-                        uiState = EpgUiState.Error(e.message ?: "Unknown Error")
+                    if (rawUiState !is EpgUiState.Success) {
+                        rawUiState = EpgUiState.Error(e.message ?: "Unknown Error")
                         _isInitialLoadComplete.value = true
                     }
                 }
@@ -474,7 +474,7 @@ class EpgViewModel @OptIn(UnstableApi::class)
             }
 
             if (generation != backendGeneration) return@launch
-            uiState = EpgUiState.Success(
+            rawUiState = EpgUiState.Success(
                 data = slicedData,
                 logoUrls = logos,
                 mirakurunIp = mIp,

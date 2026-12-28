@@ -422,12 +422,16 @@ internal fun LauncherNavRail(
                     .onPreviewKeyEvent { event ->
                         if (event.type == KeyEventType.KeyDown &&
                             event.key == Key.DirectionRight &&
-                            controller.isActiveContentReady
+                            effectiveSettingsCanFocus
                         ) {
                             val activeTab = controller.selectedTab
-                            onPrepareEnterContent()
-                            if (!controller.contentRequester(activeTab).safeRequestFocus("RailProfileRight")) {
-                                focusManager.moveFocus(FocusDirection.Right)
+                            if (controller.isActiveContentReady) {
+                                onPrepareEnterContent()
+                                if (!controller.contentRequester(activeTab).safeRequestFocus("RailProfileRight")) {
+                                    focusManager.moveFocus(FocusDirection.Right)
+                                }
+                            } else {
+                                onTabActivated(activeTab)
                             }
                             true
                         } else {
@@ -475,12 +479,16 @@ internal fun LauncherNavRail(
                 .onPreviewKeyEvent { event ->
                     if (event.type == KeyEventType.KeyDown &&
                         event.key == Key.DirectionRight &&
-                        controller.isActiveContentReady
+                        effectiveSettingsCanFocus
                     ) {
                         val activeTab = controller.selectedTab
-                        onPrepareEnterContent()
-                        if (!controller.contentRequester(activeTab).safeRequestFocus("RailSettingsRight")) {
-                            focusManager.moveFocus(FocusDirection.Right)
+                        if (controller.isActiveContentReady) {
+                            onPrepareEnterContent()
+                            if (!controller.contentRequester(activeTab).safeRequestFocus("RailSettingsRight")) {
+                                focusManager.moveFocus(FocusDirection.Right)
+                            }
+                        } else {
+                            onTabActivated(activeTab)
                         }
                         true
                     } else {
@@ -520,11 +528,18 @@ internal fun LauncherNavRail(
                     }
                 }
                 .onPreviewKeyEvent { event ->
-                    if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionRight && controller.isActiveContentReady) {
+                    if (event.type == KeyEventType.KeyDown &&
+                        event.key == Key.DirectionRight &&
+                        effectiveSettingsCanFocus
+                    ) {
                         val activeTab = controller.selectedTab
-                        onPrepareEnterContent()
-                        if (!controller.contentRequester(activeTab).safeRequestFocus("RailVersionRight")) {
-                            focusManager.moveFocus(FocusDirection.Right)
+                        if (controller.isActiveContentReady) {
+                            onPrepareEnterContent()
+                            if (!controller.contentRequester(activeTab).safeRequestFocus("RailVersionRight")) {
+                                focusManager.moveFocus(FocusDirection.Right)
+                            }
+                        } else {
+                            onTabActivated(activeTab)
                         }
                         true
                     } else false

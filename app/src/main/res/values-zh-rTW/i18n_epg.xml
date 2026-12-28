@@ -37,4 +37,12 @@
     <string name="epg_search">搜尋節目</string>
     <string name="epg_paid">付費</string>
     <string name="epg_none_parenthesized">(無)</string>
+    <string name="epg_load_error_title">無法載入節目表</string>
+    <string name="epg_load_error_reason_default">請檢查伺服器連線後重試。</string>
+    <string name="epg_empty_title">暫無可顯示的節目表資料</string>
+    <string name="epg_empty_hint">請嘗試切換廣播類型或重新載入。</string>
+    <string name="epg_retry">重試</string>
+    <string name="epg_reload">重新載入</string>
+    <string name="reserve_load_error_title">無法載入錄影預約</string>
+    <string name="reserve_conditions_load_error_title">無法載入自動預約條件</string>
 </resources>
