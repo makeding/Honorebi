@@ -87,17 +87,38 @@ private fun parseReservationStart(value: String): Instant? = runCatching {
     Instant.parse(value)
 }.getOrNull()
 
+internal fun shouldShowUpcomingRecordings(
+    isProfileGateLocked: Boolean,
+    activeProfileHasPin: Boolean,
+): Boolean = !isProfileGateLocked && !activeProfileHasPin
+
 /** Shared source for the in-app screensaver, preview, and Android Dream. */
 @Singleton
 class UpcomingRecordingsSource @Inject constructor(
     private val reserveProvider: ReserveProvider,
     private val nhkExclusionRepository: NHKExclusionRepository,
+    private val profileRepository: com.beeregg2001.komorebi.data.profile.ProfileRepository,
     @ApplicationContext private val context: Context,
 ) {
     private val _state = MutableStateFlow<UpcomingRecordingsState>(UpcomingRecordingsState.Loading)
     val state: StateFlow<UpcomingRecordingsState> = _state.asStateFlow()
 
+    val isPrivacyHidden: kotlinx.coroutines.flow.Flow<Boolean> = kotlinx.coroutines.flow.combine(
+        profileRepository.isProfileGateLocked,
+        profileRepository.activeProfile,
+    ) { gateLocked, activeProfile ->
+        !shouldShowUpcomingRecordings(gateLocked, activeProfile.hasPin)
+    }
+
     suspend fun refresh() {
+        if (!shouldShowUpcomingRecordings(
+                isProfileGateLocked = profileRepository.isProfileGateLocked.value,
+                activeProfileHasPin = profileRepository.activeProfile.value.hasPin,
+            )
+        ) {
+            _state.value = UpcomingRecordingsState.Empty
+            return
+        }
         try {
             nhkExclusionRepository.state.filter { it.isLoaded }.first()
             reserveProvider.getReserves().fold(
@@ -159,9 +180,11 @@ fun rememberUpcomingRecordings(
 ): UpcomingRecordingsState? {
     if (!enabled || !visible) return null
     if (source == null) return UpcomingRecordingsState.Error(stringResource(R.string.screensaver_recordings_unavailable))
+    val isPrivacyHidden by source.isPrivacyHidden.collectAsState(initial = false)
+    if (isPrivacyHidden) return null
     val state by source.state.collectAsState()
-    LaunchedEffect(source, enabled, visible) {
-        while (enabled && visible) {
+    LaunchedEffect(source, enabled, visible, isPrivacyHidden) {
+        while (enabled && visible && !isPrivacyHidden) {
             source.refresh()
             delay(60_000)
         }

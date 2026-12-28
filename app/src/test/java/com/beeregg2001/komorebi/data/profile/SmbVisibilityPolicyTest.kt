@@ -158,5 +158,30 @@ class SmbVisibilityPolicyTest {
             setOf("shared-1", "owner-priv"),
             settings.visibleSmbServers.first().map { it.id }.toSet(),
         )
+
+        // Owner creating a new private SMB via setup-web (isShared=false, ownerProfileId=null)
+        // must assign ownerProfileId to the active owner profile instead of leaving it orphaned/invisible.
+        val ownerSnapshot = settings.connectionSettings()
+        settings.saveConnectionSettings(
+            ownerSnapshot.copy(
+                mainSystem = "TIF",
+                smbServers = ownerSnapshot.smbServers + ConnectionSmbSettings(
+                    id = "owner-web-priv",
+                    name = "OwnerWebPriv",
+                    ip = "192.168.1.60",
+                    port = "445",
+                    user = "owner",
+                    password = "pw3",
+                    isShared = false,
+                    ownerProfileId = null,
+                ),
+            ),
+        )
+        val ownerVisibleAfterWebSave = settings.visibleSmbServers.first()
+        val savedOwnerWebPriv = ownerVisibleAfterWebSave.firstOrNull { it.id == "owner-web-priv" }
+        assertEquals(DEFAULT_OWNER_PROFILE_ID, savedOwnerWebPriv?.ownerProfileId)
+        assertEquals(false, savedOwnerWebPriv?.isShared)
+        assertTrue(savedOwnerWebPriv?.isVisibleTo(DEFAULT_OWNER_PROFILE_ID) == true)
+        assertFalse(savedOwnerWebPriv?.isVisibleTo(child.id) == true)
     }
 }

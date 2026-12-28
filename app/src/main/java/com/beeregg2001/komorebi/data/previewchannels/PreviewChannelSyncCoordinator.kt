@@ -8,6 +8,7 @@ import androidx.annotation.RequiresApi
 import com.beeregg2001.komorebi.data.SettingsRepository
 import com.beeregg2001.komorebi.data.model.Channel
 import com.beeregg2001.komorebi.data.model.RecordedProgram
+import com.beeregg2001.komorebi.data.profile.ProfileRepository
 import com.beeregg2001.komorebi.data.repository.AppContentStore
 import com.beeregg2001.komorebi.data.repository.ChannelLogoCache
 import com.beeregg2001.komorebi.data.repository.NHKExclusionRepository
@@ -32,6 +33,16 @@ import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 import javax.inject.Singleton
 
+internal fun shouldPublishPreviewChannels(
+    backendType: String,
+    isProfileGateLocked: Boolean,
+    activeProfileHasPin: Boolean,
+): Boolean {
+    if (backendType.isBlank() || backendType == "TIF") return false
+    if (isProfileGateLocked || activeProfileHasPin) return false
+    return true
+}
+
 @RequiresApi(Build.VERSION_CODES.O)
 @Singleton
 class PreviewChannelSyncCoordinator @Inject constructor(
@@ -42,12 +53,14 @@ class PreviewChannelSyncCoordinator @Inject constructor(
     private val publisher: PreviewChannelPublisher,
     private val artworkCache: WatchNextArtworkCache,
     private val channelLogoCache: ChannelLogoCache,
+    private val profileRepository: ProfileRepository,
 ) {
     private val started = AtomicBoolean(false)
     private val syncMutex = Mutex()
     private var lastBackendType: String? = null
     private var lastExclusionActive: Boolean? = null
     private var lastExclusionRevision: Long? = null
+    private var lastProfileId: String? = null
 
     @OptIn(FlowPreview::class)
     fun start(scope: CoroutineScope) {
@@ -56,25 +69,47 @@ class PreviewChannelSyncCoordinator @Inject constructor(
 
         scope.launch(Dispatchers.IO) {
             combine(
-                appContentStore.groupedChannels,
-                appContentStore.recentRecordings,
-                nhkExclusionRepository.state
-                    .filter { it.isLoaded }
-                    .map { it.isActive to it.channelRevision }
-                    .distinctUntilChanged(),
-                settingsRepository.backendType.distinctUntilChanged(),
-                settingsRepository.deepTvFeatureSettings
-                    .map { it.previewLiveEnabled to it.previewRecordingsEnabled }
-                    .distinctUntilChanged(),
-            ) { groupedChannels, recentRecordings, (exclusionActive, exclusionRevision), backendType, (liveEnabled, recordingsEnabled) ->
+                combine(
+                    appContentStore.groupedChannels,
+                    appContentStore.recentRecordings,
+                    nhkExclusionRepository.state
+                        .filter { it.isLoaded }
+                        .map { it.isActive to it.channelRevision }
+                        .distinctUntilChanged(),
+                ) { groupedChannels, recentRecordings, exclusion ->
+                    Triple(groupedChannels, recentRecordings, exclusion)
+                },
+                combine(
+                    settingsRepository.backendType.distinctUntilChanged(),
+                    settingsRepository.deepTvFeatureSettings
+                        .map { it.previewLiveEnabled to it.previewRecordingsEnabled }
+                        .distinctUntilChanged(),
+                    profileRepository.isProfileGateLocked,
+                    profileRepository.activeProfile
+                        .map { it.id to it.hasPin }
+                        .distinctUntilChanged(),
+                ) { backendType, (liveEnabled, recordingsEnabled), isGateLocked, (profileId, activeProfileHasPin) ->
+                    PolicySnapshot(
+                        backendType = backendType,
+                        liveEnabled = liveEnabled,
+                        recordingsEnabled = recordingsEnabled,
+                        isProfileGateLocked = isGateLocked,
+                        activeProfileId = profileId,
+                        activeProfileHasPin = activeProfileHasPin,
+                    )
+                },
+            ) { (groupedChannels, recentRecordings, exclusion), policy ->
                 SyncSnapshot(
                     groupedChannels = groupedChannels,
                     recentRecordings = recentRecordings,
-                    exclusionActive = exclusionActive,
-                    exclusionRevision = exclusionRevision,
-                    backendType = backendType,
-                    liveEnabled = liveEnabled,
-                    recordingsEnabled = recordingsEnabled,
+                    exclusionActive = exclusion.first,
+                    exclusionRevision = exclusion.second,
+                    backendType = policy.backendType,
+                    liveEnabled = policy.liveEnabled,
+                    recordingsEnabled = policy.recordingsEnabled,
+                    isProfileGateLocked = policy.isProfileGateLocked,
+                    activeProfileId = policy.activeProfileId,
+                    activeProfileHasPin = policy.activeProfileHasPin,
                 )
             }
                 .debounce(SYNC_DEBOUNCE_MILLIS)
@@ -100,19 +135,26 @@ class PreviewChannelSyncCoordinator @Inject constructor(
 
     private suspend fun syncOnce(snapshot: SyncSnapshot): Long? {
         val backendChanged = lastBackendType != null && lastBackendType != snapshot.backendType
+        val profileChanged = lastProfileId != null && lastProfileId != snapshot.activeProfileId
         val exclusionJustActivated = lastExclusionActive == false && snapshot.exclusionActive
         val exclusionRevisionChangedWhileActive = snapshot.exclusionActive &&
             lastExclusionRevision != null &&
             lastExclusionRevision != snapshot.exclusionRevision
-        val forceSyncEmpty = backendChanged || exclusionJustActivated || exclusionRevisionChangedWhileActive
+        val forceSyncEmpty = backendChanged || profileChanged || exclusionJustActivated || exclusionRevisionChangedWhileActive
 
-        if (snapshot.backendType.isBlank() || snapshot.backendType == "TIF") {
+        if (!shouldPublishPreviewChannels(
+                backendType = snapshot.backendType,
+                isProfileGateLocked = snapshot.isProfileGateLocked,
+                activeProfileHasPin = snapshot.activeProfileHasPin,
+            )
+        ) {
             publisher.clearAll()
             artworkCache.prunePreview(PreviewArtworkKind.LIVE, emptySet())
             artworkCache.prunePreview(PreviewArtworkKind.RECORDING, emptySet())
             lastBackendType = snapshot.backendType
             lastExclusionActive = snapshot.exclusionActive
             lastExclusionRevision = snapshot.exclusionRevision
+            lastProfileId = snapshot.activeProfileId
             return null
         }
 
@@ -131,6 +173,7 @@ class PreviewChannelSyncCoordinator @Inject constructor(
         lastBackendType = snapshot.backendType
         lastExclusionActive = snapshot.exclusionActive
         lastExclusionRevision = snapshot.exclusionRevision
+        lastProfileId = snapshot.activeProfileId
 
         return if (snapshot.liveEnabled) {
             PreviewChannelPlanner.nextRefreshDelayMillis(liveCandidates, System.currentTimeMillis())
@@ -289,6 +332,15 @@ class PreviewChannelSyncCoordinator @Inject constructor(
         }
     }
 
+    private data class PolicySnapshot(
+        val backendType: String,
+        val liveEnabled: Boolean,
+        val recordingsEnabled: Boolean,
+        val isProfileGateLocked: Boolean,
+        val activeProfileId: String,
+        val activeProfileHasPin: Boolean,
+    )
+
     private data class SyncSnapshot(
         val groupedChannels: Map<String, List<Channel>>,
         val recentRecordings: List<RecordedProgram>,
@@ -297,6 +349,9 @@ class PreviewChannelSyncCoordinator @Inject constructor(
         val backendType: String,
         val liveEnabled: Boolean,
         val recordingsEnabled: Boolean,
+        val isProfileGateLocked: Boolean,
+        val activeProfileId: String,
+        val activeProfileHasPin: Boolean,
     )
 
     private companion object {

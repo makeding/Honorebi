@@ -50,6 +50,14 @@ class UpcomingRecordingsTest {
         assertEquals(listOf("NHK 総合"), selected.map(UpcomingRecording::channelName))
     }
 
+    @Test
+    fun `hides upcoming recordings when profile gate is locked or profile has pin`() {
+        org.junit.Assert.assertTrue(shouldShowUpcomingRecordings(isProfileGateLocked = false, activeProfileHasPin = false))
+        org.junit.Assert.assertFalse(shouldShowUpcomingRecordings(isProfileGateLocked = true, activeProfileHasPin = false))
+        org.junit.Assert.assertFalse(shouldShowUpcomingRecordings(isProfileGateLocked = false, activeProfileHasPin = true))
+        org.junit.Assert.assertFalse(shouldShowUpcomingRecordings(isProfileGateLocked = true, activeProfileHasPin = true))
+    }
+
     private fun reserve(id: Int, start: String, enabled: Boolean = true, channel: String = "channel-$id") = ReserveItem(
         id = id,
         channel = ReserveChannel(name = channel),

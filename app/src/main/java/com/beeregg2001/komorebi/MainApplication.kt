@@ -9,9 +9,11 @@ import coil.ImageLoaderFactory
 import coil.disk.DiskCache
 import coil.memory.MemoryCache
 import okhttp3.OkHttpClient
+import com.beeregg2001.komorebi.data.SettingsRepository
 import com.beeregg2001.komorebi.data.previewchannels.PreviewChannelSyncCoordinator
 import com.beeregg2001.komorebi.data.watchnext.WatchNextSyncCoordinator
 import com.beeregg2001.komorebi.data.worker.RecordSyncWorker
+import com.beeregg2001.komorebi.ui.video.smb.SmbImageFetcher
 import com.beeregg2001.komorebi.util.AppRestart
 import dagger.hilt.android.HiltAndroidApp
 import kotlinx.coroutines.CoroutineScope
@@ -41,12 +43,18 @@ class MainApplication : Application(), Configuration.Provider, ImageLoaderFactor
     @Inject
     lateinit var previewChannelSync: dagger.Lazy<PreviewChannelSyncCoordinator>
 
+    @Inject
+    lateinit var settingsRepository: dagger.Lazy<SettingsRepository>
+
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     private val appImageLoader by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
         ImageLoader.Builder(this)
             .okHttpClient {
                 imageHttpClient.get()
+            }
+            .components {
+                add(SmbImageFetcher.Factory(settingsRepository.get()))
             }
             .memoryCache {
                 MemoryCache.Builder(this)

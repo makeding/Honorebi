@@ -23,6 +23,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
@@ -30,12 +31,17 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.*
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.*
+import coil.compose.AsyncImage
+import coil.request.ImageRequest
+import java.io.File
 import com.beeregg2001.komorebi.data.repository.SmbWatchHistoryItem
 import com.beeregg2001.komorebi.ui.theme.KomorebiTheme
 import com.beeregg2001.komorebi.ui.theme.TvCardFamily
@@ -190,18 +196,49 @@ fun SmbListContent(
                     focusedBorder = focusSpec.focusedBorder
                 )
             ) {
+                val context = LocalContext.current
+                val historyItem = if (item.isDirectory) null else historyByPath[item.path]
+                val thumbnailModel = remember(item.thumbnailUrl, historyItem?.smbThumbnailPath) {
+                    resolveSmbThumbnailModel(item, historyItem)
+                }
                 Row(
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(horizontal = 16.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(
-                        imageVector = if (item.isDirectory) Icons.Default.Folder else Icons.Default.Movie,
-                        contentDescription = null,
-                        modifier = Modifier.size(28.dp),
-                        tint = if (item.isDirectory) colors.accent else colors.textSecondary
-                    )
+                    if (thumbnailModel != null) {
+                        var thumbFailed by remember(thumbnailModel) { mutableStateOf(false) }
+                        if (!thumbFailed) {
+                            AsyncImage(
+                                model = ImageRequest.Builder(context)
+                                    .data(thumbnailModel)
+                                    .crossfade(false)
+                                    .build(),
+                                contentDescription = null,
+                                contentScale = ContentScale.Crop,
+                                onError = { thumbFailed = true },
+                                modifier = Modifier
+                                    .size(width = 64.dp, height = 36.dp)
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .background(colors.surface),
+                            )
+                        } else {
+                            Icon(
+                                imageVector = if (item.isDirectory) Icons.Default.Folder else Icons.Default.Movie,
+                                contentDescription = null,
+                                modifier = Modifier.size(28.dp),
+                                tint = if (item.isDirectory) colors.accent else colors.textSecondary
+                            )
+                        }
+                    } else {
+                        Icon(
+                            imageVector = if (item.isDirectory) Icons.Default.Folder else Icons.Default.Movie,
+                            contentDescription = null,
+                            modifier = Modifier.size(28.dp),
+                            tint = if (item.isDirectory) colors.accent else colors.textSecondary
+                        )
+                    }
                     Spacer(Modifier.width(16.dp))
                     Text(
                         text = item.name,
@@ -214,7 +251,6 @@ fun SmbListContent(
                         overflow = TextOverflow.Ellipsis
                     )
                     if (!item.isDirectory) {
-                        val historyItem = historyByPath[item.path]
                         val resumeSec = historyItem?.playbackPositionSec ?: 0.0
                         if (resumeSec > 5.0) {
                             Text(
@@ -388,7 +424,31 @@ fun SmbGridContent(
                     focusedBorder = focusSpec.focusedBorder
                 )
             ) {
+                val context = LocalContext.current
+                val gridHistory = if (item.isDirectory) null else historyByPath[item.path]
+                val thumbnailModel = remember(item.thumbnailUrl, gridHistory?.smbThumbnailPath) {
+                    resolveSmbThumbnailModel(item, gridHistory)
+                }
+                var thumbLoaded by remember(thumbnailModel) { mutableStateOf(false) }
+                var thumbFailed by remember(thumbnailModel) { mutableStateOf(false) }
                 Box(modifier = Modifier.fillMaxSize()) {
+                    if (thumbnailModel != null && !thumbFailed) {
+                        AsyncImage(
+                            model = ImageRequest.Builder(context)
+                                .data(thumbnailModel)
+                                .crossfade(false)
+                                .build(),
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            onSuccess = { thumbLoaded = true },
+                            onError = {
+                                thumbLoaded = false
+                                thumbFailed = true
+                            },
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
+
                     // グリッドカードは文字可読性のため常設スクリム (フォーカス時は薄く / 非フォーカスは濃く)
                     Box(
                         modifier = Modifier
@@ -400,18 +460,20 @@ fun SmbGridContent(
                             )
                     )
 
-                    Box(
-                        modifier = Modifier.fillMaxSize(),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = if (item.isDirectory) Icons.Default.Folder else Icons.Default.Movie,
-                            contentDescription = null,
-                            modifier = Modifier
-                                .size(48.dp)
-                                .padding(bottom = 24.dp),
-                            tint = if (item.isDirectory) colors.accent else colors.textSecondary
-                        )
+                    if (!thumbLoaded) {
+                        Box(
+                            modifier = Modifier.fillMaxSize(),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = if (item.isDirectory) Icons.Default.Folder else Icons.Default.Movie,
+                                contentDescription = null,
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .padding(bottom = 24.dp),
+                                tint = if (item.isDirectory) colors.accent else colors.textSecondary
+                            )
+                        }
                     }
 
                     Column(
@@ -461,7 +523,6 @@ fun SmbGridContent(
                                 )
                             }
                         }
-                        val gridHistory = if (item.isDirectory) null else historyByPath[item.path]
                         if (gridHistory != null && gridHistory.playbackPositionSec > 5.0 && gridHistory.durationSec > 0.0) {
                             val progress = (gridHistory.playbackPositionSec / gridHistory.durationSec)
                                 .toFloat()
@@ -486,6 +547,22 @@ fun SmbGridContent(
             }
         }
     }
+}
+
+private fun resolveSmbThumbnailModel(
+    item: SmbItem,
+    historyItem: SmbWatchHistoryItem?,
+): Any? {
+    val sibling = item.thumbnailUrl?.takeIf { it.isNotBlank() }
+    if (sibling != null) {
+        return if (sibling.startsWith("smb://", ignoreCase = true)) {
+            sibling
+        } else {
+            File(sibling).takeIf { it.exists() }
+        }
+    }
+    val localHistoryThumb = historyItem?.smbThumbnailPath?.takeIf { it.isNotBlank() }
+    return localHistoryThumb?.let { File(it) }?.takeIf { it.exists() }
 }
 
 private fun formatResumeTime(seconds: Double): String {

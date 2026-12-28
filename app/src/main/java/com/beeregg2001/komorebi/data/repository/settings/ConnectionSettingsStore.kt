@@ -339,7 +339,7 @@ internal class ConnectionSettingsStore(
                         user = server.user,
                         password = resolvedPassword,
                         isShared = server.isShared,
-                        ownerProfileId = server.ownerProfileId ?: old?.ownerProfileId,
+                        ownerProfileId = server.ownerProfileId ?: old?.ownerProfileId ?: activeId,
                     )
                 }
             }
