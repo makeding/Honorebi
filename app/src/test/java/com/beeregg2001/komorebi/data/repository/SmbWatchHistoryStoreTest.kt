@@ -1,5 +1,6 @@
 package com.beeregg2001.komorebi.data.repository
 
+import moe.huggy.honorebi.data.smb.SmbThumbnailCache
 import android.app.Application
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
@@ -86,7 +87,7 @@ class SmbWatchHistoryStoreTest {
             size = 2048L,
             lastModified = 2000L,
         )
-        val thumbA = com.beeregg2001.komorebi.ui.video.smb.SmbThumbnailCapturer
+        val thumbA = SmbThumbnailCache
             .cacheFileFor(context, first.path)
             .apply { writeBytes(byteArrayOf(1, 2, 3)) }
 
@@ -127,7 +128,7 @@ class SmbWatchHistoryStoreTest {
             size = 1024L,
             lastModified = 1000L,
         )
-        val existingThumb = com.beeregg2001.komorebi.ui.video.smb.SmbThumbnailCapturer
+        val existingThumb = SmbThumbnailCache
             .cacheFileFor(context, secretChild.path)
             .apply { writeBytes(byteArrayOf(9, 8, 7)) }
 
@@ -196,10 +197,10 @@ class SmbWatchHistoryStoreTest {
             size = 2048L,
             lastModified = 2000L,
         )
-        val sharedThumb = com.beeregg2001.komorebi.ui.video.smb.SmbThumbnailCapturer
+        val sharedThumb = SmbThumbnailCache
             .cacheFileFor(context, sharedItem.path)
             .apply { writeBytes(byteArrayOf(1, 2, 3)) }
-        val childThumb = com.beeregg2001.komorebi.ui.video.smb.SmbThumbnailCapturer
+        val childThumb = SmbThumbnailCache
             .cacheFileFor(context, childOnlyItem.path)
             .apply { writeBytes(byteArrayOf(4, 5, 6)) }
 

@@ -1,5 +1,6 @@
 package com.beeregg2001.komorebi.ui.profile
 
+import moe.huggy.honorebi.ui.setting.ConnectionField
 import android.app.Application
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
@@ -501,7 +502,7 @@ class Stage3ProfileScreenWiringTest {
     @Test
     fun connectionSettings_guardsSharedActionsAndAllowsDedicatedModeEditsFreely() {
         var guardRequests = 0
-        var editedTitle = ""
+        var editedField: ConnectionField? = null
         var honomiAccountClicks = 0
         var headerSelectClicks = 0
         var honomiShared by mutableStateOf(true)
@@ -575,7 +576,7 @@ class Stage3ProfileScreenWiringTest {
                         onSmbServerClick = { smbClicked = it },
                         smbItemRs = smbRs,
                         onSelectEdcbPlayMethod = {},
-                        onEdit = { title, _ -> editedTitle = title },
+                        onEdit = { field, _ -> editedField = field },
                         onWebSetup = {},
                         onSelectBackend = {},
                         onRefreshTif = {},
@@ -618,7 +619,7 @@ class Stage3ProfileScreenWiringTest {
         compose.onNode(hasText(context.getString(R.string.setting_text_b2197f34b8dd)) and hasClickAction()).performScrollTo()
             .requestFocus().performKeyInput { pressKey(Key.DirectionCenter) }
         assertEquals(2, guardRequests)
-        assertEquals("", editedTitle)
+        assertEquals(null, editedField)
 
         compose.onNode(hasText(context.getString(R.string.setting_text_417181d1aebb)) and hasClickAction()).performScrollTo()
             .requestFocus().performKeyInput { pressKey(Key.DirectionCenter) }
@@ -630,7 +631,7 @@ class Stage3ProfileScreenWiringTest {
         compose.onNode(hasText(context.getString(R.string.setting_text_b2197f34b8dd)) and hasClickAction()).performScrollTo()
             .requestFocus().performKeyInput { pressKey(Key.DirectionCenter) }
         assertEquals(2, guardRequests)
-        assertEquals("KonomiTV (IPアドレス)", editedTitle)
+        assertEquals(ConnectionField.KONOMI_IP, editedField)
 
         compose.onNode(hasText(context.getString(R.string.profile_backend_header_profile)) and hasClickAction()).performScrollTo()
             .requestFocus().performKeyInput { pressKey(Key.DirectionCenter) }
