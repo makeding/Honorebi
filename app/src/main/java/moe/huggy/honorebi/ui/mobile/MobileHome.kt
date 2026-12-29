@@ -10,7 +10,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -28,7 +27,6 @@ import com.beeregg2001.komorebi.data.model.Channel
 import com.beeregg2001.komorebi.data.model.EpgProgram
 import com.beeregg2001.komorebi.data.model.KonomiHistoryProgram
 import com.beeregg2001.komorebi.data.model.RecordedProgram
-import com.beeregg2001.komorebi.ui.components.HonorebiMark
 import com.beeregg2001.komorebi.ui.components.isPlayableForBrowse
 import com.beeregg2001.komorebi.ui.components.recordedThumbnailModel
 import com.beeregg2001.komorebi.ui.live.logoUrlFor
@@ -87,6 +85,7 @@ internal fun MobileHome(
         if (allowRecordings && sections.showRecentRecordings) channels.fetchRecentRecordings()
         if (allowRecordings) home.refreshHomeData()
     }
+    RegisterMobileRefresh(enabled = !loading, onClick = ::refresh)
     @Composable
     fun RecordingStrip(programs: List<RecordedProgram>) {
         LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -115,13 +114,6 @@ internal fun MobileHome(
     }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
         item {
-            Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                HonorebiMark(Modifier.size(36.dp))
-                Text(stringResource(R.string.home_tab_home), Modifier.weight(1f).padding(start = 12.dp), style = MaterialTheme.typography.headlineSmall)
-                IconButton(onClick = ::refresh, enabled = !loading) {
-                    Icon(Icons.Outlined.Refresh, stringResource(R.string.appstrings_button_retry))
-                }
-            }
             if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
             if (!online || failed) ListItem(
                 headlineContent = { Text(stringResource(if (!online) R.string.mobile_offline else R.string.components_server_offline)) },

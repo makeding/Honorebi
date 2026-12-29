@@ -10,7 +10,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.PlayArrow
-import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -22,7 +21,6 @@ import coil.compose.AsyncImage
 import com.beeregg2001.komorebi.R
 import com.beeregg2001.komorebi.data.model.Channel
 import com.beeregg2001.komorebi.data.model.RecordedProgram
-import com.beeregg2001.komorebi.ui.components.HonorebiMark
 import com.beeregg2001.komorebi.ui.components.isPlayableForBrowse
 import com.beeregg2001.komorebi.ui.live.logoUrlFor
 import com.beeregg2001.komorebi.viewmodel.ChannelViewModel
@@ -44,6 +42,7 @@ internal fun MobileCatalogue(
     fun refresh() {
         if (live) channels.fetchChannels() else channels.fetchRecentRecordings()
     }
+    RegisterMobileRefresh(enabled = !loading, onClick = ::refresh)
     if (live) {
         DisposableEffect(channels) {
             channels.startPolling()
@@ -54,20 +53,6 @@ internal fun MobileCatalogue(
         LaunchedEffect(channels) { channels.fetchRecentRecordings() }
     }
     Column(Modifier.fillMaxSize()) {
-        Row(
-            Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 12.dp, bottom = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            HonorebiMark(Modifier.size(32.dp))
-            Text(
-                stringResource(if (live) R.string.home_tab_on_air else R.string.home_section_4),
-                Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall,
-            )
-            IconButton(onClick = ::refresh, enabled = !loading) {
-                Icon(Icons.Outlined.Refresh, stringResource(R.string.appstrings_button_retry))
-            }
-        }
         if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
         if (if (live) stations.isEmpty() else recent.isEmpty()) {
             if (!loading) MobileMessage(

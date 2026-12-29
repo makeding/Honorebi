@@ -16,6 +16,7 @@ import moe.huggy.honorebi.data.BackendCapabilities
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.outlined.LiveTv
+import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Tv
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.VideoLibrary
@@ -26,9 +27,45 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.beeregg2001.komorebi.R
+import com.beeregg2001.komorebi.ui.components.HonorebiMark
 import moe.huggy.honorebi.ui.display.LocalOpenExternalDisplay
+
+internal class MobileRefreshAction(
+    val owner: Any,
+    val enabled: Boolean,
+    val onClick: () -> Unit,
+)
+
+internal class MobileTopBarActions {
+    var refresh by mutableStateOf<MobileRefreshAction?>(null)
+        private set
+
+    fun setRefresh(owner: Any, enabled: Boolean, onClick: () -> Unit) {
+        refresh = MobileRefreshAction(owner, enabled, onClick)
+    }
+
+    fun clearRefresh(owner: Any) {
+        if (refresh?.owner === owner) refresh = null
+    }
+}
+
+private val LocalMobileTopBarActions = staticCompositionLocalOf<MobileTopBarActions?> { null }
+
+@Composable
+internal fun RegisterMobileRefresh(enabled: Boolean, onClick: () -> Unit) {
+    val actions = LocalMobileTopBarActions.current ?: return
+    val owner = remember { Any() }
+    val currentOnClick by rememberUpdatedState(onClick)
+    LaunchedEffect(actions, owner, enabled) {
+        actions.setRefresh(owner, enabled) { currentOnClick() }
+    }
+    DisposableEffect(actions, owner) {
+        onDispose { actions.clearRefresh(owner) }
+    }
+}
 
 internal enum class MobileDestination(@StringRes val title: Int, val icon: ImageVector) {
     HOME(R.string.home_tab_home, Icons.Outlined.Home),
@@ -71,6 +108,7 @@ internal fun MobileScaffold(
     }
     fun back() { selected = if (selected in auxiliary && parent in tabs) parent else initial }
     val pages = rememberSaveableStateHolder()
+    val topBarActions = remember { MobileTopBarActions() }
     val openDisplay = LocalOpenExternalDisplay.current
     val switchProfile = LocalSwitchProfile.current
     BackHandler(selected != initial || (selected in auxiliary && parent in tabs)) { back() }
@@ -106,10 +144,21 @@ internal fun MobileScaffold(
                 Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (selected in auxiliary && parent in tabs) IconButton(onClick = ::back) {
                         Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.mobile_back))
+                    } else {
+                        HonorebiMark(Modifier.padding(start = 12.dp).size(28.dp))
                     }
-                    Text(stringResource(if (selected == MobileDestination.HOME) R.string.app_name else selected.title),
-                        Modifier.weight(1f).padding(start = 12.dp), style = MaterialTheme.typography.titleMedium,
-                        maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                    Text(
+                        stringResource(selected.title),
+                        Modifier.weight(1f).padding(start = if (selected in auxiliary && parent in tabs) 4.dp else 8.dp),
+                        style = MaterialTheme.typography.titleMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    topBarActions.refresh?.let { action ->
+                        IconButton(onClick = action.onClick, enabled = action.enabled) {
+                            Icon(Icons.Outlined.Refresh, stringResource(R.string.appstrings_button_retry))
+                        }
+                    }
                     if (switchProfile != null) IconButton(onClick = switchProfile) {
                         Icon(Icons.Outlined.AccountCircle, stringResource(R.string.profile_settings_switch))
                     }
@@ -121,8 +170,10 @@ internal fun MobileScaffold(
                     }
                 }
                 Box(Modifier.weight(1f).fillMaxWidth()) {
-                    pages.SaveableStateProvider(selected.name) {
-                        content(selected, ::open)
+                    CompositionLocalProvider(LocalMobileTopBarActions provides topBarActions) {
+                        pages.SaveableStateProvider(selected.name) {
+                            content(selected, ::open)
+                        }
                     }
                 }
                 if (!rail) {
