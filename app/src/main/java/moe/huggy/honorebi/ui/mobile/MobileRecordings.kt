@@ -9,6 +9,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.List
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -62,13 +63,11 @@ internal fun MobileRecordings(
     val channelId by vm.selectedChannelId.collectAsStateWithLifecycle()
     var weekday by rememberSaveable { mutableIntStateOf(0) }
     var category by rememberSaveable { mutableStateOf(selected) }
-    var onAir by rememberSaveable { mutableStateOf(false) }
     var detail by remember { mutableStateOf<RecordedProgram?>(null) }
     val categories = RecordCategory.entries.filter { caps.extras || it !in listOf(RecordCategory.MYLIST, RecordCategory.CAPTURES) }
-    val heading = categories.map { stringResource(it.label) } + if (caps.extras) listOf(stringResource(R.string.home_tab_on_air)) else emptyList()
+    val heading = categories.map { stringResource(it.label) }
     fun select(c: RecordCategory) {
         if (search.isNotEmpty()) vm.clearSearch()
-        onAir = false
         category = c
         vm.updateCategory(if (c == RecordCategory.UNWATCHED || c == RecordCategory.TIME) RecordCategory.ALL else c)
     }
@@ -76,19 +75,15 @@ internal fun MobileRecordings(
         vm.clearSearch()
         category = vm.selectedCategory.value
     }
-    BackHandler(search.isNotBlank() || onAir || category != RecordCategory.ALL) {
+    BackHandler(search.isNotBlank() || category != RecordCategory.ALL) {
         if (search.isNotBlank()) clearSearch() else select(RecordCategory.ALL)
     }
     LaunchedEffect(vm) { vm.triggerSmartSync() }
     val recovery by vm.recoveryVersion.collectAsStateWithLifecycle()
     LaunchedEffect(recovery) { if (recovery > 0) vm.refreshIndexesAfterRecovery() }
     Column(Modifier.fillMaxSize()) {
-        ChoiceStrip(heading, if (onAir) categories.size else categories.indexOf(category)) {
-            if (it == categories.size) onAir = true else select(categories[it])
-        }
-        if (onAir) {
-            MobileOnAir { detail = it }
-            return@Column
+        ChoiceStrip(heading, categories.indexOf(category)) {
+            select(categories[it])
         }
         if (category == RecordCategory.CAPTURES) {
             MobileCaptures(vm)
@@ -106,7 +101,7 @@ internal fun MobileRecordings(
                     stringResource(if (order == RecordSortOrder.ASC) R.string.jellyfin_sort_ascending else R.string.jellyfin_sort_descending))
             }
             IconButton(onClick = { vm.updateListView(!list) }) {
-                Icon(if (list) Icons.Outlined.GridView else Icons.Outlined.List,
+                Icon(if (list) Icons.Outlined.GridView else Icons.AutoMirrored.Outlined.List,
                     stringResource(if (list) R.string.mobile_grid else R.string.mobile_list))
             }
         }
@@ -270,39 +265,6 @@ internal fun MobileRecordings(
             failure?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             Text(program.description)
             program.detail?.forEach { (label, value) -> Text(label, style = MaterialTheme.typography.titleSmall); Text(value) }
-        }
-    }
-}
-
-@Composable
-private fun MobileOnAir(vm: OnAirViewModel = hiltViewModel(), onProgram: (RecordedProgram) -> Unit) {
-    val state by vm.uiState.collectAsStateWithLifecycle()
-    DisposableEffect(vm) { vm.onEnterPage(); onDispose { vm.onLeavePage() } }
-    val expanded = state.expanded
-    BackHandler(expanded != null) { vm.collapseSeries() }
-    ChoiceStrip(state.seasons.map { it.seasonLabel }, state.seasons.indexOfFirst { it.seasonId == state.selectedSeasonId }) {
-        vm.selectSeason(state.seasons[it].seasonId)
-    }
-    ChoiceStrip(stringArrayResource(R.array.onair_weekdays).toList(), state.selectedWeekday) { vm.selectWeekday(it) }
-    when (val status = state.listStatus) {
-        is OnAirLoadState.Error -> MobileError(status.message, vm::retryList)
-        OnAirLoadState.Loading -> LinearProgressIndicator(Modifier.fillMaxWidth())
-        else -> Unit
-    }
-    LazyColumn {
-        items(state.visibleSeries, key = { it.id }) { series ->
-            ListItem(headlineContent = { Text(series.title) }, supportingContent = { Text(series.broadcastTime) },
-                modifier = Modifier.clickable { if (expanded?.seriesId == series.id) vm.collapseSeries() else vm.expandSeries(series.id) })
-            if (expanded?.seriesId == series.id) {
-                when (val status = expanded.programsStatus) {
-                    is OnAirLoadState.Error -> MobileError(status.message, vm::retryPrograms)
-                    OnAirLoadState.Loading -> LinearProgressIndicator(Modifier.fillMaxWidth())
-                    else -> Unit
-                }
-                expanded.programs.forEach { episode ->
-                    TextButton(onClick = { onProgram(episode) }) { Text(episode.subtitle ?: episode.title) }
-                }
-            }
         }
     }
 }

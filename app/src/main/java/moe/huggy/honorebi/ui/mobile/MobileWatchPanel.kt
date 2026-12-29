@@ -79,15 +79,32 @@ internal fun MobileWatchPanel(
                     items(grouped[group].orEmpty(), key = { it.id }) { station ->
                         val logo = logos.logoUrlFor(station)
                         val active = station.id == channel?.id
+                        val present = station.programPresent
                         ListItem(
                             modifier = Modifier.clickable(enabled = !active) { playback.enterLive(station) },
                             leadingContent = {
-                                if (logo.isNotBlank()) AsyncImage(logo, null, Modifier.size(44.dp))
-                                else Text(station.channelNumber)
+                                ChannelLogoBox(
+                                    logoUrl = logo,
+                                    isIptv = station.type.equals("IPTV", ignoreCase = true),
+                                    fallbackText = station.channelNumber,
+                                    width = 54.dp,
+                                    height = 31.dp,
+                                    cornerRadius = 4.dp,
+                                )
                             },
                             overlineContent = { Text(station.name) },
-                            headlineContent = { Text(station.programPresent?.title ?: stringResource(R.string.appstrings_program_info_none)) },
-                            supportingContent = { station.programFollowing?.let { Text(stringResource(R.string.home_ui_14) + " · " + it.title) } },
+                            headlineContent = {
+                                Text(
+                                    present?.let { com.beeregg2001.komorebi.data.model.decorateLiveProgramTitle(it.title, it, station.hasPaidProgram) }
+                                        ?: stringResource(R.string.appstrings_program_info_none)
+                                )
+                            },
+                            supportingContent = {
+                                val range = present?.let { mobileProgramTimeRange(it.startTime, it.endTime) }.orEmpty()
+                                val next = station.programFollowing?.let { stringResource(R.string.home_ui_14) + " · " + it.title }
+                                val line = listOfNotNull(range.takeIf { it.isNotEmpty() }, next).joinToString("  ")
+                                if (line.isNotEmpty()) Text(line)
+                            },
                             colors = ListItemDefaults.colors(containerColor = if (active) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface),
                         )
                     }

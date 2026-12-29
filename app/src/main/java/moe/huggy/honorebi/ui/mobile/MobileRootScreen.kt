@@ -233,6 +233,16 @@ private fun MobileContent(
                         page == MobileDestination.RESERVATIONS && capabilities.reservations -> MobileReservations(
                             onAir.values.flatten(), capabilities.extras, ::playLive, { playback.enterRecorded(it, 0L) },
                         )
+                        page == MobileDestination.ON_AIR && capabilities.extras -> {
+                            val logos by channels.channelLogoUrls.collectAsStateWithLifecycle()
+                            MobileOnAirScreen(
+                                caps = capabilities,
+                                settings = settings,
+                                stations = onAir.values.flatten(),
+                                logos = logos,
+                                onProgram = ::playRecording,
+                            )
+                        }
                         page == MobileDestination.RECORDINGS && capabilities.recordings -> MobileRecordings(
                             capabilities, settings, ::playRecording,
                         )

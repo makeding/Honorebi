@@ -21,6 +21,7 @@ import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Tv
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.VideoLibrary
+import androidx.compose.material.icons.outlined.CalendarToday
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -73,6 +74,7 @@ internal enum class MobileDestination(@StringRes val title: Int, val icon: Image
     LIVE(R.string.home_tab_live, Icons.Outlined.LiveTv),
     GUIDE(R.string.home_tab_epg, Icons.Outlined.CalendarMonth),
     RECORDINGS(R.string.onair_recordings, Icons.Outlined.VideoLibrary),
+    ON_AIR(R.string.home_tab_on_air, Icons.Outlined.CalendarToday),
     LIBRARY(R.string.mobile_library, Icons.Outlined.Folder),
     RESERVATIONS(R.string.mobile_schedule, Icons.Outlined.Schedule),
     REMOTE(R.string.mobile_remote, Icons.Outlined.Cast),
@@ -95,6 +97,7 @@ internal fun MobileScaffold(
     var selected by rememberSaveable { mutableStateOf(initial) }
     var parent by rememberSaveable { mutableStateOf(initial) }
     val auxiliary = listOfNotNull(
+        MobileDestination.ON_AIR.takeIf { capabilities.extras },
         MobileDestination.RESERVATIONS.takeIf { capabilities.reservations },
         MobileDestination.REMOTE.takeIf { capabilities.honomi },
         MobileDestination.SETTINGS,

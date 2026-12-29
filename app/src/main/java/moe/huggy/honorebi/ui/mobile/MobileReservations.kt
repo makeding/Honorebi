@@ -23,6 +23,9 @@ import coil.compose.AsyncImage
 import com.beeregg2001.komorebi.R
 import com.beeregg2001.komorebi.data.model.*
 import com.beeregg2001.komorebi.viewmodel.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringArrayResource
 import com.beeregg2001.komorebi.common.UserFacingFailure
 import java.time.OffsetDateTime
@@ -53,13 +56,12 @@ internal fun MobileReservations(
         if (ranking) stringResource(R.string.mobile_rank) else null)
     LaunchedEffect(vm) { vm.refreshAll() }
     LaunchedEffect(tab, ranking) { if (ranking && tab == 2) vm.refreshToruRanking() }
+    RegisterMobileRefresh(
+        enabled = !(pending || busy || rankLoading),
+        onClick = { if (tab == 2) vm.refreshToruRanking() else vm.refreshAll() },
+    )
     Column(Modifier.fillMaxSize()) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.weight(1f)) { ChoiceStrip(labels, tab) { tab = it } }
-            IconButton(onClick = { if (tab == 2) vm.refreshToruRanking() else vm.refreshAll() }) {
-                Icon(Icons.Outlined.Refresh, stringResource(R.string.home_retry))
-            }
-        }
+        ChoiceStrip(labels, tab) { tab = it }
         if (pending || busy || rankLoading) LinearProgressIndicator(Modifier.fillMaxWidth())
         val failure = when (tab) { 0 -> error?.message; 1 -> ruleError?.message; else -> rankError }
         if (failure != null) MobileError(failure) { if (tab == 2) vm.refreshToruRanking() else vm.refreshAll() }
@@ -83,7 +85,17 @@ internal fun MobileReservations(
                             }
                             if (item.comment.isNotBlank()) Text(item.comment)
                         },
-                        leadingContent = { item.gguideImageUrl?.let { AsyncImage(it, null, Modifier.size(80.dp, 52.dp)) } },
+                        leadingContent = {
+                            item.gguideImageUrl?.let { url ->
+                                Surface(shape = RoundedCornerShape(6.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
+                                    AsyncImage(
+                                        url, null,
+                                        Modifier.size(88.dp, 50.dp).clip(RoundedCornerShape(6.dp)),
+                                        contentScale = ContentScale.Crop,
+                                    )
+                                }
+                            }
+                        },
                     )
                 }
                 1 -> items(rules, key = { it.id }) { entry ->

@@ -23,9 +23,13 @@ import coil.compose.AsyncImage
 import com.beeregg2001.komorebi.R
 import com.beeregg2001.komorebi.data.model.*
 import com.beeregg2001.komorebi.viewmodel.*
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.zIndex
@@ -120,10 +124,18 @@ private fun GuideRow(program: EpgProgram, station: String?, reserved: Boolean, o
     ListItem(
         modifier = Modifier.clickable(onClick = open),
         overlineContent = { Text(listOfNotNull(station, mobileTime(program.start_time)).joinToString(" · ")) },
-        headlineContent = { Text(program.title) },
+        headlineContent = { Text(program.title, maxLines = 2, overflow = TextOverflow.Ellipsis) },
         supportingContent = { Text(program.description, maxLines = 2, overflow = TextOverflow.Ellipsis) },
-        leadingContent = { program.gguideImageUrl?.let { AsyncImage(it, null, Modifier.size(72.dp, 48.dp)) } },
-        trailingContent = { if (reserved) Icon(Icons.Outlined.EventAvailable, stringResource(R.string.mobile_schedule)) },
+        leadingContent = program.gguideImageUrl?.let { url ->
+            @Composable {
+                Surface(shape = RoundedCornerShape(6.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
+                    AsyncImage(url, null, Modifier.size(88.dp, 50.dp).clip(RoundedCornerShape(6.dp)), contentScale = ContentScale.Crop)
+                }
+            }
+        },
+        trailingContent = {
+            if (reserved) Icon(Icons.Outlined.EventAvailable, stringResource(R.string.mobile_schedule), tint = MaterialTheme.colorScheme.primary)
+        },
     )
 }
 
@@ -158,7 +170,9 @@ private fun GuideGrid(
                             onClick = { open(row, p) },
                             modifier = Modifier.offset(y = 48.dp + hour * (from / 3600f))
                                 .height(hour * ((until - from) / 3600f)).fillMaxWidth().padding(1.dp),
-                            color = if (p.id in reserved) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface,
+                            shape = RoundedCornerShape(4.dp),
+                            color = if (p.id in reserved) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainer,
+                            border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
                         ) {
                             Text(mobileTime(p.start_time).substringAfter(' ') + "  " + p.title, Modifier.padding(4.dp),
                                 style = MaterialTheme.typography.bodySmall, overflow = TextOverflow.Ellipsis)

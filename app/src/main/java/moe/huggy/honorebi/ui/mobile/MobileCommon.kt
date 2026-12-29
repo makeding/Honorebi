@@ -2,6 +2,7 @@ package moe.huggy.honorebi.ui.mobile
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -19,10 +20,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -65,6 +68,48 @@ internal fun MobileSearch(query: String, change: (String) -> Unit, search: (Stri
     )
 }
 
+/**
+ * Channel logo rendered to match HonomiTV Web (`TV/Home.vue` + `App.vue`):
+ * - Broadcast logos use 69x40 (1.725:1) rounded-4dp box with center-crop (`ContentScale.Crop`).
+ * - IPTV logos use `#707070` background and `ContentScale.Fit` so transparent white logos stay legible.
+ */
+@Composable
+internal fun ChannelLogoBox(
+    logoUrl: String,
+    isIptv: Boolean,
+    fallbackText: String = "",
+    width: Dp = 69.dp,
+    height: Dp = 40.dp,
+    cornerRadius: Dp = 4.dp,
+    modifier: Modifier = Modifier,
+) {
+    val bgColor = if (isIptv) Color(0xFF707070) else MaterialTheme.colorScheme.surfaceVariant
+    Box(
+        modifier = modifier
+            .size(width, height)
+            .clip(RoundedCornerShape(cornerRadius))
+            .background(bgColor),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (logoUrl.isNotBlank()) {
+            AsyncImage(
+                model = logoUrl,
+                contentDescription = null,
+                modifier = Modifier.fillMaxSize(),
+                contentScale = if (isIptv) ContentScale.Fit else ContentScale.Crop,
+            )
+        } else if (fallbackText.isNotBlank()) {
+            Text(
+                fallbackText,
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = if (isIptv) Color.White else MaterialTheme.colorScheme.primary,
+                maxLines = 1,
+            )
+        }
+    }
+}
+
 @Composable
 internal fun LiveChannelCard(
     channel: Channel,
@@ -91,24 +136,11 @@ internal fun LiveChannelCard(
         Column(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Surface(
-                        modifier = Modifier.size(44.dp, 26.dp),
-                        shape = RoundedCornerShape(4.dp),
-                        color = MaterialTheme.colorScheme.surfaceVariant,
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            if (logoUrl.isNotBlank()) {
-                                AsyncImage(logoUrl, null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
-                            } else {
-                                Text(
-                                    channel.channelNumber,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.primary,
-                                    maxLines = 1,
-                                )
-                            }
-                        }
-                    }
+                    ChannelLogoBox(
+                        logoUrl = logoUrl,
+                        isIptv = channel.type.equals("IPTV", ignoreCase = true),
+                        fallbackText = channel.channelNumber,
+                    )
                     Column(Modifier.weight(1f).padding(horizontal = 8.dp)) {
                         Text(
                             channel.name,
