@@ -55,6 +55,7 @@ import com.beeregg2001.komorebi.ui.player.DataBroadcastingInputState
 import com.beeregg2001.komorebi.ui.player.PlayerSurface
 import com.beeregg2001.komorebi.ui.player.PlaybackMediaInfo
 import com.beeregg2001.komorebi.ui.player.PlayerCropMode
+import moe.huggy.honorebi.ui.player.isPlayerConfirmKey
 import com.beeregg2001.komorebi.ui.player.PlayerZoomOrigin
 import com.beeregg2001.komorebi.data.DataBroadcastingSettings
 import com.beeregg2001.komorebi.ui.player.DataBroadcastingVirtualKey
@@ -781,10 +782,7 @@ internal fun handleRecordedPlayerKeyEvent(
     if (isPiPMode) return false
 
     val keyCode = keyEvent.nativeKeyEvent.keyCode
-    val isConfirmKey = keyCode in listOf(
-        android.view.KeyEvent.KEYCODE_DPAD_CENTER,
-        android.view.KeyEvent.KEYCODE_ENTER
-    )
+    val isConfirmKey = isPlayerConfirmKey(keyCode)
     val cmSkipInteractionBlocked = showControls ||
         isSubOverlayOpen ||
         isDataBroadcastingActive ||

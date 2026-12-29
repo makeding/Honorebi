@@ -243,6 +243,7 @@ fun HomeLauncherScreen(
 
     val hideAppsTab by settingsViewModel.hideAppsTab.collectAsStateWithLifecycle()
     val currentStartupFocusTarget by settingsViewModel.startupFocusTarget.collectAsStateWithLifecycle()
+    val startupTab by settingsViewModel.startupTab.collectAsStateWithLifecycle()
     val uiSoundEffectsMode by settingsViewModel.uiSoundEffectsMode.collectAsStateWithLifecycle()
     val focusScrollMode by settingsViewModel.focusScrollMode.collectAsStateWithLifecycle()
     val tabBoundaryHintSeenCount by settingsViewModel.tabBoundaryHintSeenCount.collectAsStateWithLifecycle()
@@ -346,35 +347,16 @@ fun HomeLauncherScreen(
         }
     }
 
-    suspend fun handleLauncherBack() {
+    fun handleLauncherBack() {
         pendingEnterContentTab = null
         if (stripHasFocus) {
             tabController.tabRequester(tabController.selectedTab).safeRequestFocus("Back_StripToRail")
             onBackTriggered()
             return
         }
-        if (railHasFocus) {
-            val activeTab = tabController.selectedTab
-            if (tabController.isContentReadyFor(activeTab)) {
-                isEnteringContentFromRail = true
-                androidx.compose.runtime.withFrameNanos { }
-                if (tabController.contentRequester(activeTab).safeRequestFocus("Back_CollapseRail")) {
-                    onBackTriggered()
-                    return
-                }
-                isEnteringContentFromRail = false
-            }
-        }
-        val defaultTab = LauncherTab.fromTitle(settingsViewModel.getStartupTabOnce())
-            ?.takeIf { it in visibleTabs }
-            ?: visibleTabs.first()
-        val defaultIndex = visibleTabs.indexOf(defaultTab).coerceAtLeast(0)
-        if (railHasFocus && tabController.selectedIndex == defaultIndex) {
-            onBackTriggered()
-            return
-        }
+        isEnteringContentFromRail = false
         ui.handleBackNavigation(
-            defaultTabIndex = defaultIndex,
+            defaultTabIndex = visibleTabs.indexOf(LauncherTab.fromTitle(startupTab)).coerceAtLeast(0),
             onTabChange = { targetIndex ->
                 tabController.selectIndex(targetIndex, immediate = true)
                 onTabChange(targetIndex)
@@ -1097,7 +1079,7 @@ fun HomeLauncherScreen(
                         }
                         ui.topNavHasFocus = railHasFocus || hasFocus
                     },
-                    onBack = { scope.launch { handleLauncherBack() } },
+                    onBack = ::handleLauncherBack,
                     notificationCount = notificationUiState.badgeNotificationCount,
                     bellFocusRequester = bellFocusRequester,
                     onBellClick = {
@@ -1253,7 +1235,7 @@ fun HomeLauncherScreen(
                     }
                     ui.topNavHasFocus = hasFocus || stripHasFocus
                 },
-                onBack = { scope.launch { handleLauncherBack() } },
+                onBack = ::handleLauncherBack,
                 startCollapsed = suppressInitialRailExpand,
                 onStartCollapsedConsumed = { suppressInitialRailExpand = false },
                 modifier = Modifier

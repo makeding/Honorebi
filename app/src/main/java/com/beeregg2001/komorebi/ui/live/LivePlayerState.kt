@@ -15,6 +15,7 @@ import com.beeregg2001.komorebi.ui.player.LivePlayerCropInputProfile
 import com.beeregg2001.komorebi.ui.player.PlayerCropMode
 import com.beeregg2001.komorebi.ui.player.PlayerCropState
 import com.beeregg2001.komorebi.ui.player.handleDirectAdjustKey
+import moe.huggy.honorebi.ui.player.isPlayerConfirmKey
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -184,7 +185,7 @@ class LivePlayerState(
             return true
         }
 
-        if (keyCode == android.view.KeyEvent.KEYCODE_DPAD_CENTER || keyCode == android.view.KeyEvent.KEYCODE_ENTER) {
+        if (isPlayerConfirmKey(keyCode)) {
             if (isActionDown) {
                 if (keyEvent.nativeKeyEvent.repeatCount > 0 && !isCenterLongPressHandled) {
                     isCenterLongPressHandled = true

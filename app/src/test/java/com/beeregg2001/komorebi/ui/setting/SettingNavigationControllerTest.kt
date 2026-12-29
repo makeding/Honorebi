@@ -28,6 +28,7 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotFocused
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.printToString
@@ -205,6 +206,57 @@ class SettingNavigationControllerTest {
         compose.waitForIdle()
         assertEquals(SettingsCategory.DISPLAY, controller.activeCategory)
         compose.onNodeWithTag("content-DISPLAY-0").assertIsFocused()
+    }
+
+    @Test
+    fun displaySubpageReentersVisibleBackRowFromSidebar() {
+        val context = org.robolectric.RuntimeEnvironment.getApplication()
+        val sidebarTitle = context.getString(com.beeregg2001.komorebi.R.string.setting_text_0edaedbe0739)
+        val appearanceTitle = context.getString(com.beeregg2001.komorebi.R.string.setting_text_a15a43bbc760)
+        val backTitle = context.getString(com.beeregg2001.komorebi.R.string.setting_text_b1690615986f)
+        compose.setContent {
+            KomorebiTheme {
+                val controller = remember { SettingNavigationController(SettingsCategory.DISPLAY) }
+                val scroll = rememberScrollState()
+                SettingScaffold(
+                    controller = controller,
+                    destination = SettingsDestination.Default,
+                    sidebarRows = buildSettingSidebarRows().filter { it.category == SettingsCategory.DISPLAY },
+                    mainScrollState = scroll,
+                    sidebarScrollState = rememberScrollState(),
+                    onCloseDialog = {},
+                    onBack = {},
+                    categoryContent = { category ->
+                        val focus = controller.focusRequesters
+                        val first = remember { FocusRequester() }
+                        DisplayHubSettingsContent(
+                            firstRowR = focus.itemRequesters(category).first(),
+                            appearanceFirstR = first,
+                            sidebarR = focus.categoryRequester(category),
+                            scrollState = scroll,
+                            isDialogOpen = false,
+                            appearanceSummary = "", homeSummary = "", launcherSummary = "",
+                            epgSummary = "", recordingSummary = "", onClick = {},
+                            appearanceContent = { _, _ ->
+                                Button(onClick = {}, modifier = Modifier.focusRequester(first)) { Text("Theme") }
+                            },
+                            homeContent = { _, _ -> }, launcherContent = { _, _ -> },
+                            epgContent = { _, _ -> }, recordingContent = { _, _ -> },
+                        )
+                    },
+                )
+            }
+        }
+        fun press(title: String, key: Key) {
+            compose.onNode(hasText(title) and isFocused()).performKeyInput { keyDown(key); keyUp(key) }
+        }
+        press(sidebarTitle, Key.DirectionRight)
+        press(appearanceTitle, Key.DirectionCenter)
+        press(backTitle, Key.DirectionLeft)
+        press(sidebarTitle, Key.DirectionRight)
+        press(backTitle, Key.DirectionDown)
+        press("Theme", Key.Back)
+        compose.onNodeWithText(appearanceTitle).assertIsFocused()
     }
 
     @Test

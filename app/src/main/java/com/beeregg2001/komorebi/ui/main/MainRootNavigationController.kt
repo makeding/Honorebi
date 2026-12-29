@@ -60,7 +60,6 @@ internal class MainRootNavigationController(
     val state: MainRootState,
     initialSettingsDataRevision: Int = 0,
     initialHomeIntentVersion: Int = 0,
-    private val nowMillis: () -> Long = System::currentTimeMillis,
 ) {
     var settingsDataRevisionAtOpen by mutableIntStateOf(initialSettingsDataRevision)
         internal set
@@ -149,8 +148,6 @@ internal class MainRootNavigationController(
         onCloseSettings: () -> Unit,
         onResetRecordSearch: () -> Unit,
     ): MainRootBackAction {
-        if (!state.canProcessBackPress(nowMillis())) return MainRootBackAction.IGNORE
-
         val action = resolveMainRootBackAction(state)
         when (action) {
             MainRootBackAction.CLOSE_AI_CONCIERGE -> onCloseAiConcierge(true)

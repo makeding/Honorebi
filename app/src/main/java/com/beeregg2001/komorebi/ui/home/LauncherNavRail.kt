@@ -246,7 +246,7 @@ internal fun LauncherNavRail(
                         interactionTick++
                     }
                     if (event.key == Key.Escape) {
-                        onBack()
+                        if (event.nativeKeyEvent.repeatCount == 0) onBack()
                         return@onPreviewKeyEvent true
                     }
                 }

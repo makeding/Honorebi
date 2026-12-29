@@ -124,13 +124,12 @@ class MainRootNavigationControllerTest {
     }
 
     @Test
-    fun handleBackPress_debouncesWithin500msAndAllowsAt500ms() {
+    fun handleBackPress_consecutivePressesCloseOneLayerEach() {
         val state = MainRootState().apply {
             isEpgJumpMenuOpen = true
             isSmbLibraryOpen = true
         }
-        var now = 1_000L
-        val controller = MainRootNavigationController(state = state, nowMillis = { now })
+        val controller = MainRootNavigationController(state)
 
         val first = controller.handleBackPress(
             onCloseAiConcierge = {},
@@ -141,16 +140,6 @@ class MainRootNavigationControllerTest {
         assertFalse(state.isEpgJumpMenuOpen)
         assertTrue(state.isSmbLibraryOpen)
 
-        now = 1_499L
-        val debounced = controller.handleBackPress(
-            onCloseAiConcierge = {},
-            onCloseSettings = {},
-            onResetRecordSearch = {},
-        )
-        assertEquals(MainRootBackAction.IGNORE, debounced)
-        assertTrue(state.isSmbLibraryOpen)
-
-        now = 1_500L
         val second = controller.handleBackPress(
             onCloseAiConcierge = {},
             onCloseSettings = {},
@@ -166,9 +155,8 @@ class MainRootNavigationControllerTest {
             isRecordListOpen = true
             openedSeriesTitle = "Series"
         }
-        var now = 1_000L
         var resetSearchCalls = 0
-        val controller = MainRootNavigationController(state = state, nowMillis = { now })
+        val controller = MainRootNavigationController(state)
 
         val action = controller.handleBackPress(
             onCloseAiConcierge = {},
@@ -182,7 +170,6 @@ class MainRootNavigationControllerTest {
         assertNull(state.openedSeriesTitle)
         assertEquals(1, resetSearchCalls)
 
-        now = 1_500L
         val seriesAction = controller.handleBackPress(
             onCloseAiConcierge = {},
             onCloseSettings = {},
@@ -199,7 +186,7 @@ class MainRootNavigationControllerTest {
             isOnAirOpen = true
         }
         val initialTick = state.overlayReturnFocusTick
-        val controller = MainRootNavigationController(state = state, nowMillis = { 1_000L })
+        val controller = MainRootNavigationController(state)
 
         val action = controller.handleBackPress(
             onCloseAiConcierge = {},
@@ -414,7 +401,7 @@ class MainRootNavigationControllerTest {
 
         // Once overlays/sub-screens are closed, Mini-Player handles Back before connection error / home back
         assertEquals(MainRootBackAction.HANDLE_PLAYBACK_BACK, resolveMainRootBackAction(state))
-        val controller = MainRootNavigationController(state = state, nowMillis = { 1_000L })
+        val controller = MainRootNavigationController(state)
         val action = controller.handleBackPress(
             onCloseAiConcierge = {},
             onCloseSettings = {},
@@ -438,7 +425,7 @@ class MainRootNavigationControllerTest {
         val state = MainRootState().apply {
             editingCondition = reservationCondition()
         }
-        val controller = MainRootNavigationController(state = state, nowMillis = { 1_000L })
+        val controller = MainRootNavigationController(state)
 
         val action = controller.handleBackPress(
             onCloseAiConcierge = {},

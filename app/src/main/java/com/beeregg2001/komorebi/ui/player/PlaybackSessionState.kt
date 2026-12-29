@@ -492,6 +492,8 @@ class PlaybackSessionState {
                 isPlayerSceneSearchOpen = false
                 showPlayerControls = false
             }
+            showPlayerControls && (recordedPlayback != null || smbPlayback != null || jellyfinPlayback != null) ->
+                showPlayerControls = false
             else -> leavePlayback()
         }
         return PlaybackBackResult.Handled

@@ -74,14 +74,16 @@ class RecordedMediaKeysTest {
         var plays = 0
         var pauses = 0
         var position = 95_000L
+        var exits = 0
+        var controls = false
         var previous = 0
         var next = 0
         fun dispatch(native: KeyEvent, overlay: Boolean = false, pip: Boolean = false) = state.handleKeyEvent(
             keyEvent = ComposeKeyEvent(native), isPiPMode = pip, isModern = true,
-            showControls = false, isSubOverlayOpen = overlay, chapters = emptyList(),
+            showControls = controls, isSubOverlayOpen = overlay, chapters = emptyList(),
             canOpenSceneSearch = false, totalDurationMs = 100_000L,
             getCurrentPositionMs = { position }, performSeek = { position = it }, triggerSeekingPreview = {},
-            onShowControlsChange = {}, onPiPRequested = {}, onBackPressed = {}, onSceneSearchToggle = {},
+            onShowControlsChange = { controls = it }, onPiPRequested = {}, onBackPressed = { exits++ }, onSceneSearchToggle = {},
             onSettingsMenuToggle = {}, onChapterListToggle = {}, onSubMenuToggle = {},
             exoPlayerIsPlaying = playing, onPause = { pauses++; playing = false },
             onPlay = { plays++; playing = true }, onSkipPreviousChapter = { previous++ },
@@ -111,5 +113,17 @@ class RecordedMediaKeysTest {
         assertFalse(dispatch(event(KeyEvent.KEYCODE_MEDIA_PLAY), pip = true))
         dispatch(event(KeyEvent.KEYCODE_MEDIA_PLAY, up = true))
         assertEquals(1, plays)
+        assertTrue(controls)
+        assertTrue(dispatch(event(KeyEvent.KEYCODE_BACK)))
+        assertFalse(controls)
+        assertTrue(dispatch(event(KeyEvent.KEYCODE_BACK, repeat = 1)))
+        assertTrue(dispatch(event(KeyEvent.KEYCODE_BACK, up = true)))
+        assertEquals(0, exits)
+        press(KeyEvent.KEYCODE_NUMPAD_ENTER)
+        assertEquals(2, plays)
+        assertTrue(controls)
+        press(KeyEvent.KEYCODE_BACK)
+        press(KeyEvent.KEYCODE_BACK)
+        assertEquals(1, exits)
     }
 }

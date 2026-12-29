@@ -68,7 +68,8 @@ internal fun DisplayHubSettingsContent(
     val launcherHubR = remember { FocusRequester() }
     val epgHubR = remember { FocusRequester() }
     val recordingHubR = remember { FocusRequester() }
-    val backRowR = remember { FocusRequester() }
+    // The hub and its subpages are mutually exclusive; keep the sidebar entry attached to the visible first row.
+    val backRowR = firstRowR
 
     val hubRequesters = listOf(firstRowR, homeHubR, launcherHubR, epgHubR, recordingHubR)
 

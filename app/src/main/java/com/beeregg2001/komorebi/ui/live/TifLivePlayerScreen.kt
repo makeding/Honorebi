@@ -550,13 +550,14 @@ fun TifLivePlayerScreen(
         containerWidthDp = containerWidthDp,
     )
 
-    BackHandler(enabled = !videoOnly && (isMiniListOpen || showOverlay)) {
+    fun dismissTopSurface() {
         when {
             isMiniListOpen -> onMiniListToggle(false)
             showProgramDetails -> showProgramDetails = false
             else -> onShowOverlayChange(false)
         }
     }
+    BackHandler(enabled = !videoOnly && (isMiniListOpen || showOverlay)) { dismissTopSurface() }
     LaunchedEffect(showOverlay) { if (!showOverlay) showProgramDetails = false }
     LaunchedEffect(isMiniListOpen, allChannels.isEmpty()) {
         if (!standaloneInput && isMiniListOpen && allChannels.isEmpty()) onMiniListToggle(false)
@@ -651,28 +652,26 @@ fun TifLivePlayerScreen(
                         if (canDismissMiniList || canDismissOverlay) {
                             if (event.nativeKeyEvent.repeatCount == 0) {
                                 consumeNextBackKeyUp = true
-                                when {
-                                    canDismissMiniList -> onMiniListToggle(false)
-                                    showProgramDetails -> showProgramDetails = false
-                                    else -> onShowOverlayChange(false)
-                                }
+                                dismissTopSurface()
                             }
                             return@onPreviewKeyEvent true
                         }
                     }
                 }
-                if (useLiveOsd && showOverlay && !isMiniListOpen && event.type == KeyEventType.KeyDown) {
+                if (!videoOnly && useLiveOsd && !isMiniListOpen && event.type == KeyEventType.KeyDown) {
                     if (event.key == Key.DirectionDown && !showProgramDetails) {
-                        showProgramDetails = true
-                        overlayInteractionTick++
+                        if (native.repeatCount == 0) {
+                            if (showOverlay) showProgramDetails = true else onShowOverlayChange(true)
+                            overlayInteractionTick++
+                        }
                         return@onPreviewKeyEvent true
                     }
-                    if (event.key == Key.DirectionDown && showProgramDetails) {
+                    if (showOverlay && event.key == Key.DirectionDown && showProgramDetails) {
                         scope.launch { programScroll.animateScrollTo(programScroll.value + 120) }
                         overlayInteractionTick++
                         return@onPreviewKeyEvent true
                     }
-                    if (event.key == Key.DirectionUp && showProgramDetails) {
+                    if (showOverlay && event.key == Key.DirectionUp && showProgramDetails) {
                         showProgramDetails = false
                         overlayInteractionTick++
                         return@onPreviewKeyEvent true

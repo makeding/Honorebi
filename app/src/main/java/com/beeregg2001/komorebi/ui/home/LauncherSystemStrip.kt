@@ -403,7 +403,7 @@ internal fun LauncherSystemStrip(
                 if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
                 when (event.key) {
                     Key.Escape -> {
-                        onBack()
+                        if (event.nativeKeyEvent.repeatCount == 0) onBack()
                         true
                     }
                     Key.DirectionDown -> {

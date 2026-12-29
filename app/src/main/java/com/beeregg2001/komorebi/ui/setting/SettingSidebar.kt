@@ -250,7 +250,7 @@ internal fun SettingScaffold(
 
     // 設定画面表示中の戻るキーはここで受け止め、MainRoot 側の BackHandler でホームへ戻らないようにする。
     // ダイアログ表示中はダイアログを閉じ、フォーカス復元中は連打による誤終了を防ぐ。
-    BackHandler(enabled = true) {
+    fun handleSettingsBack() {
         when {
             controller.isDialogOpen -> onCloseDialog()
             controller.isRestoringFocus -> Unit
@@ -264,6 +264,8 @@ internal fun SettingScaffold(
             }
         }
     }
+
+    BackHandler(enabled = true) { handleSettingsBack() }
 
     val onCommitCategory: (SettingsCategory) -> Unit = { category ->
         controller.commitCategory(category)?.safeRequestFocus("CategoryItem_Click")
@@ -302,14 +304,7 @@ internal fun SettingScaffold(
                             KeyEventType.KeyUp -> {
                                 if (sawBackKeyDown) {
                                     sawBackKeyDown = false
-                                    when (controller.resolveBackKeyDisposition()) {
-                                        SettingBackDisposition.RETURN_TO_SIDEBAR -> {
-                                            controller.focusRequesters
-                                                .categoryRequester(controller.selectedCategory)
-                                                .safeRequestFocus("Back_To_Sidebar")
-                                        }
-                                        SettingBackDisposition.EXIT_SETTINGS -> onBack()
-                                    }
+                                    handleSettingsBack()
                                 }
                                 true
                             }

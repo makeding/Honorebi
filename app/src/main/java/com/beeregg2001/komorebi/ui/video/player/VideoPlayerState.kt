@@ -20,6 +20,7 @@ import com.beeregg2001.komorebi.ui.player.PlayerCropMode
 import com.beeregg2001.komorebi.ui.player.PlayerCropState
 import com.beeregg2001.komorebi.ui.player.RecordedPlayerCropInputProfile
 import com.beeregg2001.komorebi.ui.player.handleDirectAdjustKey
+import moe.huggy.honorebi.ui.player.isPlayerConfirmKey
 
 data class ChapterInfo(
     val startTimeMs: Long,
@@ -35,9 +36,7 @@ internal fun shouldDismissManualCmSkipPrompt(
     keyCode: Int,
     isActionDown: Boolean,
     promptActive: Boolean
-): Boolean = isActionDown && promptActive &&
-    keyCode != NativeKeyEvent.KEYCODE_DPAD_CENTER &&
-    keyCode != NativeKeyEvent.KEYCODE_ENTER
+): Boolean = isActionDown && promptActive && !isPlayerConfirmKey(keyCode)
 
 internal val CmSkipMode.displayLabel: Int
     get() = when (this) {
@@ -223,7 +222,7 @@ class VideoPlayerState {
         }) return true
 
         if (keyCode == NativeKeyEvent.KEYCODE_BACK || keyCode == NativeKeyEvent.KEYCODE_ESCAPE) {
-            if (isActionDown) {
+            if (isActionDown && keyEvent.nativeKeyEvent.repeatCount == 0) {
                 if (showControls) {
                     onShowControlsChange(false)
                     isQuickSeeking = false // 手動で閉じた時も解除
@@ -246,17 +245,6 @@ class VideoPlayerState {
                     }
                 }
                 return true
-            }
-
-            if (keyCode == NativeKeyEvent.KEYCODE_DPAD_CENTER || keyCode == NativeKeyEvent.KEYCODE_ENTER) {
-                if (isActionDown) {
-                    return true
-                } else if (isActionUp) {
-                    onShowControlsChange(true)
-                    togglePlayPause(exoPlayerIsPlaying)
-                    if (exoPlayerIsPlaying) onPause() else onPlay()
-                    return true
-                }
             }
 
             if (keyCode == NativeKeyEvent.KEYCODE_DPAD_DOWN) {
@@ -298,37 +286,12 @@ class VideoPlayerState {
                 return openModernSettingsMenu()
             }
 
-            if (isQuickSeeking) {
-                // クイックシーク中に別のナビゲーションキー（上下決定）が押されたら、
-                // モードを解除してCompose側に処理（フォーカス移動やボタン押下）を譲る
-                if (keyCode in listOf(
-                        NativeKeyEvent.KEYCODE_DPAD_UP,
-                        NativeKeyEvent.KEYCODE_DPAD_DOWN,
-                        NativeKeyEvent.KEYCODE_DPAD_CENTER,
-                        NativeKeyEvent.KEYCODE_ENTER
-                    )
-                ) {
-                    if (isActionDown) {
-                        isQuickSeeking = false
-                    }
-                    return false
-                }
+            // The focused control owns navigation and confirmation while the panel is visible.
+            if (keyCode == NativeKeyEvent.KEYCODE_DPAD_DOWN || isPlayerConfirmKey(keyCode)) {
+                if (isActionDown) isQuickSeeking = false
+                return false
             }
-
-            if (!isQuickSeeking) {
-                // クイックシーク中でなければ、ナビゲーションキーはすべてCompose（UI操作）に譲る
-                if (keyCode in listOf(
-                        NativeKeyEvent.KEYCODE_DPAD_LEFT,
-                        NativeKeyEvent.KEYCODE_DPAD_RIGHT,
-                        NativeKeyEvent.KEYCODE_DPAD_UP,
-                        NativeKeyEvent.KEYCODE_DPAD_DOWN,
-                        NativeKeyEvent.KEYCODE_DPAD_CENTER,
-                        NativeKeyEvent.KEYCODE_ENTER
-                    )
-                ) {
-                    return false
-                }
-            }
+            if (isHorizontal) return false
         }
 
         // -----------------------------------------------------------
@@ -358,7 +321,7 @@ class VideoPlayerState {
             return true
         }
 
-        if (keyCode == NativeKeyEvent.KEYCODE_DPAD_CENTER || keyCode == NativeKeyEvent.KEYCODE_ENTER) {
+        if (isPlayerConfirmKey(keyCode)) {
             if (isActionDown) {
                 return true
             } else if (isActionUp) {

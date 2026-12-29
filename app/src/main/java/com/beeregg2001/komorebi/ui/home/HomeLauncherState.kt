@@ -97,17 +97,16 @@ class HomeLauncherState(
         requestTopNavFocus: (Int) -> Unit,
         escapeToSafeHouse: () -> Unit
     ) {
-        if (!topNavHasFocus) {
+        val target = if (topNavHasFocus) defaultTabIndex else selectedTabIndex
+        if (!topNavHasFocus || target != selectedTabIndex) {
             escapeToSafeHouse()
-            requestTopNavFocus(selectedTabIndex)
-            onBackTriggered()
-        } else {
-            escapeToSafeHouse()
-            selectedTabIndex = defaultTabIndex
-            onTabChange(defaultTabIndex)
-            requestTopNavFocus(defaultTabIndex)
-            onBackTriggered()
+            if (target != selectedTabIndex) {
+                selectedTabIndex = target
+                onTabChange(target)
+            }
+            requestTopNavFocus(target)
         }
+        onBackTriggered()
     }
 }
 

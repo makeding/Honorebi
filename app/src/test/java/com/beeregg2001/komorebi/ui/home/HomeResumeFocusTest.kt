@@ -197,7 +197,7 @@ class HomeResumeFocusTest {
         compose.runOnIdle {
             assertEquals(videoIndex, selected.intValue)
             assertEquals(videoIndex, ui.selectedTabIndex)
-            assertEquals(listOf(videoIndex), focusedTabs)
+            assertTrue(focusedTabs.isEmpty())
         }
         compose.onNodeWithTag("tab-0").requestFocus()
         compose.runOnIdle { focusedTabs.clear() }

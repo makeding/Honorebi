@@ -317,14 +317,6 @@ class MainRootState {
         triggerHomeBack = false
     }
 
-    // 戻るボタンの連打ガード
-    private var lastBackPressTime by mutableLongStateOf(0L)
-    fun canProcessBackPress(nowMillis: Long = System.currentTimeMillis()): Boolean {
-        if (nowMillis - lastBackPressTime < 500) return false
-        lastBackPressTime = nowMillis
-        return true
-    }
-
     fun getVisibleTabs(hideAppsTab: Boolean = false): List<String> =
         com.beeregg2001.komorebi.ui.home.LauncherTab.visibleTabs(
             hideAppsTab = hideAppsTab,

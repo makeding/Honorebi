@@ -127,6 +127,18 @@ class PlaybackSessionStateTest {
     }
 
     @Test
+    fun recordedBackClosesControlsBeforeLeavingPlayback() {
+        val state = PlaybackSessionState()
+        state.enterRecorded(recording())
+        state.showPlayerControls = true
+        state.handleBack()
+        assertFalse(state.showPlayerControls)
+        assertTrue(state.isPlaybackActive)
+        state.handleBack()
+        assertFalse(state.isPlaybackActive)
+    }
+
+    @Test
     fun recordedBackRetiresSearchBeforeEndingSession() {
         val state = PlaybackSessionState()
         state.enterRecorded(recording())

@@ -143,6 +143,7 @@ internal class SettingNavigationController(
 
     fun cancelPendingFocus() {
         restoreGeneration++
+        pendingContentFocusCategory = null
         isRestoringFocus = false
     }
 
@@ -303,6 +304,7 @@ internal fun SettingNavigationEffects(
                     tag = "SettingScreen_CommitCategory",
                     maxRetries = 4,
                     delayMillis = 40L,
+                    isCurrent = { controller.pendingContentFocusCategory == controller.activeCategory },
                 )
             controller.consumePendingContentFocus()
         }

@@ -162,5 +162,4 @@ class JellyfinRemoteControlClient @Inject constructor(
         connectionJob = launched
         launched
     }
-    }
 }
