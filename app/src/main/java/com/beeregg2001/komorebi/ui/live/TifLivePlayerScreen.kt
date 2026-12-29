@@ -1,7 +1,7 @@
 package com.beeregg2001.komorebi.ui.live
 
 import com.beeregg2001.komorebi.media.live.LiveChannelSessionToken
-import com.beeregg2001.komorebi.viewmodel.LivePlayerViewModel
+import moe.huggy.honorebi.media.live.LivePlaybackSession
 
 import android.content.Intent
 import android.media.tv.TvContentRating
@@ -327,7 +327,7 @@ fun TifLivePlayerScreen(
         val isChannelSwitch = lastTunedChannelId != null && lastTunedChannelId != channel.id && !isRetune
         if (isChannelSwitch) {
             // 連続切替では直前のチューニング要求をキャンセルし、旧 TvView の映像を保ったまま待機する。
-            delay(LivePlayerViewModel.CHANNEL_SWITCH_STREAM_DEBOUNCE_MS)
+            delay(LivePlaybackSession.CHANNEL_SWITCH_STREAM_DEBOUNCE_MS)
         } else if (target == null) {
             resolutionComplete = false
             resolveError = null

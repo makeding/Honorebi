@@ -2,6 +2,9 @@
 
 package com.beeregg2001.komorebi.ui.video.player
 
+import moe.huggy.honorebi.media.session.OnDemandPlaybackSession
+import moe.huggy.honorebi.media.session.PlaybackSessionController
+
 import androidx.compose.ui.res.stringResource
 import com.beeregg2001.komorebi.R
 
@@ -126,15 +129,11 @@ import com.beeregg2001.komorebi.media.RemotePlaybackCapabilities
 import com.beeregg2001.komorebi.media.SystemMediaSession
 import com.beeregg2001.komorebi.ui.player.PlaybackLoadingNotice
 import com.beeregg2001.komorebi.ui.player.PlaybackMediaInfo
-import com.beeregg2001.komorebi.media.session.PlaybackTarget
 import com.beeregg2001.komorebi.ui.player.PlaybackUiCapabilities
-import com.beeregg2001.komorebi.media.runtime.PlayerBufferProfile
 import com.beeregg2001.komorebi.ui.player.PlayerControlsAutoHideEffect
 import com.beeregg2001.komorebi.ui.player.PlayerCropMode
 import com.beeregg2001.komorebi.ui.player.PlayerDirectionalSeekCancelEffect
 import com.beeregg2001.komorebi.ui.player.PlayerPlaybackSpeedEffect
-import com.beeregg2001.komorebi.media.runtime.PlayerProfile
-import com.beeregg2001.komorebi.media.runtime.PlayerRuntime
 import com.beeregg2001.komorebi.ui.player.PlayerScreenOffOverlay
 import com.beeregg2001.komorebi.ui.player.PlayerScreenOffVideoTrackEffect
 import com.beeregg2001.komorebi.ui.player.PlayerSurface
@@ -158,6 +157,7 @@ private const val TAG = "JellyfinPlayerScreen"
 @RequiresApi(Build.VERSION_CODES.O)
 @Composable
 fun JellyfinPlayerScreen(
+    controller: PlaybackSessionController,
     item: JellyfinVodItem,
     episodes: List<JellyfinVodItem> = emptyList(),
     initialPositionMs: Long = item.playbackPositionMs,
@@ -170,7 +170,6 @@ fun JellyfinPlayerScreen(
     isPiPMode: Boolean = false,
     onPiPRequested: () -> Unit = {},
     onItemChanged: (String) -> Unit = {},
-    onRegisterBeforePlayerRemoval: (((PlaybackTarget) -> Unit) -> () -> Unit) = { {} },
     settingsViewModel: SettingsViewModel,
     jellyfinPlayerViewModel: JellyfinPlayerViewModel = hiltViewModel(),
 ) {
@@ -226,7 +225,7 @@ fun JellyfinPlayerScreen(
             onShowToast = onShowToast,
             isPiPMode = isPiPMode,
             onPiPRequested = onPiPRequested,
-            onRegisterBeforePlayerRemoval = onRegisterBeforePlayerRemoval,
+            controller = controller,
             settingsViewModel = settingsViewModel,
             jellyfinPlayerViewModel = jellyfinPlayerViewModel,
         )
@@ -236,6 +235,7 @@ fun JellyfinPlayerScreen(
 @RequiresApi(Build.VERSION_CODES.O)
 @Composable
 private fun JellyfinPlayerContent(
+    controller: PlaybackSessionController,
     item: JellyfinVodItem,
     episodes: List<JellyfinVodItem>,
     initialPositionMs: Long,
@@ -250,7 +250,6 @@ private fun JellyfinPlayerContent(
     onShowToast: (String) -> Unit,
     isPiPMode: Boolean,
     onPiPRequested: () -> Unit,
-    onRegisterBeforePlayerRemoval: (((PlaybackTarget) -> Unit) -> () -> Unit),
     settingsViewModel: SettingsViewModel,
     jellyfinPlayerViewModel: JellyfinPlayerViewModel,
 ) {
@@ -316,7 +315,7 @@ private fun JellyfinPlayerContent(
         com.beeregg2001.komorebi.ui.subtitle.AssTrackController(context)
     }
     val assActive by assController.active.collectAsStateWithLifecycle()
-    val playerRuntime = remember(item.id, serverConfig.accessToken, serverConfig.deviceId) {
+    val playbackSession = remember(item.id, serverConfig.accessToken, serverConfig.deviceId) {
         val httpFactory = playbackHttpDataSourceFactory(context).apply {
             if (serverConfig.isReady) {
                 setDefaultRequestProperties(
@@ -327,20 +326,11 @@ private fun JellyfinPlayerContent(
         val mediaSourceFactory = DefaultMediaSourceFactory(httpFactory,
             com.beeregg2001.komorebi.ui.subtitle.AssExtractorsFactory(assController))
             .experimentalParseSubtitlesDuringExtraction(false)
-        PlayerRuntime(
-            context = context,
-            profile = PlayerProfile(
-                buffer = PlayerBufferProfile(
-                    minBufferMs = 15_000,
-                    maxBufferMs = 50_000,
-                    bufferForPlaybackMs = 1_500,
-                    bufferForPlaybackAfterRebufferMs = 3_000,
-                ),
-                subtitleRenderer = { AssTrackRenderer(assController) },
-            ),
-            mediaSourceFactory = mediaSourceFactory,
+        OnDemandPlaybackSession.jellyfin(
+            context, mediaSourceFactory, music = false, subtitleRenderer = { AssTrackRenderer(assController) },
         )
     }
+    val playerRuntime = playbackSession.runtime
     val player = playerRuntime.player
     EnforcePlaybackLifecycle(player)
 
@@ -451,10 +441,7 @@ private fun JellyfinPlayerContent(
                 onShowControlsChange(true)
             }
         })
-        var released = false
-        fun releasePlayback() {
-            if (released) return
-            released = true
+        onDispose(playbackSession.bind(controller, afterRelease = assController::close) {
             val pos = runCatching { currentPositionMs(player, positionMs) }.getOrDefault(positionMs)
             positionMs = pos
             val info = playbackInfo
@@ -462,16 +449,7 @@ private fun JellyfinPlayerContent(
                 jellyfinPlayerViewModel.reportPlaybackStopped(serverConfig, info, pos)
             }
             removeListener()
-            playerRuntime.release()
-            assController.close()
-        }
-        val unregisterBeforeRemoval = onRegisterBeforePlayerRemoval { previous ->
-            if (previous is PlaybackTarget.Jellyfin) releasePlayback()
-        }
-        onDispose {
-            unregisterBeforeRemoval()
-            releasePlayback()
-        }
+        })
     }
 
     // Prepare media item once PlaybackInfo is resolved

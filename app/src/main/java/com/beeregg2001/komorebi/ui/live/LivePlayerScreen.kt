@@ -4,6 +4,7 @@ package com.beeregg2001.komorebi.ui.live
 
 import com.beeregg2001.komorebi.ui.player.PlaybackLoadingNotice
 
+import moe.huggy.honorebi.media.live.LivePlaybackSession
 import android.os.Build
 import android.os.PowerManager
 import android.os.SystemClock
@@ -119,7 +120,7 @@ fun LivePlayerScreen(
     reserveViewModel: ReserveViewModel,
     recordViewModel: RecordViewModel,
     settingsViewModel: SettingsViewModel,
-    livePlayerViewModel: LivePlayerViewModel,
+    liveSession: LivePlaybackSession,
     timeFormat: String = "24H",
     isDataBroadcastingMode: Boolean = false,
     onDataBroadcastingBack: () -> Unit = {},
@@ -136,7 +137,7 @@ fun LivePlayerScreen(
     val lifecycleOwner = LocalLifecycleOwner.current
     val currentKeepPlayingInBackground =
         com.beeregg2001.komorebi.media.LocalBackgroundAudioPlaybackEnabled.current
-    var hasStoppedByLifecycle by remember { mutableStateOf(false) }
+    val hasStoppedByLifecycle by liveSession.stoppedByLifecycle.collectAsState()
     val channelBrowserOpenTrace = remember { ChannelBrowserOpenTrace() }
 
     val groupedChannels by channelViewModel.groupedChannels.collectAsStateWithLifecycle()
@@ -161,11 +162,11 @@ fun LivePlayerScreen(
     val konomiIp by settingsViewModel.konomiIp.collectAsStateWithLifecycle()
     val konomiPort by settingsViewModel.konomiPort.collectAsStateWithLifecycle()
 
-    val availableSources by livePlayerViewModel.availableSources.collectAsStateWithLifecycle()
-    val currentLogoUrl by livePlayerViewModel.currentLogoUrl.collectAsStateWithLifecycle()
+    val availableSources by liveSession.availableSources.collectAsStateWithLifecycle()
+    val currentLogoUrl by liveSession.currentLogoUrl.collectAsStateWithLifecycle()
     val channelLogoUrls by channelViewModel.channelLogoUrls.collectAsStateWithLifecycle()
-    val shouldCropLogo by livePlayerViewModel.shouldCropLogo.collectAsStateWithLifecycle()
-    val mainBackendType by livePlayerViewModel.mainBackendType.collectAsStateWithLifecycle()
+    val shouldCropLogo by liveSession.shouldCropLogo.collectAsStateWithLifecycle()
+    val mainBackendType by liveSession.mainBackendType.collectAsStateWithLifecycle()
     val sharedCurrentLogoUrl = remember(channelLogoUrls, currentChannelItem, currentLogoUrl) {
         channelLogoUrls.logoUrlFor(currentChannelItem).ifBlank { currentLogoUrl }
     }
@@ -177,9 +178,9 @@ fun LivePlayerScreen(
     val commentDefaultDisplayStr by settingsViewModel.commentDefaultDisplay.collectAsStateWithLifecycle()
     val commentEngineStr by settingsViewModel.commentEngine.collectAsStateWithLifecycle()
     val audioOutputMode by settingsViewModel.audioOutputMode.collectAsStateWithLifecycle()
-    val hdrRenderMode by livePlayerViewModel.hdrRenderMode.collectAsStateWithLifecycle()
-    val isHdrToSdrToneMappingSupported = remember(livePlayerViewModel) {
-        livePlayerViewModel.isHdrToSdrToneMappingSupported
+    val hdrRenderMode by liveSession.hdrRenderMode.collectAsStateWithLifecycle()
+    val isHdrToSdrToneMappingSupported = remember(liveSession) {
+        liveSession.isHdrToSdrToneMappingSupported
     }
     val liveSubtitleDefaultStr by settingsViewModel.liveSubtitleDefault.collectAsStateWithLifecycle()
     val allowMirakurunDual by settingsViewModel.labAllowMirakurunDual.collectAsStateWithLifecycle()
@@ -227,11 +228,11 @@ fun LivePlayerScreen(
         remember { Build.FINGERPRINT.startsWith("generic") || Build.MODEL.contains("google_sdk") || Build.PRODUCT == "google_sdk" }
 
     val danmakuViewRef = remember { mutableStateOf<DanmakuViewHandle?>(null) }
-    val mainPlayer by livePlayerViewModel.mainPlayer.collectAsStateWithLifecycle()
-    val dualPlayer by livePlayerViewModel.dualPlayer.collectAsStateWithLifecycle()
-    val mainRuntimeState by livePlayerViewModel.mainRuntimeState.collectAsStateWithLifecycle()
+    val mainPlayer by liveSession.mainPlayer.collectAsStateWithLifecycle()
+    val dualPlayer by liveSession.dualPlayer.collectAsStateWithLifecycle()
+    val mainRuntimeState by liveSession.mainRuntimeState.collectAsStateWithLifecycle()
     val isHlgContent = rememberHlgToneMappingContent(mainRuntimeState.tracks, currentChannelItem.id)
-    val dualRuntimeState by livePlayerViewModel.dualRuntimeState.collectAsStateWithLifecycle()
+    val dualRuntimeState by liveSession.dualRuntimeState.collectAsStateWithLifecycle()
     val isMainPlaying = mainRuntimeState.isPlaying
     val isDualPlaying = dualRuntimeState.isPlaying
     com.beeregg2001.komorebi.ui.screensaver.TrackPlayerIdle(
@@ -240,11 +241,11 @@ fun LivePlayerScreen(
     com.beeregg2001.komorebi.ui.screensaver.TrackPlayerIdle(
         dualPlayer, ps.dualRightChannel?.programPresent?.title.orEmpty(), ps.dualRightChannel?.name.orEmpty(),
     )
-    val mainSessionToken by livePlayerViewModel.mainSessionToken.collectAsStateWithLifecycle()
-    val dualSessionToken by livePlayerViewModel.dualSessionToken.collectAsStateWithLifecycle()
-    val mainSubtitleLanguages by livePlayerViewModel.mainSubtitleLanguages.collectAsStateWithLifecycle()
-    val dualSubtitleLanguages by livePlayerViewModel.dualSubtitleLanguages.collectAsStateWithLifecycle()
-    val currentSubtitleLanguageId by livePlayerViewModel.currentSubtitleLanguageId.collectAsStateWithLifecycle()
+    val mainSessionToken by liveSession.mainSessionToken.collectAsStateWithLifecycle()
+    val dualSessionToken by liveSession.dualSessionToken.collectAsStateWithLifecycle()
+    val mainSubtitleLanguages by liveSession.mainSubtitleLanguages.collectAsStateWithLifecycle()
+    val dualSubtitleLanguages by liveSession.dualSubtitleLanguages.collectAsStateWithLifecycle()
+    val currentSubtitleLanguageId by liveSession.currentSubtitleLanguageId.collectAsStateWithLifecycle()
 
     val previousChannel = channelNavigation.previousChannel
     val nextChannel = channelNavigation.nextChannel
@@ -253,23 +254,23 @@ fun LivePlayerScreen(
     } else {
         mainSubtitleLanguages
     }
-    val mainCaptionEvents = remember(livePlayerViewModel) {
-        livePlayerViewModel.mainSubtitleEvents.filter {
+    val mainCaptionEvents = remember(liveSession) {
+        liveSession.mainSubtitleEvents.filter {
             it.type == NativeCaptionCue.TYPE_CAPTION
         }
     }
-    val mainSuperimposeEvents = remember(livePlayerViewModel) {
-        livePlayerViewModel.mainSubtitleEvents.filter {
+    val mainSuperimposeEvents = remember(liveSession) {
+        liveSession.mainSubtitleEvents.filter {
             it.type == NativeCaptionCue.TYPE_SUPERIMPOSE
         }
     }
-    val dualCaptionEvents = remember(livePlayerViewModel) {
-        livePlayerViewModel.dualSubtitleEvents.filter {
+    val dualCaptionEvents = remember(liveSession) {
+        liveSession.dualSubtitleEvents.filter {
             it.type == NativeCaptionCue.TYPE_CAPTION
         }
     }
-    val dualSuperimposeEvents = remember(livePlayerViewModel) {
-        livePlayerViewModel.dualSubtitleEvents.filter {
+    val dualSuperimposeEvents = remember(liveSession) {
+        liveSession.dualSubtitleEvents.filter {
             it.type == NativeCaptionCue.TYPE_SUPERIMPOSE
         }
     }
@@ -323,16 +324,16 @@ fun LivePlayerScreen(
     }
     var hasShownDataBroadcastingHint by rememberSaveable { mutableStateOf(false) }
 
-    val mainError by livePlayerViewModel.mainPlayerError.collectAsStateWithLifecycle()
-    val mainErrorIsCapabilityRelated by livePlayerViewModel.mainPlayerErrorIsCapabilityRelated.collectAsStateWithLifecycle()
-    val mainStatus by livePlayerViewModel.mainSseStatus.collectAsStateWithLifecycle()
-    val mainDetail by livePlayerViewModel.mainSseDetail.collectAsStateWithLifecycle()
-    val dualStatus by livePlayerViewModel.dualSseStatus.collectAsStateWithLifecycle()
-    val dualDetail by livePlayerViewModel.dualSseDetail.collectAsStateWithLifecycle()
+    val mainError by liveSession.mainPlayerError.collectAsStateWithLifecycle()
+    val mainErrorIsCapabilityRelated by liveSession.mainPlayerErrorIsCapabilityRelated.collectAsStateWithLifecycle()
+    val mainStatus by liveSession.mainSseStatus.collectAsStateWithLifecycle()
+    val mainDetail by liveSession.mainSseDetail.collectAsStateWithLifecycle()
+    val dualStatus by liveSession.dualSseStatus.collectAsStateWithLifecycle()
+    val dualDetail by liveSession.dualSseDetail.collectAsStateWithLifecycle()
 
-    val availableQualities by livePlayerViewModel.availableQualities.collectAsStateWithLifecycle(initialValue = StreamQuality.DEFAULT_QUALITIES)
-    val currentRawMmtsQualities by livePlayerViewModel.mainRawMmtsQualities.collectAsStateWithLifecycle()
-    val isQualitiesLoaded by livePlayerViewModel.isQualitiesLoaded.collectAsStateWithLifecycle()
+    val availableQualities by liveSession.availableQualities.collectAsStateWithLifecycle(initialValue = StreamQuality.DEFAULT_QUALITIES)
+    val currentRawMmtsQualities by liveSession.mainRawMmtsQualities.collectAsStateWithLifecycle()
+    val isQualitiesLoaded by liveSession.isQualitiesLoaded.collectAsStateWithLifecycle()
     val effectiveAvailableQualities = remember(availableQualities, currentChannelItem, currentRawMmtsQualities, ps.currentStreamSource) {
         effectiveLiveQualities(availableQualities, currentChannelItem, currentRawMmtsQualities, ps.currentStreamSource)
     }
@@ -433,7 +434,7 @@ fun LivePlayerScreen(
         val nextAudioMode =
             if (ps.currentAudioMode == AudioMode.MAIN) AudioMode.SUB else AudioMode.MAIN
         val switched = if (ps.currentQuality.isRawMmts) {
-            livePlayerViewModel.switchMainRawMmtsAudio(
+            liveSession.switchMainRawMmtsAudio(
                 mainAudio = nextAudioMode == AudioMode.MAIN
             )
         } else {
@@ -475,7 +476,7 @@ fun LivePlayerScreen(
     }
     val toggleLiveSubtitleLanguage: () -> Unit = {
         val nextLanguageId = if (currentSubtitleLanguageId == 1) 2 else 1
-        livePlayerViewModel.setSubtitleLanguage(nextLanguageId)
+        liveSession.setSubtitleLanguage(nextLanguageId)
         val selectedLanguage = activeSubtitleLanguages.firstOrNull { it.id == nextLanguageId }
         onShowToast(
             uiContext.getString(R.string.live_screen_subtitle_language, nextLanguageId) +
@@ -522,7 +523,7 @@ fun LivePlayerScreen(
             if (bytes == null) {
                 onShowToast(uiContext.getString(R.string.live_screen_capture_failed))
             } else {
-                livePlayerViewModel.uploadCapture(bytes) { result ->
+                liveSession.uploadCapture(bytes) { result ->
                     onShowToast(
                         if (result.isSuccess) uiContext.getString(R.string.live_screen_capture_saved)
                         else uiContext.getString(R.string.live_screen_capture_save_failed)
@@ -615,7 +616,7 @@ fun LivePlayerScreen(
         tag = TAG,
         currentChannelItem = currentChannelItem,
         ps = ps,
-        livePlayerViewModel = livePlayerViewModel,
+        liveSession = liveSession,
         channelViewModel = channelViewModel,
         mainPlayer = mainPlayer,
         isNetworkAvailable = isNetworkAvailable,
@@ -623,8 +624,6 @@ fun LivePlayerScreen(
         isPiPMode = isPiPMode,
         isScreenOff = isScreenOff,
         onScreenOffChange = { isScreenOff = it },
-        isStoppedByLifecycle = { hasStoppedByLifecycle },
-        onHasStoppedByLifecycleChange = { hasStoppedByLifecycle = it },
         keepPlayingInBackground = currentKeepPlayingInBackground,
         powerManager = powerManager,
         lifecycleOwner = lifecycleOwner,
@@ -643,7 +642,7 @@ fun LivePlayerScreen(
         tag = TAG,
         currentChannelItem = currentChannelItem,
         ps = ps,
-        livePlayerViewModel = livePlayerViewModel,
+        liveSession = liveSession,
         mainPlayer = mainPlayer,
         dualPlayer = dualPlayer,
         mainError = mainError,
@@ -667,7 +666,6 @@ fun LivePlayerScreen(
         isDeviceInteractive = isDeviceInteractive,
         keepPlayingInBackground = currentKeepPlayingInBackground,
         hasStoppedByLifecycle = hasStoppedByLifecycle,
-        onHasStoppedByLifecycleChange = { hasStoppedByLifecycle = it },
         powerManager = powerManager,
         lifecycleOwner = lifecycleOwner,
         isSubtitleEnabled = isSubtitleEnabled,
@@ -682,7 +680,7 @@ fun LivePlayerScreen(
     val runLiveComments = isCommentEnabled && isHeavyUiReady && ps.isPlayerPlaying &&
         !ps.isDualDisplayMode
     LiveDanmakuEffect(
-        comments = livePlayerViewModel.liveComments,
+        comments = liveSession.liveComments,
         sessionToken = mainSessionToken,
         enabled = runLiveComments,
         fontSizeScale = commentFontSizeScale,
@@ -825,8 +823,8 @@ fun LivePlayerScreen(
                 isDualBuffering = dualRuntimeState.playbackState != Player.STATE_READY,
                 isSubtitleEnabled = isSubtitleEnabled,
                 mainError = mainError,
-                onRetryMain = { livePlayerViewModel.retryMain(); mainFocusRequester.safeRequestFocus(TAG) },
-                onRetryDual = { livePlayerViewModel.retryDual(); mainFocusRequester.safeRequestFocus(TAG) },
+                onRetryMain = { liveSession.retryMain(); mainFocusRequester.safeRequestFocus(TAG) },
+                onRetryDual = { liveSession.retryDual(); mainFocusRequester.safeRequestFocus(TAG) },
                 mainFocusRequester = mainFocusRequester,
                 isFocusEnabled = !isPiPMode && !isMiniListOpen && !isSubMenuOpen && ps.crop.mode == PlayerCropMode.HIDDEN,
             )
@@ -834,7 +832,7 @@ fun LivePlayerScreen(
             val isDataBroadcastingLifecycleActive = isDeviceInteractive && !hasStoppedByLifecycle
             if (isDataBroadcastingLifecycleActive && isDataBroadcastingActive && isB60Channel) {
                 DataBroadcastingWebViewOverlay(
-                    store = livePlayerViewModel.dataBroadcastingStore,
+                    store = liveSession.dataBroadcastingStore,
                     channel = currentChannelItem,
                     inputSource = B60InputSource.ON_AIR,
                     currentMediaTimeSeconds = {
@@ -859,7 +857,7 @@ fun LivePlayerScreen(
                 )
             } else if (isDataBroadcastingLifecycleActive && isB24Channel && (isDataBroadcastingActive || isB24PreloadReady)) {
                 B24DataBroadcastingWebViewOverlay(
-                    httpClient = livePlayerViewModel.dataBroadcastingHttpClient,
+                    httpClient = liveSession.dataBroadcastingHttpClient,
                     konomiBaseUrl = konomiBaseUrl,
                     channel = currentChannelItem,
                     apiQuality = b24ApiQuality,
@@ -1085,7 +1083,7 @@ fun LivePlayerScreen(
         val isSignalInfoOverlayVisible =
             !isPiPMode && !ps.isDualDisplayMode && ps.isSignalInfoVisible && ps.playerError == null && !isUiVisible
         LiveSignalInfoPollingEffect(
-            livePlayerViewModel = livePlayerViewModel,
+            liveSession = liveSession,
             isSignalInfoOverlayVisible = isSignalInfoOverlayVisible,
         )
         androidx.compose.animation.AnimatedVisibility(
@@ -1093,7 +1091,7 @@ fun LivePlayerScreen(
             enter = fadeIn(),
             exit = fadeOut()
         ) {
-            val signalInfo by livePlayerViewModel.mainSignalInfo.collectAsStateWithLifecycle()
+            val signalInfo by liveSession.mainSignalInfo.collectAsStateWithLifecycle()
             SignalInfoOverlay(signalInfo)
         }
 
@@ -1352,7 +1350,7 @@ fun LivePlayerScreen(
                 },
                 onHdrRenderModeToggle = {
                     val nextMode = if (hdrRenderMode == "SDR_TONE_MAP") "ORIGINAL" else "SDR_TONE_MAP"
-                    livePlayerViewModel.setHdrRenderMode(nextMode)
+                    liveSession.setHdrRenderMode(nextMode)
                     onShowToast(
                         if (nextMode == "SDR_TONE_MAP") {
                             uiContext.getString(R.string.live_screen_hdr_checking)
@@ -1399,13 +1397,13 @@ fun LivePlayerScreen(
                     }
                     if (ps.currentQuality != it || switchingFromTif) {
                         val switchedInPlace = !switchingFromTif && ps.currentQuality.isRawMmts && it.isRawMmts &&
-                            livePlayerViewModel.switchRawMmtsLayer(
+                            liveSession.switchRawMmtsLayer(
                                 quality = it,
                                 mainAudio = ps.currentAudioMode == AudioMode.MAIN
                             )
                         if (switchedInPlace || switchingFromTif || !ps.currentQuality.isRawMmts || !it.isRawMmts) {
                             ps.currentQuality = it
-                            if (!it.isRawMmts) livePlayerViewModel.saveLiveQuality(it.value)
+                            if (!it.isRawMmts) liveSession.saveLiveQuality(it.value)
                             if (!switchedInPlace) ps.retryKey++
                             onShowToast(
                                 if (switchedInPlace) {
@@ -1463,7 +1461,7 @@ fun LivePlayerScreen(
         if (!isPiPMode && !ps.isDualDisplayMode && ps.playerError != null) {
             LiveErrorDialog(
                 ps.playerError!!,
-                { livePlayerViewModel.retry(); ps.retry() },
+                { liveSession.retry(); ps.retry() },
                 onBackPressed,
                 onCheckCapabilities = if (mainErrorIsCapabilityRelated) onCheckDeviceCapabilities else null
             )

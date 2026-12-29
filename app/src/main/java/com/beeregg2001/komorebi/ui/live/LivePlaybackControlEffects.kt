@@ -2,7 +2,8 @@
 
 package com.beeregg2001.komorebi.ui.live
 
-import com.beeregg2001.komorebi.viewmodel.LivePlayerViewModel
+import moe.huggy.honorebi.media.live.LivePlaybackSession
+import com.beeregg2001.komorebi.media.session.shouldPausePlaybackForLifecycle
 
 import android.os.Build
 import android.os.PowerManager
@@ -40,7 +41,7 @@ internal fun LivePlaybackControlEffects(
     tag: String,
     currentChannelItem: Channel,
     ps: LivePlayerState,
-    livePlayerViewModel: LivePlayerViewModel,
+    liveSession: LivePlaybackSession,
     mainPlayer: ExoPlayer?,
     dualPlayer: ExoPlayer?,
     mainError: String?,
@@ -64,7 +65,6 @@ internal fun LivePlaybackControlEffects(
     isDeviceInteractive: Boolean,
     keepPlayingInBackground: Boolean,
     hasStoppedByLifecycle: Boolean,
-    onHasStoppedByLifecycleChange: (Boolean) -> Unit,
     powerManager: PowerManager?,
     lifecycleOwner: LifecycleOwner,
     isSubtitleEnabled: Boolean,
@@ -79,8 +79,15 @@ internal fun LivePlaybackControlEffects(
     val currentKeepPlayingInBackground by rememberUpdatedState(keepPlayingInBackground)
     val currentOnShowToast by rememberUpdatedState(onShowToast)
 
-    LaunchedEffect(livePlayerViewModel) {
-        livePlayerViewModel.playbackNotices.collect { notice -> currentOnShowToast(notice) }
+    fun playbackBlocked() = shouldPausePlaybackForLifecycle(
+        interactive = isDeviceInteractive && powerManager?.isInteractive != false,
+        started = lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED),
+        keepPlaying = currentKeepPlayingInBackground,
+        pauseOnStandby = true,
+    )
+
+    LaunchedEffect(liveSession) {
+        liveSession.playbackNotices.collect { notice -> currentOnShowToast(notice) }
     }
 
     LaunchedEffect(currentChannelItem.id, effectiveAvailableQualities) {
@@ -89,7 +96,7 @@ internal fun LivePlaybackControlEffects(
         ) {
             val automatic = effectiveAvailableQualities.firstOrNull()
                 ?: StreamQuality.rawMmtsQualities(currentChannelItem).first()
-            if (livePlayerViewModel.switchRawMmtsLayer(
+            if (liveSession.switchRawMmtsLayer(
                     automatic,
                     ps.currentAudioMode == AudioMode.MAIN,
                 )
@@ -113,14 +120,14 @@ internal fun LivePlaybackControlEffects(
 
     LaunchedEffect(Unit) {
         if (!isSourceInitialized) {
-            ps.currentStreamSource = livePlayerViewModel.getInitialStreamSource()
-            ps.isEdcbDirect = livePlayerViewModel.getInitialEdcbDirect()
+            ps.currentStreamSource = liveSession.getInitialStreamSource()
+            ps.isEdcbDirect = liveSession.getInitialEdcbDirect()
             onSourceInitializedChange(true)
         }
     }
 
     LaunchedEffect(ps.currentStreamSource, ps.isEdcbDirect) {
-        livePlayerViewModel.fetchAvailableQualities(ps.currentStreamSource, ps.isEdcbDirect)
+        liveSession.fetchAvailableQualities(ps.currentStreamSource, ps.isEdcbDirect)
     }
 
     var bs4kInitialQualityApplied by remember(currentChannelItem.id) { mutableStateOf(false) }
@@ -147,7 +154,7 @@ internal fun LivePlaybackControlEffects(
                         tag,
                         "User's liveQuality ($currentLiveQualityStr) is not in the list. Falling back to default."
                     )
-                    livePlayerViewModel.saveLiveQuality(fallback.value)
+                    liveSession.saveLiveQuality(fallback.value)
                 }
             }
             if (isBs4k) bs4kInitialQualityApplied = true
@@ -180,7 +187,7 @@ internal fun LivePlaybackControlEffects(
         if (currentChannelItem.id == lastChannelIdForSwitchHint) return@LaunchedEffect
         onLastChannelIdForSwitchHintChange(currentChannelItem.id)
         onChannelSwitchDebouncingChange(true)
-        delay(LivePlayerViewModel.CHANNEL_SWITCH_STREAM_DEBOUNCE_MS)
+        delay(LivePlaybackSession.CHANNEL_SWITCH_STREAM_DEBOUNCE_MS)
         onChannelSwitchDebouncingChange(false)
     }
 
@@ -199,16 +206,13 @@ internal fun LivePlaybackControlEffects(
         isTifChannel,
         hasStoppedByLifecycle,
     ) {
-        if (powerManager?.isInteractive == false || !isDeviceInteractive ||
-            (!currentKeepPlayingInBackground &&
-                !lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED))
-        ) {
-            onHasStoppedByLifecycleChange(true)
+        if (playbackBlocked()) {
+            liveSession.stopForLifecycle("playback_start_blocked")
             return@LaunchedEffect
         }
         if (hasStoppedByLifecycle) return@LaunchedEffect
         if (isTifChannel) {
-            livePlayerViewModel.releasePlayers("tif_source_selected")
+            liveSession.releasePlayers("tif_source_selected")
             return@LaunchedEffect
         }
         if (!isSourceInitialized || !isQualitiesLoaded) return@LaunchedEffect
@@ -220,7 +224,7 @@ internal fun LivePlaybackControlEffects(
             return@LaunchedEffect
         }
 
-        livePlayerViewModel.playMainChannel(
+        liveSession.playMainChannel(
             channel = currentChannelItem,
             source = ps.currentStreamSource,
             isEdcbDirect = ps.isEdcbDirect,
@@ -241,10 +245,7 @@ internal fun LivePlaybackControlEffects(
         isQualitiesLoaded,
         hasStoppedByLifecycle,
     ) {
-        if (hasStoppedByLifecycle || powerManager?.isInteractive == false || !isDeviceInteractive ||
-            (!currentKeepPlayingInBackground &&
-                !lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED))
-        ) return@LaunchedEffect
+        if (hasStoppedByLifecycle || playbackBlocked()) return@LaunchedEffect
         if (!isSourceInitialized || !isQualitiesLoaded) return@LaunchedEffect
 
         val rightChannel = ps.dualRightChannel
@@ -252,24 +253,24 @@ internal fun LivePlaybackControlEffects(
             if (rightChannel.displayChannelId.isBlank() || rightChannel.displayChannelId == "null") return@LaunchedEffect
             if (dualQuality == null || dualQuality.value.isBlank()) return@LaunchedEffect
 
-            livePlayerViewModel.playDualChannel(
+            liveSession.playDualChannel(
                 channel = rightChannel,
                 source = ps.currentStreamSource,
                 isEdcbDirect = ps.isEdcbDirect,
                 quality = dualQuality,
             )
         } else {
-            livePlayerViewModel.stopDualPlayer()
+            liveSession.stopDualPlayer()
         }
     }
 
     LaunchedEffect(ps.isDualDisplayMode, ps.activeDualPlayerIndex, mainPlayer, dualPlayer) {
         val mainVol = if (ps.isDualDisplayMode && ps.activeDualPlayerIndex != 0) 0f else 1f
         val dualVol = if (ps.isDualDisplayMode && ps.activeDualPlayerIndex == 1) 1f else 0f
-        livePlayerViewModel.setVolumes(mainVol, dualVol)
+        liveSession.setVolumes(mainVol, dualVol)
     }
 
     LaunchedEffect(isSubtitleEnabled) {
-        livePlayerViewModel.setSubtitlesEnabled(isSubtitleEnabled)
+        liveSession.setSubtitlesEnabled(isSubtitleEnabled)
     }
 }

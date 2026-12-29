@@ -79,6 +79,7 @@ fun MainRootPlaybackHost(
 ) {
     val context = LocalContext.current
     val exclusion by settingsViewModel.nhkExclusionState.collectAsStateWithLifecycle()
+    val controller = state.playbackState.session.controller
     val target = state.playbackState.session.renderPlaybackTarget
     if (!exclusion.isLoaded || when (target) {
             is PlaybackTarget.Live -> settingsViewModel.nhkExclusionRepository.isExcluded(target.channel)
@@ -147,22 +148,16 @@ fun MainRootPlaybackHost(
                     },
                 )
             } else {
-                val livePlayerViewModel: com.beeregg2001.komorebi.viewmodel.LivePlayerViewModel = hiltViewModel()
-                DisposableEffect(state.playbackState, livePlayerViewModel) {
-                    val unregister = state.playbackState.session.registerBeforePlayerRemoval { previous ->
-                        if (previous is PlaybackTarget.Live) livePlayerViewModel.releasePlayers("before_player_removal")
-                    }
-                    onDispose {
-                        unregister()
-                        livePlayerViewModel.releasePlayers("network_live_disposed")
-                    }
+                val liveSession = hiltViewModel<com.beeregg2001.komorebi.viewmodel.LivePlayerViewModel>().session
+                DisposableEffect(controller, liveSession) {
+                    onDispose(controller.bind { liveSession.releasePlayers("network_live_disposed") })
                 }
                 LivePlayerScreen(
                 channelViewModel = channelViewModel,
                 reserveViewModel = reserveViewModel,
                 recordViewModel = recordViewModel,
                 settingsViewModel = settingsViewModel,
-                livePlayerViewModel = livePlayerViewModel,
+                liveSession = liveSession,
                 channel = target.channel,
                 initialQuality = data.defaultLiveQuality,
                 isNetworkAvailable = data.isNetworkAvailable,
@@ -226,6 +221,7 @@ fun MainRootPlaybackHost(
                     (state.playbackState.playbackTarget as? PlaybackTarget.Recorded)?.program?.id == selectedProgram.id
                 androidx.compose.runtime.key(playbackToken) {
                     VideoPlayerScreen(
+                        controller = controller,
                         videoPlayerViewModel = hiltViewModel(),
                         settingsViewModel = settingsViewModel,
                         program = selectedProgram,
@@ -295,6 +291,7 @@ fun MainRootPlaybackHost(
             is PlaybackTarget.Smb -> {
                 key(target.item.path, state.playbackState.session.smbLaunchSerial) {
                     VideoPlayerScreen(
+                        controller = controller,
                         videoPlayerViewModel = hiltViewModel(),
                         settingsViewModel = settingsViewModel,
                         program = null,
@@ -323,6 +320,7 @@ fun MainRootPlaybackHost(
             is PlaybackTarget.Jellyfin -> {
                 key(target.item.id, state.playbackState.session.jellyfinLaunchSerial) {
                     VideoPlayerScreen(
+                        controller = controller,
                         videoPlayerViewModel = hiltViewModel(),
                         settingsViewModel = settingsViewModel,
                         program = null,
@@ -344,7 +342,6 @@ fun MainRootPlaybackHost(
                         onPiPRequested = {
                             state.playbackState.enterMiniPlayer()
                         },
-                        onRegisterBeforePlayerRemoval = state.playbackState.session::registerBeforePlayerRemoval,
                     )
                 }
             }
@@ -352,6 +349,7 @@ fun MainRootPlaybackHost(
             is PlaybackTarget.JellyfinAudio -> {
                 key(state.playbackState.session.playbackSessionEpoch, state.playbackState.session.jellyfinAudioLaunchSerial) {
                     com.beeregg2001.komorebi.ui.video.player.JellyfinAudioPlayerScreen(
+                        controller = controller,
                         queue = target.queue,
                         unshuffledQueue = target.unshuffledQueue,
                         currentIndex = target.currentIndex,
@@ -385,7 +383,6 @@ fun MainRootPlaybackHost(
                         onBackPressed = { state.playbackState.leavePlayback() },
                         onShowToast = state::showToast,
                         onRegisterAudioTransportActions = onRegisterAudioTransportActions,
-                        onRegisterBeforePlayerRemoval = state.playbackState.session::registerBeforePlayerRemoval,
                     )
                 }
             }

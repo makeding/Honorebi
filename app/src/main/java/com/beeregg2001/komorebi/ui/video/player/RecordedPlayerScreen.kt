@@ -2,6 +2,11 @@
 
 package com.beeregg2001.komorebi.ui.video.player
 
+import moe.huggy.honorebi.media.session.PlaybackSessionController
+import com.beeregg2001.komorebi.media.session.PlayerErrorRecovery
+import com.beeregg2001.komorebi.media.session.hasHttpResponseCode
+import com.beeregg2001.komorebi.media.session.httpResponseCodeOrNull
+
 import com.beeregg2001.komorebi.data.model.ChapterInfo
 import androidx.compose.ui.res.stringResource
 
@@ -132,6 +137,7 @@ internal fun shouldPersistRecordedQuality(
 @RequiresApi(Build.VERSION_CODES.O)
 @Composable
 internal fun RecordedPlayerScreen(
+    controller: PlaybackSessionController,
     program: RecordedProgram,
     initialPositionMs: Long = 0,
     initialQuality: String = "1080p-60fps",
@@ -586,6 +592,7 @@ internal fun RecordedPlayerScreen(
     }
     var videoTracks by remember(currentProgram.id) { mutableStateOf(androidx.media3.common.Tracks.EMPTY) }
     val exoPlayer = rememberManagedExoPlayer(
+        controller = controller,
         program = currentProgram,
         seekResolutionRef = seekResolver.resolutionRef,
         sourceBytesRead = sourceBytesRead,

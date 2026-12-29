@@ -2,6 +2,9 @@
 
 package com.beeregg2001.komorebi.ui.video.player
 
+import moe.huggy.honorebi.media.session.PlaybackSessionController
+import com.beeregg2001.komorebi.media.session.PlayerErrorRecovery
+
 import androidx.compose.ui.res.stringResource
 import com.beeregg2001.komorebi.R
 
@@ -99,6 +102,7 @@ import com.beeregg2001.komorebi.viewmodel.SettingsViewModel
 /** Local-file playback deliberately has no RecordedProgram, provider URL, EPG or watch-history path. */
 @Composable
 internal fun SmbPlayerScreen(
+    controller: PlaybackSessionController,
     item: SmbItem,
     metadata: SmbPlaybackMetadata,
     initialPositionMs: Long,
@@ -120,6 +124,7 @@ internal fun SmbPlayerScreen(
     }
     key(activeItem.path) {
         SmbPlayerContent(
+            controller = controller,
             item = activeItem,
             metadata = activeMetadata,
             initialPositionMs = activeInitialPositionMs,
@@ -143,6 +148,7 @@ internal fun SmbPlayerScreen(
 
 @Composable
 private fun SmbPlayerContent(
+    controller: PlaybackSessionController,
     item: SmbItem,
     metadata: SmbPlaybackMetadata,
     initialPositionMs: Long,
@@ -333,6 +339,7 @@ private fun SmbPlayerContent(
     val assController = remember(item.path) { com.beeregg2001.komorebi.ui.subtitle.AssTrackController(appContext) }
     val assActive by assController.active.collectAsStateWithLifecycle()
     val player = rememberManagedExoPlayer(
+        controller = controller,
         program = null,
         recordedPlaybackFence = fence,
         isLiveStream = false,

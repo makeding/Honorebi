@@ -2,7 +2,7 @@
 
 package com.beeregg2001.komorebi.ui.live
 
-import com.beeregg2001.komorebi.viewmodel.LivePlayerViewModel
+import moe.huggy.honorebi.media.live.LivePlaybackSession
 
 import android.os.Build
 import androidx.annotation.OptIn
@@ -214,14 +214,14 @@ internal fun LiveOverlayAndFocusEffects(
 @RequiresApi(Build.VERSION_CODES.O)
 @Composable
 internal fun LiveSignalInfoPollingEffect(
-    livePlayerViewModel: LivePlayerViewModel,
+    liveSession: LivePlaybackSession,
     isSignalInfoOverlayVisible: Boolean,
 ) {
-    DisposableEffect(livePlayerViewModel, isSignalInfoOverlayVisible) {
-        livePlayerViewModel.setSignalInfoEnabled(isSignalInfoOverlayVisible)
+    DisposableEffect(liveSession, isSignalInfoOverlayVisible) {
+        liveSession.setSignalInfoEnabled(isSignalInfoOverlayVisible)
         onDispose {
             if (isSignalInfoOverlayVisible) {
-                livePlayerViewModel.setSignalInfoEnabled(false)
+                liveSession.setSignalInfoEnabled(false)
             }
         }
     }

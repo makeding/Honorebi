@@ -11,6 +11,7 @@ import com.beeregg2001.komorebi.data.model.RecordedProgram
 import com.beeregg2001.komorebi.data.smb.SmbItem
 
 import moe.huggy.honorebi.navigation.PlaybackReturnState
+import moe.huggy.honorebi.media.session.PlaybackSessionController
 import moe.huggy.honorebi.media.session.PlaybackSelection
 
 /**
@@ -119,13 +120,7 @@ class PlaybackSessionState : PlaybackSelection {
     @Volatile private var activeRecordedPlaybackToken: RecordedPlaybackToken? = null
     @Volatile private var currentPlaybackOpenIntent: PlaybackOpenIntentToken? = null
     private var nextPlaybackOpenIntentId = 0L
-    private var beforePlayerRemoval: ((PlaybackTarget) -> Unit)? = null
-
-    /** Runs while the old Surface is still attached, before navigation removes its host. */
-    internal fun registerBeforePlayerRemoval(action: (PlaybackTarget) -> Unit): () -> Unit {
-        beforePlayerRemoval = action
-        return { if (beforePlayerRemoval === action) beforePlayerRemoval = null }
-    }
+    val controller = PlaybackSessionController()
 
     var smbLaunchSerial by mutableLongStateOf(0L)
         private set
@@ -271,7 +266,7 @@ class PlaybackSessionState : PlaybackSelection {
     /**
      * Switches the active track within the current [PlaybackTarget.JellyfinAudio] queue
      * without incrementing [jellyfinAudioLaunchSerial], replacing [playbackSession], or
-     * firing [beforePlayerRemoval], so ExoPlayer / MediaSession / ForegroundService stay alive.
+     * releasing the controller, so ExoPlayer / MediaSession / ForegroundService stay alive.
      */
     fun switchAudioTrack(
         index: Int,
@@ -437,7 +432,7 @@ class PlaybackSessionState : PlaybackSelection {
     private fun startPlayback(target: PlaybackTarget, initialPositionMs: Long = 0L) {
         val previous = renderPlaybackTarget
         if (previous != PlaybackTarget.None && previous::class != target::class) {
-            beforePlayerRemoval?.invoke(previous)
+            controller.release(previous)
         }
         if (playbackSession == null) {
             playbackSession = PlaybackSession(epoch = ++nextPlaybackSessionEpoch)
@@ -484,7 +479,7 @@ class PlaybackSessionState : PlaybackSelection {
         invalidatePlaybackOpenIntents()
         activeRecordedPlaybackToken = null
         if (renderPlaybackTarget != PlaybackTarget.None) {
-            beforePlayerRemoval?.invoke(renderPlaybackTarget)
+            controller.release(renderPlaybackTarget)
         }
         playbackTarget = PlaybackTarget.None
         playbackPhase = PlaybackPhase.Idle

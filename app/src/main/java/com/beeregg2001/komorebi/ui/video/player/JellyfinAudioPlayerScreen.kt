@@ -6,6 +6,9 @@
 
 package com.beeregg2001.komorebi.ui.video.player
 
+import moe.huggy.honorebi.media.session.OnDemandPlaybackSession
+import moe.huggy.honorebi.media.session.PlaybackSessionController
+
 import androidx.compose.ui.res.stringResource
 import com.beeregg2001.komorebi.R
 
@@ -118,7 +121,6 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
 import androidx.hilt.navigation.compose.hiltViewModel
-import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
@@ -144,10 +146,6 @@ import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinVodItem
 import com.beeregg2001.komorebi.media.LocalDeviceInteractive
 import com.beeregg2001.komorebi.media.RemotePlaybackCapabilities
 import com.beeregg2001.komorebi.media.SystemMediaSession
-import com.beeregg2001.komorebi.media.session.PlaybackTarget
-import com.beeregg2001.komorebi.media.runtime.PlayerBufferProfile
-import com.beeregg2001.komorebi.media.runtime.PlayerProfile
-import com.beeregg2001.komorebi.media.runtime.PlayerRuntime
 import com.beeregg2001.komorebi.ui.player.PlayerScreenOffOverlay
 import com.beeregg2001.komorebi.ui.player.formatPlayerDurationMillis
 import com.beeregg2001.komorebi.ui.screensaver.TrackPlayerIdle
@@ -201,6 +199,7 @@ fun resolveDefaultSidePanelTab(
 @RequiresApi(Build.VERSION_CODES.O)
 @Composable
 fun JellyfinAudioPlayerScreen(
+    controller: PlaybackSessionController,
     queue: List<JellyfinVodItem>,
     unshuffledQueue: List<JellyfinVodItem>,
     currentIndex: Int,
@@ -222,7 +221,6 @@ fun JellyfinAudioPlayerScreen(
     onBackPressed: () -> Unit,
     onShowToast: (String) -> Unit = {},
     onRegisterAudioTransportActions: ((togglePlayPause: () -> Unit, previous: () -> Unit, next: () -> Unit) -> Unit)? = null,
-    onRegisterBeforePlayerRemoval: (((PlaybackTarget) -> Unit) -> () -> Unit) = { {} },
     viewModel: JellyfinAudioPlayerViewModel = hiltViewModel(),
 ) {
     val context = LocalContext.current
@@ -349,29 +347,13 @@ fun JellyfinAudioPlayerScreen(
 
     // Single owned PlayerRuntime reused across all track switches in the session.
     val httpFactory = remember { playbackHttpDataSourceFactory(context) }
-    val playerRuntime = remember {
+    val playbackSession = remember {
         val mediaSourceFactory = DefaultMediaSourceFactory(httpFactory)
-        PlayerRuntime(
-            context = context,
-            profile = PlayerProfile(
-                buffer = PlayerBufferProfile(
-                    minBufferMs = 15_000,
-                    maxBufferMs = 50_000,
-                    bufferForPlaybackMs = 1_000,
-                    bufferForPlaybackAfterRebufferMs = 2_000,
-                ),
-            ),
-            mediaSourceFactory = mediaSourceFactory,
-        ).also { runtime ->
-            runtime.player.setAudioAttributes(
-                AudioAttributes.Builder()
-                    .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
-                    .setUsage(C.USAGE_MEDIA)
-                    .build(),
-                true,
-            )
-        }
+        OnDemandPlaybackSession.jellyfin(
+            context, mediaSourceFactory, music = true,
+        )
     }
+    val playerRuntime = playbackSession.runtime
     val player = playerRuntime.player
     SideEffect { viewModel.setPlaybackQueue(queue, safeIndex) }
     LaunchedEffect(viewModel) { viewModel.resumeFailures.collect { onShowToast(it) } }
@@ -467,13 +449,12 @@ fun JellyfinAudioPlayerScreen(
         viewModel.loadTrack(currentTrack, initialPositionMs)
     }
 
-    val playerReleased = remember(playerRuntime) { java.util.concurrent.atomic.AtomicBoolean(false) }
 
     // Report stopped for the outgoing track when switching tracks or disposing
     DisposableEffect(currentTrack.id, safeIndex, reloadSerial) {
         val trackId = currentTrack.id
         onDispose {
-            if (playerReleased.get()) return@onDispose
+            if (playbackSession.isClosed) return@onDispose
             val info = latestPlaybackInfo
             if (latestHasReportedStart && info != null && info.itemId == trackId) {
                 val pos = runCatching { currentAudioPositionMs(player, positionMs) }.getOrDefault(positionMs)
@@ -483,7 +464,7 @@ fun JellyfinAudioPlayerScreen(
         }
     }
 
-    // Attach Player.Listener once and release PlayerRuntime only on screen exit
+    // Track switches keep the same runtime and listener.
     DisposableEffect(playerRuntime) {
         val removeListener = playerRuntime.addListener(object : Player.Listener {
             override fun onPlaybackStateChanged(playbackState: Int) {
@@ -540,8 +521,7 @@ fun JellyfinAudioPlayerScreen(
                 playerError = error.localizedMessage ?: context.getString(R.string.video_playback_error, error.errorCodeName)
             }
         })
-        fun releasePlayback() {
-            if (!playerReleased.compareAndSet(false, true)) return
+        onDispose(playbackSession.bind(controller) {
             val pos = runCatching { currentAudioPositionMs(player, positionMs) }.getOrDefault(positionMs)
             positionMs = pos
             val info = latestPlaybackInfo
@@ -558,15 +538,7 @@ fun JellyfinAudioPlayerScreen(
                 )
             }
             removeListener()
-            playerRuntime.release()
-        }
-        val unregisterBeforeRemoval = onRegisterBeforePlayerRemoval { previous ->
-            if (previous is PlaybackTarget.JellyfinAudio) releasePlayback()
-        }
-        onDispose {
-            unregisterBeforeRemoval()
-            releasePlayback()
-        }
+        })
     }
 
     // Prepare ExoPlayer media item once resolved for current track

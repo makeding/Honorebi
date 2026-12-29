@@ -2,6 +2,8 @@
 
 package com.beeregg2001.komorebi.ui.video.player
 
+import moe.huggy.honorebi.media.session.PlaybackSessionController
+
 import android.os.Build
 import androidx.annotation.RequiresApi
 import androidx.compose.runtime.Composable
@@ -9,7 +11,6 @@ import androidx.compose.runtime.key
 import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinVodItem
 import com.beeregg2001.komorebi.data.model.Channel
 import com.beeregg2001.komorebi.data.model.RecordedProgram
-import com.beeregg2001.komorebi.media.session.PlaybackTarget
 import com.beeregg2001.komorebi.media.session.RecordedPlaybackToken
 import com.beeregg2001.komorebi.data.smb.SmbItem
 import com.beeregg2001.komorebi.ui.video.smb.SmbPlaybackMetadata
@@ -21,6 +22,7 @@ import com.beeregg2001.komorebi.viewmodel.VideoPlayerViewModel
 @RequiresApi(Build.VERSION_CODES.O)
 @Composable
 fun VideoPlayerScreen(
+    controller: PlaybackSessionController,
     program: RecordedProgram?, smbItem: SmbItem? = null,
     smbMetadata: SmbPlaybackMetadata? = smbItem?.let(SmbPlaybackMetadata::from),
     jellyfinItem: JellyfinVodItem? = null,
@@ -36,7 +38,6 @@ fun VideoPlayerScreen(
     onRecordedSwitchTerminalFailure: (RecordedPlaybackToken, RecordedSwitchTerminalFailure) -> Unit = { _, _ -> },
     shouldPersistWatchHistory: () -> Boolean = { true }, onChannelSelect: (Channel) -> Unit = {}, onPlaybackEnded: () -> Unit = {},
     onBackPressed: () -> Unit, onShowToast: (String) -> Unit, isPiPMode: Boolean = false, onPiPRequested: () -> Unit = {},
-    onRegisterBeforePlayerRemoval: (((PlaybackTarget) -> Unit) -> () -> Unit) = { {} },
     videoPlayerViewModel: VideoPlayerViewModel, settingsViewModel: SettingsViewModel,
 ) {
     if (jellyfinItem != null) {
@@ -54,14 +55,14 @@ fun VideoPlayerScreen(
                 onShowToast = onShowToast,
                 isPiPMode = isPiPMode,
                 onPiPRequested = onPiPRequested,
-                onRegisterBeforePlayerRemoval = onRegisterBeforePlayerRemoval,
+                controller = controller,
                 settingsViewModel = settingsViewModel,
             )
         }
     } else if (program == null) {
         val metadata = requireNotNull(smbMetadata)
         key(metadata.stableId) {
-            SmbPlayerScreen(requireNotNull(smbItem), metadata, initialPositionMs, showControls, onShowControlsChange, isSubMenuOpen, onSubMenuToggle, onBackPressed, onShowToast, isPiPMode, onPiPRequested, settingsViewModel, saveHistory = shouldPersistWatchHistory())
+            SmbPlayerScreen(controller, requireNotNull(smbItem), metadata, initialPositionMs, showControls, onShowControlsChange, isSubMenuOpen, onSubMenuToggle, onBackPressed, onShowToast, isPiPMode, onPiPRequested, settingsViewModel, saveHistory = shouldPersistWatchHistory())
         }
-    } else RecordedPlayerScreen(program, initialPositionMs, initialQuality, isNetworkAvailable, showControls, onShowControlsChange, isSubMenuOpen, onSubMenuToggle, isSceneSearchOpen, onSceneSearchToggle, recentRecordings, animeChannels, onProgramSelect, recordedPlaybackToken, isCurrentRecordedPlayback, isRecordedSwitching, onProgramReady, onRecordedSwitchTerminalFailure, shouldPersistWatchHistory, onChannelSelect, onPlaybackEnded, onBackPressed, onShowToast, isPiPMode, onPiPRequested, videoPlayerViewModel, settingsViewModel)
+    } else RecordedPlayerScreen(controller, program, initialPositionMs, initialQuality, isNetworkAvailable, showControls, onShowControlsChange, isSubMenuOpen, onSubMenuToggle, isSceneSearchOpen, onSceneSearchToggle, recentRecordings, animeChannels, onProgramSelect, recordedPlaybackToken, isCurrentRecordedPlayback, isRecordedSwitching, onProgramReady, onRecordedSwitchTerminalFailure, shouldPersistWatchHistory, onChannelSelect, onPlaybackEnded, onBackPressed, onShowToast, isPiPMode, onPiPRequested, videoPlayerViewModel, settingsViewModel)
 }

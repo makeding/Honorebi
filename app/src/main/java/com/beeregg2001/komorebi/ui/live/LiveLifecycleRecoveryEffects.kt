@@ -2,7 +2,8 @@
 
 package com.beeregg2001.komorebi.ui.live
 
-import com.beeregg2001.komorebi.viewmodel.LivePlayerViewModel
+import moe.huggy.honorebi.media.live.LivePlaybackSession
+import com.beeregg2001.komorebi.media.session.shouldPausePlaybackForLifecycle
 
 import android.os.Build
 import android.os.PowerManager
@@ -34,7 +35,7 @@ internal fun LiveLifecycleRecoveryEffects(
     tag: String,
     currentChannelItem: Channel,
     ps: LivePlayerState,
-    livePlayerViewModel: LivePlayerViewModel,
+    liveSession: LivePlaybackSession,
     channelViewModel: ChannelViewModel,
     mainPlayer: ExoPlayer?,
     isNetworkAvailable: Boolean,
@@ -42,8 +43,6 @@ internal fun LiveLifecycleRecoveryEffects(
     isPiPMode: Boolean,
     isScreenOff: Boolean,
     onScreenOffChange: (Boolean) -> Unit,
-    isStoppedByLifecycle: () -> Boolean,
-    onHasStoppedByLifecycleChange: (Boolean) -> Unit,
     keepPlayingInBackground: Boolean,
     powerManager: PowerManager?,
     lifecycleOwner: LifecycleOwner,
@@ -59,30 +58,22 @@ internal fun LiveLifecycleRecoveryEffects(
     val currentCommentWordCounterEnabled by rememberUpdatedState(commentWordCounterEnabled)
     val currentOnCancelPendingActions by rememberUpdatedState(onCancelPendingActions)
     val currentOnDisposePendingActions by rememberUpdatedState(onDisposePendingActions)
-    val currentIsStoppedByLifecycle by rememberUpdatedState(isStoppedByLifecycle)
-
-    fun stopLiveForLifecycle(reason: String) {
-        if (!currentIsStoppedByLifecycle()) {
-            onHasStoppedByLifecycleChange(true)
-            livePlayerViewModel.releasePlayers(reason)
-        }
-    }
 
     fun resumeLiveNow(reason: String) {
         Log.i(
             tag,
             "Live screen resuming ($reason): channel=${currentChannelItem.displayChannelId}"
         )
-        onHasStoppedByLifecycleChange(false)
         ps.retryKey++
-        if (ps.isDualDisplayMode) livePlayerViewModel.retryDual()
+        if (ps.isDualDisplayMode) liveSession.retryDual()
         channelViewModel.fetchChannels()
     }
 
     fun resumeLiveIfStopped(reason: String) {
-        if (currentIsStoppedByLifecycle() &&
-            powerManager?.isInteractive != false &&
-            lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
+        if (liveSession.resumeAfterLifecycle(
+                interactive = powerManager?.isInteractive != false,
+                started = lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED),
+            )
         ) {
             resumeLiveNow(reason)
         }
@@ -90,12 +81,6 @@ internal fun LiveLifecycleRecoveryEffects(
 
     DisposableEffect(Unit) {
         onDispose {
-            Log.d(
-                tag,
-                "LivePlayerScreen disposed: channel=${currentChannelItem.displayChannelId}, " +
-                    "releasing players to free hardware decoders."
-            )
-            if (!currentIsStoppedByLifecycle()) livePlayerViewModel.releasePlayers("screen_dispose")
             channelViewModel.setLiveOverlayPollingActive(false)
         }
     }
@@ -103,13 +88,13 @@ internal fun LiveLifecycleRecoveryEffects(
     // The root has the single process-wide connectivity observer. Feed its current state
     // into the live slot gate so an offline media/SSE callback waits for an online edge.
     LaunchedEffect(isNetworkAvailable) {
-        livePlayerViewModel.onDeviceNetworkChanged(isNetworkAvailable)
+        liveSession.onDeviceNetworkChanged(isNetworkAvailable)
     }
 
     LaunchedEffect(isDeviceInteractive) {
         if (!isDeviceInteractive) {
             onScreenOffChange(false)
-            stopLiveForLifecycle("screen_off_standby")
+            liveSession.stopForLifecycle("screen_off_standby")
         } else {
             resumeLiveIfStopped("screen_on")
         }
@@ -134,11 +119,11 @@ internal fun LiveLifecycleRecoveryEffects(
                         tag,
                         "Live screen lifecycle ON_PAUSE standby: releasing players for channel=${currentChannelItem.displayChannelId}"
                     )
-                    stopLiveForLifecycle("lifecycle_on_pause_standby")
+                    liveSession.stopForLifecycle("lifecycle_on_pause_standby")
                 }
             } else if (event == Lifecycle.Event.ON_STOP) {
                 val isStandby = powerManager?.isInteractive == false
-                if (currentKeepPlayingInBackground && !isStandby) {
+                if (!shouldPausePlaybackForLifecycle(!isStandby, false, currentKeepPlayingInBackground, true)) {
                     Log.i(
                         tag,
                         "Live screen lifecycle ON_STOP: keeping audio alive in background for channel=${currentChannelItem.displayChannelId}"
@@ -154,13 +139,13 @@ internal fun LiveLifecycleRecoveryEffects(
                         "Live screen lifecycle ON_STOP: reason=$reason, channel=${currentChannelItem.displayChannelId}, " +
                             "state=${lifecycleOwner.lifecycle.currentState}"
                     )
-                    stopLiveForLifecycle(reason)
+                    liveSession.stopForLifecycle(reason)
                 }
             } else if (event == Lifecycle.Event.ON_START || event == Lifecycle.Event.ON_RESUME) {
                 Log.i(
                     tag,
                     "Live screen lifecycle ${event.name}: channel=${currentChannelItem.displayChannelId}, " +
-                        "wasStopped=${currentIsStoppedByLifecycle()}"
+                        "wasStopped=${liveSession.stoppedByLifecycle.value}"
                 )
                 resumeLiveIfStopped(event.name)
             }

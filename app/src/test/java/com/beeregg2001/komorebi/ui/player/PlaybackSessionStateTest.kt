@@ -35,7 +35,7 @@ class PlaybackSessionStateTest {
         state.enterLive(channel())
         val previous = state.session.renderPlaybackTarget
         val released = mutableListOf<PlaybackTarget>()
-        state.session.registerBeforePlayerRemoval {
+        state.session.controller.registerBeforePlayerRemoval {
             assertTrue(state.isPlaybackActive)
             assertEquals(previous, state.session.renderPlaybackTarget)
             released += it
@@ -52,7 +52,7 @@ class PlaybackSessionStateTest {
         val state = PlayerPresentationState()
         state.enterLive(channel())
         val released = mutableListOf<PlaybackTarget>()
-        state.session.registerBeforePlayerRemoval { released += it }
+        state.session.controller.registerBeforePlayerRemoval { released += it }
         state.enterMiniPlayer()
         state.handleBack()
         state.handleBack() // Hide the information overlay.
@@ -75,7 +75,7 @@ class PlaybackSessionStateTest {
         val released = mutableListOf<PlaybackTarget>()
         fun mountJellyfin(): () -> Unit {
             state.enterJellyfin(jellyfinVideo)
-            return state.session.registerBeforePlayerRemoval { previous ->
+            return state.session.controller.registerBeforePlayerRemoval { previous ->
                 assertTrue(state.session.renderPlaybackTarget is PlaybackTarget.Jellyfin)
                 assertEquals(state.session.renderPlaybackTarget, previous)
                 released += previous
@@ -100,9 +100,9 @@ class PlaybackSessionStateTest {
     @Test fun resetReleasesBeforeRemovalAndAnOldHostCannotUnregisterTheCurrentHost() {
         val state = PlayerPresentationState()
         state.enterLive(channel())
-        val unregisterOld = state.session.registerBeforePlayerRemoval { error("Old host") }
+        val unregisterOld = state.session.controller.registerBeforePlayerRemoval { error("Old host") }
         var releases = 0
-        val unregisterCurrent = state.session.registerBeforePlayerRemoval {
+        val unregisterCurrent = state.session.controller.registerBeforePlayerRemoval {
             assertTrue(state.session.renderPlaybackTarget is PlaybackTarget.Live)
             releases++
         }
@@ -542,7 +542,7 @@ class PlaybackSessionStateTest {
         val initialSession = requireNotNull(state.session.playbackSession)
         val initialSerial = state.session.jellyfinAudioLaunchSerial
         val removals = mutableListOf<PlaybackTarget>()
-        state.session.registerBeforePlayerRemoval { removals += it }
+        state.session.controller.registerBeforePlayerRemoval { removals += it }
         state.enterMiniPlayer()
 
         assertFalse(state.session.switchAudioTrack(-1))
