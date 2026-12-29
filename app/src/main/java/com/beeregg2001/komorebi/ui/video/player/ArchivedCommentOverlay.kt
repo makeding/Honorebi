@@ -4,7 +4,8 @@ import android.util.Log
 import androidx.compose.runtime.*
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import moe.huggy.honorebi.ui.mobile.LocalMobilePlayer
 import com.beeregg2001.komorebi.data.model.ArchivedComment
 import com.beeregg2001.komorebi.ui.player.DanmakuEngineMode
 import com.beeregg2001.komorebi.ui.player.DanmakuItem
@@ -40,13 +41,11 @@ fun ArchivedCommentOverlay(
     val danmakuViewRef = remember { mutableStateOf<DanmakuViewHandle?>(null) }
     val preparedDanmakuViewRef = remember { mutableStateOf<PreparedCommentSurface?>(null) }
 
-    // UIスレッドでしか取得できない画面密度(density)を事前に計算しておく
-    val context = LocalContext.current
-    val density = remember(context) { context.resources.displayMetrics.density }
+    val baseSizePx = LocalMobilePlayer.current?.commentBasePx ?: (32f * LocalDensity.current.density)
     val colorCache = remember { HashMap<String, Int>() }
 
     val latestPositionProvider by rememberUpdatedState(currentPositionProvider)
-    val latestFontScale by rememberUpdatedState(commentFontSizeScale)
+    val latestFontPx by rememberUpdatedState(baseSizePx * commentFontSizeScale)
     val snapshots = remember(comments, recordedPlaybackFence.identity) { ArchivedCommentSnapshots(comments) }
     val schedule = remember(
         snapshots,
@@ -81,7 +80,7 @@ fun ArchivedCommentOverlay(
             }
             val currentSec = latestPositionProvider() / 1000.0 // ExoPlayer access stays on Main.
             val commentsSnapshot = snapshots.current
-            val fontScale = latestFontScale
+            val fontPx = latestFontPx
             withContext(Dispatchers.Default) {
                 view.ifActive { activeView ->
                     if (!recordedPlaybackFence.accepts() || !activeView.isPrepared ||
@@ -96,7 +95,7 @@ fun ArchivedCommentOverlay(
                     batch.comments.forEach { comment ->
                         if (recordedPlaybackFence.accepts()) {
                             val showTimeMs = activeView.currentTimeMs + ((comment.time - currentSec) * 1000).toLong()
-                            activeView.addDanmaku(createDanmakuItem(comment, fontScale, density, colorCache, showTimeMs))
+                            activeView.addDanmaku(createDanmakuItem(comment, fontPx, colorCache, showTimeMs))
                         }
                     }
                 }
@@ -137,15 +136,14 @@ fun ArchivedCommentOverlay(
 
 /**
  * コメントのインスタンスを作成する
- * View の release と直列化したバックグラウンド処理から呼び、事前計算した density を使う。
+ * View の release と直列化したバックグラウンド処理から呼び、事前計算したピクセルサイズ を使う。
  */
 private fun createDanmakuItem(
     comment: ArchivedComment,
-    fontSizeScale: Float,
-    density: Float,
+    fontSizePx: Float,
     colorCache: MutableMap<String, Int>,
     showTimeMs: Long,
 ): DanmakuItem = jikkyoDanmaku(
     comment.text, comment.color, comment.size, jikkyoDanmakuType(comment.type),
-    32f * fontSizeScale * density, showTimeMs, colorCache,
+    fontSizePx, showTimeMs, colorCache,
 )

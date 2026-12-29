@@ -28,6 +28,8 @@ internal class MobilePlayerMode(
     val fullScreen: Boolean,
     val mini: Boolean,
     val osPip: Boolean,
+    val commentBasePx: Float,
+    val cast: ((Long) -> Unit)?,
     val toggleFullScreen: () -> Unit,
     val minimize: () -> Unit,
     val expand: () -> Unit,
@@ -178,6 +180,9 @@ internal fun MobilePlayerControls(
                     SeekBar(durationMs, position, seek, onDrag = { dragging = it })
                 } else {
                     Text(quality?.label.orEmpty(), Modifier.weight(1f), color = Color.White, style = MaterialTheme.typography.labelMedium)
+                }
+                mode.cast?.let { send ->
+                    Control(Icons.Default.Cast, R.string.mobile_send, { send(position()) })
                 }
                 Control(
                     if (mode.fullScreen) Icons.Default.FullscreenExit else Icons.Default.Fullscreen,

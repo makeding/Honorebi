@@ -15,6 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
@@ -39,6 +40,7 @@ internal fun MobilePlaybackLayout(
     recent: List<RecordedProgram>,
     osPip: Boolean,
     onRecording: (RecordedProgram) -> Unit,
+    cast: ((Long) -> Unit)?,
     player: @Composable () -> Unit,
 ) {
     val stations = remember(grouped) { grouped.values.flatten().distinctBy { it.id } }
@@ -70,7 +72,11 @@ internal fun MobilePlaybackLayout(
             else -> bodyWidth
         }
         val height = if (audio && mini) 76.dp else if (full) maxHeight else minOf(width * 9 / 16, bodyHeight * if (split) .85f else .56f)
+        val videoHeight = minOf(height, width * 9 / 16)
+        val fontSize = (videoHeight * .065f).coerceIn(7.dp, 26.dp)
         val mode = MobilePlayerMode(
+            commentBasePx = with(LocalDensity.current) { fontSize.toPx() },
+            cast = cast,
             fullScreen = full, mini = mini, osPip = osPip,
             toggleFullScreen = { expanded = !expanded },
             minimize = { playback.enterMiniPlayer() },

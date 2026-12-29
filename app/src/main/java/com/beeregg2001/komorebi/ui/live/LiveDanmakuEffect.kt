@@ -9,7 +9,8 @@ import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import moe.huggy.honorebi.ui.mobile.LocalMobilePlayer
 import com.beeregg2001.komorebi.ui.player.jikkyoDanmaku
 import com.beeregg2001.komorebi.ui.player.jikkyoDanmakuType
 import com.beeregg2001.komorebi.ui.player.DanmakuType
@@ -30,10 +31,9 @@ internal fun LiveDanmakuEffect(
     danmakuView: MutableState<DanmakuViewHandle?>,
     onCommentDisplayed: ((String) -> Unit)? = null,
 ) {
-    val context = LocalContext.current
-    val density = remember(context) { context.resources.displayMetrics.density }
+    val baseSizePx = LocalMobilePlayer.current?.commentBasePx ?: (32f * LocalDensity.current.density)
     val currentEnabled by rememberUpdatedState(enabled)
-    val currentFontSizeScale by rememberUpdatedState(fontSizeScale)
+    val currentFontPx by rememberUpdatedState(baseSizePx * fontSizeScale)
     val currentOnCommentDisplayed by rememberUpdatedState(onCommentDisplayed)
 
     LaunchedEffect(sessionToken) {
@@ -66,7 +66,7 @@ internal fun LiveDanmakuEffect(
                 controller.addDanmaku(
                     jikkyoDanmaku(
                         comment.text, comment.color, comment.size, danmakuType,
-                        32f * currentFontSizeScale * density, controller.currentTimeMs + 10L, colorCache,
+                        currentFontPx, controller.currentTimeMs + 10L, colorCache,
                     )
                 )
             }

@@ -1,5 +1,7 @@
 package com.beeregg2001.komorebi.ui.player
 
+import moe.huggy.honorebi.ui.mobile.LocalMobilePlayer
+import moe.huggy.honorebi.ui.mobile.mobileBroadcastViewport
 import android.content.Context
 import android.view.View
 import android.view.ViewGroup
@@ -43,15 +45,18 @@ fun DanmakuOverlay(
     onViewPrepared: (DanmakuViewHandle) -> Unit = {},
     onViewReleased: (DanmakuViewHandle) -> Unit = {},
 ) {
+    val mobile = LocalMobilePlayer.current
+    val compact = mobile?.let { it.mini || it.osPip } == true
+    val lines = if (compact && (maxLines == 0 || maxLines > 2)) 2 else maxLines
     val latestRunning by rememberUpdatedState(running)
     val latestOnViewCreated by rememberUpdatedState(onViewCreated)
     val latestOnViewPrepared by rememberUpdatedState(onViewPrepared)
     val latestOnViewReleased by rememberUpdatedState(onViewReleased)
     val viewBindings = remember { IdentityHashMap<View, Pair<DanmakuController, DanmakuViewLifecycle>>() }
 
-    key(sessionKey, useSoftwareRendering, engineMode) {
+    key(sessionKey, useSoftwareRendering, engineMode, mobile?.commentBasePx?.toInt()) {
         AndroidView(
-            modifier = modifier,
+            modifier = if (mobile != null) modifier.mobileBroadcastViewport() else modifier,
             factory = { context ->
                 val lifecycle = DanmakuViewLifecycle()
                 lateinit var handle: DanmakuViewHandle
@@ -86,7 +91,7 @@ fun DanmakuOverlay(
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.MATCH_PARENT,
                 )
-                controller.updateConfig(speed = speed, opacity = opacity, maxLines = maxLines)
+                controller.updateConfig(speed = speed, opacity = opacity, maxLines = lines)
                 if (controller is DfmDanmakuController) {
                     controller.prepareWhenAttached { lifecycle.ifActive { } }
                 }
@@ -96,7 +101,7 @@ fun DanmakuOverlay(
             },
             update = { view ->
                 viewBindings[view]?.let { (controller, lifecycle) ->
-                    controller.updateConfig(speed = speed, opacity = opacity, maxLines = maxLines)
+                    controller.updateConfig(speed = speed, opacity = opacity, maxLines = lines)
                     lifecycle.updateRunning(
                         running = running,
                         isPrepared = controller.isPrepared,
