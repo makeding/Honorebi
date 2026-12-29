@@ -24,6 +24,7 @@ import coil.imageLoader
 import coil.request.ImageRequest
 import coil.request.SuccessResult
 import com.beeregg2001.komorebi.R
+import moe.huggy.honorebi.media.ApplyPlaybackAudioOutput
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
@@ -51,6 +52,7 @@ fun SystemMediaSession(
     onStop: (() -> Unit)? = null,
     remoteCapabilities: RemotePlaybackCapabilities? = null
 ) {
+    ApplyPlaybackAudioOutput(player)
     val context = LocalContext.current.applicationContext
     val controller = LocalSystemMediaSessionController.current
     val epoch = LocalSystemMediaSessionEpoch.current

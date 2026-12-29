@@ -1,10 +1,13 @@
 package moe.huggy.honorebi.ui.display
 
 import android.app.Application
+import android.media.AudioDeviceInfo
+import android.media.AudioManager
 import android.view.KeyEvent
 import android.view.Window
 import androidx.activity.ComponentActivity
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import com.beeregg2001.komorebi.R
@@ -12,6 +15,13 @@ import com.beeregg2001.komorebi.ui.theme.AppTheme
 import moe.huggy.honorebi.ui.input.RemoteInputDispatcher
 import moe.huggy.honorebi.ui.input.RemoteKey
 import moe.huggy.honorebi.ui.mobile.MobileTheme
+import moe.huggy.honorebi.media.ApplyPlaybackAudioOutput
+import moe.huggy.honorebi.media.LocalPlaybackAudioOutput
+import moe.huggy.honorebi.media.PlaybackAudioOutput
+import androidx.media3.exoplayer.ExoPlayer
+import java.lang.reflect.Proxy
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.shadows.AudioDeviceInfoBuilder
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
@@ -26,6 +36,7 @@ import org.robolectric.annotation.GraphicsMode
 class PhoneRemoteTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
     private val keys = mutableListOf<KeyEvent>()
+    private val audio = PlaybackAudioOutput()
     private var disconnected = false
 
     private fun showRemote() {
@@ -35,13 +46,44 @@ class PhoneRemoteTest {
         val input = RemoteInputDispatcher { callback }
         compose.setContent {
             MobileTheme(AppTheme.MONOTONE) {
-                Surface { PhoneRemote("Studio Display", input) { disconnected = true } }
+                Surface { PhoneRemote("Studio Display", input, audio) { disconnected = true } }
             }
         }
     }
 
     private fun button(id: Int) = compose.onNodeWithContentDescription(compose.activity.getString(id))
     private fun label(id: Int) = compose.onNodeWithText(compose.activity.getString(id))
+
+    @Test fun audioChoiceReachesPlayerAndRemovalRestoresSystemRouting() {
+        val speaker = AudioDeviceInfoBuilder.newBuilder().setType(AudioDeviceInfo.TYPE_BUILTIN_SPEAKER).build()
+        val manager = shadowOf(compose.activity.getSystemService(AudioManager::class.java))
+        manager.setOutputDevices(listOf(speaker))
+        val routes = mutableListOf<AudioDeviceInfo?>()
+        val player = Proxy.newProxyInstance(ExoPlayer::class.java.classLoader, arrayOf(ExoPlayer::class.java)) { proxy, method, args ->
+            when (method.name) {
+                "setPreferredAudioDevice" -> { routes.add(args!![0] as AudioDeviceInfo?); null }
+                "equals" -> proxy === args!![0]
+                "hashCode" -> System.identityHashCode(proxy)
+                "toString" -> "ExternalPlayer"
+                else -> error(method.name)
+            }
+        } as ExoPlayer
+        compose.setContent {
+            MobileTheme(AppTheme.MONOTONE) {
+                AudioOutputMenu(audio)
+                CompositionLocalProvider(LocalPlaybackAudioOutput provides audio) {
+                    ApplyPlaybackAudioOutput(player)
+                }
+            }
+        }
+        button(R.string.output_audio).performClick()
+        label(R.string.output_audio_phone).performClick()
+        compose.runOnIdle {
+            assertSame(speaker, routes.last())
+            manager.removeOutputDevice(speaker, true)
+        }
+        compose.runOnIdle { assertEquals(listOf(null, speaker, null), routes) }
+    }
 
     @Test fun dpadDeliversPairedPressesAndSystemBackGoesToTv() {
         showRemote()

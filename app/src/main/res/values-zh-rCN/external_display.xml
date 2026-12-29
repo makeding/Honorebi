@@ -18,4 +18,9 @@
     <string name="output_ch_up">频道加</string>
     <string name="output_ch_down">频道减</string>
     <string name="output_play_pause">播放或暂停</string>
+    <string name="output_audio">首选音频输出</string>
+    <string name="output_audio_default">跟随系统</string>
+    <string name="output_audio_phone">手机扬声器</string>
+    <string name="output_audio_display">外接显示器（HDMI / DisplayPort）</string>
+    <string name="output_audio_wired">有线耳机</string>
 </resources>

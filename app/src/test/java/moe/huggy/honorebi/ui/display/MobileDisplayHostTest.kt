@@ -51,6 +51,34 @@ class MobileDisplayHostTest {
 
     private fun label(id: Int) = compose.onNodeWithText(compose.activity.getString(id))
 
+    @Test
+    @Config(sdk = [24, 25])
+    fun androidSevenKeepsMobileUiEvenWithAnExternalDisplay() {
+        val id = attachDisplay()
+        showMobile()
+        compose.onNodeWithText("LIVE").assertIsDisplayed()
+        label(R.string.output_start).assertDoesNotExist()
+        compose.runOnIdle { ShadowDisplayManager.removeDisplay(id) }
+    }
+
+    @Test
+    @Config(sdk = [26, 28])
+    fun legacyFreeformUsesTheExternalBoundsWithoutNewerWindowApis() {
+        val id = attachDisplay()
+        val activity = compose.activity
+        shadowOf(activity.packageManager).setSystemFeature(PackageManager.FEATURE_FREEFORM_WINDOW_MANAGEMENT, true)
+        val display = activity.getSystemService(DisplayManager::class.java).getDisplay(id)
+        val options = activity.tvLaunchOptions(display)
+        assertEquals(id, options.launchDisplayId)
+        assertEquals(android.graphics.Rect(0, 0, 1280, 720), options.launchBounds)
+        showMobile()
+        label(R.string.mobile_keep_touch_mode).performClick()
+        compose.runOnIdle { session.begin(id, "Legacy HDMI") }
+        compose.onNodeWithText("Legacy HDMI").assertIsDisplayed()
+        compose.runOnIdle { ShadowDisplayManager.removeDisplay(id) }
+        compose.onNodeWithText("LIVE").assertIsDisplayed()
+    }
+
     @Test fun hotplugAsksOnceAndRejectionKeepsManualNavigationAvailable() {
         shadowOf(compose.activity.packageManager).setSystemFeature(
             PackageManager.FEATURE_ACTIVITIES_ON_SECONDARY_DISPLAYS, false,

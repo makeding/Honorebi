@@ -18,4 +18,9 @@
     <string name="output_ch_up">チャンネル＋</string>
     <string name="output_ch_down">チャンネル－</string>
     <string name="output_play_pause">再生・一時停止</string>
+    <string name="output_audio">優先する音声出力先</string>
+    <string name="output_audio_default">システムの既定</string>
+    <string name="output_audio_phone">端末のスピーカー</string>
+    <string name="output_audio_display">外部ディスプレイ（HDMI / DisplayPort）</string>
+    <string name="output_audio_wired">有線イヤホン</string>
 </resources>

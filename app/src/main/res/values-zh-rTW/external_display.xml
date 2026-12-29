@@ -18,4 +18,9 @@
     <string name="output_ch_up">頻道加</string>
     <string name="output_ch_down">頻道減</string>
     <string name="output_play_pause">播放或暫停</string>
+    <string name="output_audio">偏好的音訊輸出</string>
+    <string name="output_audio_default">跟隨系統</string>
+    <string name="output_audio_phone">手機揚聲器</string>
+    <string name="output_audio_display">外接顯示器（HDMI / DisplayPort）</string>
+    <string name="output_audio_wired">有線耳機</string>
 </resources>

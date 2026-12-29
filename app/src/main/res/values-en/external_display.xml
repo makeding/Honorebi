@@ -18,4 +18,9 @@
     <string name="output_ch_up">Channel up</string>
     <string name="output_ch_down">Channel down</string>
     <string name="output_play_pause">Play or pause</string>
+    <string name="output_audio">Preferred audio output</string>
+    <string name="output_audio_default">System default</string>
+    <string name="output_audio_phone">Phone speaker</string>
+    <string name="output_audio_display">External display (HDMI / DisplayPort)</string>
+    <string name="output_audio_wired">Wired headphones</string>
 </resources>
