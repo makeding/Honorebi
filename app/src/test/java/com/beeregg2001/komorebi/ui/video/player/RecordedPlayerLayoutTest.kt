@@ -59,7 +59,7 @@ import org.robolectric.annotation.Config
     application = android.app.Application::class,
     // Match the other Robolectric suites; mixed native runtimes collide on the font ZIP filesystem.
     sdk = [28],
-    qualifiers = "w960dp-h540dp-land-mdpi"
+    qualifiers = "ja-rJP-w960dp-h540dp-land-mdpi"
 )
 class RecordedPlayerLayoutTest {
 
@@ -67,7 +67,7 @@ class RecordedPlayerLayoutTest {
     val composeRule = createComposeRule()
 
     @Test
-    fun smbClockHasNoEtaAndFollowsModesPanelsAndVisibleLifecycle() {
+    fun smbClockPreservesEtaAndFollowsModesPanelsAndVisibleLifecycle() {
         val mode = mutableStateOf(com.beeregg2001.komorebi.data.PlayerClockMode.ALWAYS_ON)
         val surface = mutableStateOf("controls")
         val format = mutableStateOf("24H")
@@ -87,7 +87,7 @@ class RecordedPlayerLayoutTest {
             }
         }
         composeRule.onNodeWithText("19:00").assertIsDisplayed()
-        composeRule.onNodeWithText("終了時刻未定").assertDoesNotExist()
+        composeRule.onNodeWithText("終了時刻未定").assertIsDisplayed()
         composeRule.onNodeWithText("終了予定", substring = true).assertDoesNotExist()
         val bounds = composeRule.onNodeWithTag("smb-wall-clock").getUnclippedBoundsInRoot()
         assertEquals(24.dp, bounds.left)
@@ -104,10 +104,11 @@ class RecordedPlayerLayoutTest {
         }
         for (selected in com.beeregg2001.komorebi.data.PlayerClockMode.entries) {
             composeRule.runOnIdle { mode.value = selected }
-            if (selected == com.beeregg2001.komorebi.data.PlayerClockMode.ALWAYS_ON ||
-                selected == com.beeregg2001.komorebi.data.PlayerClockMode.EXCEPT_NEWS)
-                composeRule.onNodeWithTag("smb-wall-clock").assertIsDisplayed()
-            else composeRule.onNodeWithTag("smb-wall-clock").assertDoesNotExist()
+            composeRule.onNodeWithTag("smb-wall-clock").assertIsDisplayed()
+            composeRule.onNodeWithText("終了時刻未定").assertIsDisplayed()
+            if (selected == com.beeregg2001.komorebi.data.PlayerClockMode.ALWAYS_OFF)
+                composeRule.onNodeWithText(formatPlayerWallClock(time, "24H")).assertDoesNotExist()
+            else composeRule.onNodeWithText(formatPlayerWallClock(time, "24H")).assertIsDisplayed()
         }
         composeRule.runOnIdle { mode.value = com.beeregg2001.komorebi.data.PlayerClockMode.ALWAYS_ON; format.value = "12H" }
         composeRule.onNodeWithText(formatPlayerWallClock(time, "12H")).assertIsDisplayed()

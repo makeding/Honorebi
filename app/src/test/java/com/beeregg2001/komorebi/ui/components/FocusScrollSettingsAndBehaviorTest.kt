@@ -50,7 +50,7 @@ import org.robolectric.Shadows
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(application = Application::class, sdk = [28], qualifiers = "w960dp-h540dp-land-mdpi")
+@Config(application = Application::class, sdk = [28], qualifiers = "ja-rJP-w960dp-h540dp-land-mdpi")
 class FocusScrollSettingsAndBehaviorTest {
 
     @get:Rule

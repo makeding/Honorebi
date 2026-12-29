@@ -48,7 +48,7 @@ import org.robolectric.Shadows
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(application = Application::class, sdk = [28], qualifiers = "w960dp-h540dp-land-mdpi")
+@Config(application = Application::class, sdk = [28], qualifiers = "ja-rJP-w960dp-h540dp-land-mdpi")
 class TifNoSignalStyleSettingsTest {
 
     @get:Rule
@@ -103,6 +103,7 @@ class TifNoSignalStyleSettingsTest {
         }
 
         compose.onNode(hasText("TV入力の信号なし表示")).assertDoesNotExist()
+        compose.onNode(hasText("TV入力（TIF）統合") and hasClickAction()).requestFocus().performKeyInput { pressKey(Key.DirectionCenter) }
         compose.onNode(hasText("TV入力（TIF）統合を有効にする") and hasClickAction()).assertExists()
     }
 
@@ -183,6 +184,9 @@ class TifNoSignalStyleSettingsTest {
         val previewCounter = compose.onNodeWithTag(TIF_NO_SIGNAL_PREVIEW_COUNTER_TAG, useUnmergedTree = true)
         val appliedBadge = compose.onNodeWithTag(TIF_NO_SIGNAL_PREVIEW_APPLIED_BADGE_TAG, useUnmergedTree = true)
 
+        advanceAndSettle()
+
+        row("TV入力（TIF）統合").requestFocus().performKeyInput { pressKey(Key.DirectionCenter) }
         advanceAndSettle()
 
         // Focus navigation to origin row

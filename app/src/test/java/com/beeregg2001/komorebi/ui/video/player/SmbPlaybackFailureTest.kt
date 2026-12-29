@@ -10,7 +10,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(application = android.app.Application::class, sdk = [28])
+@Config(application = android.app.Application::class, sdk = [28], qualifiers = "ja-rJP")
 class SmbPlaybackFailureTest {
     @Test fun networkFailureIsSafeAndActionable() {
         val error = PlaybackException(

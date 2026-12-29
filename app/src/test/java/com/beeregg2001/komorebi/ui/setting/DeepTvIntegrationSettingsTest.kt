@@ -53,7 +53,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(application = Application::class, sdk = [28], qualifiers = "w960dp-h540dp-land-mdpi")
+@Config(application = Application::class, sdk = [28], qualifiers = "ja-rJP-w960dp-h540dp-land-mdpi")
 class DeepTvIntegrationSettingsTest {
 
     @get:Rule
@@ -130,6 +130,12 @@ class DeepTvIntegrationSettingsTest {
             }
         }
 
+        fun openPage(title: String) {
+            compose.onNode(hasText(title) and hasClickAction()).requestFocus()
+                .performKeyInput { pressKey(Key.DirectionCenter) }
+            compose.waitForIdle()
+        }
+        openPage("TV入力（TIF）統合")
         fun row(title: String) = compose.onNode(hasText(title) and hasClickAction())
         val toggle = row("TV入力（TIF）統合を有効にする")
         val castAccess = row("キャスト・リモート操作の接続許可")
@@ -142,8 +148,6 @@ class DeepTvIntegrationSettingsTest {
         // Expanded focus chain: toggle -> castAccess -> showTuners -> hideEmpty -> noSignal -> チャンネル診断 -> TV入力を再読み込み
         toggle.requestFocus().assertIsFocused().assertTextContains("ON")
         toggle.performKeyInput { pressKey(Key.DirectionDown) }
-        castAccess.assertIsFocused()
-        castAccess.performKeyInput { pressKey(Key.DirectionDown) }
         showTuners.assertIsFocused()
         showTuners.performKeyInput { pressKey(Key.DirectionDown) }
         hideEmpty.assertIsFocused()
@@ -162,8 +166,6 @@ class DeepTvIntegrationSettingsTest {
         hideEmpty.performKeyInput { pressKey(Key.DirectionUp) }
         showTuners.assertIsFocused()
         showTuners.performKeyInput { pressKey(Key.DirectionUp) }
-        castAccess.assertIsFocused()
-        castAccess.performKeyInput { pressKey(Key.DirectionUp) }
         toggle.assertIsFocused()
 
         // Toggle OFF -> persists, collapses TIF detail rows, keeps focus on toggle, down moves to castAccess
@@ -185,9 +187,7 @@ class DeepTvIntegrationSettingsTest {
         compose.onNode(hasText("TV入力を再読み込み")).assertDoesNotExist()
 
         toggle.performKeyInput { pressKey(Key.DirectionDown) }
-        castAccess.assertIsFocused()
-        castAccess.performKeyInput { pressKey(Key.DirectionDown) }
-        castAccess.assertIsFocused()
+        toggle.assertIsFocused()
     }
 
     @Test
@@ -223,6 +223,12 @@ class DeepTvIntegrationSettingsTest {
             }
         }
 
+        fun openPage(title: String) {
+            compose.onNode(hasText(title) and hasClickAction()).requestFocus()
+                .performKeyInput { pressKey(Key.DirectionCenter) }
+            compose.waitForIdle()
+        }
+        openPage("ホーム画面連携")
         fun row(title: String) = compose.onNode(hasText(title) and hasClickAction())
         val watchNext = row("Watch Next に番組を表示")
         val nextEpisode = row("シリーズ視聴完了時に次のエピソードを提案")
@@ -240,13 +246,14 @@ class DeepTvIntegrationSettingsTest {
         previewLive.assertIsFocused().assertTextContains("ON")
         previewLive.performKeyInput { pressKey(Key.DirectionDown) }
         previewRec.assertIsFocused().assertTextContains("ON")
-        previewRec.performKeyInput { pressKey(Key.DirectionDown) }
+        previewRec.performKeyInput { pressKey(Key.Back) }
+        openPage("TVリモコン操作")
         remoteKeys.assertIsFocused().assertTextContains("ON")
         remoteKeys.performKeyInput { pressKey(Key.DirectionDown) }
         numberTuning.assertIsFocused().assertTextContains("ON")
-        numberTuning.performKeyInput { pressKey(Key.DirectionDown) }
-        bgPlayback.assertIsFocused().assertTextContains(ApplicationProvider.getApplicationContext<Application>().getString(BackgroundPlaybackMode.PIP.labelRes))
-        bgPlayback.performKeyInput { pressKey(Key.DirectionDown) }
+        numberTuning.performKeyInput { pressKey(Key.Back) }
+        bgPlayback.requestFocus().assertIsFocused().assertTextContains(ApplicationProvider.getApplicationContext<Application>().getString(BackgroundPlaybackMode.PIP.labelRes))
+        openPage("TV入力（TIF）統合")
         tifToggle.assertIsFocused().assertTextContains("非対応")
 
         compose.onNode(hasText("チャンネル未登録のTV入力を非表示")).assertDoesNotExist()
@@ -291,6 +298,12 @@ class DeepTvIntegrationSettingsTest {
             }
         }
 
+        fun openPage(title: String) {
+            compose.onNode(hasText(title) and hasClickAction()).requestFocus()
+                .performKeyInput { pressKey(Key.DirectionCenter) }
+            compose.waitForIdle()
+        }
+        openPage("ホーム画面連携")
         fun row(title: String) = compose.onNode(hasText(title) and hasClickAction())
         val watchNext = row("Watch Next に番組を表示")
         val previewLive = row("「放送中の番組（ライブ）」チャンネルを公開")
@@ -357,16 +370,11 @@ class DeepTvIntegrationSettingsTest {
             .assertIsEnabled()
             .assertTextContains(ApplicationProvider.getApplicationContext<Application>().getString(BackgroundPlaybackMode.OFF.labelRes))
 
-        numberTuning.requestFocus().assertIsFocused()
-        numberTuning.performKeyInput { pressKey(Key.DirectionDown) }
-        bgPlayback.assertIsFocused().performKeyInput { pressKey(Key.DirectionCenter) }
+        bgPlayback.requestFocus().assertIsFocused().performKeyInput { pressKey(Key.DirectionCenter) }
         org.junit.Assert.assertEquals(1, cycleCount)
         bgPlayback.performKeyInput { pressKey(Key.DirectionDown) }
-        tifToggle.assertIsFocused()
-        tifToggle.performKeyInput { pressKey(Key.DirectionUp) }
-        bgPlayback.assertIsFocused()
-        bgPlayback.performKeyInput { pressKey(Key.DirectionUp) }
-        numberTuning.assertIsFocused()
+        row("ホーム画面連携").assertIsFocused()
+
     }
 
     @Test
@@ -406,19 +414,13 @@ class DeepTvIntegrationSettingsTest {
         val castAccess = row("キャスト・リモート操作の接続許可")
         val showTuners = row("入力ソースにテレビ信号を表示")
 
+        row("TV入力（TIF）統合").requestFocus().performKeyInput { pressKey(Key.DirectionCenter) }
         compose.onNode(hasText("TV入力（TIF）統合を有効にする"))
-            .assertIsNotEnabled()
-            .assertTextContains("ON（メインシステム）")
-
-        bgPlayback.requestFocus().assertIsFocused()
-        bgPlayback.performKeyInput { pressKey(Key.DirectionDown) }
-        castAccess.assertIsFocused()
-        castAccess.performKeyInput { pressKey(Key.DirectionDown) }
-        showTuners.assertIsFocused()
+            .assertIsNotEnabled().assertTextContains("ON（メインシステム）")
+        showTuners.requestFocus().assertIsFocused()
         showTuners.performKeyInput { pressKey(Key.DirectionUp) }
-        castAccess.assertIsFocused()
-        castAccess.performKeyInput { pressKey(Key.DirectionUp) }
-        bgPlayback.assertIsFocused()
+        row("TV統合に戻る").assertIsFocused()
+
     }
 
     @Test
@@ -458,6 +460,12 @@ class DeepTvIntegrationSettingsTest {
             }
         }
 
+        fun openPage(title: String) {
+            compose.onNode(hasText(title) and hasClickAction()).requestFocus()
+                .performKeyInput { pressKey(Key.DirectionCenter) }
+            compose.waitForIdle()
+        }
+        openPage("ホーム画面連携")
         val previewLive = compose.onNode(hasText("「放送中の番組（ライブ）」チャンネルを公開") and hasClickAction())
         previewLive.requestFocus().assertIsFocused().assertTextContains("ON")
         previewLive.performKeyInput { pressKey(Key.DirectionCenter) }
@@ -535,6 +543,12 @@ class DeepTvIntegrationSettingsTest {
             }
         }
 
+        fun openPage(title: String) {
+            compose.onNode(hasText(title) and hasClickAction()).requestFocus()
+                .performKeyInput { pressKey(Key.DirectionCenter) }
+            compose.waitForIdle()
+        }
+        openPage("TV入力（TIF）統合")
         val noSignalRow = compose.onNode(hasText("TV入力の信号なし表示") and hasClickAction())
         noSignalRow.requestFocus().assertIsFocused().performKeyInput { pressKey(Key.DirectionCenter) }
         compose.mainClock.advanceTimeBy(300)
