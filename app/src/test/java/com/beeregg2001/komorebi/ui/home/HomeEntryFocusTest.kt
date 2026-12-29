@@ -44,6 +44,31 @@ class HomeEntryFocusTest {
     private val effects = TestCoroutineScheduler()
     @get:Rule val compose = createComposeRule(effectContext = UnconfinedTestDispatcher(effects))
 
+    @Test fun railEntryWaitsForReadyThenMovesFocusToContent() {
+        val controller = LauncherTabController(LauncherTab.HOME)
+        val pending = mutableStateOf<LauncherTab?>(null)
+        val rail = FocusRequester()
+        compose.setContent {
+            RailPendingEntryFocusEffect(
+                pending.value, controller, false, true,
+                isCurrent = { pending.value == it },
+                clearPending = { if (pending.value == it) pending.value = null },
+            )
+            Row {
+                Box(Modifier.size(48.dp).testTag("rail").focusRequester(rail).focusable())
+                Box(Modifier.size(48.dp).testTag("content")
+                    .focusRequester(controller.contentRequester(LauncherTab.HOME)).focusable())
+            }
+        }
+        compose.onNodeWithTag("rail").requestFocus()
+        compose.runOnIdle { pending.value = LauncherTab.HOME }
+        compose.onNodeWithTag("rail").assertIsFocused()
+        compose.runOnIdle { controller.markContentReady(controller.generation) }
+        compose.waitForIdle()
+        compose.onNodeWithTag("content").assertIsFocused()
+        compose.runOnIdle { assertNull(pending.value) }
+    }
+
     @Test fun supersededTicketCannotMoveAttachedFocusAndCurrentTicketConsumesAfterSuccess() {
         val manager = FocusTicketManager()
         val tab = FocusRequester()

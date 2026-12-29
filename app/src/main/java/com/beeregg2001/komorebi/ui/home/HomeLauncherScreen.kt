@@ -61,10 +61,36 @@ import com.beeregg2001.komorebi.common.safeRequestFocusWithRetry
 import com.beeregg2001.komorebi.ui.theme.TvRailCollapsedWidth
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.first
 
 private const val TAG = "HomeLauncher"
 
 @Composable
+@Composable
+internal fun RailPendingEntryFocusEffect(
+    pending: LauncherTab?,
+    controller: LauncherTabController,
+    isFullScreen: Boolean,
+    railHasFocus: Boolean,
+    isCurrent: (LauncherTab) -> Boolean,
+    clearPending: (LauncherTab) -> Unit,
+) {
+    LaunchedEffect(pending, controller.activeTab, controller.readyGeneration, isFullScreen, railHasFocus) {
+        val target = pending ?: return@LaunchedEffect
+        if (isFullScreen || !railHasFocus) {
+            clearPending(target)
+            return@LaunchedEffect
+        }
+        if (controller.isContentReadyFor(target)) {
+            withFrameNanos { }
+            controller.contentRequester(target).safeRequestFocusWithRetry(
+                "RailEnterContent_${target.name}", isCurrent = { isCurrent(target) },
+            )
+            clearPending(target)
+        }
+    }
+}
+
 internal fun HomeTabRenderEffect(
     requestedIndex: Int,
     requestedContentKey: String,
@@ -475,12 +501,16 @@ fun HomeLauncherScreen(
                 val action = applyReturnFocus(FocusReturnTrigger.PLAYER_RETURN)
                 if (action is TabFocusAction.DelegateToTabContent) {
                     if (action.consumeImmediately) {
-                        // Allow EPG/content one compose cycle to read restoreChannelId before clearing.
-                        delay(250)
+                        snapshotFlow {
+                            tabController.selectedTab != currentTab || tabController.isContentReadyFor(currentTab)
+                        }.first { it }
+                        withFrameNanos { }
                         onReturnFocusConsumed()
                     }
                 } else {
-                    ui.safeHouseRequester.safeRequestFocusWithRetry("SafeHouse_Return")
+                    ui.safeHouseRequester.safeRequestFocusWithRetry("SafeHouse_Return", isCurrent = {
+                        tabController.selectedTab == currentTab && focusMemory.request != null
+                    })
                 }
             }
         }
@@ -539,17 +569,10 @@ fun HomeLauncherScreen(
         wasShowingUpgradeTour = isUpgradeTourActive
     }
 
-    LaunchedEffect(pendingEnterContentTab, tabController.activeTab, tabController.readyGeneration, isFullScreenMode, railHasFocus) {
-        val target = pendingEnterContentTab ?: return@LaunchedEffect
-        if (isFullScreenMode || !railHasFocus) {
-            pendingEnterContentTab = null
-            return@LaunchedEffect
-        }
-        if (tabController.isContentReadyFor(target)) {
-            pendingEnterContentTab = null
-            withFrameNanos { }
-            tabController.contentRequester(target).safeRequestFocusWithRetry("RailEnterContent_${target.name}")
-        }
+    RailPendingEntryFocusEffect(pendingEnterContentTab, tabController, isFullScreenMode, railHasFocus, { target ->
+        pendingEnterContentTab == target && railHasFocus && !isFullScreenMode
+    }) { target ->
+        if (pendingEnterContentTab == target) pendingEnterContentTab = null
     }
 
     LaunchedEffect(focusMemory.completedId) {
@@ -1204,15 +1227,7 @@ fun HomeLauncherScreen(
                     ui.selectedTabIndex = targetIndex
                     syncedActiveTab = tabController.activeTab
                     ui.onTabSelected(targetIndex, onTabChange, homeViewModel)
-                    if (tabController.isContentReadyFor(tab)) {
-                        pendingEnterContentTab = null
-                        scope.launch {
-                            withFrameNanos { }
-                            tabController.contentRequester(tab).safeRequestFocusWithRetry("RailEnter_$tab")
-                        }
-                    } else {
-                        pendingEnterContentTab = tab
-                    }
+                    pendingEnterContentTab = tab
                 },
                 onOpenSettings = { onSettingsToggle(true) },
                 onOpenAppInfo = onOpenAppInfo,

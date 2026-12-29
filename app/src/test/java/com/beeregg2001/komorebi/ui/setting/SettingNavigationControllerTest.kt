@@ -384,6 +384,29 @@ class SettingNavigationControllerTest {
         compose.waitForIdle()
         assertFalse(controller.isRestoringFocus)
         compose.onNodeWithText(org.robolectric.RuntimeEnvironment.getApplication().getString(com.beeregg2001.komorebi.R.string.appstrings_settings_category_general)).assertIsFocused()
+
+        // A newly opened dialog must keep focus when the previous restore delay expires.
+        compose.runOnIdle {
+            controller.recordRestoreTarget(
+                controller.focusRequesters.itemRequesters(SettingsCategory.GENERAL)[0],
+                SettingsCategory.GENERAL,
+            )
+            controller.activeDialog = SettingDialogState.Selection(
+                title = "First", options = listOf("A" to "A"), current = "A", onSelect = {},
+            )
+        }
+        compose.mainClock.advanceTimeByFrame()
+        compose.waitForIdle()
+        compose.runOnIdle {
+            backDispatcher.onBackPressed()
+            controller.activeDialog = SettingDialogState.Selection(
+                title = "Second", options = listOf("B" to "B"), current = "B", onSelect = {},
+            )
+        }
+        compose.mainClock.advanceTimeBy(600)
+        compose.waitForIdle()
+        compose.onNodeWithTag("test-selection-dialog").assertIsFocused()
+        assertFalse(controller.isRestoringFocus)
     }
 
     @Test

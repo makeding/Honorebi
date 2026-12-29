@@ -21,6 +21,7 @@ internal class VideoRowFocus(
 ) {
     private var lastFocusedId: String? = null
     private var entering = false
+    private var focusGeneration = 0L
     private val requesters = mutableMapOf<String, FocusRequester>()
 
     fun groupModifier(): Modifier = Modifier.focusProperties {
@@ -42,17 +43,21 @@ internal class VideoRowFocus(
         val currentIds = ids()
         if (entering || currentIds.isEmpty()) return entering
         val index = currentIds.indexOf(lastFocusedId).takeIf { it >= 0 } ?: 0
-        val requester = requester(currentIds[index])
+        val targetId = currentIds[index]
+        val requester = requester(targetId)
         // When the first card is already attached, move focus synchronously at
         // the boundary.  This prevents Android TV's spatial search from briefly
         // landing on the centered second card.
         if (runCatching { requester.requestFocus() }.getOrDefault(false)) return true
         entering = true
+        val generation = focusGeneration
         scope.launch {
             try {
                 state.scrollToItem(index)
                 withFrameNanos { }
-                requester.safeRequestFocusWithRetry("VideoRowEntry")
+                requester.safeRequestFocusWithRetry("VideoRowEntry", isCurrent = {
+                    focusGeneration == generation && ids().getOrNull(index) == targetId
+                })
             } finally {
                 entering = false
             }
@@ -64,7 +69,7 @@ internal class VideoRowFocus(
 
     fun itemModifier(id: String): Modifier = Modifier
         .focusRequester(requester(id))
-        .onFocusChanged { if (it.isFocused) lastFocusedId = id }
+        .onFocusChanged { if (it.isFocused) { focusGeneration++; lastFocusedId = id } }
 }
 
 @Composable

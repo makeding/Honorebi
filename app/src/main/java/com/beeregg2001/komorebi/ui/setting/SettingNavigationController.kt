@@ -139,8 +139,15 @@ internal class SettingNavigationController(
     var restoreCategory by mutableStateOf<SettingsCategory?>(null)
     var isSidebarFocused by mutableStateOf(true)
     var isRestoringFocus by mutableStateOf(false)
+    private var restoreGeneration = 0L
+
+    fun cancelPendingFocus() {
+        restoreGeneration++
+        isRestoringFocus = false
+    }
 
     fun onSidebarCategoryFocused(category: SettingsCategory) {
+        if (selectedCategory != category) cancelPendingFocus()
         selectedCategory = category
     }
 
@@ -158,6 +165,7 @@ internal class SettingNavigationController(
      * returns null so [SettingNavigationEffects] focuses after frame composition.
      */
     fun commitCategory(category: SettingsCategory): FocusRequester? {
+        cancelPendingFocus()
         selectedCategory = category
         return if (activeCategory == category) {
             pendingContentFocusCategory = null
@@ -176,6 +184,7 @@ internal class SettingNavigationController(
     }
 
     fun recordRestoreTarget(requester: FocusRequester, category: SettingsCategory) {
+        cancelPendingFocus()
         restoreFocusRequester = requester
         restoreCategory = category
     }
@@ -203,27 +212,19 @@ internal class SettingNavigationController(
     /** Executes initial focus for [destination] (called from [SettingsInitialFocusEffect]). */
     suspend fun performInitialFocus(destination: SettingsDestination) {
         if (destination is SettingsDestination.DeviceCapabilities) return
-        delay(400)
+        val generation = restoreGeneration
+        fun isCurrent() = generation == restoreGeneration && !isDialogOpen
+        withFrameNanos { }
+        if (!isCurrent()) return
 
         if (destination is SettingsDestination.Item) {
             isSidebarFocused = false
             val targetRequester = focusRequesters.focusTargetRequester(destination.target)
 
-            var success = false
-            for (i in 0..5) {
-                try {
-                    if (targetRequester.requestFocus()) {
-                        success = true
-                        break
-                    } else {
-                        delay(150)
-                    }
-                } catch (e: Exception) {
-                    delay(150)
-                }
-            }
-
-            if (!success) {
+            val success = targetRequester.safeRequestFocusWithRetry(
+                "Settings_Item", maxRetries = 6, delayMillis = 150, isCurrent = ::isCurrent,
+            )
+            if (!success && isCurrent()) {
                 focusRequesters.categoryRequester(destination.category)
                     .safeRequestFocus("Settings_Fallback")
             }
@@ -233,8 +234,11 @@ internal class SettingNavigationController(
         }
     }
 
-    /** Closes any open dialog/overlay and runs the 300ms + retry focus restoration sequence. */
+    /** Restores focus after the closed overlay leaves the composition. */
     fun closeDialog(scope: CoroutineScope) {
+        val generation = ++restoreGeneration
+        val requester = restoreFocusRequester
+        val category = selectedCategory
         isRestoringFocus = true
         activeDialog = SettingDialogState.None
         showInternalImagePicker = false
@@ -242,16 +246,17 @@ internal class SettingNavigationController(
         screensaverPreview = false
         screensaverPlayerPreview = false
         scope.launch {
-            delay(300)
-            val restored = restoreFocusRequester
-                ?.safeRequestFocusWithRetry("SettingScreen_Restore", maxRetries = 3, delayMillis = 50)
-                ?: false
-            delay(100)
-            isRestoringFocus = false
-            if (!restored) {
-                delay(50)
-                focusRequesters.categoryRequester(selectedCategory)
-                    .safeRequestFocusWithRetry("SettingScreen_Restore_Fallback")
+            fun isCurrent() = restoreGeneration == generation && !isDialogOpen && selectedCategory == category
+            withFrameNanos { }
+            val restored = requester?.safeRequestFocusWithRetry(
+                "SettingScreen_Restore", maxRetries = 3, delayMillis = 50, isCurrent = ::isCurrent,
+            ) == true
+            if (restoreGeneration == generation) isRestoringFocus = false
+            if (!restored && isCurrent()) {
+                // Re-enable the sidebar before asking its row to take focus.
+                withFrameNanos { }
+                if (isCurrent()) focusRequesters.categoryRequester(category)
+                    .safeRequestFocusWithRetry("SettingScreen_Restore_Fallback", isCurrent = ::isCurrent)
             }
         }
     }

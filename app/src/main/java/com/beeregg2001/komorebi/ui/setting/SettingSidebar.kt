@@ -276,6 +276,13 @@ internal fun SettingScaffold(
                 .fillMaxSize()
                 .background(colors.background)
                 .focusProperties { canFocus = !controller.isDialogOpen }
+                .onPreviewKeyEvent { event ->
+                    if (event.type == KeyEventType.KeyDown && !controller.isDialogOpen &&
+                        (event.key == Key.DirectionLeft || event.key == Key.DirectionRight ||
+                            event.key == Key.DirectionUp || event.key == Key.DirectionDown)
+                    ) controller.cancelPendingFocus()
+                    false
+                }
                 .onKeyEvent {
                     val code = it.nativeKeyEvent.keyCode
                     val isBackOrEscape = code == NativeKeyEvent.KEYCODE_BACK ||

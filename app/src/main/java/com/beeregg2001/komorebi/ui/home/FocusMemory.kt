@@ -101,7 +101,9 @@ internal fun HomeEntryFocusEffect(
             val stillPending = memory.request
             if (stillPending == null || stillPending.id != request.id) return@LaunchedEffect
             if (!isContentReady(request.tab)) {
-                tabRequester(request.tab)?.safeRequestFocusWithRetry("HomeFocus_EntryFallback")
+                tabRequester(request.tab)?.safeRequestFocusWithRetry(
+                    "HomeFocus_EntryFallback", isCurrent = { memory.request?.id == request.id },
+                )
                 memory.consume(request.id)
             }
             return@LaunchedEffect
