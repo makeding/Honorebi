@@ -41,7 +41,9 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.beeregg2001.komorebi.R
 import kotlin.math.abs
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import moe.huggy.honorebi.media.PlaybackAudioOutput
 import moe.huggy.honorebi.ui.input.RemoteInputDispatcher
 import moe.huggy.honorebi.ui.input.RemoteKey
@@ -55,50 +57,57 @@ internal fun PhoneRemote(name: String, input: RemoteInputDispatcher?, audio: Pla
     var gestures by rememberSaveable { mutableStateOf(false) }
     var blank by remember { mutableStateOf(false) }
     var resumed by remember { mutableStateOf(false) }
-    var touching by remember { mutableStateOf(false) }
     var audioMenuOpen by remember { mutableStateOf(false) }
-    var interaction by remember { mutableIntStateOf(0) }
+    val scope = rememberCoroutineScope()
+    var timeout by remember { mutableStateOf<Job?>(null) }
+    fun restartTimeout() {
+        timeout?.cancel()
+        if (resumed && input != null && !audioMenuOpen) {
+            timeout = scope.launch {
+                delay(REMOTE_IDLE_MS)
+                blank = true
+            }
+        }
+    }
     val devices = rememberMediaOutputs(audio)
     val view = LocalView.current
     LifecycleResumeEffect(input, view) {
         val keepScreenOn = view.keepScreenOn
         if (input != null) view.keepScreenOn = true
         resumed = true
+        restartTimeout()
         onPauseOrDispose {
             resumed = false
+            timeout?.cancel()
             view.keepScreenOn = keepScreenOn
             input?.cancel()
             blank = false
         }
     }
     BackHandler {
-        interaction++
         if (blank) blank = false else input?.tap(RemoteKey.BACK)
+        restartTimeout()
     }
     if (blank) {
-        BlankPhoneScreen { blank = false }
-        return
-    }
-    if (resumed && input != null && !touching && !audioMenuOpen) {
-        LaunchedEffect(input, interaction) {
-            delay(REMOTE_IDLE_MS)
-            blank = true
+        BlankPhoneScreen {
+            blank = false
+            restartTimeout()
         }
+        return
     }
     Column(
         Modifier.fillMaxSize()
-            .pointerInput(Unit) {
+            .pointerInput(input) {
                 // Observe before the D-pad, touchpad and scroll handlers consume the gesture.
                 awaitEachGesture {
                     awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-                    touching = true
+                    timeout?.cancel()
                     try {
                         do {
                             val event = awaitPointerEvent(PointerEventPass.Initial)
                         } while (event.changes.any { it.pressed })
                     } finally {
-                        touching = false
-                        interaction++
+                        restartTimeout()
                     }
                 }
             }
@@ -112,7 +121,10 @@ internal fun PhoneRemote(name: String, input: RemoteInputDispatcher?, audio: Pla
             Icon(Icons.Default.Tv, null, tint = MaterialTheme.colorScheme.primary)
             Text(name, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium,
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
-            AudioOutputMenu(audio, devices, audioMenuOpen) { audioMenuOpen = it }
+            AudioOutputMenu(audio, devices, audioMenuOpen) {
+                audioMenuOpen = it
+                restartTimeout()
+            }
             TextButton(onClick = onDisconnect) { Text(stringResource(R.string.output_disconnect)) }
         }
         if (input == null) {
