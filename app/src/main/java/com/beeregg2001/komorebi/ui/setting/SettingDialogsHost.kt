@@ -17,7 +17,7 @@ import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.window.Dialog
+import moe.huggy.honorebi.ui.input.RemoteDialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import com.beeregg2001.komorebi.data.model.DeviceAuthRequest
@@ -462,7 +462,7 @@ internal fun BoxScope.SettingDialogsHost(
             enabled = screensaverShowUpcoming && !(isPlayerPreview && screensaverPlayerStyle == "PLAYER"),
             visible = true,
         )
-        Dialog(
+        RemoteDialog(
             onDismissRequest = {
                 controller.screensaverPreview = false
                 controller.screensaverPlayerPreview = false

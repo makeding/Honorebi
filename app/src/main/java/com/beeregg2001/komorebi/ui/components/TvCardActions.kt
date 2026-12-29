@@ -13,6 +13,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import moe.huggy.honorebi.ui.input.isConfirmKey
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -47,8 +48,7 @@ fun Modifier.tvConfirmOrMenuAction(
             }
             .onPreviewKeyEvent { event ->
                 val keyCode = event.nativeKeyEvent.keyCode
-                val isConfirmKey = keyCode == AndroidKeyEvent.KEYCODE_DPAD_CENTER ||
-                    keyCode == AndroidKeyEvent.KEYCODE_ENTER
+                val isConfirmKey = isConfirmKey(keyCode)
                 when {
                     isConfirmKey &&
                         event.type == KeyEventType.KeyDown &&
@@ -73,7 +73,7 @@ fun Modifier.tvConfirmOrMenuAction(
                         val wasLongPress = consumedLongPress
                         confirmPressed = false
                         consumedLongPress = false
-                        if (!wasLongPress) {
+                        if (!wasLongPress && !event.nativeKeyEvent.isCanceled) {
                             currentOnClick()
                         }
                         true
@@ -87,7 +87,7 @@ fun Modifier.tvConfirmOrMenuAction(
                         longPressJob?.cancel()
                         confirmPressed = false
                         consumedLongPress = false
-                        currentOnMenuAction()
+                        if (!event.nativeKeyEvent.isCanceled) currentOnMenuAction()
                         true
                     }
 
@@ -113,10 +113,7 @@ fun Modifier.ignoreUnpairedConfirmKeyUp(): Modifier = composed {
             }
         }
         .onPreviewKeyEvent { event ->
-            val keyCode = event.nativeKeyEvent.keyCode
-            val isConfirmKey = keyCode == AndroidKeyEvent.KEYCODE_DPAD_CENTER ||
-                keyCode == AndroidKeyEvent.KEYCODE_ENTER
-            if (!isConfirmKey) return@onPreviewKeyEvent false
+            if (!isConfirmKey(event.nativeKeyEvent.keyCode)) return@onPreviewKeyEvent false
 
             when (event.type) {
                 KeyEventType.KeyDown -> {
@@ -131,7 +128,7 @@ fun Modifier.ignoreUnpairedConfirmKeyUp(): Modifier = composed {
                 KeyEventType.KeyUp -> {
                     if (sawConfirmKeyDown) {
                         sawConfirmKeyDown = false
-                        false
+                        event.nativeKeyEvent.isCanceled
                     } else {
                         true
                     }

@@ -422,6 +422,7 @@ fun ReserveListScreen(
                 if (event.key == Key.Back) {
                     if (event.type == KeyEventType.KeyDown) return@onKeyEvent true
                     if (event.type == KeyEventType.KeyUp) {
+                        if (event.nativeKeyEvent.isCanceled) return@onKeyEvent true
                         Log.i(
                             "KomorebiFocus",
                             "[ReserveList] 戻るキーを処理 -> onBack() へ委譲し、記憶をリセット"

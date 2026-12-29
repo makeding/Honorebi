@@ -42,7 +42,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
+import moe.huggy.honorebi.ui.input.RemoteDialog
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.tv.material3.*
 import coil.compose.AsyncImage
@@ -387,7 +387,7 @@ fun OnAirScreen(
             state.seasons.firstOrNull { it.seasonId == state.selectedSeasonId }?.seasonId
                 ?: state.seasons.firstOrNull()?.seasonId
         }
-        Dialog(
+        RemoteDialog(
             onDismissRequest = {
                 choosingSeason = false
                 scope.launch { seasonFocus.safeRequestFocusWithRetry("OnAirSeasonDismiss") }

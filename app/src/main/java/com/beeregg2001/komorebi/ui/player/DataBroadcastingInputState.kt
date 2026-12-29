@@ -16,6 +16,8 @@ import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.type
 import com.beeregg2001.komorebi.data.DataBroadcastingVirtualRemoteMode
+import moe.huggy.honorebi.ui.input.isBackOrEscape
+import moe.huggy.honorebi.ui.input.isConfirmOrNumpadEnter
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -235,6 +237,13 @@ class DataBroadcastingInputState(
         val keyCode = keyEvent.nativeKeyEvent.keyCode
         val isDown = keyEvent.type == KeyEventType.KeyDown
         val isUp = keyEvent.type == KeyEventType.KeyUp
+        if (keyEvent.nativeKeyEvent.isCanceled) {
+            backKeyDownTimeMs = 0L
+            backKeyLongPressed = false
+            enterKeyDownTimeMs = 0L
+            enterKeyLongPressed = false
+            return true
+        }
 
         hardwareColorKey(keyCode)?.let { colorKey ->
             hardwareDedicatedKeyObserved = true
@@ -280,10 +289,7 @@ class DataBroadcastingInputState(
             return true
         }
 
-        if (keyCode == NativeKeyEvent.KEYCODE_DPAD_CENTER ||
-            keyCode == NativeKeyEvent.KEYCODE_ENTER ||
-            keyCode == NativeKeyEvent.KEYCODE_NUMPAD_ENTER
-        ) {
+        if (isConfirmOrNumpadEnter(keyCode)) {
             if (isDown) {
                 cancelPendingBack()
                 if (keyEvent.nativeKeyEvent.repeatCount == 0) {
@@ -306,7 +312,7 @@ class DataBroadcastingInputState(
             return true
         }
 
-        if (keyCode == NativeKeyEvent.KEYCODE_BACK || keyCode == NativeKeyEvent.KEYCODE_ESCAPE) {
+        if (isBackOrEscape(keyCode)) {
             if (isDown) {
                 if (keyEvent.nativeKeyEvent.repeatCount == 0) {
                     backKeyDownTimeMs = System.currentTimeMillis()

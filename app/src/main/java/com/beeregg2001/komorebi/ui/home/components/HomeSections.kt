@@ -10,7 +10,7 @@ import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.material3.AlertDialog
+import moe.huggy.honorebi.ui.input.RemoteAlertDialog
 // ★ 変更: TvLazy系のインポートを削除し、標準のLazy系のインポートに変更
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -1139,7 +1139,7 @@ fun LauncherAppManagementDialog(
 
     val maxDialogWidth = minOf(680, LocalConfiguration.current.screenWidthDp - 64).coerceAtLeast(320).dp
 
-    AlertDialog(
+    RemoteAlertDialog(
         onDismissRequest = onDismiss,
         modifier = Modifier.widthIn(min = 320.dp, max = maxDialogWidth).padding(horizontal = 16.dp),
         properties = DialogProperties(usePlatformDefaultWidth = false),

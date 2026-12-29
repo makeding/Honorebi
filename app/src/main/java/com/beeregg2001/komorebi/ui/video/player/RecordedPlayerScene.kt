@@ -57,7 +57,7 @@ import com.beeregg2001.komorebi.ui.player.DataBroadcastingInputState
 import com.beeregg2001.komorebi.ui.player.PlayerSurface
 import com.beeregg2001.komorebi.ui.player.PlaybackMediaInfo
 import com.beeregg2001.komorebi.ui.player.PlayerCropMode
-import moe.huggy.honorebi.ui.player.isPlayerConfirmKey
+import moe.huggy.honorebi.ui.input.isConfirmOrNumpadEnter
 import com.beeregg2001.komorebi.ui.player.PlayerZoomOrigin
 import com.beeregg2001.komorebi.data.DataBroadcastingSettings
 import com.beeregg2001.komorebi.ui.player.DataBroadcastingVirtualKey
@@ -784,7 +784,7 @@ internal fun handleRecordedPlayerKeyEvent(
     if (isPiPMode) return false
 
     val keyCode = keyEvent.nativeKeyEvent.keyCode
-    val isConfirmKey = isPlayerConfirmKey(keyCode)
+    val isConfirmKey = isConfirmOrNumpadEnter(keyCode)
     val cmSkipInteractionBlocked = showControls ||
         isSubOverlayOpen ||
         isDataBroadcastingActive ||
@@ -845,7 +845,7 @@ internal fun handleRecordedPlayerKeyEvent(
     }
 
     if (keyEvent.nativeKeyEvent.keyCode == android.view.KeyEvent.KEYCODE_INFO) {
-        if (keyEvent.nativeKeyEvent.action == android.view.KeyEvent.ACTION_UP) {
+        if (keyEvent.nativeKeyEvent.action == android.view.KeyEvent.ACTION_UP && !keyEvent.nativeKeyEvent.isCanceled) {
             if (isProgramInfoOpen) closeProgramInfo() else openProgramInfo()
         }
         return true
@@ -890,6 +890,7 @@ internal fun handleRecordedPlayerKeyEvent(
         armedManualCmSkipTargetMs != null
     ) {
         onArmedManualCmSkipTargetChange(null)
+        if (keyEvent.nativeKeyEvent.isCanceled) return true
         performSeek(armedManualCmSkipTargetMs)
         onShowToast("CMをスキップしました")
         return true

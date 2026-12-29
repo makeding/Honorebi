@@ -15,7 +15,8 @@ import com.beeregg2001.komorebi.ui.player.LivePlayerCropInputProfile
 import com.beeregg2001.komorebi.ui.player.PlayerCropMode
 import com.beeregg2001.komorebi.ui.player.PlayerCropState
 import com.beeregg2001.komorebi.ui.player.handleDirectAdjustKey
-import moe.huggy.honorebi.ui.player.isPlayerConfirmKey
+import moe.huggy.honorebi.ui.input.isConfirmOrNumpadEnter
+import moe.huggy.honorebi.ui.input.isBackOrEscape
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -145,6 +146,15 @@ class LivePlayerState(
         val isActionDown = keyEvent.type == KeyEventType.KeyDown
         val isActionUp = keyEvent.type == KeyEventType.KeyUp
         val repeatCount = keyEvent.nativeKeyEvent.repeatCount
+        if (keyEvent.nativeKeyEvent.isCanceled) {
+            if (isBackOrEscape(keyCode)) {
+                cancelPendingBackLongPress()
+                backKeyDownTime = 0L
+                isBackKeyLongPressed = false
+            }
+            if (isConfirmOrNumpadEnter(keyCode)) isCenterLongPressHandled = false
+            return true
+        }
 
         if (isActionDown) {
             this.lastInteractionTime = System.currentTimeMillis()
@@ -173,7 +183,7 @@ class LivePlayerState(
             return true
         }
 
-        if (isPlayerConfirmKey(keyCode)) {
+        if (isConfirmOrNumpadEnter(keyCode)) {
             if (isActionDown) {
                 if (keyEvent.nativeKeyEvent.repeatCount > 0 && !isCenterLongPressHandled) {
                     isCenterLongPressHandled = true
@@ -205,7 +215,7 @@ class LivePlayerState(
             }
         }
 
-        if (keyCode == android.view.KeyEvent.KEYCODE_BACK || keyCode == android.view.KeyEvent.KEYCODE_ESCAPE) {
+        if (isBackOrEscape(keyCode)) {
             if (this.isDualDisplayMode) {
                 cancelPendingBackLongPress()
                 if (isActionDown) {

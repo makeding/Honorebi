@@ -2,7 +2,7 @@
 
 package com.beeregg2001.komorebi.ui.setting
 
-import android.view.KeyEvent as NativeKeyEvent
+import moe.huggy.honorebi.ui.input.isBackOrEscape
 import androidx.compose.ui.res.stringResource
 import com.beeregg2001.komorebi.R
 import androidx.activity.compose.BackHandler
@@ -286,10 +286,7 @@ internal fun SettingScaffold(
                     false
                 }
                 .onKeyEvent {
-                    val code = it.nativeKeyEvent.keyCode
-                    val isBackOrEscape = code == NativeKeyEvent.KEYCODE_BACK ||
-                        code == NativeKeyEvent.KEYCODE_ESCAPE
-                    if (!isBackOrEscape) {
+                    if (!isBackOrEscape(it.nativeKeyEvent.keyCode)) {
                         false
                     } else if (controller.isDialogOpen || controller.isRestoringFocus) {
                         true
@@ -304,7 +301,7 @@ internal fun SettingScaffold(
                             KeyEventType.KeyUp -> {
                                 if (sawBackKeyDown) {
                                     sawBackKeyDown = false
-                                    handleSettingsBack()
+                                    if (!it.nativeKeyEvent.isCanceled) handleSettingsBack()
                                 }
                                 true
                             }

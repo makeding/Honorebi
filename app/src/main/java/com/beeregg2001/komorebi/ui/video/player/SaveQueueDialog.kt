@@ -3,7 +3,7 @@ package com.beeregg2001.komorebi.ui.video.player
 import androidx.compose.ui.res.stringResource
 import com.beeregg2001.komorebi.R
 
-import androidx.compose.material3.AlertDialog
+import moe.huggy.honorebi.ui.input.RemoteAlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -26,7 +26,7 @@ fun SaveQueueDialog(onSave: suspend (String) -> Result<Unit>, onDismiss: () -> U
     var error by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     val context = androidx.compose.ui.platform.LocalContext.current
-    AlertDialog(
+    RemoteAlertDialog(
         onDismissRequest = { if (!pending) onDismiss() },
         title = { Text(stringResource(R.string.video_text_5cbb7d0698e3)) },
         text = {

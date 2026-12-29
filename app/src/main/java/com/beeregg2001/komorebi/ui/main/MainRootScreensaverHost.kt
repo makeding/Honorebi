@@ -26,7 +26,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.window.Dialog
+import moe.huggy.honorebi.ui.input.RemoteDialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 import com.beeregg2001.komorebi.common.safeRequestFocus
@@ -170,7 +170,7 @@ internal fun MainRootScreensaverDialog(
         onDispose { ScreensaverInteractionTracker.allowScreensaverSleep(false) }
     }
 
-    Dialog(
+    RemoteDialog(
         onDismissRequest = hostState::dismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {

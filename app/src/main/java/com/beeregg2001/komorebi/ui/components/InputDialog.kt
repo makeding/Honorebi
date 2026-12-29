@@ -15,7 +15,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
+import moe.huggy.honorebi.ui.input.RemoteDialog
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
@@ -35,7 +35,7 @@ fun InputDialog(
     val textFieldFocusRequester = remember { FocusRequester() }
     val saveButtonFocusRequester = remember { FocusRequester() }
 
-    Dialog(onDismissRequest = onDismiss) {
+    RemoteDialog(onDismissRequest = onDismiss) {
         ThemedDialogSurface(width = 460.dp) {
             Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
                 Text(

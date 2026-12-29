@@ -250,7 +250,7 @@ fun RecordMylistContent(
             explicitSeriesId = target.seriesId,
             explicitSeriesName = target.seriesName,
         )
-        androidx.compose.material3.AlertDialog(
+        moe.huggy.honorebi.ui.input.RemoteAlertDialog(
             onDismissRequest = { actionTarget = null },
             modifier = Modifier.widthIn(min = 320.dp, max = maxDialogWidth).padding(horizontal = 16.dp),
             properties = DialogProperties(usePlatformDefaultWidth = false),

@@ -16,7 +16,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
+import moe.huggy.honorebi.ui.input.RemoteAlertDialog
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -614,7 +614,7 @@ private fun LauncherAppActionDialog(
 
     val maxDialogWidth = minOf(680, LocalConfiguration.current.screenWidthDp - 64).coerceAtLeast(320).dp
 
-    AlertDialog(
+    RemoteAlertDialog(
         onDismissRequest = onDismiss,
         modifier = Modifier.widthIn(min = 320.dp, max = maxDialogWidth).padding(horizontal = 16.dp),
         properties = DialogProperties(usePlatformDefaultWidth = false),
@@ -725,7 +725,7 @@ private fun HiddenLauncherAppActionDialog(
 
     val maxDialogWidth = minOf(680, LocalConfiguration.current.screenWidthDp - 64).coerceAtLeast(320).dp
 
-    AlertDialog(
+    RemoteAlertDialog(
         onDismissRequest = onDismiss,
         modifier = Modifier.widthIn(min = 320.dp, max = maxDialogWidth).padding(horizontal = 16.dp),
         properties = DialogProperties(usePlatformDefaultWidth = false),

@@ -25,6 +25,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import moe.huggy.honorebi.ui.input.isConfirmKey
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -823,8 +824,13 @@ fun LauncherAppCard(
             }
             .onPreviewKeyEvent { event ->
                 val keyCode = event.nativeKeyEvent.keyCode
-                val isConfirmKey = keyCode == android.view.KeyEvent.KEYCODE_DPAD_CENTER ||
-                    keyCode == android.view.KeyEvent.KEYCODE_ENTER
+                val isConfirmKey = isConfirmKey(keyCode)
+                if (event.nativeKeyEvent.isCanceled) {
+                    longPressJob?.cancel()
+                    confirmPressed = false
+                    consumedLongPress = false
+                    return@onPreviewKeyEvent true
+                }
 
                 when {
                     isEditing &&

@@ -439,7 +439,7 @@ fun ModernEpgCanvasEngine_Smooth(
                                 return@onKeyEvent true
                             }
                             if (event.type == KeyEventType.KeyUp) {
-                                if (isLongPressHandled) {
+                                if (isLongPressHandled || event.nativeKeyEvent.isCanceled) {
                                     isLongPressHandled = false
                                     isJumping = false
                                     return@onKeyEvent true
@@ -537,6 +537,7 @@ fun ModernEpgCanvasEngine_Smooth(
                                 else -> false
                             }
                         } else if (event.type == KeyEventType.KeyUp) {
+                            if (event.nativeKeyEvent.isCanceled) return@onKeyEvent true
                             when (event.key) {
                                 Key.DirectionCenter, Key.Enter, Key.NumPadEnter -> {
                                     epgState.currentFocusedProgram?.let {
@@ -714,7 +715,8 @@ fun EpgHeaderSection(
                         if (event.key == Key.Back || event.nativeKeyEvent.keyCode == NativeKeyEvent.KEYCODE_BACK) {
                             if (event.type == KeyEventType.KeyDown) return@onKeyEvent true
                             if (event.type == KeyEventType.KeyUp) {
-                                topTabFocusRequester.safeRequestFocus("EpgJump_Back"); return@onKeyEvent true
+                                if (!event.nativeKeyEvent.isCanceled) topTabFocusRequester.safeRequestFocus("EpgJump_Back")
+                                return@onKeyEvent true
                             }
                         }
                         if (event.type == KeyEventType.KeyDown) {
@@ -770,7 +772,7 @@ fun EpgHeaderSection(
                             if (event.key == Key.Back || event.nativeKeyEvent.keyCode == NativeKeyEvent.KEYCODE_BACK) {
                                 if (event.type == KeyEventType.KeyDown) return@onKeyEvent true
                                 if (event.type == KeyEventType.KeyUp) {
-                                    topTabFocusRequester.safeRequestFocus("EpgHeader_Back")
+                                    if (!event.nativeKeyEvent.isCanceled) topTabFocusRequester.safeRequestFocus("EpgHeader_Back")
                                     return@onKeyEvent true
                                 }
                             }
@@ -827,7 +829,8 @@ fun EpgHeaderSection(
                         if (event.key == Key.Back || event.nativeKeyEvent.keyCode == NativeKeyEvent.KEYCODE_BACK) {
                             if (event.type == KeyEventType.KeyDown) return@onKeyEvent true
                             if (event.type == KeyEventType.KeyUp) {
-                                topTabFocusRequester.safeRequestFocus("EpgSearch_Back"); return@onKeyEvent true
+                                if (!event.nativeKeyEvent.isCanceled) topTabFocusRequester.safeRequestFocus("EpgSearch_Back")
+                                return@onKeyEvent true
                             }
                         }
                         if (event.type == KeyEventType.KeyDown) {

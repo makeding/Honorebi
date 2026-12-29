@@ -127,7 +127,7 @@ fun EpgJumpMenu(
                         return@onKeyEvent true
                     }
                     if (event.type == KeyEventType.KeyUp) {
-                        onDismiss()
+                        if (!event.nativeKeyEvent.isCanceled) onDismiss()
                         return@onKeyEvent true
                     }
                 }

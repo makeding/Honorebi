@@ -19,7 +19,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
+import moe.huggy.honorebi.ui.input.RemoteDialog
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import com.beeregg2001.komorebi.common.safeRequestFocusWithRetry
@@ -32,7 +32,7 @@ fun HonomiLogoutDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
     val cancelFocus = remember { FocusRequester() }
     var confirmed by remember { mutableStateOf(false) }
 
-    Dialog(onDismissRequest = onDismiss) {
+    RemoteDialog(onDismissRequest = onDismiss) {
         LaunchedEffect(Unit) {
             withFrameNanos { }
             cancelFocus.safeRequestFocusWithRetry("HonomiLogoutDialog_Cancel")

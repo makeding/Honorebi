@@ -296,7 +296,7 @@ fun ModernEpgCanvasEngine_NoAnime(
                             return@onKeyEvent true
                         }
                     } else if (event.type == KeyEventType.KeyUp) {
-                        if (isLongPressHandled) { isLongPressHandled = false; return@onKeyEvent true }
+                        if (isLongPressHandled || event.nativeKeyEvent.isCanceled) { isLongPressHandled = false; return@onKeyEvent true }
                         jumpMenuFocusRequester.requestFocus(); return@onKeyEvent true
                     }
                 }

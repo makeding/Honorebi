@@ -424,13 +424,7 @@ fun TifLivePlayerScreen(
     DisposableEffect(cecActivity, isCecInput, activeView, showOverlay, isMiniListOpen) {
         if (isCecInput && !showOverlay && !isMiniListOpen) {
             cecActivity?.cecKeyAction = { key ->
-                if (key.keyCode in setOf(
-                        android.view.KeyEvent.KEYCODE_BACK, android.view.KeyEvent.KEYCODE_MENU,
-                        android.view.KeyEvent.KEYCODE_TV_INPUT, android.view.KeyEvent.KEYCODE_VOLUME_UP,
-                        android.view.KeyEvent.KEYCODE_VOLUME_DOWN, android.view.KeyEvent.KEYCODE_VOLUME_MUTE,
-                        android.view.KeyEvent.KEYCODE_POWER, android.view.KeyEvent.KEYCODE_SLEEP,
-                        android.view.KeyEvent.KEYCODE_SOFT_SLEEP, android.view.KeyEvent.KEYCODE_TV_POWER,
-                    )) false else {
+                if (!isCecPassthroughKey(key.keyCode)) false else {
                     activeView?.dispatchKeyEvent(key)
                     true
                 }
@@ -618,23 +612,18 @@ fun TifLivePlayerScreen(
                 }
                 if (!videoOnly && isCecInput && !showOverlay && !isMiniListOpen) {
                     if (native.keyCode == android.view.KeyEvent.KEYCODE_TV_INPUT) {
-                        if (event.type == KeyEventType.KeyUp) onMiniListToggle(true)
+                        if (event.type == KeyEventType.KeyUp && !native.isCanceled) onMiniListToggle(true)
                         return@onPreviewKeyEvent true
                     }
                     if (native.keyCode == android.view.KeyEvent.KEYCODE_MENU) {
-                        if (event.type == KeyEventType.KeyUp) onShowOverlayChange(true)
+                        if (event.type == KeyEventType.KeyUp && !native.isCanceled) onShowOverlayChange(true)
                         return@onPreviewKeyEvent true
                     }
                     if (native.keyCode == android.view.KeyEvent.KEYCODE_BACK) {
                         if (event.type == KeyEventType.KeyDown) hdmiBackDown = android.view.KeyEvent(native)
                         return@onPreviewKeyEvent true
                     }
-                    if (native.keyCode !in setOf(
-                            android.view.KeyEvent.KEYCODE_VOLUME_UP, android.view.KeyEvent.KEYCODE_VOLUME_DOWN,
-                            android.view.KeyEvent.KEYCODE_VOLUME_MUTE, android.view.KeyEvent.KEYCODE_POWER,
-                            android.view.KeyEvent.KEYCODE_SLEEP, android.view.KeyEvent.KEYCODE_SOFT_SLEEP,
-                            android.view.KeyEvent.KEYCODE_TV_POWER,
-                        )) {
+                    if (isCecPassthroughKey(native.keyCode)) {
                         activeView?.dispatchKeyEvent(native)
                         return@onPreviewKeyEvent true
                     }

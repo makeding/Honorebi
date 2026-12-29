@@ -65,7 +65,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
+import moe.huggy.honorebi.ui.input.RemoteDialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.tv.material3.Border
 import androidx.tv.material3.ClickableSurfaceDefaults
@@ -369,7 +369,7 @@ internal fun ScreensaverImageBrowser(
         ScreensaverPickerTab.STORAGE -> path.lastOrNull()?.absolutePath ?: context.getString(R.string.setting_text_c5a70413e032)
     }
 
-    Dialog(
+    RemoteDialog(
         onDismissRequest = { goBack() },
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {

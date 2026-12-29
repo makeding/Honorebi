@@ -47,7 +47,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
+import moe.huggy.honorebi.ui.input.RemoteDialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.tv.material3.Border
 import androidx.tv.material3.ClickableSurfaceDefaults
@@ -94,7 +94,7 @@ fun CardActionDialog(
         initialFocusRequester.safeRequestFocusWithRetry("CardActionDialog")
     }
 
-    Dialog(
+    RemoteDialog(
         onDismissRequest = {
             isClosing = true
             onDismiss()
@@ -130,6 +130,7 @@ fun CardActionDialog(
                         KeyEventType.KeyUp -> {
                             if (sawBackKeyDown) {
                                 sawBackKeyDown = false
+                                if (event.nativeKeyEvent.isCanceled) return@onPreviewKeyEvent true
                                 isClosing = true
                                 onDismiss()
                             }

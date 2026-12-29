@@ -151,7 +151,7 @@ private fun VirtualRemoteKeyChip(
 }
 
 fun isDataBroadcastingToggleKeyEvent(keyEvent: KeyEvent): Boolean =
-    keyEvent.type == KeyEventType.KeyUp && when (keyEvent.nativeKeyEvent.keyCode) {
+    keyEvent.type == KeyEventType.KeyUp && !keyEvent.nativeKeyEvent.isCanceled && when (keyEvent.nativeKeyEvent.keyCode) {
         NativeKeyEvent.KEYCODE_TV_DATA_SERVICE,
         NativeKeyEvent.KEYCODE_D -> true
         else -> false

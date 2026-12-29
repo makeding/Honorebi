@@ -10,7 +10,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
+import moe.huggy.honorebi.ui.input.RemoteDialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
@@ -43,7 +43,7 @@ fun ScreensaverWebSetupDialog(
     val url = state.session?.let { "http://$serverIp:8081/screensaver/#${it.token}" }
     val bitmap = url?.let { rememberQrBitmap(it, 300, margin = 1) }
 
-    Dialog(
+    RemoteDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(
             usePlatformDefaultWidth = false,

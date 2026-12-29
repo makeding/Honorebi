@@ -45,7 +45,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
+import moe.huggy.honorebi.ui.input.RemoteDialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.tv.material3.*
 import coil.compose.AsyncImage
@@ -454,7 +454,7 @@ private fun CaptureSearchDialog(
         inputFocusRequester.safeRequestFocusWithRetry("CaptureSearchInput")
     }
 
-    Dialog(
+    RemoteDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
@@ -554,7 +554,7 @@ private fun CaptureLightboxDialog(
         }
     }
 
-    Dialog(
+    RemoteDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {

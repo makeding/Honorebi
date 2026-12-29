@@ -15,6 +15,8 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import com.beeregg2001.komorebi.common.pickCmEscapeChannel
 import com.beeregg2001.komorebi.data.model.Channel
+import moe.huggy.honorebi.ui.input.isBackOrEscape
+import moe.huggy.honorebi.ui.input.isConfirmOrNumpadEnter
 import kotlinx.coroutines.delay
 
 @Stable
@@ -264,13 +266,9 @@ internal class MainRootRemoteKeyController(
                 return true
             }
         }
+        val isCenterKey = isConfirmOrNumpadEnter(nativeKeyCode)
         if (channelNumberBuffer.isNotEmpty()) {
-            val isBackKey = nativeKeyCode == KeyEvent.KEYCODE_BACK ||
-                nativeKeyCode == KeyEvent.KEYCODE_ESCAPE
-            val isConfirmKey = nativeKeyCode == KeyEvent.KEYCODE_DPAD_CENTER ||
-                nativeKeyCode == KeyEvent.KEYCODE_ENTER ||
-                nativeKeyCode == KeyEvent.KEYCODE_NUMPAD_ENTER
-            if (isBackKey) {
+            if (isBackOrEscape(nativeKeyCode)) {
                 if (nativeEvent.action == KeyEvent.ACTION_DOWN) {
                     channelNumberBuffer = ""
                     channelNumberNotFound = null
@@ -278,7 +276,7 @@ internal class MainRootRemoteKeyController(
                 }
                 return true
             }
-            if (isConfirmKey) {
+            if (isCenterKey) {
                 if (nativeEvent.action == KeyEvent.ACTION_DOWN && nativeEvent.repeatCount == 0) {
                     consumedOsdActionKeyCode = nativeKeyCode
                     commitChannelNumber(tunableChannels, liveChannel?.type, onSaveLastChannel)
@@ -286,10 +284,6 @@ internal class MainRootRemoteKeyController(
                 return true
             }
         }
-
-        val isCenterKey = nativeKeyCode == KeyEvent.KEYCODE_DPAD_CENTER ||
-            nativeKeyCode == KeyEvent.KEYCODE_ENTER ||
-            nativeKeyCode == KeyEvent.KEYCODE_NUMPAD_ENTER
 
         // ★ 追加: 「プレイヤーのUI（シークバーやボタン）が表示されている時」は、
         // 親玉（MainRoot）がイベントを横取りせず、子要素（PlayerControlsの早送り連打など）にイベントを譲る！

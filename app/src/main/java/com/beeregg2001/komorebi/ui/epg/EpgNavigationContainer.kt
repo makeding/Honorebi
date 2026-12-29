@@ -322,7 +322,7 @@ fun EpgNavigationContainer(
                             if (event.key == Key.Back || event.nativeKeyEvent.keyCode == NativeKeyEvent.KEYCODE_BACK) {
                                 if (event.type == KeyEventType.KeyDown) return@onKeyEvent true
                                 if (event.type == KeyEventType.KeyUp) {
-                                    handleBackFromSearchResults()
+                                    if (!event.nativeKeyEvent.isCanceled) handleBackFromSearchResults()
                                     return@onKeyEvent true
                                 }
                             }
@@ -404,7 +404,7 @@ fun EpgNavigationContainer(
                         if (event.key == Key.Back || event.nativeKeyEvent.keyCode == NativeKeyEvent.KEYCODE_BACK) {
                             if (event.type == KeyEventType.KeyDown) return@onKeyEvent true
                             if (event.type == KeyEventType.KeyUp) {
-                                closeSearchBar()
+                                if (!event.nativeKeyEvent.isCanceled) closeSearchBar()
                                 return@onKeyEvent true
                             }
                         }

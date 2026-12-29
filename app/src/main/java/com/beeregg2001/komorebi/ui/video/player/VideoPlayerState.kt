@@ -21,7 +21,8 @@ import com.beeregg2001.komorebi.ui.player.PlayerCropMode
 import com.beeregg2001.komorebi.ui.player.PlayerCropState
 import com.beeregg2001.komorebi.ui.player.RecordedPlayerCropInputProfile
 import com.beeregg2001.komorebi.ui.player.handleDirectAdjustKey
-import moe.huggy.honorebi.ui.player.isPlayerConfirmKey
+import moe.huggy.honorebi.ui.input.isConfirmOrNumpadEnter
+import moe.huggy.honorebi.ui.input.isBackOrEscape
 
 internal const val MANUAL_CM_SKIP_WINDOW_MS = 10_000L
 
@@ -29,7 +30,7 @@ internal fun shouldDismissManualCmSkipPrompt(
     keyCode: Int,
     isActionDown: Boolean,
     promptActive: Boolean
-): Boolean = isActionDown && promptActive && !isPlayerConfirmKey(keyCode)
+): Boolean = isActionDown && promptActive && !isConfirmOrNumpadEnter(keyCode)
 
 internal val CmSkipMode.displayLabel: Int
     get() = when (this) {
@@ -214,7 +215,7 @@ class VideoPlayerState {
             }
         }) return true
 
-        if (keyCode == NativeKeyEvent.KEYCODE_BACK || keyCode == NativeKeyEvent.KEYCODE_ESCAPE) {
+        if (isBackOrEscape(keyCode)) {
             if (isActionDown && keyEvent.nativeKeyEvent.repeatCount == 0) {
                 if (showControls) {
                     onShowControlsChange(false)
@@ -280,7 +281,7 @@ class VideoPlayerState {
             }
 
             // The focused control owns navigation and confirmation while the panel is visible.
-            if (keyCode == NativeKeyEvent.KEYCODE_DPAD_DOWN || isPlayerConfirmKey(keyCode)) {
+            if (keyCode == NativeKeyEvent.KEYCODE_DPAD_DOWN || isConfirmOrNumpadEnter(keyCode)) {
                 if (isActionDown) isQuickSeeking = false
                 return false
             }
@@ -314,8 +315,8 @@ class VideoPlayerState {
             return true
         }
 
-        if (isPlayerConfirmKey(keyCode)) {
-            if (isActionDown) {
+        if (isConfirmOrNumpadEnter(keyCode)) {
+            if (isActionDown || keyEvent.nativeKeyEvent.isCanceled) {
                 return true
             } else if (isActionUp) {
                 onShowControlsChange(true)

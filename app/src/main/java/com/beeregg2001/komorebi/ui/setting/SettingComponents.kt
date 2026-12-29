@@ -42,7 +42,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.NativeKeyEvent
+import moe.huggy.honorebi.ui.input.isBackOrEscape
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
@@ -100,10 +100,7 @@ internal fun Modifier.handleSettingBackKey(
     }
 
     val handler: (androidx.compose.ui.input.key.KeyEvent) -> Boolean = { event ->
-        val code = event.nativeKeyEvent.keyCode
-        val isBackOrEscape = code == NativeKeyEvent.KEYCODE_BACK ||
-            code == NativeKeyEvent.KEYCODE_ESCAPE
-        if (!isBackOrEscape || !currentEnabled) {
+        if (!isBackOrEscape(event.nativeKeyEvent.keyCode) || !currentEnabled) {
             false
         } else {
             when (event.type) {
@@ -116,7 +113,7 @@ internal fun Modifier.handleSettingBackKey(
                 KeyEventType.KeyUp -> {
                     if (sawBackKeyDown) {
                         sawBackKeyDown = false
-                        currentOnBack()
+                        if (!event.nativeKeyEvent.isCanceled) currentOnBack()
                     }
                     true
                 }

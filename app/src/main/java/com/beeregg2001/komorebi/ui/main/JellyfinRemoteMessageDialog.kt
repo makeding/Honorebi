@@ -55,7 +55,7 @@ import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
+import moe.huggy.honorebi.ui.input.RemoteDialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.Icon
@@ -127,7 +127,7 @@ internal fun JellyfinRemoteMessageDialog(
 
     val canScroll = scrollState.maxValue > 0
 
-    Dialog(
+    RemoteDialog(
         onDismissRequest = dismissDialog,
         properties = DialogProperties(
             usePlatformDefaultWidth = false,
@@ -160,7 +160,7 @@ internal fun JellyfinRemoteMessageDialog(
                             KeyEventType.KeyUp -> {
                                 if (sawBackKeyDown) {
                                     sawBackKeyDown = false
-                                    dismissDialog()
+                                    if (!event.nativeKeyEvent.isCanceled) dismissDialog()
                                 }
                                 true
                             }

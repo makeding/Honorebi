@@ -16,7 +16,7 @@ import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Text
 import androidx.tv.material3.MaterialTheme
 import com.beeregg2001.komorebi.ui.theme.KomorebiTheme
-import androidx.compose.ui.window.Dialog
+import moe.huggy.honorebi.ui.input.RemoteDialog
 import androidx.compose.ui.res.stringResource
 import com.beeregg2001.komorebi.R
 
@@ -25,7 +25,7 @@ fun ExitDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
     val focusRequester = remember { FocusRequester() }
 
     val colors = KomorebiTheme.colors
-    Dialog(onDismissRequest = onDismiss) {
+    RemoteDialog(onDismissRequest = onDismiss) {
         LaunchedEffect(Unit) {
             withFrameNanos { }
             focusRequester.safeRequestFocusWithRetry("ExitDialog")

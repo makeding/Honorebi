@@ -13,7 +13,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
+import moe.huggy.honorebi.ui.input.RemoteDialog
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import com.beeregg2001.komorebi.R
@@ -103,7 +103,7 @@ internal fun SessionExpiredDialog(viewModel: SettingsViewModel) {
                 if (service == "Jellyfin") viewModel.dismissExpiredJellyfinSession()
                 else viewModel.dismissExpiredHonomiSession()
             }
-            Dialog(onDismissRequest = dismiss) {
+            RemoteDialog(onDismissRequest = dismiss) {
                 LaunchedEffect(service) {
                     withFrameNanos { }
                     focus.safeRequestFocusWithRetry("SessionExpired_Login")

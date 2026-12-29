@@ -31,6 +31,9 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.runtime.*
 import androidx.media3.common.util.UnstableApi
 import com.beeregg2001.komorebi.navigation.DeepLinkDispatcher
+import moe.huggy.honorebi.ui.input.LocalRemoteInputHost
+import moe.huggy.honorebi.ui.input.RemoteInputHost
+import moe.huggy.honorebi.ui.input.isScreensaverMediaKey
 import com.beeregg2001.komorebi.ui.theme.KomorebiTheme
 import com.beeregg2001.komorebi.ui.main.MainRootScreen
 import com.beeregg2001.komorebi.ui.main.OsPipPolicy
@@ -52,6 +55,9 @@ class MainActivity : AppCompatActivity() {
 
     @Inject lateinit var appUpdater: AppUpdater
     @Inject lateinit var deepLinkDispatcher: DeepLinkDispatcher
+
+    private val inputHost = RemoteInputHost()
+    internal val remoteInput get() = inputHost.dispatcher
 
     private val homeIntentVersionState = mutableIntStateOf(0)
     private var homeIntentVersion by homeIntentVersionState
@@ -120,18 +126,6 @@ class MainActivity : AppCompatActivity() {
         return super.dispatchTouchEvent(event)
     }
 
-    private fun KeyEvent.isScreensaverMediaKey(): Boolean = keyCode in setOf(
-        KeyEvent.KEYCODE_MEDIA_PLAY,
-        KeyEvent.KEYCODE_MEDIA_PAUSE,
-        KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE,
-        KeyEvent.KEYCODE_MEDIA_STOP,
-        KeyEvent.KEYCODE_MEDIA_NEXT,
-        KeyEvent.KEYCODE_MEDIA_PREVIOUS,
-        KeyEvent.KEYCODE_MEDIA_FAST_FORWARD,
-        KeyEvent.KEYCODE_MEDIA_REWIND,
-        KeyEvent.KEYCODE_MEDIA_RECORD,
-    )
-
     // Hiltが自動的にRepositoryを注入済みのViewModelを作成します
     // これらはlazyプロパティであり、アクセスされる（MainRootScreenに渡される）までインスタンス化されません。
     private val channelViewModel: ChannelViewModel by viewModels()
@@ -178,37 +172,44 @@ class MainActivity : AppCompatActivity() {
         }
 
         setContent {
-            KomorebiTheme {
-                // アプリのメインナビゲーション
-                MainRootScreen(
-                    channelViewModel = channelViewModel,
-                    epgViewModel = epgViewModel,
-                    homeViewModel = homeViewModel,
-                    recordViewModel = recordViewModel,
-                    homeIntentVersion = homeIntentVersion,
-                    latestHomeIntentVersion = { homeIntentVersionState.intValue },
-                    settingsIntentVersion = settingsIntentVersion,
-                    launchedFromDeepLink = launchedFromDeepLink,
-                    deepLinkRequests = deepLinkDispatcher.requests,
-                    onRemotePlaybackOpened = ::showRemotePlayback,
-                    isInOsPip = isInOsPip,
-                    osPipDismissEvents = osPipDismissEvents.asSharedFlow(),
-                    onOsPipStateChanged = { eligible, autoEnter, isPlaying, canSeek ->
-                        osPipEligible = eligible
-                        osPipAutoEnter = autoEnter
-                        osPipIsPlaying = isPlaying
-                        osPipCanSeek = canSeek
-                        updatePictureInPictureParams()
-                    },
-                    onRegisterPipTransportActions = { togglePlayPause, seekRelativeMs ->
-                        pipTogglePlayPause = togglePlayPause
-                        pipSeekRelativeMs = seekRelativeMs
-                    },
-                    onInternalActivityLaunch = { lastInternalLaunchUptime = SystemClock.uptimeMillis() },
-                    onExitApp = ::finish
-                )
+            CompositionLocalProvider(LocalRemoteInputHost provides inputHost) {
+                KomorebiTheme {
+                    // アプリのメインナビゲーション
+                    MainRootScreen(
+                        channelViewModel = channelViewModel,
+                        epgViewModel = epgViewModel,
+                        homeViewModel = homeViewModel,
+                        recordViewModel = recordViewModel,
+                        homeIntentVersion = homeIntentVersion,
+                        latestHomeIntentVersion = { homeIntentVersionState.intValue },
+                        settingsIntentVersion = settingsIntentVersion,
+                        launchedFromDeepLink = launchedFromDeepLink,
+                        deepLinkRequests = deepLinkDispatcher.requests,
+                        onRemotePlaybackOpened = ::showRemotePlayback,
+                        isInOsPip = isInOsPip,
+                        osPipDismissEvents = osPipDismissEvents.asSharedFlow(),
+                        onOsPipStateChanged = { eligible, autoEnter, isPlaying, canSeek ->
+                            osPipEligible = eligible
+                            osPipAutoEnter = autoEnter
+                            osPipIsPlaying = isPlaying
+                            osPipCanSeek = canSeek
+                            updatePictureInPictureParams()
+                        },
+                        onRegisterPipTransportActions = { togglePlayPause, seekRelativeMs ->
+                            pipTogglePlayPause = togglePlayPause
+                            pipSeekRelativeMs = seekRelativeMs
+                        },
+                        onInternalActivityLaunch = { lastInternalLaunchUptime = SystemClock.uptimeMillis() },
+                        onExitApp = ::finish
+                    )
+                }
             }
         }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        inputHost.start(window)
     }
 
     override fun onDestroy() {
@@ -380,6 +381,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onStop() {
+        inputHost.stop()
         super.onStop()
         if (powerManager?.isInteractive == false) {
             stoppedDuringStandby = true

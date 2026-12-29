@@ -22,7 +22,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
+import moe.huggy.honorebi.ui.input.RemoteDialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.tv.material3.*
 import coil.compose.AsyncImage
@@ -65,7 +65,7 @@ internal fun ScreensaverImageGallery(
     }
     BackHandler(enabled = deletion == null) { goBack() }
 
-    Dialog(onDismissRequest = { if (deletion == null) goBack() }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    RemoteDialog(onDismissRequest = { if (deletion == null) goBack() }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         LaunchedEffect(previewIndex != null, imageUris, deletion == null) {
             if (deletion != null) return@LaunchedEffect
             withFrameNanos { }
@@ -146,7 +146,7 @@ internal fun ScreensaverImageGallery(
         val cancelFocus = remember { FocusRequester() }
         val confirmFocus = remember { FocusRequester() }
         val cancel = { if (!deleting) deletion = null }
-        Dialog(onDismissRequest = cancel, properties = DialogProperties(dismissOnBackPress = !deleting, dismissOnClickOutside = !deleting)) {
+        RemoteDialog(onDismissRequest = cancel, properties = DialogProperties(dismissOnBackPress = !deleting, dismissOnClickOutside = !deleting)) {
             LaunchedEffect(Unit) { withFrameNanos { }; cancelFocus.safeRequestFocus("ScreensaverGallery_DeleteCancel") }
             Surface(Modifier.widthIn(max = 480.dp).testTag("delete-image-confirmation"), shape = RoundedCornerShape(20.dp)) {
                 Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
