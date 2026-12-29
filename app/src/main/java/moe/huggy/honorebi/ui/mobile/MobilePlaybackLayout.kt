@@ -18,7 +18,6 @@ import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
-import com.beeregg2001.komorebi.ui.live.logoUrlFor
 import com.beeregg2001.komorebi.data.model.Channel
 import com.beeregg2001.komorebi.data.model.RecordedProgram
 import com.beeregg2001.komorebi.media.session.PlaybackTarget
@@ -86,7 +85,6 @@ internal fun MobilePlaybackLayout(
         val mode = MobilePlayerMode(
             commentBasePx = with(LocalDensity.current) { fontSize.toPx() },
             cast = cast, watch = watch, timeline = timeline,
-            logo = channel?.let { logos.logoUrlFor(it) }.orEmpty(),
             fullScreen = full, mini = mini, osPip = osPip,
             toggleFullScreen = { setExpanded(!expanded) },
             minimize = { playback.enterMiniPlayer() },

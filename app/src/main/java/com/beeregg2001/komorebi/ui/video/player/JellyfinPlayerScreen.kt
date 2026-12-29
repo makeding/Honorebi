@@ -865,7 +865,7 @@ private fun JellyfinPlayerContent(
                 subtitles = state.isSubtitleEnabled, toggleSubtitles = toggleSubtitleTrack,
                 durationMs = durationMs, position = { currentPositionMs(player, positionMs) },
                 seek = { player.seekTo(it) },
-                more = {
+                more = { close ->
                     moe.huggy.honorebi.ui.mobile.MobileMediaTools(
                         player, state.currentSpeed, { speed ->
                             state.currentSpeed = speed
@@ -876,6 +876,7 @@ private fun JellyfinPlayerContent(
                             val format = group.mediaTrackGroup.getFormat(0)
                             format.label ?: format.language ?: (index + 1).toString()
                         },
+                        close = close,
                         onSubtitle = { index ->
                             subtitleCues = emptyList()
                             state.isSubtitleEnabled = true

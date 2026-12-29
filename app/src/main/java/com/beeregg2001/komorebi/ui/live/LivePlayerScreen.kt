@@ -1061,10 +1061,24 @@ fun LivePlayerScreen(
         }
 
         if (mobile != null) {
+            mobile.watch.LiveFeed(liveSession.liveComments, mainSessionToken, currentChannelItem.id)
             moe.huggy.honorebi.ui.mobile.MobilePlayerControls(
                 mode = mobile,
                 player = mainPlayer,
-                title = currentChannelItem.name,
+                title = currentChannelItem.programPresent?.title ?: currentChannelItem.name,
+                logo = sharedCurrentLogoUrl,
+                goLive = {
+                    val player = mainPlayer
+                    if (player != null && player.isCurrentMediaItemLive && player.isCurrentMediaItemSeekable) {
+                        player.seekToDefaultPosition()
+                        player.play()
+                    } else {
+                        // Direct broadcast streams have no seek window. Reopen the current live edge.
+                        liveSession.retryMain()
+                    }
+                },
+                audio = ps.currentAudioMode,
+                toggleAudio = toggleLiveAudio,
                 buffering = mainPlayer == null || mainPlaybackState == Player.STATE_BUFFERING,
                 failure = mainError,
                 retry = { liveSession.retry(); ps.retry() },

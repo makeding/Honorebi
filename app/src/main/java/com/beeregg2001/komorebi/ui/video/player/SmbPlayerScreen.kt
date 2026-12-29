@@ -938,7 +938,7 @@ private fun SmbPlayerContent(
                 },
                 durationMs = durationMs, position = { currentPositionMs(player, positionMs) },
                 seek = { player.seekTo(smbSeekTarget(it, durationMs)) },
-                more = {
+                more = { close ->
                     moe.huggy.honorebi.ui.mobile.MobileMediaTools(
                         player, state.currentSpeed, { speed ->
                             state.currentSpeed = speed
@@ -946,6 +946,7 @@ private fun SmbPlayerContent(
                             settingsViewModel.updateVideoPlaybackSpeed(speed)
                         },
                         allSmbSubtitleTracks.map { it.label },
+                        close = close,
                         onSubtitle = { index ->
                             selectedSmbSubtitleId = allSmbSubtitleTracks[index].id
                             state.isSubtitleEnabled = true

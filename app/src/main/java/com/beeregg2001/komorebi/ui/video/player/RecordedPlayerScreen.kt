@@ -1695,10 +1695,15 @@ internal fun RecordedPlayerScreen(
 
             if (mobile != null) {
                 val failed = sourceRequest as? PlaybackSourceRequest.Failed
+                mobile.watch.RecordingFeed(allComments, quickMenuSeriesPrograms, getEffectivePositionMs, performSeek)
                 moe.huggy.honorebi.ui.mobile.MobilePlayerControls(
                     mode = mobile,
                     player = exoPlayer,
                     title = currentProgram.title,
+                    audio = vs.currentAudioMode,
+                    toggleAudio = toggleAudio,
+                    speed = vs.currentSpeed,
+                    changeSpeed = setPlaybackSpeed,
                     buffering = isBuffering || sourceRequest is PlaybackSourceRequest.Pending,
                     failure = entryError ?: failed?.failure?.message ?: tsRecoveryFailure,
                     retry = {

@@ -12,6 +12,7 @@ import androidx.annotation.RequiresApi
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -38,6 +39,13 @@ import moe.huggy.honorebi.media.PlaybackAudioOutput
 /** A display id may be reused. Only the activity launched for this connection may own input. */
 internal class TvOutput(val displayId: Int, val name: String, val generation: Long) {
     val audio = PlaybackAudioOutput()
+    var homeIntentVersion by mutableIntStateOf(0)
+        private set
+
+    fun returnHome() {
+        homeIntentVersion++
+    }
+
     var currentMode by mutableStateOf<Display.Mode?>(null)
         private set
     var modes by mutableStateOf<List<Display.Mode>>(emptyList())
@@ -141,6 +149,8 @@ internal class ExternalTvActivity : AppCompatActivity() {
                         epgViewModel = hiltViewModel(),
                         homeViewModel = hiltViewModel(),
                         recordViewModel = hiltViewModel(),
+                        homeIntentVersion = connection.homeIntentVersion,
+                        latestHomeIntentVersion = { connection.homeIntentVersion },
                         deepLinkRequests = deepLinks.requests,
                         onExitApp = { ExternalDisplaySession.end(connection) },
                     )

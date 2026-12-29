@@ -125,7 +125,9 @@ internal fun PhoneRemote(output: TvOutput, onDisconnect: () -> Unit) {
                 menu = if (it) RemoteMenu.Audio else null
                 restartTimeout()
             }
-            TextButton(onClick = onDisconnect) { Text(stringResource(R.string.output_disconnect)) }
+            if (input == null) {
+                TextButton(onClick = onDisconnect) { Text(stringResource(R.string.output_disconnect)) }
+            }
         }
         if (input == null) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -136,7 +138,7 @@ internal fun PhoneRemote(output: TvOutput, onDisconnect: () -> Unit) {
         BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             val wide = maxWidth >= 520.dp && maxWidth > maxHeight
             val pad = if (wide) (maxHeight - 12.dp).coerceIn(168.dp, 320.dp)
-                else minOf(maxWidth, (maxHeight - 284.dp).coerceIn(192.dp, 320.dp))
+                else minOf(maxWidth, (maxHeight - 308.dp).coerceIn(192.dp, 320.dp))
             val switchMode: (Boolean) -> Unit = {
                 input.cancel()
                 gestures = it
@@ -151,18 +153,23 @@ internal fun PhoneRemote(output: TvOutput, onDisconnect: () -> Unit) {
                     Column(Modifier.weight(1f).padding(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         ModeSwitch(gestures, switchMode)
                         RemoteActions(input)
+                        QuickActions(input, output::returnHome, onDisconnect)
                     }
                 }
             } else {
-                Column(
-                    Modifier.widthIn(max = 420.dp).fillMaxWidth().verticalScroll(rememberScrollState())
-                        .padding(vertical = 12.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(20.dp),
-                ) {
-                    ModeSwitch(gestures, switchMode)
-                    ControlPad(input, gestures, Modifier.size(pad))
-                    RemoteActions(input)
+                Column(Modifier.widthIn(max = 420.dp).fillMaxSize()) {
+                    Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        Column(
+                            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(vertical = 12.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(20.dp),
+                        ) {
+                            ModeSwitch(gestures, switchMode)
+                            ControlPad(input, gestures, Modifier.size(pad))
+                            RemoteActions(input)
+                        }
+                    }
+                    QuickActions(input, output::returnHome, onDisconnect)
                 }
             }
         }
@@ -235,6 +242,35 @@ private fun ControlPad(input: RemoteInputDispatcher, gestures: Boolean, modifier
             RemoteButton(input, RemoteKey.RIGHT, Icons.Default.KeyboardArrowRight, R.string.output_right, button.align(Alignment.CenterEnd))
             RemoteButton(input, RemoteKey.DOWN, Icons.Default.KeyboardArrowDown, R.string.output_down, button.align(Alignment.BottomCenter))
         }
+    }
+}
+
+@Composable
+private fun QuickActions(input: RemoteInputDispatcher, onHome: () -> Unit, onDisconnect: () -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+        QuickAction(Icons.Default.Home, R.string.home_tab_home, onClick = onHome)
+        QuickAction(Icons.Default.LiveTv, R.string.home_tab_live) { input.tap(RemoteKey.TV) }
+        QuickAction(Icons.Default.VideoLibrary, R.string.onair_recordings) { input.tap(RemoteKey.DVR) }
+        QuickAction(Icons.Default.StopScreenShare, R.string.output_disconnect, MaterialTheme.colorScheme.error, onDisconnect)
+    }
+}
+
+@Composable
+private fun RowScope.QuickAction(
+    icon: ImageVector,
+    label: Int,
+    color: Color = MaterialTheme.colorScheme.onSurfaceVariant,
+    onClick: () -> Unit,
+) {
+    Column(
+        Modifier.weight(1f).clip(RoundedCornerShape(16.dp))
+            .clickable(role = Role.Button, onClick = onClick).padding(vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Icon(icon, contentDescription = null, tint = color)
+        Text(stringResource(label), color = color, style = MaterialTheme.typography.labelMedium,
+            textAlign = TextAlign.Center)
     }
 }
 

@@ -36,12 +36,10 @@ internal fun MobileMediaTools(
     changeSpeed: (Float) -> Unit,
     subtitles: List<String>,
     onSubtitle: (Int) -> Unit,
+    close: () -> Unit,
     chapters: List<ChapterInfo> = emptyList(),
     next: (() -> Unit)? = null,
 ) {
-    var show by remember { mutableStateOf(false) }
-    IconButton(onClick = { show = true }) { Icon(Icons.Outlined.Tune, stringResource(R.string.player_settings), tint = Color.White) }
-    if (!show) return
     var tracks by remember(player) { mutableStateOf(player.currentTracks) }
     DisposableEffect(player) {
         val listener = object : Player.Listener {
@@ -50,10 +48,8 @@ internal fun MobileMediaTools(
         player.addListener(listener)
         onDispose { player.removeListener(listener) }
     }
-    MobileDialog(stringResource(R.string.player_settings), { show = false }) {
-        Text(stringResource(R.string.mobile_speed))
-        val speeds = listOf(.5f, .75f, 1f, 1.25f, 1.5f, 1.75f, 2f)
-        ChoiceStrip(speeds.map { it.toString() + "×" }, speeds.indexOf(speed)) { changeSpeed(speeds[it]) }
+    Column {
+        MobileSpeedOptions(speed, changeSpeed)
         val audio = tracks.groups.filter { it.type == C.TRACK_TYPE_AUDIO }
         if (audio.isNotEmpty()) {
             Text(stringResource(R.string.mobile_audio))
@@ -71,17 +67,24 @@ internal fun MobileMediaTools(
         if (subtitles.isNotEmpty()) {
             Text(stringResource(R.string.player_subtitles))
             subtitles.forEachIndexed { index, title ->
-                TextButton(onClick = { onSubtitle(index); show = false }) { Text(title) }
+                TextButton(onClick = { onSubtitle(index); close() }) { Text(title) }
             }
         }
         if (chapters.isNotEmpty()) {
             Text(stringResource(R.string.mobile_chapters))
             chapters.forEach { chapter ->
-                TextButton(onClick = { player.seekTo(chapter.startTimeMs); show = false }) {
+                TextButton(onClick = { player.seekTo(chapter.startTimeMs); close() }) {
                     Text(android.text.format.DateUtils.formatElapsedTime(chapter.startTimeMs / 1000) + " " + chapter.label)
                 }
             }
         }
-        if (next != null) TextButton(onClick = { show = false; next() }) { Text(stringResource(R.string.home_ui_14)) }
+        if (next != null) TextButton(onClick = { close(); next() }) { Text(stringResource(R.string.home_ui_14)) }
     }
+}
+
+@Composable
+internal fun MobileSpeedOptions(speed: Float, changeSpeed: (Float) -> Unit) {
+    Text(stringResource(R.string.mobile_speed))
+    val speeds = listOf(.5f, .75f, 1f, 1.25f, 1.5f, 1.75f, 2f)
+    ChoiceStrip(speeds.map { it.toString() + "×" }, speeds.indexOf(speed)) { changeSpeed(speeds[it]) }
 }
