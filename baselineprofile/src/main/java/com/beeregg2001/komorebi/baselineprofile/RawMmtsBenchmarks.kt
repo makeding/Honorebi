@@ -41,6 +41,31 @@ class RawMmtsBenchmarks {
     }
 
     @Test
+    fun rawMmtsReturnToHome() {
+        val config = RawMmtsConfig.fromInstrumentationArgs()
+        assumeTrue(config.skipReason, config.isConfigured)
+        rule.measureRepeated(
+            packageName = targetAppId(),
+            metrics = listOf(FrameTimingMetric()),
+            compilationMode = CompilationMode.Partial(),
+            startupMode = StartupMode.COLD,
+            iterations = 5,
+            setupBlock = {
+                pressHome()
+                startActivityAndWait()
+                openConfiguredRecording(device, config)
+                waitForDecodedFrame(device)
+            },
+            measureBlock = {
+                device.pressBack()
+                check(device.wait(Until.hasObject(By.text(config.title)), UI_TIMEOUT_MS))
+                check(device.wait(Until.hasObject(By.pkg(targetAppId()).focused(true)), UI_TIMEOUT_MS))
+                device.waitForIdle()
+            },
+        )
+    }
+
+    @Test
     fun rawMmtsRemoteSeek() = measureRawMmts { config ->
         startActivityAndWait()
         openConfiguredRecording(device, config)

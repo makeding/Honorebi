@@ -54,6 +54,35 @@ class StartupBenchmarks {
         )
     }
 
+    /** Japanese Home startup, sidebar entry, and a populated first row on the target TV. */
+    @Test
+    fun scrubTabsAndScrollHomeRow() {
+        rule.measureRepeated(
+            packageName = targetAppId(),
+            metrics = listOf(FrameTimingMetric()),
+            compilationMode = CompilationMode.Partial(),
+            startupMode = StartupMode.COLD,
+            iterations = 5,
+            setupBlock = {
+                pressHome()
+                startActivityAndWait()
+                check(device.wait(Until.hasObject(By.focused(true).descContains("ホーム")), HOME_TIMEOUT_MS)) {
+                    "Select Home with the sidebar as the startup focus target"
+                }
+            },
+            measureBlock = {
+                repeat(3) { device.pressDPadDown() }
+                repeat(3) { device.pressDPadUp() }
+                check(device.wait(Until.hasObject(By.focused(true).descContains("ホーム")), HOME_TIMEOUT_MS))
+                device.pressDPadRight()
+                check(device.wait(Until.gone(By.focused(true).descContains("ホーム")), HOME_TIMEOUT_MS))
+                repeat(12) { device.pressDPadRight() }
+                device.waitForIdle()
+                check(device.hasObject(By.pkg(targetAppId()).focused(true)))
+            },
+        )
+    }
+
     private fun firstFrame(compilationMode: CompilationMode) {
         rule.measureRepeated(
             packageName = targetAppId(),
