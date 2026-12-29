@@ -32,9 +32,12 @@ import moe.huggy.honorebi.ui.input.LocalRemoteInputHost
 import moe.huggy.honorebi.ui.input.RemoteInputDispatcher
 import moe.huggy.honorebi.ui.input.RemoteInputHost
 import moe.huggy.honorebi.ui.input.isScreensaverMediaKey
+import moe.huggy.honorebi.media.LocalPlaybackAudioOutput
+import moe.huggy.honorebi.media.PlaybackAudioOutput
 
 /** A display id may be reused. Only the activity launched for this connection may own input. */
 internal class TvOutput(val displayId: Int, val name: String, val generation: Long) {
+    val audio = PlaybackAudioOutput()
     var input by mutableStateOf<RemoteInputDispatcher?>(null)
         private set
 
@@ -77,7 +80,7 @@ internal object ExternalDisplaySession {
 @Suppress("DEPRECATION")
 internal fun Activity.hostDisplayId(): Int = windowManager.defaultDisplay.displayId
 
-@RequiresApi(Build.VERSION_CODES.Q)
+@RequiresApi(Build.VERSION_CODES.O)
 @AndroidEntryPoint
 internal class ExternalTvActivity : AppCompatActivity() {
     @Inject lateinit var deepLinks: DeepLinkDispatcher
@@ -106,7 +109,10 @@ internal class ExternalTvActivity : AppCompatActivity() {
             finishAndRemoveTask()
         }
         setContent {
-            CompositionLocalProvider(LocalRemoteInputHost provides host) {
+            CompositionLocalProvider(
+                LocalRemoteInputHost provides host,
+                LocalPlaybackAudioOutput provides connection.audio,
+            ) {
                 KomorebiTheme {
                     MainRootScreen(
                         channelViewModel = hiltViewModel(),
@@ -121,6 +127,7 @@ internal class ExternalTvActivity : AppCompatActivity() {
         }
     }
 
+    @RequiresApi(Build.VERSION_CODES.Q)
     override fun onTopResumedActivityChanged(isTopResumedActivity: Boolean) {
         super.onTopResumedActivityChanged(isTopResumedActivity)
         if (!isTopResumedActivity || !fullscreenPending) return

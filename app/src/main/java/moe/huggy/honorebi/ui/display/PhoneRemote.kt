@@ -34,12 +34,13 @@ import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.beeregg2001.komorebi.R
 import kotlin.math.abs
+import moe.huggy.honorebi.media.PlaybackAudioOutput
 import moe.huggy.honorebi.ui.input.RemoteInputDispatcher
 import moe.huggy.honorebi.ui.input.RemoteKey
 
-@RequiresApi(Build.VERSION_CODES.Q)
+@RequiresApi(Build.VERSION_CODES.O)
 @Composable
-internal fun PhoneRemote(name: String, input: RemoteInputDispatcher?, onDisconnect: () -> Unit) {
+internal fun PhoneRemote(name: String, input: RemoteInputDispatcher?, audio: PlaybackAudioOutput, onDisconnect: () -> Unit) {
     RemoteStatusBar()
     var gestures by rememberSaveable { mutableStateOf(false) }
     LifecycleResumeEffect(input) {
@@ -55,6 +56,7 @@ internal fun PhoneRemote(name: String, input: RemoteInputDispatcher?, onDisconne
             Icon(Icons.Default.Tv, null, tint = MaterialTheme.colorScheme.primary)
             Text(name, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium,
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
+            AudioOutputMenu(audio)
             TextButton(onClick = onDisconnect) { Text(stringResource(R.string.output_disconnect)) }
         }
         if (input == null) {
@@ -100,7 +102,7 @@ internal fun PhoneRemote(name: String, input: RemoteInputDispatcher?, onDisconne
 }
 
 @Suppress("DEPRECATION")
-@RequiresApi(Build.VERSION_CODES.Q)
+@RequiresApi(Build.VERSION_CODES.O)
 @Composable
 private fun RemoteStatusBar() {
     val window = LocalActivity.current?.window ?: return
@@ -108,15 +110,15 @@ private fun RemoteStatusBar() {
     DisposableEffect(window, darkIcons) {
         val bars = WindowCompat.getInsetsController(window, window.decorView)
         val previousColor = window.statusBarColor
-        val previousContrast = window.isStatusBarContrastEnforced
+        val previousContrast = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && window.isStatusBarContrastEnforced
         val previousIcons = bars.isAppearanceLightStatusBars
         WindowCompat.setDecorFitsSystemWindows(window, false)
         window.statusBarColor = android.graphics.Color.TRANSPARENT
-        window.isStatusBarContrastEnforced = false
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) window.isStatusBarContrastEnforced = false
         bars.isAppearanceLightStatusBars = darkIcons
         onDispose {
             bars.isAppearanceLightStatusBars = previousIcons
-            window.isStatusBarContrastEnforced = previousContrast
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) window.isStatusBarContrastEnforced = previousContrast
             window.statusBarColor = previousColor
             WindowCompat.setDecorFitsSystemWindows(window, true)
         }

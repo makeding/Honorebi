@@ -4,6 +4,8 @@ import android.app.Activity
 import android.app.ActivityManager
 import android.app.ActivityOptions
 import android.content.pm.PackageManager
+import android.graphics.Point
+import android.graphics.Rect
 import android.hardware.display.DisplayManager
 import android.os.Build
 import android.view.Display
@@ -27,19 +29,38 @@ internal fun DisplayManager.externalDisplays(): List<OutputDisplay> =
         .filter { it.displayId != Display.DEFAULT_DISPLAY && it.flags and Display.FLAG_PRIVATE == 0 && it.isValid }
         .map { OutputDisplay(it.displayId, it.name) }
 
-@RequiresApi(Build.VERSION_CODES.Q)
+@RequiresApi(Build.VERSION_CODES.O)
+@Suppress("DEPRECATION")
+internal fun Activity.tvLaunchOptions(display: Display): ActivityOptions {
+    val options = ActivityOptions.makeBasic().setLaunchDisplayId(display.displayId)
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE &&
+        packageManager.hasSystemFeature(PackageManager.FEATURE_FREEFORM_WINDOW_MANAGEMENT)
+    ) {
+        val size = Point()
+        display.getRealSize(size)
+        options.setLaunchBounds(Rect(0, 0, size.x, size.y))
+    }
+    return options
+}
+
+@RequiresApi(Build.VERSION_CODES.O)
 internal fun Activity.launchTvOutput(display: OutputDisplay) {
     val session = ExternalDisplaySession
     val output = session.begin(display.id, display.name)
     val intent = ExternalTvActivity.launchIntent(this, output)
-    if (!packageManager.hasSystemFeature(PackageManager.FEATURE_ACTIVITIES_ON_SECONDARY_DISPLAYS) ||
-        !getSystemService(ActivityManager::class.java).isActivityStartAllowedOnDisplay(this, display.id, intent)
-    ) {
+    val target = getSystemService(DisplayManager::class.java).getDisplay(display.id)
+    if (target == null || !packageManager.hasSystemFeature(PackageManager.FEATURE_ACTIVITIES_ON_SECONDARY_DISPLAYS)) {
         session.end(output, failed = true)
         return
     }
     try {
-        startActivity(intent, ActivityOptions.makeBasic().setLaunchDisplayId(display.id).toBundle())
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
+            !getSystemService(ActivityManager::class.java).isActivityStartAllowedOnDisplay(this, display.id, intent)
+        ) {
+            session.end(output, failed = true)
+            return
+        }
+        startActivity(intent, tvLaunchOptions(target).toBundle())
     } catch (_: SecurityException) {
         session.end(output, failed = true)
     } catch (_: IllegalArgumentException) {
@@ -51,7 +72,7 @@ internal fun Activity.launchTvOutput(display: OutputDisplay) {
 @Composable
 internal fun MobileDisplayHost(promptBlocked: Boolean, content: @Composable () -> Unit) {
     val activity = LocalActivity.current
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || activity == null ||
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || activity == null ||
         activity.hostDisplayId() != Display.DEFAULT_DISPLAY
     ) {
         content()
@@ -86,7 +107,7 @@ internal fun MobileDisplayHost(promptBlocked: Boolean, content: @Composable () -
     val state = rememberSaveableStateHolder()
     val active = session.current
     if (active != null) {
-        PhoneRemote(active.name, active.input, onDisconnect = { session.end(active) })
+        PhoneRemote(active.name, active.input, active.audio, onDisconnect = { session.end(active) })
         return
     }
 
