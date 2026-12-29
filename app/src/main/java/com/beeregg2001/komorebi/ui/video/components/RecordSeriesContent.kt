@@ -132,7 +132,11 @@ fun RecordSeriesContent(
                 .focusGroup()
                 .simpleVerticalScrollbar(state = listState, color = colors.textPrimary)
         ) {
-            itemsIndexed(seriesList) { index, series ->
+            itemsIndexed(
+                seriesList,
+                key = { index, series -> "${series.seriesId}_$index" },
+                contentType = { _, _ -> "record_series_item" },
+            ) { index, series ->
                 var isFocused by remember { mutableStateOf(false) }
                 val isExpanded = expandedSeries.seriesId == series.seriesId
 

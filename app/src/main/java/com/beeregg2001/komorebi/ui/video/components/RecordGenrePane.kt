@@ -86,7 +86,11 @@ fun RecordGenrePane(
                     )
                 }
 
-                itemsIndexed(genres) { index, genre ->
+                itemsIndexed(
+                    genres,
+                    key = { _, genre -> genre },
+                    contentType = { _, _ -> "record_genre_item" },
+                ) { index, genre ->
                     // ★リスト内のアイテム：右方向、および最後尾の場合は下方向をガード
                     GenreItem(
                         label = genre,

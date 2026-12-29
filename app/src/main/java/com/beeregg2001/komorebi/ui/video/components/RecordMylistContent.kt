@@ -176,14 +176,17 @@ fun RecordMylistContent(
                             .clip(RoundedCornerShape(topStart = TvCardRadiusGrid, topEnd = TvCardRadiusGrid))
                             .background(colors.surface2),
                     ) {
-                        AsyncImage(
-                            model = ImageRequest.Builder(context)
+                        val imageRequest = remember(context, program.id, thumbUrl, cacheKey) {
+                            ImageRequest.Builder(context)
                                 .data(program.recordedThumbnailModel(thumbUrl))
                                 .memoryCacheKey(cacheKey)
                                 .diskCacheKey(cacheKey)
                                 .memoryCachePolicy(CachePolicy.ENABLED)
                                 .diskCachePolicy(CachePolicy.ENABLED)
-                                .build(),
+                                .build()
+                        }
+                        AsyncImage(
+                            model = imageRequest,
                             contentDescription = program.title,
                             contentScale = ContentScale.Crop,
                             modifier = Modifier.fillMaxSize(),

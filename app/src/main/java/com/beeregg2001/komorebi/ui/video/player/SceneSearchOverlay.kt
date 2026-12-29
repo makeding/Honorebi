@@ -405,7 +405,11 @@ fun SceneSearchOverlay(
                     .height(150.dp)
                     .graphicsLayer { clip = false }
             ) {
-                itemsIndexed(timePoints) { index, time ->
+                itemsIndexed(
+                    timePoints,
+                    key = { index, time -> "${time}_$index" },
+                    contentType = { _, _ -> "scene_thumbnail" },
+                ) { index, time ->
                     TiledThumbnailItem(
                         time = time,
                         imageUrl = tiledThumbnailUrl ?: "", // ★ 変更
@@ -839,7 +843,11 @@ fun ChapterListOverlay(
                     .height(150.dp)
                     .graphicsLayer { clip = false }
             ) {
-                itemsIndexed(chapters) { index, chapter ->
+                itemsIndexed(
+                    chapters,
+                    key = { index, chapter -> "${chapter.startTimeMs}_${chapter.endTimeMs}_$index" },
+                    contentType = { _, _ -> "scene_chapter" },
+                ) { index, chapter ->
                     val tagColor = if (chapter.isCm) Color(0xFFE53935) else Color(0xFF1E88E5)
                     val tagText = if (chapter.isCm) "CM" else stringResource(R.string.video_main_program)
 

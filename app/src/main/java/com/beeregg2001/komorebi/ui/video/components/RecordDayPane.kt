@@ -69,7 +69,11 @@ fun RecordDayPane(
                     .fillMaxSize()
                     .graphicsLayer { clip = false }
             ) {
-                itemsIndexed(days) { index, day ->
+                itemsIndexed(
+                    days,
+                    key = { _, day -> day },
+                    contentType = { _, _ -> "record_day_item" },
+                ) { index, day ->
                     val isSelected = selectedDay == day
                     Surface(
                         onClick = { onDaySelect(day) },

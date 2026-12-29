@@ -74,6 +74,8 @@ internal fun appendUniqueArchivedComments(
 internal fun RecordedProgram.recordingStartUnixOrNull(): Long? =
     runCatching { OffsetDateTime.parse(recordedVideo.recordingStartTime).toEpochSecond() }.getOrNull()
 
+private val chaseCommandCommentRegex = Regex("^/[a-z][a-z0-9_-]*(?:\\s|$).*")
+
 internal fun parseChaseWsArchivedComment(jsonText: String, recordingStartUnix: Long): ArchivedComment? =
     runCatching {
         val chat = JSONObject(jsonText).optJSONObject("chat") ?: return null
@@ -81,7 +83,7 @@ internal fun parseChaseWsArchivedComment(jsonText: String, recordingStartUnix: L
         if (content.isBlank() || chat.optString("deleted") == "1") return null
         if (
             content.startsWith("/") &&
-            content.matches(Regex("^/[a-z][a-z0-9_-]*(?:\\s|$).*")) &&
+            content.matches(chaseCommandCommentRegex) &&
             chat.optString("premium") == "3"
         ) {
             return null

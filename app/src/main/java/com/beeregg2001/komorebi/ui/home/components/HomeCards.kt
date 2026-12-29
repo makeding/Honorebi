@@ -311,7 +311,7 @@ fun WatchHistoryCard(
     getLogoUrl: suspend (String) -> String = { "" },
     shouldCropLogo: Boolean = false,
     timeFormat: String = "24H",
-    settingViewModel: SettingsViewModel = hiltViewModel(),
+    backendType: String = "KONOMITV",
     onClick: () -> Unit,
     onFocus: (progress: Float, thumbnailUrl: String) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier,
@@ -321,7 +321,6 @@ fun WatchHistoryCard(
     val colors = KomorebiTheme.colors
     val channelLogoImageLoader = rememberChannelLogoImageLoader()
     val program = history.program
-    val backendType by settingViewModel.backendType.collectAsState()
     val channelId = matchedProgram?.channel?.id.orEmpty()
     val logoUrl = if (channelId.isNotBlank()) rememberChannelLogoUrl(channelId, getLogoUrl) else ""
 

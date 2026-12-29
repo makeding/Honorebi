@@ -210,11 +210,14 @@ fun SmbListContent(
                     if (thumbnailModel != null) {
                         var thumbFailed by remember(thumbnailModel) { mutableStateOf(false) }
                         if (!thumbFailed) {
-                            AsyncImage(
-                                model = ImageRequest.Builder(context)
+                            val listThumbRequest = remember(context, thumbnailModel) {
+                                ImageRequest.Builder(context)
                                     .data(thumbnailModel)
                                     .crossfade(false)
-                                    .build(),
+                                    .build()
+                            }
+                            AsyncImage(
+                                model = listThumbRequest,
                                 contentDescription = null,
                                 contentScale = ContentScale.Crop,
                                 onError = { thumbFailed = true },
@@ -433,11 +436,14 @@ fun SmbGridContent(
                 var thumbFailed by remember(thumbnailModel) { mutableStateOf(false) }
                 Box(modifier = Modifier.fillMaxSize()) {
                     if (thumbnailModel != null && !thumbFailed) {
-                        AsyncImage(
-                            model = ImageRequest.Builder(context)
+                        val gridThumbRequest = remember(context, thumbnailModel) {
+                            ImageRequest.Builder(context)
                                 .data(thumbnailModel)
                                 .crossfade(false)
-                                .build(),
+                                .build()
+                        }
+                        AsyncImage(
+                            model = gridThumbRequest,
                             contentDescription = null,
                             contentScale = ContentScale.Crop,
                             onSuccess = { thumbLoaded = true },

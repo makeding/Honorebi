@@ -68,7 +68,14 @@ fun RecordChannelPane(
                     .fillMaxSize()
                     .graphicsLayer { clip = false }
             ) {
-                itemsIndexed(currentItems) { index, item ->
+                itemsIndexed(
+                    currentItems,
+                    key = { index, item ->
+                        val id = if (item is Pair<*, *>) item.second.toString() else item.toString()
+                        "${id}_$index"
+                    },
+                    contentType = { _, _ -> "record_channel_item" },
+                ) { index, item ->
                     // label: 表示名, id: キーワード(チャンネル名) または 種別(地デジ等)
                     val label =
                         if (item is Pair<*, *>) (item as Pair<String, String>).first else item.toString()

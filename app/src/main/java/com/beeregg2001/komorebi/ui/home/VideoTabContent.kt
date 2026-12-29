@@ -442,10 +442,12 @@ fun VideoTabContent(
             else groupedSeries[selectedGenre].orEmpty().asSequence()
         source.take(20).toList()
     }
+    val genreIds = remember(genreList) { genreList.map { it ?: "All" } }
+    val seriesIds = remember(seriesPreviewItems) { seriesPreviewItems.map { it.displayTitle } }
     val recentFocus = rememberVideoRowFocus(recentProgramIds, recentRowState)
     val historyFocus = rememberVideoRowFocus(historyProgramIds, historyRowState)
-    val genreFocus = rememberVideoRowFocus(genreList.map { it ?: "All" }, genreRowState)
-    val seriesFocus = rememberVideoRowFocus(seriesPreviewItems.map { it.displayTitle }, seriesRowState)
+    val genreFocus = rememberVideoRowFocus(genreIds, genreRowState)
+    val seriesFocus = rememberVideoRowFocus(seriesIds, seriesRowState)
 
     val videoTitle = stringResource(R.string.home_extra_6)
     val railHeroPreview = remember(videoTitle) {

@@ -123,9 +123,10 @@ fun RecordDetailPanel(
                     .padding(bottom = 16.dp),
                 contentAlignment = Alignment.Center
             ) {
+                val context = LocalContext.current
                 val thumbnailCacheKey = program.recordedThumbnailCacheKey(currentThumbnailUrl)
-                AsyncImage(
-                    model = ImageRequest.Builder(LocalContext.current)
+                val thumbnailRequest = remember(context, program.id, currentThumbnailUrl, thumbnailCacheKey) {
+                    ImageRequest.Builder(context)
                         .data(program.recordedThumbnailModel(currentThumbnailUrl))
                         .placeholder(com.beeregg2001.komorebi.R.drawable.dark_image)
                         .error(com.beeregg2001.komorebi.R.drawable.dark_image)
@@ -135,7 +136,10 @@ fun RecordDetailPanel(
                         .diskCacheKey(thumbnailCacheKey)
                         .memoryCachePolicy(CachePolicy.ENABLED)
                         .diskCachePolicy(CachePolicy.ENABLED)
-                        .build(),
+                        .build()
+                }
+                AsyncImage(
+                    model = thumbnailRequest,
                     contentDescription = null,
                     modifier = Modifier
                         .width(160.dp)

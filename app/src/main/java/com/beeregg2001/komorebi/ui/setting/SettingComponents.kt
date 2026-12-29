@@ -1337,7 +1337,11 @@ fun SelectionDialog(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.heightIn(max = 400.dp)
             ) {
-                itemsIndexed(options) { index, (label, value) ->
+                itemsIndexed(
+                    options,
+                    key = { index, (_, value) -> "${value}_$index" },
+                    contentType = { _, _ -> "selection_option" },
+                ) { index, (label, value) ->
                     val isSelected = value == current
                     val focusModifier =
                         if (index == targetIndex) Modifier.focusRequester(
@@ -1463,7 +1467,11 @@ fun MultiSelectionDialog(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.heightIn(max = 350.dp)
             ) {
-                itemsIndexed(options) { index, (label, value) ->
+                itemsIndexed(
+                    options,
+                    key = { index, (_, value) -> "${value}_$index" },
+                    contentType = { _, _ -> "multi_selection_option" },
+                ) { index, (label, value) ->
                     val isSelected = selections.contains(value)
                     val focusModifier =
                         if (index == 0) Modifier.focusRequester(initialFocusRequester) else Modifier

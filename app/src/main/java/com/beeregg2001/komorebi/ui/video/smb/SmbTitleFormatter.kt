@@ -17,6 +17,9 @@ object SmbTitleFormatter {
     private val dashEpisodeRegex = Regex("""\s+-\s+(\d{1,3})(?:v\d+)?(?=$|[\s._\-\[\(])""")
     private val bracketEpisodeRegex = Regex("""\[(\d{1,3})(?:v\d+)?\]""")
     private val bracketTagRegex = Regex("""\[[^\]]*\]|\([^)]*\)""")
+    private val digitsOnlyEpisodeRegex = Regex("""\d{1,3}""")
+    private val whitespaceRegex = Regex("""\s+""")
+    private val underscoreRegex = Regex("""[_]+""")
     private val ignoredNumbers = setOf(264, 265, 480, 720, 1080, 2160)
 
     fun formatTitle(fileName: String, mode: SmbTitleMode = SmbTitleMode.FRIENDLY, path: String = ""): String {
@@ -24,7 +27,7 @@ object SmbTitleFormatter {
         val stem = fileName.substringBeforeLast('.').trim()
         if (stem.isEmpty()) return fileName
 
-        if (stem.matches(Regex("""\d{1,3}"""))) {
+        if (stem.matches(digitsOnlyEpisodeRegex)) {
             val parent = path.substringBeforeLast('/', "").substringAfterLast('/')
             if (parent.isNotEmpty()) {
                 val title = java.net.URLDecoder.decode(parent.replace("+", "%2B"), "UTF-8")
@@ -43,7 +46,7 @@ object SmbTitleFormatter {
         }
 
         specialTagRegex.find(stem)?.let { match ->
-            val tag = match.groupValues[1].replace(Regex("""\s+"""), "").uppercase()
+            val tag = match.groupValues[1].replace(whitespaceRegex, "").uppercase()
             val prefix = cleanTitlePart(stem.substring(0, match.range.first))
             return if (prefix.isNotEmpty()) "$prefix $tag" else tag
         }
@@ -82,8 +85,8 @@ object SmbTitleFormatter {
         val withoutBrackets = raw.replace(bracketTagRegex, " ")
         val candidate = if (withoutBrackets.isBlank()) raw else withoutBrackets
         return candidate
-            .replace(Regex("""[_]+"""), " ")
-            .replace(Regex("""\s+"""), " ")
+            .replace(underscoreRegex, " ")
+            .replace(whitespaceRegex, " ")
             .trim()
             .trimEnd('-', '.', '・', ':')
             .trim()

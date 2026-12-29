@@ -240,8 +240,11 @@ fun RecordCapturesContent(
                                     .background(colors.surface2),
                             ) {
                                 if (imageUrl.isNotBlank()) {
+                                    val captureRequest = remember(context, imageUrl) {
+                                        ImageRequest.Builder(context).data(imageUrl).build()
+                                    }
                                     AsyncImage(
-                                        model = ImageRequest.Builder(context).data(imageUrl).build(),
+                                        model = captureRequest,
                                         contentDescription = program?.title ?: "Capture ${capture.id}",
                                         contentScale = ContentScale.Crop,
                                         modifier = Modifier.fillMaxSize(),
@@ -571,8 +574,11 @@ private fun CaptureLightboxDialog(
                 },
         ) {
             if (imageUrl.isNotBlank()) {
+                val viewerRequest = remember(context, imageUrl) {
+                    ImageRequest.Builder(context).data(imageUrl).build()
+                }
                 AsyncImage(
-                    model = ImageRequest.Builder(context).data(imageUrl).build(),
+                    model = viewerRequest,
                     contentDescription = program?.title,
                     contentScale = ContentScale.Fit,
                     modifier = Modifier

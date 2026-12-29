@@ -66,7 +66,11 @@ fun RecordSearchHistoryDropdown(
                 .focusGroup() // ★重要：グループ化してフォーカスを逃がさないようにする
                 .focusRequester(historyListFocusRequester)
         ) {
-            itemsIndexed(limitedHistory) { index, historyItem ->
+            itemsIndexed(
+                limitedHistory,
+                key = { index, historyItem -> "${historyItem}_$index" },
+                contentType = { _, _ -> "search_history_item" },
+            ) { index, historyItem ->
                 Surface(
                     onClick = { onExecuteSearch(historyItem) },
                     modifier = Modifier

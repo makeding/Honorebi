@@ -270,7 +270,6 @@ dependencies {
     // --- TV用ライブラリ ---
     // これらは BOM に含まれないため、バージョンを固定します
     implementation(libs.androidx.tv.material)
-    implementation(libs.androidx.tv.foundation)
 
     // --- Hilt ---
     implementation(libs.androidx.hilt.navigation.compose)

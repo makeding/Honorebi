@@ -58,10 +58,12 @@ data class SeriesEpisodeMatrix(
     val rows: List<SeriesEpisodeChannelRow>,
 )
 
+private val episodeRangeRegex = Regex("^(\\d+)-(\\d+)$")
+
 private fun getEpisodeSlots(context: android.content.Context, program: RecordedProgram): List<SeriesEpisodeSlot> {
     val episodeNumber = program.episodeNumber
     if (!episodeNumber.isNullOrBlank()) {
-        val range = Regex("^(\\d+)-(\\d+)$").matchEntire(episodeNumber)
+        val range = episodeRangeRegex.matchEntire(episodeNumber)
         val numbers = if (range != null) {
             val start = range.groupValues[1].toInt()
             val end = range.groupValues[2].toInt()

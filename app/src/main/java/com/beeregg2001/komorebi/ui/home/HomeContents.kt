@@ -149,7 +149,9 @@ fun HomeContents(
     var lastEditedShortcutSlot by remember { mutableStateOf<Int?>(null) }
     val rawShortcutsJson by homeViewModel.homeQuickShortcutsJson.collectAsStateWithLifecycle()
     val shortcutChannelIds = remember(rawShortcutsJson) { HomeQuickShortcuts.channelIds(rawShortcutsJson) }
-    val shortcutChannels = groupedChannels.values.flatten().distinctBy { it.id }
+    val shortcutChannels = remember(groupedChannels) {
+        groupedChannels.values.flatten().distinctBy { it.id }
+    }
     val isTifBackend = backendType == "TIF"
     val shortcutSlots = remember(rawShortcutsJson, isTifBackend, hideAppsTab, showInputSource) {
         HomeQuickShortcuts.resolveSlots(
@@ -578,6 +580,7 @@ fun HomeContents(
                     recentRecordings = recentRecordings,
                     konomiIp = konomiIp,
                     konomiPort = konomiPort,
+                    backendType = backendType,
                     getLogoUrl = getLogoUrl,
                     shouldCropLogo = shouldCropLogo,
                     leftEdgeFocusRequester = tabFocusRequester,

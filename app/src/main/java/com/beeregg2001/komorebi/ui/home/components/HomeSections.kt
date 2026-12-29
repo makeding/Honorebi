@@ -368,12 +368,15 @@ fun LastWatchedSection(
     onNextTab: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
-    val channelIds = channels.map { it.id }
+    val channelIds = remember(channels) { channels.map { it.id } }
+    val liveChannelsById = remember(groupedChannels) {
+        groupedChannels.values.flatten().associateBy { it.id }
+    }
     val rowState = rememberRestoredRowState(channelIds, focusMemory, sectionId)
 
     val restoreRequest = restoredRowRequest(channelIds, rowState, focusMemory, sectionId)
 
-    Column(modifier = Modifier.animateContentSize()) {
+    Column {
         SectionHeader(
             stringResource(R.string.home_section_1),
             Icons.Default.History,
@@ -391,10 +394,12 @@ fun LastWatchedSection(
                 ),
                 horizontalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-            itemsIndexed(channels, key = { _, it -> "ch_${it.id}" }) { index, channel ->
-                val liveChannel = remember(groupedChannels, channel.id) {
-                    groupedChannels.values.flatten().find { it.id == channel.id }
-                }
+            itemsIndexed(
+                channels,
+                key = { _, it -> "ch_${it.id}" },
+                contentType = { _, _ -> "last_watched_channel" },
+            ) { index, channel ->
+                val liveChannel = liveChannelsById[channel.id]
 
                 val specificRequester = remember { FocusRequester() }
                 LaunchedEffect(restoreRequest?.id) {
@@ -582,6 +587,7 @@ fun WatchHistorySection(
     entries: List<ContinueWatchingEntry>,
     recentRecordings: List<RecordedProgram>,
     konomiIp: String, konomiPort: String,
+    backendType: String = "KONOMITV",
     getLogoUrl: suspend (String) -> String = { "" },
     shouldCropLogo: Boolean = false,
     modifier: Modifier = Modifier,
@@ -641,7 +647,14 @@ fun WatchHistorySection(
             ) {
                 itemsIndexed(
                     entries,
-                    key = { _, it -> "cw_${it.stableId}" }) { index, entry ->
+                    key = { _, it -> "cw_${it.stableId}" },
+                    contentType = { _, entry ->
+                        when (entry) {
+                            is ContinueWatchingEntry.History -> "cw_history"
+                            is ContinueWatchingEntry.Jellyfin -> "cw_jellyfin"
+                        }
+                    },
+                ) { index, entry ->
                     val specificRequester = remember { FocusRequester() }
                     LaunchedEffect(restoreRequest?.id) {
                         if (restoreRequest?.section == sectionId &&
@@ -681,6 +694,7 @@ fun WatchHistorySection(
                                 matchedProgram = matchedProgram,
                                 konomiIp = konomiIp,
                                 konomiPort = konomiPort,
+                                backendType = backendType,
                                 getLogoUrl = getLogoUrl,
                                 shouldCropLogo = shouldCropLogo,
                                 timeFormat = timeFormat,

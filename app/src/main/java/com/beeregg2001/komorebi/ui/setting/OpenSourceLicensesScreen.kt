@@ -750,7 +750,11 @@ fun OpenSourceLicensesScreen(onBack: () -> Unit) {
                 contentPadding = PaddingValues(start = 8.dp, top = 8.dp, end = 8.dp, bottom = 32.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                itemsIndexed(ossLibraries) { index, lib ->
+                itemsIndexed(
+                    ossLibraries,
+                    key = { index, lib -> "${lib.name}_$index" },
+                    contentType = { _, _ -> "oss_library" },
+                ) { index, lib ->
                     var isFocused by remember { mutableStateOf(false) }
                     Surface(
                         onClick = { textFocusRequester.requestFocus() },

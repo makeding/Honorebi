@@ -36,17 +36,22 @@ fun ChannelLogo(
 
     val contentScale = if (isKonomiMode) ContentScale.Crop else ContentScale.Fit
 
+    val context = LocalContext.current
+    val imageRequest = remember(context, logoUrl) {
+        ImageRequest.Builder(context)
+            .data(logoUrl)
+            // ★最適化: TVデバイスで激しい処理落ちを引き起こすcrossfadeを無効化
+            .crossfade(false)
+            .build()
+    }
+
     Box(
         modifier = modifier.background(backgroundColor),
         contentAlignment = Alignment.Center
     ) {
         AsyncImage(
             imageLoader = imageLoader,
-            model = ImageRequest.Builder(LocalContext.current)
-                .data(logoUrl)
-                // ★最適化: TVデバイスで激しい処理落ちを引き起こすcrossfadeを無効化
-                .crossfade(false)
-                .build(),
+            model = imageRequest,
             contentDescription = null,
             modifier = Modifier.fillMaxSize(),
             contentScale = contentScale
