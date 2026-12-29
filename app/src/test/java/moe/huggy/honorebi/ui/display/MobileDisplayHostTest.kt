@@ -5,8 +5,11 @@ import android.content.pm.PackageManager
 import android.hardware.display.DisplayManager
 import android.view.Display
 import android.view.KeyEvent
+import android.view.View
 import android.view.Window
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.enableEdgeToEdge
 import androidx.compose.material3.Text
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -106,29 +109,41 @@ class MobileDisplayHostTest {
     @Suppress("DEPRECATION")
     @Test fun unplugCancelsHeldInputAndRestoresTheMobileDestination() {
         val id = attachDisplay()
+        val window = compose.activity.window
+        compose.runOnUiThread {
+            val transparent = SystemBarStyle.auto(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
+            compose.activity.enableEdgeToEdge(statusBarStyle = transparent, navigationBarStyle = transparent)
+        }
         showMobile()
         label(R.string.mobile_keep_touch_mode).performClick()
         action(R.string.appstrings_settings_title).performClick()
+        val before = compose.onNodeWithText("SETTINGS").fetchSemanticsNode().boundsInRoot
+        val layoutFlags = View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+        fun assertEdgeToEdge() {
+            assertEquals(layoutFlags, window.decorView.systemUiVisibility and layoutFlags)
+            assertEquals(android.graphics.Color.TRANSPARENT, window.statusBarColor)
+            assertEquals(android.graphics.Color.TRANSPARENT, window.navigationBarColor)
+        }
         val events = mutableListOf<KeyEvent>()
         val callback = object : Window.Callback by compose.activity {
             override fun dispatchKeyEvent(event: KeyEvent) = events.add(event)
         }
         val input = RemoteInputDispatcher { callback }
-        val window = compose.activity.window
         compose.runOnIdle {
-            window.statusBarColor = android.graphics.Color.MAGENTA
+            assertEdgeToEdge()
             session.begin(id, "Studio Display").attach(input)
         }
         compose.onNodeWithText("Studio Display").assertIsDisplayed()
         compose.onNodeWithText("SETTINGS").assertDoesNotExist()
         compose.runOnIdle {
-            assertEquals(android.graphics.Color.TRANSPARENT, window.statusBarColor)
+            assertEdgeToEdge()
             input.press(RemoteKey.RIGHT)
             ShadowDisplayManager.removeDisplay(id)
         }
         compose.onNodeWithText("SETTINGS").assertIsDisplayed()
+        assertEquals(before, compose.onNodeWithText("SETTINGS").fetchSemanticsNode().boundsInRoot)
         compose.runOnIdle {
-            assertEquals(android.graphics.Color.MAGENTA, window.statusBarColor)
+            assertEdgeToEdge()
             assertNull(session.current)
             assertTrue(events.last().isCanceled)
             assertFalse(input.release(RemoteKey.RIGHT))

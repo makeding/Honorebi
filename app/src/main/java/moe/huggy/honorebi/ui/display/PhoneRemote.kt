@@ -25,7 +25,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
@@ -53,7 +52,6 @@ private const val REMOTE_IDLE_MS = 15_000L
 @RequiresApi(Build.VERSION_CODES.O)
 @Composable
 internal fun PhoneRemote(name: String, input: RemoteInputDispatcher?, audio: PlaybackAudioOutput, onDisconnect: () -> Unit) {
-    RemoteStatusBar()
     var gestures by rememberSaveable { mutableStateOf(false) }
     var blank by remember { mutableStateOf(false) }
     var resumed by remember { mutableStateOf(false) }
@@ -193,30 +191,6 @@ private fun BlankPhoneScreen(onWake: () -> Unit) {
             .semantics { contentDescription = wake }
             .clickable(interactionSource = null, indication = null, onClick = onWake),
     )
-}
-
-@Suppress("DEPRECATION")
-@RequiresApi(Build.VERSION_CODES.O)
-@Composable
-private fun RemoteStatusBar() {
-    val window = LocalActivity.current?.window ?: return
-    val darkIcons = MaterialTheme.colorScheme.background.luminance() > 0.5f
-    DisposableEffect(window, darkIcons) {
-        val bars = WindowCompat.getInsetsController(window, window.decorView)
-        val previousColor = window.statusBarColor
-        val previousContrast = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && window.isStatusBarContrastEnforced
-        val previousIcons = bars.isAppearanceLightStatusBars
-        WindowCompat.setDecorFitsSystemWindows(window, false)
-        window.statusBarColor = android.graphics.Color.TRANSPARENT
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) window.isStatusBarContrastEnforced = false
-        bars.isAppearanceLightStatusBars = darkIcons
-        onDispose {
-            bars.isAppearanceLightStatusBars = previousIcons
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) window.isStatusBarContrastEnforced = previousContrast
-            window.statusBarColor = previousColor
-            WindowCompat.setDecorFitsSystemWindows(window, true)
-        }
-    }
 }
 
 @Composable
