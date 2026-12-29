@@ -6,11 +6,14 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AlertDialogDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -72,10 +75,15 @@ internal fun RemoteDialog(
     properties: DialogProperties = DialogProperties(),
     content: @Composable () -> Unit,
 ) {
+    // The dialog owns a separate Compose view; retain the TV window's logical size.
+    val density = LocalDensity.current
+    val configuration = LocalConfiguration.current
     Dialog(onDismissRequest, properties) {
         RegisterDialogWindow()
-        Box(Modifier.remoteConfirmBoundary(LocalRemoteInputHost.current), propagateMinConstraints = true) {
-            content()
+        CompositionLocalProvider(LocalDensity provides density, LocalConfiguration provides configuration) {
+            Box(Modifier.remoteConfirmBoundary(LocalRemoteInputHost.current), propagateMinConstraints = true) {
+                content()
+            }
         }
     }
 }

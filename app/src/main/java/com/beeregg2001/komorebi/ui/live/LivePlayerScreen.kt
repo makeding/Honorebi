@@ -2,6 +2,8 @@
 
 package com.beeregg2001.komorebi.ui.live
 
+import moe.huggy.honorebi.ui.mobile.mobileBroadcastViewport
+
 import com.beeregg2001.komorebi.ui.player.PlaybackLoadingNotice
 
 import moe.huggy.honorebi.media.live.LivePlaybackSession
@@ -993,7 +995,7 @@ fun LivePlayerScreen(
                 modifier = mainPlayerModifier
                     .then(
                         if (mobile != null && mainResizeMode == AspectRatioFrameLayout.RESIZE_MODE_FILL)
-                            Modifier.wrapContentSize().aspectRatio(16f / 9f) else Modifier
+                            Modifier.mobileBroadcastViewport() else Modifier
                     )
                     .playerCropTransform(ps.crop)
                     .focusRequester(mainFocusRequester)

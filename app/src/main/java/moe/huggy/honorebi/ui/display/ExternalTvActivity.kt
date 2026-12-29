@@ -23,7 +23,6 @@ import androidx.media3.common.util.UnstableApi
 import com.beeregg2001.komorebi.navigation.DeepLinkDispatcher
 import com.beeregg2001.komorebi.ui.main.MainRootScreen
 import com.beeregg2001.komorebi.ui.screensaver.ScreensaverInteractionTracker
-import com.beeregg2001.komorebi.ui.theme.KomorebiTheme
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 import kotlinx.coroutines.flow.first
@@ -113,7 +112,7 @@ internal class ExternalTvActivity : AppCompatActivity() {
                 LocalRemoteInputHost provides host,
                 LocalPlaybackAudioOutput provides connection.audio,
             ) {
-                KomorebiTheme {
+                ExternalTvLayout {
                     MainRootScreen(
                         channelViewModel = hiltViewModel(),
                         epgViewModel = hiltViewModel(),

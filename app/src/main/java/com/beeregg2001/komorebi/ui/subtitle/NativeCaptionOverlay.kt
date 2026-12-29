@@ -1,5 +1,8 @@
 package com.beeregg2001.komorebi.ui.subtitle
 
+import moe.huggy.honorebi.ui.mobile.LocalMobilePlayer
+import moe.huggy.honorebi.ui.mobile.mobileBroadcastViewport
+
 import com.beeregg2001.komorebi.media.subtitle.NativeCaptionCue
 import com.beeregg2001.komorebi.media.subtitle.NativeCaptionImage
 import com.beeregg2001.komorebi.media.subtitle.NativeCaptionRegion
@@ -150,7 +153,8 @@ fun NativeCaptionOverlay(
         avoidanceObstacles.map { it.translate(-origin) }
     }
     val drawCache = remember(cue) { NativeCaptionDrawCache(cue) }
-    Canvas(modifier = modifier.onGloballyPositioned { origin = it.positionInRoot() }) {
+    val viewport = if (LocalMobilePlayer.current != null) modifier.mobileBroadcastViewport() else modifier
+    Canvas(modifier = viewport.onGloballyPositioned { origin = it.positionInRoot() }) {
         if (!visible || cue == null) return@Canvas
         val resolvedProgress = avoidanceProgressProvider?.invoke() ?: avoidanceProgress
         drawCache.get(size, localObstacles, resolvedProgress).forEach { draw ->

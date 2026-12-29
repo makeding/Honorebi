@@ -36,6 +36,9 @@ internal class MobilePlayerMode(
 
 internal val LocalMobilePlayer = compositionLocalOf<MobilePlayerMode?> { null }
 
+/** Both the broadcast video plane and its ARIB overlays use this centered viewport. */
+internal fun Modifier.mobileBroadcastViewport(): Modifier = wrapContentSize().aspectRatio(16f / 9f)
+
 @Composable
 internal fun MobilePlayerControls(
     mode: MobilePlayerMode,
