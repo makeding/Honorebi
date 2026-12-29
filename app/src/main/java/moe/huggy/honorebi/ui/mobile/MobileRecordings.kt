@@ -27,7 +27,10 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringArrayResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.paging.LoadState
 import androidx.paging.filter
@@ -174,21 +177,69 @@ internal fun MobileRecordings(
         if (refresh is LoadState.Error) MobileError(userFacingFailure(refresh.error, "RECORDINGS").message, programs::retry)
         if (refresh is LoadState.NotLoading && programs.itemCount == 0) Text(stringResource(R.string.mobile_empty), Modifier.padding(16.dp))
         key(category, search, channelId, genre, weekday, order) {
-            LazyVerticalGrid(if (list) GridCells.Fixed(1) else GridCells.Adaptive(170.dp), contentPadding = PaddingValues(8.dp)) {
+            LazyVerticalGrid(
+                columns = if (list) GridCells.Fixed(1) else GridCells.Adaptive(170.dp),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(if (list) 4.dp else 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
                 items(programs.itemCount) { index ->
                     val program = programs[index] ?: return@items
                     val url = program.directThumbnailUrl ?: program.apiThumbnailUrl ?: UrlBuilder.getThumbnailUrl(caps.backend, ip, port, program.id.toString())
                     val image = program.recordedThumbnailModel(url)
-                    val modifier = Modifier.padding(4.dp).clickable { detail = program }
+                    val progress = if (program.playbackPosition > 0.0 && program.recordedVideo.duration > 0.0) {
+                        (program.playbackPosition / program.recordedVideo.duration).toFloat().coerceIn(0f, 1f)
+                    } else 0f
+                    val meta = listOfNotNull(
+                        program.channel?.name?.takeIf { it.isNotBlank() },
+                        mobileTime(program.startTime).takeIf { it.isNotBlank() },
+                    ).joinToString(" · ")
                     if (list) ListItem(
-                        headlineContent = { Text(program.title) },
-                        supportingContent = { Text(mobileTime(program.startTime)) },
-                        leadingContent = { AsyncImage(image, null, Modifier.size(96.dp, 54.dp)) },
-                        modifier = modifier,
-                    ) else Column(modifier) {
-                        AsyncImage(image, null, Modifier.fillMaxWidth().aspectRatio(16f / 9f))
-                        Text(program.title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        Text(mobileTime(program.startTime), style = MaterialTheme.typography.bodySmall)
+                        headlineContent = { Text(program.title, maxLines = 2, overflow = TextOverflow.Ellipsis) },
+                        supportingContent = { if (meta.isNotEmpty()) Text(meta, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        leadingContent = {
+                            Surface(shape = RoundedCornerShape(6.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
+                                Box(Modifier.size(104.dp, 58.dp)) {
+                                    AsyncImage(image, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                                    if (progress > 0f) {
+                                        LinearProgressIndicator(
+                                            progress = { progress },
+                                            modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth().height(3.dp),
+                                        )
+                                    }
+                                }
+                            }
+                        },
+                        modifier = Modifier.clickable { detail = program },
+                    ) else Column(Modifier.clickable { detail = program }) {
+                        Surface(shape = RoundedCornerShape(8.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
+                            Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f)) {
+                                AsyncImage(image, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                                if (progress > 0f) {
+                                    LinearProgressIndicator(
+                                        progress = { progress },
+                                        modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth().height(3.dp),
+                                    )
+                                }
+                            }
+                        }
+                        Text(
+                            program.title,
+                            modifier = Modifier.padding(top = 6.dp),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        if (meta.isNotEmpty()) {
+                            Text(
+                                meta,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
                     }
                 }
                 item(span = { GridItemSpan(maxLineSpan) }) {

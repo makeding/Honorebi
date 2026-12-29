@@ -16,6 +16,7 @@ import moe.huggy.honorebi.data.BackendCapabilities
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.outlined.LiveTv
+import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Tv
 import androidx.compose.material.icons.outlined.Settings
@@ -159,14 +160,47 @@ internal fun MobileScaffold(
                             Icon(Icons.Outlined.Refresh, stringResource(R.string.appstrings_button_retry))
                         }
                     }
-                    if (switchProfile != null) IconButton(onClick = switchProfile) {
-                        Icon(Icons.Outlined.AccountCircle, stringResource(R.string.profile_settings_switch))
-                    }
-                    auxiliary.filterNot { it == selected }.forEach { page ->
-                        IconButton(onClick = { open(page) }) { Icon(page.icon, stringResource(page.title)) }
-                    }
-                    if (!rail && openDisplay != null) IconButton(onClick = openDisplay) {
-                        Icon(Icons.Outlined.Tv, stringResource(R.string.output_start))
+                    if (rail) {
+                        if (switchProfile != null) IconButton(onClick = switchProfile) {
+                            Icon(Icons.Outlined.AccountCircle, stringResource(R.string.profile_settings_switch))
+                        }
+                        auxiliary.filterNot { it == selected }.forEach { page ->
+                            IconButton(onClick = { open(page) }) { Icon(page.icon, stringResource(page.title)) }
+                        }
+                    } else {
+                        val menuPages = auxiliary.filterNot { it == selected }
+                        val hasOverflow = menuPages.isNotEmpty() || switchProfile != null || openDisplay != null
+                        if (hasOverflow) {
+                            var menuOpen by remember { mutableStateOf(false) }
+                            Box {
+                                IconButton(onClick = { menuOpen = true }) {
+                                    Icon(Icons.Outlined.MoreVert, stringResource(R.string.appstrings_settings_title))
+                                }
+                                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                                    menuPages.forEach { page ->
+                                        DropdownMenuItem(
+                                            text = { Text(stringResource(page.title)) },
+                                            leadingIcon = { Icon(page.icon, null) },
+                                            onClick = { menuOpen = false; open(page) },
+                                        )
+                                    }
+                                    if (switchProfile != null) {
+                                        DropdownMenuItem(
+                                            text = { Text(stringResource(R.string.profile_settings_switch)) },
+                                            leadingIcon = { Icon(Icons.Outlined.AccountCircle, null) },
+                                            onClick = { menuOpen = false; switchProfile() },
+                                        )
+                                    }
+                                    if (openDisplay != null) {
+                                        DropdownMenuItem(
+                                            text = { Text(stringResource(R.string.output_start)) },
+                                            leadingIcon = { Icon(Icons.Outlined.Tv, null) },
+                                            onClick = { menuOpen = false; openDisplay() },
+                                        )
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
                 Box(Modifier.weight(1f).fillMaxWidth()) {

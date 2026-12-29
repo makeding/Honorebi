@@ -7,15 +7,16 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -94,20 +95,27 @@ internal fun MobileHome(
                     UrlBuilder.getThumbnailUrl(backend, ip, port, program.id.toString())
                 val position = playbackResumePositionMs(program, history)
                 Column(Modifier.width(208.dp).clickable(enabled = program.isPlayableForBrowse()) { onRecording(program) }) {
-                    Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceVariant) {
+                    Surface(shape = RoundedCornerShape(10.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
                         Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f)) {
                             AsyncImage(program.recordedThumbnailModel(image), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                             if (position > 0 && program.recordedVideo.duration > 0) {
                                 LinearProgressIndicator(
                                     progress = { (position / (program.recordedVideo.duration * 1000)).toFloat().coerceIn(0f, 1f) },
-                                    modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth(),
+                                    modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth().height(3.dp),
                                 )
                             }
                         }
                     }
-                    Text(program.title, Modifier.padding(top = 8.dp), style = MaterialTheme.typography.titleSmall,
-                        maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    program.channel?.let { Text(it.name, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    Text(program.title, Modifier.padding(top = 6.dp), style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    val meta = listOfNotNull(
+                        program.channel?.name?.takeIf { it.isNotBlank() },
+                        mobileTime(program.startTime).takeIf { it.isNotBlank() },
+                    ).joinToString(" · ")
+                    if (meta.isNotEmpty()) {
+                        Text(meta, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
                 }
             }
         }
@@ -128,20 +136,12 @@ internal fun MobileHome(
             SectionTitle(R.string.home_tab_on_air) { select(MobileDestination.LIVE) }
             LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 items(stations, key = { it.id }) { station ->
-                    Surface(onClick = { onLive(station) }, shape = MaterialTheme.shapes.medium) {
-                        Column(Modifier.width(232.dp).padding(14.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                val logo = logos.logoUrlFor(station)
-                                if (logo.isNotBlank()) AsyncImage(logo, null, Modifier.size(44.dp, 28.dp))
-                                Text(station.name, Modifier.weight(1f).padding(horizontal = 6.dp), maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelLarge)
-                                Icon(Icons.Default.PlayArrow, stringResource(R.string.video_play), tint = MaterialTheme.colorScheme.primary)
-                            }
-                            Text(station.programPresent?.title ?: stringResource(R.string.appstrings_program_info_none),
-                                Modifier.padding(top = 10.dp), style = MaterialTheme.typography.titleSmall,
-                                minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        }
-                    }
+                    LiveChannelCard(
+                        channel = station,
+                        logoUrl = logos.logoUrlFor(station),
+                        modifier = Modifier.width(268.dp),
+                        onClick = { onLive(station) },
+                    )
                 }
             }
         }
@@ -158,7 +158,13 @@ internal fun MobileHome(
                     headlineContent = { Text(program.title) },
                     supportingContent = { Text(program.description, maxLines = 2, overflow = TextOverflow.Ellipsis) },
                     leadingContent = program.gguideImageUrl?.let { url ->
-                        @Composable { AsyncImage(url, null, Modifier.size(88.dp, 56.dp), contentScale = ContentScale.Crop) }
+                        @Composable {
+                            AsyncImage(
+                                url, null,
+                                Modifier.size(88.dp, 50.dp).clip(RoundedCornerShape(6.dp)),
+                                contentScale = ContentScale.Crop,
+                            )
+                        }
                     },
                 )
             }
@@ -188,8 +194,8 @@ private fun pickupTime(program: EpgProgram): String =
 
 @Composable
 private fun SectionTitle(@StringRes title: Int, more: (() -> Unit)? = null) {
-    Row(Modifier.padding(start = 16.dp, end = 8.dp, top = 12.dp).heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(stringResource(title), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+    Row(Modifier.padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 4.dp).heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(stringResource(title), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
         if (more != null) TextButton(onClick = more) { Text(stringResource(R.string.home_ui_27)) }
     }
 }

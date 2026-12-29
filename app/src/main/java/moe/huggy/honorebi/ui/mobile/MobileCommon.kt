@@ -1,21 +1,28 @@
 package moe.huggy.honorebi.ui.mobile
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -23,13 +30,17 @@ import coil.compose.AsyncImage
 import com.beeregg2001.komorebi.R
 import com.beeregg2001.komorebi.data.model.*
 import com.beeregg2001.komorebi.viewmodel.*
+import java.time.Duration
+import java.time.OffsetDateTime
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 
 @Composable
 internal fun ChoiceStrip(options: List<String>, selected: Int, onSelect: (Int) -> Unit) {
-    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp),
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         options.forEachIndexed { index, title ->
-            FilterChip(selected == index, { onSelect(index) }, label = { Text(title) })
+            FilterChip(selected == index, { onSelect(index) }, label = { Text(title, maxLines = 1) })
         }
     }
 }
@@ -37,17 +48,133 @@ internal fun ChoiceStrip(options: List<String>, selected: Int, onSelect: (Int) -
 @Composable
 internal fun MobileSearch(query: String, change: (String) -> Unit, search: (String) -> Unit, clear: () -> Unit) {
     OutlinedTextField(
-        query, change, Modifier.fillMaxWidth().padding(horizontal = 12.dp), singleLine = true,
-        label = { Text(stringResource(R.string.mobile_search)) },
+        value = query,
+        onValueChange = change,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
+        singleLine = true,
+        shape = RoundedCornerShape(12.dp),
+        placeholder = { Text(stringResource(R.string.mobile_search), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
         keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search),
         keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { search(query) }),
         trailingIcon = {
-            Row {
-                if (query.isNotEmpty()) IconButton(onClick = clear) { Icon(Icons.Outlined.Clear, stringResource(R.string.components_close)) }
-                IconButton(onClick = { search(query) }) { Icon(Icons.Outlined.Search, stringResource(R.string.mobile_search)) }
+            if (query.isNotEmpty()) IconButton(onClick = clear) {
+                Icon(Icons.Outlined.Clear, stringResource(R.string.components_close))
             }
         },
     )
+}
+
+@Composable
+internal fun LiveChannelCard(
+    channel: Channel,
+    logoUrl: String,
+    modifier: Modifier = Modifier,
+    showNext: Boolean = false,
+    onClick: () -> Unit,
+) {
+    val present = channel.programPresent
+    val following = channel.programFollowing
+    val progress = remember(present?.startTime, present?.endTime) {
+        if (present != null) mobileProgramProgress(present.startTime, present.endTime) else 0f
+    }
+    val timeRange = remember(present?.startTime, present?.endTime) {
+        if (present != null) mobileProgramTimeRange(present.startTime, present.endTime) else ""
+    }
+    Surface(
+        onClick = onClick,
+        modifier = modifier,
+        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+    ) {
+        Column(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Surface(
+                        modifier = Modifier.size(44.dp, 26.dp),
+                        shape = RoundedCornerShape(4.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant,
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            if (logoUrl.isNotBlank()) {
+                                AsyncImage(logoUrl, null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+                            } else {
+                                Text(
+                                    channel.channelNumber,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    maxLines = 1,
+                                )
+                            }
+                        }
+                    }
+                    Column(Modifier.weight(1f).padding(horizontal = 8.dp)) {
+                        Text(
+                            channel.name,
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        val meta = buildList {
+                            channel.jikkyoForce?.let { add("勢い $it") }
+                            channel.viewerCount?.let { add("視聴 $it") }
+                        }.joinToString(" · ")
+                        if (meta.isNotEmpty()) {
+                            Text(
+                                meta,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                    Icon(
+                        Icons.Default.PlayArrow,
+                        stringResource(R.string.video_play),
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+                Text(
+                    present?.let { decorateLiveProgramTitle(it.title, it, channel.hasPaidProgram) }
+                        ?: stringResource(R.string.appstrings_program_info_none),
+                    modifier = Modifier.padding(top = 8.dp),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Medium,
+                    minLines = 2,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (timeRange.isNotEmpty()) {
+                    Text(
+                        timeRange,
+                        modifier = Modifier.padding(top = 2.dp),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                    )
+                }
+                if (showNext && following != null) {
+                    Text(
+                        "NEXT: ${decorateLiveProgramTitle(following.title, following, channel.hasPaidProgram)}",
+                        modifier = Modifier.padding(top = 4.dp),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+            LinearProgressIndicator(
+                progress = { progress },
+                modifier = Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(bottomStart = 12.dp, bottomEnd = 12.dp)),
+                trackColor = MaterialTheme.colorScheme.surfaceVariant,
+            )
+        }
+    }
 }
 
 @Composable
@@ -82,5 +209,24 @@ internal fun MobileField(value: String, label: String, change: (String) -> Unit)
     OutlinedTextField(value, change, Modifier.fillMaxWidth(), label = { Text(label) }, singleLine = true)
 }
 
-internal fun mobileTime(iso: String): String = java.time.OffsetDateTime.parse(iso)
-    .atZoneSameInstant(java.time.ZoneId.systemDefault()).format(java.time.format.DateTimeFormatter.ofPattern("M/d HH:mm"))
+internal fun mobileTime(iso: String): String = runCatching {
+    OffsetDateTime.parse(iso)
+        .atZoneSameInstant(ZoneId.systemDefault())
+        .format(DateTimeFormatter.ofPattern("M/d HH:mm"))
+}.getOrDefault("")
+
+internal fun mobileProgramTimeRange(startIso: String, endIso: String): String = runCatching {
+    val zone = ZoneId.systemDefault()
+    val formatter = DateTimeFormatter.ofPattern("HH:mm")
+    val start = OffsetDateTime.parse(startIso).atZoneSameInstant(zone).format(formatter)
+    val end = OffsetDateTime.parse(endIso).atZoneSameInstant(zone).format(formatter)
+    "$start - $end"
+}.getOrDefault("")
+
+internal fun mobileProgramProgress(startIso: String, endIso: String): Float = runCatching {
+    val start = OffsetDateTime.parse(startIso).toInstant()
+    val end = OffsetDateTime.parse(endIso).toInstant()
+    val totalMs = Duration.between(start, end).toMillis()
+    if (totalMs <= 0L) 0f
+    else (Duration.between(start, java.time.Instant.now()).toMillis().toFloat() / totalMs.toFloat()).coerceIn(0f, 1f)
+}.getOrDefault(0f)

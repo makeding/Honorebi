@@ -12,12 +12,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import coil.compose.AsyncImage
 import com.beeregg2001.komorebi.R
 import com.beeregg2001.komorebi.data.model.Channel
 import com.beeregg2001.komorebi.data.model.RecordedProgram
@@ -35,7 +35,20 @@ internal fun MobileCatalogue(
     onRecording: (RecordedProgram) -> Unit,
 ) {
     val live = page == MobileDestination.LIVE
-    val stations = remember(grouped) { grouped.values.flatten().distinctBy { it.id } }
+    val types = remember(grouped) { grouped.keys.toList() }
+    var selectedTypeIndex by rememberSaveable { mutableIntStateOf(0) }
+    val showAllTypes = types.size > 1
+    val filterOptions = if (showAllTypes) listOf(stringResource(R.string.mobile_all)) + types else types
+    val clampedIndex = selectedTypeIndex.coerceIn(0, (filterOptions.size - 1).coerceAtLeast(0))
+    val stations = remember(grouped, clampedIndex, showAllTypes, types) {
+        val list = if (showAllTypes && clampedIndex == 0) {
+            grouped.values.flatten()
+        } else {
+            val key = types.getOrNull(if (showAllTypes) clampedIndex - 1 else clampedIndex)
+            key?.let { grouped[it] }.orEmpty()
+        }
+        list.distinctBy { it.id }
+    }
     val loading by (if (live) channels.isLoading else channels.isRecordingLoading).collectAsStateWithLifecycle()
     val failed by channels.connectionError.collectAsStateWithLifecycle()
     val logos by channels.channelLogoUrls.collectAsStateWithLifecycle()
@@ -54,6 +67,9 @@ internal fun MobileCatalogue(
     }
     Column(Modifier.fillMaxSize()) {
         if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
+        if (live && showAllTypes) {
+            ChoiceStrip(filterOptions, clampedIndex) { selectedTypeIndex = it }
+        }
         if (if (live) stations.isEmpty() else recent.isEmpty()) {
             if (!loading) MobileMessage(
                 when {
@@ -68,22 +84,17 @@ internal fun MobileCatalogue(
         }
         LazyVerticalGrid(
             columns = GridCells.Adaptive(320.dp),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             if (live) {
                 items(stations, key = { it.id }) { channel ->
-                    val logo = logos.logoUrlFor(channel)
-                    ListItem(
-                        modifier = Modifier.clickable { onLive(channel) },
-                        overlineContent = { Text(channel.name) },
-                        headlineContent = { Text(channel.programPresent?.title ?: stringResource(R.string.appstrings_program_info_none)) },
-                        leadingContent = {
-                            if (logo.isNotEmpty()) AsyncImage(logo, null, Modifier.size(48.dp))
-                            else Text(channel.channelNumber, color = MaterialTheme.colorScheme.primary)
-                        },
-                        trailingContent = { Icon(Icons.Outlined.PlayArrow, null) },
+                    LiveChannelCard(
+                        channel = channel,
+                        logoUrl = logos.logoUrlFor(channel),
+                        showNext = true,
+                        onClick = { onLive(channel) },
                     )
                 }
             } else {

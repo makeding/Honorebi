@@ -59,7 +59,6 @@ internal fun MobileSettings(
             Modifier.widthIn(max = 680.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Text(stringResource(R.string.appstrings_settings_title), style = MaterialTheme.typography.headlineMedium)
             Text(profile.name, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
             if (profile.isOwner) {
                 ListItem(
