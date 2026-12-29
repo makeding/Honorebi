@@ -11,8 +11,70 @@
 namespace {
 
 constexpr int ASS_STYLE_MODE_ARIB = 3;
+constexpr uint32_t ARIB_BOX_COLOR = 0x00000070;
 constexpr double ARIB_SAFE_BOTTOM_MARGIN_FRACTION = 0.085;
 constexpr double MAX_NORMAL_DIALOGUE_MARGIN_FRACTION = 0.25;
+
+struct InkRows {
+    int top;
+    int bottom; // exclusive
+};
+
+// libass bitmaps include transparent rasterizer padding. Measure the visible
+// edges at half coverage, independently of the layer's display opacity.
+InkRows inkRows(const ASS_Image &image) {
+    if (!image.w || !image.h) return {image.dst_y, image.dst_y};
+    auto covered = [&](int y) {
+        const auto *row = image.bitmap + y * image.stride;
+        return std::any_of(row, row + image.w, [](uint8_t alpha) { return alpha >= 128; });
+    };
+    int top = 0, bottom = image.h;
+    while (top < bottom && !covered(top)) ++top;
+    while (bottom > top && !covered(bottom - 1)) --bottom;
+    return {image.dst_y + top, image.dst_y + bottom};
+}
+
+// BorderStyle 3 centers the font's ascent/descent box, not its painted glyphs.
+// libass emits each event's outlines first, then its text runs in line order.
+// Keep a shared baseline across inline style changes and leave the box fixed.
+std::vector<int> aribTextOffsets(const ASS_Image *images) {
+    std::vector<int> offsets;
+    for (const ASS_Image *image = images; image;) {
+        if (image->type != ASS_Image::IMAGE_TYPE_OUTLINE || image->color != ARIB_BOX_COLOR) {
+            offsets.push_back(0);
+            image = image->next;
+            continue;
+        }
+        const auto *firstBox = image;
+        while (image && image->type == ASS_Image::IMAGE_TYPE_OUTLINE) {
+            offsets.push_back(0);
+            image = image->next;
+        }
+        const auto *firstText = image;
+        for (auto *outline = firstBox; outline != firstText; outline = outline->next) {
+            if (!image || image->type != ASS_Image::IMAGE_TYPE_CHARACTER) break;
+            if (outline->color != ARIB_BOX_COLOR) continue;
+            const auto bounds = inkRows(*outline);
+            InkRows text{bounds.bottom, bounds.top};
+            const auto start = offsets.size();
+            while (image && image->type == ASS_Image::IMAGE_TYPE_CHARACTER) {
+                const auto rows = inkRows(*image);
+                if (rows.top < bounds.top || rows.bottom > bounds.bottom) break;
+                if (rows.top < rows.bottom) {
+                    text.top = std::min(text.top, rows.top);
+                    text.bottom = std::max(text.bottom, rows.bottom);
+                }
+                offsets.push_back(0);
+                image = image->next;
+            }
+            if (text.top < text.bottom) {
+                const int dy = (bounds.top + bounds.bottom - text.top - text.bottom) / 2;
+                std::fill(offsets.begin() + start, offsets.end(), dy);
+            }
+        }
+    }
+    return offsets;
+}
 
 bool startsWithTag(const char *p, const char *tag) {
     const size_t len = std::strlen(tag);
@@ -261,7 +323,7 @@ Java_com_beeregg2001_komorebi_NativeLib_setAssStyle(JNIEnv *, jobject, jlong han
     if (styleMode == 3 || styleMode == 4) {
         style.PrimaryColour = 0xFFFFFF00;
         style.SecondaryColour = 0xFFFFFF00;
-        style.OutlineColour = styleMode == 3 ? 0x00000070 : 0x00000052;
+        style.OutlineColour = styleMode == ASS_STYLE_MODE_ARIB ? ARIB_BOX_COLOR : 0x00000052;
         style.BackColour = 0x00000000;
         overrideFlags |= ASS_OVERRIDE_BIT_COLORS;
     }
@@ -290,10 +352,13 @@ Java_com_beeregg2001_komorebi_NativeLib_renderAss(JNIEnv *env, jobject, jlong ha
     std::memset(pixels, 0, info.stride * info.height);
     ass_set_frame_size(ctx->renderer, info.width, info.height);
     ASS_Image *images = ass_render_frame(ctx->renderer, ctx->track, timeMs, nullptr);
+    const auto textOffsets = ctx->styleMode == ASS_STYLE_MODE_ARIB
+        ? aribTextOffsets(images) : std::vector<int>{};
     jint *shifts = images ? env->GetIntArrayElements(offsets, nullptr) : nullptr;
     int index = 0;
     for (ASS_Image *image = images; image; image = image->next) {
-        const int shift = shifts[index++];
+        const int shift = shifts[index] - (textOffsets.empty() ? 0 : textOffsets[index]);
+        ++index;
         const int red = image->color >> 24;
         const int green = (image->color >> 16) & 255;
         const int blue = (image->color >> 8) & 255;
