@@ -45,10 +45,10 @@ internal fun resolveMainRootBackAction(state: MainRootState): MainRootBackAction
     state.epgSelectedProgram != null -> MainRootBackAction.DISMISS_EPG_SELECTED_PROGRAM
     state.selectedReserve != null -> MainRootBackAction.DISMISS_SELECTED_RESERVE
     state.isEpgJumpMenuOpen -> MainRootBackAction.DISMISS_EPG_JUMP_MENU
-    state.isSmbLibraryOpen -> MainRootBackAction.CLOSE_SMB_LIBRARY
-    state.isOnAirOpen -> MainRootBackAction.CLOSE_ON_AIR
-    state.isRecordListOpen -> MainRootBackAction.CLOSE_RECORD_LIST
-    state.isSeriesListOpen -> MainRootBackAction.CLOSE_SERIES_LIST
+    state.activeSubScreen == RootSubScreen.SmbLibrary -> MainRootBackAction.CLOSE_SMB_LIBRARY
+    state.activeSubScreen == RootSubScreen.OnAir -> MainRootBackAction.CLOSE_ON_AIR
+    state.activeSubScreen is RootSubScreen.RecordList -> MainRootBackAction.CLOSE_RECORD_LIST
+    state.activeSubScreen == RootSubScreen.SeriesList -> MainRootBackAction.CLOSE_SERIES_LIST
     state.playbackState.isPlaybackActive && state.playbackState.isMiniPlayerMode -> MainRootBackAction.HANDLE_PLAYBACK_BACK
     state.showConnectionErrorDialog -> MainRootBackAction.IGNORE
     !(state.isDataReady && state.isUiReady) -> MainRootBackAction.IGNORE
@@ -163,20 +163,10 @@ internal class MainRootNavigationController(
             MainRootBackAction.DISMISS_EPG_SELECTED_PROGRAM -> state.epgSelectedProgram = null
             MainRootBackAction.DISMISS_SELECTED_RESERVE -> state.selectedReserve = null
             MainRootBackAction.DISMISS_EPG_JUMP_MENU -> state.isEpgJumpMenuOpen = false
-            MainRootBackAction.CLOSE_SMB_LIBRARY -> state.isSmbLibraryOpen = false
+            MainRootBackAction.CLOSE_SMB_LIBRARY -> state.activeSubScreen = null
             MainRootBackAction.CLOSE_ON_AIR -> state.closeOnAir()
-            MainRootBackAction.CLOSE_RECORD_LIST -> {
-                state.isRecordListOpen = false
-                if (state.openedSeriesTitle != null) {
-                    state.isSeriesListOpen = true
-                    state.openedSeriesTitle = null
-                }
-                onResetRecordSearch()
-            }
-            MainRootBackAction.CLOSE_SERIES_LIST -> {
-                state.isSeriesListOpen = false
-                onResetRecordSearch()
-            }
+            MainRootBackAction.CLOSE_RECORD_LIST,
+            MainRootBackAction.CLOSE_SERIES_LIST -> state.closeRecordings(onResetRecordSearch)
             MainRootBackAction.IGNORE -> Unit
             MainRootBackAction.TRIGGER_HOME_BACK -> state.triggerHomeBack = true
         }

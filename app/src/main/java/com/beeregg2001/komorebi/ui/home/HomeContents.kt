@@ -60,7 +60,6 @@ import com.beeregg2001.komorebi.ui.home.components.*
 import com.beeregg2001.komorebi.ui.theme.KomorebiTheme
 import com.beeregg2001.komorebi.ui.theme.TvContentPaddingEnd
 import com.beeregg2001.komorebi.ui.theme.TvContentPaddingStart
-import com.beeregg2001.komorebi.data.model.RecordCategory
 import com.beeregg2001.komorebi.viewmodel.HomeViewModel
 import com.beeregg2001.komorebi.viewmodel.ChannelViewModel
 import com.beeregg2001.komorebi.viewmodel.JellyfinLibraryEntry
@@ -286,12 +285,6 @@ fun HomeContents(
                 recordViewModel.searchRecordings(target.query)
             }
         }
-        onShowAllRecordings()
-    }
-
-    fun openSeriesList() {
-        recordViewModel.clearSearch()
-        recordViewModel.updateCategory(RecordCategory.SERIES)
         onShowAllRecordings()
     }
 
@@ -1037,7 +1030,7 @@ fun HomeContents(
                         icon = Icons.Default.List,
                         onClick = {
                             actionMenuRecording = null
-                            openSeriesList()
+                            onShowSeriesList()
                         },
                     )
                 )

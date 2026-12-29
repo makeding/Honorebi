@@ -126,7 +126,7 @@ abstract class ArchitectureCheck : DefaultTask() {
                 }
             }
         }
-        check(violations.isEmpty()) { violations.joinToString("\n", "Architecture violations (docs/architecture.md):\n") }
+        check(violations.isEmpty()) { violations.joinToString("\n", "Architecture violations (ARCHITECTURE.md):\n") }
     }
 }
 

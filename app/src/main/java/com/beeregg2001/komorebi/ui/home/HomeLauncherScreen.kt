@@ -1,6 +1,8 @@
 @file:OptIn(ExperimentalTvMaterial3Api::class)
 
 package com.beeregg2001.komorebi.ui.home
+
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.res.stringResource
 import com.beeregg2001.komorebi.R
 
@@ -60,7 +62,6 @@ import com.beeregg2001.komorebi.viewmodel.*
 import com.beeregg2001.komorebi.common.safeRequestFocus
 import com.beeregg2001.komorebi.common.safeRequestFocusWithRetry
 import com.beeregg2001.komorebi.ui.theme.TvRailCollapsedWidth
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
@@ -87,22 +88,6 @@ internal fun RailPendingEntryFocusEffect(
                 "RailEnterContent_${target.name}", isCurrent = { isCurrent(target) },
             )
             clearPending(target)
-        }
-    }
-}
-
-@Composable
-internal fun HomeTabRenderEffect(
-    requestedIndex: Int,
-    requestedContentKey: String,
-    state: HomeTabRenderState,
-) {
-    LaunchedEffect(requestedIndex, requestedContentKey) {
-        if (state.activeIndex != requestedIndex ||
-            state.activeContentKey != requestedContentKey
-        ) {
-            delay(TAB_RENDER_COALESCE_MS)
-            state.commit(requestedIndex, requestedContentKey)
         }
     }
 }
@@ -188,7 +173,10 @@ fun HomeLauncherScreen(
     onOpenProfilePicker: () -> Unit = {},
 ) {
     val isUpgradeTourActive = LocalUpgradeTourActive.current
-    val ui = rememberHomeLauncherState(initialTabIndex)
+    val safeHouseRequester = remember { FocusRequester() }
+    val settingsFocusRequester = remember { FocusRequester() }
+    var internalLastPlayerChannelId by rememberSaveable { mutableStateOf<String?>(null) }
+    var isEpgJumping by remember { mutableStateOf(false) }
 
     val focusMemory = rememberFocusMemory()
     val scope = rememberCoroutineScope()
@@ -289,7 +277,6 @@ fun HomeLauncherScreen(
     LaunchedEffect(visibleTabs) {
         val fallback = tabController.syncVisibleTabs(visibleTabs)
         val syncedIndex = tabController.selectedIndex
-        ui.selectedTabIndex = syncedIndex
         if (syncedIndex != initialTabIndex || fallback != null) {
             onTabChange(syncedIndex)
         }
@@ -309,18 +296,21 @@ fun HomeLauncherScreen(
 
     var jellyfinReturnTab by remember { mutableStateOf<LauncherTab?>(null) }
     var syncedActiveTab by remember { mutableStateOf(tabController.activeTab) }
+    fun publishActiveTab() {
+        syncedActiveTab = tabController.activeTab
+        onTabChange(tabController.activeIndex)
+        homeViewModel.clearFocusMemory()
+    }
+
     LaunchedEffect(tabController.activeTab) {
         if (tabController.activeTab != LauncherTab.EPG) {
-            ui.isEpgJumping = false
+            isEpgJumping = false
         }
         if (tabController.activeTab != LauncherTab.JELLYFIN) {
             jellyfinReturnTab = null
         }
         if (tabController.activeTab != syncedActiveTab) {
-            syncedActiveTab = tabController.activeTab
-            val committedIndex = tabController.activeIndex
-            ui.selectedTabIndex = committedIndex
-            ui.onTabSelected(committedIndex, onTabChange, homeViewModel)
+            publishActiveTab()
         }
     }
 
@@ -355,16 +345,16 @@ fun HomeLauncherScreen(
             return
         }
         isEnteringContentFromRail = false
-        ui.handleBackNavigation(
-            defaultTabIndex = visibleTabs.indexOf(LauncherTab.fromTitle(startupTab)).coerceAtLeast(0),
-            onTabChange = { targetIndex ->
-                tabController.selectIndex(targetIndex, immediate = true)
-                onTabChange(targetIndex)
-            },
-            onBackTriggered = onBackTriggered,
-            requestTopNavFocus = { targetIndex -> focusMemory.remember(targetIndex) },
-            escapeToSafeHouse = { ui.safeHouseRequester.safeRequestFocus("Back_SafeHouse") },
-        )
+        val target = tabController.backRailTarget(railHasFocus, LauncherTab.fromTitle(startupTab))
+        if (target != null) {
+            safeHouseRequester.safeRequestFocus("Back_SafeHouse")
+            if (target != tabController.selectedTab) {
+                tabController.selectTab(target, immediate = true)
+                publishActiveTab()
+            }
+            focusMemory.remember(tabController.selectedIndex)
+        }
+        onBackTriggered()
     }
 
     fun applyReturnFocus(trigger: FocusReturnTrigger): TabFocusAction {
@@ -417,7 +407,7 @@ fun HomeLauncherScreen(
 
     LaunchedEffect(lastPlayerChannelId) {
         if (lastPlayerChannelId != null) {
-            ui.internalLastPlayerChannelId = lastPlayerChannelId
+            internalLastPlayerChannelId = lastPlayerChannelId
         }
     }
 
@@ -425,12 +415,11 @@ fun HomeLauncherScreen(
         if (launcherHomeFocusTick > 0 && isLauncherHomeFocusPending) {
             val targetTab = visibleTabs.getOrNull(initialTabIndex.coerceIn(0, (visibleTabs.size - 1).coerceAtLeast(0)))
                 ?: LauncherTab.HOME
-            ui.safeHouseRequester.safeRequestFocus("HomeKey_SafeHouse")
+            safeHouseRequester.safeRequestFocus("HomeKey_SafeHouse")
             pendingEnterContentTab = null
             isEnteringContentFromRail = false
             tabController.selectTab(targetTab, immediate = true)
             val targetIndex = tabController.selectedIndex
-            ui.selectedTabIndex = targetIndex
             syncedActiveTab = tabController.activeTab
             homeViewModel.clearFocusMemory()
             if (currentStartupFocusTarget == StartupFocusTarget.CONTENT) {
@@ -488,7 +477,7 @@ fun HomeLauncherScreen(
                         onReturnFocusConsumed()
                     }
                 } else {
-                    ui.safeHouseRequester.safeRequestFocusWithRetry("SafeHouse_Return", isCurrent = {
+                    safeHouseRequester.safeRequestFocusWithRetry("SafeHouse_Return", isCurrent = {
                         tabController.selectedTab == currentTab && focusMemory.request != null
                     })
                 }
@@ -595,19 +584,19 @@ fun HomeLauncherScreen(
             modifier = Modifier
                 .size(1.dp)
                 .graphicsLayer { alpha = 0f }
-                .focusRequester(ui.safeHouseRequester)
+                .focusRequester(safeHouseRequester)
                 .focusable()
         )
 
         var isContentScrolled by remember(tabController.activeTab) { mutableStateOf(false) }
         val isCompactStrip = isContentScrolled && !stripHasFocus && !showNotificationCenter && !isRestoringStripFocus
         val showStripActions = !isCompactStrip
-        val isEpgJumpingActive = tabController.selectedTab == LauncherTab.EPG && ui.isEpgJumping
+        val isEpgJumpingActive = tabController.selectedTab == LauncherTab.EPG && isEpgJumping
         val topBarEntryRequester = when {
             mediaPillState !is LauncherMediaPillState.None -> returnPlayerFocusRequester
             !showStripActions -> wifiSettingsFocusRequester
             showInputSource -> inputSourceFocusRequester
-            else -> ui.settingsFocusRequester
+            else -> settingsFocusRequester
         }
         val stripDownRequester = if (tabController.isActiveContentReady) {
             tabController.contentRequester(tabController.selectedTab)
@@ -670,14 +659,12 @@ fun HomeLauncherScreen(
                             snapshotTabIndex < visibleTabs.lastIndex
                         val switchToNextTab: (() -> Unit)? = if (canAdvanceFromSnapshot) {
                             {
-                                ui.safeHouseRequester.safeRequestFocus("TabSwitch_Next_SafeHouse")
+                                safeHouseRequester.safeRequestFocus("TabSwitch_Next_SafeHouse")
                                 val nextTab = tabController.selectNextTab()
                                 if (nextTab != null) {
                                     val nextIndex = tabController.selectedIndex
                                     suppressInitialRailExpand = false
-                                    syncedActiveTab = tabController.activeTab
-                                    ui.selectedTabIndex = nextIndex
-                                    ui.onTabSelected(nextIndex, onTabChange, homeViewModel)
+                                    publishActiveTab()
                                     focusMemory.requestContent(nextIndex)
                                 }
                             }
@@ -691,8 +678,7 @@ fun HomeLauncherScreen(
                             } else {
                                 suppressInitialRailExpand = false
                                 tabController.selectTab(targetTab, immediate = true)
-                                ui.selectedTabIndex = targetIndex
-                                ui.onTabSelected(targetIndex, onTabChange, homeViewModel)
+                                publishActiveTab()
                                 if (requestContentFocus) {
                                     focusMemory.requestContent(targetIndex)
                                 }
@@ -767,10 +753,10 @@ fun HomeLauncherScreen(
                                 backendType = backendType,
                                 tabFocusRequester = snapshotTabRequester,
                                 externalFocusRequester = snapshotContentRequester,
-                                lastFocusedChannelId = ui.internalLastPlayerChannelId
+                                lastFocusedChannelId = internalLastPlayerChannelId
                                     ?: lastPlayerChannelId,
                                 lastFocusedProgramId = lastPlayerProgramId,
-                                isTopNavFocused = ui.topNavHasFocus,
+                                isTopNavFocused = railHasFocus || stripHasFocus,
                                 onUiReady = snapshotReady,
                                 homeViewModel = homeViewModel,
                                 timeFormat = timeFormat,
@@ -833,7 +819,7 @@ fun HomeLauncherScreen(
                                 epgViewModel = epgViewModel,
                                 groupedChannels = groupedChannels,
                                 onChannelClick = onChannelClick,
-                                onFocusChannelChange = { ui.internalLastPlayerChannelId = it },
+                                onFocusChannelChange = { internalLastPlayerChannelId = it },
                                 mirakurunIp = mirakurunIp,
                                 mirakurunPort = mirakurunPort,
                                 konomiIp = konomiIp,
@@ -841,7 +827,7 @@ fun HomeLauncherScreen(
                                 topNavFocusRequester = snapshotTabRequester,
                                 topBarFocusRequester = topBarEntryRequester,
                                 contentFirstItemRequester = snapshotContentRequester,
-                                lastFocusedChannelId = ui.internalLastPlayerChannelId
+                                lastFocusedChannelId = internalLastPlayerChannelId
                                     ?: lastPlayerChannelId,
                                 isReturningFromPlayer = isReturningFromPlayer && isCurrentSnapshot,
                                 onReturnFocusConsumed = onReturnFocusConsumed,
@@ -861,7 +847,7 @@ fun HomeLauncherScreen(
                                 tabFocusRequester = snapshotTabRequester,
                                 topBarFocusRequester = topBarEntryRequester,
                                 contentFirstItemRequester = snapshotContentRequester,
-                                isTopNavFocused = ui.topNavHasFocus,
+                                isTopNavFocused = railHasFocus || stripHasFocus,
                                 onUiReady = snapshotReady,
                                 focusMemory = focusMemory,
                                 tabIndex = snapshotTabIndex,
@@ -882,11 +868,9 @@ fun HomeLauncherScreen(
                                 onSmbSelected = onSmbSelected,
                                 onShowOnAir = openOnAirTab,
                                 topBarFocusRequester = topBarEntryRequester,
-                                openedSeriesTitle = ui.openedSeriesTitle,
-                                onOpenedSeriesTitleChange = { ui.openedSeriesTitle = it },
                                 tabFocusRequester = snapshotTabRequester,
                                 contentFirstItemRequester = snapshotContentRequester,
-                                isTopNavFocused = ui.topNavHasFocus,
+                                isTopNavFocused = railHasFocus || stripHasFocus,
                                 isReturningFromPlayer = isReturningFromPlayer && isCurrentSnapshot,
                                 lastPlayedProgramId = lastPlayerProgramId,
                                 onReturnFocusConsumed = onReturnFocusConsumed,
@@ -970,7 +954,7 @@ fun HomeLauncherScreen(
                                     null
                                 },
                                 availableTypes = remember(groupedChannels) { groupedChannels.keys.toList() },
-                                onJumpStateChanged = { ui.isEpgJumping = it },
+                                onJumpStateChanged = { isEpgJumping = it },
                                 reserves = reserves,
                                 onUpdateTargetTime = { epgViewModel.updateTargetTime(it) },
                                 searchQuery = epgViewModel.searchQuery.collectAsStateWithLifecycle().value,
@@ -999,7 +983,7 @@ fun HomeLauncherScreen(
                                 topBarFocusRequester = topBarEntryRequester,
                                 groupedChannels = groupedChannels,
                                 isReserveOverlayOpen = isReserveOverlayOpen,
-                                isTopNavFocused = ui.topNavHasFocus,
+                                isTopNavFocused = railHasFocus || stripHasFocus,
                                 isReturningFromPlayer = isReturningFromPlayer && isCurrentSnapshot,
                                 onReturnFocusConsumed = onReturnFocusConsumed,
                                 timeFormat = timeFormat,
@@ -1029,7 +1013,7 @@ fun HomeLauncherScreen(
                     returnPlayerFocusRequester = returnPlayerFocusRequester,
                     inputSourceFocusRequester = inputSourceFocusRequester,
                     wifiSettingsFocusRequester = wifiSettingsFocusRequester,
-                    systemSettingsFocusRequester = ui.settingsFocusRequester,
+                    systemSettingsFocusRequester = settingsFocusRequester,
                     leftEdgeFocusRequester = tabController.tabRequester(tabController.selectedTab),
                     downFocusRequester = stripDownRequester,
                     onMediaPillClick = {
@@ -1075,9 +1059,7 @@ fun HomeLauncherScreen(
                             pendingEnterContentTab = null
                             isEnteringContentFromRail = false
                             tabController.cancelPendingSelection()
-                            ui.selectedTabIndex = tabController.selectedIndex
                         }
-                        ui.topNavHasFocus = railHasFocus || hasFocus
                     },
                     onBack = ::handleLauncherBack,
                     notificationCount = notificationUiState.badgeNotificationCount,
@@ -1096,14 +1078,12 @@ fun HomeLauncherScreen(
                         tabController.previousTab() != null
                     ) {
                         {
-                            ui.safeHouseRequester.safeRequestFocus("TabSwitch_Prev_SafeHouse")
+                            safeHouseRequester.safeRequestFocus("TabSwitch_Prev_SafeHouse")
                             val prevTab = tabController.selectPreviousTab()
                             if (prevTab != null) {
                                 val prevIndex = tabController.selectedIndex
                                 suppressInitialRailExpand = false
-                                syncedActiveTab = tabController.activeTab
-                                ui.selectedTabIndex = prevIndex
-                                ui.onTabSelected(prevIndex, onTabChange, homeViewModel)
+                                publishActiveTab()
                                 focusMemory.requestContent(prevIndex)
                             }
                         }
@@ -1198,17 +1178,12 @@ fun HomeLauncherScreen(
                         pendingEnterContentTab = null
                     }
                     tabController.selectTab(tab)
-                    ui.selectedTabIndex = tabController.selectedIndex
-                    ui.topNavHasFocus = true
                 },
                 onTabActivated = { tab ->
                     focusMemory.clear()
                     isEnteringContentFromRail = true
                     tabController.selectTab(tab, immediate = true)
-                    val targetIndex = tabController.selectedIndex
-                    ui.selectedTabIndex = targetIndex
-                    syncedActiveTab = tabController.activeTab
-                    ui.onTabSelected(targetIndex, onTabChange, homeViewModel)
+                    publishActiveTab()
                     pendingEnterContentTab = tab
                 },
                 onOpenSettings = { onSettingsToggle(true) },
@@ -1217,7 +1192,6 @@ fun HomeLauncherScreen(
                     pendingEnterContentTab = null
                     isEnteringContentFromRail = false
                     tabController.cancelPendingSelection()
-                    ui.selectedTabIndex = tabController.selectedIndex
                 },
                 onPrepareEnterContent = { isEnteringContentFromRail = true },
                 onHasFocusChanged = { hasFocus ->
@@ -1229,11 +1203,9 @@ fun HomeLauncherScreen(
                     if (hadFocus && !hasFocus) {
                         isEnteringContentFromRail = false
                         tabController.cancelPendingSelection()
-                        ui.selectedTabIndex = tabController.selectedIndex
                     } else if (!hasFocus) {
                         isEnteringContentFromRail = false
                     }
-                    ui.topNavHasFocus = hasFocus || stripHasFocus
                 },
                 onBack = ::handleLauncherBack,
                 startCollapsed = suppressInitialRailExpand,

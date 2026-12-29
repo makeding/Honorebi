@@ -145,58 +145,54 @@ class HomeResumeFocusTest {
     @Test fun backFromContentAndTabsReturnsDirectlyToCurrentConfiguredDefault() {
         val videoIndex = HOME_TAB_TITLES.indexOf("ビデオ")
         val liveIndex = HOME_TAB_TITLES.indexOf("ライブ")
-        val ui = HomeLauncherState(videoIndex)
-        val selected = mutableIntStateOf(ui.selectedTabIndex)
+        val tabs = LauncherTabController(LauncherTab.VIDEO)
+        val safeHouse = FocusRequester()
+        var railHasFocus = false
         val memory = FocusMemory()
         val defaultTitle = mutableStateOf("ビデオ")
         val focusedTabs = mutableListOf<Int>()
         compose.setContent {
-            val defaultIndex = HOME_TAB_TITLES.indexOf(defaultTitle.value).coerceAtLeast(0)
-            HomeEntryFocusEffect(memory, { ui.tabFocusRequesters[it] }, { ui.contentFirstItemRequesters[it] })
+            HomeEntryFocusEffect(memory, tabs::tabRequesterAt, tabs::contentRequesterAt)
             Column(Modifier.onPreviewKeyEvent {
                 if (it.type == KeyEventType.KeyDown && it.key == Key.Back) {
-                    ui.handleBackNavigation(
-                        defaultTabIndex = defaultIndex,
-                        onTabChange = { target -> selected.intValue = target },
-                        onBackTriggered = {},
-                        requestTopNavFocus = { target -> memory.remember(target) },
-                        escapeToSafeHouse = { ui.safeHouseRequester.requestFocus() },
-                    )
+                    tabs.backRailTarget(railHasFocus, LauncherTab.fromTitle(defaultTitle.value))?.let { target ->
+                        safeHouse.requestFocus()
+                        tabs.selectTab(target, immediate = true)
+                        memory.remember(tabs.selectedIndex)
+                    }
                     true
                 } else false
             }) {
-                TabRow(selectedTabIndex = selected.intValue) {
+                TabRow(selectedTabIndex = tabs.selectedIndex) {
                     HOME_TAB_TITLES.forEachIndexed { index, title ->
-                        Tab(selected = selected.intValue == index,
+                        Tab(selected = tabs.selectedIndex == index,
                             onFocus = {
                                 focusedTabs += index
-                                ui.selectedTabIndex = index
-                                selected.intValue = index
-                                ui.topNavHasFocus = true
+                                tabs.selectIndex(index)
+                                railHasFocus = true
                             },
                             modifier = Modifier.testTag("tab-$index")
-                                .focusRequester(ui.tabFocusRequesters[index])) {
+                                .focusRequester(tabs.tabRequester(LauncherTab.entries[index]))) {
                             Text(title)
                         }
                     }
                 }
                 Box(Modifier.size(48.dp).testTag("video-card").focusable())
-                Box(Modifier.size(1.dp).focusRequester(ui.safeHouseRequester).focusable())
+                Box(Modifier.size(1.dp).focusRequester(safeHouse).focusable())
             }
         }
         compose.onNodeWithTag("tab-$videoIndex").requestFocus()
         compose.onNodeWithTag("video-card").requestFocus()
-        compose.runOnIdle { ui.topNavHasFocus = false }
+        compose.runOnIdle { railHasFocus = false }
         compose.onNodeWithTag("video-card").performKeyInput { pressKey(Key.Back) }
         compose.onNodeWithTag("tab-$videoIndex").assertIsFocused()
-        compose.runOnIdle { assertEquals(videoIndex, selected.intValue) }
+        compose.runOnIdle { assertEquals(videoIndex, tabs.selectedIndex) }
         compose.runOnIdle { focusedTabs.clear() }
         compose.onNodeWithTag("tab-$videoIndex").performKeyInput { pressKey(Key.Back) }
         compose.waitForIdle()
         compose.onNodeWithTag("tab-$videoIndex").assertIsFocused()
         compose.runOnIdle {
-            assertEquals(videoIndex, selected.intValue)
-            assertEquals(videoIndex, ui.selectedTabIndex)
+            assertEquals(videoIndex, tabs.selectedIndex)
             assertTrue(focusedTabs.isEmpty())
         }
         compose.onNodeWithTag("tab-0").requestFocus()
@@ -209,7 +205,7 @@ class HomeResumeFocusTest {
         compose.onNodeWithTag("tab-$liveIndex").assertIsFocused()
         compose.onNodeWithTag("tab-$liveIndex").performKeyInput { pressKey(Key.Back) }
         compose.onNodeWithTag("tab-$liveIndex").assertIsFocused()
-        compose.runOnIdle { assertEquals(liveIndex, selected.intValue) }
+        compose.runOnIdle { assertEquals(liveIndex, tabs.selectedIndex) }
     }
 
     @Test fun resumeSkipsRestoreWhenPendingHomeIntentIsSetAndResumesNormallyOtherwise() {

@@ -262,8 +262,6 @@ fun VideoTabContent(
     onProgramClick: (RecordedProgram) -> Unit,
     onShowAllRecordings: () -> Unit,
     onShowSeriesList: () -> Unit,
-    openedSeriesTitle: String?,
-    onOpenedSeriesTitleChange: (String?) -> Unit,
     recordViewModel: RecordViewModel = hiltViewModel(),
     homeViewModel: com.beeregg2001.komorebi.viewmodel.HomeViewModel = hiltViewModel(),
     settingViewModel: SettingsViewModel = hiltViewModel(),

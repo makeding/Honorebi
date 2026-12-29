@@ -124,8 +124,7 @@ internal fun MainRootStartupEffects(
             state.editingCondition = null
             state.reserveToDelete = null
             state.selectedProgramForAutoReserve = null
-            state.isRecordListOpen = false
-            state.isSeriesListOpen = false
+            if (state.activeSubScreen is RootSubScreen.Recordings) state.activeSubScreen = null
             state.currentTabIndex = 0
         }
         lastBackend = selected
@@ -218,8 +217,9 @@ internal fun MainRootStartupEffects(
         }
     }
 
-    LaunchedEffect(state.isRecordListOpen) {
-        if (state.isRecordListOpen) recordViewModel.triggerSmartSync()
+    val showingRecordings = state.activeSubScreen is RootSubScreen.Recordings
+    LaunchedEffect(showingRecordings) {
+        if (showingRecordings) recordViewModel.triggerSmartSync()
     }
 
     LaunchedEffect(state.isSettingsOpen) {

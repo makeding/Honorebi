@@ -743,10 +743,10 @@ class MainRootStateTest {
 
         val toggles: List<Pair<(MainRootState) -> Unit, (MainRootState) -> Unit>> = listOf(
             { s: MainRootState -> s.showConnectionErrorDialog = true } to { s: MainRootState -> s.showConnectionErrorDialog = false },
-            { s: MainRootState -> s.isRecordListOpen = true } to { s: MainRootState -> s.isRecordListOpen = false },
-            { s: MainRootState -> s.isSeriesListOpen = true } to { s: MainRootState -> s.isSeriesListOpen = false },
-            { s: MainRootState -> s.isSmbLibraryOpen = true } to { s: MainRootState -> s.isSmbLibraryOpen = false },
-            { s: MainRootState -> s.isOnAirOpen = true } to { s: MainRootState -> s.isOnAirOpen = false },
+            { s: MainRootState -> s.activeSubScreen = RootSubScreen.RecordList() } to { s: MainRootState -> s.activeSubScreen = null },
+            { s: MainRootState -> s.activeSubScreen = RootSubScreen.SeriesList } to { s: MainRootState -> s.activeSubScreen = null },
+            { s: MainRootState -> s.activeSubScreen = RootSubScreen.SmbLibrary } to { s: MainRootState -> s.activeSubScreen = null },
+            { s: MainRootState -> s.activeSubScreen = RootSubScreen.OnAir } to { s: MainRootState -> s.activeSubScreen = null },
             { s: MainRootState -> s.isEpgJumpMenuOpen = true } to { s: MainRootState -> s.isEpgJumpMenuOpen = false },
             { s: MainRootState -> s.showDeleteConfirmDialog = true } to { s: MainRootState -> s.showDeleteConfirmDialog = false },
             { s: MainRootState -> s.epgSelectedProgram = epg } to { s: MainRootState -> s.epgSelectedProgram = null },
@@ -787,10 +787,10 @@ class MainRootStateTest {
 
         // Sub-screens activate launcher full-screen, root overlay, active module, tour blocking, and remote-key blocking.
         val subScreenToggles: List<Pair<String, (MainRootState) -> Unit>> = listOf(
-            "isRecordListOpen" to { it.isRecordListOpen = true },
-            "isSeriesListOpen" to { it.isSeriesListOpen = true },
-            "isSmbLibraryOpen" to { it.isSmbLibraryOpen = true },
-            "isOnAirOpen" to { it.isOnAirOpen = true },
+            "isRecordListOpen" to { it.activeSubScreen = RootSubScreen.RecordList() },
+            "isSeriesListOpen" to { it.activeSubScreen = RootSubScreen.SeriesList },
+            "isSmbLibraryOpen" to { it.activeSubScreen = RootSubScreen.SmbLibrary },
+            "isOnAirOpen" to { it.activeSubScreen = RootSubScreen.OnAir },
         )
         subScreenToggles.forEach { (name, enable) ->
             val s = MainRootState()
@@ -882,7 +882,7 @@ class MainRootStateTest {
         assertTrue(state.hasRemoteKeyBlockingOverlay(showMainContent = false))
         assertTrue(state.hasRemoteKeyBlockingOverlay(showMainContent = true, isUpgradeTourActive = true))
 
-        // clearRootOverlays clears every overlay field including openedSeriesTitle.
+        // clearRootOverlays clears every overlay field including the recording route.
         state.epgSelectedProgram = epg
         state.selectedReserve = reserve
         state.editingReserveItem = reserve
@@ -891,11 +891,10 @@ class MainRootStateTest {
         state.selectedProgramForAutoReserve = recording
         state.editingCondition = condition
         state.selectedConditionReserveItem = reserve
-        state.openedSeriesTitle = "Series A"
-        state.isRecordListOpen = true
-        state.isSeriesListOpen = true
-        state.isSmbLibraryOpen = true
-        state.isOnAirOpen = true
+        state.activeSubScreen = RootSubScreen.RecordList("Series A")
+        state.activeSubScreen = RootSubScreen.SeriesList
+        state.activeSubScreen = RootSubScreen.SmbLibrary
+        state.activeSubScreen = RootSubScreen.OnAir
         state.isEpgJumpMenuOpen = true
         state.showDeleteConfirmDialog = true
         state.isAiConciergeOpen = true
@@ -903,7 +902,7 @@ class MainRootStateTest {
 
         state.clearRootOverlays()
 
-        assertNull(state.openedSeriesTitle)
+        assertNull((state.activeSubScreen as? RootSubScreen.RecordList)?.seriesTitle)
         assertFalse(state.hasLauncherSubScreen())
         assertFalse(state.hasDetailOrReservationModal())
         assertFalse(state.hasAiOverlay())

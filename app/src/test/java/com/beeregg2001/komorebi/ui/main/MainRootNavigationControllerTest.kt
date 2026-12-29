@@ -49,7 +49,7 @@ class MainRootNavigationControllerTest {
         state.epgSelectedProgram = epg
         state.selectedReserve = reserve
         state.isEpgJumpMenuOpen = true
-        state.isSmbLibraryOpen = true
+        state.activeSubScreen = RootSubScreen.SmbLibrary
         state.showConnectionErrorDialog = true
         state.isDataReady = true
         state.isUiReady = true
@@ -96,18 +96,18 @@ class MainRootNavigationControllerTest {
         // 13
         assertEquals(MainRootBackAction.CLOSE_SMB_LIBRARY, resolveMainRootBackAction(state))
         // 14
-        state.isOnAirOpen = true
-        assertFalse(state.isSmbLibraryOpen)
+        state.activeSubScreen = RootSubScreen.OnAir
+        assertFalse(state.activeSubScreen == RootSubScreen.SmbLibrary)
         assertEquals(MainRootBackAction.CLOSE_ON_AIR, resolveMainRootBackAction(state))
         // 15
-        state.isRecordListOpen = true
-        assertFalse(state.isOnAirOpen)
+        state.activeSubScreen = RootSubScreen.RecordList()
+        assertFalse(state.activeSubScreen == RootSubScreen.OnAir)
         assertEquals(MainRootBackAction.CLOSE_RECORD_LIST, resolveMainRootBackAction(state))
         // 16
-        state.isSeriesListOpen = true
-        assertFalse(state.isRecordListOpen)
+        state.activeSubScreen = RootSubScreen.SeriesList
+        assertFalse(state.activeSubScreen is RootSubScreen.RecordList)
         assertEquals(MainRootBackAction.CLOSE_SERIES_LIST, resolveMainRootBackAction(state))
-        state.isSeriesListOpen = false
+        state.activeSubScreen = null
         // 17
         assertEquals(MainRootBackAction.IGNORE, resolveMainRootBackAction(state))
         state.showConnectionErrorDialog = false
@@ -127,7 +127,7 @@ class MainRootNavigationControllerTest {
     fun handleBackPress_consecutivePressesCloseOneLayerEach() {
         val state = MainRootState().apply {
             isEpgJumpMenuOpen = true
-            isSmbLibraryOpen = true
+            activeSubScreen = RootSubScreen.SmbLibrary
         }
         val controller = MainRootNavigationController(state)
 
@@ -138,7 +138,7 @@ class MainRootNavigationControllerTest {
         )
         assertEquals(MainRootBackAction.DISMISS_EPG_JUMP_MENU, first)
         assertFalse(state.isEpgJumpMenuOpen)
-        assertTrue(state.isSmbLibraryOpen)
+        assertTrue(state.activeSubScreen == RootSubScreen.SmbLibrary)
 
         val second = controller.handleBackPress(
             onCloseAiConcierge = {},
@@ -146,14 +146,13 @@ class MainRootNavigationControllerTest {
             onResetRecordSearch = {},
         )
         assertEquals(MainRootBackAction.CLOSE_SMB_LIBRARY, second)
-        assertFalse(state.isSmbLibraryOpen)
+        assertFalse(state.activeSubScreen == RootSubScreen.SmbLibrary)
     }
 
     @Test
     fun handleBackPress_closeRecordListRestoresSeriesListWhenOpenedFromSeriesAndClearsSearch() {
         val state = MainRootState().apply {
-            isRecordListOpen = true
-            openedSeriesTitle = "Series"
+            activeSubScreen = RootSubScreen.RecordList("Series")
         }
         var resetSearchCalls = 0
         val controller = MainRootNavigationController(state)
@@ -165,9 +164,9 @@ class MainRootNavigationControllerTest {
         )
 
         assertEquals(MainRootBackAction.CLOSE_RECORD_LIST, action)
-        assertFalse(state.isRecordListOpen)
-        assertTrue(state.isSeriesListOpen)
-        assertNull(state.openedSeriesTitle)
+        assertFalse(state.activeSubScreen is RootSubScreen.RecordList)
+        assertTrue(state.activeSubScreen == RootSubScreen.SeriesList)
+        assertNull((state.activeSubScreen as? RootSubScreen.RecordList)?.seriesTitle)
         assertEquals(1, resetSearchCalls)
 
         val seriesAction = controller.handleBackPress(
@@ -176,14 +175,14 @@ class MainRootNavigationControllerTest {
             onResetRecordSearch = { resetSearchCalls++ },
         )
         assertEquals(MainRootBackAction.CLOSE_SERIES_LIST, seriesAction)
-        assertFalse(state.isSeriesListOpen)
+        assertFalse(state.activeSubScreen == RootSubScreen.SeriesList)
         assertEquals(2, resetSearchCalls)
     }
 
     @Test
     fun handleBackPress_closeOnAirIncrementsOverlayReturnFocusTick() {
         val state = MainRootState().apply {
-            isOnAirOpen = true
+            activeSubScreen = RootSubScreen.OnAir
         }
         val initialTick = state.overlayReturnFocusTick
         val controller = MainRootNavigationController(state)
@@ -195,7 +194,7 @@ class MainRootNavigationControllerTest {
         )
 
         assertEquals(MainRootBackAction.CLOSE_ON_AIR, action)
-        assertFalse(state.isOnAirOpen)
+        assertFalse(state.activeSubScreen == RootSubScreen.OnAir)
         assertEquals(initialTick + 1, state.overlayReturnFocusTick)
     }
 
@@ -389,7 +388,7 @@ class MainRootNavigationControllerTest {
             playbackState.enterLive(channel())
             playbackState.enterMiniPlayer()
             isSettingsOpen = true
-            isSeriesListOpen = true
+            activeSubScreen = RootSubScreen.SeriesList
             showConnectionErrorDialog = true
         }
 
@@ -397,7 +396,7 @@ class MainRootNavigationControllerTest {
         assertEquals(MainRootBackAction.CLOSE_SETTINGS, resolveMainRootBackAction(state))
         state.closeSettings()
         assertEquals(MainRootBackAction.CLOSE_SERIES_LIST, resolveMainRootBackAction(state))
-        state.isSeriesListOpen = false
+        state.activeSubScreen = null
 
         // Once overlays/sub-screens are closed, Mini-Player handles Back before connection error / home back
         assertEquals(MainRootBackAction.HANDLE_PLAYBACK_BACK, resolveMainRootBackAction(state))

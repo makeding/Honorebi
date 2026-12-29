@@ -266,35 +266,28 @@ class HomeEntryFocusTest {
         compose.runOnIdle { assertNull(memory.request) }
     }
 
-    @Test fun rapidTabChangesCancelIntermediateRenderAndSameIndexKeyChangeResetsReady() {
-        val requestedIndex = mutableIntStateOf(0)
-        val requestedKey = mutableStateOf("home")
-        lateinit var render: HomeTabRenderState
+    @Test fun rapidTabChangesCoalesceAndPreviousLayoutCannotMarkNewTabReady() {
+        val tabs = LauncherTabController(LauncherTab.HOME)
         compose.setContent {
-            render = remember { HomeTabRenderState(0, "home") }
-            HomeTabRenderEffect(requestedIndex.intValue, requestedKey.value, render)
+            LauncherTabLifecycleHost(tabs, false, false, {}, {}, {})
         }
-        compose.runOnIdle { assertTrue(render.markContentReady(render.generation)) }
         compose.runOnIdle {
-            requestedIndex.intValue = 1
-            requestedKey.value = "live"
+            assertTrue(tabs.markContentReady(tabs.generation))
+            tabs.selectTab(LauncherTab.LIVE)
         }
         compose.runOnIdle { effects.advanceTimeBy(30); effects.runCurrent() }
-        compose.runOnIdle {
-            requestedIndex.intValue = 2
-            requestedKey.value = "apps"
-        }
+        compose.runOnIdle { tabs.selectTab(LauncherTab.APPS) }
         compose.runOnIdle { effects.advanceTimeBy(TAB_RENDER_COALESCE_MS - 1); effects.runCurrent() }
-        compose.runOnIdle { assertEquals("home", render.activeContentKey) }
+        compose.runOnIdle { assertEquals(LauncherTab.HOME, tabs.activeTab) }
         compose.runOnIdle { effects.advanceTimeBy(1); effects.runCurrent() }
         compose.runOnIdle {
-            assertEquals(2, render.activeIndex)
-            assertEquals("apps", render.activeContentKey)
-            assertFalse(render.isContentReadyFor(2, "apps"))
-            assertFalse(render.markContentReady(0L))
-            assertTrue(render.markContentReady(render.generation))
-            render.commit(2, "video")
-            assertFalse(render.isContentReadyFor(2, "video"))
+            assertEquals(LauncherTab.APPS, tabs.activeTab)
+            assertFalse(tabs.isContentReadyFor(LauncherTab.APPS))
+            assertFalse(tabs.markContentReady(0L))
+            assertTrue(tabs.markContentReady(tabs.generation))
+            tabs.syncVisibleTabs(listOf(LauncherTab.HOME, LauncherTab.LIVE, LauncherTab.VIDEO))
+            tabs.selectTab(LauncherTab.VIDEO, immediate = true)
+            assertFalse(tabs.isContentReadyFor(LauncherTab.VIDEO))
         }
     }
 

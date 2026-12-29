@@ -150,6 +150,13 @@ class LauncherTabController(
         }
     }
 
+    /** Back never depends on whether the content tree has finished mounting. */
+    internal fun backRailTarget(railHasFocus: Boolean, startupTab: LauncherTab?): LauncherTab? {
+        if (!railHasFocus) return selectedTab
+        val target = startupTab?.takeIf { it in visibleTabs } ?: visibleTabs.first()
+        return target.takeUnless { it == selectedTab }
+    }
+
     fun selectIndex(index: Int, immediate: Boolean = false): LauncherTab {
         val safeIndex = index.coerceIn(0, (visibleTabs.size - 1).coerceAtLeast(0))
         val target = visibleTabs.getOrNull(safeIndex) ?: LauncherTab.HOME

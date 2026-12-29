@@ -171,7 +171,7 @@ internal class MainRootRemoteKeyController(
                         state.playbackState.enterMiniPlayer()
                     }
                     state.currentTabIndex = tabIndex
-                    state.isRecordListOpen = true
+                    state.activeSubScreen = RootSubScreen.RecordList()
                 } else {
                     state.showToast(
                         context.getString(R.string.components_recordings_unavailable)

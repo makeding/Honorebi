@@ -1,6 +1,8 @@
 @file:OptIn(ExperimentalComposeUiApi::class)
 
 package com.beeregg2001.komorebi.ui.main
+
+import com.beeregg2001.komorebi.data.model.RecordCategory
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.LocalContext
 import com.beeregg2001.komorebi.R
@@ -110,14 +112,14 @@ fun MainRootBackground(
                 .zIndex(0f)
         ) {
             when {
-                state.isRecordListOpen -> {
+                state.activeSubScreen is RootSubScreen.Recordings -> {
                     val conditions by reserveViewModel.conditions.collectAsStateWithLifecycle()
                     val autoReserveKeywords = remember(conditions) {
                         conditions.map { it.programSearchCondition.keyword }.filter { it.isNotBlank() }
                     }
                     RecordListScreen(
                         konomiIp = konomiIp, konomiPort = konomiPort,
-                        customTitle = state.openedSeriesTitle,
+                        customTitle = (state.activeSubScreen as? RootSubScreen.RecordList)?.seriesTitle,
                         onProgramClick = { program, forcedPosition ->
                             val isRecordingProgram =
                                 program.isRecording || program.recordedVideo.status == "Recording"
@@ -128,13 +130,7 @@ fun MainRootBackground(
                                 playbackResumePositionMs(program, watchHistory, forcedPosition),
                             )
                         },
-                        onBack = {
-                            state.isRecordListOpen = false
-                            if (state.openedSeriesTitle != null) {
-                                state.isSeriesListOpen = true; state.openedSeriesTitle = null
-                            }
-                            recordViewModel.searchRecordings("")
-                        },
+                        onBack = { state.closeRecordings { recordViewModel.searchRecordings("") } },
                         isReturningFromPlayer = state.playbackState.isReturningFromPlayer,
                         lastPlayedProgramId = state.playbackState.lastPlayedRecordingId,
                         onReturnFocusConsumed = { state.playbackState.isReturningFromPlayer = false },
@@ -148,9 +144,9 @@ fun MainRootBackground(
                     )
                 }
 
-                state.isSmbLibraryOpen -> {
+                state.activeSubScreen == RootSubScreen.SmbLibrary -> {
                     com.beeregg2001.komorebi.ui.video.smb.SmbLibraryScreen(
-                        onBack = { state.isSmbLibraryOpen = false },
+                        onBack = { state.activeSubScreen = null },
                         onFileClick = { item, initialPositionMs, saveHistory ->
                             state.playbackState.enterSmb(item, initialPositionMs, saveHistory)
                         },
@@ -161,7 +157,7 @@ fun MainRootBackground(
                     )
                 }
 
-                state.isOnAirOpen -> {
+                state.activeSubScreen == RootSubScreen.OnAir -> {
                     com.beeregg2001.komorebi.ui.onair.OnAirScreen(
                         konomiIp = konomiIp,
                         konomiPort = konomiPort,
@@ -399,9 +395,13 @@ fun MainRootBackground(
                         activeProfileAvatarFile = activeProfileAvatarFile,
                         showProfileSwitcher = showProfileSwitcher,
                         onOpenProfilePicker = { state.openProfilePicker(ProfilePickerMode.IN_APP_SWITCHER) },
-                        onShowAllRecordings = { state.isRecordListOpen = true },
-                        onShowSeriesList = { state.isSeriesListOpen = true },
-                        onShowSmbLibrary = { state.isSmbLibraryOpen = true },
+                        onShowAllRecordings = { state.activeSubScreen = RootSubScreen.RecordList() },
+                        onShowSeriesList = {
+                            recordViewModel.clearSearch()
+                            recordViewModel.updateCategory(RecordCategory.SERIES)
+                            state.activeSubScreen = RootSubScreen.SeriesList
+                        },
+                        onShowSmbLibrary = { state.activeSubScreen = RootSubScreen.SmbLibrary },
                         showJellyfinTab = state.isJellyfinTabEnabled,
                         jellyfinLibraryViewModel = jellyfinLibraryViewModel,
                         onPlayJellyfinItem = { item, episodes ->
@@ -439,7 +439,7 @@ fun MainRootBackground(
                         onSmbSelected = { item, resumeMs ->
                             state.playbackState.enterSmb(item, resumeMs)
                         },
-                        onShowOnAir = { state.isOnAirOpen = true },
+                        onShowOnAir = { state.activeSubScreen = RootSubScreen.OnAir },
                         isReturningFromPlayer = state.playbackState.isReturningFromPlayer,
                         onReturnFocusConsumed = { state.playbackState.isReturningFromPlayer = false },
                         isUiReadyFlag = state.isUiReady,

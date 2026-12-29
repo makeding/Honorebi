@@ -688,7 +688,7 @@ internal fun MainRootAiConciergeEffect(
                     val tabIndex = currentTabs.indexOf("ビデオ")
                     if (tabIndex != -1) {
                         state.currentTabIndex = tabIndex
-                        state.isRecordListOpen = true
+                        state.activeSubScreen = RootSubScreen.RecordList()
                         if (action.keyword.isNotBlank()) recordViewModel.searchRecordings(
                             action.keyword.split(",").firstOrNull()?.trim() ?: ""
                         )

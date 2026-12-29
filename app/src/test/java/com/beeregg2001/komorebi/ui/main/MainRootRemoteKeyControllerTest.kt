@@ -318,7 +318,7 @@ class MainRootRemoteKeyControllerTest {
         assertEquals(2, dismissCalls)
         assertTrue(state.playbackState.isMiniPlayerMode)
         assertEquals(konomiTabs.indexOf("ビデオ"), state.currentTabIndex)
-        assertTrue(state.isRecordListOpen)
+        assertTrue(state.activeSubScreen is RootSubScreen.RecordList)
 
         // Tabs without ビデオ -> shows unsupported DVR backend toast
         controller.handleRemoteShortcut(

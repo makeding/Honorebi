@@ -23,8 +23,9 @@ enum class AiFocusTicket { NONE, PANEL_DEFAULT }
 
 /** Mutually exclusive full-screen sub-screens mounted in place of or above launcher tabs. */
 sealed interface RootSubScreen {
-    data object RecordList : RootSubScreen
-    data object SeriesList : RootSubScreen
+    sealed interface Recordings : RootSubScreen
+    data class RecordList(val seriesTitle: String? = null) : Recordings
+    data object SeriesList : Recordings
     data object SmbLibrary : RootSubScreen
     data object OnAir : RootSubScreen
 }
@@ -66,7 +67,6 @@ class MainRootState {
     var editingReserveItem by mutableStateOf<ReserveItem?>(null)
     var editingNewProgram by mutableStateOf<EpgProgram?>(null)
     var reserveToDelete by mutableStateOf<ReserveItem?>(null)
-    var openedSeriesTitle by mutableStateOf<String?>(null)
 
     // 録画リストから自動予約へ進む際のターゲット番組
     var selectedProgramForAutoReserve by mutableStateOf<RecordedProgram?>(null)
@@ -117,33 +117,6 @@ class MainRootState {
 
     var activeSubScreen by mutableStateOf<RootSubScreen?>(null)
 
-    var isRecordListOpen: Boolean
-        get() = activeSubScreen == RootSubScreen.RecordList
-        set(value) {
-            if (value) activeSubScreen = RootSubScreen.RecordList
-            else if (activeSubScreen == RootSubScreen.RecordList) activeSubScreen = null
-        }
-
-    var isSeriesListOpen: Boolean
-        get() = activeSubScreen == RootSubScreen.SeriesList
-        set(value) {
-            if (value) activeSubScreen = RootSubScreen.SeriesList
-            else if (activeSubScreen == RootSubScreen.SeriesList) activeSubScreen = null
-        }
-
-    var isSmbLibraryOpen: Boolean
-        get() = activeSubScreen == RootSubScreen.SmbLibrary
-        set(value) {
-            if (value) activeSubScreen = RootSubScreen.SmbLibrary
-            else if (activeSubScreen == RootSubScreen.SmbLibrary) activeSubScreen = null
-        }
-
-    var isOnAirOpen: Boolean
-        get() = activeSubScreen == RootSubScreen.OnAir
-        set(value) {
-            if (value) activeSubScreen = RootSubScreen.OnAir
-            else if (activeSubScreen == RootSubScreen.OnAir) activeSubScreen = null
-        }
     var isJellyfinTabEnabled by mutableStateOf(false)
         private set
 
@@ -154,9 +127,19 @@ class MainRootState {
         currentTabIndex = before?.let { getVisibleTabs(hideAppsTab).indexOf(it) }?.takeIf { it >= 0 } ?: 0
     }
 
+    fun closeRecordings(resetSearch: () -> Unit) {
+        val current = activeSubScreen as? RootSubScreen.Recordings ?: return
+        activeSubScreen = if (current is RootSubScreen.RecordList && current.seriesTitle != null) {
+            RootSubScreen.SeriesList
+        } else {
+            null
+        }
+        resetSearch()
+    }
+
     fun closeOnAir() {
-        if (isOnAirOpen) {
-            isOnAirOpen = false
+        if (activeSubScreen == RootSubScreen.OnAir) {
+            activeSubScreen = null
             overlayReturnFocusTick++
         }
     }
@@ -297,7 +280,6 @@ class MainRootState {
         selectedProgramForAutoReserve = null
         editingCondition = null
         selectedConditionReserveItem = null
-        openedSeriesTitle = null
         activeSubScreen = null
         isEpgJumpMenuOpen = false
         showDeleteConfirmDialog = false
