@@ -1,6 +1,7 @@
 package com.beeregg2001.komorebi.common
 
 import android.util.Log
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.focus.FocusRequester
 import kotlinx.coroutines.delay
 
@@ -20,6 +21,33 @@ fun FocusRequester.safeRequestFocus(tag: String = "KomorebiFocus"): Boolean {
         Log.w(tag, "FocusRequester is not initialized or not attached to the layout. Ignoring request.")
         false
     }
+}
+
+/**
+ * Frame-synced focus request that retries on consecutive Compose frames (`withFrameNanos`)
+ * rather than polling with fixed `delay()` calls.
+ */
+suspend fun FocusRequester.requestFocusOnNextFrames(
+    tag: String = "KomorebiFocus",
+    maxFrames: Int = 6,
+    isCurrent: () -> Boolean = { true },
+): Boolean {
+    for (frame in 0 until maxFrames) {
+        if (!isCurrent()) return false
+        try {
+            if (this.requestFocus()) {
+                if (frame > 0) Log.i(tag, "Focus attached on frame ${frame + 1}.")
+                return true
+            }
+        } catch (_: IllegalStateException) {
+            // Node not attached yet; wait for the next frame.
+        }
+        if (frame < maxFrames - 1) {
+            withFrameNanos { }
+        }
+    }
+    Log.w(tag, "Focus request not granted after $maxFrames frames.")
+    return false
 }
 
 /**

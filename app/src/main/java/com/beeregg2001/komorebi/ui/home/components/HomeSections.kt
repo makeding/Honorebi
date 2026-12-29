@@ -52,6 +52,9 @@ import com.beeregg2001.komorebi.ui.components.ProvidePlatformBringIntoViewSpec
 import com.beeregg2001.komorebi.ui.home.FocusMemory
 import com.beeregg2001.komorebi.ui.theme.KomorebiTheme
 import com.beeregg2001.komorebi.ui.theme.TvCardFocusBorderWidth
+import com.beeregg2001.komorebi.common.requestFocusOnNextFrames
+import com.beeregg2001.komorebi.ui.focus.StableRowFocus
+import com.beeregg2001.komorebi.ui.focus.rememberStableRowFocus
 import com.beeregg2001.komorebi.ui.theme.TvCardFocusScaleListRow
 import com.beeregg2001.komorebi.ui.theme.TvCardRadiusListRow
 import com.beeregg2001.komorebi.ui.theme.TvContentPaddingEnd
@@ -98,6 +101,24 @@ internal fun restoredRowRequest(
         if (memory.request?.id == request.id) ready = request.copy(itemId = ids[index])
     }
     return ready?.takeIf { it.id == request?.id }
+}
+
+/** Single row-level restore effect backed by [StableRowFocus] (eliminates per-card LaunchedEffect). */
+@Composable
+internal fun RestoredRowFocusEffect(
+    rowFocus: StableRowFocus,
+    restoreRequest: HomeFocusRequest?,
+    memory: FocusMemory,
+    sectionId: String,
+    tag: String,
+) {
+    LaunchedEffect(restoreRequest?.id) {
+        val targetId = restoreRequest?.takeIf { it.section == sectionId }?.itemId ?: return@LaunchedEffect
+        val requester = rowFocus.requesterFor(targetId)
+        if (requester.requestFocusOnNextFrames(tag = tag, isCurrent = { memory.request?.id == restoreRequest.id })) {
+            memory.consume(restoreRequest.id)
+        }
+    }
 }
 
 @Composable
@@ -373,8 +394,10 @@ fun LastWatchedSection(
         groupedChannels.values.flatten().associateBy { it.id }
     }
     val rowState = rememberRestoredRowState(channelIds, focusMemory, sectionId)
+    val rowFocus = rememberStableRowFocus(channelIds, rowState, tag = "HomeRow_LastWatched")
 
     val restoreRequest = restoredRowRequest(channelIds, rowState, focusMemory, sectionId)
+    RestoredRowFocusEffect(rowFocus, restoreRequest, focusMemory, sectionId, "HomeRestore_LastWatched")
 
     Column {
         SectionHeader(
@@ -385,7 +408,7 @@ fun LastWatchedSection(
         ProvidePlatformBringIntoViewSpec {
             LazyRow(
                 state = rowState,
-                modifier = modifier,
+                modifier = modifier.then(rowFocus.groupModifier()),
                 contentPadding = PaddingValues(
                     start = TvContentPaddingStart,
                     end = TvContentPaddingEnd,
@@ -400,17 +423,6 @@ fun LastWatchedSection(
                 contentType = { _, _ -> "last_watched_channel" },
             ) { index, channel ->
                 val liveChannel = liveChannelsById[channel.id]
-
-                val specificRequester = remember { FocusRequester() }
-                LaunchedEffect(restoreRequest?.id) {
-                    if (restoreRequest?.section == sectionId &&
-                        restoreRequest.itemId == channel.id
-                    ) {
-                        if (specificRequester.safeRequestFocusWithRetry("HomeRestore_LastWatched")) {
-                            focusMemory.consume(restoreRequest.id)
-                        }
-                    }
-                }
 
                 LastWatchedChannelCard(
                     channel = channel,
@@ -431,8 +443,7 @@ fun LastWatchedSection(
                             )
                         )
                     },
-                    modifier = Modifier
-                        .focusRequester(specificRequester)
+                    modifier = rowFocus.itemModifier(channel.id)
                         .then(
                             if (index == 0 && contentFirstItemRequester != null) Modifier.focusRequester(
                                 contentFirstItemRequester
@@ -475,12 +486,14 @@ fun HotChannelSection(
     onNextTab: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
-    val hotChannelIds = hotChannels.map { it.channel.id }
+    val hotChannelIds = remember(hotChannels) { hotChannels.map { it.channel.id } }
     val rowState = rememberRestoredRowState(hotChannelIds, focusMemory, sectionId)
+    val rowFocus = rememberStableRowFocus(hotChannelIds, rowState, tag = "HomeRow_Hot")
 
     val restoreRequest = restoredRowRequest(hotChannelIds, rowState, focusMemory, sectionId)
+    RestoredRowFocusEffect(rowFocus, restoreRequest, focusMemory, sectionId, "HomeRestore_Hot")
 
-    Column(modifier = Modifier.animateContentSize()) {
+    Column {
         SectionHeader(
             stringResource(R.string.home_section_2),
             Icons.Default.TrendingUp,
@@ -489,7 +502,7 @@ fun HotChannelSection(
         ProvidePlatformBringIntoViewSpec {
             LazyRow(
                 state = rowState,
-                modifier = modifier,
+                modifier = modifier.then(rowFocus.groupModifier()),
                 contentPadding = PaddingValues(
                     start = TvContentPaddingStart,
                     end = TvContentPaddingEnd,
@@ -498,18 +511,11 @@ fun HotChannelSection(
                 ),
                 horizontalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-            itemsIndexed(hotChannels, key = { _, it -> "hot_${it.channel.id}" }) { index, uiState ->
-                val specificRequester = remember { FocusRequester() }
-                LaunchedEffect(restoreRequest?.id) {
-                    if (restoreRequest?.section == sectionId &&
-                        restoreRequest.itemId == uiState.channel.id
-                    ) {
-                        if (specificRequester.safeRequestFocusWithRetry("HomeRestore_Hot")) {
-                            focusMemory.consume(restoreRequest.id)
-                        }
-                    }
-                }
-
+            itemsIndexed(
+                hotChannels,
+                key = { _, it -> "hot_${it.channel.id}" },
+                contentType = { _, _ -> "hot_channel" },
+            ) { index, uiState ->
                 HotChannelCard(
                     uiState = uiState,
                     getLogoUrl = getLogoUrl,
@@ -528,8 +534,7 @@ fun HotChannelSection(
                             )
                         )
                     },
-                    modifier = Modifier
-                        .focusRequester(specificRequester)
+                    modifier = rowFocus.itemModifier(uiState.channel.id)
                         .then(
                             if (index == 0 && contentFirstItemRequester != null) Modifier.focusRequester(
                                 contentFirstItemRequester
@@ -609,8 +614,10 @@ fun WatchHistorySection(
     val entryIds = remember(entries) { entries.map { it.stableId } }
     val recentById = remember(recentRecordings) { recentRecordings.associateBy { it.id.toString() } }
     val rowState = rememberRestoredRowState(entryIds, focusMemory, sectionId)
+    val rowFocus = rememberStableRowFocus(entryIds, rowState, tag = "HomeRow_History")
 
     val restoreRequest = restoredRowRequest(entryIds, rowState, focusMemory, sectionId)
+    RestoredRowFocusEffect(rowFocus, restoreRequest, focusMemory, sectionId, "HomeRestore_History")
     val firstEntryId = entryIds.firstOrNull()
     var lastFirstEntryId by remember { mutableStateOf(firstEntryId) }
     var rowHasFocus by remember { mutableStateOf(false) }
@@ -627,7 +634,7 @@ fun WatchHistorySection(
         }
     }
 
-    Column(modifier = Modifier.animateContentSize()) {
+    Column {
         SectionHeader(
             stringResource(R.string.home_section_3),
             Icons.Default.PlayCircle,
@@ -636,7 +643,9 @@ fun WatchHistorySection(
         ProvidePlatformBringIntoViewSpec {
             LazyRow(
                 state = rowState,
-                modifier = modifier.onFocusChanged { rowHasFocus = it.hasFocus },
+                modifier = modifier
+                    .then(rowFocus.groupModifier())
+                    .onFocusChanged { rowHasFocus = it.hasFocus },
                 contentPadding = PaddingValues(
                     start = TvContentPaddingStart,
                     end = TvContentPaddingEnd,
@@ -655,19 +664,7 @@ fun WatchHistorySection(
                         }
                     },
                 ) { index, entry ->
-                    val specificRequester = remember { FocusRequester() }
-                    LaunchedEffect(restoreRequest?.id) {
-                        if (restoreRequest?.section == sectionId &&
-                            restoreRequest.itemId == entry.stableId
-                        ) {
-                            if (specificRequester.safeRequestFocusWithRetry("HomeRestore_History")) {
-                                focusMemory.consume(restoreRequest.id)
-                            }
-                        }
-                    }
-
-                    val itemModifier = Modifier
-                        .focusRequester(specificRequester)
+                    val itemModifier = rowFocus.itemModifier(entry.stableId)
                         .then(
                             if (index == 0 && contentFirstItemRequester != null) Modifier.focusRequester(
                                 contentFirstItemRequester
@@ -762,9 +759,11 @@ fun RecentRecordingsSection(
         watchHistory.associateBy { it.program.id.toString() }
     }
     val rowState = rememberRestoredRowState(itemIds, focusMemory, sectionId)
+    val rowFocus = rememberStableRowFocus(itemIds, rowState, tag = "HomeRow_RecentRecording")
     val restoreRequest = restoredRowRequest(itemIds, rowState, focusMemory, sectionId)
+    RestoredRowFocusEffect(rowFocus, restoreRequest, focusMemory, sectionId, "HomeRestore_RecentRecording")
 
-    Column(modifier = Modifier.animateContentSize()) {
+    Column {
         SectionHeader(
             stringResource(R.string.home_section_4),
             Icons.Default.VideoLibrary,
@@ -773,7 +772,7 @@ fun RecentRecordingsSection(
         ProvidePlatformBringIntoViewSpec {
             LazyRow(
                 state = rowState,
-                modifier = modifier,
+                modifier = modifier.then(rowFocus.groupModifier()),
                 contentPadding = PaddingValues(
                     start = TvContentPaddingStart,
                     end = TvContentPaddingEnd,
@@ -784,23 +783,15 @@ fun RecentRecordingsSection(
             ) {
             itemsIndexed(
                 displayItems,
-                key = { _, it -> "home_rec_${it.id}" }
+                key = { _, it -> "home_rec_${it.id}" },
+                contentType = { _, _ -> "recent_recording" },
             ) { index, program ->
-                val specificRequester = remember { FocusRequester() }
-                LaunchedEffect(restoreRequest?.id) {
-                    if (restoreRequest?.section == sectionId &&
-                        restoreRequest.itemId == program.id.toString()
-                    ) {
-                        if (specificRequester.safeRequestFocusWithRetry("HomeRestore_RecentRecording")) {
-                            focusMemory.consume(restoreRequest.id)
-                        }
-                    }
-                }
+                val programId = program.id.toString()
                 val isCurrentlyRecording =
                     program.isRecording || program.recordedVideo.status == "Recording"
                 VideoRecentRecordCard(
                     program = program,
-                    history = historyByProgramId[program.id.toString()],
+                    history = historyByProgramId[programId],
                     konomiIp = konomiIp,
                     konomiPort = konomiPort,
                     backendType = backendType,
@@ -808,7 +799,7 @@ fun RecentRecordingsSection(
                     onLongClick = onRecordedLongClick?.let { cb -> { cb(program) } },
                     onFocus = {},
                     isCurrentlyRecording = isCurrentlyRecording,
-                    focusRequester = specificRequester,
+                    focusRequester = rowFocus.requesterFor(programId),
                     timeFormat = timeFormat,
                     getLogoUrl = getLogoUrl,
                     shouldCropLogo = shouldCropLogo,
@@ -819,9 +810,12 @@ fun RecentRecordingsSection(
                         }
                         .bottomBoundaryDown(isLastSection, onNextTab)
                         .onFocusChanged {
+                            if (it.isFocused) {
+                                rowFocus.onItemFocused(programId)
+                            }
                             if (it.isFocused || it.hasFocus) {
                                 homeViewModel.lastClickedSection = sectionId
-                                homeViewModel.lastClickedItemId = program.id.toString()
+                                homeViewModel.lastClickedItemId = programId
                             }
                         }
                 )
@@ -852,12 +846,14 @@ fun UpcomingReserveSection(
     onNextTab: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
-    val reserveIds = upcomingReserves.map { it.id.toString() }
+    val reserveIds = remember(upcomingReserves) { upcomingReserves.map { it.id.toString() } }
     val rowState = rememberRestoredRowState(reserveIds, focusMemory, sectionId)
+    val rowFocus = rememberStableRowFocus(reserveIds, rowState, tag = "HomeRow_Reserve")
 
     val restoreRequest = restoredRowRequest(reserveIds, rowState, focusMemory, sectionId)
+    RestoredRowFocusEffect(rowFocus, restoreRequest, focusMemory, sectionId, "HomeRestore_Reserve")
 
-    Column(modifier = Modifier.animateContentSize()) {
+    Column {
         SectionHeader(
             stringResource(R.string.home_section_5),
             Icons.Default.RadioButtonChecked,
@@ -866,7 +862,7 @@ fun UpcomingReserveSection(
         ProvidePlatformBringIntoViewSpec {
             LazyRow(
                 state = rowState,
-                modifier = modifier,
+                modifier = modifier.then(rowFocus.groupModifier()),
                 contentPadding = PaddingValues(
                     start = TvContentPaddingStart,
                     end = TvContentPaddingEnd,
@@ -875,18 +871,11 @@ fun UpcomingReserveSection(
                 ),
                 horizontalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-            itemsIndexed(upcomingReserves, key = { _, it -> "res_${it.id}" }) { index, reserve ->
-                val specificRequester = remember { FocusRequester() }
-                LaunchedEffect(restoreRequest?.id) {
-                    if (restoreRequest?.section == sectionId &&
-                        restoreRequest.itemId == reserve.id.toString()
-                    ) {
-                        if (specificRequester.safeRequestFocusWithRetry("HomeRestore_Reserve")) {
-                            focusMemory.consume(restoreRequest.id)
-                        }
-                    }
-                }
-
+            itemsIndexed(
+                upcomingReserves,
+                key = { _, it -> "res_${it.id}" },
+                contentType = { _, _ -> "upcoming_reserve" },
+            ) { index, reserve ->
                 UpcomingReserveCard(
                     reserve = reserve,
                     onClick = { onReserveClick(reserve) },
@@ -903,8 +892,7 @@ fun UpcomingReserveSection(
                             )
                         )
                     },
-                    modifier = Modifier
-                        .focusRequester(specificRequester)
+                    modifier = rowFocus.itemModifier(reserve.id.toString())
                         .then(
                             if (index == 0 && contentFirstItemRequester != null) Modifier.focusRequester(
                                 contentFirstItemRequester
@@ -959,12 +947,14 @@ fun GenrePickupSection(
     onNextTab: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
-    val pickupIds = genrePickup.map { it.first.id }
+    val pickupIds = remember(genrePickup) { genrePickup.map { it.first.id } }
     val rowState = rememberRestoredRowState(pickupIds, focusMemory, sectionId)
+    val rowFocus = rememberStableRowFocus(pickupIds, rowState, tag = "HomeRow_Pickup")
 
     val restoreRequest = restoredRowRequest(pickupIds, rowState, focusMemory, sectionId)
+    RestoredRowFocusEffect(rowFocus, restoreRequest, focusMemory, sectionId, "HomeRestore_Pickup")
 
-    Column(modifier = Modifier.animateContentSize()) {
+    Column {
         val timePrefix = when (pickupTimeSlot) {
             "朝" -> stringResource(R.string.home_pickup_morning); "昼" -> stringResource(R.string.home_pickup_day); else -> stringResource(R.string.home_pickup_evening)
         }
@@ -976,7 +966,7 @@ fun GenrePickupSection(
         ProvidePlatformBringIntoViewSpec {
             LazyRow(
                 state = rowState,
-                modifier = modifier,
+                modifier = modifier.then(rowFocus.groupModifier()),
                 contentPadding = PaddingValues(
                     start = TvContentPaddingStart,
                     end = TvContentPaddingEnd,
@@ -987,18 +977,9 @@ fun GenrePickupSection(
             ) {
             itemsIndexed(
                 genrePickup,
-                key = { _, it -> "pick_${it.first.id}" }) { index, (program, channelName) ->
-                val specificRequester = remember { FocusRequester() }
-                LaunchedEffect(restoreRequest?.id) {
-                    if (restoreRequest?.section == sectionId &&
-                        restoreRequest.itemId == program.id
-                    ) {
-                        if (specificRequester.safeRequestFocusWithRetry("HomeRestore_Pickup")) {
-                            focusMemory.consume(restoreRequest.id)
-                        }
-                    }
-                }
-
+                key = { _, it -> "pick_${it.first.id}" },
+                contentType = { _, _ -> "genre_pickup" },
+            ) { index, (program, channelName) ->
                 GenrePickupCard(
                     program = program,
                     channelName = channelName,
@@ -1017,8 +998,7 @@ fun GenrePickupSection(
                             )
                         )
                     },
-                    modifier = Modifier
-                        .focusRequester(specificRequester)
+                    modifier = rowFocus.itemModifier(program.id)
                         .then(
                             if (index == 0 && contentFirstItemRequester != null) Modifier.focusRequester(
                                 contentFirstItemRequester
@@ -1288,11 +1268,13 @@ fun JellyfinHomeSection(
     isLastSection: Boolean = false,
     onNextTab: (() -> Unit)? = null,
 ) {
-    val itemIds = items.map { it.id }
+    val itemIds = remember(items) { items.map { it.id } }
     val rowState = rememberRestoredRowState(itemIds, focusMemory, sectionId)
+    val rowFocus = rememberStableRowFocus(itemIds, rowState, tag = "HomeRow_Jellyfin")
     val restoreRequest = restoredRowRequest(itemIds, rowState, focusMemory, sectionId)
+    RestoredRowFocusEffect(rowFocus, restoreRequest, focusMemory, sectionId, "HomeRestore_Jellyfin")
 
-    Column(modifier = Modifier.animateContentSize()) {
+    Column {
         SectionHeader(
             title = "Jellyfin",
             icon = ImageVector.vectorResource(com.beeregg2001.komorebi.R.drawable.ic_jellyfin_logo),
@@ -1301,7 +1283,7 @@ fun JellyfinHomeSection(
         ProvidePlatformBringIntoViewSpec {
             LazyRow(
                 state = rowState,
-                modifier = modifier,
+                modifier = modifier.then(rowFocus.groupModifier()),
                 contentPadding = PaddingValues(
                     start = TvContentPaddingStart,
                     end = TvContentPaddingEnd,
@@ -1310,20 +1292,12 @@ fun JellyfinHomeSection(
                 ),
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                itemsIndexed(items, key = { _, it -> "jf_${it.id}" }) { index, item ->
-                    val specificRequester = remember { FocusRequester() }
-                    LaunchedEffect(restoreRequest?.id) {
-                        if (restoreRequest?.section == sectionId &&
-                            restoreRequest.itemId == item.id
-                        ) {
-                            if (specificRequester.safeRequestFocusWithRetry("HomeRestore_Jellyfin")) {
-                                focusMemory.consume(restoreRequest.id)
-                            }
-                        }
-                    }
-
-                    val itemModifier = Modifier
-                        .focusRequester(specificRequester)
+                itemsIndexed(
+                    items,
+                    key = { _, it -> "jf_${it.id}" },
+                    contentType = { _, item -> if (item.isAudio) "jf_audio" else "jf_video" },
+                ) { index, item ->
+                    val itemModifier = rowFocus.itemModifier(item.id)
                         .then(
                             if (index == 0 && contentFirstItemRequester != null) {
                                 Modifier.focusRequester(contentFirstItemRequester)
@@ -1385,11 +1359,13 @@ fun JellyfinRecentAudioSection(
     isLastSection: Boolean = false,
     onNextTab: (() -> Unit)? = null,
 ) {
-    val itemIds = items.map { it.id }
+    val itemIds = remember(items) { items.map { it.id } }
     val rowState = rememberRestoredRowState(itemIds, focusMemory, sectionId)
+    val rowFocus = rememberStableRowFocus(itemIds, rowState, tag = "HomeRow_JellyfinAudio")
     val restoreRequest = restoredRowRequest(itemIds, rowState, focusMemory, sectionId)
+    RestoredRowFocusEffect(rowFocus, restoreRequest, focusMemory, sectionId, "HomeRestore_JellyfinAudio")
 
-    Column(modifier = Modifier.animateContentSize()) {
+    Column {
         SectionHeader(
             title = stringResource(R.string.home_detail_19),
             icon = Icons.Default.MusicNote,
@@ -1398,7 +1374,7 @@ fun JellyfinRecentAudioSection(
         ProvidePlatformBringIntoViewSpec {
             LazyRow(
                 state = rowState,
-                modifier = modifier,
+                modifier = modifier.then(rowFocus.groupModifier()),
                 contentPadding = PaddingValues(
                     start = TvContentPaddingStart,
                     end = TvContentPaddingEnd,
@@ -1407,25 +1383,17 @@ fun JellyfinRecentAudioSection(
                 ),
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                itemsIndexed(items, key = { _, it -> "jfa_${it.id}" }) { index, item ->
-                    val specificRequester = remember { FocusRequester() }
-                    LaunchedEffect(restoreRequest?.id) {
-                        if (restoreRequest?.section == sectionId &&
-                            restoreRequest.itemId == item.id
-                        ) {
-                            if (specificRequester.safeRequestFocusWithRetry("HomeRestore_JellyfinAudio")) {
-                                focusMemory.consume(restoreRequest.id)
-                            }
-                        }
-                    }
-
+                itemsIndexed(
+                    items,
+                    key = { _, it -> "jfa_${it.id}" },
+                    contentType = { _, _ -> "jf_recent_audio" },
+                ) { index, item ->
                     JellyfinContinueAudioCard(
                         item = item,
                         imageUrl = getImageUrl(item),
                         onClick = { onItemClick(item, index) },
                         onLongClick = onItemLongClick?.let { cb -> { cb(item) } },
-                        modifier = Modifier
-                            .focusRequester(specificRequester)
+                        modifier = rowFocus.itemModifier(item.id)
                             .then(
                                 if (index == 0 && contentFirstItemRequester != null) {
                                     Modifier.focusRequester(contentFirstItemRequester)
