@@ -21,7 +21,7 @@ import androidx.compose.ui.window.DialogWindowProvider
 
 /** Only the display host owns windows. A controller gets just [dispatcher]. */
 @MainThread
-internal class RemoteInputHost {
+internal class RemoteInputHost(private val onDialogShown: ((Window) -> Unit)? = null) {
     private var main: Window? = null
     private val dialogs = mutableListOf<Window>()
     val dispatcher = RemoteInputDispatcher {
@@ -40,6 +40,7 @@ internal class RemoteInputHost {
     fun showDialog(window: Window) {
         dispatcher.cancel()
         dialogs.add(window)
+        onDialogShown?.invoke(window)
     }
 
     fun dismissDialog(window: Window) {

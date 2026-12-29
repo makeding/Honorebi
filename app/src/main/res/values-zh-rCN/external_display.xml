@@ -28,4 +28,5 @@
     <string name="output_current_mode">当前输出：%1$s</string>
     <string name="output_mode_preference">选择首选模式。Android 可能会保留当前输出。</string>
     <string name="output_mode_default">跟随系统</string>
+    <string name="output_restore">恢复外屏窗口</string>
 </resources>

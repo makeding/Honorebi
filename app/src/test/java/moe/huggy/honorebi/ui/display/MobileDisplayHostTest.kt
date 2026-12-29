@@ -131,7 +131,7 @@ class MobileDisplayHostTest {
         val input = RemoteInputDispatcher { callback }
         compose.runOnIdle {
             assertEdgeToEdge()
-            session.begin(id, "Studio Display").attach(input)
+            session.begin(id, "Studio Display").attach(input) {}
         }
         compose.onNodeWithText("Studio Display").assertIsDisplayed()
         compose.onNodeWithText("SETTINGS").assertDoesNotExist()

@@ -28,4 +28,5 @@
     <string name="output_current_mode">Current output: %1$s</string>
     <string name="output_mode_preference">Choose a preferred mode. Android may keep the current output.</string>
     <string name="output_mode_default">System default</string>
+    <string name="output_restore">Restore external window</string>
 </resources>

@@ -42,13 +42,14 @@ class PhoneRemoteTest {
     private val output = TvOutput(1, "Studio Display", 1)
     private val audio = output.audio
     private var disconnected = false
+    private var restoreRequests = 0
 
     private fun showRemote() {
         val callback = object : Window.Callback by compose.activity {
             override fun dispatchKeyEvent(event: KeyEvent) = keys.add(event)
         }
         val input = RemoteInputDispatcher { callback }
-        output.attach(input)
+        output.attach(input) { restoreRequests++ }
         compose.setContent {
             MobileTheme(AppTheme.MONOTONE) {
                 Surface { PhoneRemote(output) { disconnected = true } }
@@ -58,6 +59,24 @@ class PhoneRemoteTest {
 
     private fun button(id: Int) = compose.onNodeWithContentDescription(compose.activity.getString(id))
     private fun label(id: Int) = compose.onNodeWithText(compose.activity.getString(id))
+
+    @Test fun stoppedOutputCanRestoreTheSameTaskWithoutDisconnectingOrReleasingOkIntoIt() {
+        showRemote()
+        val input = checkNotNull(output.input)
+        compose.runOnIdle {
+            input.press(RemoteKey.CONFIRM)
+            output.detach(input)
+        }
+        label(R.string.output_restore).assertIsDisplayed().performClick()
+        compose.runOnIdle {
+            assertEquals(1, restoreRequests)
+            assertFalse(disconnected)
+            output.attach(input) { restoreRequests++ }
+            assertFalse(input.release(RemoteKey.CONFIRM))
+        }
+        button(R.string.epg_confirm).assertIsDisplayed()
+        label(R.string.output_restore).assertDoesNotExist()
+    }
 
     @Test fun blankPhoneWakesOnOneTapWithoutSendingInputToTheTv() {
         val window = compose.activity.window

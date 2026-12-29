@@ -1,12 +1,14 @@
 package moe.huggy.honorebi.ui.display
 
 import android.app.Activity
+import android.app.ActivityManager
 import android.content.Intent
 import android.content.res.Configuration
 import android.os.Build
 import android.os.Bundle
 import android.view.Display
 import android.view.KeyEvent
+import android.view.Window
 import androidx.activity.compose.setContent
 import androidx.annotation.RequiresApi
 import androidx.appcompat.app.AppCompatActivity
@@ -69,8 +71,11 @@ internal class TvOutput(val displayId: Int, val name: String, val generation: Lo
 
     var input by mutableStateOf<RemoteInputDispatcher?>(null)
         private set
+    var restoreTask: (() -> Unit)? = null
+        private set
 
-    fun attach(dispatcher: RemoteInputDispatcher) {
+    fun attach(dispatcher: RemoteInputDispatcher, restore: () -> Unit) {
+        restoreTask = restore
         input = dispatcher
     }
 
@@ -109,11 +114,18 @@ internal object ExternalDisplaySession {
 @Suppress("DEPRECATION")
 internal fun Activity.hostDisplayId(): Int = windowManager.defaultDisplay.displayId
 
+internal fun Window.hideExternalTvBars() {
+    WindowCompat.getInsetsController(this, decorView).apply {
+        systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        hide(WindowInsetsCompat.Type.systemBars())
+    }
+}
+
 @RequiresApi(Build.VERSION_CODES.O)
 @AndroidEntryPoint
 internal class ExternalTvActivity : AppCompatActivity() {
     @Inject lateinit var deepLinks: DeepLinkDispatcher
-    private val host = RemoteInputHost()
+    private val host = RemoteInputHost(onDialogShown = Window::hideExternalTvBars)
     private var output: TvOutput? = null
     private var fullscreenPending = false
 
@@ -132,7 +144,7 @@ internal class ExternalTvActivity : AppCompatActivity() {
         }
         output = connection
         fullscreenPending = savedInstanceState == null
-        hideSystemBars()
+        window.hideExternalTvBars()
         lifecycleScope.launch {
             snapshotFlow { ExternalDisplaySession.current }.first { it !== connection }
             finishAndRemoveTask()
@@ -173,14 +185,12 @@ internal class ExternalTvActivity : AppCompatActivity() {
 
     override fun onMultiWindowModeChanged(isInMultiWindowMode: Boolean, newConfig: Configuration) {
         super.onMultiWindowModeChanged(isInMultiWindowMode, newConfig)
-        if (!isInMultiWindowMode) hideSystemBars()
+        if (!isInMultiWindowMode) window.hideExternalTvBars()
     }
 
-    private fun hideSystemBars() {
-        WindowCompat.getInsetsController(window, window.decorView).apply {
-            systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-            hide(WindowInsetsCompat.Type.systemBars())
-        }
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus && !isInMultiWindowMode) window.hideExternalTvBars()
     }
 
     override fun onStart() {
@@ -192,7 +202,10 @@ internal class ExternalTvActivity : AppCompatActivity() {
             return
         }
         host.start(window)
-        connection.attach(host.dispatcher)
+        // Keep the task identity, not this Activity, while the external window is stopped.
+        val tasks = applicationContext.getSystemService(ActivityManager::class.java)
+        val externalTaskId = taskId
+        connection.attach(host.dispatcher) { tasks.moveTaskToFront(externalTaskId, 0) }
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {

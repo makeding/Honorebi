@@ -28,4 +28,5 @@
     <string name="output_current_mode">現在の出力：%1$s</string>
     <string name="output_mode_preference">希望する出力を選択してください。端末によっては切り替わらない場合があります。</string>
     <string name="output_mode_default">システムの既定</string>
+    <string name="output_restore">外部画面に戻す</string>
 </resources>

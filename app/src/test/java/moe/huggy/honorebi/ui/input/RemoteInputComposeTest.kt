@@ -1,6 +1,8 @@
 package moe.huggy.honorebi.ui.input
 
 import android.app.Application
+import android.view.View
+import android.view.Window
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
@@ -35,6 +37,7 @@ import com.beeregg2001.komorebi.ui.player.DataBroadcastingColorKey
 import com.beeregg2001.komorebi.ui.player.DataBroadcastingInputState
 import com.beeregg2001.komorebi.ui.setting.handleSettingBackKey
 import com.beeregg2001.komorebi.ui.theme.KomorebiTheme
+import moe.huggy.honorebi.ui.display.hideExternalTvBars
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Rule
@@ -47,7 +50,11 @@ import org.robolectric.annotation.Config
 @Config(application = Application::class, sdk = [28], qualifiers = "w960dp-h540dp-land-mdpi")
 class RemoteInputComposeTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
-    private val host = RemoteInputHost()
+    private var dialogWindow: Window? = null
+    private val host = RemoteInputHost { window ->
+        window.hideExternalTvBars()
+        dialogWindow = window
+    }
 
     private fun display(content: @androidx.compose.runtime.Composable () -> Unit) {
         compose.runOnUiThread { host.start(compose.activity.window) }
@@ -65,6 +72,7 @@ class RemoteInputComposeTest {
         compose.waitForIdle()
     }
 
+    @Suppress("DEPRECATION")
     @Test fun dpadMovesFocusAndLongPressDoesNotClickTheNewDialog() {
         val focus = FocusRequester()
         val menu = mutableStateOf(false)
@@ -98,6 +106,10 @@ class RemoteInputComposeTest {
         send { press(RemoteKey.CONFIRM) }
         compose.mainClock.advanceTimeBy(500)
         compose.onNodeWithTag("home_action_play").assertIsFocused()
+        compose.runOnIdle {
+            val hidden = View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+            assertEquals(hidden, checkNotNull(dialogWindow).decorView.systemUiVisibility and hidden)
+        }
         send { release(RemoteKey.CONFIRM) }
         assertEquals(0, selected)
         assertEquals(1, clicks)

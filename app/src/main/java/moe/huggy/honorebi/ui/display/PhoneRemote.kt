@@ -130,8 +130,15 @@ internal fun PhoneRemote(output: TvOutput, onDisconnect: () -> Unit) {
             }
         }
         if (input == null) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Column(
+                Modifier.fillMaxSize(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
+            ) {
                 Text(stringResource(R.string.output_waiting), textAlign = TextAlign.Center)
+                output.restoreTask?.let { restore ->
+                    Button(onClick = restore) { Text(stringResource(R.string.output_restore)) }
+                }
             }
             return@Column
         }
