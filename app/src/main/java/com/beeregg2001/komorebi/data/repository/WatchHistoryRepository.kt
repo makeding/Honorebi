@@ -338,8 +338,8 @@ class WatchHistoryRepository @Inject constructor(
      * 複数の録画番組の視聴履歴をローカルDBから一括で取得します。
      * 同期時の差分チェックなどでパフォーマンスを向上させるために使用します。
      */
-    suspend fun getHistoryEntitiesByIds(ids: List<Int>): List<WatchHistoryEntity> {
-        return watchHistoryDao.getByIds(ids, _activeProfileId.value)
+    suspend fun getHistoryEntitiesByIds(ids: List<Int>, profileId: String): List<WatchHistoryEntity> {
+        return watchHistoryDao.getByIds(ids, profileId)
     }
 
     suspend fun saveToLocalHistory(entity: WatchHistoryEntity) {
@@ -350,8 +350,8 @@ class WatchHistoryRepository @Inject constructor(
     /**
      * サーバーから取得した最新の視聴履歴リストをローカルDBへ一括保存します。
      */
-    suspend fun saveAllToLocalHistory(entities: List<WatchHistoryEntity>) {
-        val profileId = _activeProfileId.value
+    suspend fun saveAllToLocalHistory(entities: List<WatchHistoryEntity>, profileId: String) {
+        if (profileId != _activeProfileId.value) return
         watchHistoryDao.insertOrUpdateAll(entities.map { it.copy(profileId = profileId) })
     }
 

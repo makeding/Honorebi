@@ -283,6 +283,19 @@ class WatchHistoryRepositoryTest {
     }
 
     @Test
+    fun delayedHomeHistoryCannotReadOrOverwriteTheNewProfile() = runBlocking {
+        val owner = repo.activeProfileId.value
+        dao.insertOrUpdate(entity(501, pos = 10.0).copy(profileId = owner))
+        dao.insertOrUpdate(entity(501, pos = 99.0).copy(profileId = "child"))
+        repo.switchProfile("child")
+        val old = repo.getHistoryEntitiesByIds(listOf(501), owner).single()
+        assertEquals(10.0, old.playbackPosition, 0.01)
+        repo.saveAllToLocalHistory(listOf(old.copy(playbackPosition = 20.0)), owner)
+        assertEquals(99.0, dao.getById(501, "child")!!.playbackPosition, 0.01)
+        assertEquals(10.0, dao.getById(501, owner)!!.playbackPosition, 0.01)
+    }
+
+    @Test
     fun `switchProfile isolates local history and clearProfileData removes only target profile`() = runBlocking {
         dao.insertOrUpdate(entity(501, pos = 10.0).copy(profileId = "default"))
         dao.insertOrUpdate(entity(501, pos = 99.0).copy(profileId = "child"))

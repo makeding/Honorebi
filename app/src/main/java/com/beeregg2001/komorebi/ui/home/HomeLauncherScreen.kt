@@ -473,7 +473,7 @@ fun HomeLauncherScreen(
             if (shouldPoll) channelViewModel.startPolling()
             else channelViewModel.stopPolling()
         },
-        onRefreshHomeData = { homeViewModel.refreshHomeData() },
+        onRefreshHomeData = homeViewModel::refreshHomeDataIfStale,
     )
 
     LaunchedEffect(aiFocusReturnTick) {

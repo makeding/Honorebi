@@ -279,8 +279,6 @@ class LauncherTabController(
     }
 }
 
-private const val HOME_REFRESH_MIN_INTERVAL_MS = 300_000L
-
 /**
  * Connects [LauncherTabController] to Compose coalescing, Android lifecycle pause/resume,
  * full-screen suspension, and active-tab side effects (polling, EPG preload, home refresh).
@@ -296,7 +294,6 @@ internal fun LauncherTabLifecycleHost(
 ) {
     val lifecycleOwner = LocalLifecycleOwner.current
     var isActivityPaused by remember { mutableStateOf(false) }
-    var lastHomeRefreshTime by remember { mutableLongStateOf(0L) }
 
     val latestEnsureEpgLoaded by rememberUpdatedState(onEnsureEpgLoaded)
     val latestPollingChanged by rememberUpdatedState(onPollingChanged)
@@ -344,11 +341,7 @@ internal fun LauncherTabLifecycleHost(
         latestPollingChanged(shouldPoll)
 
         if (!controller.isSuspended && networkAvailable && activeTab.refreshesHomeDataOnActivate) {
-            val now = System.currentTimeMillis()
-            if (now - lastHomeRefreshTime > HOME_REFRESH_MIN_INTERVAL_MS) {
-                latestRefreshHomeData()
-                lastHomeRefreshTime = now
-            }
+            latestRefreshHomeData()
         }
     }
 

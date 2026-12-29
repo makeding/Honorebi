@@ -35,6 +35,8 @@ import com.beeregg2001.komorebi.util.UpdateState
 import com.google.gson.reflect.TypeToken
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.async
@@ -53,6 +55,42 @@ private val PINNED_SYSTEM_APP_PACKAGES = setOf("com.mitv.livetv")
 private val STRING_LIST_TYPE = object : TypeToken<List<String>>() {}.type
 private const val LAUNCHER_STARTUP_DEDUPE_MS = 3_000L
 private const val GENRE_PICKUP_BACKGROUND_REFRESH_DELAY_MS = 2_500L
+private const val HOME_REFRESH_MIN_INTERVAL_MS = 300_000L
+
+/** Owned by the ViewModel, not by the Home composition removed during fullscreen playback. */
+internal class HomeRefresh(
+    private val scope: CoroutineScope,
+    private val now: () -> Long = android.os.SystemClock::elapsedRealtime,
+) {
+    private var lastStart: Long? = null
+    private var job: Job? = null
+    private val loading = MutableStateFlow(false)
+    val isLoading = loading.asStateFlow()
+
+    fun invalidate() {
+        lastStart = null
+        job?.cancel()
+        job = null
+        loading.value = false
+    }
+
+    fun start(onlyIfStale: Boolean, refresh: suspend () -> Unit) {
+        if (job?.isActive == true) return
+        val time = now()
+        if (onlyIfStale && lastStart?.let { time - it < HOME_REFRESH_MIN_INTERVAL_MS } == true) return
+        lastStart = time
+        val next = scope.launch(start = CoroutineStart.LAZY) {
+            loading.value = true
+            try {
+                refresh()
+            } finally {
+                if (job === coroutineContext[Job]) loading.value = false
+            }
+        }
+        job = next
+        next.start()
+    }
+}
 
 @RequiresApi(Build.VERSION_CODES.O)
 @OptIn(FlowPreview::class)
@@ -76,8 +114,8 @@ class HomeViewModel @Inject constructor(
     private val profileSessionCoordinator: ProfileSessionCoordinator,
 ) : ViewModel() {
 
-    private val _isLoading = MutableStateFlow(false)
-    val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
+    private val homeRefresh = HomeRefresh(viewModelScope)
+    val isLoading: StateFlow<Boolean> = homeRefresh.isLoading
 
     val backendType: StateFlow<String> = settingsRepository.backendType
         .stateIn(viewModelScope, SharingStarted.Eagerly, "KONOMITV")
@@ -407,8 +445,6 @@ class HomeViewModel @Inject constructor(
 
     val updateState: StateFlow<UpdateState> = appUpdater.updateState
 
-    @Volatile
-    private var isRefreshingHomeData = false
     private var lastBackendHealthCheckMillis = 0L
     private var genrePickupJob: Job? = null
     private var jellyfinRefreshJob: Job? = null
@@ -570,12 +606,13 @@ class HomeViewModel @Inject constructor(
 
     init {
         viewModelScope.launch {
-            settingsRepository.backendType.drop(1).collect {
+            settingsRepository.homeSource.drop(1).collect { source ->
+                homeRefresh.invalidate()
                 genrePickupJob?.cancel()
                 _genrePickupPrograms.value = emptyList()
                 _sharedEpgData.value = emptyList()
                 lastBackendHealthCheckMillis = 0L
-                fetchAllTypeGenrePickup()
+                if (source.profileId == watchHistoryRepository.activeProfileId.value) refreshHomeData()
             }
         }
         viewModelScope.launch {
@@ -636,7 +673,7 @@ class HomeViewModel @Inject constructor(
                     _genrePickupPrograms.value = emptyList()
                     _sharedEpgData.value = emptyList()
                 }
-                isRefreshingHomeData = false
+                homeRefresh.invalidate()
                 refreshHomeData()
                 refreshJellyfinHomeContent(force = true)
             }
@@ -657,6 +694,9 @@ class HomeViewModel @Inject constructor(
             }
             try {
                 val raw = jellyfinFeedLoader.fetchRawFeed(config)
+                if (profileRepository.activeProfileId.value != activeProfileId ||
+                    settingsRepository.jellyfinSettingsSnapshot().toServerConfig() != config
+                ) return@launch
                 _rawJellyfinResumeItems.value = raw.resumeItems
                 _rawJellyfinLatestItems.value = raw.latestItems
                 _rawJellyfinRecentAudio.value = raw.recentAudioItems
@@ -727,13 +767,15 @@ class HomeViewModel @Inject constructor(
         }
     }
 
-    fun refreshHomeData() {
-        if (isRefreshingHomeData) return
-        isRefreshingHomeData = true
-        viewModelScope.launch {
-            _isLoading.value = true
+    fun refreshHomeDataIfStale() = refreshHomeData(onlyIfStale = true)
+
+    fun refreshHomeData(onlyIfStale: Boolean = false) {
+        val profileId = watchHistoryRepository.activeProfileId.value
+        homeRefresh.start(onlyIfStale) {
             try {
-                val backend = settingsRepository.backendType.first()
+                val source = settingsRepository.homeSource.first()
+                if (source.profileId != profileId) return@start
+                val backend = source.backend
                 coroutineScope {
                     launch { performBackendHealthCheck() }
                     if (backend == "KONOMITV" || backend == "MIRAKURUN_ONLY") {
@@ -743,7 +785,7 @@ class HomeViewModel @Inject constructor(
                                     val programIds =
                                         apiHistoryList.mapNotNull { it.program.id.toIntOrNull() }
                                     val existingEntitiesMap =
-                                        watchHistoryRepository.getHistoryEntitiesByIds(programIds)
+                                        watchHistoryRepository.getHistoryEntitiesByIds(programIds, profileId)
                                             .associateBy { it.id }
                                     val entitiesToSave = apiHistoryList.mapNotNull { history ->
                                         val programId =
@@ -762,9 +804,9 @@ class HomeViewModel @Inject constructor(
                                         }
                                         newEntity
                                     }
-                                    if (entitiesToSave.isNotEmpty()) watchHistoryRepository.saveAllToLocalHistory(
-                                        entitiesToSave
-                                    )
+                                    if (entitiesToSave.isNotEmpty() && settingsRepository.homeSource.first() == source) {
+                                        watchHistoryRepository.saveAllToLocalHistory(entitiesToSave, profileId)
+                                    }
                                 }
                             } catch (e: Exception) {
                                 if (e is CancellationException) throw e
@@ -795,9 +837,6 @@ class HomeViewModel @Inject constructor(
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
                 Log.e("HomeViewModel", "Error refreshing home data", e)
-            } finally {
-                isRefreshingHomeData = false
-                _isLoading.value = false
             }
         }
     }

@@ -47,6 +47,7 @@ import com.beeregg2001.komorebi.data.api.jellyfin.isReady
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -465,6 +466,12 @@ class SettingsRepository @Inject constructor(
         accountRecoveryStore.discardSystemAccountAndStartFresh()
 
     val backendType: Flow<String> = context.dataStore.data.map { it.resolvedBackendType() }
+    internal data class HomeSource(val profileId: String, val backend: String, val ip: String?, val port: String?)
+
+    // Read the profile and its projected endpoint from the same DataStore revision.
+    internal val homeSource = context.dataStore.data.map {
+        HomeSource(it.activeProfileId(), it.resolvedBackendType(), it[KONOMI_IP], it[KONOMI_PORT])
+    }.distinctUntilChanged()
     val lastSeenVersionCode: Flow<Int?> = context.dataStore.data.map { it[LAST_SEEN_VERSION_CODE] }
     suspend fun updateLastSeenVersionCode(versionCode: Int) {
         context.dataStore.edit { it[LAST_SEEN_VERSION_CODE] = versionCode }
