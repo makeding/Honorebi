@@ -599,11 +599,11 @@ fun WatchHistorySection(
     contentFirstItemRequester: FocusRequester? = null,
     leftEdgeFocusRequester: FocusRequester = FocusRequester.Cancel,
     onHistoryClick: (KonomiHistoryProgram) -> Unit,
-    onHistoryLongClick: (KonomiHistoryProgram) -> Unit = {},
+    onEntryLongClick: (ContinueWatchingEntry) -> Unit,
     onJellyfinClick: (JellyfinVodItem) -> Unit = {},
     getJellyfinImageUrl: (JellyfinVodItem) -> String = { "" },
     onUpdateHeroInfo: (HomeHeroInfo) -> Unit = {},
-    homeViewModel: HomeViewModel,
+    onEntryFocused: (String, String) -> Unit,
     sectionId: String,
     focusMemory: FocusMemory,
     isLastSection: Boolean = false,
@@ -677,8 +677,7 @@ fun WatchHistorySection(
                         .bottomBoundaryDown(isLastSection, onNextTab)
                         .onFocusChanged {
                             if (it.isFocused || it.hasFocus) {
-                                homeViewModel.lastClickedSection = sectionId
-                                homeViewModel.lastClickedItemId = entry.stableId
+                                onEntryFocused(sectionId, entry.stableId)
                             }
                         }
 
@@ -696,7 +695,7 @@ fun WatchHistorySection(
                                 shouldCropLogo = shouldCropLogo,
                                 timeFormat = timeFormat,
                                 onClick = { onHistoryClick(history) },
-                                onLongClick = { onHistoryLongClick(history) },
+                                onLongClick = { onEntryLongClick(entry) },
                                 onFocus = { progressVal, thumbnailUrl ->
                                     onUpdateHeroInfo(
                                         HomeHeroInfo(
@@ -719,6 +718,7 @@ fun WatchHistorySection(
                                 item = item,
                                 imageUrl = getJellyfinImageUrl(item),
                                 onClick = { onJellyfinClick(item) },
+                                onLongClick = { onEntryLongClick(entry) },
                                 showWatchedBadge = false,
                                 cardWidth = 220.dp,
                                 thumbHeight = 124.dp,

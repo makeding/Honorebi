@@ -65,20 +65,26 @@ class PlaybackSessionStateTest {
             type = "Episode",
             runTimeTicks = 1_440_000L * JellyfinVodItem.TICKS_PER_MS,
         )
-        state.enterJellyfin(jellyfinVideo)
         val released = mutableListOf<PlaybackTarget>()
-        state.registerBeforePlayerRemoval { previous ->
-            assertTrue(state.renderPlaybackTarget is PlaybackTarget.Jellyfin)
-            released += previous
+        fun mountJellyfin(): () -> Unit {
+            state.enterJellyfin(jellyfinVideo)
+            return state.registerBeforePlayerRemoval { previous ->
+                assertTrue(state.renderPlaybackTarget is PlaybackTarget.Jellyfin)
+                assertEquals(state.renderPlaybackTarget, previous)
+                released += previous
+            }
         }
 
+        val disposeFirst = mountJellyfin()
         state.enterLive(channel())
+        disposeFirst()
         assertEquals(1, released.size)
         assertTrue(released.single() is PlaybackTarget.Jellyfin)
         assertTrue(state.renderPlaybackTarget is PlaybackTarget.Live)
 
-        state.enterJellyfin(jellyfinVideo)
+        val disposeSecond = mountJellyfin()
         state.enterRecorded(recording())
+        disposeSecond()
         assertEquals(2, released.size)
         assertTrue(released.last() is PlaybackTarget.Jellyfin)
         assertTrue(state.renderPlaybackTarget is PlaybackTarget.Recorded)

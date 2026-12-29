@@ -50,9 +50,6 @@ class MainRootNavigationControllerTest {
         state.selectedReserve = reserve
         state.isEpgJumpMenuOpen = true
         state.isSmbLibraryOpen = true
-        state.isOnAirOpen = true
-        state.isRecordListOpen = true
-        state.isSeriesListOpen = true
         state.showConnectionErrorDialog = true
         state.isDataReady = true
         state.isUiReady = true
@@ -98,14 +95,17 @@ class MainRootNavigationControllerTest {
         state.isEpgJumpMenuOpen = false
         // 13
         assertEquals(MainRootBackAction.CLOSE_SMB_LIBRARY, resolveMainRootBackAction(state))
-        state.isSmbLibraryOpen = false
         // 14
+        state.isOnAirOpen = true
+        assertFalse(state.isSmbLibraryOpen)
         assertEquals(MainRootBackAction.CLOSE_ON_AIR, resolveMainRootBackAction(state))
-        state.isOnAirOpen = false
         // 15
+        state.isRecordListOpen = true
+        assertFalse(state.isOnAirOpen)
         assertEquals(MainRootBackAction.CLOSE_RECORD_LIST, resolveMainRootBackAction(state))
-        state.isRecordListOpen = false
         // 16
+        state.isSeriesListOpen = true
+        assertFalse(state.isRecordListOpen)
         assertEquals(MainRootBackAction.CLOSE_SERIES_LIST, resolveMainRootBackAction(state))
         state.isSeriesListOpen = false
         // 17

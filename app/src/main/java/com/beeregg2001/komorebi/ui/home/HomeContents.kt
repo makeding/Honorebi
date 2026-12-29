@@ -1,6 +1,7 @@
 @file:OptIn(ExperimentalTvMaterial3Api::class, ExperimentalComposeUiApi::class)
 
 package com.beeregg2001.komorebi.ui.home
+import moe.huggy.honorebi.ui.home.HomeJellyfinActionTarget
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.LocalContext
 import com.beeregg2001.komorebi.R
@@ -136,9 +137,7 @@ fun HomeContents(
     var reanalyzeChannelPicker by remember {
         mutableStateOf<Pair<RecordedProgram, List<com.beeregg2001.komorebi.data.model.VideoAvailableChannel>>?>(null)
     }
-    var actionMenuJellyfin by remember { mutableStateOf<JellyfinVodItem?>(null) }
-    var actionMenuJellyfinFromHero by remember { mutableStateOf(false) }
-    var actionMenuJellyfinSection by remember { mutableStateOf("jellyfin") }
+    var actionMenuJellyfin by remember { mutableStateOf<HomeJellyfinActionTarget?>(null) }
     var actionMenuLastWatchedChannel by remember { mutableStateOf<Channel?>(null) }
     var actionMenuLastWatchedFromHero by remember { mutableStateOf(false) }
     var actionMenuHotChannel by remember { mutableStateOf<UiChannelState?>(null) }
@@ -500,8 +499,7 @@ fun HomeContents(
                         actionMenuHistory = it
                     },
                     onJellyfinLongClick = {
-                        actionMenuJellyfinFromHero = true
-                        actionMenuJellyfin = it
+                        actionMenuJellyfin = HomeJellyfinActionTarget(it, section = null)
                     },
                     onChannelLongClick = { ch ->
                         actionMenuLastWatchedFromHero = true
@@ -585,9 +583,15 @@ fun HomeContents(
                     shouldCropLogo = shouldCropLogo,
                     leftEdgeFocusRequester = tabFocusRequester,
                     onHistoryClick = onHistoryClick,
-                    onHistoryLongClick = {
-                        actionMenuHistoryFromHero = false
-                        actionMenuHistory = it
+                    onEntryLongClick = { entry ->
+                        when (entry) {
+                            is ContinueWatchingEntry.History -> {
+                                actionMenuHistoryFromHero = false
+                                actionMenuHistory = entry.item
+                            }
+                            is ContinueWatchingEntry.Jellyfin ->
+                                actionMenuJellyfin = HomeJellyfinActionTarget(entry.item, "history", entry.stableId)
+                        }
                     },
                     onJellyfinClick = onJellyfinClick,
                     getJellyfinImageUrl = { item ->
@@ -598,7 +602,10 @@ fun HomeContents(
                             maxHeight = 270,
                         )
                     },
-                    homeViewModel = homeViewModel,
+                    onEntryFocused = { section, id ->
+                        homeViewModel.lastClickedSection = section
+                        homeViewModel.lastClickedItemId = id
+                    },
                     sectionId = "history",
                     focusMemory = focusMemory,
                     timeFormat = timeFormat,
@@ -655,9 +662,7 @@ fun HomeContents(
                         }
                     },
                     onItemLongClick = {
-                        actionMenuJellyfinFromHero = false
-                        actionMenuJellyfinSection = "jellyfin"
-                        actionMenuJellyfin = it
+                        actionMenuJellyfin = HomeJellyfinActionTarget(it, "jellyfin")
                     },
                     homeViewModel = homeViewModel,
                     sectionId = "jellyfin",
@@ -684,9 +689,7 @@ fun HomeContents(
                         onPlayAudioQueue(jellyfinAudioHomeItems, index, false, "HOME_RECENT_AUDIO")
                     },
                     onItemLongClick = {
-                        actionMenuJellyfinFromHero = false
-                        actionMenuJellyfinSection = "jellyfinAudio"
-                        actionMenuJellyfin = it
+                        actionMenuJellyfin = HomeJellyfinActionTarget(it, "jellyfinAudio")
                     },
                     homeViewModel = homeViewModel,
                     sectionId = "jellyfinAudio",
@@ -850,7 +853,7 @@ fun HomeContents(
             },
             onDelete = {
                 val targetId = target.program.id.toString()
-                val ids = continueWatchHistory.map { it.program.id.toString() }
+                val ids = continueWatchEntries.map { it.stableId }
                 val idx = ids.indexOf(targetId)
                 val remaining = ids.filterNot { it == targetId }
                 val neighborId = if (remaining.isNotEmpty() && idx >= 0) {
@@ -1107,12 +1110,12 @@ fun HomeContents(
         )
     }
 
-    actionMenuJellyfin?.let { item ->
+    actionMenuJellyfin?.let { target ->
+        val item = target.item
         JellyfinItemActionDialog(
             item = item,
             onPlay = {
                 actionMenuJellyfin = null
-                actionMenuJellyfinFromHero = false
                 if (item.isAudio) {
                     onPlayAudioQueue(listOf(item), 0, false, "HOME_RECENT_AUDIO")
                 } else {
@@ -1121,12 +1124,10 @@ fun HomeContents(
             },
             onOpenSeries = { seriesTarget ->
                 actionMenuJellyfin = null
-                actionMenuJellyfinFromHero = false
                 onOpenJellyfinEntry(JellyfinLibraryEntry.Series(seriesTarget))
             },
             onOpenLibrary = {
                 actionMenuJellyfin = null
-                actionMenuJellyfinFromHero = false
                 val targetMode = if (item.isAudio || item.isMusicAlbum || item.isMusicArtist || item.isPlaylist) {
                     JellyfinLibraryMode.MUSIC
                 } else {
@@ -1136,11 +1137,10 @@ fun HomeContents(
             },
             onDismiss = {
                 actionMenuJellyfin = null
-                if (actionMenuJellyfinFromHero) {
-                    actionMenuJellyfinFromHero = false
+                if (target.section == null) {
                     externalFocusRequester.safeRequestFocus("HomeHeroJellyfinActionDismiss")
                 } else {
-                    focusMemory.remember(tabIndex, actionMenuJellyfinSection, item.id)
+                    focusMemory.remember(tabIndex, target.section, target.focusId)
                 }
             },
         )
