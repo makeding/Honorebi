@@ -13,31 +13,33 @@ data class DeviceCapabilityReport(
     val deviceName: String,
     val androidVersion: String,
     val hevcDecoders: List<String>,
-    val maxVerifiedMode: String,
+    val maxReportedMode: String?,
     val supportsHevcMain10: Boolean,
     val supports4k60: Boolean,
     val supports8k30: Boolean,
     val supports8k60: Boolean,
+    val supportsBs4kDirect: Boolean,
+    val supportsBs8kDirect: Boolean,
     val hdrTypes: List<String>,
     val maxReportedAudioChannels: Int?
-) {
-    val supportsBs4kDirect: Boolean
-        get() = supports4k60 && supportsHevcMain10
-
-    val supportsBs8kDirect: Boolean
-        get() = supports8k60 && supportsHevcMain10
-}
+)
 
 object DeviceCapabilityDetector {
+    private const val BROADCAST_FPS = 60_000.0 / 1001
+
     private data class VideoMode(val width: Int, val height: Int, val fps: Double) {
-        val label: String = "${width}x${height} @ ${fps.toInt()}fps"
+        val label: String = "${width}x${height} @ ${if (fps == BROADCAST_FPS) "59.94" else fps.toInt()}fps"
     }
 
+    private val mode8k60 = VideoMode(7680, 4320, 60.0)
+    private val mode8k30 = VideoMode(7680, 4320, 30.0)
+    private val mode4k60 = VideoMode(3840, 2160, 60.0)
+    private val bs8k = mode8k60.copy(fps = BROADCAST_FPS)
+    private val bs4k = mode4k60.copy(fps = BROADCAST_FPS)
     private val probeModes = listOf(
-        VideoMode(7680, 4320, 60.0),
-        VideoMode(7680, 4320, 30.0),
+        mode8k60, bs8k, mode8k30,
         VideoMode(4096, 2160, 60.0),
-        VideoMode(3840, 2160, 60.0),
+        mode4k60, bs4k,
         VideoMode(3840, 2160, 30.0),
         VideoMode(1920, 1080, 60.0)
     )
@@ -56,15 +58,16 @@ object DeviceCapabilityDetector {
                 .toList()
         }.getOrDefault(emptyList())
 
-        fun supports(mode: VideoMode): Boolean = hevcCapabilities.any { (_, capabilities) ->
+        fun MediaCodecInfo.CodecCapabilities.supports(mode: VideoMode): Boolean =
             runCatching {
-                capabilities.videoCapabilities?.areSizeAndRateSupported(
+                videoCapabilities?.areSizeAndRateSupported(
                     mode.width,
                     mode.height,
                     mode.fps
                 ) == true
             }.getOrDefault(false)
-        }
+
+        fun supports(mode: VideoMode) = hevcCapabilities.any { (_, caps) -> caps.supports(mode) }
 
         val main10Profiles = buildSet {
             add(MediaCodecInfo.CodecProfileLevel.HEVCProfileMain10)
@@ -75,9 +78,11 @@ object DeviceCapabilityDetector {
                 add(MediaCodecInfo.CodecProfileLevel.HEVCProfileMain10HDR10Plus)
             }
         }
-        val supportsMain10 = hevcCapabilities.any { (_, capabilities) ->
+        val main10Decoders = hevcCapabilities.filter { (_, capabilities) ->
             capabilities.profileLevels.any { it.profile in main10Profiles }
         }
+        // BS broadcasts use 60000/1001p. Profile and rate must belong to the same decoder.
+        fun supportsBroadcast(mode: VideoMode) = main10Decoders.any { (_, caps) -> caps.supports(mode) }
 
         val hdrTypes = runCatching {
             displayFor(context)?.hdrCapabilities?.supportedHdrTypes
@@ -92,21 +97,19 @@ object DeviceCapabilityDetector {
                 .maxOrNull()
         }.getOrNull()
 
-        val mode8k60 = probeModes[0]
-        val mode8k30 = probeModes[1]
-        val mode4k60 = probeModes.first { it.width == 3840 && it.fps == 60.0 }
-
         return DeviceCapabilityReport(
             deviceName = listOf(Build.MANUFACTURER, Build.MODEL)
                 .filter { it.isNotBlank() }
                 .joinToString(" "),
             androidVersion = "Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})",
             hevcDecoders = hevcCapabilities.map { it.first.name }.distinct(),
-            maxVerifiedMode = probeModes.firstOrNull(::supports)?.label ?: "HEVC decoder not detected",
-            supportsHevcMain10 = supportsMain10,
+            maxReportedMode = probeModes.firstOrNull(::supports)?.label,
+            supportsHevcMain10 = main10Decoders.isNotEmpty(),
             supports4k60 = supports(mode4k60),
             supports8k30 = supports(mode8k30),
             supports8k60 = supports(mode8k60),
+            supportsBs4kDirect = supportsBroadcast(bs4k),
+            supportsBs8kDirect = supportsBroadcast(bs8k),
             hdrTypes = hdrTypes,
             maxReportedAudioChannels = maxAudioChannels
         )

@@ -13,7 +13,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Error
 import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.runtime.Composable
@@ -43,7 +42,14 @@ import java.time.LocalTime
 @Composable
 fun DeviceCapabilitiesScreen(onBack: () -> Unit) {
     val context = LocalContext.current
-    val report = remember { DeviceCapabilityDetector.detect(context) }
+    val report = remember(context) { DeviceCapabilityDetector.detect(context) }
+    DeviceCapabilitiesScreen(report, onBack)
+}
+
+@RequiresApi(Build.VERSION_CODES.O)
+@Composable
+internal fun DeviceCapabilitiesScreen(report: DeviceCapabilityReport, onBack: () -> Unit) {
+    val context = LocalContext.current
     val colors = KomorebiTheme.colors
     val closeRequester = remember { FocusRequester() }
     val detailScrollState = rememberScrollState()
@@ -105,26 +111,27 @@ fun DeviceCapabilitiesScreen(onBack: () -> Unit) {
         ) {
             CapabilityCard(context.getString(R.string.setting_text_af6bb6e90099), Modifier.weight(0.9f).fillMaxHeight()) {
                 CapabilityVerdict(
-                    title = "BS4K (3840x2160 / HEVC Main10)",
+                    title = "BS4K (3840×2160 / 59.94p)",
                     supported = report.supportsBs4kDirect,
                     supportedText = context.getString(R.string.setting_text_09f85ce4fcfc),
                     unsupportedText = context.getString(R.string.setting_text_c036b4fdd664)
                 )
                 Spacer(Modifier.height(22.dp))
                 CapabilityVerdict(
-                    title = "BS8K (7680x4320 / HEVC Main10)",
+                    title = "BS8K (7680×4320 / 59.94p)",
                     supported = report.supportsBs8kDirect,
                     supportedText = context.getString(R.string.setting_text_09f85ce4fcfc),
-                    unsupportedText = context.getString(R.string.setting_text_a861bcae2804)
-                )
-                if (!report.supportsBs8kDirect) {
-                    Spacer(Modifier.height(16.dp))
-                    Text(
-                        context.getString(R.string.setting_text_a14497ab107f),
-                        color = colors.textSecondary,
-                        style = MaterialTheme.typography.bodyMedium
+                    unsupportedText = stringResource(
+                        if (report.supports8k30 && !report.supports8k60) R.string.setting_text_a861bcae2804
+                        else R.string.setting_text_c036b4fdd664,
                     )
-                }
+                )
+                Spacer(Modifier.height(16.dp))
+                Text(
+                    stringResource(R.string.setting_text_a14497ab107f),
+                    color = colors.textSecondary,
+                    style = MaterialTheme.typography.bodyMedium
+                )
             }
 
             CapabilityCard(context.getString(R.string.setting_text_3e503a45a33d), Modifier.weight(1.1f).fillMaxHeight()) {
@@ -132,7 +139,8 @@ fun DeviceCapabilitiesScreen(onBack: () -> Unit) {
                     modifier = Modifier.verticalScroll(detailScrollState),
                     verticalArrangement = Arrangement.spacedBy(13.dp)
                 ) {
-                    CapabilityDetail(context.getString(R.string.setting_text_115d79905ba0), report.maxVerifiedMode)
+                    CapabilityDetail(context.getString(R.string.setting_text_115d79905ba0),
+                        report.maxReportedMode ?: stringResource(R.string.setting_text_23bc9a5c29f6))
                     CapabilityDetail("HEVC Main10", yesNo(context, report.supportsHevcMain10))
                     CapabilityDetail("4K / 60fps", yesNo(context, report.supports4k60))
                     CapabilityDetail("8K / 30fps", yesNo(context, report.supports8k30))
@@ -194,9 +202,9 @@ private fun CapabilityVerdict(
     val colors = KomorebiTheme.colors
     Row(verticalAlignment = Alignment.Top) {
         Icon(
-            if (supported) Icons.Default.CheckCircle else Icons.Default.Error,
+            if (supported) Icons.Default.CheckCircle else Icons.Default.Warning,
             null,
-            tint = if (supported) androidx.compose.ui.graphics.Color(0xFF4CAF50) else androidx.compose.ui.graphics.Color(0xFFFF5252),
+            tint = if (supported) androidx.compose.ui.graphics.Color(0xFF4CAF50) else androidx.compose.ui.graphics.Color(0xFFFFB300),
             modifier = Modifier.size(30.dp)
         )
         Spacer(Modifier.width(14.dp))
