@@ -23,6 +23,5 @@
     <string name="output_audio_phone">Phone speaker</string>
     <string name="output_audio_display">External display (HDMI / DisplayPort)</string>
     <string name="output_audio_wired">Wired headphones</string>
-    <string name="output_blank_phone">Blank phone screen</string>
     <string name="output_wake_phone">Tap to restore the remote</string>
 </resources>

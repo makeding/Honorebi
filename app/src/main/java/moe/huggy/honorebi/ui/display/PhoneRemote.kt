@@ -27,6 +27,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
@@ -40,9 +41,12 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.beeregg2001.komorebi.R
 import kotlin.math.abs
+import kotlinx.coroutines.delay
 import moe.huggy.honorebi.media.PlaybackAudioOutput
 import moe.huggy.honorebi.ui.input.RemoteInputDispatcher
 import moe.huggy.honorebi.ui.input.RemoteKey
+
+private const val REMOTE_IDLE_MS = 15_000L
 
 @RequiresApi(Build.VERSION_CODES.O)
 @Composable
@@ -50,21 +54,56 @@ internal fun PhoneRemote(name: String, input: RemoteInputDispatcher?, audio: Pla
     RemoteStatusBar()
     var gestures by rememberSaveable { mutableStateOf(false) }
     var blank by remember { mutableStateOf(false) }
+    var resumed by remember { mutableStateOf(false) }
+    var touching by remember { mutableStateOf(false) }
+    var audioMenuOpen by remember { mutableStateOf(false) }
+    var interaction by remember { mutableIntStateOf(0) }
     val devices = rememberMediaOutputs(audio)
-    LifecycleResumeEffect(input) {
+    val view = LocalView.current
+    LifecycleResumeEffect(input, view) {
+        val keepScreenOn = view.keepScreenOn
+        if (input != null) view.keepScreenOn = true
+        resumed = true
         onPauseOrDispose {
+            resumed = false
+            view.keepScreenOn = keepScreenOn
             input?.cancel()
             blank = false
         }
     }
     BackHandler {
+        interaction++
         if (blank) blank = false else input?.tap(RemoteKey.BACK)
     }
     if (blank) {
         BlankPhoneScreen { blank = false }
         return
     }
-    Column(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 16.dp)) {
+    if (resumed && input != null && !touching && !audioMenuOpen) {
+        LaunchedEffect(input, interaction) {
+            delay(REMOTE_IDLE_MS)
+            blank = true
+        }
+    }
+    Column(
+        Modifier.fillMaxSize()
+            .pointerInput(Unit) {
+                // Observe before the D-pad, touchpad and scroll handlers consume the gesture.
+                awaitEachGesture {
+                    awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                    touching = true
+                    try {
+                        do {
+                            val event = awaitPointerEvent(PointerEventPass.Initial)
+                        } while (event.changes.any { it.pressed })
+                    } finally {
+                        touching = false
+                        interaction++
+                    }
+                }
+            }
+            .safeDrawingPadding().padding(horizontal = 16.dp),
+    ) {
         Row(
             Modifier.fillMaxWidth().heightIn(min = 56.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -73,13 +112,7 @@ internal fun PhoneRemote(name: String, input: RemoteInputDispatcher?, audio: Pla
             Icon(Icons.Default.Tv, null, tint = MaterialTheme.colorScheme.primary)
             Text(name, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium,
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
-            IconButton(onClick = {
-                input?.cancel()
-                blank = true
-            }) {
-                Icon(Icons.Default.Bedtime, stringResource(R.string.output_blank_phone))
-            }
-            AudioOutputMenu(audio, devices)
+            AudioOutputMenu(audio, devices, audioMenuOpen) { audioMenuOpen = it }
             TextButton(onClick = onDisconnect) { Text(stringResource(R.string.output_disconnect)) }
         }
         if (input == null) {
@@ -127,20 +160,16 @@ internal fun PhoneRemote(name: String, input: RemoteInputDispatcher?, audio: Pla
 @Composable
 private fun BlankPhoneScreen(onWake: () -> Unit) {
     val window = checkNotNull(LocalActivity.current).window
-    val view = LocalView.current
-    DisposableEffect(window, view) {
+    DisposableEffect(window) {
         val bars = WindowCompat.getInsetsController(window, window.decorView)
         val behavior = bars.systemBarsBehavior
         val brightness = window.attributes.screenBrightness
-        val keepScreenOn = view.keepScreenOn
-        view.keepScreenOn = true
         window.attributes = window.attributes.apply {
             screenBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_OFF
         }
         bars.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         bars.hide(WindowInsetsCompat.Type.systemBars())
         onDispose {
-            view.keepScreenOn = keepScreenOn
             bars.systemBarsBehavior = behavior
             bars.show(WindowInsetsCompat.Type.systemBars())
             window.attributes = window.attributes.apply { screenBrightness = brightness }

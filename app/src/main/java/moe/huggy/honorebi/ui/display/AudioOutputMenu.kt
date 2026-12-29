@@ -70,15 +70,19 @@ internal fun rememberMediaOutputs(output: PlaybackAudioOutput): List<AudioDevice
 }
 
 @Composable
-internal fun AudioOutputMenu(output: PlaybackAudioOutput, devices: List<AudioDeviceInfo>) {
-    var expanded by remember { mutableStateOf(false) }
+internal fun AudioOutputMenu(
+    output: PlaybackAudioOutput,
+    devices: List<AudioDeviceInfo>,
+    expanded: Boolean,
+    onExpandedChange: (Boolean) -> Unit,
+) {
     val title = stringResource(R.string.output_audio)
-    IconButton(onClick = { expanded = true }) {
+    IconButton(onClick = { onExpandedChange(true) }) {
         Icon(Icons.Default.VolumeUp, contentDescription = title)
     }
     if (expanded) {
         AlertDialog(
-            onDismissRequest = { expanded = false },
+            onDismissRequest = { onExpandedChange(false) },
             title = { Text(title) },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState()).selectableGroup()) {
@@ -88,7 +92,7 @@ internal fun AudioOutputMenu(output: PlaybackAudioOutput, devices: List<AudioDev
                             Modifier.fillMaxWidth().heightIn(min = 52.dp)
                                 .selectable(selected, role = Role.RadioButton) {
                                     output.preferred = device
-                                    expanded = false
+                                    onExpandedChange(false)
                                 },
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -100,7 +104,7 @@ internal fun AudioOutputMenu(output: PlaybackAudioOutput, devices: List<AudioDev
                 }
             },
             confirmButton = {
-                TextButton(onClick = { expanded = false }) { Text(stringResource(R.string.components_cancel)) }
+                TextButton(onClick = { onExpandedChange(false) }) { Text(stringResource(R.string.components_cancel)) }
             },
         )
     }

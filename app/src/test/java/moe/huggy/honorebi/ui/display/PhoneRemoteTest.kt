@@ -62,8 +62,11 @@ class PhoneRemoteTest {
             window.attributes = window.attributes.apply { screenBrightness = 0.65f }
         }
         showRemote()
-        label(R.string.output_touchpad).performClick()
-        button(R.string.output_blank_phone).performTouchInput { click() }
+        compose.mainClock.advanceTimeBy(10_000)
+        label(R.string.output_touchpad).performTouchInput { click() }
+        compose.mainClock.advanceTimeBy(10_000)
+        label(R.string.output_touch_hint).assertIsDisplayed()
+        compose.mainClock.advanceTimeBy(5_100)
         val screen = button(R.string.output_wake_phone).assertIsDisplayed()
         val pixels = screen.captureToImage().toPixelMap()
         assertEquals(Color.Black, pixels[pixels.width / 2, pixels.height / 2])
@@ -74,6 +77,28 @@ class PhoneRemoteTest {
             assertEquals(0.65f, window.attributes.screenBrightness, 0f)
             assertTrue(keys.isEmpty())
         }
+        compose.mainClock.advanceTimeBy(15_100)
+        button(R.string.output_wake_phone).assertIsDisplayed()
+        compose.runOnIdle { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        label(R.string.output_touch_hint).assertIsDisplayed()
+        assertTrue(keys.isEmpty())
+    }
+
+    @Test fun holdingDirectionAndChoosingAudioSuspendTheIdleTimer() {
+        showRemote()
+        val up = button(R.string.output_up)
+        up.performTouchInput { down(center) }
+        compose.mainClock.advanceTimeBy(16_000)
+        up.assertIsDisplayed().performTouchInput { up() }
+        assertEquals(KeyEvent.ACTION_UP, keys.last().action)
+        assertFalse(keys.last().isCanceled)
+        button(R.string.output_audio).performClick()
+        compose.mainClock.advanceTimeBy(16_000)
+        label(R.string.output_audio_default).assertIsDisplayed().performClick()
+        compose.mainClock.advanceTimeBy(10_000)
+        up.assertIsDisplayed()
+        compose.mainClock.advanceTimeBy(5_100)
+        button(R.string.output_wake_phone).assertIsDisplayed()
     }
 
     @Test fun audioChoiceReachesPlayerAndRemovalRestoresSystemRouting() {
@@ -92,7 +117,7 @@ class PhoneRemoteTest {
         } as ExoPlayer
         compose.setContent {
             MobileTheme(AppTheme.MONOTONE) {
-                AudioOutputMenu(audio, rememberMediaOutputs(audio))
+                PhoneRemote("Studio Display", null, audio) {}
                 CompositionLocalProvider(LocalPlaybackAudioOutput provides audio) {
                     ApplyPlaybackAudioOutput(player)
                 }
