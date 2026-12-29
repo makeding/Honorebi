@@ -7,9 +7,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.focus.FocusRequester
-import com.beeregg2001.komorebi.data.mapper.KonomiDataMapper
-import com.beeregg2001.komorebi.data.model.*
-import com.beeregg2001.komorebi.viewmodel.*
+import com.beeregg2001.komorebi.viewmodel.HomeViewModel
 
 /**
  * ランチャー左ナビゲーションレールのタブ定義。タブ数とフォーカス要求リストのサイズを
@@ -73,23 +71,6 @@ class HomeLauncherState(
     var isEpgJumping by mutableStateOf(false)
     var topNavHasFocus by mutableStateOf(false)
 
-    // --- データ保持 ---
-    var watchHistory by mutableStateOf<List<KonomiHistoryProgram>>(emptyList())
-    var lastChannels by mutableStateOf<List<Channel>>(emptyList())
-    var recentRecordings by mutableStateOf<List<RecordedProgram>>(emptyList())
-    var isLoadingInitial by mutableStateOf(false)
-    var isLoadingMore by mutableStateOf(false)
-    var reserves by mutableStateOf<List<ReserveItem>>(emptyList())
-
-    var hotChannels by mutableStateOf<List<UiChannelState>>(emptyList())
-    var upcomingReserves by mutableStateOf<List<ReserveItem>>(emptyList())
-    var genrePickup by mutableStateOf<List<Pair<EpgProgram, String>>>(emptyList())
-    var pickupGenreLabel by mutableStateOf("アニメ")
-    var genrePickupTimeSlot by mutableStateOf("夜")
-
-    var epgUiState by mutableStateOf<EpgUiState>(EpgUiState.Loading)
-    var logoUrls by mutableStateOf<List<String>>(emptyList())
-
     var openedSeriesTitle by mutableStateOf<String?>(null)
 
     // タブ定義とサイズを一致させ、魔法の数字(10)による索引ズレを防ぐ。
@@ -98,11 +79,6 @@ class HomeLauncherState(
     val settingsFocusRequester = FocusRequester()
 
     val safeHouseRequester = FocusRequester()
-
-    val watchHistoryPrograms: List<RecordedProgram>
-        @RequiresApi(Build.VERSION_CODES.O) get() = watchHistory.map {
-            KonomiDataMapper.toDomainModel(it)
-        }
 
     @RequiresApi(Build.VERSION_CODES.O)
     fun onTabSelected(
@@ -137,14 +113,7 @@ class HomeLauncherState(
 
 @RequiresApi(Build.VERSION_CODES.O)
 @Composable
-fun rememberHomeLauncherState(
-    initialTabIndex: Int,
-    channelViewModel: ChannelViewModel,
-    homeViewModel: HomeViewModel,
-    epgViewModel: EpgViewModel,
-    recordViewModel: RecordViewModel,
-    reserveViewModel: ReserveViewModel
-): HomeLauncherState {
+fun rememberHomeLauncherState(initialTabIndex: Int): HomeLauncherState {
 
     val state = rememberSaveable(
         saver = Saver(
@@ -170,27 +139,6 @@ fun rememberHomeLauncherState(
 
     LaunchedEffect(initialTabIndex) {
         state.selectedTabIndex = initialTabIndex
-    }
-
-    state.watchHistory = homeViewModel.watchHistory.collectAsState().value
-    state.lastChannels = homeViewModel.lastWatchedChannelFlow.collectAsState().value
-    state.recentRecordings = recordViewModel.recentRecordings.collectAsState().value
-    state.isLoadingInitial = recordViewModel.isRecordingLoading.collectAsState().value
-    state.isLoadingMore = recordViewModel.isLoadingMore.collectAsState().value
-    state.reserves = reserveViewModel.reserves.collectAsState().value
-
-    val liveRows by channelViewModel.liveRows.collectAsState()
-    state.hotChannels = remember(liveRows) { homeViewModel.getHotChannels(liveRows) }
-    state.upcomingReserves =
-        remember(state.reserves) { homeViewModel.getUpcomingReserves(state.reserves) }
-    state.genrePickup = homeViewModel.genrePickupPrograms.collectAsState().value
-    state.pickupGenreLabel = homeViewModel.pickupGenreLabel.collectAsState().value
-    state.genrePickupTimeSlot = homeViewModel.genrePickupTimeSlot.collectAsState().value
-
-    state.epgUiState = epgViewModel.uiState
-    state.logoUrls = remember(state.epgUiState) {
-        val eData = state.epgUiState
-        if (eData is EpgUiState.Success) eData.logoUrls else emptyList()
     }
 
     return state

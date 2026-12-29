@@ -17,6 +17,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -174,7 +175,7 @@ fun MainRootScreen(
     val nhkExclusionRepository = settingsViewModel.nhkExclusionRepository
     val nhkExclusionState by nhkExclusionRepository.state.collectAsState()
     val tifActive by settingsViewModel.tifIntegrationActive.collectAsState()
-    val timeFormat by settingsViewModel.timeFormat.collectAsState()
+    val timeFormat by settingsViewModel.timeFormat.collectAsStateWithLifecycle()
     val geminiApiKey by settingsViewModel.geminiApiKey.collectAsState(initial = "")
     val hideAppsTab by settingsViewModel.hideAppsTab.collectAsState(initial = false)
     val deepTv by settingsViewModel.deepTvFeatureSettings.collectAsState()
@@ -266,19 +267,17 @@ fun MainRootScreen(
         }
     }
 
-    val networkConnectionStatus by rememberNetworkConnectionStatus(
     var pendingPhysicalNetworkRecovery by remember { mutableStateOf(false) }
+    val networkConnectionStatus by rememberNetworkConnectionStatus(
         awake = appWakeState.isAwake,
         wakeGeneration = appWakeState.generation,
         onPhysicalNetworkRestored = { pendingPhysicalNetworkRecovery = true },
     )
     val isNetworkAvailable = networkConnectionStatus.isAvailable
-    val watchHistory by homeViewModel.watchHistory.collectAsState()
-    val recentRecordings by recordViewModel.recentRecordings.collectAsState()
-    val localRecordedCount by recordViewModel.localRecordedCount.collectAsState()
-    val lastChannels by homeViewModel.lastWatchedChannelFlow.collectAsState(initial = emptyList())
-    val conditions by reserveViewModel.conditions.collectAsState()
-    val reserves by reserveViewModel.reserves.collectAsState()
+    val watchHistory by homeViewModel.watchHistory.collectAsStateWithLifecycle()
+    val recentRecordings by recordViewModel.recentRecordings.collectAsStateWithLifecycle()
+    val lastChannels by homeViewModel.lastWatchedChannelFlow.collectAsStateWithLifecycle()
+    val reserves by reserveViewModel.reserves.collectAsStateWithLifecycle()
 
     val screensaverHostState = rememberMainRootScreensaverHostState(
         settingsViewModel = settingsViewModel,
@@ -336,9 +335,6 @@ fun MainRootScreen(
         if (dismissRemoteUpdate && available != null) homeViewModel.dismissAutomaticUpdate(available)
     }
     val visibleUpdateState = if (dismissRemoteUpdate) UpdateState.Idle else updateState
-    val autoReserveKeywords = remember(conditions) {
-        conditions.map { it.programSearchCondition.keyword }.filter { it.isNotBlank() }
-    }
     val isSyncingInitial by remember(recordViewModel) {
         recordViewModel.syncProgress.map { it.isSyncing && it.isInitialBuild }
             .distinctUntilChanged()
@@ -465,12 +461,12 @@ fun MainRootScreen(
         isChannelLoading = isChannelLoading,
         isChannelError = isChannelError,
         isSettingsInitialized = isSettingsInitialized,
-        physicalRecoveryPending = pendingPhysicalNetworkRecovery,
-        onPhysicalRecoveryConsumed = { pendingPhysicalNetworkRecovery = false },
         isAccountRecoveryPending = accountRecoveryState.isPending,
         isProfileGateLocked = profileUiState.isGateLocked,
         isEpgReady = isEpgReady,
         isNetworkAvailable = isNetworkAvailable,
+        physicalRecoveryPending = pendingPhysicalNetworkRecovery,
+        onPhysicalRecoveryConsumed = { pendingPhysicalNetworkRecovery = false },
         hideAppsTab = hideAppsTab,
         shouldAutoShowUpgradeTour = shouldAutoShowUpgradeTour,
         homeIntentVersion = homeIntentVersion,
@@ -490,11 +486,11 @@ fun MainRootScreen(
         )
     }
 
-    val lateNightWatchMode by settingsViewModel.lateNightWatchMode.collectAsState()
-    val spoilerBlurEnabled by settingsViewModel.spoilerBlurEnabled.collectAsState()
-    val jikkyoFestivalAlert by settingsViewModel.jikkyoFestivalAlert.collectAsState()
-    val cmPanicZapEnabled by settingsViewModel.cmPanicZapEnabled.collectAsState()
-    val randomGachaEnabled by settingsViewModel.randomGachaEnabled.collectAsState()
+    val lateNightWatchMode by settingsViewModel.lateNightWatchMode.collectAsStateWithLifecycle()
+    val spoilerBlurEnabled by settingsViewModel.spoilerBlurEnabled.collectAsStateWithLifecycle()
+    val jikkyoFestivalAlert by settingsViewModel.jikkyoFestivalAlert.collectAsStateWithLifecycle()
+    val cmPanicZapEnabled by settingsViewModel.cmPanicZapEnabled.collectAsStateWithLifecycle()
+    val randomGachaEnabled by settingsViewModel.randomGachaEnabled.collectAsStateWithLifecycle()
 
     JikkyoFestivalAlertEffect(
         enabled = jikkyoFestivalAlert == "ON" &&
@@ -730,9 +726,9 @@ fun MainRootScreen(
                                     settingsViewModel = settingsViewModel,
                                     groupedChannels = groupedChannels,
                                     watchHistory = watchHistory,
-                                    conditions = conditions,
+                                    lastChannels = lastChannels,
+                                    recentRecordings = recentRecordings,
                                     reserves = reserves,
-                                    autoReserveKeywords = autoReserveKeywords,
                                     mirakurunIp = mirakurunIp,
                                     mirakurunPort = mirakurunPort,
                                     konomiIp = konomiIp,
@@ -837,6 +833,7 @@ fun MainRootScreen(
                             !isStartupProfileGatePending &&
                             !isStartupProfileGateBlocking
                         ) {
+                            val localRecordedCount by recordViewModel.localRecordedCount.collectAsStateWithLifecycle()
                             val hasOfflineCache = remember(
                                 groupedChannels,
                                 watchHistory,
@@ -930,15 +927,15 @@ fun MainRootScreen(
                         }
                         if (state.isProfilePickerOpen) {
                             var showProfilePickerTvInputs by remember { mutableStateOf(false) }
-                            val launcherApps by homeViewModel.launcherApps.collectAsState()
+                            val launcherApps by homeViewModel.launcherApps.collectAsStateWithLifecycle()
                             val inputSourceApp = remember(launcherApps) {
                                 launcherApps.firstOrNull { homeViewModel.isPinnedSystemApp(it) }
                             }
                             val supportsTvInput = remember(context) {
                                 com.beeregg2001.komorebi.data.repository.tif.TifInput.isSupported(context)
                             }
-                            val tifHideEmptyInputs by settingsViewModel.tifHideEmptyInputs.collectAsState()
-                            val tifShowTunerInputs by settingsViewModel.tifShowTunerInputs.collectAsState()
+                            val tifHideEmptyInputs by settingsViewModel.tifHideEmptyInputs.collectAsStateWithLifecycle()
+                            val tifShowTunerInputs by settingsViewModel.tifShowTunerInputs.collectAsStateWithLifecycle()
                             val useTifPicker = supportsTvInput && tifActive
                             val hasInputs = com.beeregg2001.komorebi.ui.home.hasVisibleTvInputs(
                                 useTifPicker,
@@ -1295,7 +1292,7 @@ private fun JikkyoFestivalAlertEffect(
 ) {
     if (!enabled) return
     val context = LocalContext.current
-    val liveRows by channelViewModel.liveRows.collectAsState()
+    val liveRows by channelViewModel.liveRows.collectAsStateWithLifecycle()
     val alertedAt = remember { mutableMapOf<String, Long>() }
     val currentOnAlert by rememberUpdatedState(onAlert)
     LaunchedEffect(liveRows, currentChannelId) {

@@ -22,6 +22,7 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.VideoLibrary
 import androidx.compose.runtime.*
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
@@ -55,6 +56,7 @@ import com.beeregg2001.komorebi.ui.theme.TvContentPaddingEnd
 import com.beeregg2001.komorebi.ui.theme.TvContentPaddingStart
 import com.beeregg2001.komorebi.ui.video.components.RecordCategory
 import com.beeregg2001.komorebi.viewmodel.HomeViewModel
+import com.beeregg2001.komorebi.viewmodel.ChannelViewModel
 import com.beeregg2001.komorebi.viewmodel.JellyfinLibraryEntry
 import com.beeregg2001.komorebi.viewmodel.JellyfinLibraryMode
 import com.beeregg2001.komorebi.viewmodel.RecordViewModel
@@ -65,11 +67,10 @@ import java.time.OffsetDateTime
 fun HomeContents(
     lastWatchedChannels: List<Channel>,
     watchHistory: List<KonomiHistoryProgram>,
-    hotChannels: List<UiChannelState>,
-    upcomingReserves: List<ReserveItem>,
-    genrePickup: List<Pair<EpgProgram, String>>,
-    pickupGenreName: String,
-    pickupTimeSlot: String,
+    recentRecordings: List<RecordedProgram>,
+    launcherApps: List<LauncherApp>,
+    channelViewModel: ChannelViewModel,
+    reserves: List<ReserveItem>,
     groupedChannels: Map<String, List<Channel>>,
     getLogoUrl: suspend (String) -> String,
     shouldCropLogo: Boolean,
@@ -113,16 +114,20 @@ fun HomeContents(
     onNextTab: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
-    val recentRecordings by recordViewModel.recentRecordings.collectAsState()
-    val groupedSeries by recordViewModel.groupedSeries.collectAsState()
-    val mylistEntries by recordViewModel.mylistEntries.collectAsState()
+    val liveRows by channelViewModel.liveRows.collectAsStateWithLifecycle()
+    val hotChannels = remember(liveRows) { homeViewModel.getHotChannels(liveRows) }
+    val upcomingReserves = remember(reserves) { homeViewModel.getUpcomingReserves(reserves) }
+    val genrePickup by homeViewModel.genrePickupPrograms.collectAsStateWithLifecycle()
+    val pickupGenreName by homeViewModel.pickupGenreLabel.collectAsStateWithLifecycle()
+    val pickupTimeSlot by homeViewModel.genrePickupTimeSlot.collectAsStateWithLifecycle()
+    val groupedSeries by recordViewModel.groupedSeries.collectAsStateWithLifecycle()
+    val mylistEntries by recordViewModel.mylistEntries.collectAsStateWithLifecycle()
     val mylistProgramIds = remember(mylistEntries) {
         mylistEntries.filter { it.type == "RecordedProgram" }.map { it.id }.toSet()
     }
     LaunchedEffect(recordViewModel) {
         recordViewModel.fetchRecentRecordings()
     }
-    val launcherApps by homeViewModel.launcherApps.collectAsState()
     val colors = KomorebiTheme.colors
     val showToast = LocalShowToast.current
     var actionMenuHistory by remember { mutableStateOf<KonomiHistoryProgram?>(null) }
@@ -142,7 +147,7 @@ fun HomeContents(
     var editingShortcutSlot by remember { mutableStateOf<Int?>(null) }
     var selectingChannelSlot by remember { mutableStateOf<Int?>(null) }
     var lastEditedShortcutSlot by remember { mutableStateOf<Int?>(null) }
-    val rawShortcutsJson by homeViewModel.homeQuickShortcutsJson.collectAsState()
+    val rawShortcutsJson by homeViewModel.homeQuickShortcutsJson.collectAsStateWithLifecycle()
     val shortcutChannelIds = remember(rawShortcutsJson) { HomeQuickShortcuts.channelIds(rawShortcutsJson) }
     val shortcutChannels = groupedChannels.values.flatten().distinctBy { it.id }
     val isTifBackend = backendType == "TIF"
@@ -164,11 +169,11 @@ fun HomeContents(
     val continueWatchHistory = remember(watchHistory, recentRecordings) {
         WatchProgressPolicy.filterInProgressHistory(watchHistory, recentRecordings)
     }
-    val isJellyfinReady by homeViewModel.isJellyfinReady.collectAsState()
-    val jellyfinResumeItems by homeViewModel.jellyfinResumeItems.collectAsState()
-    val jellyfinLatestItems by homeViewModel.jellyfinLatestItems.collectAsState()
-    val jellyfinRecentAudio by homeViewModel.jellyfinRecentAudio.collectAsState()
-    val sectionVisibility by homeViewModel.homeSectionVisibility.collectAsState()
+    val isJellyfinReady by homeViewModel.isJellyfinReady.collectAsStateWithLifecycle()
+    val jellyfinResumeItems by homeViewModel.jellyfinResumeItems.collectAsStateWithLifecycle()
+    val jellyfinLatestItems by homeViewModel.jellyfinLatestItems.collectAsStateWithLifecycle()
+    val jellyfinRecentAudio by homeViewModel.jellyfinRecentAudio.collectAsStateWithLifecycle()
+    val sectionVisibility by homeViewModel.homeSectionVisibility.collectAsStateWithLifecycle()
     val continueWatchEntries = remember(continueWatchHistory, isJellyfinReady, jellyfinResumeItems) {
         val historyEntries = continueWatchHistory.map { ContinueWatchingEntry.History(it) }
         val jellyfinEntries = if (isJellyfinReady) {
@@ -460,8 +465,8 @@ fun HomeContents(
                     .padding(start = TvContentPaddingStart, end = TvContentPaddingEnd),
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                val isHomeLoading by homeViewModel.isLoading.collectAsState()
-                val isWatchHistoryReady by homeViewModel.isWatchHistoryReady.collectAsState()
+                val isHomeLoading by homeViewModel.isLoading.collectAsStateWithLifecycle()
+                val isWatchHistoryReady by homeViewModel.isWatchHistoryReady.collectAsStateWithLifecycle()
                 QuickResumeHeroCard(
                     watchHistory = continueWatchHistory,
                     recentRecordings = recentRecordings,

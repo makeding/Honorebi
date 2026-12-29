@@ -40,6 +40,7 @@ import androidx.tv.material3.*
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.beeregg2001.komorebi.common.UiSoundEffect
 import com.beeregg2001.komorebi.common.rememberUiSoundPlayer
 import com.beeregg2001.komorebi.ui.theme.KomorebiTheme
@@ -60,12 +61,11 @@ import com.beeregg2001.komorebi.common.safeRequestFocus
 import com.beeregg2001.komorebi.common.safeRequestFocusWithRetry
 import com.beeregg2001.komorebi.ui.theme.TvRailCollapsedWidth
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 
 private const val TAG = "HomeLauncher"
 
-@Composable
 @Composable
 internal fun RailPendingEntryFocusEffect(
     pending: LauncherTab?,
@@ -91,6 +91,7 @@ internal fun RailPendingEntryFocusEffect(
     }
 }
 
+@Composable
 internal fun HomeTabRenderEffect(
     requestedIndex: Int,
     requestedContentKey: String,
@@ -117,6 +118,10 @@ fun HomeLauncherScreen(
     reserveViewModel: ReserveViewModel,
     settingsViewModel: SettingsViewModel,
     groupedChannels: Map<String, List<Channel>>,
+    watchHistory: List<KonomiHistoryProgram>,
+    recentRecordings: List<RecordedProgram>,
+    lastChannels: List<Channel>,
+    reserves: List<ReserveItem>,
     mirakurunIp: String, mirakurunPort: String,
     konomiIp: String, konomiPort: String,
     onChannelClick: (Channel?) -> Unit,
@@ -183,14 +188,7 @@ fun HomeLauncherScreen(
     onOpenProfilePicker: () -> Unit = {},
 ) {
     val isUpgradeTourActive = LocalUpgradeTourActive.current
-    val ui = rememberHomeLauncherState(
-        initialTabIndex,
-        channelViewModel,
-        homeViewModel,
-        epgViewModel,
-        recordViewModel,
-        reserveViewModel
-    )
+    val ui = rememberHomeLauncherState(initialTabIndex)
 
     val focusMemory = rememberFocusMemory()
     val scope = rememberCoroutineScope()
@@ -205,7 +203,7 @@ fun HomeLauncherScreen(
     var notificationOpenedFromShortcut by remember { mutableStateOf(false) }
     var isRestoringStripFocus by remember { mutableStateOf(false) }
 
-    val notificationUiState by notificationCenterViewModel.uiState.collectAsState()
+    val notificationUiState by notificationCenterViewModel.uiState.collectAsStateWithLifecycle()
     LaunchedEffect(
         showNotificationCenter,
         notificationUiState.ongoingNotifications,
@@ -235,22 +233,22 @@ fun HomeLauncherScreen(
         notificationCenterViewModel.refreshAccessStatus()
     }
 
-    val launcherApps by homeViewModel.launcherApps.collectAsState()
+    val launcherApps by homeViewModel.launcherApps.collectAsStateWithLifecycle()
     val inputSourceApp = remember(launcherApps) {
         launcherApps.firstOrNull { homeViewModel.isPinnedSystemApp(it) }
     }
 
-    val backendType by homeViewModel.backendType.collectAsState()
+    val backendType by homeViewModel.backendType.collectAsStateWithLifecycle()
     val shouldCropLogo = remember(backendType) { backendType == "KONOMITV" }
 
-    val hideAppsTab by settingsViewModel.hideAppsTab.collectAsState()
-    val currentStartupFocusTarget by settingsViewModel.startupFocusTarget.collectAsState()
-    val uiSoundEffectsMode by settingsViewModel.uiSoundEffectsMode.collectAsState()
-    val focusScrollMode by settingsViewModel.focusScrollMode.collectAsState()
-    val tabBoundaryHintSeenCount by settingsViewModel.tabBoundaryHintSeenCount.collectAsState()
-    val tifHideEmptyInputs by settingsViewModel.tifHideEmptyInputs.collectAsState()
-    val tifShowTunerInputs by settingsViewModel.tifShowTunerInputs.collectAsState()
-    val tifActive by settingsViewModel.tifIntegrationActive.collectAsState()
+    val hideAppsTab by settingsViewModel.hideAppsTab.collectAsStateWithLifecycle()
+    val currentStartupFocusTarget by settingsViewModel.startupFocusTarget.collectAsStateWithLifecycle()
+    val uiSoundEffectsMode by settingsViewModel.uiSoundEffectsMode.collectAsStateWithLifecycle()
+    val focusScrollMode by settingsViewModel.focusScrollMode.collectAsStateWithLifecycle()
+    val tabBoundaryHintSeenCount by settingsViewModel.tabBoundaryHintSeenCount.collectAsStateWithLifecycle()
+    val tifHideEmptyInputs by settingsViewModel.tifHideEmptyInputs.collectAsStateWithLifecycle()
+    val tifShowTunerInputs by settingsViewModel.tifShowTunerInputs.collectAsStateWithLifecycle()
+    val tifActive by settingsViewModel.tifIntegrationActive.collectAsStateWithLifecycle()
     val useTifPicker = supportsTvInput && tifActive
     val hasInputs = hasVisibleTvInputs(useTifPicker, tifHideEmptyInputs, tifShowTunerInputs)
     val showInputSource = showInputSourceAction(hasInputs, inputSourceApp != null)
@@ -426,8 +424,8 @@ fun HomeLauncherScreen(
     val clockFocusRequester = remember { FocusRequester() }
     val displayFlatChannels = remember(groupedChannels) { groupedChannels.values.flatten() }
 
-    val translatedLastChannels = remember(ui.lastChannels, displayFlatChannels) {
-        ui.lastChannels.mapNotNull { savedChannel ->
+    val translatedLastChannels = remember(lastChannels, displayFlatChannels) {
+        lastChannels.mapNotNull { savedChannel ->
             displayFlatChannels.find {
                 if (savedChannel.id.startsWith("tif:")) it.id == savedChannel.id
                 else it.networkId == savedChannel.networkId && it.serviceId == savedChannel.serviceId
@@ -738,12 +736,11 @@ fun HomeLauncherScreen(
                         when (snapshot.tab) {
                             LauncherTab.HOME -> HomeContents(
                                 lastWatchedChannels = translatedLastChannels,
-                                watchHistory = ui.watchHistory,
-                                hotChannels = ui.hotChannels,
-                                upcomingReserves = ui.upcomingReserves,
-                                genrePickup = ui.genrePickup,
-                                pickupGenreName = ui.pickupGenreLabel,
-                                pickupTimeSlot = ui.genrePickupTimeSlot,
+                                watchHistory = watchHistory,
+                                recentRecordings = recentRecordings,
+                                launcherApps = launcherApps,
+                                channelViewModel = channelViewModel,
+                                reserves = reserves,
                                 groupedChannels = groupedChannels,
                                 getLogoUrl = { channelId -> channelViewModel.getChannelLogoUrl(channelId) },
                                 shouldCropLogo = shouldCropLogo,
@@ -763,7 +760,7 @@ fun HomeLauncherScreen(
                                         )
                                     } else {
                                         val programId = historyItem.program.id.toIntOrNull()
-                                        val betterProgram = ui.recentRecordings.find { it.id == programId }
+                                        val betterProgram = recentRecordings.find { it.id == programId }
                                         onProgramSelected(
                                             betterProgram?.copy(playbackPosition = historyItem.playback_position)
                                                 ?: KonomiDataMapper.toDomainModel(historyItem)
@@ -913,7 +910,7 @@ fun HomeLauncherScreen(
                                 getLogoUrl = { channelId -> channelViewModel.getChannelLogoUrl(channelId) },
                                 shouldCropLogo = shouldCropLogo,
                                 timeFormat = timeFormat,
-                                watchHistory = ui.watchHistory,
+                                watchHistory = watchHistory,
                                 isNetworkAvailable = networkConnectionStatus.isAvailable,
                                 aiFocusReturnTick = if (isCurrentSnapshot) aiFocusReturnTick else 0,
                                 onAiReturnConsumed = onAiReturnConsumed,
@@ -970,8 +967,8 @@ fun HomeLauncherScreen(
                             )
 
                             LauncherTab.EPG -> EpgNavigationContainer(
-                                uiState = ui.epgUiState,
-                                logoUrls = ui.logoUrls,
+                                uiState = epgViewModel.uiState,
+                                logoUrls = (epgViewModel.uiState as? EpgUiState.Success)?.logoUrls.orEmpty(),
                                 mainTabFocusRequester = snapshotTabRequester,
                                 topBarFocusRequester = topBarEntryRequester,
                                 contentRequester = snapshotContentRequester,
@@ -980,7 +977,7 @@ fun HomeLauncherScreen(
                                 isJumpMenuOpen = isEpgJumpMenuOpen,
                                 onJumpMenuStateChanged = onEpgJumpMenuStateChanged,
                                 onNavigateToPlayer = onNavigateToPlayer,
-                                currentType = epgViewModel.selectedBroadcastingType.collectAsState().value,
+                                currentType = epgViewModel.selectedBroadcastingType.collectAsStateWithLifecycle().value,
                                 onTypeChanged = { epgViewModel.updateBroadcastingType(it) },
                                 restoreChannelId = if (isReturningFromPlayer && isCurrentSnapshot) {
                                     lastPlayerChannelId
@@ -989,15 +986,15 @@ fun HomeLauncherScreen(
                                 },
                                 availableTypes = groupedChannels.keys.toList(),
                                 onJumpStateChanged = { ui.isEpgJumping = it },
-                                reserves = ui.reserves,
+                                reserves = reserves,
                                 onUpdateTargetTime = { epgViewModel.updateTargetTime(it) },
-                                searchQuery = epgViewModel.searchQuery.collectAsState().value,
-                                searchHistory = epgViewModel.searchHistory.collectAsState().value,
+                                searchQuery = epgViewModel.searchQuery.collectAsStateWithLifecycle().value,
+                                searchHistory = epgViewModel.searchHistory.collectAsStateWithLifecycle().value,
                                 onSearchQueryChange = { epgViewModel.updateSearchQuery(it) },
                                 onExecuteSearch = { epgViewModel.executeSearch(it) },
-                                activeSearchQuery = epgViewModel.activeSearchQuery.collectAsState().value,
-                                searchResults = epgViewModel.searchResults.collectAsState().value,
-                                isSearching = epgViewModel.isSearching.collectAsState().value,
+                                activeSearchQuery = epgViewModel.activeSearchQuery.collectAsStateWithLifecycle().value,
+                                searchResults = epgViewModel.searchResults.collectAsStateWithLifecycle().value,
+                                isSearching = epgViewModel.isSearching.collectAsStateWithLifecycle().value,
                                 onClearSearch = { epgViewModel.clearSearch() },
                                 timeFormat = timeFormat,
                                 onContentReady = snapshotReady,

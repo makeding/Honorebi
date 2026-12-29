@@ -12,7 +12,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -28,7 +28,7 @@ import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinAuthHeader
 import com.beeregg2001.komorebi.data.api.jellyfin.isReady
 import com.beeregg2001.komorebi.data.model.Channel
 import com.beeregg2001.komorebi.data.model.KonomiHistoryProgram
-import com.beeregg2001.komorebi.data.model.ReservationCondition
+import com.beeregg2001.komorebi.data.model.RecordedProgram
 import com.beeregg2001.komorebi.data.model.ReserveItem
 import com.beeregg2001.komorebi.data.profile.UserProfile
 import com.beeregg2001.komorebi.notification.InternalNowPlayingState
@@ -62,9 +62,9 @@ fun MainRootBackground(
     settingsViewModel: SettingsViewModel,
     groupedChannels: Map<String, List<Channel>>,
     watchHistory: List<KonomiHistoryProgram>,
-    conditions: List<ReservationCondition>,
+    lastChannels: List<Channel>,
+    recentRecordings: List<RecordedProgram>,
     reserves: List<ReserveItem>,
-    autoReserveKeywords: List<String>,
     mirakurunIp: String,
     mirakurunPort: String,
     konomiIp: String,
@@ -92,7 +92,6 @@ fun MainRootBackground(
     val scope = rememberCoroutineScope()
     val onAirInitialFocusRequester = remember { FocusRequester() }
     val jellyfinLibraryViewModel: JellyfinLibraryViewModel = hiltViewModel()
-    val jellyfinConfig by homeViewModel.jellyfinConfig.collectAsState()
 
     // ★ 修正: SMBアイテムが選択されている場合も背面を非表示（ホームレイヤー維持）にする
     val showHomeLayer = !state.playbackState.isPlaybackActive || state.playbackState.isMiniPlayerMode
@@ -111,6 +110,10 @@ fun MainRootBackground(
         ) {
             when {
                 state.isRecordListOpen -> {
+                    val conditions by reserveViewModel.conditions.collectAsStateWithLifecycle()
+                    val autoReserveKeywords = remember(conditions) {
+                        conditions.map { it.programSearchCondition.keyword }.filter { it.isNotBlank() }
+                    }
                     RecordListScreen(
                         konomiIp = konomiIp, konomiPort = konomiPort,
                         customTitle = state.openedSeriesTitle,
@@ -186,6 +189,7 @@ fun MainRootBackground(
                 }
 
                 state.editingCondition != null -> {
+                    val conditions by reserveViewModel.conditions.collectAsStateWithLifecycle()
                     val currentCondition = conditions.find { it.id == state.editingCondition!!.id }
                         ?: state.editingCondition!!
                     val relatedReserves =
@@ -242,6 +246,7 @@ fun MainRootBackground(
                 }
 
                 else -> {
+                    val jellyfinConfig by homeViewModel.jellyfinConfig.collectAsStateWithLifecycle()
                     val internalNowPlaying = if (state.playbackState.isMiniPlayerMode) {
                         when (val target = state.playbackState.renderPlaybackTarget) {
                             is PlaybackTarget.Live -> {
@@ -323,6 +328,10 @@ fun MainRootBackground(
                         recordViewModel = recordViewModel,
                         reserveViewModel = reserveViewModel,
                         groupedChannels = groupedChannels,
+                        watchHistory = watchHistory,
+                        recentRecordings = recentRecordings,
+                        lastChannels = lastChannels,
+                        reserves = reserves,
                         mirakurunIp = mirakurunIp,
                         mirakurunPort = mirakurunPort,
                         konomiIp = konomiIp,
