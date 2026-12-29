@@ -166,7 +166,11 @@ val releaseKeystoreProperties = Properties().apply {
 }
 val hasReleaseSigningConfig = releaseKeystorePropertiesFile.exists()
 val media3Version = libs.versions.media3.get()
-val buildAbis = if (providers.gradleProperty("armv7Only").isPresent) listOf("armeabi-v7a") else listOf("armeabi-v7a", "arm64-v8a", "x86_64")
+val buildAbis = when {
+    providers.gradleProperty("armv7Only").isPresent -> listOf("armeabi-v7a")
+    providers.gradleProperty("armOnly").isPresent -> listOf("armeabi-v7a", "arm64-v8a")
+    else -> listOf("armeabi-v7a", "arm64-v8a", "x86_64")
+}
 
 android {
     namespace = "com.beeregg2001.komorebi"

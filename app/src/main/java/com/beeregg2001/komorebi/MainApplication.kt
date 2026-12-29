@@ -1,5 +1,6 @@
 package com.beeregg2001.komorebi
 
+import moe.huggy.honorebi.device.enableTelevisionComponents
 import moe.huggy.honorebi.device.isTelevisionDevice
 
 import android.app.ActivityManager
@@ -106,6 +107,8 @@ class MainApplication : Application(), Configuration.Provider, ImageLoaderFactor
         super.onCreate()
         com.beeregg2001.komorebi.data.api.jellyfin.JellyfinAuthHeader.initialize(this)
         if (AppRestart.isRestartProcess(this)) return
+        val television = isTelevisionDevice()
+        if (television) enableTelevisionComponents()
 
         appScope.launch {
             runCatching {
@@ -117,7 +120,7 @@ class MainApplication : Application(), Configuration.Provider, ImageLoaderFactor
             delay(RECORD_SYNC_SCHEDULE_DELAY_MS)
             // バックグラウンド同期スケジュールを登録
             runCatching { RecordSyncWorker.schedule(this@MainApplication) }
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && isTelevisionDevice()) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && television) {
                 runCatching { watchNextSync.get().start(appScope) }
                 runCatching { previewChannelSync.get().start(appScope) }
             }
