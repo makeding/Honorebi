@@ -919,7 +919,7 @@ class LauncherTabControllerTest {
 
     @Test
     fun navRailFooterItemsQueueTabActivationOnDirectionRightWhenContentNotReady() {
-        assertEquals(160L, TAB_RENDER_COALESCE_MS)
+        assertEquals(400L, TAB_RENDER_COALESCE_MS)
         val controller = LauncherTabController(initialTab = LauncherTab.LIVE)
         assertFalse(controller.isActiveContentReady)
         val upEdgeRequester = FocusRequester()
