@@ -62,6 +62,7 @@ import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import com.beeregg2001.komorebi.R
 import com.beeregg2001.komorebi.common.safeRequestFocus
+import com.beeregg2001.komorebi.common.requestFocusOnNextFrames
 import com.beeregg2001.komorebi.common.safeRequestFocusWithRetry
 import com.beeregg2001.komorebi.data.profile.ProfileAvatarConfig
 import com.beeregg2001.komorebi.data.profile.ProfileAvatarManager
@@ -162,8 +163,7 @@ fun ProfileEditDialog(
     LaunchedEffect(subOverlay) {
         if (subOverlay == EditSubOverlay.None) {
             withFrameNanos { }
-            delay(40)
-            lastFocusedRow.safeRequestFocusWithRetry("ProfileEditDialog_RestoreRow")
+            lastFocusedRow.requestFocusOnNextFrames("ProfileEditDialog_RestoreRow")
         }
     }
 
@@ -714,8 +714,7 @@ private fun AvatarCustomizeOverlay(
     var isClosing by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
-        delay(80)
-        sourceRequesters[0].safeRequestFocusWithRetry("AvatarCustomizeOverlay")
+        sourceRequesters[0].requestFocusOnNextFrames("AvatarCustomizeOverlay")
     }
 
     val sourceOptions = listOf(
@@ -1104,8 +1103,7 @@ private fun ProfileNameInputOverlay(
     var isClosing by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
-        delay(80)
-        focusRequester.safeRequestFocusWithRetry("ProfileNameInputOverlay")
+        focusRequester.requestFocusOnNextFrames("ProfileNameInputOverlay")
     }
 
     Box(
@@ -1211,8 +1209,7 @@ private fun PinActionChoiceOverlay(
     var isClosing by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
-        delay(80)
-        changeRequester.safeRequestFocusWithRetry("PinActionChoiceOverlay")
+        changeRequester.requestFocusOnNextFrames("PinActionChoiceOverlay")
     }
 
     Box(
@@ -1314,8 +1311,7 @@ private fun ConfirmOverlayDialog(
     var isClosing by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
-        delay(80)
-        cancelRequester.safeRequestFocusWithRetry("ConfirmOverlayDialog")
+        cancelRequester.requestFocusOnNextFrames("ConfirmOverlayDialog")
     }
 
     Box(

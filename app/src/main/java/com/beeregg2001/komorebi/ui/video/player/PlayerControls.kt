@@ -251,8 +251,8 @@ fun PlayerControls(
                 .fillMaxSize()
                 .then(
                     if (isModernUi) Modifier
-                        .focusGroup()
-                        .focusRestorer() else Modifier
+                        .focusRestorer()
+                        .focusGroup() else Modifier
                 )
                 // ★ 修正: onPreviewKeyEvent から onKeyEvent（ボトムアップ型）に変更
                 // これにより、最優先される子要素（早送り/巻き戻しボタン）側で消費されなかった

@@ -84,10 +84,9 @@ fun EpgSearchResultsScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .focusRequester(listFocusRequester)
-                    .focusGroup()
                     .focusRestorer()
             ) {
-                itemsIndexed(searchResults, key = { _, item -> item.program.id }) { index, item ->
+                itemsIndexed(searchResults, key = { _, item -> item.program.id }, contentType = { _, _ -> "epg_search_result" }) { index, item ->
                     val reserve = reserves.find { it.program.id == item.program.id }
 
                     EpgSearchListItem(

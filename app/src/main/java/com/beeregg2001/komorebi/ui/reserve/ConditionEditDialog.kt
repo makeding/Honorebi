@@ -2,6 +2,7 @@ package com.beeregg2001.komorebi.ui.reserve
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.stringArrayResource
 import com.beeregg2001.komorebi.R
+import com.beeregg2001.komorebi.common.requestFocusOnNextFrames
 
 import android.os.Build
 import androidx.activity.compose.BackHandler
@@ -156,28 +157,24 @@ fun ConditionEditDialog(
     }
 
     LaunchedEffect(Unit) {
-        delay(100)
-        runCatching { enableSwitchRequester.requestFocus() }
+        enableSwitchRequester.requestFocusOnNextFrames("ConditionEdit_Initial")
     }
 
     LaunchedEffect(isEditingKeyword) {
         if (!isEditingKeyword && !isFirstEnter) {
-            delay(100)
-            runCatching { keywordBtnRequester.requestFocus() }
+            keywordBtnRequester.requestFocusOnNextFrames("ConditionEdit_KeywordDone")
         }
     }
 
     fun restoreNumberSelectFocus(target: NumberSelectType) {
         scope.launch {
-            delay(100)
-            runCatching {
-                when (target) {
-                    NumberSelectType.START_HOUR -> startHourBtnRequester.requestFocus()
-                    NumberSelectType.START_MINUTE -> startMinuteBtnRequester.requestFocus()
-                    NumberSelectType.END_HOUR -> endHourBtnRequester.requestFocus()
-                    NumberSelectType.END_MINUTE -> endMinuteBtnRequester.requestFocus()
-                }
+            val requester = when (target) {
+                NumberSelectType.START_HOUR -> startHourBtnRequester
+                NumberSelectType.START_MINUTE -> startMinuteBtnRequester
+                NumberSelectType.END_HOUR -> endHourBtnRequester
+                NumberSelectType.END_MINUTE -> endMinuteBtnRequester
             }
+            requester.requestFocusOnNextFrames("ConditionEdit_NumberSelect")
         }
     }
 
@@ -211,17 +208,17 @@ fun ConditionEditDialog(
 
             showAdvancedSettings -> {
                 showAdvancedSettings = false
-                scope.launch { delay(100); runCatching { advancedBtnRequester.requestFocus() } }
+                scope.launch { advancedBtnRequester.requestFocusOnNextFrames("ConditionEdit_BackAdvanced") }
             }
 
             showDeleteConfirm -> {
                 showDeleteConfirm = false
-                scope.launch { delay(100); runCatching { keywordBtnRequester.requestFocus() } }
+                scope.launch { keywordBtnRequester.requestFocusOnNextFrames("ConditionEdit_BackDelete") }
             }
 
             showDayOfWeekDialog -> {
                 showDayOfWeekDialog = false
-                scope.launch { delay(100); runCatching { dayOfWeekBtnRequester.requestFocus() } }
+                scope.launch { dayOfWeekBtnRequester.requestFocusOnNextFrames("ConditionEdit_BackDayOfWeek") }
             }
 
             numberSelectTarget != null -> {
@@ -565,8 +562,8 @@ fun ConditionEditDialog(
                         modifier = Modifier
                             .weight(0.9f)
                             .fillMaxHeight()
-                            .focusGroup()
                             .focusRestorer()
+                            .focusGroup()
                             .focusProperties {
                                 exit = { direction ->
                                     when (direction) {
@@ -687,8 +684,7 @@ fun ConditionEditDialog(
 
         if (showDeleteConfirm) {
             LaunchedEffect(Unit) {
-                delay(100)
-                runCatching { deleteConfirmRequester.requestFocus() }
+                deleteConfirmRequester.requestFocusOnNextFrames("ConditionEdit_DeleteConfirm")
             }
             Box(
                 modifier = Modifier
@@ -769,7 +765,7 @@ fun ConditionEditDialog(
                                 role = DialogActionRole.Secondary,
                                 onClick = {
                                     showDeleteConfirm = false
-                                    scope.launch { delay(100); runCatching { keywordBtnRequester.requestFocus() } }
+                                    scope.launch { keywordBtnRequester.requestFocusOnNextFrames("ConditionEdit_CancelDelete") }
                                 },
                                 modifier = Modifier.weight(1f),
                             ) { Text(stringResource(R.string.epg_more_7), fontWeight = FontWeight.Bold) }
@@ -801,11 +797,11 @@ fun ConditionEditDialog(
                     advIsFuzzySearch = fuzzy; advDuplicateScope = dup; advPriority = pri
                     advIsEventRelay = relay; advIsExactRecord = exact
                     showAdvancedSettings = false
-                    scope.launch { delay(100); runCatching { advancedBtnRequester.requestFocus() } }
+                    scope.launch { advancedBtnRequester.requestFocusOnNextFrames("ConditionEdit_ConfirmAdvanced") }
                 },
                 onDismiss = {
                     showAdvancedSettings = false
-                    scope.launch { delay(100); runCatching { advancedBtnRequester.requestFocus() } }
+                    scope.launch { advancedBtnRequester.requestFocusOnNextFrames("ConditionEdit_DismissAdvanced") }
                 }
             )
         }
@@ -816,11 +812,11 @@ fun ConditionEditDialog(
                 onConfirm = {
                     if (it.isNotEmpty()) selectedDaysOfWeek = it
                     showDayOfWeekDialog = false
-                    scope.launch { delay(100); runCatching { dayOfWeekBtnRequester.requestFocus() } }
+                    scope.launch { dayOfWeekBtnRequester.requestFocusOnNextFrames("ConditionEdit_ConfirmDayOfWeek") }
                 },
                 onDismiss = {
                     showDayOfWeekDialog = false
-                    scope.launch { delay(100); runCatching { dayOfWeekBtnRequester.requestFocus() } }
+                    scope.launch { dayOfWeekBtnRequester.requestFocusOnNextFrames("ConditionEdit_DismissDayOfWeek") }
                 }
             )
         }

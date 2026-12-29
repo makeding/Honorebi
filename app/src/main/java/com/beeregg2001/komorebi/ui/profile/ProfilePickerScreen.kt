@@ -64,6 +64,7 @@ import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import com.beeregg2001.komorebi.R
 import com.beeregg2001.komorebi.common.safeRequestFocus
+import com.beeregg2001.komorebi.common.requestFocusOnNextFrames
 import com.beeregg2001.komorebi.common.safeRequestFocusWithRetry
 import com.beeregg2001.komorebi.data.profile.GUEST_PROFILE_ID
 import com.beeregg2001.komorebi.data.profile.MAX_PROFILES
@@ -224,8 +225,7 @@ fun ProfilePickerScreen(
             target.safeRequestFocusWithRetry("ProfilePicker_InitialFocus")
         } else if (returningFromChildDialog) {
             if (lastFocusedWasAdd && canAddProfile) {
-                delay(60)
-                addButtonRequester.safeRequestFocusWithRetry("ProfilePicker_RestoreAddFocus")
+                addButtonRequester.requestFocusOnNextFrames("ProfilePicker_RestoreAddFocus")
             } else {
                 val targetIndex = profiles.indexOfFirst { it.id == lastFocusedProfileId }
                     .takeIf { it >= 0 }
@@ -235,8 +235,7 @@ fun ProfilePickerScreen(
                 if (!isAlreadyVisible && profiles.isNotEmpty()) {
                     rowState.scrollToItem(resolvedIndex)
                 }
-                delay(60)
-                lastFocusedTileRequester.safeRequestFocusWithRetry("ProfilePicker_RestoreFocus")
+                lastFocusedTileRequester.requestFocusOnNextFrames("ProfilePicker_RestoreFocus")
             }
         }
     }

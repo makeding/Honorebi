@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import androidx.tv.material3.*
 import com.beeregg2001.komorebi.common.safeRequestFocus
+import com.beeregg2001.komorebi.common.requestFocusOnNextFrames
 import com.beeregg2001.komorebi.common.safeRequestFocusWithRetry
 import com.beeregg2001.komorebi.data.model.LauncherApp
 import com.beeregg2001.komorebi.ui.components.ProvideVerticalFocusScrollSpec
@@ -218,8 +219,7 @@ fun AppsTabContent(
             return@LaunchedEffect
         }
         gridState.scrollToItem(0)
-        delay(80)
-        contentFirstItemRequester.safeRequestFocusWithRetry(
+        contentFirstItemRequester.requestFocusOnNextFrames(
             if (isHiddenCatalog) "AppsHiddenCatalog" else "AppsVisibleCatalog"
         )
     }
@@ -609,8 +609,7 @@ private fun LauncherAppActionDialog(
     val buttonShape = RoundedCornerShape(TvCardRadiusListRow)
 
     LaunchedEffect(app.stableId) {
-        delay(80)
-        focusRequester.safeRequestFocusWithRetry("LauncherAppAction")
+        focusRequester.requestFocusOnNextFrames("LauncherAppAction")
     }
 
     val maxDialogWidth = minOf(680, LocalConfiguration.current.screenWidthDp - 64).coerceAtLeast(320).dp
@@ -721,8 +720,7 @@ private fun HiddenLauncherAppActionDialog(
     val buttonShape = RoundedCornerShape(TvCardRadiusListRow)
 
     LaunchedEffect(app.stableId) {
-        delay(80)
-        focusRequester.safeRequestFocusWithRetry("HiddenLauncherAppAction")
+        focusRequester.requestFocusOnNextFrames("HiddenLauncherAppAction")
     }
 
     val maxDialogWidth = minOf(680, LocalConfiguration.current.screenWidthDp - 64).coerceAtLeast(320).dp
