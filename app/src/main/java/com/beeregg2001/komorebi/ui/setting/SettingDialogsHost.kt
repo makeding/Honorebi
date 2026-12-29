@@ -10,7 +10,7 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.ExperimentalComposeUiApi
@@ -203,8 +203,8 @@ internal fun BoxScope.SettingDialogsHost(
         )
 
         is SettingDialogState.ConnectionSetup -> {
-            val localIp by viewModel.localIpAddress.collectAsState()
-            val setupState by viewModel.connectionSetupState.collectAsState()
+            val localIp by viewModel.localIpAddress.collectAsStateWithLifecycle()
+            val setupState by viewModel.connectionSetupState.collectAsStateWithLifecycle()
             ConnectionSetupDialog(
                 title = context.getString(R.string.setting_text_dc73db9aa018),
                 serverIp = localIp,
@@ -217,8 +217,8 @@ internal fun BoxScope.SettingDialogsHost(
         }
 
         is SettingDialogState.ScreensaverWebSetup -> {
-            val localIp by viewModel.localIpAddress.collectAsState()
-            val setupState by viewModel.connectionSetupState.collectAsState()
+            val localIp by viewModel.localIpAddress.collectAsStateWithLifecycle()
+            val setupState by viewModel.connectionSetupState.collectAsStateWithLifecycle()
             ScreensaverWebSetupDialog(
                 serverIp = localIp,
                 state = setupState,
@@ -230,7 +230,7 @@ internal fun BoxScope.SettingDialogsHost(
         }
 
         is SettingDialogState.GeminiSetup -> {
-            val localIp by viewModel.localIpAddress.collectAsState()
+            val localIp by viewModel.localIpAddress.collectAsStateWithLifecycle()
             GeminiSetupDialog(
                 prefs.geminiApiKey,
                 localIp,
@@ -287,8 +287,8 @@ internal fun BoxScope.SettingDialogsHost(
         )
 
         is SettingDialogState.SmbSetup -> {
-            val localIp by viewModel.localIpAddress.collectAsState()
-            val setupState by viewModel.connectionSetupState.collectAsState()
+            val localIp by viewModel.localIpAddress.collectAsStateWithLifecycle()
+            val setupState by viewModel.connectionSetupState.collectAsStateWithLifecycle()
             ConnectionSetupDialog(
                 title = context.getString(R.string.setting_text_52ca74314ef6),
                 serverIp = localIp,

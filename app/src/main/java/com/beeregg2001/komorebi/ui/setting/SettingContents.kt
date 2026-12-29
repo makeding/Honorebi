@@ -53,6 +53,7 @@ import com.beeregg2001.komorebi.viewmodel.SmbServer
 import java.time.LocalTime
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 @Composable
 private fun ValidationErrorText(message: String) {
@@ -604,8 +605,8 @@ fun PlaybackSettingsContent(
 
     val autoKaraokeModeR = remember { FocusRequester() }
     val settingsRepository = remember(context) { com.beeregg2001.komorebi.data.resolveSettingsRepository(context) }
-    val autoKaraokeMode by settingsRepository.jellyfinAudioAutoKaraokeMode.collectAsState(
-        initial = com.beeregg2001.komorebi.data.JellyfinAudioAutoKaraokeMode.OFF,
+    val autoKaraokeMode by settingsRepository.jellyfinAudioAutoKaraokeMode.collectAsStateWithLifecycle(
+        initialValue = com.beeregg2001.komorebi.data.JellyfinAudioAutoKaraokeMode.OFF,
     )
     val autoKaraokeScope = rememberCoroutineScope()
 

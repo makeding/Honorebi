@@ -37,6 +37,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
@@ -60,7 +61,7 @@ fun RecordGridContent(
     onFocusedItemChanged: (RecordedProgram?) -> Unit = {}
 ) {
     val isListReady by remember { derivedStateOf { gridState.layoutInfo.visibleItemsInfo.isNotEmpty() } }
-    val backendType by settingViewModel.backendType.collectAsState()
+    val backendType by settingViewModel.backendType.collectAsStateWithLifecycle()
 
     LaunchedEffect(isListReady, pagedRecordings.itemCount) {
         onFirstItemBound(isListReady && pagedRecordings.itemCount > 0)

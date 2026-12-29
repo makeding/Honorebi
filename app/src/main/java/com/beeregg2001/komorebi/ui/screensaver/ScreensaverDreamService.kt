@@ -1,7 +1,7 @@
 package com.beeregg2001.komorebi.ui.screensaver
 
 import android.service.dreams.DreamService
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
@@ -54,10 +54,10 @@ class ScreensaverDreamService : DreamService(), LifecycleOwner, SavedStateRegist
         setContentView(ComposeView(this).apply {
             setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnDetachedFromWindow)
             setContent {
-                val imagesJson by settingsRepository.screensaverImageUris.collectAsState(initial = "[]")
-                val interval by settingsRepository.screensaverIntervalSeconds.collectAsState(initial = 30)
-                val transition by settingsRepository.screensaverTransition.collectAsState(initial = "FADE")
-                val showUpcoming by settingsRepository.screensaverShowUpcoming.collectAsState(initial = false)
+                val imagesJson by settingsRepository.screensaverImageUris.collectAsStateWithLifecycle(initialValue = "[]")
+                val interval by settingsRepository.screensaverIntervalSeconds.collectAsStateWithLifecycle(initialValue = 30)
+                val transition by settingsRepository.screensaverTransition.collectAsStateWithLifecycle(initialValue = "FADE")
+                val showUpcoming by settingsRepository.screensaverShowUpcoming.collectAsStateWithLifecycle(initialValue = false)
                 val images = rememberDreamImages(imagesJson)
                 val upcoming = rememberUpcomingRecordings(
                     enabled = showUpcoming,

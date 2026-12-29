@@ -75,6 +75,7 @@ import com.beeregg2001.komorebi.viewmodel.RecordViewModel
 import com.beeregg2001.komorebi.viewmodel.SettingsViewModel
 import kotlinx.coroutines.launch
 import java.time.OffsetDateTime
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 private const val TAG = "VideoTabContent"
 
@@ -285,15 +286,15 @@ fun VideoTabContent(
     val colors = KomorebiTheme.colors
     val coroutineScope = rememberCoroutineScope()
 
-    val recentRecordings by recordViewModel.recentRecordings.collectAsState()
-    val recentRecordingsLoading by recordViewModel.isRecentRecordingsLoading.collectAsState()
-    val watchHistoryReady by homeViewModel.isWatchHistoryReady.collectAsState()
-    val groupedSeries by recordViewModel.groupedSeries.collectAsState()
-    val availableGenres by recordViewModel.availableGenres.collectAsState()
-    val selectedGenre by recordViewModel.selectedSeriesGenre.collectAsState()
+    val recentRecordings by recordViewModel.recentRecordings.collectAsStateWithLifecycle()
+    val recentRecordingsLoading by recordViewModel.isRecentRecordingsLoading.collectAsStateWithLifecycle()
+    val watchHistoryReady by homeViewModel.isWatchHistoryReady.collectAsStateWithLifecycle()
+    val groupedSeries by recordViewModel.groupedSeries.collectAsStateWithLifecycle()
+    val availableGenres by recordViewModel.availableGenres.collectAsStateWithLifecycle()
+    val selectedGenre by recordViewModel.selectedSeriesGenre.collectAsStateWithLifecycle()
 
-    val programDetail by recordViewModel.programDetail.collectAsState()
-    val backendType by settingViewModel.backendType.collectAsState()
+    val programDetail by recordViewModel.programDetail.collectAsStateWithLifecycle()
+    val backendType by settingViewModel.backendType.collectAsStateWithLifecycle()
 
     val playbackReturnProgramId = lastPlayedProgramId
     val recentItems = remember(recentRecordings, playbackReturnProgramId) {
@@ -405,7 +406,7 @@ fun VideoTabContent(
     val spoilerBlurEnabled = LocalSpoilerBlurEnabled.current
     val randomGachaEnabled = LocalRandomGachaEnabled.current
     val isTifBackend = backendType == "TIF"
-    val mylistEntries by recordViewModel.mylistEntries.collectAsState()
+    val mylistEntries by recordViewModel.mylistEntries.collectAsStateWithLifecycle()
     val mylistProgramIds = remember(mylistEntries) {
         mylistEntries.filter { it.type == "RecordedProgram" }.map { it.id }.toSet()
     }
@@ -458,7 +459,7 @@ fun VideoTabContent(
 
     // N〇K除外モードの ON/OFF 切替では一覧が作り直されるため、注視していた N〇K 録画が
     // 消えてもバナー概要に残らないよう、ヒーローを初期状態へ戻して再レンダリングする。
-    val isNhkExcluded = settingViewModel.nhkExclusionState.collectAsState().value.isActive
+    val isNhkExcluded = settingViewModel.nhkExclusionState.collectAsStateWithLifecycle().value.isActive
     var heroExclusionBaseline by remember { mutableStateOf<Boolean?>(null) }
     LaunchedEffect(isNhkExcluded) {
         if (heroExclusionBaseline != null && heroExclusionBaseline != isNhkExcluded) {

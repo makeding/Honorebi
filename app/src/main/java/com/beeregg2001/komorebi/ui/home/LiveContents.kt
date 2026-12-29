@@ -83,6 +83,7 @@ import com.beeregg2001.komorebi.viewmodel.RecordViewModel
 import com.beeregg2001.komorebi.viewmodel.SettingsViewModel
 import java.time.OffsetDateTime
 import kotlinx.coroutines.launch
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 private const val LIVE_GRID_COLUMNS = 3
 private val HeatNormalColor = Color(0xFFFB923C)
@@ -115,18 +116,18 @@ fun LiveContent(
     recordViewModel: RecordViewModel = hiltViewModel(),
     settingsViewModel: SettingsViewModel = hiltViewModel()
 ) {
-    val liveRows by channelViewModel.liveRows.collectAsState()
-    val isLoading by channelViewModel.isLoading.collectAsState()
-    val channelError by channelViewModel.channelError.collectAsState()
-    val sourceErrors by channelViewModel.sourceErrors.collectAsState()
-    val channelLogoUrls by channelViewModel.channelLogoUrls.collectAsState()
-    val backendType by settingsViewModel.backendType.collectAsState(initial = "KONOMITV")
+    val liveRows by channelViewModel.liveRows.collectAsStateWithLifecycle()
+    val isLoading by channelViewModel.isLoading.collectAsStateWithLifecycle()
+    val channelError by channelViewModel.channelError.collectAsStateWithLifecycle()
+    val sourceErrors by channelViewModel.sourceErrors.collectAsStateWithLifecycle()
+    val channelLogoUrls by channelViewModel.channelLogoUrls.collectAsStateWithLifecycle()
+    val backendType by settingsViewModel.backendType.collectAsStateWithLifecycle(initialValue = "KONOMITV")
     val isTifBackend = backendType == "TIF"
-    val groupedSeries by recordViewModel.groupedSeries.collectAsState()
+    val groupedSeries by recordViewModel.groupedSeries.collectAsStateWithLifecycle()
     var actionMenuChannel by remember { mutableStateOf<Channel?>(null) }
 
-    val selectedGenreId by channelViewModel.selectedLiveGenreId.collectAsState()
-    val savedFocusedChannelId by channelViewModel.lastFocusedLiveChannelId.collectAsState()
+    val selectedGenreId by channelViewModel.selectedLiveGenreId.collectAsStateWithLifecycle()
+    val savedFocusedChannelId by channelViewModel.lastFocusedLiveChannelId.collectAsStateWithLifecycle()
     val effectiveTargetChannelId = if (isReturningFromPlayer) {
         lastFocusedChannelId ?: savedFocusedChannelId
     } else {

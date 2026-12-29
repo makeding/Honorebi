@@ -5,7 +5,7 @@ package com.beeregg2001.komorebi.ui.setting
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.platform.LocalContext
@@ -91,7 +91,7 @@ internal fun ColumnScope.GeneralCategorySection(
                 prefs.startupChannel,
             ) { viewModel.updateStartupChannel(it) }
         },
-        viewModel.nhkExclusionState.collectAsState().value.mode.displayLabel,
+        viewModel.nhkExclusionState.collectAsStateWithLifecycle().value.mode.displayLabel,
         focusRequesters.itemRequesters(SettingsCategory.GENERAL)[3],
         {
             controller.activeDialog = SettingDialogState.Selection(

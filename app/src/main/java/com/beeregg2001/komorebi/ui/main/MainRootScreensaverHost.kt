@@ -14,7 +14,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -63,17 +63,17 @@ internal fun rememberMainRootScreensaverHostState(
 ): MainRootScreensaverHostState {
     val context = LocalContext.current
     val currentOnInternalActivityLaunch by rememberUpdatedState(onInternalActivityLaunch)
-    val screensaverEnabled by settingsViewModel.screensaverEnabled.collectAsState()
-    val screensaverTimeout by settingsViewModel.screensaverTimeoutMinutes.collectAsState()
-    val playerTimeout by settingsViewModel.screensaverPlayerTimeoutMinutes.collectAsState()
-    val playerStyle by settingsViewModel.screensaverPlayerStyle.collectAsState()
-    val endedHoldMinutes by settingsViewModel.playerEndSleepMinutes.collectAsState()
-    val pausedPlayback by ScreensaverInteractionTracker.pausedPlayback.collectAsState()
-    val playbackEnded by ScreensaverInteractionTracker.playbackEnded.collectAsState()
-    val systemSleepAllowed by ScreensaverInteractionTracker.systemSleepAllowed.collectAsState()
+    val screensaverEnabled by settingsViewModel.screensaverEnabled.collectAsStateWithLifecycle()
+    val screensaverTimeout by settingsViewModel.screensaverTimeoutMinutes.collectAsStateWithLifecycle()
+    val playerTimeout by settingsViewModel.screensaverPlayerTimeoutMinutes.collectAsStateWithLifecycle()
+    val playerStyle by settingsViewModel.screensaverPlayerStyle.collectAsStateWithLifecycle()
+    val endedHoldMinutes by settingsViewModel.playerEndSleepMinutes.collectAsStateWithLifecycle()
+    val pausedPlayback by ScreensaverInteractionTracker.pausedPlayback.collectAsStateWithLifecycle()
+    val playbackEnded by ScreensaverInteractionTracker.playbackEnded.collectAsStateWithLifecycle()
+    val systemSleepAllowed by ScreensaverInteractionTracker.systemSleepAllowed.collectAsStateWithLifecycle()
     val usePlayerSaver = pausedPlayback != null && playerStyle == "PLAYER"
     EndedPlaybackScreenHold(endedHoldMinutes, appWakeState)
-    val screensaverImages by settingsViewModel.screensaverImageUris.collectAsState()
+    val screensaverImages by settingsViewModel.screensaverImageUris.collectAsStateWithLifecycle()
     val screensaverState = rememberInAppScreensaverState(
         enabled = screensaverEnabled,
         timeoutMinutes = screensaverTimeout,
@@ -148,10 +148,10 @@ internal fun MainRootScreensaverDialog(
         return
     }
     val context = LocalContext.current
-    val screensaverInterval by settingsViewModel.screensaverIntervalSeconds.collectAsState()
-    val screensaverSleepMinutes by settingsViewModel.screensaverSleepMinutes.collectAsState()
-    val screensaverTransition by settingsViewModel.screensaverTransition.collectAsState()
-    val screensaverShowUpcoming by settingsViewModel.screensaverShowUpcoming.collectAsState()
+    val screensaverInterval by settingsViewModel.screensaverIntervalSeconds.collectAsStateWithLifecycle()
+    val screensaverSleepMinutes by settingsViewModel.screensaverSleepMinutes.collectAsStateWithLifecycle()
+    val screensaverTransition by settingsViewModel.screensaverTransition.collectAsStateWithLifecycle()
+    val screensaverShowUpcoming by settingsViewModel.screensaverShowUpcoming.collectAsStateWithLifecycle()
     val upcoming = rememberUpcomingRecordings(
         enabled = screensaverShowUpcoming && !hostState.usePlayerSaver,
         visible = true,

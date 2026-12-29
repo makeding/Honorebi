@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -129,7 +128,7 @@ fun MainRootScreen(
 ) {
     val context = LocalContext.current
     val state = rememberMainRootState()
-    val profileUiState by profileViewModel.uiState.collectAsState()
+    val profileUiState by profileViewModel.uiState.collectAsStateWithLifecycle()
     val profileAvatarFiles = remember(profileUiState.profiles) {
         profileUiState.profiles.associate { profile ->
             profile.id to profileViewModel.avatarManager.avatarFile(profile.id)
@@ -137,7 +136,7 @@ fun MainRootScreen(
     }
     var pendingOpenProfileSettingsAfterSwitch by remember { mutableStateOf(false) }
     var activeProfileModal by remember { mutableStateOf<MainProfileModal?>(null) }
-    val settingsDataRefreshRevision by settingsViewModel.dataRefreshRevision.collectAsState()
+    val settingsDataRefreshRevision by settingsViewModel.dataRefreshRevision.collectAsStateWithLifecycle()
     val navController = rememberMainRootNavigationController(
         state = state,
         initialSettingsDataRevision = settingsDataRefreshRevision,
@@ -176,15 +175,15 @@ fun MainRootScreen(
     val appWakeState = rememberAppWakeState(channelViewModel::setAppAwake)
 
     val nhkExclusionRepository = settingsViewModel.nhkExclusionRepository
-    val nhkExclusionState by nhkExclusionRepository.state.collectAsState()
-    val tifActive by settingsViewModel.tifIntegrationActive.collectAsState()
+    val nhkExclusionState by nhkExclusionRepository.state.collectAsStateWithLifecycle()
+    val tifActive by settingsViewModel.tifIntegrationActive.collectAsStateWithLifecycle()
     val timeFormat by settingsViewModel.timeFormat.collectAsStateWithLifecycle()
-    val geminiApiKey by settingsViewModel.geminiApiKey.collectAsState(initial = "")
-    val hideAppsTab by settingsViewModel.hideAppsTab.collectAsState(initial = false)
-    val deepTv by settingsViewModel.deepTvFeatureSettings.collectAsState()
-    val backendType by settingsViewModel.configuredBackend.collectAsState(initial = null)
+    val geminiApiKey by settingsViewModel.geminiApiKey.collectAsStateWithLifecycle(initialValue = "")
+    val hideAppsTab by settingsViewModel.hideAppsTab.collectAsStateWithLifecycle(initialValue = false)
+    val deepTv by settingsViewModel.deepTvFeatureSettings.collectAsStateWithLifecycle()
+    val backendType by settingsViewModel.configuredBackend.collectAsStateWithLifecycle(initialValue = null)
     val tif = backendType == "TIF"
-    val isJellyfinReady by homeViewModel.isJellyfinReady.collectAsState()
+    val isJellyfinReady by homeViewModel.isJellyfinReady.collectAsStateWithLifecycle()
     LaunchedEffect(isJellyfinReady, hideAppsTab) {
         state.updateJellyfinTabEnabled(isJellyfinReady, hideAppsTab)
     }
@@ -215,7 +214,7 @@ fun MainRootScreen(
         onCloseAiConcierge = closeAiConcierge,
     )
 
-    val themeName by settingsViewModel.appTheme.collectAsState(initial = "MONOTONE")
+    val themeName by settingsViewModel.appTheme.collectAsStateWithLifecycle(initialValue = "MONOTONE")
     val currentTheme = remember(themeName) {
         runCatching { AppTheme.valueOf(themeName) }.getOrDefault(AppTheme.MONOTONE)
     }
@@ -233,14 +232,14 @@ fun MainRootScreen(
 
     val detailFocusRequester = remember { FocusRequester() }
 
-    val groupedChannels by channelViewModel.groupedChannels.collectAsState()
-    val isChannelLoading by channelViewModel.isLoading.collectAsState()
-    val isChannelRecovering by channelViewModel.isRecovering.collectAsState()
-    val isChannelError by channelViewModel.connectionError.collectAsState()
-    val channelErrorReason by channelViewModel.channelError.collectAsState()
-    val isSettingsInitialized by settingsViewModel.isSettingsInitialized.collectAsState()
-    val accountRecoveryState by settingsViewModel.accountRecoveryState.collectAsState()
-    val upgradeCheckState by settingsViewModel.upgradeCheckState.collectAsState()
+    val groupedChannels by channelViewModel.groupedChannels.collectAsStateWithLifecycle()
+    val isChannelLoading by channelViewModel.isLoading.collectAsStateWithLifecycle()
+    val isChannelRecovering by channelViewModel.isRecovering.collectAsStateWithLifecycle()
+    val isChannelError by channelViewModel.connectionError.collectAsStateWithLifecycle()
+    val channelErrorReason by channelViewModel.channelError.collectAsStateWithLifecycle()
+    val isSettingsInitialized by settingsViewModel.isSettingsInitialized.collectAsStateWithLifecycle()
+    val accountRecoveryState by settingsViewModel.accountRecoveryState.collectAsStateWithLifecycle()
+    val upgradeCheckState by settingsViewModel.upgradeCheckState.collectAsStateWithLifecycle()
     val upgradeTourState = remember {
         UpgradeTourHostState(
             steps = UpgradeTourCatalog.tourForVersion(BuildConfig.VERSION_CODE),
@@ -331,7 +330,7 @@ fun MainRootScreen(
         onOsPipStateChanged = onOsPipStateChanged,
     )
 
-    val updateState by homeViewModel.updateState.collectAsState()
+    val updateState by homeViewModel.updateState.collectAsStateWithLifecycle()
     val dismissRemoteUpdate = shouldDismissAutomaticUpdateForRemotePlayback(updateState, remotePlaybackActive)
     LaunchedEffect(updateState, remotePlaybackActive) {
         val available = updateState as? UpdateState.UpdateAvailable
@@ -341,18 +340,18 @@ fun MainRootScreen(
     val isSyncingInitial by remember(recordViewModel) {
         recordViewModel.syncProgress.map { it.isSyncing && it.isInitialBuild }
             .distinctUntilChanged()
-    }.collectAsState(initial = false)
+    }.collectAsStateWithLifecycle(initialValue = false)
     val hasSyncError by remember(recordViewModel) {
         recordViewModel.syncProgress.map { it.error != null }.distinctUntilChanged()
-    }.collectAsState(initial = false)
-    val isEpgReady by epgViewModel.isInitialLoadComplete.collectAsState()
+    }.collectAsStateWithLifecycle(initialValue = false)
+    val isEpgReady by epgViewModel.isInitialLoadComplete.collectAsStateWithLifecycle()
 
-    val mirakurunIp by settingsViewModel.mirakurunIp.collectAsState(initial = "")
-    val mirakurunPort by settingsViewModel.mirakurunPort.collectAsState(initial = "")
-    val konomiIp by settingsViewModel.konomiIp.collectAsState(initial = "")
-    val konomiPort by settingsViewModel.konomiPort.collectAsState(initial = "")
-    val defaultLiveQuality by settingsViewModel.liveQuality.collectAsState(initial = "1080p-60fps")
-    val defaultVideoQuality by settingsViewModel.videoQuality.collectAsState(initial = "1080p-60fps")
+    val mirakurunIp by settingsViewModel.mirakurunIp.collectAsStateWithLifecycle(initialValue = "")
+    val mirakurunPort by settingsViewModel.mirakurunPort.collectAsStateWithLifecycle(initialValue = "")
+    val konomiIp by settingsViewModel.konomiIp.collectAsStateWithLifecycle(initialValue = "")
+    val konomiPort by settingsViewModel.konomiPort.collectAsStateWithLifecycle(initialValue = "")
+    val defaultLiveQuality by settingsViewModel.liveQuality.collectAsStateWithLifecycle(initialValue = "1080p-60fps")
+    val defaultVideoQuality by settingsViewModel.videoQuality.collectAsStateWithLifecycle(initialValue = "1080p-60fps")
 
     val closeSettings = {
         navController.closeSettings(
@@ -603,7 +602,7 @@ fun MainRootScreen(
                 LocalShowToast provides showToast,
                 com.beeregg2001.komorebi.media.LocalSleepTimerManager provides remoteControlViewModel.sleepTimerManager,
             ) {
-                val remoteVolumeControlMode by settingsViewModel.remoteVolumeControlMode.collectAsState()
+                val remoteVolumeControlMode by settingsViewModel.remoteVolumeControlMode.collectAsStateWithLifecycle()
                 RootSystemMediaSessionHost(
                     playbackSessionEpoch = state.playbackState.playbackSessionEpoch,
                     remoteContentType = resolveRemoteContentType(),
@@ -821,7 +820,7 @@ fun MainRootScreen(
                         // would still animate the spinner while the complete Home tree is first composed.
                         if (startupRenderPlan.showLoading) {
                             if (isSyncingInitial) {
-                                val currentSync by recordViewModel.syncProgress.collectAsState()
+                                val currentSync by recordViewModel.syncProgress.collectAsStateWithLifecycle()
                                 val pRatio =
                                     if (currentSync.total > 0) currentSync.current.toFloat() / currentSync.total.toFloat() else 0f
                                 LoadingScreen(message = currentSync.progressText, progressRatio = pRatio)

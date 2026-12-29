@@ -64,6 +64,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import java.time.OffsetDateTime
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 @RequiresApi(Build.VERSION_CODES.O)
 @Composable
@@ -101,7 +102,7 @@ fun EpgNavigationContainer(
     val colors = KomorebiTheme.colors
     val latestUiState by rememberUpdatedState(uiState)
 
-//    val timeFormat by settingsViewModel.timeFormat.collectAsState()
+//    val timeFormat by settingsViewModel.timeFormat.collectAsStateWithLifecycle()
 
     var isInternalJumping by remember { mutableStateOf(false) }
 

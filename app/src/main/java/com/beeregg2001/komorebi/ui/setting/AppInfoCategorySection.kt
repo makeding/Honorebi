@@ -5,7 +5,7 @@ package com.beeregg2001.komorebi.ui.setting
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.platform.LocalContext
@@ -35,7 +35,7 @@ internal fun ColumnScope.AppInfoCategorySection(
     AppInfoContent(
         receiveBetaUpdates = receiveBetaUpdates,
         debugMenuEnabled = debugMenuEnabled,
-        updateState = viewModel.updateState.collectAsState().value,
+        updateState = viewModel.updateState.collectAsStateWithLifecycle().value,
         onToggleBetaUpdates = { enabled ->
             scope.launch {
                 repository.saveBoolean(SettingsRepository.RECEIVE_BETA_UPDATES, enabled)

@@ -3,7 +3,7 @@ package com.beeregg2001.komorebi.ui.setting
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -20,7 +20,7 @@ import kotlinx.coroutines.launch
 fun RemoteVolumeControlSettings(modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val repository = remember(context) { resolveSettingsRepository(context) }
-    val mode by repository.remoteVolumeControlMode.collectAsState(initial = RemoteVolumeControlMode.DIRECT)
+    val mode by repository.remoteVolumeControlMode.collectAsStateWithLifecycle(initialValue = RemoteVolumeControlMode.DIRECT)
     val scope = rememberCoroutineScope()
     SettingItem(
         title = stringResource(R.string.setting_remote_volume_control_title),

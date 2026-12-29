@@ -80,6 +80,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicReference
 import java.util.UUID
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 private const val TAG = "VideoPlayerScreen"
 
@@ -172,23 +173,23 @@ internal fun RecordedPlayerScreen(
     var currentProgram by remember(initialProgram) { mutableStateOf(initialProgram) }
     var isScreenOff by rememberPlayerScreenOffState(isPiPMode)
     val isDeviceInteractive = com.beeregg2001.komorebi.media.LocalDeviceInteractive.current
-    val fetchedDetail by videoPlayerViewModel.programDetail.collectAsState()
+    val fetchedDetail by videoPlayerViewModel.programDetail.collectAsStateWithLifecycle()
 
-    val tiledThumbnailUrl by videoPlayerViewModel.tiledThumbnailUrl.collectAsState()
-    val chapters by videoPlayerViewModel.chapters.collectAsState()
-    val isLiveStream by videoPlayerViewModel.isLiveStream.collectAsState()
+    val tiledThumbnailUrl by videoPlayerViewModel.tiledThumbnailUrl.collectAsStateWithLifecycle()
+    val chapters by videoPlayerViewModel.chapters.collectAsStateWithLifecycle()
+    val isLiveStream by videoPlayerViewModel.isLiveStream.collectAsStateWithLifecycle()
 
-    val availableQualities by videoPlayerViewModel.availableQualities.collectAsState()
-    val isQualitiesLoaded by videoPlayerViewModel.isQualitiesLoaded.collectAsState()
-    val qualitiesProgramId by videoPlayerViewModel.qualitiesProgramId.collectAsState()
-    val detailRequest by videoPlayerViewModel.programDetailRequest.collectAsState()
-    val quickVideoCandidates by videoPlayerViewModel.quickVideoCandidates.collectAsState()
-    val hdrRenderMode by videoPlayerViewModel.hdrRenderMode.collectAsState()
-    val currentVideoQualityStr by settingsViewModel.videoQuality.collectAsState()
-    val preferOriginalMpegTs by settingsViewModel.preferOriginalMpegTs.collectAsState()
-    val backendType by settingsViewModel.backendType.collectAsState()
+    val availableQualities by videoPlayerViewModel.availableQualities.collectAsStateWithLifecycle()
+    val isQualitiesLoaded by videoPlayerViewModel.isQualitiesLoaded.collectAsStateWithLifecycle()
+    val qualitiesProgramId by videoPlayerViewModel.qualitiesProgramId.collectAsStateWithLifecycle()
+    val detailRequest by videoPlayerViewModel.programDetailRequest.collectAsStateWithLifecycle()
+    val quickVideoCandidates by videoPlayerViewModel.quickVideoCandidates.collectAsStateWithLifecycle()
+    val hdrRenderMode by videoPlayerViewModel.hdrRenderMode.collectAsStateWithLifecycle()
+    val currentVideoQualityStr by settingsViewModel.videoQuality.collectAsStateWithLifecycle()
+    val preferOriginalMpegTs by settingsViewModel.preferOriginalMpegTs.collectAsStateWithLifecycle()
+    val backendType by settingsViewModel.backendType.collectAsStateWithLifecycle()
 
-    val playerUiMode by settingsViewModel.playerUiMode.collectAsState()
+    val playerUiMode by settingsViewModel.playerUiMode.collectAsStateWithLifecycle()
     val isModern = playerUiMode == "MODERN"
     var isBuffering by remember { mutableStateOf(true) }
 
@@ -300,23 +301,23 @@ internal fun RecordedPlayerScreen(
         }
     }
 
-    val autoCmSkipStr by settingsViewModel.autoCmSkip.collectAsState()
+    val autoCmSkipStr by settingsViewModel.autoCmSkip.collectAsStateWithLifecycle()
     val cmSkipMode = CmSkipMode.fromPreference(autoCmSkipStr)
-    val recordedSeekStepSeconds by settingsViewModel.recordedSeekStepSeconds.collectAsState()
+    val recordedSeekStepSeconds by settingsViewModel.recordedSeekStepSeconds.collectAsStateWithLifecycle()
     SideEffect { vs.quickSeekStepMs = recordedSeekStepSeconds * 1_000L }
 
-    val commentSpeedStr by settingsViewModel.commentSpeed.collectAsState()
-    val commentFontSizeStr by settingsViewModel.commentFontSize.collectAsState()
-    val commentOpacityStr by settingsViewModel.commentOpacity.collectAsState()
-    val commentMaxLinesStr by settingsViewModel.commentMaxLines.collectAsState()
-    val commentDefaultDisplayStr by settingsViewModel.commentDefaultDisplay.collectAsState()
-    val commentEngineStr by settingsViewModel.commentEngine.collectAsState()
-    val subtitleCommentLayer by settingsViewModel.subtitleCommentLayer.collectAsState()
-    val videoSubtitleDefaultStr by settingsViewModel.videoSubtitleDefault.collectAsState()
-    val videoPlaybackSpeedStr by settingsViewModel.videoPlaybackSpeed.collectAsState()
-    val playerClockMode by settingsViewModel.playerClockMode.collectAsState()
-    val dataBroadcastingSettings by settingsViewModel.dataBroadcastingSettings.collectAsState()
-    val timeFormat by settingsViewModel.timeFormat.collectAsState()
+    val commentSpeedStr by settingsViewModel.commentSpeed.collectAsStateWithLifecycle()
+    val commentFontSizeStr by settingsViewModel.commentFontSize.collectAsStateWithLifecycle()
+    val commentOpacityStr by settingsViewModel.commentOpacity.collectAsStateWithLifecycle()
+    val commentMaxLinesStr by settingsViewModel.commentMaxLines.collectAsStateWithLifecycle()
+    val commentDefaultDisplayStr by settingsViewModel.commentDefaultDisplay.collectAsStateWithLifecycle()
+    val commentEngineStr by settingsViewModel.commentEngine.collectAsStateWithLifecycle()
+    val subtitleCommentLayer by settingsViewModel.subtitleCommentLayer.collectAsStateWithLifecycle()
+    val videoSubtitleDefaultStr by settingsViewModel.videoSubtitleDefault.collectAsStateWithLifecycle()
+    val videoPlaybackSpeedStr by settingsViewModel.videoPlaybackSpeed.collectAsStateWithLifecycle()
+    val playerClockMode by settingsViewModel.playerClockMode.collectAsStateWithLifecycle()
+    val dataBroadcastingSettings by settingsViewModel.dataBroadcastingSettings.collectAsStateWithLifecycle()
+    val timeFormat by settingsViewModel.timeFormat.collectAsStateWithLifecycle()
 
     val commentSpeed = commentSpeedStr.toFloatOrNull() ?: 1.0f
     val commentFontSizeScale = commentFontSizeStr.toFloatOrNull() ?: 1.0f
@@ -461,7 +462,7 @@ internal fun RecordedPlayerScreen(
     }
 
     val sleepTimerManager = com.beeregg2001.komorebi.media.LocalSleepTimerManager.current
-    val sleepTimerState by (sleepTimerManager?.state ?: remember { kotlinx.coroutines.flow.MutableStateFlow(com.beeregg2001.komorebi.media.SleepTimerState()) }).collectAsState()
+    val sleepTimerState by (sleepTimerManager?.state ?: remember { kotlinx.coroutines.flow.MutableStateFlow(com.beeregg2001.komorebi.media.SleepTimerState()) }).collectAsStateWithLifecycle()
 
     val handlePlaybackEnded: () -> Unit = {
         if (!hasHandledPlaybackEnd) {
@@ -774,9 +775,9 @@ internal fun RecordedPlayerScreen(
     val getCurrentPositionMs = positionReaders.current
     val getBufferedPositionMs = positionReaders.buffered
 
-    val konomiIp by settingsViewModel.konomiIp.collectAsState(initial = "")
-    val konomiPort by settingsViewModel.konomiPort.collectAsState(initial = "")
-    val edcbPlayMethod by settingsViewModel.edcbRecordPlayMethod.collectAsState()
+    val konomiIp by settingsViewModel.konomiIp.collectAsStateWithLifecycle(initialValue = "")
+    val konomiPort by settingsViewModel.konomiPort.collectAsStateWithLifecycle(initialValue = "")
+    val edcbPlayMethod by settingsViewModel.edcbRecordPlayMethod.collectAsStateWithLifecycle()
     val isEdcbDirect = (backendType == "EDCB" && edcbPlayMethod == "DIRECT")
 
     val systemArtworkUrl = remember(

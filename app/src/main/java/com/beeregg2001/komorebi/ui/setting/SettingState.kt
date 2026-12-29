@@ -14,6 +14,7 @@ import com.beeregg2001.komorebi.util.SharedGson
 import com.beeregg2001.komorebi.viewmodel.PostRecordingBatch
 import com.beeregg2001.komorebi.viewmodel.SmbServer
 import com.google.gson.reflect.TypeToken
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 @Stable
 class SettingPreferences(
@@ -99,7 +100,7 @@ class SettingPreferences(
 fun rememberSettingPreferences(repository: SettingsRepository): SettingPreferences {
     val gson = SharedGson.instance
 
-    val batchListJson = repository.postRecordingBatchList.collectAsState(initial = "[]").value
+    val batchListJson = repository.postRecordingBatchList.collectAsStateWithLifecycle(initialValue = "[]").value
     val batchList = remember(batchListJson) {
         try {
             val type = object : TypeToken<List<PostRecordingBatch>>() {}.type
@@ -109,7 +110,7 @@ fun rememberSettingPreferences(repository: SettingsRepository): SettingPreferenc
         }
     }
 
-    val smbListJson = repository.smbServerList.collectAsState(initial = "[]").value
+    val smbListJson = repository.smbServerList.collectAsStateWithLifecycle(initialValue = "[]").value
     val smbList = remember(smbListJson) {
         try {
             val type = object : TypeToken<List<SmbServer>>() {}.type
@@ -120,83 +121,83 @@ fun rememberSettingPreferences(repository: SettingsRepository): SettingPreferenc
     }
 
     return SettingPreferences(
-        backendType = repository.backendType.collectAsState(initial = "KONOMITV").value,
-        edcbIp = repository.edcbIp.collectAsState(initial = "").value,
-        edcbPort = repository.edcbPort.collectAsState(initial = "4510").value,
-        edcbHttpPort = repository.edcbHttpPort.collectAsState(initial = "5510").value,
-        epgStationIp = repository.epgStationIp.collectAsState(initial = "").value,
-        epgStationPort = repository.epgStationPort.collectAsState(initial = "8888").value,
-        konomiIp = repository.konomiIp.collectAsState(initial = "").value,
-        konomiPort = repository.konomiPort.collectAsState(initial = "7000").value,
-        mirakurunIp = repository.mirakurunIp.collectAsState(initial = "").value,
-        mirakurunPort = repository.mirakurunPort.collectAsState(initial = "40772").value,
-        preferredSource = repository.preferredStreamSource.collectAsState(initial = "KONOMITV").value,
-        commentSpeed = repository.commentSpeed.collectAsState(initial = "1.0").value,
-        commentFontSize = repository.commentFontSize.collectAsState(initial = "1.0").value,
-        commentOpacity = repository.commentOpacity.collectAsState(initial = "1.0").value,
-        commentMaxLines = repository.commentMaxLines.collectAsState(initial = "0").value,
-        commentDefaultDisplay = repository.commentDefaultDisplay.collectAsState(initial = "ON").value,
-        commentEngine = repository.commentEngine.collectAsState(initial = "DFM_HARDWARE").value,
-        commentWordCounter = repository.commentWordCounter.collectAsState(initial = "ON").value,
-        liveQuality = repository.liveQuality.collectAsState(initial = "1080p-60fps").value,
-        videoQuality = repository.videoQuality.collectAsState(initial = "1080p-60fps").value,
-        liveSubtitleDefault = repository.liveSubtitleDefault.collectAsState(initial = "ON").value,
-        videoSubtitleDefault = repository.videoSubtitleDefault.collectAsState(initial = "ON").value,
-        subtitleFont = repository.subtitleFont.collectAsState(initial = "default").value,
-        subtitleCommentLayer = repository.subtitleCommentLayer.collectAsState(initial = "CommentOnTop").value,
-        audioOutputMode = repository.audioOutputMode.collectAsState(initial = "DOWNMIX").value,
-        labAllowMirakurunDual = repository.labAllowMirakurunDual.collectAsState(initial = "OFF").value,
+        backendType = repository.backendType.collectAsStateWithLifecycle(initialValue = "KONOMITV").value,
+        edcbIp = repository.edcbIp.collectAsStateWithLifecycle(initialValue = "").value,
+        edcbPort = repository.edcbPort.collectAsStateWithLifecycle(initialValue = "4510").value,
+        edcbHttpPort = repository.edcbHttpPort.collectAsStateWithLifecycle(initialValue = "5510").value,
+        epgStationIp = repository.epgStationIp.collectAsStateWithLifecycle(initialValue = "").value,
+        epgStationPort = repository.epgStationPort.collectAsStateWithLifecycle(initialValue = "8888").value,
+        konomiIp = repository.konomiIp.collectAsStateWithLifecycle(initialValue = "").value,
+        konomiPort = repository.konomiPort.collectAsStateWithLifecycle(initialValue = "7000").value,
+        mirakurunIp = repository.mirakurunIp.collectAsStateWithLifecycle(initialValue = "").value,
+        mirakurunPort = repository.mirakurunPort.collectAsStateWithLifecycle(initialValue = "40772").value,
+        preferredSource = repository.preferredStreamSource.collectAsStateWithLifecycle(initialValue = "KONOMITV").value,
+        commentSpeed = repository.commentSpeed.collectAsStateWithLifecycle(initialValue = "1.0").value,
+        commentFontSize = repository.commentFontSize.collectAsStateWithLifecycle(initialValue = "1.0").value,
+        commentOpacity = repository.commentOpacity.collectAsStateWithLifecycle(initialValue = "1.0").value,
+        commentMaxLines = repository.commentMaxLines.collectAsStateWithLifecycle(initialValue = "0").value,
+        commentDefaultDisplay = repository.commentDefaultDisplay.collectAsStateWithLifecycle(initialValue = "ON").value,
+        commentEngine = repository.commentEngine.collectAsStateWithLifecycle(initialValue = "DFM_HARDWARE").value,
+        commentWordCounter = repository.commentWordCounter.collectAsStateWithLifecycle(initialValue = "ON").value,
+        liveQuality = repository.liveQuality.collectAsStateWithLifecycle(initialValue = "1080p-60fps").value,
+        videoQuality = repository.videoQuality.collectAsStateWithLifecycle(initialValue = "1080p-60fps").value,
+        liveSubtitleDefault = repository.liveSubtitleDefault.collectAsStateWithLifecycle(initialValue = "ON").value,
+        videoSubtitleDefault = repository.videoSubtitleDefault.collectAsStateWithLifecycle(initialValue = "ON").value,
+        subtitleFont = repository.subtitleFont.collectAsStateWithLifecycle(initialValue = "default").value,
+        subtitleCommentLayer = repository.subtitleCommentLayer.collectAsStateWithLifecycle(initialValue = "CommentOnTop").value,
+        audioOutputMode = repository.audioOutputMode.collectAsStateWithLifecycle(initialValue = "DOWNMIX").value,
+        labAllowMirakurunDual = repository.labAllowMirakurunDual.collectAsStateWithLifecycle(initialValue = "OFF").value,
         postRecordingBatchList = batchList,
-        geminiApiKey = repository.geminiApiKey.collectAsState(initial = "").value,
-        enableAiNormalization = repository.enableAiNormalization.collectAsState(initial = "OFF").value,
-        pickupGenre = repository.homePickupGenre.collectAsState(initial = "アニメ").value,
-        excludePaid = repository.excludePaidBroadcasts.collectAsState(initial = "OFF").value,
-        lateNightWatchMode = repository.lateNightWatchMode.collectAsState(initial = "OFF").value,
-        spoilerBlurEnabled = repository.spoilerBlurEnabled.collectAsState(initial = "OFF").value,
-        jikkyoFestivalAlert = repository.jikkyoFestivalAlert.collectAsState(initial = "OFF").value,
-        cmPanicZapEnabled = repository.cmPanicZapEnabled.collectAsState(initial = "OFF").value,
-        randomGachaEnabled = repository.randomGachaEnabled.collectAsState(initial = "ON").value,
-        pickupTime = repository.homePickupTime.collectAsState(initial = "自動").value,
-        homeSectionVisibility = repository.homeSectionVisibility.collectAsState(initial = HomeSectionVisibility()).value,
-        startupTab = repository.startupTab.collectAsState(initial = "ホーム").value,
-        startupFocusTarget = repository.startupFocusTarget.collectAsState(initial = StartupFocusTarget.SIDEBAR).value,
-        startupChannel = repository.startupChannel.collectAsState(initial = "OFF").value,
-        playerClockMode = repository.playerClockMode.collectAsState(initial = PlayerClockMode.ALWAYS_ON).value,
-        showLiveProgramTransitionTitle = repository.showLiveProgramTransitionTitle.collectAsState(initial = true).value,
-        timeFormat = repository.timeFormat.collectAsState(initial = "24H").value,
-        currentThemeName = repository.appTheme.collectAsState(initial = "MONOTONE").value,
-        defaultRecordListView = repository.defaultRecordListView.collectAsState(initial = "LIST").value,
-        hideSubChannels = repository.hideSubChannels.collectAsState(initial = false).value,
-        showBangumiChineseInfo = repository.showBangumiChineseInfo.collectAsState(
-            initial = SettingsRepository.defaultShowBangumiChineseInfo(),
+        geminiApiKey = repository.geminiApiKey.collectAsStateWithLifecycle(initialValue = "").value,
+        enableAiNormalization = repository.enableAiNormalization.collectAsStateWithLifecycle(initialValue = "OFF").value,
+        pickupGenre = repository.homePickupGenre.collectAsStateWithLifecycle(initialValue = "アニメ").value,
+        excludePaid = repository.excludePaidBroadcasts.collectAsStateWithLifecycle(initialValue = "OFF").value,
+        lateNightWatchMode = repository.lateNightWatchMode.collectAsStateWithLifecycle(initialValue = "OFF").value,
+        spoilerBlurEnabled = repository.spoilerBlurEnabled.collectAsStateWithLifecycle(initialValue = "OFF").value,
+        jikkyoFestivalAlert = repository.jikkyoFestivalAlert.collectAsStateWithLifecycle(initialValue = "OFF").value,
+        cmPanicZapEnabled = repository.cmPanicZapEnabled.collectAsStateWithLifecycle(initialValue = "OFF").value,
+        randomGachaEnabled = repository.randomGachaEnabled.collectAsStateWithLifecycle(initialValue = "ON").value,
+        pickupTime = repository.homePickupTime.collectAsStateWithLifecycle(initialValue = "自動").value,
+        homeSectionVisibility = repository.homeSectionVisibility.collectAsStateWithLifecycle(initialValue = HomeSectionVisibility()).value,
+        startupTab = repository.startupTab.collectAsStateWithLifecycle(initialValue = "ホーム").value,
+        startupFocusTarget = repository.startupFocusTarget.collectAsStateWithLifecycle(initialValue = StartupFocusTarget.SIDEBAR).value,
+        startupChannel = repository.startupChannel.collectAsStateWithLifecycle(initialValue = "OFF").value,
+        playerClockMode = repository.playerClockMode.collectAsStateWithLifecycle(initialValue = PlayerClockMode.ALWAYS_ON).value,
+        showLiveProgramTransitionTitle = repository.showLiveProgramTransitionTitle.collectAsStateWithLifecycle(initialValue = true).value,
+        timeFormat = repository.timeFormat.collectAsStateWithLifecycle(initialValue = "24H").value,
+        currentThemeName = repository.appTheme.collectAsStateWithLifecycle(initialValue = "MONOTONE").value,
+        defaultRecordListView = repository.defaultRecordListView.collectAsStateWithLifecycle(initialValue = "LIST").value,
+        hideSubChannels = repository.hideSubChannels.collectAsStateWithLifecycle(initialValue = false).value,
+        showBangumiChineseInfo = repository.showBangumiChineseInfo.collectAsStateWithLifecycle(
+            initialValue = SettingsRepository.defaultShowBangumiChineseInfo(),
         ).value,
-        tifHideEmptyInputs = repository.tifHideEmptyInputs.collectAsState(initial = true).value,
-        tifShowTunerInputs = repository.tifShowTunerInputs.collectAsState(initial = false).value,
-        tifIntegrationEnabled = repository.tifIntegrationEnabled.collectAsState(initial = true).value,
-        tifNoSignalStyle = repository.tifNoSignalStyle.collectAsState(initial = TifNoSignalStyle.BANNER).value,
-        tifNoSignalAccentColor = repository.tifNoSignalAccentColor.collectAsState(initial = TifNoSignalAccentColor.RANDOM).value,
-        deepTvFeatures = repository.deepTvFeatureSettings.collectAsState(initial = DeepTvFeatureSettings()).value,
-        dataBroadcasting = repository.dataBroadcastingSettings.collectAsState(initial = DataBroadcastingSettings()).value,
-        hideLauncherAppLabels = repository.hideLauncherAppLabels.collectAsState(initial = false).value,
-        hideAppsTab = repository.hideAppsTab.collectAsState(initial = false).value,
-        launcherAppColumns = repository.launcherAppColumns.collectAsState(initial = "AUTO").value,
-        uiSoundEffectsMode = repository.uiSoundEffectsMode.collectAsState(
-            initial = com.beeregg2001.komorebi.common.UiSoundEffectMode.OFF,
+        tifHideEmptyInputs = repository.tifHideEmptyInputs.collectAsStateWithLifecycle(initialValue = true).value,
+        tifShowTunerInputs = repository.tifShowTunerInputs.collectAsStateWithLifecycle(initialValue = false).value,
+        tifIntegrationEnabled = repository.tifIntegrationEnabled.collectAsStateWithLifecycle(initialValue = true).value,
+        tifNoSignalStyle = repository.tifNoSignalStyle.collectAsStateWithLifecycle(initialValue = TifNoSignalStyle.BANNER).value,
+        tifNoSignalAccentColor = repository.tifNoSignalAccentColor.collectAsStateWithLifecycle(initialValue = TifNoSignalAccentColor.RANDOM).value,
+        deepTvFeatures = repository.deepTvFeatureSettings.collectAsStateWithLifecycle(initialValue = DeepTvFeatureSettings()).value,
+        dataBroadcasting = repository.dataBroadcastingSettings.collectAsStateWithLifecycle(initialValue = DataBroadcastingSettings()).value,
+        hideLauncherAppLabels = repository.hideLauncherAppLabels.collectAsStateWithLifecycle(initialValue = false).value,
+        hideAppsTab = repository.hideAppsTab.collectAsStateWithLifecycle(initialValue = false).value,
+        launcherAppColumns = repository.launcherAppColumns.collectAsStateWithLifecycle(initialValue = "AUTO").value,
+        uiSoundEffectsMode = repository.uiSoundEffectsMode.collectAsStateWithLifecycle(
+            initialValue = com.beeregg2001.komorebi.common.UiSoundEffectMode.OFF,
         ).value,
-        focusScrollMode = repository.focusScrollMode.collectAsState(
-            initial = com.beeregg2001.komorebi.data.FocusScrollMode.SAFE_MARGIN,
+        focusScrollMode = repository.focusScrollMode.collectAsStateWithLifecycle(
+            initialValue = com.beeregg2001.komorebi.data.FocusScrollMode.SAFE_MARGIN,
         ).value,
-        edcbRecordPlayMethod = repository.edcbRecordPlayMethod.collectAsState(initial = "DIRECT").value,
+        edcbRecordPlayMethod = repository.edcbRecordPlayMethod.collectAsStateWithLifecycle(initialValue = "DIRECT").value,
         smbServerList = smbList,
-        epgColumnCount = repository.epgColumnCount.collectAsState(initial = "7").value,
-        epgFontSizeScale = repository.epgFontSizeScale.collectAsState(initial = "1.0").value,
-        epgVisibleHours = repository.epgVisibleHours.collectAsState(initial = "6").value,
-        jellyfinEnabled = repository.jellyfinEnabled.collectAsState(initial = false).value,
-        jellyfinUrl = repository.jellyfinUrl.collectAsState(initial = "").value,
-        jellyfinUsername = repository.jellyfinUsername.collectAsState(initial = "").value,
-        jellyfinUserId = repository.jellyfinUserId.collectAsState(initial = "").value,
-        jellyfinAccessToken = repository.jellyfinAccessToken.collectAsState(initial = "").value,
-        jellyfinDeviceId = repository.jellyfinDeviceId.collectAsState(initial = "").value,
-        trustLocalSelfSignedCerts = repository.trustLocalSelfSignedCerts.collectAsState(initial = false).value,
+        epgColumnCount = repository.epgColumnCount.collectAsStateWithLifecycle(initialValue = "7").value,
+        epgFontSizeScale = repository.epgFontSizeScale.collectAsStateWithLifecycle(initialValue = "1.0").value,
+        epgVisibleHours = repository.epgVisibleHours.collectAsStateWithLifecycle(initialValue = "6").value,
+        jellyfinEnabled = repository.jellyfinEnabled.collectAsStateWithLifecycle(initialValue = false).value,
+        jellyfinUrl = repository.jellyfinUrl.collectAsStateWithLifecycle(initialValue = "").value,
+        jellyfinUsername = repository.jellyfinUsername.collectAsStateWithLifecycle(initialValue = "").value,
+        jellyfinUserId = repository.jellyfinUserId.collectAsStateWithLifecycle(initialValue = "").value,
+        jellyfinAccessToken = repository.jellyfinAccessToken.collectAsStateWithLifecycle(initialValue = "").value,
+        jellyfinDeviceId = repository.jellyfinDeviceId.collectAsStateWithLifecycle(initialValue = "").value,
+        trustLocalSelfSignedCerts = repository.trustLocalSelfSignedCerts.collectAsStateWithLifecycle(initialValue = false).value,
     )
 }

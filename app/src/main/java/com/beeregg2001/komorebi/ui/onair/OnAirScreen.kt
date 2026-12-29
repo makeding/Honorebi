@@ -67,6 +67,7 @@ import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 
 // 日本時間固定。HonomiTV と同じく曜日・強調表示の判定をブラウザー(端末)の TZ に依存させない。
@@ -157,8 +158,8 @@ fun OnAirScreen(
     onContentReady: () -> Unit = {},
     onNextTab: (() -> Unit)? = null,
 ) {
-    val state by viewModel.uiState.collectAsState()
-    val showBangumiChineseInfo by viewModel.showBangumiChineseInfo.collectAsState()
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val showBangumiChineseInfo by viewModel.showBangumiChineseInfo.collectAsStateWithLifecycle()
     val colors = KomorebiTheme.colors
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current

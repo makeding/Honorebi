@@ -6,7 +6,7 @@ import android.os.PowerManager
 import android.os.SystemClock
 import android.util.Log
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
@@ -190,8 +190,8 @@ fun rememberManagedExoPlayer(
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
 
-    val backendType by settingsViewModel.backendType.collectAsState()
-    val edcbPlayMethod by settingsViewModel.edcbRecordPlayMethod.collectAsState()
+    val backendType by settingsViewModel.backendType.collectAsStateWithLifecycle()
+    val edcbPlayMethod by settingsViewModel.edcbRecordPlayMethod.collectAsStateWithLifecycle()
     val isEdcbDirect = (backendType == "EDCB" && edcbPlayMethod == "DIRECT")
     val isRecordingChasePlayback =
         program?.isRecording == true || program?.recordedVideo?.status.equals("Recording", ignoreCase = true)
@@ -204,7 +204,7 @@ fun rememberManagedExoPlayer(
     val programDurationUs = ((program?.recordedVideo?.duration ?: 0.0) * 1_000_000.0).toLong()
     val epgDurationUs = program?.epgDurationUs() ?: C.TIME_UNSET
     val tsreadexServiceId = program?.channel?.serviceId ?: -1
-    val smbServerList by settingsViewModel.smbServerList.collectAsState()
+    val smbServerList by settingsViewModel.smbServerList.collectAsStateWithLifecycle()
     val programRef = remember(program?.id) { AtomicReference(program) }
     val programDurationUsRef = remember(program?.id) { AtomicLong(programDurationUs) }
     SideEffect {
@@ -235,7 +235,7 @@ fun rememberManagedExoPlayer(
     )
 
     val captionQuality = vs.currentQuality.value
-    val subtitleFontId by settingsViewModel.subtitleFont.collectAsState()
+    val subtitleFontId by settingsViewModel.subtitleFont.collectAsStateWithLifecycle()
     val captionDecoder = remember(recordedPlaybackFence.identity, captionQuality, constructionKey) {
         NativeCaptionDecoder(context, fontId = subtitleFontId)
     }

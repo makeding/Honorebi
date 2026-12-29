@@ -77,7 +77,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateMapOf
@@ -275,14 +275,14 @@ fun JellyfinAudioPlayerScreen(
         return
     }
 
-    val playbackInfo by viewModel.playbackInfo.collectAsState()
-    val serverConfig by viewModel.serverConfig.collectAsState()
-    val isResolving by viewModel.isResolving.collectAsState()
-    val resolveError by viewModel.errorMessage.collectAsState()
-    val lyrics by viewModel.lyrics.collectAsState()
-    val isLyricsLoading by viewModel.isLyricsLoading.collectAsState()
-    val activeTrackId by viewModel.activeTrackId.collectAsState()
-    val favoriteOverrides by viewModel.favoriteOverrides.collectAsState()
+    val playbackInfo by viewModel.playbackInfo.collectAsStateWithLifecycle()
+    val serverConfig by viewModel.serverConfig.collectAsStateWithLifecycle()
+    val isResolving by viewModel.isResolving.collectAsStateWithLifecycle()
+    val resolveError by viewModel.errorMessage.collectAsStateWithLifecycle()
+    val lyrics by viewModel.lyrics.collectAsStateWithLifecycle()
+    val isLyricsLoading by viewModel.isLyricsLoading.collectAsStateWithLifecycle()
+    val activeTrackId by viewModel.activeTrackId.collectAsStateWithLifecycle()
+    val favoriteOverrides by viewModel.favoriteOverrides.collectAsStateWithLifecycle()
 
     val isCurrentFavorite = favoriteOverrides[currentTrack.id] ?: currentTrack.isFavorite
     val isTrackLyricsSynced = activeTrackId == currentTrack.id
@@ -300,8 +300,8 @@ fun JellyfinAudioPlayerScreen(
     var isKaraokeMode by remember { mutableStateOf(false) }
     var autoKaraokeDoneForSession by remember { mutableStateOf(false) }
     val settingsRepository = remember(context) { com.beeregg2001.komorebi.data.resolveSettingsRepository(context) }
-    val autoKaraokeMode by settingsRepository.jellyfinAudioAutoKaraokeMode.collectAsState(
-        initial = com.beeregg2001.komorebi.data.JellyfinAudioAutoKaraokeMode.OFF,
+    val autoKaraokeMode by settingsRepository.jellyfinAudioAutoKaraokeMode.collectAsStateWithLifecycle(
+        initialValue = com.beeregg2001.komorebi.data.JellyfinAudioAutoKaraokeMode.OFF,
     )
     var focusQueueOnEntry by remember { mutableStateOf(false) }
     var isKaraokeDrawerOpen by remember { mutableStateOf(false) }

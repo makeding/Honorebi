@@ -53,6 +53,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.unit.Dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 @SuppressLint("RememberInComposition")
 @OptIn(ExperimentalTvMaterial3Api::class, ExperimentalComposeUiApi::class)
@@ -83,7 +84,7 @@ fun RecordSeriesContent(
     val colors = KomorebiTheme.colors
     val isListReady by remember { derivedStateOf { listState.layoutInfo.visibleItemsInfo.isNotEmpty() } }
     val isScrollInProgress = listState.isScrollInProgress
-    val backendType by settingViewModel.backendType.collectAsState()
+    val backendType by settingViewModel.backendType.collectAsStateWithLifecycle()
 
     // ★ 追加: 各アイテムの FocusRequester を保持するマップ
     val itemFocusRequesters = remember { mutableMapOf<Int, FocusRequester>() }

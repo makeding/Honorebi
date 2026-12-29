@@ -16,7 +16,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
@@ -71,7 +71,7 @@ fun MainRootPlaybackHost(
 ) {
     val context = LocalContext.current
     val settingsViewModel: com.beeregg2001.komorebi.viewmodel.SettingsViewModel = hiltViewModel()
-    val exclusion by settingsViewModel.nhkExclusionState.collectAsState()
+    val exclusion by settingsViewModel.nhkExclusionState.collectAsStateWithLifecycle()
     val target = state.playbackState.renderPlaybackTarget
     if (!exclusion.isLoaded || when (target) {
             is PlaybackTarget.Live -> settingsViewModel.nhkExclusionRepository.isExcluded(target.channel)
@@ -122,12 +122,12 @@ fun MainRootPlaybackHost(
         when (val target = state.playbackState.renderPlaybackTarget) {
             is PlaybackTarget.Live -> if (target.channel.id.startsWith("tif:") &&
                 !com.beeregg2001.komorebi.ui.live.usesLiveOsd(target.channel.id, target.channel.type)) {
-                val subtitle by settingsViewModel.liveSubtitleDefault.collectAsState()
-                val tifNoSignalStyle by settingsViewModel.tifNoSignalStyle.collectAsState()
-                val tifNoSignalAccentColor by settingsViewModel.tifNoSignalAccentColor.collectAsState()
-                val screensaverImageUris by settingsViewModel.screensaverImageUris.collectAsState()
-                val screensaverIntervalSeconds by settingsViewModel.screensaverIntervalSeconds.collectAsState()
-                val screensaverTransition by settingsViewModel.screensaverTransition.collectAsState()
+                val subtitle by settingsViewModel.liveSubtitleDefault.collectAsStateWithLifecycle()
+                val tifNoSignalStyle by settingsViewModel.tifNoSignalStyle.collectAsStateWithLifecycle()
+                val tifNoSignalAccentColor by settingsViewModel.tifNoSignalAccentColor.collectAsStateWithLifecycle()
+                val screensaverImageUris by settingsViewModel.screensaverImageUris.collectAsStateWithLifecycle()
+                val screensaverIntervalSeconds by settingsViewModel.screensaverIntervalSeconds.collectAsStateWithLifecycle()
+                val screensaverTransition by settingsViewModel.screensaverTransition.collectAsStateWithLifecycle()
                 TifLivePlayerScreen(
                     standaloneInput = state.backendType != "TIF",
                     channel = target.channel,

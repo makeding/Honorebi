@@ -29,14 +29,15 @@ import com.beeregg2001.komorebi.ui.theme.KomorebiTheme
 import com.beeregg2001.komorebi.viewmodel.SettingsViewModel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 @Composable
 internal fun SessionExpiredDialog(viewModel: SettingsViewModel) {
-    val expired by viewModel.expiredSessions.collectAsState(initial = false to false)
-    val jellyfin by viewModel.jellyfinSessionSettings.collectAsState(initial = JellyfinSettingsSnapshot())
+    val expired by viewModel.expiredSessions.collectAsStateWithLifecycle(initialValue = false to false)
+    val jellyfin by viewModel.jellyfinSessionSettings.collectAsStateWithLifecycle(initialValue = JellyfinSettingsSnapshot())
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
-    val honomiLoading by viewModel.honomiLoginInProgress.collectAsState()
+    val honomiLoading by viewModel.honomiLoginInProgress.collectAsStateWithLifecycle()
     var loginService by remember { mutableStateOf<String?>(null) }
     var pairing by remember { mutableStateOf<DeviceAuthRequest?>(null) }
     var loginError by remember { mutableStateOf<String?>(null) }

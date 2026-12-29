@@ -86,6 +86,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 /** TvTrackInfoの説明を優先し、主副音声の意味をtrack IDから推測しない。 */
 private fun audioLabel(context: android.content.Context, track: TvTrackInfo, index: Int): String =
@@ -171,10 +172,10 @@ fun TifLivePlayerScreen(
     val lifecycleOwner = LocalLifecycleOwner.current
     val isDeviceInteractive = com.beeregg2001.komorebi.media.LocalDeviceInteractive.current
     val powerManager = remember(context) { context.getSystemService(PowerManager::class.java) }
-    val systemSleepAllowed by ScreensaverInteractionTracker.systemSleepAllowed.collectAsState()
-    val noSignalAllowSleep by settingsViewModel.noSignalAllowSleep.collectAsState()
-    val screensaverEnabled by settingsViewModel.screensaverEnabled.collectAsState()
-    val storedScreensaverImages by settingsViewModel.screensaverImageUris.collectAsState()
+    val systemSleepAllowed by ScreensaverInteractionTracker.systemSleepAllowed.collectAsStateWithLifecycle()
+    val noSignalAllowSleep by settingsViewModel.noSignalAllowSleep.collectAsStateWithLifecycle()
+    val screensaverEnabled by settingsViewModel.screensaverEnabled.collectAsStateWithLifecycle()
+    val storedScreensaverImages by settingsViewModel.screensaverImageUris.collectAsStateWithLifecycle()
     val playerIdleOwner = remember { Any() }
     var isStarted by remember(lifecycleOwner) {
         mutableStateOf(
@@ -367,12 +368,12 @@ fun TifLivePlayerScreen(
             videoStatus = TifVideoStatus.Notice(context.getString(R.string.live_tif_subtitle_error, error.message))
         }
     }
-    val commentDefault by settingsViewModel.commentDefaultDisplay.collectAsState()
-    val commentSpeed by settingsViewModel.commentSpeed.collectAsState()
-    val commentSize by settingsViewModel.commentFontSize.collectAsState()
-    val commentOpacity by settingsViewModel.commentOpacity.collectAsState()
-    val commentLines by settingsViewModel.commentMaxLines.collectAsState()
-    val commentEngine by settingsViewModel.commentEngine.collectAsState()
+    val commentDefault by settingsViewModel.commentDefaultDisplay.collectAsStateWithLifecycle()
+    val commentSpeed by settingsViewModel.commentSpeed.collectAsStateWithLifecycle()
+    val commentSize by settingsViewModel.commentFontSize.collectAsStateWithLifecycle()
+    val commentOpacity by settingsViewModel.commentOpacity.collectAsStateWithLifecycle()
+    val commentLines by settingsViewModel.commentMaxLines.collectAsStateWithLifecycle()
+    val commentEngine by settingsViewModel.commentEngine.collectAsStateWithLifecycle()
     var commentsEnabled by rememberSaveable(commentDefault) { mutableStateOf(commentDefault == "ON") }
     var commentToken by remember { mutableStateOf<LiveChannelSessionToken?>(null) }
     val danmakuView = remember { mutableStateOf<DanmakuViewHandle?>(null) }

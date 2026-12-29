@@ -2,7 +2,7 @@ package com.beeregg2001.komorebi.ui.player
 
 import android.view.SurfaceView
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.foundation.layout.Box
@@ -26,10 +26,10 @@ fun PlayerSurface(
 ) {
     val context = LocalContext.current
     val repository = remember(context) { resolveSettingsRepository(context) }
-    val repoDrmEnabled by repository.playerDrmEnabled.collectAsState(initial = true)
+    val repoDrmEnabled by repository.playerDrmEnabled.collectAsStateWithLifecycle(initialValue = true)
     val isDrmEnabled = drmEnabled ?: repoDrmEnabled
 
-    val systemSleepAllowed by com.beeregg2001.komorebi.ui.screensaver.ScreensaverInteractionTracker.systemSleepAllowed.collectAsState()
+    val systemSleepAllowed by com.beeregg2001.komorebi.ui.screensaver.ScreensaverInteractionTracker.systemSleepAllowed.collectAsStateWithLifecycle()
     // Keep the scene's focus target on a Compose layout. AndroidView's native
     // focus interop cannot focus a controller-free PlayerView on Android TV.
     Box(modifier = modifier, propagateMinConstraints = true) {

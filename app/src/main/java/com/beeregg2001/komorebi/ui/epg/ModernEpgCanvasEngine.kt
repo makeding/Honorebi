@@ -67,6 +67,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 private const val MAX_CACHED_GUIDE_PAINTERS = 48
 
@@ -140,10 +141,10 @@ fun ModernEpgCanvasEngine_Smooth(
     val colors = KomorebiTheme.colors
     val channelLogoImageLoader = rememberChannelLogoImageLoader()
 
-    val hideSubChannels by settingsViewModel.hideSubChannels.collectAsState(initial = false)
-    val epgColumnCountStr by settingsViewModel.epgColumnCount.collectAsState()
-    val epgFontSizeScaleStr by settingsViewModel.epgFontSizeScale.collectAsState()
-    val epgVisibleHoursStr by settingsViewModel.epgVisibleHours.collectAsState(initial = "6")
+    val hideSubChannels by settingsViewModel.hideSubChannels.collectAsStateWithLifecycle(initialValue = false)
+    val epgColumnCountStr by settingsViewModel.epgColumnCount.collectAsStateWithLifecycle()
+    val epgFontSizeScaleStr by settingsViewModel.epgFontSizeScale.collectAsStateWithLifecycle()
+    val epgVisibleHoursStr by settingsViewModel.epgVisibleHours.collectAsStateWithLifecycle(initialValue = "6")
 
     val columnCount = remember(epgColumnCountStr) { epgColumnCountStr.toIntOrNull() ?: 7 }
     val fontSizeScale =

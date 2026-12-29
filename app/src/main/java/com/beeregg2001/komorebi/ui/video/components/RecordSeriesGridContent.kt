@@ -57,6 +57,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.unit.Dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 @OptIn(ExperimentalTvMaterial3Api::class, ExperimentalComposeUiApi::class)
 @Composable
@@ -84,7 +85,7 @@ fun RecordSeriesGridContent(
     // フォーカス演出 (スケール / 枠) は共通トークンに一元化
     val focusSpec = tvCardFocus(TvCardFamily.GRID)
     val isListReady by remember { derivedStateOf { gridState.layoutInfo.visibleItemsInfo.isNotEmpty() } }
-    val backendType by settingViewModel.backendType.collectAsState()
+    val backendType by settingViewModel.backendType.collectAsStateWithLifecycle()
     val isScrollInProgress = gridState.isScrollInProgress
     val upFocusTarget =
         if (isSearchBarVisible) searchInputFocusRequester else backButtonFocusRequester

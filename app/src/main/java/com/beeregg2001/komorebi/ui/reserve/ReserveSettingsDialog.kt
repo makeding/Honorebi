@@ -47,6 +47,7 @@ import com.beeregg2001.komorebi.util.SharedGson
 import com.beeregg2001.komorebi.viewmodel.PostRecordingBatch
 import com.google.gson.reflect.TypeToken
 import kotlinx.coroutines.delay
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 @RequiresApi(Build.VERSION_CODES.O)
 @OptIn(ExperimentalTvMaterial3Api::class, ExperimentalComposeUiApi::class)
@@ -72,7 +73,7 @@ fun ReserveSettingsDialog(
     var selectedBatPath by remember { mutableStateOf(initialSettings.postRecordingBatFilePath) }
     var isBatSelectionOpen by remember { mutableStateOf(false) }
 
-    val batchListJson = repository.postRecordingBatchList.collectAsState(initial = "[]").value
+    val batchListJson = repository.postRecordingBatchList.collectAsStateWithLifecycle(initialValue = "[]").value
     val batchList = remember(batchListJson) {
         try {
             val type = object : TypeToken<List<PostRecordingBatch>>() {}.type

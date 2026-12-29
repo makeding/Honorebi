@@ -11,12 +11,13 @@ import com.beeregg2001.komorebi.data.SettingsRepository
 import com.beeregg2001.komorebi.data.resolveSettingsRepository
 import com.beeregg2001.komorebi.data.remote.CastAccessMode
 import kotlinx.coroutines.launch
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 @Composable
 fun CastAccessSettings(modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val repository = remember(context) { resolveSettingsRepository(context) }
-    val mode by repository.castAccessMode.collectAsState(initial = CastAccessMode.ACCOUNT)
+    val mode by repository.castAccessMode.collectAsStateWithLifecycle(initialValue = CastAccessMode.ACCOUNT)
     val scope = rememberCoroutineScope()
     SettingItem(
         title = stringResource(R.string.setting_text_b719364c4aee),

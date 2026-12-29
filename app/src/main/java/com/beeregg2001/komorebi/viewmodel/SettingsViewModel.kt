@@ -467,7 +467,7 @@ class SettingsViewModel @Inject constructor(
     val remoteVolumeControlMode: StateFlow<com.beeregg2001.komorebi.data.remote.RemoteVolumeControlMode> =
         settingsRepository.remoteVolumeControlMode.stateIn(
             viewModelScope,
-            SharingStarted.Eagerly,
+            SharingStarted.WhileSubscribed(5000),
             com.beeregg2001.komorebi.data.remote.RemoteVolumeControlMode.DIRECT,
         )
     val isSettingsInitialized: StateFlow<Boolean> = settingsRepository.isInitialized.stateIn(
@@ -560,37 +560,37 @@ class SettingsViewModel @Inject constructor(
         }
     }
     val screensaverEnabled: StateFlow<Boolean> = settingsRepository.screensaverEnabled.stateIn(
-        viewModelScope, SharingStarted.Eagerly, false
+        viewModelScope, SharingStarted.WhileSubscribed(5000), false
     )
     val screensaverTimeoutMinutes: StateFlow<Int> = settingsRepository.screensaverTimeoutMinutes.stateIn(
-        viewModelScope, SharingStarted.Eagerly, 5
+        viewModelScope, SharingStarted.WhileSubscribed(5000), 5
     )
     val screensaverPlayerTimeoutMinutes: StateFlow<Int> = settingsRepository.screensaverPlayerTimeoutMinutes.stateIn(
-        viewModelScope, SharingStarted.Eagerly, 10
+        viewModelScope, SharingStarted.WhileSubscribed(5000), 10
     )
     val screensaverPlayerStyle: StateFlow<String> = settingsRepository.screensaverPlayerStyle.stateIn(
-        viewModelScope, SharingStarted.Eagerly, "SLIDESHOW"
+        viewModelScope, SharingStarted.WhileSubscribed(5000), "SLIDESHOW"
     )
     val playerEndSleepMinutes: StateFlow<Int> = settingsRepository.playerEndSleepMinutes.stateIn(
-        viewModelScope, SharingStarted.Eagerly, 60
+        viewModelScope, SharingStarted.WhileSubscribed(5000), 60
     )
     val screensaverSleepMinutes: StateFlow<Int> = settingsRepository.screensaverSleepMinutes.stateIn(
-        viewModelScope, SharingStarted.Eagerly, 0
+        viewModelScope, SharingStarted.WhileSubscribed(5000), 0
     )
     val noSignalAllowSleep: StateFlow<Boolean> = settingsRepository.noSignalAllowSleep.stateIn(
-        viewModelScope, SharingStarted.Eagerly, false
+        viewModelScope, SharingStarted.WhileSubscribed(5000), false
     )
     val screensaverIntervalSeconds: StateFlow<Int> = settingsRepository.screensaverIntervalSeconds.stateIn(
-        viewModelScope, SharingStarted.Eagerly, 30
+        viewModelScope, SharingStarted.WhileSubscribed(5000), 30
     )
     val screensaverTransition: StateFlow<String> = settingsRepository.screensaverTransition.stateIn(
-        viewModelScope, SharingStarted.Eagerly, "FADE"
+        viewModelScope, SharingStarted.WhileSubscribed(5000), "FADE"
     )
     val screensaverImageUris: StateFlow<List<String>> = settingsRepository.screensaverImageUris
         .map { json -> runCatching { gson.fromJson(json, Array<String>::class.java)?.toList().orEmpty() }.getOrDefault(emptyList()) }
-        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     val screensaverShowUpcoming: StateFlow<Boolean> = settingsRepository.screensaverShowUpcoming.stateIn(
-        viewModelScope, SharingStarted.Eagerly, false
+        viewModelScope, SharingStarted.WhileSubscribed(5000), false
     )
 
     fun setScreensaverEnabled(enabled: Boolean) = viewModelScope.launch(Dispatchers.IO) {

@@ -45,6 +45,7 @@ import com.beeregg2001.komorebi.ui.theme.KomorebiTheme
 import com.beeregg2001.komorebi.util.UpdateState
 import com.beeregg2001.komorebi.viewmodel.RecordViewModel
 import kotlinx.coroutines.delay
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 @Composable
 fun AiTextInputDialog(
@@ -224,7 +225,7 @@ fun RobustUpdateDialog(
 
 @Composable
 fun SyncProgressIndicator(recordViewModel: RecordViewModel, modifier: Modifier = Modifier) {
-    val syncProgress by recordViewModel.syncProgress.collectAsState()
+    val syncProgress by recordViewModel.syncProgress.collectAsStateWithLifecycle()
     val colors = KomorebiTheme.colors
     val progress =
         if (syncProgress.total > 0) syncProgress.current.toFloat() / syncProgress.total.toFloat() else 0f

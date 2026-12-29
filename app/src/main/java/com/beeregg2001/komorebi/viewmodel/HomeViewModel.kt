@@ -121,7 +121,7 @@ class HomeViewModel @Inject constructor(
         .stateIn(viewModelScope, SharingStarted.Eagerly, "KONOMITV")
 
     val homeQuickShortcutsJson: StateFlow<String?> = settingsRepository.homeQuickShortcutsJson
-        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
     private val jellyfinFeedLoader = JellyfinHomeFeedLoader(jellyfinClientRepository)
 
@@ -436,7 +436,7 @@ class HomeViewModel @Inject constructor(
         _genrePickupPrograms, nhkExclusionRepository.state,
     ) { programs, exclusion ->
         if (!exclusion.isLoaded) emptyList() else programs.filterNot { nhkExclusionRepository.isExcludedChannelId(it.first.channel_id) }
-    }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     private val _genrePickupTimeSlot = MutableStateFlow("夜")
     val genrePickupTimeSlot: StateFlow<String> = _genrePickupTimeSlot.asStateFlow()

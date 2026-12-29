@@ -66,6 +66,7 @@ import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 private val smbLastModifiedFormat = DateTimeFormatter.ofPattern("yyyy/MM/dd HH:mm:ss")
 
@@ -84,13 +85,13 @@ fun SmbLibraryScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
-    val fileList by viewModel.fileList.collectAsState()
-    val searchQuery by viewModel.searchQuery.collectAsState()
-    val activeSearchQuery by viewModel.activeSearchQuery.collectAsState()
-    val searchHistory by viewModel.searchHistory.collectAsState()
+    val fileList by viewModel.fileList.collectAsStateWithLifecycle()
+    val searchQuery by viewModel.searchQuery.collectAsStateWithLifecycle()
+    val activeSearchQuery by viewModel.activeSearchQuery.collectAsStateWithLifecycle()
+    val searchHistory by viewModel.searchHistory.collectAsStateWithLifecycle()
 
-    val sortType by viewModel.sortType.collectAsState()
-    val sortOrder by viewModel.sortOrder.collectAsState()
+    val sortType by viewModel.sortType.collectAsStateWithLifecycle()
+    val sortOrder by viewModel.sortOrder.collectAsStateWithLifecycle()
     val displayFileList = remember(fileList, sortType, sortOrder) {
         if (sortType == SmbSortType.NAME) {
             SmbEpisodeResolver.sortByEpisode(fileList, ascending = sortOrder == SmbSortOrder.ASC)
@@ -99,13 +100,13 @@ fun SmbLibraryScreen(
         }
     }
 
-    val pinnedFolders by viewModel.pinnedFolders.collectAsState()
-    val noHistoryFolders by viewModel.noHistoryFolders.collectAsState()
-    val smbHistoryByPath by viewModel.smbHistoryByPath.collectAsState()
-    val drives by viewModel.drives.collectAsState()
-    val currentPath by viewModel.currentPath.collectAsState()
-    val isLoading by viewModel.isLoading.collectAsState()
-    val errorMessage by viewModel.errorMessage.collectAsState()
+    val pinnedFolders by viewModel.pinnedFolders.collectAsStateWithLifecycle()
+    val noHistoryFolders by viewModel.noHistoryFolders.collectAsStateWithLifecycle()
+    val smbHistoryByPath by viewModel.smbHistoryByPath.collectAsStateWithLifecycle()
+    val drives by viewModel.drives.collectAsStateWithLifecycle()
+    val currentPath by viewModel.currentPath.collectAsStateWithLifecycle()
+    val isLoading by viewModel.isLoading.collectAsStateWithLifecycle()
+    val errorMessage by viewModel.errorMessage.collectAsStateWithLifecycle()
     val retryRequester = remember { FocusRequester() }
 
     val focuses = rememberRecordListFocusRequesters()

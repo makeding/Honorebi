@@ -22,7 +22,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableLongStateOf
@@ -210,7 +210,7 @@ private fun SmbPlayerContent(
     var hasAutoStartedNextEpisode by remember(metadata.stableId) { mutableStateOf(false) }
     var isNextEpisodeCountdownCancelled by remember(metadata.stableId) { mutableStateOf(false) }
     var livePlaybackPositionMs by remember(metadata.stableId) { mutableLongStateOf(initialPositionMs.coerceAtLeast(0L)) }
-    val smbServers by settingsViewModel.smbServerList.collectAsState()
+    val smbServers by settingsViewModel.smbServerList.collectAsStateWithLifecycle()
     val isHistoryDisabled = remember(item.path) { settingsViewModel.isSmbHistoryDisabled(item.path) }
     val shouldSaveHistory = saveHistory && !isHistoryDisabled
     val rootView = androidx.compose.ui.platform.LocalView.current
@@ -229,20 +229,20 @@ private fun SmbPlayerContent(
         mutableStateOf<PlaybackSourceRequest>(PlaybackSourceRequest.Pending())
     }
     val recoveryPolicy = remember(metadata.stableId) { SmbPlaybackRecoveryPolicy() }
-    val timeFormat by settingsViewModel.timeFormat.collectAsState()
-    val playerClockMode by settingsViewModel.playerClockMode.collectAsState()
-    val playerUiMode by settingsViewModel.playerUiMode.collectAsState()
-    val videoPlaybackSpeedStr by settingsViewModel.videoPlaybackSpeed.collectAsState()
-    val smbSubtitleEnabledStr by settingsViewModel.smbSubtitleEnabled.collectAsState()
-    val smbSubtitleStyleStr by settingsViewModel.smbSubtitleStyle.collectAsState()
-    val smbSubtitleSizeStr by settingsViewModel.smbSubtitleSize.collectAsState()
+    val timeFormat by settingsViewModel.timeFormat.collectAsStateWithLifecycle()
+    val playerClockMode by settingsViewModel.playerClockMode.collectAsStateWithLifecycle()
+    val playerUiMode by settingsViewModel.playerUiMode.collectAsStateWithLifecycle()
+    val videoPlaybackSpeedStr by settingsViewModel.videoPlaybackSpeed.collectAsStateWithLifecycle()
+    val smbSubtitleEnabledStr by settingsViewModel.smbSubtitleEnabled.collectAsStateWithLifecycle()
+    val smbSubtitleStyleStr by settingsViewModel.smbSubtitleStyle.collectAsStateWithLifecycle()
+    val smbSubtitleSizeStr by settingsViewModel.smbSubtitleSize.collectAsStateWithLifecycle()
     val smbSubtitleStyle = remember(smbSubtitleStyleStr) {
         com.beeregg2001.komorebi.ui.video.smb.subtitle.SmbSubtitleStyle.fromKey(smbSubtitleStyleStr)
     }
     val smbSubtitleSize = remember(smbSubtitleSizeStr) {
         com.beeregg2001.komorebi.ui.video.smb.subtitle.SmbSubtitleSize.fromKey(smbSubtitleSizeStr)
     }
-    val smbTitleModeStr by settingsViewModel.smbTitleMode.collectAsState()
+    val smbTitleModeStr by settingsViewModel.smbTitleMode.collectAsStateWithLifecycle()
     val displayMetadata = remember(metadata, item.name, smbTitleModeStr) {
         metadata.copy(title = SmbTitleFormatter.formatTitle(item.name, SmbTitleMode.fromKey(smbTitleModeStr), item.path))
     }
@@ -331,7 +331,7 @@ private fun SmbPlayerContent(
         }
     }
     val assController = remember(item.path) { com.beeregg2001.komorebi.ui.subtitle.AssTrackController(appContext) }
-    val assActive by assController.active.collectAsState()
+    val assActive by assController.active.collectAsStateWithLifecycle()
     val player = rememberManagedExoPlayer(
         program = null,
         recordedPlaybackFence = fence,

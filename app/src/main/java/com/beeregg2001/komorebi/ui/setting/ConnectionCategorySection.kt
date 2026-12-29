@@ -5,7 +5,7 @@ package com.beeregg2001.komorebi.ui.setting
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -43,7 +43,7 @@ internal fun ColumnScope.ConnectionCategorySection(
     val context = LocalContext.current
     val showToast = LocalShowToast.current
     val focusRequesters = controller.focusRequesters
-    val cloudflareAccessConfig by repository.cloudflareAccessConfiguration.collectAsState()
+    val cloudflareAccessConfig by repository.cloudflareAccessConfiguration.collectAsStateWithLifecycle()
     val availableHeaderProfiles = remember(cloudflareAccessConfig) {
         cloudflareAccessConfig.headerProfiles?.settings?.profiles.orEmpty()
     }

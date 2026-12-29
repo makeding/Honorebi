@@ -43,6 +43,7 @@ import kotlinx.coroutines.launch
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 @RequiresApi(Build.VERSION_CODES.O)
 @OptIn(ExperimentalTvMaterial3Api::class)
@@ -60,7 +61,7 @@ fun RecordDetailPanel(
     val colors = KomorebiTheme.colors
     val scrollState = rememberScrollState()
     val coroutineScope = rememberCoroutineScope()
-    val backendType by settingViewModel.backendType.collectAsState()
+    val backendType by settingViewModel.backendType.collectAsStateWithLifecycle()
 
     if (program == null) return
 

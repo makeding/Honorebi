@@ -8,7 +8,7 @@ import android.view.View
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
@@ -107,7 +107,7 @@ fun AssEmbeddedSubtitleOverlay(controller: AssTrackController, player: Player, f
     val system = if (style == SmbSubtitleStyle.SYSTEM) rememberSystemCaptionStyle() else null
     val styleMode = assStyleMode(style, system?.enabled == true, system?.edgeType)
     val scale = fontScale * style.fontScale * (system?.takeIf { it.enabled }?.fontScale ?: 1f)
-    val revision by controller.revision.collectAsState()
+    val revision by controller.revision.collectAsStateWithLifecycle()
     LaunchedEffect(controller, scale, styleMode) { controller.style(scale, styleMode) }
     var origin by remember { mutableStateOf(Offset.Zero) }
     key(controller, player) { AndroidView(

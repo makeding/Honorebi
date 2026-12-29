@@ -49,6 +49,7 @@ import com.beeregg2001.komorebi.ui.theme.KomorebiTheme
 import com.beeregg2001.komorebi.common.safeRequestFocusWithRetry
 import com.beeregg2001.komorebi.viewmodel.ChannelViewModel
 import kotlinx.coroutines.launch
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 private const val TAG = "ReserveListScreen"
 
@@ -124,20 +125,20 @@ fun ReserveListScreen(
     onAiReturnConsumed: () -> Unit = {},
     onContentReady: () -> Unit = {},
 ) {
-    val reserves by viewModel.reserves.collectAsState()
-    val normalReserves by viewModel.normalReserves.collectAsState()
-    val conditions by viewModel.conditions.collectAsState()
-    val reservesError by viewModel.reservesError.collectAsState()
-    val conditionsError by viewModel.conditionsError.collectAsState()
-    val toruCounts by viewModel.toruCounts.collectAsState()
-    val toruRankingFilter by viewModel.toruRankingFilter.collectAsState()
-    val toruRankingPrograms by viewModel.toruRankingPrograms.collectAsState()
-    val isToruRankingLoading by viewModel.isToruRankingLoading.collectAsState()
-    val toruRankingError by viewModel.toruRankingError.collectAsState()
-    val isLoading by viewModel.isLoading.collectAsState()
+    val reserves by viewModel.reserves.collectAsStateWithLifecycle()
+    val normalReserves by viewModel.normalReserves.collectAsStateWithLifecycle()
+    val conditions by viewModel.conditions.collectAsStateWithLifecycle()
+    val reservesError by viewModel.reservesError.collectAsStateWithLifecycle()
+    val conditionsError by viewModel.conditionsError.collectAsStateWithLifecycle()
+    val toruCounts by viewModel.toruCounts.collectAsStateWithLifecycle()
+    val toruRankingFilter by viewModel.toruRankingFilter.collectAsStateWithLifecycle()
+    val toruRankingPrograms by viewModel.toruRankingPrograms.collectAsStateWithLifecycle()
+    val isToruRankingLoading by viewModel.isToruRankingLoading.collectAsStateWithLifecycle()
+    val toruRankingError by viewModel.toruRankingError.collectAsStateWithLifecycle()
+    val isLoading by viewModel.isLoading.collectAsStateWithLifecycle()
     val colors = KomorebiTheme.colors
 
-    val selectedTabIndex by viewModel.selectedTabIndex.collectAsState()
+    val selectedTabIndex by viewModel.selectedTabIndex.collectAsStateWithLifecycle()
     val tabs = listOf(
         stringResource(R.string.epg_more_23),
         stringResource(R.string.epg_more_24),

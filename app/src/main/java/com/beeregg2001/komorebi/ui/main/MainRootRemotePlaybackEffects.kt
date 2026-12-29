@@ -10,7 +10,7 @@ import androidx.annotation.RequiresApi
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
@@ -175,9 +175,9 @@ internal fun MainRootRemotePlaybackEffects(
         )
     }
 
-    val hideEmptyInputs by settingsViewModel.tifHideEmptyInputs.collectAsState()
-    val integrationActive by settingsViewModel.tifIntegrationActive.collectAsState()
-    val showTuners by settingsViewModel.tifShowTunerInputs.collectAsState()
+    val hideEmptyInputs by settingsViewModel.tifHideEmptyInputs.collectAsStateWithLifecycle()
+    val integrationActive by settingsViewModel.tifIntegrationActive.collectAsStateWithLifecycle()
+    val showTuners by settingsViewModel.tifShowTunerInputs.collectAsStateWithLifecycle()
     var inputGeneration by remember { mutableIntStateOf(0) }
     var remoteInputs by remember { mutableStateOf<RemoteInputs?>(null) }
     val selectedInputId = (state.playbackState.renderPlaybackTarget as? PlaybackTarget.Live)?.channel?.id
@@ -204,7 +204,7 @@ internal fun MainRootRemotePlaybackEffects(
     }
 
     val nhkExclusionRepository = settingsViewModel.nhkExclusionRepository
-    val nhkExclusionState by nhkExclusionRepository.state.collectAsState()
+    val nhkExclusionState by nhkExclusionRepository.state.collectAsStateWithLifecycle()
     var wasNHKExclusionLoaded by remember { mutableStateOf(nhkExclusionState.isLoaded) }
     var wasNHKExclusionActive by remember { mutableStateOf(nhkExclusionState.isActive) }
 

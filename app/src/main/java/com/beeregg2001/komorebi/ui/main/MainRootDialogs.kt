@@ -48,6 +48,7 @@ import com.beeregg2001.komorebi.viewmodel.*
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.time.OffsetDateTime
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 @UnstableApi
 @RequiresApi(Build.VERSION_CODES.O)
@@ -79,8 +80,8 @@ fun MainRootDialogs(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val isSingleReservationSubmitting by reserveViewModel.isSingleReservationSubmitting.collectAsState()
-    val toruCounts by reserveViewModel.toruCounts.collectAsState()
+    val isSingleReservationSubmitting by reserveViewModel.isSingleReservationSubmitting.collectAsStateWithLifecycle()
+    val toruCounts by reserveViewModel.toruCounts.collectAsStateWithLifecycle()
     var editReservationFailure by remember(state.editingReserveItem?.id) { mutableStateOf<UserFacingFailure?>(null) }
     var newReservationFailure by remember(state.editingNewProgram?.id) { mutableStateOf<UserFacingFailure?>(null) }
     var deleteReservationFailure by remember(state.reserveToDelete?.id) { mutableStateOf<UserFacingFailure?>(null) }
@@ -465,8 +466,8 @@ fun MainRootDialogs(
     }
 
     val setupViewModel: SettingsViewModel = androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel()
-    val accountRecoveryState by setupViewModel.accountRecoveryState.collectAsState()
-    val expiredSessions by setupViewModel.expiredSessions.collectAsState(initial = false to false)
+    val accountRecoveryState by setupViewModel.accountRecoveryState.collectAsStateWithLifecycle()
+    val expiredSessions by setupViewModel.expiredSessions.collectAsStateWithLifecycle(initialValue = false to false)
     val hasExpiredSession = expiredSessions.first || expiredSessions.second
     var initialQrOpen by remember { mutableStateOf(false) }
     LaunchedEffect(isSettingsInitialized, accountRecoveryState.isPending, state.isSettingsOpen, state.isSplashFinished) {
@@ -481,8 +482,8 @@ fun MainRootDialogs(
             onStartFresh = { setupViewModel.startFreshFromAccountRecovery() },
         )
     } else if ((!isSettingsInitialized || initialQrOpen) && !state.isSettingsOpen && state.isSplashFinished) {
-        val setupState by setupViewModel.connectionSetupState.collectAsState()
-        val setupIp by setupViewModel.localIpAddress.collectAsState()
+        val setupState by setupViewModel.connectionSetupState.collectAsStateWithLifecycle()
+        val setupIp by setupViewModel.localIpAddress.collectAsStateWithLifecycle()
         com.beeregg2001.komorebi.ui.setting.ConnectionSetupDialog(
             title = context.getString(R.string.components_initial_connection), serverIp = setupIp, state = setupState,
             onStart = { setupViewModel.startConnectionSetup() },
@@ -581,7 +582,7 @@ fun MainRootDialogs(
     if (aiConciergeViewModel != null) {
         AiConciergePanel(
             isOpen = state.isAiConciergeOpen,
-            chatHistory = aiConciergeViewModel.chatHistory.collectAsState().value,
+            chatHistory = aiConciergeViewModel.chatHistory.collectAsStateWithLifecycle().value,
             isSpeechSupported = isSpeechSupported,
             isRecording = isRecordingVoice,
             ticketManager = aiTicketManager,

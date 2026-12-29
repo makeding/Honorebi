@@ -12,7 +12,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -110,30 +110,30 @@ private fun SettingsMenuScreen(
 
     val prefs = rememberSettingPreferences(repository)
     val controller = rememberSettingNavigationController(destination)
-    val debugMenuEnabled by viewModel.debugMenuEnabled.collectAsState()
-    val playerDrmEnabled by viewModel.playerDrmEnabled.collectAsState()
+    val debugMenuEnabled by viewModel.debugMenuEnabled.collectAsStateWithLifecycle()
+    val playerDrmEnabled by viewModel.playerDrmEnabled.collectAsStateWithLifecycle()
     val sidebarRows = remember(debugMenuEnabled) { buildSettingSidebarRows(debugMenuEnabled) }
 
-    val receiveBetaUpdates by viewModel.receiveBetaUpdates.collectAsState()
-    val playerUiMode by viewModel.playerUiMode.collectAsState()
-    val autoCmSkip by viewModel.autoCmSkip.collectAsState()
-    val recordedSeekStepSeconds by viewModel.recordedSeekStepSeconds.collectAsState()
-    val preferOriginalMpegTs by viewModel.preferOriginalMpegTs.collectAsState()
-    val availableQualities by viewModel.availableQualities.collectAsState()
-    val honomiSession by viewModel.honomiSession.collectAsState()
-    val honomiLoginInProgress by viewModel.honomiLoginInProgress.collectAsState()
-    val screensaverEnabled by viewModel.screensaverEnabled.collectAsState()
-    val screensaverShowUpcoming by viewModel.screensaverShowUpcoming.collectAsState()
-    val screensaverTimeout by viewModel.screensaverTimeoutMinutes.collectAsState()
-    val screensaverPlayerTimeout by viewModel.screensaverPlayerTimeoutMinutes.collectAsState()
-    val screensaverPlayerStyle by viewModel.screensaverPlayerStyle.collectAsState()
-    val playerEndSleepMinutes by viewModel.playerEndSleepMinutes.collectAsState()
-    val screensaverSleepMinutes by viewModel.screensaverSleepMinutes.collectAsState()
-    val noSignalAllowSleep by viewModel.noSignalAllowSleep.collectAsState()
-    val screensaverInterval by viewModel.screensaverIntervalSeconds.collectAsState()
-    val screensaverTransition by viewModel.screensaverTransition.collectAsState()
-    val screensaverImages by viewModel.screensaverImageUris.collectAsState()
-    val groupedChannels by channelViewModel.groupedChannels.collectAsState()
+    val receiveBetaUpdates by viewModel.receiveBetaUpdates.collectAsStateWithLifecycle()
+    val playerUiMode by viewModel.playerUiMode.collectAsStateWithLifecycle()
+    val autoCmSkip by viewModel.autoCmSkip.collectAsStateWithLifecycle()
+    val recordedSeekStepSeconds by viewModel.recordedSeekStepSeconds.collectAsStateWithLifecycle()
+    val preferOriginalMpegTs by viewModel.preferOriginalMpegTs.collectAsStateWithLifecycle()
+    val availableQualities by viewModel.availableQualities.collectAsStateWithLifecycle()
+    val honomiSession by viewModel.honomiSession.collectAsStateWithLifecycle()
+    val honomiLoginInProgress by viewModel.honomiLoginInProgress.collectAsStateWithLifecycle()
+    val screensaverEnabled by viewModel.screensaverEnabled.collectAsStateWithLifecycle()
+    val screensaverShowUpcoming by viewModel.screensaverShowUpcoming.collectAsStateWithLifecycle()
+    val screensaverTimeout by viewModel.screensaverTimeoutMinutes.collectAsStateWithLifecycle()
+    val screensaverPlayerTimeout by viewModel.screensaverPlayerTimeoutMinutes.collectAsStateWithLifecycle()
+    val screensaverPlayerStyle by viewModel.screensaverPlayerStyle.collectAsStateWithLifecycle()
+    val playerEndSleepMinutes by viewModel.playerEndSleepMinutes.collectAsStateWithLifecycle()
+    val screensaverSleepMinutes by viewModel.screensaverSleepMinutes.collectAsStateWithLifecycle()
+    val noSignalAllowSleep by viewModel.noSignalAllowSleep.collectAsStateWithLifecycle()
+    val screensaverInterval by viewModel.screensaverIntervalSeconds.collectAsStateWithLifecycle()
+    val screensaverTransition by viewModel.screensaverTransition.collectAsStateWithLifecycle()
+    val screensaverImages by viewModel.screensaverImageUris.collectAsStateWithLifecycle()
+    val groupedChannels by channelViewModel.groupedChannels.collectAsStateWithLifecycle()
     val flatChannels = remember(groupedChannels) { groupedChannels.values.flatten() }
 
     var honomiLoginError by remember { mutableStateOf<String?>(null) }
@@ -151,7 +151,7 @@ private fun SettingsMenuScreen(
         remember(prefs.postRecordingBatchList) { List(prefs.postRecordingBatchList.size) { FocusRequester() } }
     val smbItemRs =
         remember(prefs.smbServerList) { List(prefs.smbServerList.size) { FocusRequester() } }
-    val profileUiState by profileViewModel.uiState.collectAsState()
+    val profileUiState by profileViewModel.uiState.collectAsStateWithLifecycle()
     val profileAvatarFiles = remember(profileUiState.profiles) {
         profileUiState.profiles.associate { profile ->
             profile.id to profileViewModel.avatarManager.avatarFile(profile.id)

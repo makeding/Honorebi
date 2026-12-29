@@ -26,6 +26,7 @@ import com.beeregg2001.komorebi.ui.player.PlayerProgramPanel
 import com.beeregg2001.komorebi.viewmodel.VideoPlayerViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 /** Request identity fences feedback as well as data when a recording is changed. */
 data class ProgramDetailRequest(val programId: Int? = null, val loading: Boolean = false, val error: String? = null)
@@ -53,7 +54,7 @@ internal fun rememberRecordedProgramPresentation(
     viewModel: VideoPlayerViewModel,
     backend: String,
 ): RecordedProgramPresentation {
-    val request by viewModel.programDetailRequest.collectAsState()
+    val request by viewModel.programDetailRequest.collectAsStateWithLifecycle()
     val logo by produceState("", program.channel, backend) {
         value = ""
         val channel = program.channel ?: return@produceState

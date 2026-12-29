@@ -88,6 +88,7 @@ import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Job
 import org.json.JSONObject
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 private const val TAG = "LivePlayerScreen"
 @RequiresApi(Build.VERSION_CODES.O)
@@ -138,8 +139,8 @@ fun LivePlayerScreen(
     var hasStoppedByLifecycle by remember { mutableStateOf(false) }
     val channelBrowserOpenTrace = remember { ChannelBrowserOpenTrace() }
 
-    val groupedChannels by channelViewModel.groupedChannels.collectAsState()
-    val lastWatchedChannels by channelViewModel.lastWatchedChannels.collectAsState()
+    val groupedChannels by channelViewModel.groupedChannels.collectAsStateWithLifecycle()
+    val lastWatchedChannels by channelViewModel.lastWatchedChannels.collectAsStateWithLifecycle()
     val channelNavigation = remember(channel, groupedChannels, lastWatchedChannels) {
         deriveLiveChannelNavigation(channel, groupedChannels, lastWatchedChannels)
     }
@@ -149,39 +150,39 @@ fun LivePlayerScreen(
     val hasTifSource = usesLiveOsd(currentChannelItem.id, currentChannelItem.type)
     var isTifChannel by remember(currentChannelItem.id) { mutableStateOf(hasTifSource) }
 
-    val playerClockMode by settingsViewModel.playerClockMode.collectAsState()
-    val showLiveProgramTransitionTitle by settingsViewModel.showLiveProgramTransitionTitle.collectAsState()
-    val dataBroadcastingSettings by settingsViewModel.dataBroadcastingSettings.collectAsState()
-    val mirakurunIp by settingsViewModel.mirakurunIp.collectAsState()
-    val mirakurunPort by settingsViewModel.mirakurunPort.collectAsState()
-    val edcbIp by settingsViewModel.edcbIp.collectAsState()
-    val edcbPort by settingsViewModel.edcbPort.collectAsState()
-    val backendType by settingsViewModel.backendType.collectAsState()
-    val konomiIp by settingsViewModel.konomiIp.collectAsState()
-    val konomiPort by settingsViewModel.konomiPort.collectAsState()
+    val playerClockMode by settingsViewModel.playerClockMode.collectAsStateWithLifecycle()
+    val showLiveProgramTransitionTitle by settingsViewModel.showLiveProgramTransitionTitle.collectAsStateWithLifecycle()
+    val dataBroadcastingSettings by settingsViewModel.dataBroadcastingSettings.collectAsStateWithLifecycle()
+    val mirakurunIp by settingsViewModel.mirakurunIp.collectAsStateWithLifecycle()
+    val mirakurunPort by settingsViewModel.mirakurunPort.collectAsStateWithLifecycle()
+    val edcbIp by settingsViewModel.edcbIp.collectAsStateWithLifecycle()
+    val edcbPort by settingsViewModel.edcbPort.collectAsStateWithLifecycle()
+    val backendType by settingsViewModel.backendType.collectAsStateWithLifecycle()
+    val konomiIp by settingsViewModel.konomiIp.collectAsStateWithLifecycle()
+    val konomiPort by settingsViewModel.konomiPort.collectAsStateWithLifecycle()
 
-    val availableSources by livePlayerViewModel.availableSources.collectAsState()
-    val currentLogoUrl by livePlayerViewModel.currentLogoUrl.collectAsState()
-    val channelLogoUrls by channelViewModel.channelLogoUrls.collectAsState()
-    val shouldCropLogo by livePlayerViewModel.shouldCropLogo.collectAsState()
-    val mainBackendType by livePlayerViewModel.mainBackendType.collectAsState()
+    val availableSources by livePlayerViewModel.availableSources.collectAsStateWithLifecycle()
+    val currentLogoUrl by livePlayerViewModel.currentLogoUrl.collectAsStateWithLifecycle()
+    val channelLogoUrls by channelViewModel.channelLogoUrls.collectAsStateWithLifecycle()
+    val shouldCropLogo by livePlayerViewModel.shouldCropLogo.collectAsStateWithLifecycle()
+    val mainBackendType by livePlayerViewModel.mainBackendType.collectAsStateWithLifecycle()
     val sharedCurrentLogoUrl = remember(channelLogoUrls, currentChannelItem, currentLogoUrl) {
         channelLogoUrls.logoUrlFor(currentChannelItem).ifBlank { currentLogoUrl }
     }
 
-    val commentSpeedStr by settingsViewModel.commentSpeed.collectAsState()
-    val commentFontSizeStr by settingsViewModel.commentFontSize.collectAsState()
-    val commentOpacityStr by settingsViewModel.commentOpacity.collectAsState()
-    val commentMaxLinesStr by settingsViewModel.commentMaxLines.collectAsState()
-    val commentDefaultDisplayStr by settingsViewModel.commentDefaultDisplay.collectAsState()
-    val commentEngineStr by settingsViewModel.commentEngine.collectAsState()
-    val audioOutputMode by settingsViewModel.audioOutputMode.collectAsState()
-    val hdrRenderMode by livePlayerViewModel.hdrRenderMode.collectAsState()
+    val commentSpeedStr by settingsViewModel.commentSpeed.collectAsStateWithLifecycle()
+    val commentFontSizeStr by settingsViewModel.commentFontSize.collectAsStateWithLifecycle()
+    val commentOpacityStr by settingsViewModel.commentOpacity.collectAsStateWithLifecycle()
+    val commentMaxLinesStr by settingsViewModel.commentMaxLines.collectAsStateWithLifecycle()
+    val commentDefaultDisplayStr by settingsViewModel.commentDefaultDisplay.collectAsStateWithLifecycle()
+    val commentEngineStr by settingsViewModel.commentEngine.collectAsStateWithLifecycle()
+    val audioOutputMode by settingsViewModel.audioOutputMode.collectAsStateWithLifecycle()
+    val hdrRenderMode by livePlayerViewModel.hdrRenderMode.collectAsStateWithLifecycle()
     val isHdrToSdrToneMappingSupported = remember(livePlayerViewModel) {
         livePlayerViewModel.isHdrToSdrToneMappingSupported
     }
-    val liveSubtitleDefaultStr by settingsViewModel.liveSubtitleDefault.collectAsState()
-    val allowMirakurunDual by settingsViewModel.labAllowMirakurunDual.collectAsState()
+    val liveSubtitleDefaultStr by settingsViewModel.liveSubtitleDefault.collectAsStateWithLifecycle()
+    val allowMirakurunDual by settingsViewModel.labAllowMirakurunDual.collectAsStateWithLifecycle()
 
     val commentSpeed = commentSpeedStr.toFloatOrNull() ?: 1.0f
     val commentFontSizeScale = commentFontSizeStr.toFloatOrNull() ?: 1.0f
@@ -197,8 +198,8 @@ fun LivePlayerScreen(
     val isSubtitleEnabled by subtitleEnabledState
     var isMiniPlayerSelectionPending by rememberSaveable { mutableStateOf(false) }
 
-    val reserves by reserveViewModel.reserves.collectAsState()
-    val recentRecordings by recordViewModel.recentRecordings.collectAsState()
+    val reserves by reserveViewModel.reserves.collectAsStateWithLifecycle()
+    val recentRecordings by recordViewModel.recentRecordings.collectAsStateWithLifecycle()
     val activeReserve = remember(reserves, currentChannelItem.programPresent?.id) {
         reserves.find { it.program.id == currentChannelItem.programPresent?.id }
     }
@@ -214,7 +215,7 @@ fun LivePlayerScreen(
     var recordActionGeneration by remember { mutableIntStateOf(0) }
     var isRecordActionPending by remember { mutableStateOf(false) }
     val latestCurrentChannelId by rememberUpdatedState(currentChannelItem.id)
-    val isRecordActionSubmitting by reserveViewModel.isSingleReservationSubmitting.collectAsState()
+    val isRecordActionSubmitting by reserveViewModel.isSingleReservationSubmitting.collectAsStateWithLifecycle()
 
     val currentIsManualOverlay by rememberUpdatedState(isManualOverlay)
     val currentIsPinnedOverlay by rememberUpdatedState(isPinnedOverlay)
@@ -226,11 +227,11 @@ fun LivePlayerScreen(
         remember { Build.FINGERPRINT.startsWith("generic") || Build.MODEL.contains("google_sdk") || Build.PRODUCT == "google_sdk" }
 
     val danmakuViewRef = remember { mutableStateOf<DanmakuViewHandle?>(null) }
-    val mainPlayer by livePlayerViewModel.mainPlayer.collectAsState()
-    val dualPlayer by livePlayerViewModel.dualPlayer.collectAsState()
-    val mainRuntimeState by livePlayerViewModel.mainRuntimeState.collectAsState()
+    val mainPlayer by livePlayerViewModel.mainPlayer.collectAsStateWithLifecycle()
+    val dualPlayer by livePlayerViewModel.dualPlayer.collectAsStateWithLifecycle()
+    val mainRuntimeState by livePlayerViewModel.mainRuntimeState.collectAsStateWithLifecycle()
     val isHlgContent = rememberHlgToneMappingContent(mainRuntimeState.tracks, currentChannelItem.id)
-    val dualRuntimeState by livePlayerViewModel.dualRuntimeState.collectAsState()
+    val dualRuntimeState by livePlayerViewModel.dualRuntimeState.collectAsStateWithLifecycle()
     val isMainPlaying = mainRuntimeState.isPlaying
     val isDualPlaying = dualRuntimeState.isPlaying
     com.beeregg2001.komorebi.ui.screensaver.TrackPlayerIdle(
@@ -239,11 +240,11 @@ fun LivePlayerScreen(
     com.beeregg2001.komorebi.ui.screensaver.TrackPlayerIdle(
         dualPlayer, ps.dualRightChannel?.programPresent?.title.orEmpty(), ps.dualRightChannel?.name.orEmpty(),
     )
-    val mainSessionToken by livePlayerViewModel.mainSessionToken.collectAsState()
-    val dualSessionToken by livePlayerViewModel.dualSessionToken.collectAsState()
-    val mainSubtitleLanguages by livePlayerViewModel.mainSubtitleLanguages.collectAsState()
-    val dualSubtitleLanguages by livePlayerViewModel.dualSubtitleLanguages.collectAsState()
-    val currentSubtitleLanguageId by livePlayerViewModel.currentSubtitleLanguageId.collectAsState()
+    val mainSessionToken by livePlayerViewModel.mainSessionToken.collectAsStateWithLifecycle()
+    val dualSessionToken by livePlayerViewModel.dualSessionToken.collectAsStateWithLifecycle()
+    val mainSubtitleLanguages by livePlayerViewModel.mainSubtitleLanguages.collectAsStateWithLifecycle()
+    val dualSubtitleLanguages by livePlayerViewModel.dualSubtitleLanguages.collectAsStateWithLifecycle()
+    val currentSubtitleLanguageId by livePlayerViewModel.currentSubtitleLanguageId.collectAsStateWithLifecycle()
 
     val previousChannel = channelNavigation.previousChannel
     val nextChannel = channelNavigation.nextChannel
@@ -322,16 +323,16 @@ fun LivePlayerScreen(
     }
     var hasShownDataBroadcastingHint by rememberSaveable { mutableStateOf(false) }
 
-    val mainError by livePlayerViewModel.mainPlayerError.collectAsState()
-    val mainErrorIsCapabilityRelated by livePlayerViewModel.mainPlayerErrorIsCapabilityRelated.collectAsState()
-    val mainStatus by livePlayerViewModel.mainSseStatus.collectAsState()
-    val mainDetail by livePlayerViewModel.mainSseDetail.collectAsState()
-    val dualStatus by livePlayerViewModel.dualSseStatus.collectAsState()
-    val dualDetail by livePlayerViewModel.dualSseDetail.collectAsState()
+    val mainError by livePlayerViewModel.mainPlayerError.collectAsStateWithLifecycle()
+    val mainErrorIsCapabilityRelated by livePlayerViewModel.mainPlayerErrorIsCapabilityRelated.collectAsStateWithLifecycle()
+    val mainStatus by livePlayerViewModel.mainSseStatus.collectAsStateWithLifecycle()
+    val mainDetail by livePlayerViewModel.mainSseDetail.collectAsStateWithLifecycle()
+    val dualStatus by livePlayerViewModel.dualSseStatus.collectAsStateWithLifecycle()
+    val dualDetail by livePlayerViewModel.dualSseDetail.collectAsStateWithLifecycle()
 
-    val availableQualities by livePlayerViewModel.availableQualities.collectAsState(initial = StreamQuality.DEFAULT_QUALITIES)
-    val currentRawMmtsQualities by livePlayerViewModel.mainRawMmtsQualities.collectAsState()
-    val isQualitiesLoaded by livePlayerViewModel.isQualitiesLoaded.collectAsState()
+    val availableQualities by livePlayerViewModel.availableQualities.collectAsStateWithLifecycle(initialValue = StreamQuality.DEFAULT_QUALITIES)
+    val currentRawMmtsQualities by livePlayerViewModel.mainRawMmtsQualities.collectAsStateWithLifecycle()
+    val isQualitiesLoaded by livePlayerViewModel.isQualitiesLoaded.collectAsStateWithLifecycle()
     val effectiveAvailableQualities = remember(availableQualities, currentChannelItem, currentRawMmtsQualities, ps.currentStreamSource) {
         effectiveLiveQualities(availableQualities, currentChannelItem, currentRawMmtsQualities, ps.currentStreamSource)
     }
@@ -341,7 +342,7 @@ fun LivePlayerScreen(
         ps.currentQuality.value
     }
 
-    val currentLiveQualityStr by settingsViewModel.liveQuality.collectAsState()
+    val currentLiveQualityStr by settingsViewModel.liveQuality.collectAsStateWithLifecycle()
     val dualQuality = ps.dualRightChannel?.let {
         liveSlotQuality(availableQualities, it, currentLiveQualityStr, ps.currentStreamSource)
     }
@@ -497,7 +498,7 @@ fun LivePlayerScreen(
     }
 
     val sleepTimerManager = com.beeregg2001.komorebi.media.LocalSleepTimerManager.current
-    val sleepTimerState by (sleepTimerManager?.state ?: remember { kotlinx.coroutines.flow.MutableStateFlow(com.beeregg2001.komorebi.media.SleepTimerState()) }).collectAsState()
+    val sleepTimerState by (sleepTimerManager?.state ?: remember { kotlinx.coroutines.flow.MutableStateFlow(com.beeregg2001.komorebi.media.SleepTimerState()) }).collectAsStateWithLifecycle()
     var lastLiveProgramKey by remember { mutableStateOf<Pair<String, String?>?>(null) }
     LaunchedEffect(currentChannelItem.id, currentChannelItem.programPresent?.id) {
         val currentKey = currentChannelItem.id to currentChannelItem.programPresent?.id
@@ -595,7 +596,7 @@ fun LivePlayerScreen(
         ),
     )
 
-    val commentWordCounterSetting by settingsViewModel.commentWordCounter.collectAsState()
+    val commentWordCounterSetting by settingsViewModel.commentWordCounter.collectAsStateWithLifecycle()
     val commentWordCounterEnabled = commentWordCounterSetting == "ON"
     val jikkyoWordCounter = remember { com.beeregg2001.komorebi.common.JikkyoWordCounter() }
 
@@ -1092,7 +1093,7 @@ fun LivePlayerScreen(
             enter = fadeIn(),
             exit = fadeOut()
         ) {
-            val signalInfo by livePlayerViewModel.mainSignalInfo.collectAsState()
+            val signalInfo by livePlayerViewModel.mainSignalInfo.collectAsStateWithLifecycle()
             SignalInfoOverlay(signalInfo)
         }
 

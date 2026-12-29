@@ -84,6 +84,7 @@ import com.google.zxing.qrcode.QRCodeWriter
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 internal fun Modifier.handleSettingBackKey(
     enabled: Boolean = true,
@@ -1632,7 +1633,7 @@ fun GeminiSetupDialog(
     LaunchedEffect(Unit) { delay(150); focusRequester.safeRequestFocus() }
 
     val viewModel: SettingsViewModel = hiltViewModel()
-    val setupState by viewModel.connectionSetupState.collectAsState()
+    val setupState by viewModel.connectionSetupState.collectAsStateWithLifecycle()
     val serverUrl = setupState.session?.let { "http://$serverIp:8081/#${it.token}" }
     val qrBitmap = serverUrl?.let { rememberQrBitmap(content = it, size = 300, margin = 1) }
     val isKeySet = currentKey.isNotBlank() && currentKey.startsWith("AIza")

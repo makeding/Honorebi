@@ -90,6 +90,7 @@ import com.beeregg2001.komorebi.viewmodel.SeriesInfo
 import com.beeregg2001.komorebi.viewmodel.SettingsViewModel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 @androidx.annotation.OptIn(UnstableApi::class)
 @RequiresApi(Build.VERSION_CODES.O)
@@ -115,7 +116,7 @@ fun RecordListScreen(
     val colors = KomorebiTheme.colors
     val context = androidx.compose.ui.platform.LocalContext.current
     val scope = rememberCoroutineScope()
-    val syncProgress by viewModel.syncProgress.collectAsState()
+    val syncProgress by viewModel.syncProgress.collectAsStateWithLifecycle()
 
     if (syncProgress.isInitialSyncPhase) {
         val blockFocusRequester = remember { FocusRequester() }
@@ -182,7 +183,7 @@ fun RecordListScreen(
     }
 
     val pagedRecordings = viewModel.pagedRecordings.collectAsLazyPagingItems()
-    val recoveryVersion by viewModel.recoveryVersion.collectAsState()
+    val recoveryVersion by viewModel.recoveryVersion.collectAsStateWithLifecycle()
     var observedRecoveryVersion by remember { mutableIntStateOf(recoveryVersion) }
     LaunchedEffect(recoveryVersion) {
         if (observedRecoveryVersion != recoveryVersion) {
@@ -191,54 +192,54 @@ fun RecordListScreen(
             viewModel.refreshIndexesAfterRecovery()
         }
     }
-    val searchHistory by viewModel.searchHistory.collectAsState()
-    val groupedChannels by viewModel.groupedChannels.collectAsState()
-    val selectedCategory by viewModel.selectedCategory.collectAsState()
-    val selectedGenre by viewModel.selectedGenre.collectAsState()
-    val selectedDay by viewModel.selectedDay.collectAsState()
-    val availableGenres by viewModel.availableGenres.collectAsState()
-    val groupedSeries by viewModel.groupedSeries.collectAsState()
-    val expandedSeries by viewModel.expandedSeries.collectAsState()
+    val searchHistory by viewModel.searchHistory.collectAsStateWithLifecycle()
+    val groupedChannels by viewModel.groupedChannels.collectAsStateWithLifecycle()
+    val selectedCategory by viewModel.selectedCategory.collectAsStateWithLifecycle()
+    val selectedGenre by viewModel.selectedGenre.collectAsStateWithLifecycle()
+    val selectedDay by viewModel.selectedDay.collectAsStateWithLifecycle()
+    val availableGenres by viewModel.availableGenres.collectAsStateWithLifecycle()
+    val groupedSeries by viewModel.groupedSeries.collectAsStateWithLifecycle()
+    val expandedSeries by viewModel.expandedSeries.collectAsStateWithLifecycle()
 
     // ★ 追加: ViewModelからソート状態を取得
-    val sortType by viewModel.sortType.collectAsState()
-    val sortOrder by viewModel.sortOrder.collectAsState()
+    val sortType by viewModel.sortType.collectAsStateWithLifecycle()
+    val sortOrder by viewModel.sortOrder.collectAsStateWithLifecycle()
 
-    val isSeriesLoading by viewModel.isSeriesLoading.collectAsState()
-    val seriesError by viewModel.seriesError.collectAsState()
-    val mylistEntries by viewModel.mylistEntries.collectAsState()
+    val isSeriesLoading by viewModel.isSeriesLoading.collectAsStateWithLifecycle()
+    val seriesError by viewModel.seriesError.collectAsStateWithLifecycle()
+    val mylistEntries by viewModel.mylistEntries.collectAsStateWithLifecycle()
     val mylistProgramIds = remember(mylistEntries) {
         mylistEntries.filter { it.type == "RecordedProgram" }.map { it.id }.toSet()
     }
-    val mylistPrograms by viewModel.mylistPrograms.collectAsState()
-    val backendType by settingViewModel.backendType.collectAsState()
+    val mylistPrograms by viewModel.mylistPrograms.collectAsStateWithLifecycle()
+    val backendType by settingViewModel.backendType.collectAsStateWithLifecycle()
     var actionMenuProgram by remember { mutableStateOf<RecordedProgram?>(null) }
-    val isMylistLoading by viewModel.isMylistLoading.collectAsState()
-    val mylistError by viewModel.mylistError.collectAsState()
-    val captures by viewModel.captures.collectAsState()
-    val capturePrograms by viewModel.capturePrograms.collectAsState()
-    val captureAlbums by viewModel.captureAlbums.collectAsState()
-    val captureTags by viewModel.captureTags.collectAsState()
-    val selectedCaptureProgramId by viewModel.selectedCaptureProgramId.collectAsState()
-    val captureFavoriteOnly by viewModel.captureFavoriteOnly.collectAsState()
-    val selectedCaptureTagId by viewModel.selectedCaptureTagId.collectAsState()
-    val captureSearchQuery by viewModel.captureSearchQuery.collectAsState()
-    val capturesNextCursor by viewModel.capturesNextCursor.collectAsState()
-    val isLoadingMoreCaptures by viewModel.isLoadingMoreCaptures.collectAsState()
-    val isCapturesLoading by viewModel.isCapturesLoading.collectAsState()
-    val capturesError by viewModel.capturesError.collectAsState()
+    val isMylistLoading by viewModel.isMylistLoading.collectAsStateWithLifecycle()
+    val mylistError by viewModel.mylistError.collectAsStateWithLifecycle()
+    val captures by viewModel.captures.collectAsStateWithLifecycle()
+    val capturePrograms by viewModel.capturePrograms.collectAsStateWithLifecycle()
+    val captureAlbums by viewModel.captureAlbums.collectAsStateWithLifecycle()
+    val captureTags by viewModel.captureTags.collectAsStateWithLifecycle()
+    val selectedCaptureProgramId by viewModel.selectedCaptureProgramId.collectAsStateWithLifecycle()
+    val captureFavoriteOnly by viewModel.captureFavoriteOnly.collectAsStateWithLifecycle()
+    val selectedCaptureTagId by viewModel.selectedCaptureTagId.collectAsStateWithLifecycle()
+    val captureSearchQuery by viewModel.captureSearchQuery.collectAsStateWithLifecycle()
+    val capturesNextCursor by viewModel.capturesNextCursor.collectAsStateWithLifecycle()
+    val isLoadingMoreCaptures by viewModel.isLoadingMoreCaptures.collectAsStateWithLifecycle()
+    val isCapturesLoading by viewModel.isCapturesLoading.collectAsStateWithLifecycle()
+    val capturesError by viewModel.capturesError.collectAsStateWithLifecycle()
     val retryRequester = remember { FocusRequester() }
-    val activeSearchQuery by viewModel.activeSearchQuery.collectAsState()
-    val activeSeriesTitle by viewModel.activeSeriesTitle.collectAsState()
-    val searchQuery by viewModel.searchQuery.collectAsState()
-    val isListView by viewModel.isListView.collectAsState()
+    val activeSearchQuery by viewModel.activeSearchQuery.collectAsStateWithLifecycle()
+    val activeSeriesTitle by viewModel.activeSeriesTitle.collectAsStateWithLifecycle()
+    val searchQuery by viewModel.searchQuery.collectAsStateWithLifecycle()
+    val isListView by viewModel.isListView.collectAsStateWithLifecycle()
     val activeSeriesId = activeSearchQuery.takeIf { it.startsWith("series:") }
         ?.removePrefix("series:")
         ?.toIntOrNull()
     val showOnAirSeriesDetail = selectedCategory == RecordCategory.ALL && activeSeriesId != null
     val onAirViewModel: com.beeregg2001.komorebi.viewmodel.OnAirViewModel = hiltViewModel()
-    val onAirState by onAirViewModel.uiState.collectAsState()
-    val showBangumiChineseInfo by onAirViewModel.showBangumiChineseInfo.collectAsState()
+    val onAirState by onAirViewModel.uiState.collectAsStateWithLifecycle()
+    val showBangumiChineseInfo by onAirViewModel.showBangumiChineseInfo.collectAsStateWithLifecycle()
     var onAirReturnCell by remember(activeSeriesId) { mutableStateOf<String?>(null) }
     LaunchedEffect(activeSeriesId, showOnAirSeriesDetail) {
         if (showOnAirSeriesDetail && activeSeriesId != null) {
@@ -250,9 +251,9 @@ fun RecordListScreen(
             onAirReturnCell = onAirState.focusedEpisodeCellKey
         }
     }
-    val selectedSeriesGenre by viewModel.selectedSeriesGenre.collectAsState()
-    val programDetail by viewModel.programDetail.collectAsState()
-    val isRecLoading by viewModel.isRecordingLoading.collectAsState()
+    val selectedSeriesGenre by viewModel.selectedSeriesGenre.collectAsStateWithLifecycle()
+    val programDetail by viewModel.programDetail.collectAsStateWithLifecycle()
+    val isRecLoading by viewModel.isRecordingLoading.collectAsStateWithLifecycle()
 
     val menuState = rememberRecordListMenuState()
     val focuses = rememberRecordListFocusRequesters()

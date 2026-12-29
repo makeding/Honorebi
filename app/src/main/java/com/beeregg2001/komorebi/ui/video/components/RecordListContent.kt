@@ -59,6 +59,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.unit.Dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 @SuppressLint("RememberInComposition")
 @RequiresApi(Build.VERSION_CODES.O)
@@ -103,7 +104,7 @@ fun RecordListContent(
     var focusedProgram by remember { mutableStateOf<RecordedProgram?>(null) }
     var detailProgram by remember { mutableStateOf<RecordedProgram?>(null) }
     var isSideMenuOpen by remember { mutableStateOf(false) }
-    val backendType by settingViewModel.backendType.collectAsState()
+    val backendType by settingViewModel.backendType.collectAsStateWithLifecycle()
 
     val itemFocusRequesters = remember { mutableMapOf<Int, FocusRequester>() }
     val menuFirstItemRequester = remember { FocusRequester() }

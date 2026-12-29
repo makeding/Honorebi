@@ -4,7 +4,7 @@ import android.os.SystemClock
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -38,9 +38,9 @@ internal fun rememberInAppScreensaverState(
     playerTimeoutMinutes: Int = 10,
 ): InAppScreensaverState {
     val state = remember { InAppScreensaverState() }
-    val lastInteraction by ScreensaverInteractionTracker.lastInteractionMillis.collectAsState()
-    val playbackActive by ScreensaverInteractionTracker.playbackActive.collectAsState()
-    val pausedPlayback by ScreensaverInteractionTracker.pausedPlayback.collectAsState()
+    val lastInteraction by ScreensaverInteractionTracker.lastInteractionMillis.collectAsStateWithLifecycle()
+    val playbackActive by ScreensaverInteractionTracker.playbackActive.collectAsStateWithLifecycle()
+    val pausedPlayback by ScreensaverInteractionTracker.pausedPlayback.collectAsStateWithLifecycle()
     val paused = pausedPlayback != null
     val hasContent = hasImages || paused
     val timeout = if (paused) playerTimeoutMinutes else timeoutMinutes
@@ -68,8 +68,8 @@ internal fun rememberInAppScreensaverState(
 /** Release the existing player screen-on hold; the TV owns actual hardware sleep. */
 @Composable
 internal fun EndedPlaybackScreenHold(minutes: Int, wakeState: AppWakeState) {
-    val ended by ScreensaverInteractionTracker.playbackEnded.collectAsState()
-    val lastInteraction by ScreensaverInteractionTracker.lastInteractionMillis.collectAsState()
+    val ended by ScreensaverInteractionTracker.playbackEnded.collectAsStateWithLifecycle()
+    val lastInteraction by ScreensaverInteractionTracker.lastInteractionMillis.collectAsStateWithLifecycle()
     val awake = wakeState.isAwake
     val idleStart = maxOf(lastInteraction, wakeState.sessionStartedAtMillis)
     LaunchedEffect(ended, minutes, awake, idleStart) {

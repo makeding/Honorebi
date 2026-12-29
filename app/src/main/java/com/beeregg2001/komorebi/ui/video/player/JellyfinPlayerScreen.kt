@@ -64,7 +64,7 @@ import androidx.compose.material.icons.filled.Subtitles
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -175,7 +175,7 @@ fun JellyfinPlayerScreen(
 ) {
     var activeItem by remember(item.id) { mutableStateOf(item) }
     var activeInitialPositionMs by remember(item.id) { mutableLongStateOf(initialPositionMs) }
-    val loadedSeriesEpisodes by jellyfinPlayerViewModel.seriesEpisodes.collectAsState()
+    val loadedSeriesEpisodes by jellyfinPlayerViewModel.seriesEpisodes.collectAsStateWithLifecycle()
     val seriesId = activeItem.seriesId?.takeIf { it.isNotBlank() }
     val shouldLoadSeriesEpisodes = episodes.size <= 1 && activeItem.isEpisode && seriesId != null
 
@@ -257,22 +257,22 @@ private fun JellyfinPlayerContent(
     val colors = KomorebiTheme.colors
     val state = rememberVideoPlayerState()
 
-    val timeFormat by settingsViewModel.timeFormat.collectAsState()
-    val playerClockMode by settingsViewModel.playerClockMode.collectAsState()
-    val playerUiMode by settingsViewModel.playerUiMode.collectAsState()
-    val videoPlaybackSpeedStr by settingsViewModel.videoPlaybackSpeed.collectAsState()
-    val smbSubtitleStyleStr by settingsViewModel.smbSubtitleStyle.collectAsState()
-    val smbSubtitleSizeStr by settingsViewModel.smbSubtitleSize.collectAsState()
+    val timeFormat by settingsViewModel.timeFormat.collectAsStateWithLifecycle()
+    val playerClockMode by settingsViewModel.playerClockMode.collectAsStateWithLifecycle()
+    val playerUiMode by settingsViewModel.playerUiMode.collectAsStateWithLifecycle()
+    val videoPlaybackSpeedStr by settingsViewModel.videoPlaybackSpeed.collectAsStateWithLifecycle()
+    val smbSubtitleStyleStr by settingsViewModel.smbSubtitleStyle.collectAsStateWithLifecycle()
+    val smbSubtitleSizeStr by settingsViewModel.smbSubtitleSize.collectAsStateWithLifecycle()
     val smbSubtitleStyle = remember(smbSubtitleStyleStr) { SmbSubtitleStyle.fromKey(smbSubtitleStyleStr) }
     val smbSubtitleSize = remember(smbSubtitleSizeStr) { SmbSubtitleSize.fromKey(smbSubtitleSizeStr) }
     val isModern = playerUiMode == "MODERN"
 
     var isScreenOff by rememberPlayerScreenOffState(isPiPMode)
 
-    val playbackInfo by jellyfinPlayerViewModel.playbackInfo.collectAsState()
-    val serverConfig by jellyfinPlayerViewModel.serverConfig.collectAsState()
-    val isResolving by jellyfinPlayerViewModel.isResolving.collectAsState()
-    val resolveError by jellyfinPlayerViewModel.errorMessage.collectAsState()
+    val playbackInfo by jellyfinPlayerViewModel.playbackInfo.collectAsStateWithLifecycle()
+    val serverConfig by jellyfinPlayerViewModel.serverConfig.collectAsStateWithLifecycle()
+    val isResolving by jellyfinPlayerViewModel.isResolving.collectAsStateWithLifecycle()
+    val resolveError by jellyfinPlayerViewModel.errorMessage.collectAsStateWithLifecycle()
 
     var playerError by remember(item.id) { mutableStateOf<String?>(null) }
     var isBuffering by remember(item.id) { mutableStateOf(true) }
@@ -314,7 +314,7 @@ private fun JellyfinPlayerContent(
     val assController = remember(item.id, serverConfig.accessToken, serverConfig.deviceId) {
         com.beeregg2001.komorebi.ui.subtitle.AssTrackController(context)
     }
-    val assActive by assController.active.collectAsState()
+    val assActive by assController.active.collectAsStateWithLifecycle()
     val playerRuntime = remember(item.id, serverConfig.accessToken, serverConfig.deviceId) {
         val httpFactory = playbackHttpDataSourceFactory(context).apply {
             if (serverConfig.isReady) {

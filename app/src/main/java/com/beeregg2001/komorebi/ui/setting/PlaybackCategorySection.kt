@@ -4,7 +4,7 @@ package com.beeregg2001.komorebi.ui.setting
 
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -33,10 +33,10 @@ internal fun ColumnScope.PlaybackCategorySection(
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val focusRequesters = controller.focusRequesters
-    val smbTitleMode by repository.smbTitleMode.collectAsState(initial = "FRIENDLY")
-    val smbSubtitleEnabled by repository.smbSubtitleEnabled.collectAsState(initial = "OFF")
-    val smbSubtitleStyle by repository.smbSubtitleStyle.collectAsState(initial = "OUTLINE")
-    val smbSubtitleSize by repository.smbSubtitleSize.collectAsState(initial = "MEDIUM")
+    val smbTitleMode by repository.smbTitleMode.collectAsStateWithLifecycle(initialValue = "FRIENDLY")
+    val smbSubtitleEnabled by repository.smbSubtitleEnabled.collectAsStateWithLifecycle(initialValue = "OFF")
+    val smbSubtitleStyle by repository.smbSubtitleStyle.collectAsStateWithLifecycle(initialValue = "OUTLINE")
+    val smbSubtitleSize by repository.smbSubtitleSize.collectAsStateWithLifecycle(initialValue = "MEDIUM")
     val smbTitleModeR = remember { FocusRequester() }
     val smbSubtitleEnabledR = remember { FocusRequester() }
     val smbSubtitleStyleR = remember { FocusRequester() }

@@ -59,6 +59,7 @@ import com.beeregg2001.komorebi.viewmodel.HomeViewModel
 import com.beeregg2001.komorebi.viewmodel.SettingsViewModel
 import androidx.hilt.navigation.compose.hiltViewModel
 import kotlinx.coroutines.delay
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 private const val TAG = "AppsTabContent"
 
@@ -107,16 +108,16 @@ fun AppsTabContent(
     onScrolledChanged: (Boolean) -> Unit = {},
     onNextTab: (() -> Unit)? = null,
 ) {
-    val launcherApps by homeViewModel.launcherApps.collectAsState()
-    val hiddenLauncherApps by homeViewModel.hiddenLauncherApps.collectAsState()
+    val launcherApps by homeViewModel.launcherApps.collectAsStateWithLifecycle()
+    val hiddenLauncherApps by homeViewModel.hiddenLauncherApps.collectAsStateWithLifecycle()
     val apps = remember(launcherApps) {
         launcherApps.filterNot { homeViewModel.isPinnedSystemApp(it) }
     }
     val hiddenApps = remember(hiddenLauncherApps) {
         hiddenLauncherApps.filterNot { homeViewModel.isPinnedSystemApp(it) }
     }
-    val hideAppLabels by settingsViewModel.hideLauncherAppLabels.collectAsState()
-    val launcherAppColumns by settingsViewModel.launcherAppColumns.collectAsState()
+    val hideAppLabels by settingsViewModel.hideLauncherAppLabels.collectAsStateWithLifecycle()
+    val launcherAppColumns by settingsViewModel.launcherAppColumns.collectAsStateWithLifecycle()
     var editingAppId by remember { mutableStateOf<String?>(null) }
     var actionMenuApp by remember { mutableStateOf<LauncherApp?>(null) }
     var hiddenActionMenuApp by remember { mutableStateOf<LauncherApp?>(null) }
