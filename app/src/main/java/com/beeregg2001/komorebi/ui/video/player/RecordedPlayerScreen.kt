@@ -139,30 +139,30 @@ internal fun shouldPersistRecordedQuality(
 internal fun RecordedPlayerScreen(
     controller: PlaybackSessionController,
     program: RecordedProgram,
-    initialPositionMs: Long = 0,
-    initialQuality: String = "1080p-60fps",
-    isNetworkAvailable: Boolean = true,
+    initialPositionMs: Long,
+    initialQuality: String,
+    isNetworkAvailable: Boolean,
     showControls: Boolean,
     onShowControlsChange: (Boolean) -> Unit,
     isSubMenuOpen: Boolean,
     onSubMenuToggle: (Boolean) -> Unit,
     isSceneSearchOpen: Boolean,
     onSceneSearchToggle: (Boolean) -> Unit,
-    recentRecordings: List<RecordedProgram> = emptyList(),
-    animeChannels: List<Channel> = emptyList(),
-    onProgramSelect: (RecordedProgram, RecordedProgramSelectionReason) -> Unit = { _, _ -> },
-    recordedPlaybackToken: RecordedPlaybackToken? = null,
-    isCurrentRecordedPlayback: (RecordedPlaybackToken) -> Boolean = { true },
-    isRecordedSwitching: Boolean = false,
-    onProgramReady: (programId: Int, token: RecordedPlaybackToken) -> Unit = { _, _ -> },
-    onRecordedSwitchTerminalFailure: (RecordedPlaybackToken, RecordedSwitchTerminalFailure) -> Unit = { _, _ -> },
-    shouldPersistWatchHistory: () -> Boolean = { true },
-    onChannelSelect: (Channel) -> Unit = {},
-    onPlaybackEnded: () -> Unit = {},
+    recentRecordings: List<RecordedProgram>,
+    animeChannels: List<Channel>,
+    onProgramSelect: (RecordedProgram, RecordedProgramSelectionReason) -> Unit,
+    recordedPlaybackToken: RecordedPlaybackToken?,
+    isCurrentRecordedPlayback: (RecordedPlaybackToken) -> Boolean,
+    isRecordedSwitching: Boolean,
+    onProgramReady: (programId: Int, token: RecordedPlaybackToken) -> Unit,
+    onRecordedSwitchTerminalFailure: (RecordedPlaybackToken, RecordedSwitchTerminalFailure) -> Unit,
+    shouldPersistWatchHistory: () -> Boolean,
+    onChannelSelect: (Channel) -> Unit,
+    onPlaybackEnded: () -> Unit,
     onBackPressed: () -> Unit,
     onShowToast: (String) -> Unit,
-    isPiPMode: Boolean = false,
-    onPiPRequested: () -> Unit = {},
+    isPiPMode: Boolean,
+    onPiPRequested: () -> Unit,
     videoPlayerViewModel: VideoPlayerViewModel,
     settingsViewModel: SettingsViewModel
 ) {
@@ -1407,10 +1407,6 @@ internal fun RecordedPlayerScreen(
         isNextEpisodeCountdownCancelled = true
     }
 
-    BackHandler(enabled = showNextEpisodeCountdown) {
-        cancelNextEpisodeCountdown()
-    }
-
     val openKeyframeGrid: () -> Unit = {
         onShowControlsChange(true)
         if (canOpenSceneSearch) {
@@ -1487,7 +1483,10 @@ internal fun RecordedPlayerScreen(
         onShowToast(recordedHdrRenderModeMessage(nextMode))
     }
 
-    Box(
+    RecordedPlayerLayout(
+        showNextEpisodeCountdown = showNextEpisodeCountdown,
+        cancelNextEpisodeCountdown = cancelNextEpisodeCountdown,
+        isPiPMode = isPiPMode,
         modifier = Modifier
             .fillMaxSize()
             .background(Color.Black)
@@ -1547,40 +1546,40 @@ internal fun RecordedPlayerScreen(
                     onSpeedUp = speedUp,
                     onSpeedDown = speedDown
                 )
-            }
-    ) {
-        RecordedMediaSurface(
-            isDataBroadcastingActive = isDataBroadcastingActive,
-            dataBroadcastingStore = dataBroadcastingStore,
-            dataBroadcastingChannel = dataBroadcastingChannel,
-            dataBroadcastingSettings = dataBroadcastingSettings,
-            exoPlayer = exoPlayer,
-            dataBroadcastingRemoteCommand = dataBroadcastingRemoteCommand,
-            onRemoteCommandConsumed = { consumedId ->
-                if (dataBroadcastingRemoteCommand?.id == consumedId) {
-                    dataBroadcastingRemoteCommand = null
-                }
             },
-            onMediaPlane = { dataBroadcastingMediaPlane = it },
-            onCaptionSubscription = { tags -> isB60CaptionSubscribed = tags.isNotEmpty() },
-            onBlankModeChanged = { isBlank ->
-                isDataBroadcastingBlank = isBlank
-                if (isBlank) isB60CaptionSubscribed = false
-            },
-            closeDataBroadcasting = closeDataBroadcasting,
-            dataBroadcastingMediaPlane = dataBroadcastingMediaPlane,
-            isDataBroadcastingBlank = isDataBroadcastingBlank,
-            videoWidth = videoWidth,
-            videoHeight = videoHeight,
-            pixelWidthHeightRatio = pixelWidthHeightRatio,
-            state = vs,
-            renderedFrameGeneration = renderedFrameGeneration,
-            mainFocusRequester = ui.mainFocusRequester,
-            isPiPMode = isPiPMode,
-            isSubOverlayOpen = isSubOverlayOpen
-        )
-
-        if (!isPiPMode) {
+        surface = {
+            RecordedMediaSurface(
+                isDataBroadcastingActive = isDataBroadcastingActive,
+                dataBroadcastingStore = dataBroadcastingStore,
+                dataBroadcastingChannel = dataBroadcastingChannel,
+                dataBroadcastingSettings = dataBroadcastingSettings,
+                exoPlayer = exoPlayer,
+                dataBroadcastingRemoteCommand = dataBroadcastingRemoteCommand,
+                onRemoteCommandConsumed = { consumedId ->
+                    if (dataBroadcastingRemoteCommand?.id == consumedId) {
+                        dataBroadcastingRemoteCommand = null
+                    }
+                },
+                onMediaPlane = { dataBroadcastingMediaPlane = it },
+                onCaptionSubscription = { tags -> isB60CaptionSubscribed = tags.isNotEmpty() },
+                onBlankModeChanged = { isBlank ->
+                    isDataBroadcastingBlank = isBlank
+                    if (isBlank) isB60CaptionSubscribed = false
+                },
+                closeDataBroadcasting = closeDataBroadcasting,
+                dataBroadcastingMediaPlane = dataBroadcastingMediaPlane,
+                isDataBroadcastingBlank = isDataBroadcastingBlank,
+                videoWidth = videoWidth,
+                videoHeight = videoHeight,
+                pixelWidthHeightRatio = pixelWidthHeightRatio,
+                state = vs,
+                renderedFrameGeneration = renderedFrameGeneration,
+                mainFocusRequester = ui.mainFocusRequester,
+                isPiPMode = isPiPMode,
+                isSubOverlayOpen = isSubOverlayOpen
+            )
+        },
+        overlays = {
             RecordedPlaybackOverlays(
                 state = vs,
                 comments = allComments,
@@ -1692,7 +1691,9 @@ internal fun RecordedPlayerScreen(
                 isKeyframeGridOpen = ui.isKeyframeGridOpen,
                 onCloseKeyframeGrid = { ui.isKeyframeGridOpen = false }
             )
-
+        },
+    ) controls@{
+        if (!isPiPMode) {
             if (mobile != null) {
                 val failed = sourceRequest as? PlaybackSourceRequest.Failed
                 mobile.watch.RecordingFeed(allComments, quickMenuSeriesPrograms, getEffectivePositionMs, performSeek)
@@ -1725,7 +1726,7 @@ internal fun RecordedPlayerScreen(
                     durationMs = totalDurationForControls,
                     seek = performSeek,
                 )
-                return@Box
+                return@controls
             }
 
             if (!showSourceFeedback) RecordedPlayerMenus(
@@ -1853,5 +1854,25 @@ internal fun RecordedPlayerScreen(
                 modifier = Modifier.align(Alignment.TopCenter).padding(top = 96.dp),
             )
         }
+    }
+}
+
+// Keep these slots non-inline: one combined Compose method exhausted low DEX registers
+// and produced an invalid move at BackHandler in the non-minified build.
+@Composable
+private fun RecordedPlayerLayout(
+    modifier: Modifier,
+    showNextEpisodeCountdown: Boolean,
+    cancelNextEpisodeCountdown: () -> Unit,
+    isPiPMode: Boolean,
+    surface: @Composable BoxScope.() -> Unit,
+    overlays: @Composable BoxScope.() -> Unit,
+    controls: @Composable BoxScope.() -> Unit,
+) {
+    BackHandler(enabled = showNextEpisodeCountdown, onBack = cancelNextEpisodeCountdown)
+    Box(modifier) {
+        surface()
+        if (!isPiPMode) overlays()
+        controls()
     }
 }
