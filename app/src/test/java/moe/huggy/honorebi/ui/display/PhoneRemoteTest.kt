@@ -5,7 +5,6 @@ import android.view.KeyEvent
 import android.view.Window
 import androidx.activity.ComponentActivity
 import androidx.compose.material3.Surface
-import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import com.beeregg2001.komorebi.R
@@ -46,9 +45,6 @@ class PhoneRemoteTest {
 
     @Test fun dpadDeliversPairedPressesAndSystemBackGoesToTv() {
         showRemote()
-        compose.onRoot().captureToImage().asAndroidBitmap().let { image ->
-            java.io.File("build/remote-portrait.png").outputStream().use { image.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
-        }
         button(R.string.output_up).assertIsDisplayed().performTouchInput { click() }
         button(R.string.epg_confirm).performTouchInput { click() }
         button(R.string.output_play_pause).assertIsDisplayed().performClick()
@@ -69,9 +65,6 @@ class PhoneRemoteTest {
         showRemote()
         label(R.string.output_touchpad).assertIsDisplayed().performClick()
         val pad = label(R.string.output_touch_hint).assertIsDisplayed()
-        compose.onRoot().captureToImage().asAndroidBitmap().let { image ->
-            java.io.File("build/remote-landscape.png").outputStream().use { image.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
-        }
         pad.performTouchInput { swipeRight() }
         compose.runOnIdle {
             assertTrue(keys.isNotEmpty())
