@@ -1,0 +1,270 @@
+package moe.huggy.honorebi.ui.mobile
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import coil.compose.AsyncImage
+import com.beeregg2001.komorebi.R
+import com.beeregg2001.komorebi.data.model.*
+import com.beeregg2001.komorebi.viewmodel.*
+import androidx.compose.ui.res.stringArrayResource
+import com.beeregg2001.komorebi.common.UserFacingFailure
+import java.time.OffsetDateTime
+import java.time.LocalTime
+import java.time.format.DateTimeFormatter
+import kotlinx.coroutines.launch
+
+@Composable
+internal fun MobileReservations(
+    stations: List<Channel>, ranking: Boolean, play: (Channel) -> Unit,
+    chase: (RecordedProgram) -> Unit, vm: ReserveViewModel = hiltViewModel(),
+) {
+    var tab by rememberSaveable { mutableIntStateOf(0) }
+    val items by vm.reserves.collectAsStateWithLifecycle()
+    val rules by vm.conditions.collectAsStateWithLifecycle()
+    val pending by vm.isRefreshing.collectAsStateWithLifecycle()
+    val busy by vm.isLoading.collectAsStateWithLifecycle()
+    val error by vm.reservesError.collectAsStateWithLifecycle()
+    val ruleError by vm.conditionsError.collectAsStateWithLifecycle()
+    val ranked by vm.toruRankingPrograms.collectAsStateWithLifecycle()
+    val rankFilter by vm.toruRankingFilter.collectAsStateWithLifecycle()
+    val rankError by vm.toruRankingError.collectAsStateWithLifecycle()
+    val rankLoading by vm.isToruRankingLoading.collectAsStateWithLifecycle()
+    var editing by remember { mutableStateOf<ReserveItem?>(null) }
+    var rule by remember { mutableStateOf<ReservationCondition?>(null) }
+    var selected by remember { mutableStateOf<EpgProgram?>(null) }
+    val labels = listOfNotNull(stringResource(R.string.mobile_schedule), stringResource(R.string.mobile_rules),
+        if (ranking) stringResource(R.string.mobile_rank) else null)
+    LaunchedEffect(vm) { vm.refreshAll() }
+    LaunchedEffect(tab, ranking) { if (ranking && tab == 2) vm.refreshToruRanking() }
+    Column(Modifier.fillMaxSize()) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f)) { ChoiceStrip(labels, tab) { tab = it } }
+            IconButton(onClick = { if (tab == 2) vm.refreshToruRanking() else vm.refreshAll() }) {
+                Icon(Icons.Outlined.Refresh, stringResource(R.string.home_retry))
+            }
+        }
+        if (pending || busy || rankLoading) LinearProgressIndicator(Modifier.fillMaxWidth())
+        val failure = when (tab) { 0 -> error?.message; 1 -> ruleError?.message; else -> rankError }
+        if (failure != null) MobileError(failure) { if (tab == 2) vm.refreshToruRanking() else vm.refreshAll() }
+        if (ranking && tab == 2) {
+            val filters = ToruRankingFilterOption.entries
+            ChoiceStrip(filters.map { it.genre ?: it.channelType ?: stringResource(R.string.mobile_all) }, rankFilter.ordinal) {
+                vm.selectToruRankingFilter(filters[it])
+            }
+        }
+        LazyColumn {
+            when (tab) {
+                0 -> items(items, key = { it.id }) { item ->
+                    ListItem(
+                        modifier = Modifier.clickable { vm.refreshReserveItem(item.id) { current -> editing = current ?: item } },
+                        overlineContent = { Text(item.channel.name + " · " + item.program.startTime.takeIf { it.isNotBlank() }?.let(::mobileTime).orEmpty()) },
+                        headlineContent = { Text(item.program.title) },
+                        supportingContent = {
+                            if (item.isRecordingInProgress) Text(stringResource(R.string.appstrings_status_recording), color = MaterialTheme.colorScheme.primary)
+                            if (item.recordingAvailability in listOf("Partial", "Partially", "None", "Unavailable")) {
+                                Text(stringResource(R.string.mobile_conflict), color = MaterialTheme.colorScheme.error)
+                            }
+                            if (item.comment.isNotBlank()) Text(item.comment)
+                        },
+                        leadingContent = { item.gguideImageUrl?.let { AsyncImage(it, null, Modifier.size(80.dp, 52.dp)) } },
+                    )
+                }
+                1 -> items(rules, key = { it.id }) { entry ->
+                    ListItem(
+                        headlineContent = { Text(entry.programSearchCondition.keyword) },
+                        supportingContent = { Text(entry.programSearchCondition.note) },
+                        trailingContent = { Text(entry.reservationCount.toString()) },
+                        modifier = Modifier.clickable { rule = entry },
+                    )
+                }
+                else -> items(ranked) { program ->
+                    ListItem(
+                        headlineContent = { Text(program.title) },
+                        overlineContent = { Text(mobileTime(program.start_time)) },
+                        modifier = Modifier.clickable { selected = program },
+                    )
+                }
+            }
+            if (!busy && !pending && !rankLoading && failure == null &&
+                when (tab) { 0 -> items.isEmpty(); 1 -> rules.isEmpty(); else -> ranked.isEmpty() }
+            ) item { Text(stringResource(R.string.mobile_empty), Modifier.padding(20.dp)) }
+        }
+    }
+    editing?.let { item ->
+        MobileDialog(item.program.title, { editing = null }) {
+            item.program.description?.let { Text(it) }
+            SingleEditor(item.program.id, item, vm) { editing = null }
+        }
+    }
+    rule?.let { entry ->
+        MobileDialog(stringResource(R.string.mobile_rules), { rule = null }) {
+            RuleEditor(vm, entry, null, null) { rule = null }
+            val related = items.filter { it.comment == "EPG自動予約(" + entry.programSearchCondition.keyword + ")" }
+            related.forEach { item ->
+                TextButton(onClick = { editing = item; rule = null }) { Text(item.program.title) }
+            }
+        }
+    }
+    selected?.let { p -> ProgrammeDialog(p, null, stations, true, vm, play, chase) { selected = null } }
+}
+
+@Composable
+internal fun ProgrammeDialog(
+    program: EpgProgram, channel: EpgChannel?, stations: List<Channel>, canReserve: Boolean,
+    reservations: ReserveViewModel, play: (Channel) -> Unit, chase: (RecordedProgram) -> Unit,
+    close: () -> Unit,
+) {
+    val station = stations.find { it.id == program.channel_id || it.displayChannelId == channel?.display_channel_id }
+    val reserved by reservations.reserves.collectAsStateWithLifecycle()
+    val item = reserved.find { it.program.id == program.id }
+    val now = OffsetDateTime.now()
+    val upcoming = OffsetDateTime.parse(program.end_time).isAfter(now)
+    val live = upcoming && !OffsetDateTime.parse(program.start_time).isAfter(now)
+    var page by remember(program.id) { mutableIntStateOf(0) }
+    var chaseError by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+    val unavailable = stringResource(R.string.mobile_empty)
+    MobileDialog(program.title, close) {
+        when (page) {
+            1 -> SingleEditor(program.id, item, reservations, close)
+            2 -> RuleEditor(reservations, null, program, channel, close)
+            else -> {
+                Text((station?.name ?: channel?.name.orEmpty()) + " · " + mobileTime(program.start_time))
+                (program.gguideImageUrl ?: item?.gguideImageUrl)?.let { AsyncImage(it, null, Modifier.fillMaxWidth().heightIn(max = 160.dp)) }
+                if (live && station != null) {
+                    Button(onClick = { close(); play(station) }) { Text(stringResource(R.string.video_play)) }
+                    if (canReserve && item?.isRecordingInProgress == true) {
+                        val records: RecordViewModel = hiltViewModel()
+                        TextButton(onClick = {
+                            scope.launch {
+                                when (val result = records.fetchCurrentRecordingForChannel(station)) {
+                                    is ChaseRecordingLookupResult.Found -> { close(); chase(result.program) }
+                                    is ChaseRecordingLookupResult.Failure -> chaseError = result.failure.message
+                                    ChaseRecordingLookupResult.Unavailable -> chaseError = unavailable
+                                }
+                            }
+                        }) { Text(stringResource(R.string.mobile_play_chase)) }
+                        chaseError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                    }
+                }
+                if (canReserve && upcoming && !program.source.equals("Jellyfin", true) &&
+                    (channel?.capabilities?.recording == true || station?.capabilities?.recording == true || item != null)) {
+                    OutlinedButton(onClick = { page = 1 }) { Text(stringResource(if (item == null) R.string.mobile_record else R.string.mobile_edit)) }
+                    TextButton(onClick = { page = 2 }) { Text(stringResource(R.string.mobile_rules)) }
+                }
+                Text(program.description)
+                program.detail?.forEach { (title, text) -> Text(title, style = MaterialTheme.typography.titleSmall); Text(text) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SingleEditor(id: String, item: ReserveItem?, vm: ReserveViewModel, done: () -> Unit) {
+    var options by remember { mutableStateOf(item?.recordSettings ?: ReserveRecordSettings()) }
+    var before by remember { mutableStateOf(options.startMargin.toString()) }
+    var after by remember { mutableStateOf(options.endMargin.toString()) }
+    var confirm by remember { mutableStateOf(false) }
+    val busy by vm.isSingleReservationSubmitting.collectAsStateWithLifecycle()
+    var error by remember { mutableStateOf<String?>(null) }
+    fun result(outcome: SingleReservationResult) {
+        when (outcome) {
+            SingleReservationResult.Success -> done()
+            is SingleReservationResult.Failure -> error = outcome.failure.message
+            SingleReservationResult.AlreadySubmitting -> Unit
+        }
+    }
+    ToggleRow(stringResource(R.string.mobile_enabled), options.isEnabled) { options = options.copy(isEnabled = it) }
+    Text(stringResource(R.string.mobile_priority))
+    ChoiceStrip((1..5).map(Int::toString), options.priority - 1) { options = options.copy(priority = it + 1) }
+    val modes = listOf("SpecifiedService", "AllServices", "View")
+    Text(stringResource(R.string.mobile_record_mode))
+    ChoiceStrip(listOf(R.string.mobile_one_service, R.string.mobile_all_services, R.string.mobile_view_only).map { stringResource(it) },
+        modes.indexOf(options.recordingMode)) { options = options.copy(recordingMode = modes[it]) }
+    MobileField(before, stringResource(R.string.mobile_start_margin)) { before = it }
+    MobileField(after, stringResource(R.string.mobile_end_margin)) { after = it }
+    error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+    Button(enabled = !busy && before.toIntOrNull() != null && after.toIntOrNull() != null, onClick = {
+        val data = options.copy(startMargin = before.toInt(), endMargin = after.toInt())
+        if (item == null) vm.addReserveWithSettings(id, data, ::result) else vm.updateReservation(item, data, ::result)
+    }) { Text(stringResource(R.string.components_save)) }
+    if (item != null) TextButton(enabled = !busy, onClick = {
+        if (confirm) vm.deleteReservation(item.id, ::result) else confirm = true
+    }) { Text(stringResource(if (confirm) R.string.appstrings_button_delete else R.string.mobile_cancel_record)) }
+}
+
+@Composable
+private fun RuleEditor(
+    vm: ReserveViewModel, rule: ReservationCondition?, program: EpgProgram?, channel: EpgChannel?, done: () -> Unit,
+) {
+    val previous = rule?.programSearchCondition
+    val times = previous?.dateRanges.orEmpty()
+    var keyword by remember { mutableStateOf(previous?.keyword ?: program?.title.orEmpty()) }
+    var exclude by remember { mutableStateOf(previous?.excludeKeyword.orEmpty()) }
+    var enabled by remember { mutableStateOf(previous?.isEnabled ?: true) }
+    var titleOnly by remember { mutableStateOf(previous?.isTitleOnly ?: false) }
+    var fuzzy by remember { mutableStateOf(previous?.isFuzzySearchEnabled ?: false) }
+    var priority by remember { mutableIntStateOf(rule?.recordSettings?.priority ?: 3) }
+    var days by remember { mutableStateOf(if (times.isEmpty()) (0..6).toSet() else times.map { it.startDayOfWeek }.toSet()) }
+    var start by remember { mutableStateOf(times.firstOrNull()?.let { LocalTime.of(it.startHour, it.startMinute).toString() } ?: "00:00") }
+    var end by remember { mutableStateOf(times.firstOrNull()?.let { LocalTime.of(it.endHour, it.endMinute).toString() } ?: "23:59") }
+    var error by remember { mutableStateOf<String?>(null) }
+    var related by remember { mutableStateOf(false) }
+    var deleting by remember { mutableStateOf(false) }
+    val busy by vm.isLoading.collectAsStateWithLifecycle()
+    val fail: (UserFacingFailure) -> Unit = { error = it.message }
+    if (rule != null) ToggleRow(stringResource(R.string.mobile_enabled), enabled) { enabled = it }
+    MobileField(keyword, stringResource(R.string.mobile_keyword)) { keyword = it }
+    MobileField(exclude, stringResource(R.string.mobile_exclude)) { exclude = it }
+    ToggleRow(stringResource(R.string.mobile_title_only), titleOnly) { titleOnly = it }
+    ToggleRow(stringResource(R.string.mobile_fuzzy), fuzzy) { fuzzy = it }
+    Row(Modifier.horizontalScroll(rememberScrollState())) {
+        stringArrayResource(R.array.epg_weekdays_short).forEachIndexed { index, day ->
+            FilterChip(index in days, { days = if (index in days) days - index else days + index }, label = { Text(day) })
+        }
+    }
+    MobileField(start, stringResource(R.string.mobile_start) + " (HH:mm)") { start = it }
+    MobileField(end, stringResource(R.string.mobile_end) + " (HH:mm)") { end = it }
+    Text(stringResource(R.string.mobile_priority))
+    ChoiceStrip((1..5).map(Int::toString), priority - 1) { priority = it + 1 }
+    error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+    val pattern = Regex("([01][0-9]|2[0-3]):[0-5][0-9]")
+    Button(enabled = !busy && keyword.isNotBlank() && days.isNotEmpty() && pattern.matches(start) && pattern.matches(end), onClick = {
+        val from = LocalTime.parse(start)
+        val until = LocalTime.parse(end)
+        if (rule != null) {
+            vm.updateEpgReserve(rule, enabled, keyword, days, from.hour, from.minute, until.hour, until.minute,
+                exclude, titleOnly, rule.programSearchCondition.broadcastType, fuzzy, rule.programSearchCondition.duplicateTitleCheckScope,
+                priority, rule.recordSettings.isEventRelayFollowEnabled, rule.recordSettings.isExactRecordingEnabled, fail, done)
+        } else {
+            val network = channel?.network_id ?: program?.network_id ?: 0
+            val ts = channel?.transport_stream_id ?: if (network in 32736..32742) network else 0
+            vm.addEpgReserve(keyword, network, ts, channel?.service_id ?: program?.service_id ?: 0,
+                days, from.hour, from.minute, until.hour, until.minute, exclude, titleOnly, "All", fuzzy, "None", priority,
+                true, false, fail, done)
+        }
+    }) { Text(stringResource(R.string.components_save)) }
+    if (rule != null) {
+        if (deleting) ToggleRow(stringResource(R.string.mobile_related), related) { related = it }
+        TextButton(enabled = !busy, onClick = {
+            if (deleting) vm.deleteConditionWithCleanup(rule, related, fail, done) else deleting = true
+        }) { Text(stringResource(if (deleting) R.string.appstrings_button_confirm else R.string.appstrings_button_delete)) }
+    }
+}

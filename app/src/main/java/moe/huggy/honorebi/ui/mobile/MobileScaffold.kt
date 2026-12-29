@@ -6,6 +6,13 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.Cast
+import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.ui.Alignment
+import moe.huggy.honorebi.data.BackendCapabilities
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.LiveTv
 import androidx.compose.material.icons.outlined.Tv
@@ -25,19 +32,46 @@ import moe.huggy.honorebi.ui.display.LocalOpenExternalDisplay
 internal enum class MobileDestination(@StringRes val title: Int, val icon: ImageVector) {
     HOME(R.string.home_tab_home, Icons.Outlined.Home),
     LIVE(R.string.home_tab_live, Icons.Outlined.LiveTv),
+    GUIDE(R.string.home_tab_epg, Icons.Outlined.CalendarMonth),
     RECORDINGS(R.string.onair_recordings, Icons.Outlined.VideoLibrary),
+    LIBRARY(R.string.mobile_library, Icons.Outlined.Folder),
+    RESERVATIONS(R.string.mobile_schedule, Icons.Outlined.Schedule),
+    REMOTE(R.string.mobile_remote, Icons.Outlined.Cast),
     SETTINGS(R.string.appstrings_settings_title, Icons.Outlined.Settings),
 }
 
 @Composable
 internal fun MobileScaffold(
-    initial: MobileDestination,
+    capabilities: BackendCapabilities,
     content: @Composable (MobileDestination, (MobileDestination) -> Unit) -> Unit,
 ) {
+    val tabs = buildList {
+        if (capabilities.live) add(MobileDestination.HOME)
+        if (capabilities.live) add(MobileDestination.LIVE)
+        if (capabilities.guide) add(MobileDestination.GUIDE)
+        if (capabilities.recordings) add(MobileDestination.RECORDINGS)
+        add(MobileDestination.LIBRARY)
+    }
+    val initial = if (capabilities.live || capabilities.library) tabs.first() else MobileDestination.SETTINGS
     var selected by rememberSaveable { mutableStateOf(initial) }
+    var parent by rememberSaveable { mutableStateOf(initial) }
+    val auxiliary = listOfNotNull(
+        MobileDestination.RESERVATIONS.takeIf { capabilities.reservations },
+        MobileDestination.REMOTE.takeIf { capabilities.honomi },
+        MobileDestination.SETTINGS,
+    )
+    LaunchedEffect(capabilities) {
+        if (selected !in tabs && selected !in auxiliary) selected = initial
+        if (parent !in tabs) parent = initial
+    }
+    fun open(page: MobileDestination) {
+        if (selected in tabs) parent = selected
+        selected = page
+    }
+    fun back() { selected = if (selected in auxiliary && parent in tabs) parent else initial }
     val pages = rememberSaveableStateHolder()
     val openDisplay = LocalOpenExternalDisplay.current
-    BackHandler(selected != initial) { selected = initial }
+    BackHandler(selected != initial || (selected in auxiliary && parent in tabs)) { back() }
     BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding()) {
         val rail = maxWidth >= 600.dp
         Row(Modifier.fillMaxSize()) {
@@ -46,10 +80,10 @@ internal fun MobileScaffold(
                     modifier = Modifier.verticalScroll(rememberScrollState()),
                     windowInsets = WindowInsets(0),
                 ) {
-                    MobileDestination.entries.forEach { page ->
+                    tabs.forEach { page ->
                         NavigationRailItem(
                             selected = selected == page,
-                            onClick = { selected = page },
+                            onClick = { open(page) },
                             icon = { Icon(page.icon, contentDescription = null) },
                             label = { Text(stringResource(page.title)) },
                         )
@@ -64,26 +98,32 @@ internal fun MobileScaffold(
                 }
             }
             Column(Modifier.weight(1f).fillMaxHeight()) {
-                Box(Modifier.weight(1f).fillMaxWidth()) {
-                    pages.SaveableStateProvider(selected.name) {
-                        content(selected) { selected = it }
+                Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (selected in auxiliary && parent in tabs) IconButton(onClick = ::back) {
+                        Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.mobile_back))
+                    }
+                    Text(stringResource(if (selected == MobileDestination.HOME) R.string.app_name else selected.title),
+                        Modifier.weight(1f).padding(start = 12.dp), style = MaterialTheme.typography.titleMedium)
+                    auxiliary.filterNot { it == selected }.forEach { page ->
+                        IconButton(onClick = { open(page) }) { Icon(page.icon, stringResource(page.title)) }
+                    }
+                    if (!rail && openDisplay != null) IconButton(onClick = openDisplay) {
+                        Icon(Icons.Outlined.Tv, stringResource(R.string.output_start))
                     }
                 }
-                if (!rail) {
+                Box(Modifier.weight(1f).fillMaxWidth()) {
+                    pages.SaveableStateProvider(selected.name) {
+                        content(selected, ::open)
+                    }
+                }
+                if (!rail && tabs.size > 1) {
                     NavigationBar(windowInsets = WindowInsets(0)) {
-                        MobileDestination.entries.forEach { page ->
+                        tabs.forEach { page ->
                             NavigationBarItem(
                                 selected = selected == page,
-                                onClick = { selected = page },
+                                onClick = { open(page) },
                                 icon = { Icon(page.icon, contentDescription = null) },
                                 label = { Text(stringResource(page.title)) },
-                            )
-                        }
-                        if (openDisplay != null) {
-                            NavigationBarItem(
-                                selected = false, onClick = openDisplay,
-                                icon = { Icon(Icons.Outlined.Tv, contentDescription = null) },
-                                label = { Text(stringResource(R.string.output_start)) },
                             )
                         }
                     }

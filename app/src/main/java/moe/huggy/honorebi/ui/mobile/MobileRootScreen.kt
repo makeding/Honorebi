@@ -19,6 +19,7 @@ import com.beeregg2001.komorebi.R
 import com.beeregg2001.komorebi.data.profile.UserProfile
 import com.beeregg2001.komorebi.media.RootSystemMediaSessionHost
 import com.beeregg2001.komorebi.media.session.PlaybackPhase
+import com.beeregg2001.komorebi.media.session.PlaybackTarget
 import com.beeregg2001.komorebi.media.session.PlaybackSwitchReason
 import com.beeregg2001.komorebi.navigation.PlaybackOpenRequest
 import com.beeregg2001.komorebi.ui.main.*
@@ -71,7 +72,7 @@ internal fun MobileRootScreen(
                 else -> MobileDisplayHost(promptBlocked = showTvPrompt || isInOsPip) {
                     MobileProfileGate(hiltViewModel()) { profile ->
                         MobileContent(
-                            settings, profile, ready.isSettingsInitialized, deepLinkRequests,
+                            settings, profile, deepLinkRequests,
                             isInOsPip, dismissPip, onPipState, onPipActions,
                         )
                     }
@@ -102,7 +103,6 @@ internal fun MobileRootScreen(
 private fun MobileContent(
     settings: SettingsViewModel,
     profile: UserProfile,
-    configured: Boolean,
     deepLinkRequests: Flow<PlaybackOpenRequest>,
     isInOsPip: Boolean,
     dismissPip: Flow<Unit>,
@@ -112,7 +112,7 @@ private fun MobileContent(
 ) {
     val root = rememberMainRootState()
     val playback = root.playbackState
-    val backend by settings.configuredBackend.collectAsStateWithLifecycle(initialValue = null)
+    val capabilities = settings.mobileCapabilities.collectAsStateWithLifecycle(initialValue = null).value ?: return
     val context = LocalContext.current
     val revision by settings.dataRefreshRevision.collectAsStateWithLifecycle()
     val wake = rememberAppWakeState(channels::setAppAwake)
@@ -120,9 +120,8 @@ private fun MobileContent(
     val network by rememberNetworkConnectionStatus(wake.isAwake, wake.generation) { physicalRecovery = true }
     var previousTransport by remember { mutableStateOf(network.transport) }
     val reconnect = remember { NetworkReconnectGate() }
-    if (backend == null) return
-    val available = configured && backend != "TIF"
-    val home: HomeViewModel? = if (available) hiltViewModel() else null
+    val available = capabilities.live
+    val home: HomeViewModel? = if (available || playback.isPlaybackActive) hiltViewModel() else null
     LaunchedEffect(available, wake.isAwake, wake.generation, network, physicalRecovery) {
         channels.setNetworkAvailable(network.isAvailable)
         val recheck = reconnect.shouldRecheck(network.isAvailable, available, wake.isAwake, wake.generation)
@@ -134,11 +133,11 @@ private fun MobileContent(
                 physicalRecovery || switchedTransport -> {
                     physicalRecovery = false
                     channels.onPhysicalNetworkRestored()
-                    home?.refreshHomeData()
+                    if (capabilities.recordings) home?.refreshHomeData()
                 }
                 recheck -> {
                     channels.refreshAfterRecovery()
-                    home?.refreshHomeData()
+                    if (capabilities.recordings) home?.refreshHomeData()
                 }
                 else -> {
                     channels.resumeInterruptedRefreshes()
@@ -150,7 +149,7 @@ private fun MobileContent(
     LaunchedEffect(revision) {
         if (revision > 0 && available) {
             channels.refreshChannelsForOpen()
-            home?.refreshHomeData()
+            if (capabilities.recordings) home?.refreshHomeData()
         }
     }
     val grouped by channels.groupedChannels.collectAsStateWithLifecycle()
@@ -204,14 +203,26 @@ private fun MobileContent(
     Box(Modifier.fillMaxSize()) {
         if (!isInOsPip && (!playback.isPlaybackActive || playback.isMiniPlayerMode)) {
             navigation.SaveableStateProvider("catalogue") {
-                MobileScaffold(initial = if (available) MobileDestination.HOME else MobileDestination.SETTINGS) { page, select ->
+                MobileScaffold(capabilities) { page, select ->
                     when {
                         page == MobileDestination.SETTINGS -> MobileSettings(settings, profile) { select(MobileDestination.HOME) }
+                        page == MobileDestination.LIBRARY -> MobileLibrary(capabilities, settings, profile, playback)
+                        page == MobileDestination.REMOTE -> MobileRemote(playback)
+                        page == MobileDestination.GUIDE && capabilities.guide -> MobileGuide(
+                            onAir.values.flatten(), capabilities.reservations,
+                            { playback.enterLive(it) }, { playback.enterRecorded(it, 0L) },
+                        )
+                        page == MobileDestination.RESERVATIONS && capabilities.reservations -> MobileReservations(
+                            onAir.values.flatten(), capabilities.extras, { playback.enterLive(it) }, { playback.enterRecorded(it, 0L) },
+                        )
+                        page == MobileDestination.RECORDINGS && capabilities.recordings -> MobileRecordings(
+                            capabilities, settings, ::playRecording,
+                        )
                         !available -> MobileMessage(R.string.appstrings_setup_required_message, R.string.onair_open_connection_settings) {
                             select(MobileDestination.SETTINGS)
                         }
                         page == MobileDestination.HOME && home != null -> MobileHome(
-                            home, channels, settings, onAir, history, recent, network.isAvailable,
+                            home, channels, settings, onAir, history, recent, network.isAvailable, capabilities.recordings,
                             onLive = { playback.enterLive(it) }, onRecording = ::playRecording, select = select,
                         )
                         else -> MobileCatalogue(
@@ -226,13 +237,22 @@ private fun MobileContent(
         if (playback.isPlaybackActive && home != null) {
             val deepTv by settings.deepTvFeatureSettings.collectAsStateWithLifecycle()
             val backgroundMode = deepTv.backgroundPlaybackMode
-            val backgroundAudio = backgroundMode == BackgroundPlaybackMode.AUDIO_ONLY
+            val mediaType = when (playback.session.renderPlaybackTarget) {
+                is PlaybackTarget.Live -> "Live"
+                is PlaybackTarget.Recorded -> "Recorded"
+                is PlaybackTarget.Jellyfin -> "Jellyfin"
+                is PlaybackTarget.JellyfinAudio -> "JellyfinAudio"
+                is PlaybackTarget.Smb -> "Smb"
+                PlaybackTarget.None -> "Idle"
+            }
+            val audio = playback.jellyfinAudioPlayback != null
+            val backgroundAudio = audio || backgroundMode == BackgroundPlaybackMode.AUDIO_ONLY
             var playing by remember { mutableStateOf(false) }
             var canSeek by remember { mutableStateOf(false) }
             MainRootOsPipEffects(
                 state = root, homeViewModel = home, defaultSystemChannel = null,
                 isInOsPip = isInOsPip, osPipDismissEvents = dismissPip,
-                isOsPipEligible = true, osPipAutoEnter = backgroundMode == BackgroundPlaybackMode.PIP,
+                isOsPipEligible = !audio, osPipAutoEnter = backgroundMode == BackgroundPlaybackMode.PIP,
                 effectivePipIsPlaying = playing, systemPlaybackCanSeek = canSeek,
                 onOsPipStateChanged = onPipState,
             )
@@ -242,8 +262,10 @@ private fun MobileContent(
             val remote: RemoteControlViewModel = hiltViewModel()
             RootSystemMediaSessionHost(
                 playbackSessionEpoch = playback.session.playbackSessionEpoch,
-                remoteContentType = if (playback.livePlayback != null) "Live" else "Recorded",
+                remoteContentType = mediaType,
                 remoteSeriesId = playback.recordedPlayback?.program?.seriesId,
+                displayChannelId = playback.livePlayback?.channel?.displayChannelId,
+                recordedProgramId = playback.recordedPlayback?.program?.id,
                 isPlaybackSwitching = playback.session.playbackPhase is PlaybackPhase.Switching,
                 remoteControlClient = remote.client,
                 jellyfinRemoteControlClient = remote.jellyfinClient,
@@ -251,7 +273,8 @@ private fun MobileContent(
                 backgroundAudioPlaybackEnabled = backgroundAudio,
                 isDeviceInteractive = wake.isInteractive || backgroundAudio,
                 isBackgroundAudioPlaybackEnabledNow = {
-                    playback.isPlaybackActive && settings.deepTvFeatureSettings.value.backgroundPlaybackMode == BackgroundPlaybackMode.AUDIO_ONLY
+                    playback.isPlaybackActive && (playback.jellyfinAudioPlayback != null ||
+                        settings.deepTvFeatureSettings.value.backgroundPlaybackMode == BackgroundPlaybackMode.AUDIO_ONLY)
                 },
                 currentPlaybackEpochNow = { playback.session.playbackSessionEpoch },
                 currentSeriesIdNow = { playback.recordedPlayback?.program?.seriesId },

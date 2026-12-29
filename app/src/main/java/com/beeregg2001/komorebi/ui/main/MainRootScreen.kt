@@ -609,6 +609,8 @@ fun MainRootScreen(
                     playbackSessionEpoch = state.playbackState.session.playbackSessionEpoch,
                     remoteContentType = resolveRemoteContentType(),
                     remoteSeriesId = state.playbackState.recordedPlayback?.program?.seriesId,
+                    displayChannelId = state.playbackState.livePlayback?.channel?.displayChannelId,
+                    recordedProgramId = state.playbackState.recordedPlayback?.program?.id,
                     isPlaybackSwitching = state.playbackState.session.playbackPhase is PlaybackPhase.Switching,
                     remoteControlClient = remoteControlViewModel.client,
                     jellyfinRemoteControlClient = remoteControlViewModel.jellyfinClient,

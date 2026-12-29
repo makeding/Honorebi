@@ -1,5 +1,9 @@
 package moe.huggy.honorebi.ui.mobile
 
+import androidx.activity.compose.LocalActivity
+import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.platform.LocalView
+import androidx.core.view.WindowCompat
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
@@ -13,6 +17,15 @@ import com.beeregg2001.komorebi.ui.theme.ProvideKomorebiPalette
 internal fun MobileTheme(theme: AppTheme, content: @Composable () -> Unit) {
     ProvideKomorebiPalette(theme) {
         val colors = KomorebiTheme.colors
+        val window = LocalActivity.current?.window
+        val view = LocalView.current
+        SideEffect {
+            if (window != null) {
+                val controller = WindowCompat.getInsetsController(window, view)
+                controller.isAppearanceLightStatusBars = !colors.isDark
+                controller.isAppearanceLightNavigationBars = !colors.isDark
+            }
+        }
         val scheme = remember(colors) {
             val base = if (colors.isDark) darkColorScheme() else lightColorScheme()
             base.copy(

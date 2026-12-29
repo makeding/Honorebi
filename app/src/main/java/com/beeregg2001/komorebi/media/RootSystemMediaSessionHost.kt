@@ -118,6 +118,8 @@ fun RootSystemMediaSessionHost(
     playbackSessionEpoch: Long?,
     remoteContentType: String,
     remoteSeriesId: Int? = null,
+    displayChannelId: String? = null,
+    recordedProgramId: Int? = null,
     isPlaybackSwitching: Boolean,
     remoteControlClient: HonomiRemoteControlClient,
     jellyfinRemoteControlClient: JellyfinRemoteControlClient,
@@ -165,6 +167,8 @@ fun RootSystemMediaSessionHost(
     }
     val currentContentType by rememberUpdatedState(remoteContentType)
     val currentSeriesId by rememberUpdatedState(remoteSeriesId)
+    val channelId by rememberUpdatedState(displayChannelId)
+    val recordingId by rememberUpdatedState(recordedProgramId)
     val currentPlaybackSwitching by rememberUpdatedState(isPlaybackSwitching)
     val currentBackgroundAudioEnabled by rememberUpdatedState(backgroundAudioPlaybackEnabled)
     val currentIsDeviceInteractive by rememberUpdatedState(isDeviceInteractive)
@@ -203,6 +207,8 @@ fun RootSystemMediaSessionHost(
         val sleepTimerState = sleepTimerManager?.state?.value
         remoteControlClient.sendState(
             contentType = if (state == null) "Idle" else liveContentType,
+            displayChannelId = channelId,
+            recordedProgramId = recordingId.takeUnless { livePlaybackSwitching },
             title = state?.title,
             subtitle = state?.subtitle,
             artworkUrl = state?.artworkUrl,

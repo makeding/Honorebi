@@ -49,12 +49,13 @@ internal fun MobilePlaybackLayout(
     val view = LocalView.current
     val window = LocalActivity.current?.window
     val layoutDirection = LocalLayoutDirection.current
+    val audio = target is PlaybackTarget.JellyfinAudio
     val mini = playback.isMiniPlayerMode && !osPip
     val list = rememberLazyListState()
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val landscapePhone = maxWidth > maxHeight && maxHeight < 600.dp
         var expanded by remember(landscapePhone) { mutableStateOf(landscapePhone) }
-        val full = !mini && (expanded || osPip)
+        val full = !mini && (audio || expanded || osPip)
         val split = !full && !mini && maxWidth >= 840.dp
         val inset = WindowInsets.safeDrawing.asPaddingValues()
         val top = inset.calculateTopPadding()
@@ -62,12 +63,13 @@ internal fun MobilePlaybackLayout(
         val bodyWidth = maxWidth - inset.calculateLeftPadding(layoutDirection) - inset.calculateRightPadding(layoutDirection)
         val bodyHeight = maxHeight - top - bottom
         val width = when {
+            audio -> bodyWidth
             full -> maxWidth
             mini -> minOf(232.dp, bodyWidth * .55f)
             split -> bodyWidth * .60f
             else -> bodyWidth
         }
-        val height = if (full) maxHeight else minOf(width * 9 / 16, bodyHeight * if (split) .85f else .56f)
+        val height = if (audio && mini) 76.dp else if (full) maxHeight else minOf(width * 9 / 16, bodyHeight * if (split) .85f else .56f)
         val mode = MobilePlayerMode(
             fullScreen = full, mini = mini, osPip = osPip,
             toggleFullScreen = { expanded = !expanded },
@@ -78,19 +80,19 @@ internal fun MobilePlaybackLayout(
         BackHandler(!osPip) {
             when {
                 mini -> mode.close()
-                full -> expanded = false
+                full && !audio -> expanded = false
                 else -> mode.minimize()
             }
         }
-        DisposableEffect(view, window, full, osPip) {
+        DisposableEffect(view, window, full, audio, osPip) {
             val bars = window?.let { WindowCompat.getInsetsController(it, view) }
             val previous = bars?.systemBarsBehavior
-            if (full && !osPip) {
+            if (full && !audio && !osPip) {
                 bars?.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
                 bars?.hide(WindowInsetsCompat.Type.systemBars())
             }
             onDispose {
-                if (full && !osPip) {
+                if (full && !audio && !osPip) {
                     bars?.show(WindowInsetsCompat.Type.systemBars())
                     if (previous != null) bars.systemBarsBehavior = previous
                 }
@@ -147,17 +149,34 @@ internal fun MobilePlaybackLayout(
                             modifier = Modifier.clickable(enabled = recording.isPlayableForBrowse()) { onRecording(recording) },
                         )
                     }
+                } else if (target is PlaybackTarget.Jellyfin) {
+                    val current = target.episodes.find { it.id == playback.returnState.lastPlayedJellyfinItemId } ?: target.item
+                    item {
+                        Text(current.name, style = MaterialTheme.typography.titleLarge)
+                        current.overview?.let { Text(it) }
+                    }
+                    items(target.episodes) { episode ->
+                        ListItem(headlineContent = { Text(episode.name) },
+                            modifier = Modifier.clickable(enabled = episode.id != current.id) {
+                                playback.enterJellyfin(episode, target.episodes)
+                            })
+                    }
+                } else if (target is PlaybackTarget.Smb) {
+                    item { Text(target.item.name, style = MaterialTheme.typography.titleLarge) }
                 }
             }
         }
         // Always one composition site for the media host, even during rotation and PiP.
         val placement = when {
+            audio && mini -> Modifier.align(Alignment.BottomCenter).padding(inset).padding(bottom = if (maxWidth < 600.dp) 80.dp else 0.dp)
+            audio -> Modifier.fillMaxSize().padding(inset)
             full -> Modifier.fillMaxSize()
             mini -> Modifier.align(Alignment.BottomEnd).padding(inset).padding(end = 12.dp, bottom = 92.dp)
             split -> Modifier.align(Alignment.CenterStart).padding(inset)
             else -> Modifier.align(Alignment.TopStart).padding(inset)
         }
-        Box(placement.size(width, height).background(Color.Black)) {
+        Box(placement.size(width, height).background(Color.Black)
+            .then(if (full && !audio) Modifier else Modifier.consumeWindowInsets(inset))) {
             CompositionLocalProvider(LocalMobilePlayer provides mode) { player() }
         }
     }

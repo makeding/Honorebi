@@ -49,6 +49,7 @@ internal fun MobileHome(
     history: List<KonomiHistoryProgram>,
     recent: List<RecordedProgram>,
     online: Boolean,
+    allowRecordings: Boolean,
     onLive: (Channel) -> Unit,
     onRecording: (RecordedProgram) -> Unit,
     select: (MobileDestination) -> Unit,
@@ -75,15 +76,16 @@ internal fun MobileHome(
         channels.startPolling()
         onDispose { channels.stopPolling() }
     }
-    LaunchedEffect(home, sections.showRecentRecordings) {
+    LaunchedEffect(home, sections.showRecentRecordings, allowRecordings) {
+        if (!allowRecordings) return@LaunchedEffect
         home.refreshHomeDataIfStale()
         if (sections.showRecentRecordings) channels.fetchRecentRecordings()
     }
     LaunchedEffect(stations.map { it.id }) { channels.prefetchChannelLogoUrls(stations) }
     fun refresh() {
         channels.fetchChannels()
-        if (sections.showRecentRecordings) channels.fetchRecentRecordings()
-        home.refreshHomeData()
+        if (allowRecordings && sections.showRecentRecordings) channels.fetchRecentRecordings()
+        if (allowRecordings) home.refreshHomeData()
     }
     @Composable
     fun RecordingStrip(programs: List<RecordedProgram>) {
@@ -115,7 +117,7 @@ internal fun MobileHome(
         item {
             Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 HonorebiMark(Modifier.size(36.dp))
-                Text(stringResource(R.string.app_name), Modifier.weight(1f).padding(start = 12.dp), style = MaterialTheme.typography.headlineSmall)
+                Text(stringResource(R.string.home_tab_home), Modifier.weight(1f).padding(start = 12.dp), style = MaterialTheme.typography.headlineSmall)
                 IconButton(onClick = ::refresh, enabled = !loading) {
                     Icon(Icons.Outlined.Refresh, stringResource(R.string.appstrings_button_retry))
                 }
@@ -126,7 +128,7 @@ internal fun MobileHome(
                 trailingContent = { TextButton(onClick = ::refresh) { Text(stringResource(R.string.home_retry)) } },
             )
         }
-        if (sections.showHistory && resume.isNotEmpty()) item("resume") {
+        if (allowRecordings && sections.showHistory && resume.isNotEmpty()) item("resume") {
             SectionTitle(R.string.mobile_resume)
             RecordingStrip(resume)
         }
@@ -151,11 +153,11 @@ internal fun MobileHome(
                 }
             }
         }
-        if (sections.showRecentRecordings && recent.isNotEmpty()) item("recordings") {
+        if (allowRecordings && sections.showRecentRecordings && recent.isNotEmpty()) item("recordings") {
             SectionTitle(R.string.home_section_4) { select(MobileDestination.RECORDINGS) }
             RecordingStrip(recent)
         }
-        if (sections.showPickup && picks.isNotEmpty()) {
+        if (allowRecordings && sections.showPickup && picks.isNotEmpty()) {
             item { SectionTitle(R.string.mobile_picks) }
             items(picks) { (program, name) ->
                 ListItem(

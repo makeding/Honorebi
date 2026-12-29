@@ -402,6 +402,8 @@ class HonomiRemoteControlClient @Inject constructor(
     /** 現在の再生状態を HonomiTV の接続先選択・操作メニューへ通知する。 */
     fun sendState(
         contentType: String,
+        displayChannelId: String? = null,
+        recordedProgramId: Int? = null,
         title: String? = null,
         subtitle: String? = null,
         artworkUrl: String? = null,
@@ -469,6 +471,8 @@ class HonomiRemoteControlClient @Inject constructor(
                 addNHKExclusionState(this)
                 add("source_command_result", sourceCommandResult)
                 addProperty("content_type", contentType)
+                if (contentType == "Live") displayChannelId?.let { addProperty("display_channel_id", it) }
+                if (contentType == "Recorded") recordedProgramId?.let { addProperty("recorded_program_id", it) }
                 title?.let { addProperty("title", it) }
                 subtitle?.let { addProperty("subtitle", it) }
                 artworkUrl?.let { addProperty("artwork_url", it) }

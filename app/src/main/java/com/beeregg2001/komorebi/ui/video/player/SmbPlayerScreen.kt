@@ -164,6 +164,7 @@ private fun SmbPlayerContent(
     saveHistory: Boolean = true,
     onPlayNextEpisode: (SmbItem) -> Unit,
 ) {
+    val mobile = moe.huggy.honorebi.ui.mobile.LocalMobilePlayer.current
     val state = rememberVideoPlayerState()
     var isScreenOff by rememberPlayerScreenOffState(isPiPMode)
     val fence = remember(metadata.stableId) {
@@ -300,7 +301,7 @@ private fun SmbPlayerContent(
         state.crop.mode,
         isPiPMode,
     ) {
-        if (isPiPMode || state.crop.mode != PlayerCropMode.HIDDEN || anySubtitleOverlayOpen || showNextEpisodeCountdown) return@LaunchedEffect
+        if (mobile != null || isPiPMode || state.crop.mode != PlayerCropMode.HIDDEN || anySubtitleOverlayOpen || showNextEpisodeCountdown) return@LaunchedEffect
         withFrameNanos { }
         when {
             isProgramInfoOpen -> programInfoCloseFocusRequester.safeRequestFocusWithRetry(
@@ -801,7 +802,7 @@ private fun SmbPlayerContent(
     )
     PlayerScreenOffVideoTrackEffect(player = player, isScreenOff = isScreenOff)
 
-    BackHandler(enabled = !isPiPMode && sourceRequest != PlaybackSourceRequest.Ready) {
+    BackHandler(enabled = mobile == null && !isPiPMode && sourceRequest != PlaybackSourceRequest.Ready) {
         onBackPressed()
     }
     Box(
@@ -809,6 +810,7 @@ private fun SmbPlayerContent(
             .fillMaxSize()
             .background(Color.Black)
             .onPreviewKeyEvent { event ->
+                if (mobile != null) return@onPreviewKeyEvent false
                 val allowWhileLoading = sourceRequest is PlaybackSourceRequest.Pending &&
                     !isSubOverlayOpen && !showNextEpisodeCountdown &&
                     state.crop.mode == PlayerCropMode.HIDDEN &&
@@ -906,6 +908,55 @@ private fun SmbPlayerContent(
                 obstacles = subtitleAvoidanceObstacles,
                 progress = subtitleAvoidanceProgress, modifier = Modifier.fillMaxSize(),
             )
+        }
+        if (mobile != null) {
+            val chaptersVm: com.beeregg2001.komorebi.viewmodel.SmbViewModel = androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel()
+            val server = com.beeregg2001.komorebi.ui.video.smb.SmbImageFetcher.findMatchingSmbServer(item.path, smbServers)
+            val mobileChapters by androidx.compose.runtime.produceState(
+                initialValue = emptyList<com.beeregg2001.komorebi.data.model.ChapterInfo>(),
+                key1 = item.path, key2 = server, key3 = durationMs > 0L,
+            ) {
+                if (server != null && durationMs > 0L) value = chaptersVm.loadChaptersForSmbItem(item, server, durationMs / 1000.0)
+            }
+            moe.huggy.honorebi.ui.mobile.MobilePlayerControls(
+                mode = mobile, player = player, title = displayMetadata.title,
+                buffering = buffering || sourceRequest is PlaybackSourceRequest.Pending,
+                failure = (sourceRequest as? PlaybackSourceRequest.Failed)?.failure?.message,
+                retry = retry@{
+                    val failure = (sourceRequest as? PlaybackSourceRequest.Failed)?.failure ?: return@retry
+                    if (!recoveryPolicy.beginManualRetry()) return@retry
+                    positionMs = currentPositionMs(player, positionMs)
+                    sourceRequest = PlaybackSourceRequest.Pending(failure)
+                    buffering = true
+                    player.seekTo(positionMs)
+                    player.prepare()
+                    player.playWhenReady = true
+                },
+                subtitles = state.isSubtitleEnabled, toggleSubtitles = {
+                    state.isSubtitleEnabled = !state.isSubtitleEnabled
+                    settingsViewModel.updateSmbSubtitleEnabled(state.isSubtitleEnabled)
+                },
+                durationMs = durationMs, position = { currentPositionMs(player, positionMs) },
+                seek = { player.seekTo(smbSeekTarget(it, durationMs)) },
+                more = {
+                    moe.huggy.honorebi.ui.mobile.MobileMediaTools(
+                        player, state.currentSpeed, { speed ->
+                            state.currentSpeed = speed
+                            player.setPlaybackSpeed(speed)
+                            settingsViewModel.updateVideoPlaybackSpeed(speed)
+                        },
+                        allSmbSubtitleTracks.map { it.label },
+                        onSubtitle = { index ->
+                            selectedSmbSubtitleId = allSmbSubtitleTracks[index].id
+                            state.isSubtitleEnabled = true
+                            settingsViewModel.updateSmbSubtitleEnabled(true)
+                        },
+                        chapters = mobileChapters,
+                        next = nextEpisodeItem?.let { playNextEpisodeNow },
+                    )
+                },
+            )
+            return@Box
         }
         SmbWallClock(
             timeFormat = timeFormat, clockMode = playerClockMode,

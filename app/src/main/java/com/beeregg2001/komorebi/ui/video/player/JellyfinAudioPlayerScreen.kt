@@ -684,6 +684,30 @@ fun JellyfinAudioPlayerScreen(
         ),
     )
 
+    val mobile = moe.huggy.honorebi.ui.mobile.LocalMobilePlayer.current
+    if (mobile != null) {
+        moe.huggy.honorebi.ui.mobile.MobileMusic(
+            mode = mobile, queue = queue, index = safeIndex, playing = isPlaying,
+            position = positionMs, duration = durationMs, artwork = artworkUrl, headers = artworkHeaders,
+            lyrics = effectiveLyrics, favorite = isCurrentFavorite, shuffle = isShuffled, repeat = repeatModeName,
+            karaoke = isKaraokeMode, toggleKaraoke = {
+                autoKaraokeDoneForSession = true
+                isKaraokeMode = !isKaraokeMode
+            },
+            toggleVariant = audioVariant?.item?.let { variant ->
+                {
+                    variantPlayWhenReady = player.playWhenReady
+                    onSwitchVariant(variant, currentAudioPositionMs(player, positionMs))
+                }
+            },
+            toggle = togglePlayPause, previous = handlePreviousTrack, next = handleNextTrack, seek = seekToMs,
+            select = onSelectTrackIndex, cycleRepeat = onCycleRepeat, toggleShuffle = onToggleShuffle,
+            toggleFavorite = { viewModel.toggleFavorite(currentTrack, onShowToast) },
+            save = { name -> viewModel.saveQueueAsPlaylist(name, queue) },
+            error = activeError, retry = { playerError = null; viewModel.loadTrack(currentTrack, positionMs) },
+        )
+        return
+    }
     val handleAudioBack: () -> Unit = {
         when {
             isScreenOff -> isScreenOff = false

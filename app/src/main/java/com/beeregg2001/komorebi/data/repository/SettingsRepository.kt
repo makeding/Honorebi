@@ -441,6 +441,16 @@ class SettingsRepository @Inject constructor(
         val JELLYFIN_CUSTOM_HEADER_PROFILE_ID = stringPreferencesKey("jellyfin_custom_header_profile_id")
     }
 
+    internal val mobileCapabilities = context.dataStore.data.map { prefs ->
+        moe.huggy.honorebi.data.BackendCapabilities(
+            backend = prefs.resolvedBackendType(),
+            primary = prefs.isPrimaryBackendConfigured(),
+            jellyfin = prefs.toJellyfinSettingsSnapshot().isReady,
+            smb = prefs.visibleSmbServers().isNotEmpty(),
+            honomi = ConnectionSource.KONOMITV in prefs.configuredConnectionSources(),
+        )
+    }
+
     val isInitialized: Flow<Boolean> = context.dataStore.data
         .map { preferences ->
             preferences.isPrimaryBackendConfigured() || preferences.toJellyfinSettingsSnapshot().isReady

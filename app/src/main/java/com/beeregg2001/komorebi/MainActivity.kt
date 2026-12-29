@@ -22,6 +22,7 @@ import android.view.MotionEvent
 import android.annotation.SuppressLint
 import androidx.appcompat.app.AppCompatActivity
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.annotation.RequiresApi
 import androidx.core.content.ContextCompat
@@ -159,6 +160,7 @@ class MainActivity : AppCompatActivity() {
         setTheme(R.style.Theme_Komorebi)
         super.onCreate(savedInstanceState)
         useTvUi = television || savedInstanceState?.getBoolean("useTvUi") == true
+        if (!useTvUi) enableEdgeToEdge()
         tvPromptHandled = savedInstanceState?.getBoolean("tvPromptHandled") == true
         showTvPrompt = savedInstanceState?.getBoolean("showTvPrompt") == true
         if (television) {

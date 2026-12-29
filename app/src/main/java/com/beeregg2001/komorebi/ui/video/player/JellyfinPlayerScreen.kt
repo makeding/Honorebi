@@ -255,6 +255,7 @@ private fun JellyfinPlayerContent(
 ) {
     val context = LocalContext.current
     val colors = KomorebiTheme.colors
+    val mobile = moe.huggy.honorebi.ui.mobile.LocalMobilePlayer.current
     val state = rememberVideoPlayerState()
 
     val timeFormat by settingsViewModel.timeFormat.collectAsStateWithLifecycle()
@@ -716,7 +717,7 @@ private fun JellyfinPlayerContent(
         state.crop.mode,
         isPiPMode,
     ) {
-        if (isPiPMode || state.crop.mode != PlayerCropMode.HIDDEN || showNextEpisodeCountdown) return@LaunchedEffect
+        if (mobile != null || isPiPMode || state.crop.mode != PlayerCropMode.HIDDEN || showNextEpisodeCountdown) return@LaunchedEffect
         withFrameNanos { }
         when {
             activeError != null -> errorRetryFocusRequester.safeRequestFocusWithRetry(
@@ -754,7 +755,7 @@ private fun JellyfinPlayerContent(
         }
     }
 
-    BackHandler(enabled = !isPiPMode) {
+    BackHandler(enabled = mobile == null && !isPiPMode) {
         when {
             state.crop.mode != PlayerCropMode.HIDDEN -> closeRecordedLCrop(state)
             isTrackPanelOpen -> isTrackPanelOpen = false
@@ -772,6 +773,7 @@ private fun JellyfinPlayerContent(
             .fillMaxSize()
             .background(Color.Black)
             .onPreviewKeyEvent { event ->
+                if (mobile != null) return@onPreviewKeyEvent false
                 val allowWhileLoading = !isReady && activeError == null && !isSubOverlayOpen &&
                     !showNextEpisodeCountdown && state.crop.mode == PlayerCropMode.HIDDEN &&
                     (event.nativeKeyEvent.keyCode == KeyEvent.KEYCODE_DPAD_UP ||
@@ -851,6 +853,40 @@ private fun JellyfinPlayerContent(
                 obstacles = subtitleAvoidanceObstacles,
                 progress = subtitleAvoidanceProgress, modifier = Modifier.fillMaxSize(),
             )
+        }
+
+        if (mobile != null) {
+            moe.huggy.honorebi.ui.mobile.MobilePlayerControls(
+                mode = mobile, player = player, title = displayTitle, buffering = isResolving || isBuffering,
+                failure = activeError, retry = {
+                    playerError = null
+                    jellyfinPlayerViewModel.resolvePlayback(item, positionMs)
+                },
+                subtitles = state.isSubtitleEnabled, toggleSubtitles = toggleSubtitleTrack,
+                durationMs = durationMs, position = { currentPositionMs(player, positionMs) },
+                seek = { player.seekTo(it) },
+                more = {
+                    moe.huggy.honorebi.ui.mobile.MobileMediaTools(
+                        player, state.currentSpeed, { speed ->
+                            state.currentSpeed = speed
+                            player.setPlaybackSpeed(speed)
+                            settingsViewModel.updateVideoPlaybackSpeed(speed)
+                        },
+                        textGroups.mapIndexed { index, group ->
+                            val format = group.mediaTrackGroup.getFormat(0)
+                            format.label ?: format.language ?: (index + 1).toString()
+                        },
+                        onSubtitle = { index ->
+                            subtitleCues = emptyList()
+                            state.isSubtitleEnabled = true
+                            player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+                                .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
+                                .setOverrideForType(TrackSelectionOverride(textGroups[index].mediaTrackGroup, 0)).build()
+                        },
+                    )
+                },
+            )
+            return@Box
         }
 
         if (showControls && !isSubOverlayOpen && state.crop.mode == PlayerCropMode.HIDDEN && !isPiPMode && activeError == null) {

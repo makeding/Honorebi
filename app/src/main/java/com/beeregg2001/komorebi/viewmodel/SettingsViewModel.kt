@@ -198,6 +198,7 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch { honomiAuthRepository.get().logout() }
     }
 
+    val mobileCapabilities = settingsRepository.mobileCapabilities
     val configuredBackend = settingsRepository.backendType
     val backendType: StateFlow<String> = configuredBackend.stateIn(
         viewModelScope,

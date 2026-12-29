@@ -44,13 +44,14 @@ internal fun MobilePlayerControls(
     buffering: Boolean,
     failure: String?,
     retry: () -> Unit,
-    qualities: List<StreamQuality>,
-    quality: StreamQuality,
-    selectQuality: (StreamQuality) -> Unit,
+    qualities: List<StreamQuality> = emptyList(),
+    quality: StreamQuality? = null,
+    selectQuality: ((StreamQuality) -> Unit)? = null,
     subtitles: Boolean,
     toggleSubtitles: () -> Unit,
-    comments: Boolean,
-    toggleComments: () -> Unit,
+    comments: Boolean = false,
+    toggleComments: (() -> Unit)? = null,
+    more: (@Composable () -> Unit)? = null,
     previous: (() -> Unit)? = null,
     next: (() -> Unit)? = null,
     durationMs: Long = 0L,
@@ -123,16 +124,17 @@ internal fun MobilePlayerControls(
                 Control(Icons.Default.ClosedCaption, R.string.player_subtitles, {
                     toggleSubtitles(); interaction++
                 }, selected = subtitles)
-                Control(Icons.Default.ChatBubbleOutline, R.string.player_comments, {
+                if (toggleComments != null) Control(Icons.Default.ChatBubbleOutline, R.string.player_comments, {
                     toggleComments(); interaction++
                 }, selected = comments)
-                if (qualities.isNotEmpty()) Box {
+                more?.invoke()
+                if (selectQuality != null && qualities.isNotEmpty()) Box {
                     Control(Icons.Default.HighQuality, R.string.live_menu_quality, { menu = true })
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                         qualities.forEach { option ->
                             DropdownMenuItem(
                                 text = { Text(option.label) },
-                                trailingIcon = { if (quality.value == option.value) Icon(Icons.Default.Check, null) },
+                                trailingIcon = { if (quality?.value == option.value) Icon(Icons.Default.Check, null) },
                                 onClick = { menu = false; selectQuality(option) },
                             )
                         }
@@ -172,7 +174,7 @@ internal fun MobilePlayerControls(
                 if (canSeek) {
                     SeekBar(durationMs, position, seek, onDrag = { dragging = it })
                 } else {
-                    Text(quality.label, Modifier.weight(1f), color = Color.White, style = MaterialTheme.typography.labelMedium)
+                    Text(quality?.label.orEmpty(), Modifier.weight(1f), color = Color.White, style = MaterialTheme.typography.labelMedium)
                 }
                 Control(
                     if (mode.fullScreen) Icons.Default.FullscreenExit else Icons.Default.Fullscreen,
