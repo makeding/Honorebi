@@ -23,6 +23,7 @@ import android.annotation.SuppressLint
 import androidx.appcompat.app.AppCompatActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.SystemBarStyle
 import androidx.activity.viewModels
 import androidx.annotation.RequiresApi
 import androidx.core.content.ContextCompat
@@ -160,7 +161,11 @@ class MainActivity : AppCompatActivity() {
         setTheme(R.style.Theme_Komorebi)
         super.onCreate(savedInstanceState)
         useTvUi = television || savedInstanceState?.getBoolean("useTvUi") == true
-        if (!useTvUi) enableEdgeToEdge()
+        if (!useTvUi) {
+            val transparent = SystemBarStyle.auto(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
+            enableEdgeToEdge(statusBarStyle = transparent, navigationBarStyle = transparent)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) window.isNavigationBarContrastEnforced = false
+        }
         tvPromptHandled = savedInstanceState?.getBoolean("tvPromptHandled") == true
         showTvPrompt = savedInstanceState?.getBoolean("showTvPrompt") == true
         if (television) {

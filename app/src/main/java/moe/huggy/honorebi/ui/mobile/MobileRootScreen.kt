@@ -22,6 +22,9 @@ import com.beeregg2001.komorebi.media.session.PlaybackPhase
 import com.beeregg2001.komorebi.media.session.PlaybackTarget
 import com.beeregg2001.komorebi.media.session.PlaybackSwitchReason
 import com.beeregg2001.komorebi.navigation.PlaybackOpenRequest
+import com.beeregg2001.komorebi.navigation.PlaybackOpenSource
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.merge
 import com.beeregg2001.komorebi.ui.main.*
 import com.beeregg2001.komorebi.ui.theme.AppTheme
 import com.beeregg2001.komorebi.ui.theme.KomorebiTheme
@@ -112,6 +115,12 @@ private fun MobileContent(
 ) {
     val root = rememberMainRootState()
     val playback = root.playbackState
+    val remoteOpens = remember { MutableSharedFlow<PlaybackOpenRequest>(extraBufferCapacity = 1) }
+    var sendTarget by remember { mutableStateOf<PlaybackOpenRequest?>(null) }
+    val receive: (PlaybackOpenRequest) -> Unit = {
+        sendTarget = null
+        remoteOpens.tryEmit(it)
+    }
     val capabilities = settings.mobileCapabilities.collectAsStateWithLifecycle(initialValue = null).value ?: return
     val context = LocalContext.current
     val revision by settings.dataRefreshRevision.collectAsStateWithLifecycle()
@@ -175,7 +184,7 @@ private fun MobileContent(
         val recordings: RecordViewModel = hiltViewModel()
         LaunchedEffect(deepLinkRequests, recordings) {
             val resolver = PlaybackOpenResolver(channels, recordings, settings.nhkExclusionRepository)
-            deepLinkRequests.collectLatest { request ->
+            merge(deepLinkRequests, remoteOpens).collectLatest { request ->
                 val token = playback.session.beginPlaybackOpenIntent()
                 val result = resolver.resolve(request)
                 if (!playback.session.completePlaybackOpenIntent(token)) return@collectLatest
@@ -207,7 +216,7 @@ private fun MobileContent(
                     when {
                         page == MobileDestination.SETTINGS -> MobileSettings(settings, profile) { select(MobileDestination.HOME) }
                         page == MobileDestination.LIBRARY -> MobileLibrary(capabilities, settings, profile, playback)
-                        page == MobileDestination.REMOTE -> MobileRemote(playback)
+                        page == MobileDestination.REMOTE -> MobileRemote(stations = onAir.values.flatten(), openLocal = receive)
                         page == MobileDestination.GUIDE && capabilities.guide -> MobileGuide(
                             onAir.values.flatten(), capabilities.reservations,
                             { playback.enterLive(it) }, { playback.enterRecorded(it, 0L) },
@@ -252,7 +261,7 @@ private fun MobileContent(
             MainRootOsPipEffects(
                 state = root, homeViewModel = home, defaultSystemChannel = null,
                 isInOsPip = isInOsPip, osPipDismissEvents = dismissPip,
-                isOsPipEligible = !audio, osPipAutoEnter = backgroundMode == BackgroundPlaybackMode.PIP,
+                isOsPipEligible = !audio && sendTarget == null, osPipAutoEnter = backgroundMode == BackgroundPlaybackMode.PIP,
                 effectivePipIsPlaying = playing, systemPlaybackCanSeek = canSeek,
                 onOsPipStateChanged = onPipState,
             )
@@ -283,7 +292,16 @@ private fun MobileContent(
                 onRegisterTransportActions = { toggle, seek, _ -> onPipActions(toggle, seek) },
                 isDeviceInteractiveFlow = if (backgroundAudio) null else wake.isInteractiveFlow,
             ) {
-                MobilePlaybackLayout(playback, channels, onAir, recent, isInOsPip, ::playRecording) {
+                val cast: ((Long) -> Unit)? = if (capabilities.honomi && (playback.livePlayback != null || playback.recordedPlayback != null)) {
+                    { position ->
+                        sendTarget = when (val target = playback.session.renderPlaybackTarget) {
+                            is PlaybackTarget.Live -> PlaybackOpenRequest.Live(target.channel.displayChannelId, PlaybackOpenSource.Remote)
+                            is PlaybackTarget.Recorded -> PlaybackOpenRequest.Recording(target.program.id, position / 1000.0, PlaybackOpenSource.Remote)
+                            else -> null
+                        }
+                    }
+                } else null
+                MobilePlaybackLayout(playback, channels, onAir, recent, isInOsPip, ::playRecording, cast) {
                     KomorebiTheme(KomorebiTheme.theme) {
                         MainRootPlaybackHost(
                             state = root,
@@ -302,5 +320,13 @@ private fun MobileContent(
                 }
             }
         }
+    }
+    if (!isInOsPip) sendTarget?.let { request ->
+        AlertDialog(
+            onDismissRequest = { sendTarget = null },
+            title = { Text(stringResource(R.string.mobile_remote)) },
+            text = { MobileRemote(request, onAir.values.flatten(), receive) },
+            confirmButton = { TextButton(onClick = { sendTarget = null }) { Text(stringResource(R.string.components_close)) } },
+        )
     }
 }

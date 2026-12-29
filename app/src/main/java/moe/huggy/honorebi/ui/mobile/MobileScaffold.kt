@@ -72,9 +72,12 @@ internal fun MobileScaffold(
     val pages = rememberSaveableStateHolder()
     val openDisplay = LocalOpenExternalDisplay.current
     BackHandler(selected != initial || (selected in auxiliary && parent in tabs)) { back() }
-    BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding()) {
+    BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(
+        WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
+    )) {
         val rail = maxWidth >= 600.dp
-        Row(Modifier.fillMaxSize()) {
+        val bottom = WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)
+        Row(if (rail) Modifier.fillMaxSize().windowInsetsPadding(bottom) else Modifier.fillMaxSize()) {
             if (rail) {
                 NavigationRail(
                     modifier = Modifier.verticalScroll(rememberScrollState()),
@@ -116,8 +119,8 @@ internal fun MobileScaffold(
                         content(selected, ::open)
                     }
                 }
-                if (!rail && tabs.size > 1) {
-                    NavigationBar(windowInsets = WindowInsets(0)) {
+                if (!rail) {
+                    NavigationBar(windowInsets = bottom) {
                         tabs.forEach { page ->
                             NavigationBarItem(
                                 selected = selected == page,

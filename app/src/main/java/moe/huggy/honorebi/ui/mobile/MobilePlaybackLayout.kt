@@ -159,7 +159,7 @@ internal fun MobilePlaybackLayout(
                     val current = target.episodes.find { it.id == playback.returnState.lastPlayedJellyfinItemId } ?: target.item
                     item {
                         Text(current.name, style = MaterialTheme.typography.titleLarge)
-                        current.overview?.let { Text(it) }
+                        Text(current.overview)
                     }
                     items(target.episodes) { episode ->
                         ListItem(headlineContent = { Text(episode.name) },

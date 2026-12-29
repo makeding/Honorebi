@@ -24,7 +24,6 @@ import com.beeregg2001.komorebi.R
 import com.beeregg2001.komorebi.data.model.*
 import com.beeregg2001.komorebi.viewmodel.*
 import androidx.compose.foundation.lazy.grid.*
-import androidx.compose.foundation.lazy.grid.items
 import com.beeregg2001.komorebi.common.userFacingFailure
 
 @Composable
