@@ -73,8 +73,8 @@ import com.beeregg2001.komorebi.data.remote.HonomiRemoteChapter
 import com.beeregg2001.komorebi.data.remote.HonomiRemoteSkipDirection
 import com.beeregg2001.komorebi.data.remote.HonomiRemoteSubtitleLanguage
 import com.beeregg2001.komorebi.media.playback.HdrToneMapping
-import com.beeregg2001.komorebi.ui.subtitle.NativeCaptionCue
-import com.beeregg2001.komorebi.ui.subtitle.NativeCaptionLanguage
+import com.beeregg2001.komorebi.media.subtitle.NativeCaptionCue
+import com.beeregg2001.komorebi.media.subtitle.NativeCaptionLanguage
 import com.beeregg2001.komorebi.ui.player.AribCaptionLayer
 import com.beeregg2001.komorebi.ui.subtitle.NativeCaptionOverlay
 import com.beeregg2001.komorebi.data.recording.normalizeQuickSeriesKey

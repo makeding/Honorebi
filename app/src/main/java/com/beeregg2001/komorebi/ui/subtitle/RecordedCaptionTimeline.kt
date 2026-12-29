@@ -1,5 +1,7 @@
 package com.beeregg2001.komorebi.ui.subtitle
 
+import com.beeregg2001.komorebi.media.subtitle.NativeCaptionCue
+
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.TreeMap

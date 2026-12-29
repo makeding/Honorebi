@@ -1,6 +1,27 @@
 @file:OptIn(UnstableApi::class)
 
-package com.beeregg2001.komorebi.ui.live
+package com.beeregg2001.komorebi.viewmodel
+
+import com.beeregg2001.komorebi.media.live.ExoLiveSlotRuntimeHandle
+import com.beeregg2001.komorebi.media.live.LiveAudioFocus
+import com.beeregg2001.komorebi.media.live.LiveChannelSessionCoordinator
+import com.beeregg2001.komorebi.media.live.LiveChannelSessionToken
+import com.beeregg2001.komorebi.media.live.LiveComment
+import com.beeregg2001.komorebi.media.live.LiveHistorySessionCoordinator
+import com.beeregg2001.komorebi.media.live.LiveJikkyoManager
+import com.beeregg2001.komorebi.media.live.LivePlaybackSlot
+import com.beeregg2001.komorebi.media.live.LivePlaybackSlotController
+import com.beeregg2001.komorebi.media.live.LiveSessionDataBroadcastingCallback
+import com.beeregg2001.komorebi.media.live.LiveSignalInfoSampler
+import com.beeregg2001.komorebi.media.live.LiveSlotBackend
+import com.beeregg2001.komorebi.media.live.LiveSlotBehavior
+import com.beeregg2001.komorebi.media.live.LiveSlotCoordinator
+import com.beeregg2001.komorebi.media.live.LiveSlotRuntimeHandle
+import com.beeregg2001.komorebi.media.live.LiveSlotStrings
+import com.beeregg2001.komorebi.media.live.LiveStreamEventConnection
+import com.beeregg2001.komorebi.media.live.LiveStreamStatusException
+import com.beeregg2001.komorebi.media.live.NativeLiveSubtitleEngine
+import com.beeregg2001.komorebi.media.live.SignalMetadata
 
 import android.content.Context
 import android.net.ConnectivityManager
@@ -27,13 +48,13 @@ import com.beeregg2001.komorebi.data.repository.ChannelLogoCache
 import com.beeregg2001.komorebi.data.repository.WatchHistoryRepository
 import com.beeregg2001.komorebi.media.playback.HdrToneMapping
 import com.beeregg2001.komorebi.media.playback.PlaybackQualityCatalog
-import com.beeregg2001.komorebi.ui.player.PlayerRuntime
-import com.beeregg2001.komorebi.ui.player.PlayerRuntimeState
-import com.beeregg2001.komorebi.ui.player.live.LivePlaybackSourceResolver
-import com.beeregg2001.komorebi.ui.player.live.livePlayerProfile
-import com.beeregg2001.komorebi.ui.subtitle.NativeCaptionCue
-import com.beeregg2001.komorebi.ui.subtitle.NativeCaptionDecoder
-import com.beeregg2001.komorebi.ui.subtitle.NativeCaptionLanguage
+import com.beeregg2001.komorebi.media.runtime.PlayerRuntime
+import com.beeregg2001.komorebi.media.runtime.PlayerRuntimeState
+import com.beeregg2001.komorebi.media.live.LivePlaybackSourceResolver
+import com.beeregg2001.komorebi.media.live.livePlayerProfile
+import com.beeregg2001.komorebi.media.subtitle.NativeCaptionCue
+import com.beeregg2001.komorebi.media.subtitle.NativeCaptionDecoder
+import com.beeregg2001.komorebi.media.subtitle.NativeCaptionLanguage
 import com.beeregg2001.komorebi.util.TsReadExDataSourceFactory
 import com.beeregg2001.komorebi.util.mmts.B60DataBroadcastingCallback
 import com.beeregg2001.komorebi.util.mmts.B60DataBroadcastingStore

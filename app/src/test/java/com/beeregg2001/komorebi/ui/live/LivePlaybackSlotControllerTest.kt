@@ -1,5 +1,7 @@
 package com.beeregg2001.komorebi.ui.live
 
+import com.beeregg2001.komorebi.media.live.LivePlaybackSlotController
+
 import com.beeregg2001.komorebi.data.model.LiveStreamSessionResponse
 import com.beeregg2001.komorebi.data.repository.LiveStreamSessionLease
 import kotlinx.coroutines.CompletableDeferred

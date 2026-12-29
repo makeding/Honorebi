@@ -72,7 +72,7 @@ import com.beeregg2001.komorebi.ui.player.PlayerProgramPanel
 import com.beeregg2001.komorebi.ui.player.PlayerProgramPresentation
 import com.beeregg2001.komorebi.ui.player.PlayerShellSubtitleLayer
 import com.beeregg2001.komorebi.ui.player.PlayerSubtitleMode
-import com.beeregg2001.komorebi.ui.subtitle.NativeCaptionLanguage
+import com.beeregg2001.komorebi.media.subtitle.NativeCaptionLanguage
 import com.beeregg2001.komorebi.ui.subtitle.NativeCaptionOverlay
 import com.beeregg2001.komorebi.ui.subtitle.UpdateRecordedCaptionState
 import com.beeregg2001.komorebi.ui.subtitle.rememberRecordedCaptionState

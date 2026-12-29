@@ -54,7 +54,7 @@ import com.beeregg2001.komorebi.data.model.Channel
 import com.beeregg2001.komorebi.data.model.RecordedProgram
 import com.beeregg2001.komorebi.data.model.StreamQuality
 import com.beeregg2001.komorebi.data.model.StreamSource
-import com.beeregg2001.komorebi.ui.subtitle.NativeCaptionCue
+import com.beeregg2001.komorebi.media.subtitle.NativeCaptionCue
 import com.beeregg2001.komorebi.ui.player.PlayerShellSubtitleLayer
 import com.beeregg2001.komorebi.ui.player.PlayerSubtitleMode
 import com.beeregg2001.komorebi.ui.player.SharedDataBroadcastingVirtualRemoteHost

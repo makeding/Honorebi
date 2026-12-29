@@ -1,5 +1,7 @@
 package com.beeregg2001.komorebi.ui.subtitle
 
+import com.beeregg2001.komorebi.media.subtitle.NativeCaptionCue
+
 import android.os.SystemClock
 import androidx.compose.runtime.*
 import androidx.media3.common.PlaybackParameters

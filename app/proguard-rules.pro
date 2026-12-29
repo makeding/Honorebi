@@ -73,13 +73,13 @@
 }
 
 # Caption models instantiated via FindClass + NewObject in native-lib.cpp
--keep class com.beeregg2001.komorebi.ui.subtitle.NativeCaptionCue {
+-keep class com.beeregg2001.komorebi.media.subtitle.NativeCaptionCue {
     <init>(...);
 }
--keep class com.beeregg2001.komorebi.ui.subtitle.NativeCaptionImage {
+-keep class com.beeregg2001.komorebi.media.subtitle.NativeCaptionImage {
     <init>(...);
 }
--keep class com.beeregg2001.komorebi.ui.subtitle.NativeCaptionRegion {
+-keep class com.beeregg2001.komorebi.media.subtitle.NativeCaptionRegion {
     <init>(...);
 }
 

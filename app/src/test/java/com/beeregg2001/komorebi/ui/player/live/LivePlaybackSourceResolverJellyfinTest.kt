@@ -1,5 +1,7 @@
 package com.beeregg2001.komorebi.ui.player.live
 
+import com.beeregg2001.komorebi.media.live.LivePlaybackSourceResolver
+
 import android.app.Application
 import androidx.test.core.app.ApplicationProvider
 import com.beeregg2001.komorebi.data.SettingsRepository

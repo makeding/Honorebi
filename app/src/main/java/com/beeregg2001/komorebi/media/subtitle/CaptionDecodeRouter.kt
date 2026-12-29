@@ -1,9 +1,5 @@
-package com.beeregg2001.komorebi.ui.player
+package com.beeregg2001.komorebi.media.subtitle
 
-import com.beeregg2001.komorebi.ui.subtitle.AribId3PrivPayloadRouter
-import com.beeregg2001.komorebi.ui.subtitle.NativeCaptionCue
-import com.beeregg2001.komorebi.ui.subtitle.NativeCaptionDecoder
-import com.beeregg2001.komorebi.ui.subtitle.NativeCaptionLanguage
 import com.beeregg2001.komorebi.util.mmts.B62SubtitleSample
 
 /** Shared B24/B62 decoder selection. Caption and superimpose always retain separate decoders. */

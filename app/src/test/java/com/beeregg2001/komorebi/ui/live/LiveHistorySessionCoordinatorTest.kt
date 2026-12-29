@@ -1,5 +1,7 @@
 package com.beeregg2001.komorebi.ui.live
 
+import com.beeregg2001.komorebi.media.live.LiveHistorySessionCoordinator
+
 import com.beeregg2001.komorebi.data.model.LiveHistoryPlaybackProgress
 import com.beeregg2001.komorebi.data.model.StreamSource
 import org.junit.Assert.assertEquals

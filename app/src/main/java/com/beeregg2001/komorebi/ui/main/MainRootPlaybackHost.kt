@@ -143,7 +143,7 @@ fun MainRootPlaybackHost(
                     },
                 )
             } else {
-                val livePlayerViewModel: com.beeregg2001.komorebi.ui.live.LivePlayerViewModel = hiltViewModel()
+                val livePlayerViewModel: com.beeregg2001.komorebi.viewmodel.LivePlayerViewModel = hiltViewModel()
                 DisposableEffect(state.playbackState, livePlayerViewModel) {
                     val unregister = state.playbackState.registerBeforePlayerRemoval { previous ->
                         if (previous is PlaybackTarget.Live) livePlayerViewModel.releasePlayers("before_player_removal")

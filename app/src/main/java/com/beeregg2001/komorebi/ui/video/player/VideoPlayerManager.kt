@@ -2,6 +2,7 @@
 
 package com.beeregg2001.komorebi.ui.video.player
 
+import com.beeregg2001.komorebi.ui.subtitle.AssTrackRenderer
 import android.os.PowerManager
 import android.os.SystemClock
 import android.util.Log
@@ -39,18 +40,18 @@ import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy
 import androidx.media3.extractor.metadata.id3.PrivFrame
 import androidx.media3.exoplayer.upstream.DefaultAllocator
 import com.beeregg2001.komorebi.NativeLib
-import com.beeregg2001.komorebi.ui.subtitle.NativeCaptionCue
-import com.beeregg2001.komorebi.ui.subtitle.NativeCaptionDecoder
-import com.beeregg2001.komorebi.ui.subtitle.NativeCaptionLanguage
-import com.beeregg2001.komorebi.ui.subtitle.AribId3PrivPayloadRouter
+import com.beeregg2001.komorebi.media.subtitle.NativeCaptionCue
+import com.beeregg2001.komorebi.media.subtitle.NativeCaptionDecoder
+import com.beeregg2001.komorebi.media.subtitle.NativeCaptionLanguage
+import com.beeregg2001.komorebi.media.subtitle.AribId3PrivPayloadRouter
 import com.beeregg2001.komorebi.media.playback.HdrToneMapping
-import com.beeregg2001.komorebi.ui.player.CaptionDecodeRouter
-import com.beeregg2001.komorebi.ui.player.CaptionGenerationFence
-import com.beeregg2001.komorebi.ui.player.PlayerBufferProfile
-import com.beeregg2001.komorebi.ui.player.PlayerProfile
-import com.beeregg2001.komorebi.ui.player.PlayerRecoveryLifecycleGate
-import com.beeregg2001.komorebi.ui.player.PlayerRecoveryResumeDecision
-import com.beeregg2001.komorebi.ui.player.PlayerRuntime
+import com.beeregg2001.komorebi.media.subtitle.CaptionDecodeRouter
+import com.beeregg2001.komorebi.media.subtitle.CaptionGenerationFence
+import com.beeregg2001.komorebi.media.runtime.PlayerBufferProfile
+import com.beeregg2001.komorebi.media.runtime.PlayerProfile
+import com.beeregg2001.komorebi.media.session.PlayerRecoveryLifecycleGate
+import com.beeregg2001.komorebi.media.session.PlayerRecoveryResumeDecision
+import com.beeregg2001.komorebi.media.runtime.PlayerRuntime
 import com.beeregg2001.komorebi.ui.video.player.policy.RecordedLoadDataType
 import com.beeregg2001.komorebi.ui.video.player.policy.RecordedLoadRetryDecision
 import com.beeregg2001.komorebi.ui.video.player.policy.RecordedLoadRetryPolicy
@@ -465,7 +466,7 @@ fun rememberManagedExoPlayer(
                 enableHdrToSdrToneMapping = enableHdrToSdrToneMapping,
                 recoverLateVideoFrames = isOriginalMpegTsPlayback,
                 boostOriginalTsAudio = isOriginalMpegTsPlayback,
-                assController = assController,
+                subtitleRenderer = assController?.let { controller -> { AssTrackRenderer(controller) } },
             ),
             mediaSourceFactory = mediaSourceFactory,
         )

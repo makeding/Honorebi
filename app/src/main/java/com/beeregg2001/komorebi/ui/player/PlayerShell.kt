@@ -9,7 +9,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.zIndex
 import androidx.media3.common.text.Cue
-import com.beeregg2001.komorebi.ui.subtitle.NativeCaptionCue
+import com.beeregg2001.komorebi.media.subtitle.NativeCaptionCue
 import com.beeregg2001.komorebi.ui.video.smb.subtitle.SmbSubtitleCue
 import com.beeregg2001.komorebi.ui.video.smb.subtitle.SmbSubtitleSize
 import com.beeregg2001.komorebi.ui.video.smb.subtitle.SmbSubtitleStyle

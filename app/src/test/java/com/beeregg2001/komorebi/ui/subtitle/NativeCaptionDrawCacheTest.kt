@@ -1,5 +1,9 @@
 package com.beeregg2001.komorebi.ui.subtitle
 
+import com.beeregg2001.komorebi.media.subtitle.NativeCaptionCue
+import com.beeregg2001.komorebi.media.subtitle.NativeCaptionImage
+import com.beeregg2001.komorebi.media.subtitle.NativeCaptionRegion
+
 import android.graphics.Bitmap
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.Rect

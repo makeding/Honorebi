@@ -5,6 +5,7 @@ package com.beeregg2001.komorebi.ui.video.player
 import androidx.compose.ui.res.stringResource
 import com.beeregg2001.komorebi.R
 
+import com.beeregg2001.komorebi.ui.subtitle.AssTrackRenderer
 import android.net.Uri
 import android.os.Build
 import android.view.View
@@ -127,13 +128,13 @@ import com.beeregg2001.komorebi.ui.player.PlaybackLoadingNotice
 import com.beeregg2001.komorebi.ui.player.PlaybackMediaInfo
 import com.beeregg2001.komorebi.ui.player.PlaybackTarget
 import com.beeregg2001.komorebi.ui.player.PlaybackUiCapabilities
-import com.beeregg2001.komorebi.ui.player.PlayerBufferProfile
+import com.beeregg2001.komorebi.media.runtime.PlayerBufferProfile
 import com.beeregg2001.komorebi.ui.player.PlayerControlsAutoHideEffect
 import com.beeregg2001.komorebi.ui.player.PlayerCropMode
 import com.beeregg2001.komorebi.ui.player.PlayerDirectionalSeekCancelEffect
 import com.beeregg2001.komorebi.ui.player.PlayerPlaybackSpeedEffect
-import com.beeregg2001.komorebi.ui.player.PlayerProfile
-import com.beeregg2001.komorebi.ui.player.PlayerRuntime
+import com.beeregg2001.komorebi.media.runtime.PlayerProfile
+import com.beeregg2001.komorebi.media.runtime.PlayerRuntime
 import com.beeregg2001.komorebi.ui.player.PlayerScreenOffOverlay
 import com.beeregg2001.komorebi.ui.player.PlayerScreenOffVideoTrackEffect
 import com.beeregg2001.komorebi.ui.player.PlayerSurface
@@ -335,7 +336,7 @@ private fun JellyfinPlayerContent(
                     bufferForPlaybackMs = 1_500,
                     bufferForPlaybackAfterRebufferMs = 3_000,
                 ),
-                assController = assController,
+                subtitleRenderer = { AssTrackRenderer(assController) },
             ),
             mediaSourceFactory = mediaSourceFactory,
         )

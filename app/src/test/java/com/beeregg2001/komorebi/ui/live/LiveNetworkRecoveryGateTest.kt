@@ -1,5 +1,8 @@
 package com.beeregg2001.komorebi.ui.live
 
+import com.beeregg2001.komorebi.media.live.LiveNetworkRecoveryDecision
+import com.beeregg2001.komorebi.media.live.LiveNetworkRecoveryGate
+
 import org.junit.Assert.assertEquals
 import org.junit.Test
 

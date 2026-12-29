@@ -1,5 +1,7 @@
 package com.beeregg2001.komorebi.ui.live
 
+import com.beeregg2001.komorebi.media.live.LiveJikkyoManager
+
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test

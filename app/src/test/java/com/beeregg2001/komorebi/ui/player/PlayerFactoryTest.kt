@@ -2,11 +2,15 @@
 
 package com.beeregg2001.komorebi.ui.player
 
+import com.beeregg2001.komorebi.media.runtime.PlayerBufferProfile
+import com.beeregg2001.komorebi.media.runtime.PlayerProfile
+import com.beeregg2001.komorebi.media.runtime.PlayerRuntime
+
 import com.beeregg2001.komorebi.media.playback.HdrToneMapping
 import androidx.media3.common.C
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.video.MediaCodecVideoRenderer
-import com.beeregg2001.komorebi.ui.player.live.livePlayerProfile
+import com.beeregg2001.komorebi.media.live.livePlayerProfile
 import com.beeregg2001.komorebi.ui.video.player.policy.RecordedPlayerBufferProfile
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

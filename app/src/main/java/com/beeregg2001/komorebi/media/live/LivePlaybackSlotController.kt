@@ -1,7 +1,7 @@
-package com.beeregg2001.komorebi.ui.live
+package com.beeregg2001.komorebi.media.live
 
 import com.beeregg2001.komorebi.data.repository.LiveStreamSessionLease
-import com.beeregg2001.komorebi.ui.player.PlayerRuntime
+import com.beeregg2001.komorebi.media.runtime.PlayerRuntime
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext

@@ -1,4 +1,4 @@
-package com.beeregg2001.komorebi.ui.subtitle
+package com.beeregg2001.komorebi.media.subtitle
 
 /** Minimal inspection of an ARIB STD-B24 PES data payload. */
 internal object AribCaptionData {

@@ -56,8 +56,8 @@ import com.beeregg2001.komorebi.ui.player.PlaybackMediaInfo
 import com.beeregg2001.komorebi.ui.player.PlaybackSourceFeedback
 import com.beeregg2001.komorebi.ui.player.PlaybackSourceRequest
 import com.beeregg2001.komorebi.ui.player.rememberPlayerScreenOffState
-import com.beeregg2001.komorebi.ui.subtitle.NativeCaptionCue
-import com.beeregg2001.komorebi.ui.subtitle.NativeCaptionLanguage
+import com.beeregg2001.komorebi.media.subtitle.NativeCaptionCue
+import com.beeregg2001.komorebi.media.subtitle.NativeCaptionLanguage
 import com.beeregg2001.komorebi.ui.video.player.policy.NEXT_EPISODE_COUNTDOWN_WINDOW_MS
 import com.beeregg2001.komorebi.ui.video.player.policy.calculateNextEpisodeCountdownStartMs
 import com.beeregg2001.komorebi.ui.video.player.policy.isNextEpisodeLandingEligible

@@ -93,12 +93,14 @@ abstract class ArchitectureCheck : DefaultTask() {
             val fromData = source.startsWith("data/")
             val fromModel = source.startsWith("viewmodel/")
             val fromSettings = source.startsWith("ui/setting/")
-            if (!fromData && !fromModel && !fromSettings) return
+            val fromPlayback = source.startsWith("media/runtime/") || source.startsWith("media/session/") ||
+                source.startsWith("media/live/") || source.startsWith("media/subtitle/")
+            if (!fromData && !fromModel && !fromSettings && !fromPlayback) return
             val references = object : Remapper() {
                 override fun map(internalName: String): String {
                     val targetRoot = roots.firstOrNull { internalName.startsWith(it) } ?: return internalName
-                    if (((fromData || fromModel) && internalName.startsWith(targetRoot + "ui/")) ||
-                        (fromData && internalName.startsWith(targetRoot + "viewmodel/"))) {
+                    if (((fromData || fromModel || fromPlayback) && internalName.startsWith(targetRoot + "ui/")) ||
+                        ((fromData || fromPlayback) && internalName.startsWith(targetRoot + "viewmodel/"))) {
                         violations += "$source -> ${internalName.removePrefix(targetRoot)}"
                     }
                     return internalName

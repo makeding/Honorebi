@@ -1,6 +1,6 @@
 @file:OptIn(UnstableApi::class)
 
-package com.beeregg2001.komorebi.ui.live
+package com.beeregg2001.komorebi.media.live
 
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
@@ -14,6 +14,18 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import java.util.Locale
+
+data class SignalMetadata(
+    val videoRes: String = "-",
+    val videoCodec: String = "-",
+    val videoBitrate: String = "-",
+    val verticalFreq: String = "-",
+    val audioCodec: String = "-",
+    val audioChannels: String = "-",
+    val audioSampleRate: String = "-",
+    val bufferDuration: String = "-",
+    val droppedFrames: String = "0"
+)
 
 /**
  * Manages periodic polling of playback health, live watch-history ticks, and optional

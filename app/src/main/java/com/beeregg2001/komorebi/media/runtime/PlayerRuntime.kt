@@ -1,6 +1,6 @@
 @file:OptIn(androidx.media3.common.util.UnstableApi::class)
 
-package com.beeregg2001.komorebi.ui.player
+package com.beeregg2001.komorebi.media.runtime
 
 import android.content.Context
 import android.os.Looper

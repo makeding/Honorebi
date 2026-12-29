@@ -1,6 +1,6 @@
 @file:OptIn(UnstableApi::class)
 
-package com.beeregg2001.komorebi.ui.live
+package com.beeregg2001.komorebi.media.live
 
 import androidx.media3.common.Metadata
 import androidx.media3.common.PlaybackException
@@ -16,15 +16,14 @@ import com.beeregg2001.komorebi.data.model.LivePlayerConstants
 import com.beeregg2001.komorebi.data.model.StreamQuality
 import com.beeregg2001.komorebi.data.model.StreamSource
 import com.beeregg2001.komorebi.data.repository.LiveStreamSessionLease
-import com.beeregg2001.komorebi.ui.player.CaptionDecodeRouter
-import com.beeregg2001.komorebi.ui.player.CaptionGenerationFence
+import com.beeregg2001.komorebi.media.subtitle.CaptionDecodeRouter
+import com.beeregg2001.komorebi.media.subtitle.CaptionGenerationFence
 import com.beeregg2001.komorebi.media.playback.HdrToneMapping
-import com.beeregg2001.komorebi.ui.player.PlayerRuntime
-import com.beeregg2001.komorebi.ui.player.PlayerRuntimeState
-import com.beeregg2001.komorebi.ui.player.live.LivePlaybackSourceResolver
-import com.beeregg2001.komorebi.ui.subtitle.NativeCaptionCue
-import com.beeregg2001.komorebi.ui.subtitle.NativeCaptionDecoder
-import com.beeregg2001.komorebi.ui.subtitle.NativeCaptionLanguage
+import com.beeregg2001.komorebi.media.runtime.PlayerRuntime
+import com.beeregg2001.komorebi.media.runtime.PlayerRuntimeState
+import com.beeregg2001.komorebi.media.subtitle.NativeCaptionCue
+import com.beeregg2001.komorebi.media.subtitle.NativeCaptionDecoder
+import com.beeregg2001.komorebi.media.subtitle.NativeCaptionLanguage
 import com.beeregg2001.komorebi.util.mmts.B60DataBroadcastingCallback
 import com.beeregg2001.komorebi.util.mmts.B62SubtitleSample
 import com.beeregg2001.komorebi.util.mmts.RawMmtsLayerController

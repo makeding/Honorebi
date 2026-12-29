@@ -1,6 +1,6 @@
 @file:OptIn(UnstableApi::class)
 
-package com.beeregg2001.komorebi.ui.player.live
+package com.beeregg2001.komorebi.media.live
 
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.NonCancellable
@@ -27,7 +27,7 @@ import com.beeregg2001.komorebi.data.model.StreamSource
 import com.beeregg2001.komorebi.data.repository.LiveProvider
 import com.beeregg2001.komorebi.data.repository.LiveStreamSessionLease
 import com.beeregg2001.komorebi.data.repository.jellyfin.JellyfinClientRepository
-import com.beeregg2001.komorebi.ui.player.PlayerRuntime
+import com.beeregg2001.komorebi.media.runtime.PlayerRuntime
 import com.beeregg2001.komorebi.util.TsReadExDataSourceFactory
 import com.beeregg2001.komorebi.util.mmts.B60DataBroadcastingCallback
 import com.beeregg2001.komorebi.util.mmts.B62SubtitleSample

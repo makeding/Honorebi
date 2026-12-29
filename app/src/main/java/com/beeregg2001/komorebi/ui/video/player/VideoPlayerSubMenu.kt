@@ -80,7 +80,7 @@ import com.beeregg2001.komorebi.ui.player.PlayerSubtitleTile
 import com.beeregg2001.komorebi.ui.player.PlayerSubMenuAutoDismissMs
 import com.beeregg2001.komorebi.ui.player.RecordedPlayerMenuTileStyle
 import com.beeregg2001.komorebi.ui.player.PlayerSubMenuContainer
-import com.beeregg2001.komorebi.ui.subtitle.NativeCaptionLanguage
+import com.beeregg2001.komorebi.media.subtitle.NativeCaptionLanguage
 import com.beeregg2001.komorebi.ui.theme.KomorebiTheme
 
 data class QuickSwitchEpisodeItem(

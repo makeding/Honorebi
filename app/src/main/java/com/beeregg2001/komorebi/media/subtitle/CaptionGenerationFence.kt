@@ -1,4 +1,4 @@
-package com.beeregg2001.komorebi.ui.player
+package com.beeregg2001.komorebi.media.subtitle
 
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong

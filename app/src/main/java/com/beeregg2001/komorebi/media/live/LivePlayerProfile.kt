@@ -1,9 +1,9 @@
-package com.beeregg2001.komorebi.ui.player.live
+package com.beeregg2001.komorebi.media.live
 
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import com.beeregg2001.komorebi.media.playback.HdrToneMapping
-import com.beeregg2001.komorebi.ui.player.PlayerBufferProfile
-import com.beeregg2001.komorebi.ui.player.PlayerProfile
+import com.beeregg2001.komorebi.media.runtime.PlayerBufferProfile
+import com.beeregg2001.komorebi.media.runtime.PlayerProfile
 
 /** Live slots share one profile; main and dual only differ by their source/session. */
 fun livePlayerProfile(audioOutputMode: String, hdrRenderMode: String, isUhdChannel: Boolean = false): PlayerProfile =

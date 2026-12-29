@@ -1,5 +1,8 @@
 package com.beeregg2001.komorebi.ui.player
 
+import com.beeregg2001.komorebi.media.session.PlayerRecoveryLifecycleGate
+import com.beeregg2001.komorebi.media.session.PlayerRecoveryResumeDecision
+
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue

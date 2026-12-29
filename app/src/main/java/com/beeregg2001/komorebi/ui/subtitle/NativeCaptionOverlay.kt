@@ -1,5 +1,9 @@
 package com.beeregg2001.komorebi.ui.subtitle
 
+import com.beeregg2001.komorebi.media.subtitle.NativeCaptionCue
+import com.beeregg2001.komorebi.media.subtitle.NativeCaptionImage
+import com.beeregg2001.komorebi.media.subtitle.NativeCaptionRegion
+
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect

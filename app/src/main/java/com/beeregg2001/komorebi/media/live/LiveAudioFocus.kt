@@ -1,4 +1,4 @@
-package com.beeregg2001.komorebi.ui.live
+package com.beeregg2001.komorebi.media.live
 
 import android.content.Context
 import android.media.AudioAttributes

@@ -265,12 +265,12 @@ jobject renderImagesToCue(
     jmethodID arrayListAdd = env->GetMethodID(arrayListClass, "add", "(Ljava/lang/Object;)Z");
     jobject images = env->NewObject(arrayListClass, arrayListCtor, static_cast<jint>(imageCount));
 
-    jclass imageClass = env->FindClass("com/beeregg2001/komorebi/ui/subtitle/NativeCaptionImage");
+    jclass imageClass = env->FindClass("com/beeregg2001/komorebi/media/subtitle/NativeCaptionImage");
     jmethodID imageCtor = env->GetMethodID(
         imageClass,
         "<init>",
         "(IIIILandroid/graphics/Bitmap;Ljava/util/List;)V");
-    jclass regionClass = env->FindClass("com/beeregg2001/komorebi/ui/subtitle/NativeCaptionRegion");
+    jclass regionClass = env->FindClass("com/beeregg2001/komorebi/media/subtitle/NativeCaptionRegion");
     jmethodID regionCtor = env->GetMethodID(regionClass, "<init>", "(IIII)V");
 
     for (uint32_t i = 0; i < imageCount; ++i) {
@@ -317,7 +317,7 @@ jobject renderImagesToCue(
         env->DeleteLocalRef(bitmap);
     }
 
-    jclass cueClass = env->FindClass("com/beeregg2001/komorebi/ui/subtitle/NativeCaptionCue");
+    jclass cueClass = env->FindClass("com/beeregg2001/komorebi/media/subtitle/NativeCaptionCue");
     jmethodID cueCtor = env->GetMethodID(cueClass, "<init>", "(JJZIILjava/util/List;II)V");
     jobject cue = env->NewObject(
         cueClass,
@@ -1540,7 +1540,7 @@ Java_com_beeregg2001_komorebi_NativeLib_decodeB62Captions(
     jobjectArray resourceData,
     jboolean discontinuity) {
     auto* ctx = reinterpret_cast<AribCaptionDecoderContext*>(handle);
-    jclass cueClass = env->FindClass("com/beeregg2001/komorebi/ui/subtitle/NativeCaptionCue");
+    jclass cueClass = env->FindClass("com/beeregg2001/komorebi/media/subtitle/NativeCaptionCue");
     if (!ctx || !ctx->b62Decoder || !ctx->b62Renderer || !data ||
         !resourceIndices || !resourceTypes || !resourceData) {
         return env->NewObjectArray(0, cueClass, nullptr);

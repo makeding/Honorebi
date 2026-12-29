@@ -1,5 +1,7 @@
 package com.beeregg2001.komorebi.ui.live
 
+import com.beeregg2001.komorebi.media.live.SignalMetadata
+
 import com.beeregg2001.komorebi.data.PlayerClockMode
 
 import androidx.activity.compose.BackHandler

@@ -1,5 +1,7 @@
 package com.beeregg2001.komorebi.ui.player
 
+import com.beeregg2001.komorebi.media.subtitle.CaptionGenerationFence
+
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test

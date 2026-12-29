@@ -1,6 +1,6 @@
 package com.beeregg2001.komorebi
 
-import com.beeregg2001.komorebi.ui.subtitle.NativeCaptionCue
+import com.beeregg2001.komorebi.media.subtitle.NativeCaptionCue
 import com.beeregg2001.komorebi.util.mmts.NativeTlvDemuxer
 import java.nio.ByteBuffer
 

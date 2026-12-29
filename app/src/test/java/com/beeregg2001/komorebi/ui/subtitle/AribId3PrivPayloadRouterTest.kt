@@ -1,5 +1,8 @@
 package com.beeregg2001.komorebi.ui.subtitle
 
+import com.beeregg2001.komorebi.media.subtitle.AribCaptionData
+import com.beeregg2001.komorebi.media.subtitle.AribId3PrivPayloadRouter
+
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

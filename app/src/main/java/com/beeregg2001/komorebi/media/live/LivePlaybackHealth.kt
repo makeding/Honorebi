@@ -1,4 +1,4 @@
-package com.beeregg2001.komorebi.ui.live
+package com.beeregg2001.komorebi.media.live
 
 /** READY alone is not recovery: require continuous playback with advancing position. */
 internal class LivePlaybackHealth(private val stableMs: Long = 10_000L) {

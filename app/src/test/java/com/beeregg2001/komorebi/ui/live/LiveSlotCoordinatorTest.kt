@@ -2,6 +2,19 @@
 
 package com.beeregg2001.komorebi.ui.live
 
+import com.beeregg2001.komorebi.media.live.LiveChannelSessionCoordinator
+import com.beeregg2001.komorebi.media.live.LiveChannelSessionToken
+import com.beeregg2001.komorebi.media.live.LivePlaybackSlot
+import com.beeregg2001.komorebi.media.live.LivePlaybackSlotController
+import com.beeregg2001.komorebi.media.live.LiveSlotBackend
+import com.beeregg2001.komorebi.media.live.LiveSlotBehavior
+import com.beeregg2001.komorebi.media.live.LiveSlotCoordinator
+import com.beeregg2001.komorebi.media.live.LiveSlotPlayerListener
+import com.beeregg2001.komorebi.media.live.LiveSlotRuntimeHandle
+import com.beeregg2001.komorebi.media.live.LiveSlotStrings
+import com.beeregg2001.komorebi.media.live.LiveStreamEventConnection
+import com.beeregg2001.komorebi.media.live.LiveSubtitleEngine
+
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.datasource.DataSpec
@@ -11,13 +24,13 @@ import com.beeregg2001.komorebi.data.model.BackendConfig
 import com.beeregg2001.komorebi.data.model.Channel
 import com.beeregg2001.komorebi.data.model.StreamQuality
 import com.beeregg2001.komorebi.data.model.StreamSource
-import com.beeregg2001.komorebi.ui.player.CaptionDecodeRouter
+import com.beeregg2001.komorebi.media.subtitle.CaptionDecodeRouter
 import com.beeregg2001.komorebi.media.playback.HdrToneMapping
 import com.beeregg2001.komorebi.media.playback.HdrToneMappingRejectedException
-import com.beeregg2001.komorebi.ui.player.PlayerRuntimeState
-import com.beeregg2001.komorebi.ui.player.live.LivePlaybackSourceResolver
-import com.beeregg2001.komorebi.ui.subtitle.NativeCaptionCue
-import com.beeregg2001.komorebi.ui.subtitle.NativeCaptionLanguage
+import com.beeregg2001.komorebi.media.runtime.PlayerRuntimeState
+import com.beeregg2001.komorebi.media.live.LivePlaybackSourceResolver
+import com.beeregg2001.komorebi.media.subtitle.NativeCaptionCue
+import com.beeregg2001.komorebi.media.subtitle.NativeCaptionLanguage
 import com.beeregg2001.komorebi.util.mmts.B60DataBroadcastingCallback
 import com.beeregg2001.komorebi.util.mmts.B62SubtitleSample
 import com.beeregg2001.komorebi.util.mmts.RawMmtsLayerController

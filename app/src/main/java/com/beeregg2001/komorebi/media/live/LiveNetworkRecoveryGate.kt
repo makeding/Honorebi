@@ -1,4 +1,4 @@
-package com.beeregg2001.komorebi.ui.live
+package com.beeregg2001.komorebi.media.live
 
 /**
  * Keeps a live slot parked while Android reports that the device has no active network.

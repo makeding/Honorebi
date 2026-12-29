@@ -1,5 +1,7 @@
 package com.beeregg2001.komorebi.ui.subtitle
 
+import com.beeregg2001.komorebi.media.subtitle.NativeCaptionRegion
+
 import androidx.compose.ui.geometry.Rect
 
 /** All coordinates are in the caption plane. Results are positive upward distances. */

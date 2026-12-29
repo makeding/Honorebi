@@ -1,6 +1,6 @@
 @file:androidx.annotation.OptIn(UnstableApi::class)
 
-package com.beeregg2001.komorebi.ui.player
+package com.beeregg2001.komorebi.media.runtime
 
 import android.content.Context
 import android.os.Handler
@@ -22,23 +22,21 @@ import androidx.media3.exoplayer.video.VideoFrameReleaseControl
 import androidx.media3.exoplayer.video.VideoRendererEventListener
 import androidx.media3.exoplayer.text.TextOutput
 import androidx.media3.exoplayer.text.TextRenderer
-import com.beeregg2001.komorebi.ui.subtitle.AssTrackController
-import com.beeregg2001.komorebi.ui.subtitle.AssTrackRenderer
 import java.nio.ByteBuffer
 
 open class LibaribtlvToneMappingRenderersFactory(
     context: Context,
     private val colorLut: HlgToSdrColorLut?,
     private val recoverLateVideoFrames: Boolean = false,
-    private val assController: AssTrackController? = null,
+    private val subtitleRenderer: (() -> Renderer)? = null,
 ) : DefaultRenderersFactory(context) {
 
     override fun buildTextRenderers(context: Context, output: TextOutput, outputLooper: Looper,
         extensionRendererMode: Int, out: ArrayList<Renderer>) {
-        assController?.let { out.add(AssTrackRenderer(it)) }
+        subtitleRenderer?.let { out.add(it()) }
         val firstStandard = out.size
         super.buildTextRenderers(context, output, outputLooper, extensionRendererMode, out)
-        if (assController != null) {
+        if (subtitleRenderer != null) {
             (out[firstStandard] as TextRenderer).experimentalSetLegacyDecodingEnabled(true)
         }
     }

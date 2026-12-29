@@ -1,5 +1,7 @@
 package com.beeregg2001.komorebi.ui.player
 
+import com.beeregg2001.komorebi.media.runtime.PlayerFactory
+
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -27,7 +29,7 @@ class UnifiedPlayerArchitectureTest {
         val builderOwners = sourceFiles().filter { file ->
             Regex("\\bExoPlayer\\.Builder\\s*\\(").containsMatchIn(file.readText())
         }
-        assertEquals(listOf(File(sourceRoot, "java/com/beeregg2001/komorebi/ui/player/PlayerFactory.kt")), builderOwners)
+        assertEquals(listOf(File(sourceRoot, "java/com/beeregg2001/komorebi/media/runtime/PlayerFactory.kt")), builderOwners)
     }
 
     @Test
@@ -50,7 +52,7 @@ class UnifiedPlayerArchitectureTest {
         assertFalse(File(sourceRoot, "java/com/beeregg2001/komorebi/ui/live/DataBroadcastingWebViewOverlay.kt").exists())
         assertFalse(File(sourceRoot, "java/com/beeregg2001/komorebi/ui/live/LivePlayerSubtitleLogic.kt").exists())
         assertTrue(File(sourceRoot, "java/com/beeregg2001/komorebi/ui/player/DataBroadcastingWebViewOverlay.kt").exists())
-        assertTrue(File(sourceRoot, "java/com/beeregg2001/komorebi/ui/player/live/DirectSubtitlePayloadReader.kt").exists())
+        assertTrue(File(sourceRoot, "java/com/beeregg2001/komorebi/media/live/DirectSubtitlePayloadReader.kt").exists())
     }
 
     @Test

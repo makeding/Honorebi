@@ -1,4 +1,4 @@
-package com.beeregg2001.komorebi.ui.subtitle
+package com.beeregg2001.komorebi.media.subtitle
 
 import android.content.Context
 import android.util.Log

@@ -1,4 +1,4 @@
-package com.beeregg2001.komorebi.ui.subtitle
+package com.beeregg2001.komorebi.media.subtitle
 
 /** Protocol routing for aribb24.js ID3 PRIV payloads emitted by tsreadex. */
 internal object AribId3PrivPayloadRouter {

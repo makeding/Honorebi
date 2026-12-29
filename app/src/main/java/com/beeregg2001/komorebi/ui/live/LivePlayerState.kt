@@ -21,18 +21,6 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-data class SignalMetadata(
-    val videoRes: String = "-",
-    val videoCodec: String = "-",
-    val videoBitrate: String = "-",
-    val verticalFreq: String = "-",
-    val audioCodec: String = "-",
-    val audioChannels: String = "-",
-    val audioSampleRate: String = "-",
-    val bufferDuration: String = "-",
-    val droppedFrames: String = "0"
-)
-
 @Stable
 class LivePlayerState(
     val context: Context

@@ -1,5 +1,8 @@
 package com.beeregg2001.komorebi.ui.subtitle
 
+import com.beeregg2001.komorebi.media.subtitle.NativeCaptionCue
+import com.beeregg2001.komorebi.media.subtitle.SubtitleFontFiles
+
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color

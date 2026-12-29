@@ -45,7 +45,7 @@ import com.beeregg2001.komorebi.data.model.Channel
 import kotlinx.coroutines.delay
 import com.beeregg2001.komorebi.data.model.StreamQuality
 import com.beeregg2001.komorebi.data.model.StreamSource
-import com.beeregg2001.komorebi.ui.subtitle.NativeCaptionLanguage
+import com.beeregg2001.komorebi.media.subtitle.NativeCaptionLanguage
 import com.beeregg2001.komorebi.ui.theme.KomorebiTheme
 import com.beeregg2001.komorebi.ui.player.LivePlayerMenuTileStyle
 import com.beeregg2001.komorebi.ui.player.PlayerAudioTile

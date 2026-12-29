@@ -145,9 +145,9 @@ import com.beeregg2001.komorebi.media.LocalDeviceInteractive
 import com.beeregg2001.komorebi.media.RemotePlaybackCapabilities
 import com.beeregg2001.komorebi.media.SystemMediaSession
 import com.beeregg2001.komorebi.ui.player.PlaybackTarget
-import com.beeregg2001.komorebi.ui.player.PlayerBufferProfile
-import com.beeregg2001.komorebi.ui.player.PlayerProfile
-import com.beeregg2001.komorebi.ui.player.PlayerRuntime
+import com.beeregg2001.komorebi.media.runtime.PlayerBufferProfile
+import com.beeregg2001.komorebi.media.runtime.PlayerProfile
+import com.beeregg2001.komorebi.media.runtime.PlayerRuntime
 import com.beeregg2001.komorebi.ui.player.PlayerScreenOffOverlay
 import com.beeregg2001.komorebi.ui.player.formatPlayerDurationMillis
 import com.beeregg2001.komorebi.ui.screensaver.TrackPlayerIdle

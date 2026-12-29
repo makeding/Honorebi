@@ -1,5 +1,7 @@
 package com.beeregg2001.komorebi.ui.player.live
 
+import com.beeregg2001.komorebi.media.live.livePlayerProfile
+
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import com.beeregg2001.komorebi.media.playback.HdrToneMapping
 import org.junit.Assert.assertEquals

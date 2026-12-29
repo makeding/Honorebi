@@ -1,5 +1,9 @@
 package com.beeregg2001.komorebi.ui.player
 
+import com.beeregg2001.komorebi.media.runtime.TONE_MAPPING_MODE_ORIGINAL
+import com.beeregg2001.komorebi.media.runtime.TONE_MAPPING_MODE_SDR_LUT
+import com.beeregg2001.komorebi.media.runtime.toneMappingMode
+
 import com.beeregg2001.komorebi.media.playback.ERROR_CODE
 import com.beeregg2001.komorebi.media.playback.HdrToneMapping
 import com.beeregg2001.komorebi.media.playback.HdrToneMappingRejectedException

@@ -1,6 +1,8 @@
 package com.beeregg2001.komorebi.ui.player
 
-import com.beeregg2001.komorebi.ui.subtitle.AribId3PrivPayloadRouter
+import com.beeregg2001.komorebi.media.subtitle.CaptionDecodeRouter
+
+import com.beeregg2001.komorebi.media.subtitle.AribId3PrivPayloadRouter
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -22,14 +24,14 @@ class CaptionDecodeRouterTest {
         assertEquals(
             false,
             CaptionDecodeRouter.shouldRenderB62(
-                type = com.beeregg2001.komorebi.ui.subtitle.NativeCaptionDecoder.TYPE_CAPTION,
+                type = com.beeregg2001.komorebi.media.subtitle.NativeCaptionDecoder.TYPE_CAPTION,
                 captionsEnabled = false,
             ),
         )
         assertEquals(
             true,
             CaptionDecodeRouter.shouldRenderB62(
-                type = com.beeregg2001.komorebi.ui.subtitle.NativeCaptionDecoder.TYPE_SUPERIMPOSE,
+                type = com.beeregg2001.komorebi.media.subtitle.NativeCaptionDecoder.TYPE_SUPERIMPOSE,
                 captionsEnabled = false,
             ),
         )

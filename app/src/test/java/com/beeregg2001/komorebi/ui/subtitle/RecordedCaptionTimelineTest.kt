@@ -1,5 +1,8 @@
 package com.beeregg2001.komorebi.ui.subtitle
 
+import com.beeregg2001.komorebi.media.subtitle.NativeCaptionCue
+import com.beeregg2001.komorebi.media.subtitle.NativeCaptionImage
+
 import android.graphics.Bitmap
 import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
