@@ -2,6 +2,7 @@
 
 package com.beeregg2001.komorebi.ui.setting
 
+import moe.huggy.honorebi.ui.setting.ConnectionField
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.runtime.Composable
@@ -15,7 +16,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import com.beeregg2001.komorebi.R
 import com.beeregg2001.komorebi.data.ConnectionSourcePolicy
-import com.beeregg2001.komorebi.data.SettingsRepository
 import com.beeregg2001.komorebi.setup.discoverServers
 import com.beeregg2001.komorebi.ui.components.LocalShowToast
 import com.beeregg2001.komorebi.viewmodel.ChannelViewModel
@@ -28,7 +28,6 @@ import kotlinx.coroutines.launch
 internal fun ColumnScope.ConnectionCategorySection(
     controller: SettingNavigationController,
     prefs: SettingPreferences,
-    repository: SettingsRepository,
     viewModel: SettingsViewModel,
     channelViewModel: ChannelViewModel,
     profileViewModel: ProfileViewModel,
@@ -43,7 +42,7 @@ internal fun ColumnScope.ConnectionCategorySection(
     val context = LocalContext.current
     val showToast = LocalShowToast.current
     val focusRequesters = controller.focusRequesters
-    val cloudflareAccessConfig by repository.cloudflareAccessConfiguration.collectAsStateWithLifecycle()
+    val cloudflareAccessConfig by viewModel.cloudflareAccessConfiguration.collectAsStateWithLifecycle()
     val availableHeaderProfiles = remember(cloudflareAccessConfig) {
         cloudflareAccessConfig.headerProfiles?.settings?.profiles.orEmpty()
     }
@@ -117,21 +116,20 @@ internal fun ColumnScope.ConnectionCategorySection(
             ) { viewModel.updateEdcbRecordPlayMethod(it) }
         },
         onWebSetup = { controller.activeDialog = SettingDialogState.ConnectionSetup(it?.backend) },
-        onEdit = { title, value ->
-            val displayTitle = when (title) {
-                "Jellyfin (サーバー URL)" -> context.getString(R.string.setting_connection_jellyfin_url)
-                "KonomiTV (IPアドレス)" -> context.getString(R.string.setting_connection_ip, "KonomiTV")
-                "EDCB (IPアドレス)" -> context.getString(R.string.setting_connection_ip, "EDCB")
-                "Mirakurun (IPアドレス)" -> context.getString(R.string.setting_connection_ip, "Mirakurun")
-                "KonomiTV (ポート)" -> context.getString(R.string.setting_connection_port, "KonomiTV")
-                "Mirakurun (ポート)" -> context.getString(R.string.setting_connection_port, "Mirakurun")
-                "EDCB (TCPポート)" -> context.getString(R.string.setting_connection_tcp_port)
-                "EDCB (HTTP/HTTPSポート)" -> context.getString(R.string.setting_connection_http_port)
-                else -> error("Unknown connection field: $title")
+        onEdit = { field, value ->
+            val displayTitle = when (field) {
+                ConnectionField.JELLYFIN_URL -> context.getString(R.string.setting_connection_jellyfin_url)
+                ConnectionField.KONOMI_IP -> context.getString(R.string.setting_connection_ip, "KonomiTV")
+                ConnectionField.EDCB_IP -> context.getString(R.string.setting_connection_ip, "EDCB")
+                ConnectionField.MIRAKURUN_IP -> context.getString(R.string.setting_connection_ip, "Mirakurun")
+                ConnectionField.KONOMI_PORT -> context.getString(R.string.setting_connection_port, "KonomiTV")
+                ConnectionField.MIRAKURUN_PORT -> context.getString(R.string.setting_connection_port, "Mirakurun")
+                ConnectionField.EDCB_TCP_PORT -> context.getString(R.string.setting_connection_tcp_port)
+                ConnectionField.EDCB_HTTP_PORT -> context.getString(R.string.setting_connection_http_port)
             }
             controller.activeDialog = SettingDialogState.Input(displayTitle, value) { input ->
-                when (title) {
-                    "KonomiTV (IPアドレス)" -> {
+                when (field) {
+                    ConnectionField.KONOMI_IP -> {
                         if (!honomiUseShared) {
                             profileViewModel.updateHonomiBackendConfig(
                                 profileId = activeProfile.id,
@@ -144,7 +142,7 @@ internal fun ColumnScope.ConnectionCategorySection(
                             viewModel.updateKonomiIp(input)
                         }
                     }
-                    "KonomiTV (ポート)" -> {
+                    ConnectionField.KONOMI_PORT -> {
                         if (!honomiUseShared) {
                             profileViewModel.updateHonomiBackendConfig(
                                 profileId = activeProfile.id,
@@ -157,10 +155,10 @@ internal fun ColumnScope.ConnectionCategorySection(
                             viewModel.updateKonomiPort(input)
                         }
                     }
-                    "EDCB (IPアドレス)" -> viewModel.updateEdcbIp(input)
-                    "EDCB (TCPポート)" -> viewModel.updateEdcbPort(input)
-                    "Mirakurun (IPアドレス)" -> viewModel.updateMirakurunIp(input)
-                    "Jellyfin (サーバー URL)" -> {
+                    ConnectionField.EDCB_IP -> viewModel.updateEdcbIp(input)
+                    ConnectionField.EDCB_TCP_PORT -> viewModel.updateEdcbPort(input)
+                    ConnectionField.MIRAKURUN_IP -> viewModel.updateMirakurunIp(input)
+                    ConnectionField.JELLYFIN_URL -> {
                         if (input.isNotBlank() &&
                             ConnectionSourcePolicy.normalizeJellyfinUrl(input).isBlank()
                         ) {
@@ -176,14 +174,8 @@ internal fun ColumnScope.ConnectionCategorySection(
                             viewModel.updateJellyfinUrl(input)
                         }
                     }
-                    else -> {
-                        val key = when (title) {
-                            "EDCB (HTTP/HTTPSポート)" -> SettingsRepository.EDCB_HTTP_PORT
-                            "Mirakurun (ポート)" -> SettingsRepository.MIRAKURUN_PORT
-                            else -> error("Unknown connection field: $title")
-                        }
-                        viewModel.updateConnectionField(key, input)
-                    }
+                    ConnectionField.EDCB_HTTP_PORT -> viewModel.updateEdcbHttpPort(input)
+                    ConnectionField.MIRAKURUN_PORT -> viewModel.updateMirakurunPort(input)
                 }
             }
         },
@@ -205,9 +197,7 @@ internal fun ColumnScope.ConnectionCategorySection(
                 ),
                 prefs.preferredSource,
             ) { value ->
-                scope.launch {
-                    repository.saveString(SettingsRepository.PREFERRED_STREAM_SOURCE, value)
-                }
+                scope.launch { viewModel.actions.setPreferredStreamSource(value) }
             }
         },
         onEditCloudflareAccess = {
@@ -234,14 +224,10 @@ internal fun ColumnScope.ConnectionCategorySection(
                     context.getString(R.string.setting_self_signed_warning_message),
                     confirmButtonText = context.getString(R.string.setting_text_3a2bb8c35fca),
                 ) {
-                    scope.launch {
-                        repository.setTrustLocalSelfSignedCerts(true)
-                    }
+                    scope.launch { viewModel.actions.setTrustLocalSelfSignedCerts(true) }
                 }
             } else {
-                scope.launch {
-                    repository.setTrustLocalSelfSignedCerts(false)
-                }
+                scope.launch { viewModel.actions.setTrustLocalSelfSignedCerts(false) }
             }
         },
         itemRs = focusRequesters.itemRequesters(SettingsCategory.CONNECTION),

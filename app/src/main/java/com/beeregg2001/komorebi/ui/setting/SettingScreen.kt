@@ -25,7 +25,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.tv.material3.ExperimentalTvMaterial3Api
-import com.beeregg2001.komorebi.data.SettingsRepository
 import com.beeregg2001.komorebi.data.resolveSettingsRepository
 import com.beeregg2001.komorebi.data.model.DeviceAuthRequest
 import com.beeregg2001.komorebi.data.repository.tif.TifInput
@@ -184,7 +183,6 @@ private fun SettingsMenuScreen(
                 activeCategory = activeCategory,
                 controller = controller,
                 prefs = prefs,
-                repository = repository,
                 viewModel = viewModel,
                 channelViewModel = channelViewModel,
                 profileViewModel = profileViewModel,
@@ -241,7 +239,6 @@ private fun SettingsMenuScreen(
             SettingDialogsHost(
                 controller = controller,
                 prefs = prefs,
-                repository = repository,
                 viewModel = viewModel,
                 profileViewModel = profileViewModel,
                 profileUiState = profileUiState,

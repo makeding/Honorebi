@@ -1,5 +1,6 @@
 package com.beeregg2001.komorebi.ui.setting
 
+import moe.huggy.honorebi.ui.setting.ConnectionField
 import android.app.Application
 import androidx.activity.OnBackPressedDispatcher
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
@@ -181,7 +182,7 @@ class ConnectionSettingsContentTest {
         }
         var jellyfinClicks = 0
         var jellyfinLogoutClicks = 0
-        var editedTitle = ""
+        var editedField: ConnectionField? = null
         var hasMultipleProfiles by mutableStateOf(false)
         compose.setContent {
             KomorebiTheme(AppTheme.AUTUMN) {
@@ -191,7 +192,7 @@ class ConnectionSettingsContentTest {
                 Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
                     ConnectionSettingsContent(
                         preferences, "huggy", {}, {}, {}, emptyList(), {},
-                        { title, _ -> editedTitle = title }, {}, {}, {}, {}, {}, requesters,
+                        { field, _ -> editedField = field }, {}, {}, {}, {}, {}, requesters,
                         remember { FocusRequester() }, scroll, false, {},
                         hasMultipleProfiles = hasMultipleProfiles,
                         onEditJellyfin = { jellyfinClicks++ },
@@ -242,7 +243,7 @@ class ConnectionSettingsContentTest {
             .performKeyInput { pressKey(Key.DirectionDown) }
         compose.onNode(hasText("サーバー URL") and hasClickAction()).assertIsFocused()
             .performKeyInput { pressKey(Key.DirectionCenter) }
-        assertEquals("Jellyfin (サーバー URL)", editedTitle)
+        assertEquals(ConnectionField.JELLYFIN_URL, editedField)
 
         compose.onNode(hasText("サーバー URL") and hasClickAction())
             .performKeyInput { pressKey(Key.DirectionDown) }

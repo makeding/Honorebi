@@ -16,7 +16,6 @@ import com.beeregg2001.komorebi.common.UiSoundEffectMode
 import com.beeregg2001.komorebi.data.FocusScrollMode
 import com.beeregg2001.komorebi.data.HomeSection
 import com.beeregg2001.komorebi.data.PlayerClockMode
-import com.beeregg2001.komorebi.data.SettingsRepository
 import com.beeregg2001.komorebi.viewmodel.SettingsViewModel
 import kotlinx.coroutines.launch
 
@@ -24,7 +23,6 @@ import kotlinx.coroutines.launch
 internal fun ColumnScope.DisplayCategorySection(
     controller: SettingNavigationController,
     prefs: SettingPreferences,
-    repository: SettingsRepository,
     viewModel: SettingsViewModel,
     mainScrollState: ScrollState,
     homeEnvironment: HomeEnvironment,
@@ -121,12 +119,7 @@ internal fun ColumnScope.DisplayCategorySection(
                             "LIGHT" -> getThemeFromModeAndSeason(false, "DEFAULT")
                             else -> "MONOTONE"
                         }
-                        scope.launch {
-                            repository.saveString(
-                                SettingsRepository.APP_THEME,
-                                nt,
-                            )
-                        }
+                        scope.launch { viewModel.actions.setAppTheme(nt) }
                     }
                 },
                 {
@@ -152,14 +145,11 @@ internal fun ColumnScope.DisplayCategorySection(
                         themeSeason,
                     ) {
                         scope.launch {
-                            repository.saveString(
-                                SettingsRepository.APP_THEME,
-                                if (it == "KOMOREBI" || it == "KYLE") {
+                            viewModel.actions.setAppTheme(if (it == "KOMOREBI" || it == "KYLE") {
                                     it
                                 } else {
                                     getThemeFromModeAndSeason(!isLightTheme, it)
-                                },
-                            )
+                                })
                         }
                     }
                 },
@@ -262,12 +252,7 @@ internal fun ColumnScope.DisplayCategorySection(
                         ),
                         prefs.pickupGenre,
                     ) {
-                        scope.launch {
-                            repository.saveString(
-                                SettingsRepository.HOME_PICKUP_GENRE,
-                                it,
-                            )
-                        }
+                        scope.launch { viewModel.actions.setHomePickupGenre(it) }
                     }
                 },
                 {
@@ -281,27 +266,17 @@ internal fun ColumnScope.DisplayCategorySection(
                         ),
                         prefs.pickupTime,
                     ) {
-                        scope.launch {
-                            repository.saveString(
-                                SettingsRepository.HOME_PICKUP_TIME,
-                                it,
-                            )
-                        }
+                        scope.launch { viewModel.actions.setHomePickupTime(it) }
                     }
                 },
                 {
-                    scope.launch {
-                        repository.saveString(
-                            SettingsRepository.EXCLUDE_PAID_BROADCASTS,
-                            if (prefs.excludePaid == "ON") "OFF" else "ON",
-                        )
-                    }
+                    scope.launch { viewModel.actions.setExcludePaidBroadcasts(prefs.excludePaid != "ON") }
                 },
                 sectionVisibility = prefs.homeSectionVisibility,
                 sectionRs = focusRequesters.homeRequesters.drop(3),
                 onToggleSection = { section ->
                     scope.launch {
-                        repository.setHomeSectionEnabled(
+                        viewModel.actions.setHomeSectionEnabled(
                             section,
                             !prefs.homeSectionVisibility.isEnabled(section),
                         )
@@ -336,12 +311,7 @@ internal fun ColumnScope.DisplayCategorySection(
                     ) { viewModel.updateLauncherAppColumns(it) }
                 },
                 onToggleAppLabels = {
-                    scope.launch {
-                        repository.saveBoolean(
-                            SettingsRepository.HIDE_LAUNCHER_APP_LABELS,
-                            !prefs.hideLauncherAppLabels,
-                        )
-                    }
+                    scope.launch { viewModel.actions.setHideLauncherAppLabels(!prefs.hideLauncherAppLabels) }
                 },
                 onEditUiSoundEffectsMode = {
                     controller.activeDialog = SettingDialogState.Selection(
@@ -427,12 +397,7 @@ internal fun ColumnScope.DisplayCategorySection(
                         ),
                         prefs.defaultRecordListView,
                     ) {
-                        scope.launch {
-                            repository.saveString(
-                                SettingsRepository.DEFAULT_RECORD_LIST_VIEW,
-                                it,
-                            )
-                        }
+                        scope.launch { viewModel.actions.setDefaultRecordListView(it) }
                     }
                 },
                 prefs.postRecordingBatchList,

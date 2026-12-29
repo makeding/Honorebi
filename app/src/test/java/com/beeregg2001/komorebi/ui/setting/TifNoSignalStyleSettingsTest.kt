@@ -1,5 +1,7 @@
 package com.beeregg2001.komorebi.ui.setting
 
+import com.beeregg2001.komorebi.data.remote.CastAccessMode
+import com.beeregg2001.komorebi.data.remote.RemoteVolumeControlMode
 import android.app.Application
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -79,6 +81,8 @@ class TifNoSignalStyleSettingsTest {
                 val sidebarR = remember { FocusRequester() }
                 Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
                     DeepTvIntegrationSettingsContent(
+                        castMode = CastAccessMode.ACCOUNT, onCastModeChange = {},
+                        volumeMode = RemoteVolumeControlMode.DIRECT, onVolumeModeChange = {},
                         supported = false,
                         enabled = true,
                         lockedByMainSystem = false,
@@ -124,6 +128,8 @@ class TifNoSignalStyleSettingsTest {
                 Box(Modifier.fillMaxSize()) {
                     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
                         DeepTvIntegrationSettingsContent(
+                            castMode = CastAccessMode.ACCOUNT, onCastModeChange = {},
+                            volumeMode = RemoteVolumeControlMode.DIRECT, onVolumeModeChange = {},
                             supported = true,
                             enabled = true,
                             lockedByMainSystem = false,

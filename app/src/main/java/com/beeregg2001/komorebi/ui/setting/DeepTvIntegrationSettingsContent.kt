@@ -2,6 +2,8 @@
 
 package com.beeregg2001.komorebi.ui.setting
 
+import com.beeregg2001.komorebi.data.remote.CastAccessMode
+import com.beeregg2001.komorebi.data.remote.RemoteVolumeControlMode
 import com.beeregg2001.komorebi.R
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.ScrollState
@@ -62,6 +64,10 @@ private enum class DeepTvSubPage { ROOT, HOME_CHANNELS, REMOTE, TIF }
 
 @Composable
 fun DeepTvIntegrationSettingsContent(
+    castMode: CastAccessMode,
+    onCastModeChange: (CastAccessMode) -> Unit,
+    volumeMode: RemoteVolumeControlMode,
+    onVolumeModeChange: (RemoteVolumeControlMode) -> Unit,
     supported: Boolean,
     enabled: Boolean,
     lockedByMainSystem: Boolean,
@@ -253,6 +259,7 @@ fun DeepTvIntegrationSettingsContent(
 
                 SettingsSection(stringResource(R.string.setting_remote_control_section)) {
                     CastAccessSettings(
+                        castMode, onCastModeChange,
                         modifier = Modifier.settingItemFocus(
                             requester = itemRs[DeepTvItemIndex.CAST_ACCESS],
                             sidebarR = sidebarR,
@@ -261,6 +268,7 @@ fun DeepTvIntegrationSettingsContent(
                         ),
                     )
                     RemoteVolumeControlSettings(
+                        volumeMode, onVolumeModeChange,
                         modifier = Modifier.settingItemFocus(
                             requester = itemRs[DeepTvItemIndex.REMOTE_VOLUME_CONTROL],
                             sidebarR = sidebarR,

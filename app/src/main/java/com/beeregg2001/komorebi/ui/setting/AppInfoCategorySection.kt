@@ -12,7 +12,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import com.beeregg2001.komorebi.R
 import com.beeregg2001.komorebi.common.AppStrings
-import com.beeregg2001.komorebi.data.SettingsRepository
 import com.beeregg2001.komorebi.ui.components.DialogActionRole
 import com.beeregg2001.komorebi.util.AppRestart
 import com.beeregg2001.komorebi.viewmodel.SettingsViewModel
@@ -21,7 +20,6 @@ import kotlinx.coroutines.launch
 @Composable
 internal fun ColumnScope.AppInfoCategorySection(
     controller: SettingNavigationController,
-    repository: SettingsRepository,
     viewModel: SettingsViewModel,
     mainScrollState: ScrollState,
     receiveBetaUpdates: Boolean,
@@ -37,12 +35,10 @@ internal fun ColumnScope.AppInfoCategorySection(
         debugMenuEnabled = debugMenuEnabled,
         updateState = viewModel.updateState.collectAsStateWithLifecycle().value,
         onToggleBetaUpdates = { enabled ->
-            scope.launch {
-                repository.saveBoolean(SettingsRepository.RECEIVE_BETA_UPDATES, enabled)
-            }
+            scope.launch { viewModel.actions.setReceiveBetaUpdates(enabled) }
         },
         onUnlockDebugMenu = {
-            scope.launch { repository.saveDebugMenuEnabled(true) }
+            scope.launch { viewModel.actions.unlockDebugMenu() }
         },
         onCheckUpdates = viewModel::checkForUpdates,
         onScrollToTop = { scope.launch { mainScrollState.animateScrollTo(0) } },

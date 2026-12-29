@@ -12,7 +12,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.core.os.LocaleListCompat
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import com.beeregg2001.komorebi.R
-import com.beeregg2001.komorebi.data.SettingsRepository
 import com.beeregg2001.komorebi.data.StartupFocusTarget
 import com.beeregg2001.komorebi.data.model.Channel
 import com.beeregg2001.komorebi.data.model.NHKExclusionMode
@@ -23,7 +22,6 @@ import kotlinx.coroutines.launch
 internal fun ColumnScope.GeneralCategorySection(
     controller: SettingNavigationController,
     prefs: SettingPreferences,
-    repository: SettingsRepository,
     viewModel: SettingsViewModel,
     flatChannels: List<Channel>,
 ) {
@@ -66,12 +64,7 @@ internal fun ColumnScope.GeneralCategorySection(
                 startupTabOptions,
                 prefs.startupTab,
             ) {
-                scope.launch {
-                    repository.saveString(
-                        SettingsRepository.STARTUP_TAB,
-                        it,
-                    )
-                }
+                scope.launch { viewModel.actions.setStartupTab(it) }
             }
         },
         {
@@ -103,62 +96,32 @@ internal fun ColumnScope.GeneralCategorySection(
         prefs.lateNightWatchMode,
         focusRequesters.itemRequesters(SettingsCategory.GENERAL)[4],
         {
-            scope.launch {
-                repository.saveString(
-                    SettingsRepository.LATE_NIGHT_WATCH_MODE,
-                    if (prefs.lateNightWatchMode == "ON") "OFF" else "ON",
-                )
-            }
+            scope.launch { viewModel.actions.setLateNightWatchMode(prefs.lateNightWatchMode != "ON") }
         },
         prefs.spoilerBlurEnabled,
         focusRequesters.itemRequesters(SettingsCategory.GENERAL)[5],
         {
-            scope.launch {
-                repository.saveString(
-                    SettingsRepository.SPOILER_BLUR_ENABLED,
-                    if (prefs.spoilerBlurEnabled == "ON") "OFF" else "ON",
-                )
-            }
+            scope.launch { viewModel.actions.setSpoilerBlurEnabled(prefs.spoilerBlurEnabled != "ON") }
         },
         prefs.jikkyoFestivalAlert,
         focusRequesters.itemRequesters(SettingsCategory.GENERAL)[6],
         {
-            scope.launch {
-                repository.saveString(
-                    SettingsRepository.JIKKYO_FESTIVAL_ALERT,
-                    if (prefs.jikkyoFestivalAlert == "ON") "OFF" else "ON",
-                )
-            }
+            scope.launch { viewModel.actions.setJikkyoFestivalAlert(prefs.jikkyoFestivalAlert != "ON") }
         },
         prefs.cmPanicZapEnabled,
         focusRequesters.itemRequesters(SettingsCategory.GENERAL)[7],
         {
-            scope.launch {
-                repository.saveString(
-                    SettingsRepository.CM_PANIC_ZAP_ENABLED,
-                    if (prefs.cmPanicZapEnabled == "ON") "OFF" else "ON",
-                )
-            }
+            scope.launch { viewModel.actions.setCmPanicZapEnabled(prefs.cmPanicZapEnabled != "ON") }
         },
         prefs.commentWordCounter,
         focusRequesters.itemRequesters(SettingsCategory.GENERAL)[10],
         {
-            scope.launch {
-                repository.saveString(
-                    SettingsRepository.COMMENT_WORD_COUNTER,
-                    if (prefs.commentWordCounter == "ON") "OFF" else "ON",
-                )
-            }
+            scope.launch { viewModel.actions.setCommentWordCounter(prefs.commentWordCounter != "ON") }
         },
         prefs.randomGachaEnabled,
         focusRequesters.itemRequesters(SettingsCategory.GENERAL)[11],
         {
-            scope.launch {
-                repository.saveString(
-                    SettingsRepository.RANDOM_GACHA_ENABLED,
-                    if (prefs.randomGachaEnabled == "ON") "OFF" else "ON",
-                )
-            }
+            scope.launch { viewModel.actions.setRandomGachaEnabled(prefs.randomGachaEnabled != "ON") }
         },
         languageOptions.firstOrNull { it.second == appLanguage }?.first ?: context.getString(R.string.setting_language_system),
         focusRequesters.itemRequesters(SettingsCategory.GENERAL)[8],

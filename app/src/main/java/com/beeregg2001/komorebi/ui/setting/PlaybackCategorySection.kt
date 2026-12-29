@@ -2,6 +2,8 @@
 
 package com.beeregg2001.komorebi.ui.setting
 
+import com.beeregg2001.komorebi.data.JellyfinAudioAutoKaraokeMode
+import com.beeregg2001.komorebi.viewmodel.SettingsViewModel
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.runtime.Composable
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -13,7 +15,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import com.beeregg2001.komorebi.R
-import com.beeregg2001.komorebi.data.SettingsRepository
 import com.beeregg2001.komorebi.data.model.StreamQuality
 import com.beeregg2001.komorebi.ui.video.smb.subtitle.SmbSubtitleSize
 import com.beeregg2001.komorebi.ui.video.smb.subtitle.SmbSubtitleStyle
@@ -23,7 +24,7 @@ import kotlinx.coroutines.launch
 internal fun ColumnScope.PlaybackCategorySection(
     controller: SettingNavigationController,
     prefs: SettingPreferences,
-    repository: SettingsRepository,
+    viewModel: SettingsViewModel,
     availableQualities: List<StreamQuality>,
     playerUiMode: String,
     autoCmSkip: String,
@@ -33,16 +34,19 @@ internal fun ColumnScope.PlaybackCategorySection(
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val focusRequesters = controller.focusRequesters
-    val smbTitleMode by repository.smbTitleMode.collectAsStateWithLifecycle(initialValue = "FRIENDLY")
-    val smbSubtitleEnabled by repository.smbSubtitleEnabled.collectAsStateWithLifecycle(initialValue = "OFF")
-    val smbSubtitleStyle by repository.smbSubtitleStyle.collectAsStateWithLifecycle(initialValue = "OUTLINE")
-    val smbSubtitleSize by repository.smbSubtitleSize.collectAsStateWithLifecycle(initialValue = "MEDIUM")
+    val smbTitleMode by viewModel.smbTitleMode.collectAsStateWithLifecycle()
+    val smbSubtitleEnabled by viewModel.smbSubtitleEnabled.collectAsStateWithLifecycle()
+    val smbSubtitleStyle by viewModel.smbSubtitleStyle.collectAsStateWithLifecycle()
+    val smbSubtitleSize by viewModel.smbSubtitleSize.collectAsStateWithLifecycle()
     val smbTitleModeR = remember { FocusRequester() }
     val smbSubtitleEnabledR = remember { FocusRequester() }
     val smbSubtitleStyleR = remember { FocusRequester() }
     val smbSubtitleSizeR = remember { FocusRequester() }
 
+    val autoKaraokeMode by viewModel.autoKaraokeMode.collectAsStateWithLifecycle(initialValue = JellyfinAudioAutoKaraokeMode.OFF)
     PlaybackSettingsContent(
+        autoKaraokeMode,
+        { mode -> scope.launch { viewModel.actions.setAutoKaraokeMode(mode) } },
         prefs.liveQuality,
         prefs.videoQuality,
         prefs.liveSubtitleDefault,
@@ -74,12 +78,7 @@ internal fun ColumnScope.PlaybackCategorySection(
                 if (availableQualities.any { it.value == prefs.liveQuality }) prefs.liveQuality else availableQualities.firstOrNull()?.value
                     ?: "",
             ) {
-                scope.launch {
-                    repository.saveString(
-                        SettingsRepository.LIVE_QUALITY,
-                        it,
-                    )
-                }
+                scope.launch { viewModel.actions.setLiveQuality(it) }
             }
         },
         {
@@ -89,29 +88,14 @@ internal fun ColumnScope.PlaybackCategorySection(
                 if (availableQualities.any { it.value == prefs.videoQuality }) prefs.videoQuality else availableQualities.firstOrNull()?.value
                     ?: "",
             ) {
-                scope.launch {
-                    repository.saveString(
-                        SettingsRepository.VIDEO_QUALITY,
-                        it,
-                    )
-                }
+                scope.launch { viewModel.actions.setVideoQuality(it) }
             }
         },
         {
-            scope.launch {
-                repository.saveString(
-                    SettingsRepository.LIVE_SUBTITLE_DEFAULT,
-                    if (prefs.liveSubtitleDefault == "ON") "OFF" else "ON",
-                )
-            }
+            scope.launch { viewModel.actions.setLiveSubtitleDefault(prefs.liveSubtitleDefault != "ON") }
         },
         {
-            scope.launch {
-                repository.saveString(
-                    SettingsRepository.VIDEO_SUBTITLE_DEFAULT,
-                    if (prefs.videoSubtitleDefault == "ON") "OFF" else "ON",
-                )
-            }
+            scope.launch { viewModel.actions.setVideoSubtitleDefault(prefs.videoSubtitleDefault != "ON") }
         },
         {
             controller.activeDialog = SettingDialogState.Selection(
@@ -122,12 +106,7 @@ internal fun ColumnScope.PlaybackCategorySection(
                 ),
                 prefs.subtitleFont,
             ) {
-                scope.launch {
-                    repository.saveString(
-                        SettingsRepository.SUBTITLE_FONT,
-                        it,
-                    )
-                }
+                scope.launch { viewModel.actions.setSubtitleFont(it) }
             }
         },
         {
@@ -139,12 +118,7 @@ internal fun ColumnScope.PlaybackCategorySection(
                 ),
                 prefs.audioOutputMode,
             ) {
-                scope.launch {
-                    repository.saveString(
-                        SettingsRepository.AUDIO_OUTPUT_MODE,
-                        it,
-                    )
-                }
+                scope.launch { viewModel.actions.setAudioOutputMode(it) }
             }
         },
         {
@@ -156,12 +130,7 @@ internal fun ColumnScope.PlaybackCategorySection(
                 ),
                 playerUiMode,
             ) {
-                scope.launch {
-                    repository.saveString(
-                        SettingsRepository.PLAYER_UI_MODE,
-                        it,
-                    )
-                }
+                scope.launch { viewModel.actions.setPlayerUiMode(it) }
             }
         },
         {
@@ -174,12 +143,7 @@ internal fun ColumnScope.PlaybackCategorySection(
                 ),
                 autoCmSkip,
             ) {
-                scope.launch {
-                    repository.saveString(
-                        SettingsRepository.AUTO_CM_SKIP,
-                        it,
-                    )
-                }
+                scope.launch { viewModel.actions.setAutoCmSkip(it) }
             }
         },
         {
@@ -193,21 +157,11 @@ internal fun ColumnScope.PlaybackCategorySection(
                 ),
                 recordedSeekStepSeconds.toString(),
             ) {
-                scope.launch {
-                    repository.saveString(
-                        SettingsRepository.RECORDED_SEEK_STEP_SECONDS,
-                        it,
-                    )
-                }
+                scope.launch { viewModel.actions.setRecordedSeekStepSeconds(it) }
             }
         },
         {
-            scope.launch {
-                repository.saveString(
-                    SettingsRepository.PREFER_ORIGINAL_MPEG_TS,
-                    if (preferOriginalMpegTs == "ON") "OFF" else "ON",
-                )
-            }
+            scope.launch { viewModel.actions.setPreferOriginalMpegTs(preferOriginalMpegTs != "ON") }
         },
         {
             if (prefs.labAllowMirakurunDual == "OFF") {
@@ -216,14 +170,10 @@ internal fun ColumnScope.PlaybackCategorySection(
                     context.getString(R.string.setting_text_e958c25bf687),
                     confirmButtonText = context.getString(R.string.setting_text_3a2bb8c35fca),
                 ) {
-                    scope.launch {
-                        repository.saveString(SettingsRepository.LAB_ALLOW_MIRAKURUN_DUAL, "ON")
-                    }
+                    scope.launch { viewModel.actions.setLabAllowMirakurunDual(true) }
                 }
             } else {
-                scope.launch {
-                    repository.saveString(SettingsRepository.LAB_ALLOW_MIRAKURUN_DUAL, "OFF")
-                }
+                scope.launch { viewModel.actions.setLabAllowMirakurunDual(false) }
             }
         },
         onClick = { controller.recordRestoreTarget(it, SettingsCategory.PLAYBACK) },
@@ -238,20 +188,13 @@ internal fun ColumnScope.PlaybackCategorySection(
                 ),
                 smbTitleMode,
             ) {
-                scope.launch {
-                    repository.saveString(SettingsRepository.SMB_TITLE_MODE, it)
-                }
+                scope.launch { viewModel.actions.setSmbTitleMode(it) }
             }
         },
         smbSubtitleEnabled = smbSubtitleEnabled,
         smbSubtitleEnabledR = smbSubtitleEnabledR,
         onSmbSubtitleEnabled = {
-            scope.launch {
-                repository.saveString(
-                    SettingsRepository.SMB_SUBTITLE_ENABLED,
-                    if (smbSubtitleEnabled == "ON") "OFF" else "ON",
-                )
-            }
+            scope.launch { viewModel.actions.setSmbSubtitleEnabled(smbSubtitleEnabled != "ON") }
         },
         smbSubtitleStyle = smbSubtitleStyle,
         smbSubtitleStyleR = smbSubtitleStyleR,
@@ -261,9 +204,7 @@ internal fun ColumnScope.PlaybackCategorySection(
                 SmbSubtitleStyle.entries.map { context.getString(it.label) to it.key },
                 smbSubtitleStyle,
             ) {
-                scope.launch {
-                    repository.saveString(SettingsRepository.SMB_SUBTITLE_STYLE, it)
-                }
+                scope.launch { viewModel.actions.setSmbSubtitleStyle(it) }
             }
         },
         smbSubtitleSize = smbSubtitleSize,
@@ -274,9 +215,7 @@ internal fun ColumnScope.PlaybackCategorySection(
                 SmbSubtitleSize.entries.map { context.getString(it.label) to it.key },
                 smbSubtitleSize,
             ) {
-                scope.launch {
-                    repository.saveString(SettingsRepository.SMB_SUBTITLE_SIZE, it)
-                }
+                scope.launch { viewModel.actions.setSmbSubtitleSize(it) }
             }
         },
     )

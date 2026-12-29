@@ -2,6 +2,9 @@
 
 package com.beeregg2001.komorebi.ui.setting
 
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.beeregg2001.komorebi.data.remote.CastAccessMode
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.runtime.Composable
@@ -10,7 +13,6 @@ import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.platform.LocalContext
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import com.beeregg2001.komorebi.R
-import com.beeregg2001.komorebi.data.SettingsRepository
 import com.beeregg2001.komorebi.ui.components.LocalShowToast
 import com.beeregg2001.komorebi.viewmodel.ChannelViewModel
 import com.beeregg2001.komorebi.viewmodel.SettingsViewModel
@@ -20,7 +22,6 @@ import kotlinx.coroutines.launch
 internal fun ColumnScope.DeepTvCategorySection(
     controller: SettingNavigationController,
     prefs: SettingPreferences,
-    repository: SettingsRepository,
     viewModel: SettingsViewModel,
     channelViewModel: ChannelViewModel,
     mainScrollState: ScrollState,
@@ -33,7 +34,13 @@ internal fun ColumnScope.DeepTvCategorySection(
     val showToast = LocalShowToast.current
     val focusRequesters = controller.focusRequesters
 
+    val castMode by viewModel.castAccessMode.collectAsStateWithLifecycle(initialValue = CastAccessMode.ACCOUNT)
+    val volumeMode by viewModel.remoteVolumeControlMode.collectAsStateWithLifecycle()
     DeepTvIntegrationSettingsContent(
+        castMode = castMode,
+        onCastModeChange = { scope.launch { viewModel.actions.setCastAccessMode(it) } },
+        volumeMode = volumeMode,
+        onVolumeModeChange = { scope.launch { viewModel.actions.setRemoteVolumeControlMode(it) } },
         supported = tifSupported,
         enabled = prefs.tifIntegrationEnabled,
         lockedByMainSystem = prefs.backendType == "TIF",
@@ -66,9 +73,7 @@ internal fun ColumnScope.DeepTvCategorySection(
         },
         onToggleShowTuners = {
             requireOwnerGuard {
-                scope.launch {
-                    repository.saveBoolean(SettingsRepository.TIF_SHOW_TUNER_INPUTS, !prefs.tifShowTunerInputs)
-                }
+                scope.launch { viewModel.actions.setTifShowTunerInputs(!prefs.tifShowTunerInputs) }
             }
         },
         onEditNoSignalStyle = {

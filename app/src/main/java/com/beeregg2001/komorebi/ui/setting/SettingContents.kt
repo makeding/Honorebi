@@ -2,6 +2,8 @@
 
 package com.beeregg2001.komorebi.ui.setting
 
+import com.beeregg2001.komorebi.data.JellyfinAudioAutoKaraokeMode
+import moe.huggy.honorebi.viewmodel.CommentParameter
 import android.os.Build
 import android.widget.Toast
 import androidx.annotation.RequiresApi
@@ -22,7 +24,6 @@ import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.*
 import androidx.compose.runtime.*
 import com.beeregg2001.komorebi.ui.components.HonorebiMark
-import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
@@ -53,7 +54,6 @@ import com.beeregg2001.komorebi.data.smb.SmbServer
 import java.time.LocalTime
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 @Composable
 private fun ValidationErrorText(message: String) {
@@ -398,6 +398,8 @@ fun RecordingSettingsContent(
 
 @Composable
 fun PlaybackSettingsContent(
+    autoKaraokeMode: JellyfinAudioAutoKaraokeMode,
+    onAutoKaraokeMode: (JellyfinAudioAutoKaraokeMode) -> Unit,
     liveQ: String,
     videoQ: String,
     liveSub: String,
@@ -604,11 +606,6 @@ fun PlaybackSettingsContent(
         }
 
     val autoKaraokeModeR = remember { FocusRequester() }
-    val settingsRepository = remember(context) { com.beeregg2001.komorebi.data.resolveSettingsRepository(context) }
-    val autoKaraokeMode by settingsRepository.jellyfinAudioAutoKaraokeMode.collectAsStateWithLifecycle(
-        initialValue = com.beeregg2001.komorebi.data.JellyfinAudioAutoKaraokeMode.OFF,
-    )
-    val autoKaraokeScope = rememberCoroutineScope()
 
         SettingsSection(context.getString(R.string.setting_text_3814429c26f1)) {
             SettingExpandRow(
@@ -670,9 +667,9 @@ fun PlaybackSettingsContent(
                 SettingItem(
                     title = context.getString(R.string.setting_jellyfin_audio_auto_karaoke),
                     value = when (autoKaraokeMode) {
-                        com.beeregg2001.komorebi.data.JellyfinAudioAutoKaraokeMode.OFF -> context.getString(R.string.setting_jellyfin_audio_auto_karaoke_off)
-                        com.beeregg2001.komorebi.data.JellyfinAudioAutoKaraokeMode.AFTER_5S -> context.getString(R.string.setting_jellyfin_audio_auto_karaoke_5s)
-                        com.beeregg2001.komorebi.data.JellyfinAudioAutoKaraokeMode.IMMEDIATE -> context.getString(R.string.setting_jellyfin_audio_auto_karaoke_immediate)
+                        JellyfinAudioAutoKaraokeMode.OFF -> context.getString(R.string.setting_jellyfin_audio_auto_karaoke_off)
+                        JellyfinAudioAutoKaraokeMode.AFTER_5S -> context.getString(R.string.setting_jellyfin_audio_auto_karaoke_5s)
+                        JellyfinAudioAutoKaraokeMode.IMMEDIATE -> context.getString(R.string.setting_jellyfin_audio_auto_karaoke_immediate)
                     },
                     icon = Icons.Default.MusicNote,
                     modifier = Modifier.focusRequester(autoKaraokeModeR).focusProperties {
@@ -682,14 +679,8 @@ fun PlaybackSettingsContent(
                     },
                     onClick = {
                         onClick(autoKaraokeModeR)
-                        autoKaraokeScope.launch {
-                            val values = com.beeregg2001.komorebi.data.JellyfinAudioAutoKaraokeMode.entries
-                            val next = values[(autoKaraokeMode.ordinal + 1) % values.size]
-                            settingsRepository.saveString(
-                                com.beeregg2001.komorebi.data.SettingsRepository.JELLYFIN_AUDIO_AUTO_KARAOKE_MODE,
-                                next.prefValue,
-                            )
-                        }
+                        val values = JellyfinAudioAutoKaraokeMode.entries
+                        onAutoKaraokeMode(values[(autoKaraokeMode.ordinal + 1) % values.size])
                     },
                 )
             }
@@ -1398,7 +1389,7 @@ fun CommentSettingsContent(
     commentEngine: String,
     onLayer: () -> Unit,
     onEngine: () -> Unit,
-    onEdit: (String, String) -> Unit,
+    onEdit: (CommentParameter, String, String) -> Unit,
     onT: () -> Unit,
     defR: FocusRequester,
     spR: FocusRequester,
@@ -1444,7 +1435,7 @@ fun CommentSettingsContent(
                     },
                 onClick = {
                     onClick(spR); onEdit(
-                    context.getString(R.string.appstrings_settings_input_comment_speed),
+                    CommentParameter.SPEED, context.getString(R.string.appstrings_settings_input_comment_speed),
                     speed
                 )
                 })
@@ -1461,7 +1452,7 @@ fun CommentSettingsContent(
                     },
                 onClick = {
                     onClick(szR); onEdit(
-                    context.getString(R.string.appstrings_settings_input_comment_size),
+                    CommentParameter.FONT_SIZE, context.getString(R.string.appstrings_settings_input_comment_size),
                     size
                 )
                 })
@@ -1478,7 +1469,7 @@ fun CommentSettingsContent(
                     },
                 onClick = {
                     onClick(opR); onEdit(
-                    context.getString(R.string.appstrings_settings_input_comment_opacity),
+                    CommentParameter.OPACITY, context.getString(R.string.appstrings_settings_input_comment_opacity),
                     opacity
                 )
                 })
@@ -1495,7 +1486,7 @@ fun CommentSettingsContent(
                     },
                 onClick = {
                     onClick(mxR); onEdit(
-                    context.getString(R.string.appstrings_settings_input_comment_max_lines),
+                    CommentParameter.MAX_LINES, context.getString(R.string.appstrings_settings_input_comment_max_lines),
                     max
                 )
                 })

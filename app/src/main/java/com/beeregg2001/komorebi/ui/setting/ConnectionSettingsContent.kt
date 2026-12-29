@@ -2,6 +2,7 @@
 
 package com.beeregg2001.komorebi.ui.setting
 
+import moe.huggy.honorebi.ui.setting.ConnectionField
 import androidx.compose.ui.platform.LocalContext
 import com.beeregg2001.komorebi.R
 import androidx.compose.ui.res.stringResource
@@ -37,7 +38,7 @@ fun ConnectionSettingsContent(
     onSmbServerClick: (SmbServer) -> Unit,
     smbItemRs: List<FocusRequester>,
     onSelectEdcbPlayMethod: () -> Unit,
-    onEdit: (String, String) -> Unit,
+    onEdit: (ConnectionField, String) -> Unit,
     onWebSetup: (ConnectionSource?) -> Unit,
     onSelectBackend: (List<ConnectionSource>) -> Unit,
     onRefreshTif: () -> Unit,
@@ -161,9 +162,9 @@ fun ConnectionSettingsContent(
                 row(2, context.getString(R.string.setting_text_9b5458c5d63d), prefs.jellyfinUrl.ifBlank { context.getString(R.string.appstrings_settings_value_unset) }, Icons.Default.Link,
                     discoveryFocus, if (!jellyfinUseSharedServer) headerFocus else itemRs[3]) {
                     if (jellyfinUseSharedServer) {
-                        onRequireOwnerGuard { onEdit("Jellyfin (サーバー URL)", prefs.jellyfinUrl) }
+                        onRequireOwnerGuard { onEdit(ConnectionField.JELLYFIN_URL, prefs.jellyfinUrl) }
                     } else {
-                        onEdit("Jellyfin (サーバー URL)", prefs.jellyfinUrl)
+                        onEdit(ConnectionField.JELLYFIN_URL, prefs.jellyfinUrl)
                     }
                 }
                 if (!jellyfinUseSharedServer) {
@@ -253,6 +254,12 @@ fun ConnectionSettingsContent(
                             else onSearchServers(false)
                         })
                 }
+                val (hostField, portField) = when (detail) {
+                    ConnectionSource.KONOMITV -> ConnectionField.KONOMI_IP to ConnectionField.KONOMI_PORT
+                    ConnectionSource.EDCB -> ConnectionField.EDCB_IP to ConnectionField.EDCB_TCP_PORT
+                    ConnectionSource.MIRAKURUN -> ConnectionField.MIRAKURUN_IP to ConnectionField.MIRAKURUN_PORT
+                    ConnectionSource.TIF -> error("TV input has no network fields")
+                }
                 val host = when (detail) {
                     ConnectionSource.KONOMITV -> prefs.konomiIp.takeUnless { it == ConnectionSourcePolicy.KONOMI_PLACEHOLDER }.orEmpty()
                     ConnectionSource.EDCB -> prefs.edcbIp
@@ -267,10 +274,9 @@ fun ConnectionSettingsContent(
                 }
                 row(2, context.getString(R.string.setting_text_b2197f34b8dd), host.ifBlank { context.getString(R.string.appstrings_settings_value_unset) }, Icons.Default.Link,
                     if (isKonomiDetail) discoveryFocus else itemRs[1], itemRs[3]) {
-                    if (requiresOwnerForAddress) onRequireOwnerGuard { onEdit("${detail.label} (IPアドレス)", host) }
-                    else onEdit("${detail.label} (IPアドレス)", host)
+                    if (requiresOwnerForAddress) onRequireOwnerGuard { onEdit(hostField, host) }
+                    else onEdit(hostField, host)
                 }
-                val portKey = if (detail == ConnectionSource.EDCB) "TCPポート" else "ポート"
                 val portTitle = context.getString(if (detail == ConnectionSource.EDCB) R.string.setting_connection_tcp_label else R.string.setting_connection_port_label)
                 val portDown = when {
                     detail == ConnectionSource.MIRAKURUN -> FocusRequester.Cancel
@@ -278,8 +284,8 @@ fun ConnectionSettingsContent(
                     else -> itemRs[4]
                 }
                 row(3, portTitle, port, Icons.Default.Numbers, itemRs[2], portDown) {
-                    if (requiresOwnerForAddress) onRequireOwnerGuard { onEdit("${detail.label} ($portKey)", port) }
-                    else onEdit("${detail.label} ($portKey)", port)
+                    if (requiresOwnerForAddress) onRequireOwnerGuard { onEdit(portField, port) }
+                    else onEdit(portField, port)
                 }
                 if (isKonomiDetail && !honomiUseSharedServer) {
                     val headerName = availableHeaderProfiles
@@ -306,7 +312,7 @@ fun ConnectionSettingsContent(
                 if (detail == ConnectionSource.EDCB) {
                     row(4, context.getString(R.string.setting_text_aa35aa67578b), prefs.edcbHttpPort, Icons.Default.Numbers,
                         itemRs[3], itemRs[5]) {
-                        onRequireOwnerGuard { onEdit("EDCB (HTTP/HTTPSポート)", prefs.edcbHttpPort) }
+                        onRequireOwnerGuard { onEdit(ConnectionField.EDCB_HTTP_PORT, prefs.edcbHttpPort) }
                     }
                 }
             }

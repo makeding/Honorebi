@@ -1,5 +1,6 @@
 package com.beeregg2001.komorebi.viewmodel
 
+import moe.huggy.honorebi.viewmodel.SettingsActions
 import com.beeregg2001.komorebi.data.smb.SmbServer
 import com.beeregg2001.komorebi.R
 import com.beeregg2001.komorebi.BuildConfig
@@ -94,6 +95,11 @@ class SettingsViewModel @Inject constructor(
     private val profileSessionCoordinator: com.beeregg2001.komorebi.data.profile.ProfileSessionCoordinator,
     @Named("access") private val accessOkHttpClient: OkHttpClient,
 ) : ViewModel() {
+
+    internal val actions = SettingsActions(settingsRepository)
+    internal val cloudflareAccessConfiguration get() = settingsRepository.cloudflareAccessConfiguration
+    internal val autoKaraokeMode get() = settingsRepository.jellyfinAudioAutoKaraokeMode
+    internal val castAccessMode get() = settingsRepository.castAccessMode
 
     val nhkExclusionState = nhkExclusionRepository.state
     val smbWatchHistory = smbWatchHistoryStore.historyFlow
@@ -838,7 +844,7 @@ class SettingsViewModel @Inject constructor(
     }
 
     fun setCmSkipMode(mode: CmSkipMode) = viewModelScope.launch(Dispatchers.IO) {
-        settingsRepository.saveString(SettingsRepository.AUTO_CM_SKIP, mode.name)
+        actions.setAutoCmSkip(mode.name)
     }
 
     fun updateVideoPlaybackSpeed(speed: Float) = viewModelScope.launch(Dispatchers.IO) {
@@ -846,22 +852,19 @@ class SettingsViewModel @Inject constructor(
     }
 
     fun updateSmbSubtitleEnabled(enabled: Boolean) = viewModelScope.launch(Dispatchers.IO) {
-        settingsRepository.saveString(
-            SettingsRepository.SMB_SUBTITLE_ENABLED,
-            if (enabled) "ON" else "OFF"
-        )
+        actions.setSmbSubtitleEnabled(enabled)
     }
 
     fun updateSmbSubtitleStyle(styleKey: String) = viewModelScope.launch(Dispatchers.IO) {
-        settingsRepository.saveString(SettingsRepository.SMB_SUBTITLE_STYLE, styleKey)
+        actions.setSmbSubtitleStyle(styleKey)
     }
 
     fun updateSmbSubtitleSize(sizeKey: String) = viewModelScope.launch(Dispatchers.IO) {
-        settingsRepository.saveString(SettingsRepository.SMB_SUBTITLE_SIZE, sizeKey)
+        actions.setSmbSubtitleSize(sizeKey)
     }
 
     fun updateSmbTitleMode(modeKey: String) = viewModelScope.launch(Dispatchers.IO) {
-        settingsRepository.saveString(SettingsRepository.SMB_TITLE_MODE, modeKey)
+        actions.setSmbTitleMode(modeKey)
     }
 
     private suspend fun connectionConfigurationChanged(
@@ -879,7 +882,7 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch { forceSyncStreamQualities() }
     }
 
-    fun updateConnectionField(key: androidx.datastore.preferences.core.Preferences.Key<String>, value: String) =
+    private fun updateConnectionField(key: androidx.datastore.preferences.core.Preferences.Key<String>, value: String) =
         viewModelScope.launch(Dispatchers.IO) { connectionUpdateMutex.withLock {
             val before = settingsRepository.connectionSettings()
             if (settingsRepository.recordCacheOwner.first() == null) {
@@ -892,6 +895,8 @@ class SettingsViewModel @Inject constructor(
     fun updateBackendType(newType: String) = updateConnectionField(SettingsRepository.BACKEND_TYPE, newType)
     fun updateEdcbIp(ip: String) = updateConnectionField(SettingsRepository.EDCB_IP, ip)
     fun updateEdcbPort(port: String) = updateConnectionField(SettingsRepository.EDCB_PORT, port)
+    fun updateEdcbHttpPort(port: String) = updateConnectionField(SettingsRepository.EDCB_HTTP_PORT, port)
+    fun updateMirakurunPort(port: String) = updateConnectionField(SettingsRepository.MIRAKURUN_PORT, port)
     fun updateMirakurunIp(ip: String) = updateConnectionField(SettingsRepository.MIRAKURUN_IP, ip)
     fun updateKonomiIp(ip: String) = updateConnectionField(SettingsRepository.KONOMI_IP, ip)
     fun updateKonomiPort(port: String) = updateConnectionField(SettingsRepository.KONOMI_PORT, port)
@@ -1055,19 +1060,13 @@ class SettingsViewModel @Inject constructor(
 
     fun updateAppTheme(themeName: String) {
         viewModelScope.launch(Dispatchers.IO) {
-            settingsRepository.saveString(
-                SettingsRepository.APP_THEME,
-                themeName
-            )
+            actions.setAppTheme(themeName)
         }
     }
 
     fun updateDefaultRecordListView(viewType: String) {
         viewModelScope.launch(Dispatchers.IO) {
-            settingsRepository.saveString(
-                SettingsRepository.DEFAULT_RECORD_LIST_VIEW,
-                viewType
-            )
+            actions.setDefaultRecordListView(viewType)
         }
     }
 

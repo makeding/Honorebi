@@ -20,7 +20,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.tv.material3.ExperimentalTvMaterial3Api
-import com.beeregg2001.komorebi.data.SettingsRepository
 import com.beeregg2001.komorebi.data.model.DeviceAuthRequest
 import com.beeregg2001.komorebi.ui.components.LocalShowToast
 import com.beeregg2001.komorebi.ui.profile.OwnerGuardDialog
@@ -39,7 +38,6 @@ import java.io.File
 internal fun BoxScope.SettingDialogsHost(
     controller: SettingNavigationController,
     prefs: SettingPreferences,
-    repository: SettingsRepository,
     viewModel: SettingsViewModel,
     profileViewModel: ProfileViewModel,
     profileUiState: ProfileUiState,
@@ -243,22 +241,12 @@ internal fun BoxScope.SettingDialogsHost(
                         "Gemini API Key",
                         prefs.geminiApiKey,
                     ) { key ->
-                        scope.launch {
-                            repository.saveString(
-                                SettingsRepository.GEMINI_API_KEY,
-                                key,
-                            )
-                        }
+                        scope.launch { viewModel.actions.setGeminiApiKey(key) }
                     }
                 },
                 {
                     viewModel.stopGeminiLocalServer()
-                    scope.launch {
-                        repository.saveString(
-                            SettingsRepository.GEMINI_API_KEY,
-                            "",
-                        )
-                    }
+                    scope.launch { viewModel.actions.setGeminiApiKey("") }
                     onCloseDialog()
                 },
             )

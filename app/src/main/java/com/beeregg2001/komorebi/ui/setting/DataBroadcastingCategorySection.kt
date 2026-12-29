@@ -2,6 +2,7 @@
 
 package com.beeregg2001.komorebi.ui.setting
 
+import moe.huggy.honorebi.viewmodel.SettingsActions
 import android.webkit.WebStorage
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.runtime.Composable
@@ -13,7 +14,6 @@ import com.beeregg2001.komorebi.R
 import com.beeregg2001.komorebi.data.DataBroadcastingPrefectures
 import com.beeregg2001.komorebi.data.DataBroadcastingSettings
 import com.beeregg2001.komorebi.data.DataBroadcastingVirtualRemoteMode
-import com.beeregg2001.komorebi.data.SettingsRepository
 import com.beeregg2001.komorebi.ui.components.LocalShowToast
 import kotlinx.coroutines.launch
 
@@ -21,7 +21,7 @@ import kotlinx.coroutines.launch
 internal fun ColumnScope.DataBroadcastingCategorySection(
     controller: SettingNavigationController,
     prefs: SettingPreferences,
-    repository: SettingsRepository,
+    actions: SettingsActions,
 ) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -42,7 +42,7 @@ internal fun ColumnScope.DataBroadcastingCategorySection(
                     showToast(context.getString(R.string.setting_text_5eed7152209d))
                 } else {
                     scope.launch {
-                        repository.setDataBroadcastingZipcode(normalized)
+                        actions.setDataBroadcastingZipcode(normalized)
                         showToast(
                             context.getString(
                                 if (normalized.isEmpty()) R.string.setting_postcode_cleared else R.string.setting_postcode_saved
@@ -59,16 +59,12 @@ internal fun ColumnScope.DataBroadcastingCategorySection(
                 current = prefs.dataBroadcasting.prefectureCode?.toString()
                     ?: DataBroadcastingPrefectures.UNSET_PREFERENCE_VALUE,
             ) { selected ->
-                scope.launch {
-                    repository.setDataBroadcastingPrefectureCode(selected.toIntOrNull())
-                }
+                scope.launch { actions.setDataBroadcastingPrefectureCode(selected.toIntOrNull()) }
             }
         },
         onToggleAllowExternalNetwork = {
             val next = !prefs.dataBroadcasting.allowExternalNetwork
-            scope.launch {
-                repository.setDataBroadcastingAllowExternalNetwork(next)
-            }
+            scope.launch { actions.setDataBroadcastingAllowExternalNetwork(next) }
         },
         onEditVirtualRemoteMode = {
             controller.activeDialog = SettingDialogState.Selection(
@@ -77,7 +73,7 @@ internal fun ColumnScope.DataBroadcastingCategorySection(
                 current = prefs.dataBroadcasting.virtualRemoteMode.preferenceValue,
             ) { selected ->
                 scope.launch {
-                    repository.setDataBroadcastingVirtualRemoteMode(
+                    actions.setDataBroadcastingVirtualRemoteMode(
                         DataBroadcastingVirtualRemoteMode.fromPreference(selected)
                     )
                 }
@@ -85,9 +81,7 @@ internal fun ColumnScope.DataBroadcastingCategorySection(
         },
         onTogglePreloadB24 = {
             val next = !prefs.dataBroadcasting.preloadB24InBackground
-            scope.launch {
-                repository.setDataBroadcastingPreloadB24(next)
-            }
+            scope.launch { actions.setDataBroadcastingPreloadB24(next) }
         },
         onResetStorage = {
             controller.activeDialog = SettingDialogState.ConfirmClear(

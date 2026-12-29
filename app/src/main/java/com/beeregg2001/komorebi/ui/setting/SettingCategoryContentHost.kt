@@ -13,7 +13,6 @@ import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.tv.material3.ExperimentalTvMaterial3Api
-import com.beeregg2001.komorebi.data.SettingsRepository
 import com.beeregg2001.komorebi.data.model.Channel
 import com.beeregg2001.komorebi.data.model.StreamQuality
 import com.beeregg2001.komorebi.viewmodel.ChannelViewModel
@@ -52,7 +51,6 @@ internal fun ColumnScope.SettingCategoryContentHost(
     activeCategory: SettingsCategory,
     controller: SettingNavigationController,
     prefs: SettingPreferences,
-    repository: SettingsRepository,
     viewModel: SettingsViewModel,
     channelViewModel: ChannelViewModel,
     profileViewModel: ProfileViewModel,
@@ -120,7 +118,6 @@ internal fun ColumnScope.SettingCategoryContentHost(
         SettingsCategory.GENERAL -> GeneralCategorySection(
             controller = controller,
             prefs = prefs,
-            repository = repository,
             viewModel = viewModel,
             flatChannels = flatChannels,
         )
@@ -128,7 +125,6 @@ internal fun ColumnScope.SettingCategoryContentHost(
         SettingsCategory.CONNECTION -> ConnectionCategorySection(
             controller = controller,
             prefs = prefs,
-            repository = repository,
             viewModel = viewModel,
             channelViewModel = channelViewModel,
             profileViewModel = profileViewModel,
@@ -143,7 +139,6 @@ internal fun ColumnScope.SettingCategoryContentHost(
         SettingsCategory.DEEP_TV -> DeepTvCategorySection(
             controller = controller,
             prefs = prefs,
-            repository = repository,
             viewModel = viewModel,
             channelViewModel = channelViewModel,
             mainScrollState = mainScrollState,
@@ -155,7 +150,7 @@ internal fun ColumnScope.SettingCategoryContentHost(
         SettingsCategory.PLAYBACK -> PlaybackCategorySection(
             controller = controller,
             prefs = prefs,
-            repository = repository,
+            viewModel = viewModel,
             availableQualities = availableQualities,
             playerUiMode = playerUiMode,
             autoCmSkip = autoCmSkip,
@@ -166,13 +161,12 @@ internal fun ColumnScope.SettingCategoryContentHost(
         SettingsCategory.DATA_BROADCASTING -> DataBroadcastingCategorySection(
             controller = controller,
             prefs = prefs,
-            repository = repository,
+            actions = viewModel.actions,
         )
 
         SettingsCategory.DISPLAY -> DisplayCategorySection(
             controller = controller,
             prefs = prefs,
-            repository = repository,
             viewModel = viewModel,
             mainScrollState = mainScrollState,
             homeEnvironment = homeEnvironment,
@@ -195,7 +189,7 @@ internal fun ColumnScope.SettingCategoryContentHost(
         SettingsCategory.COMMENT -> CommentCategorySection(
             controller = controller,
             prefs = prefs,
-            repository = repository,
+            actions = viewModel.actions,
         )
 
         SettingsCategory.CACHE -> CacheCategorySection(
@@ -208,7 +202,6 @@ internal fun ColumnScope.SettingCategoryContentHost(
 
         SettingsCategory.APP_INFO -> AppInfoCategorySection(
             controller = controller,
-            repository = repository,
             viewModel = viewModel,
             mainScrollState = mainScrollState,
             receiveBetaUpdates = receiveBetaUpdates,
@@ -218,7 +211,7 @@ internal fun ColumnScope.SettingCategoryContentHost(
 
         SettingsCategory.DEBUG -> DebugCategorySection(
             controller = controller,
-            repository = repository,
+            actions = viewModel.actions,
             mainScrollState = mainScrollState,
             playerDrmEnabled = playerDrmEnabled,
         )

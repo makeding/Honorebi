@@ -2,6 +2,7 @@
 
 package com.beeregg2001.komorebi.ui.setting
 
+import moe.huggy.honorebi.viewmodel.SettingsActions
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
@@ -9,7 +10,6 @@ import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.platform.LocalContext
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import com.beeregg2001.komorebi.R
-import com.beeregg2001.komorebi.data.SettingsRepository
 import com.beeregg2001.komorebi.ui.player.DanmakuEngineMode
 import kotlinx.coroutines.launch
 
@@ -17,7 +17,7 @@ import kotlinx.coroutines.launch
 internal fun ColumnScope.CommentCategorySection(
     controller: SettingNavigationController,
     prefs: SettingPreferences,
-    repository: SettingsRepository,
+    actions: SettingsActions,
 ) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -32,12 +32,7 @@ internal fun ColumnScope.CommentCategorySection(
             ),
             prefs.subtitleCommentLayer,
         ) {
-            scope.launch {
-                repository.saveString(
-                    SettingsRepository.SUBTITLE_COMMENT_LAYER,
-                    it,
-                )
-            }
+            scope.launch { actions.setSubtitleCommentLayer(it) }
         }
     }
 
@@ -51,12 +46,7 @@ internal fun ColumnScope.CommentCategorySection(
             ),
             DanmakuEngineMode.fromId(prefs.commentEngine).id,
         ) {
-            scope.launch {
-                repository.saveString(
-                    SettingsRepository.COMMENT_ENGINE,
-                    it,
-                )
-            }
+            scope.launch { actions.setCommentEngine(it) }
         }
     }
 
@@ -70,28 +60,13 @@ internal fun ColumnScope.CommentCategorySection(
         prefs.commentEngine,
         openCommentLayerDialog,
         openCommentEngineDialog,
-        { t, v ->
-            controller.activeDialog = SettingDialogState.Input(t, v) {
-                scope.launch {
-                    repository.saveString(
-                        when (t) {
-                            context.getString(R.string.appstrings_settings_input_comment_speed) -> SettingsRepository.COMMENT_SPEED
-                            context.getString(R.string.appstrings_settings_input_comment_size) -> SettingsRepository.COMMENT_FONT_SIZE
-                            context.getString(R.string.appstrings_settings_input_comment_opacity) -> SettingsRepository.COMMENT_OPACITY
-                            else -> SettingsRepository.COMMENT_MAX_LINES
-                        },
-                        it,
-                    )
-                }
+        { parameter, title, value ->
+            controller.activeDialog = SettingDialogState.Input(title, value) {
+                scope.launch { actions.setCommentParameter(parameter, it) }
             }
         },
         {
-            scope.launch {
-                repository.saveString(
-                    SettingsRepository.COMMENT_DEFAULT_DISPLAY,
-                    if (prefs.commentDefaultDisplay == "ON") "OFF" else "ON",
-                )
-            }
+            scope.launch { actions.setCommentDefaultDisplay(prefs.commentDefaultDisplay != "ON") }
         },
         focusRequesters.itemRequesters(SettingsCategory.COMMENT)[CommentItemIndex.DEFAULT_DISPLAY],
         focusRequesters.itemRequesters(SettingsCategory.COMMENT)[CommentItemIndex.SPEED],

@@ -1,4 +1,11 @@
+import com.android.build.api.artifact.ScopedArtifact
+import com.android.build.api.variant.ScopedArtifacts
 import java.util.Properties
+import java.util.zip.ZipFile
+import org.objectweb.asm.ClassReader
+import org.objectweb.asm.ClassWriter
+import org.objectweb.asm.commons.ClassRemapper
+import org.objectweb.asm.commons.Remapper
 
 plugins {
     id("com.android.application")
@@ -69,7 +76,70 @@ tasks.named("preBuild") {
     dependsOn(packageConnectionSetupWeb)
     dependsOn(packageDataBroadcastWeb)
 }
+/** Inspect compiled references, including qualified calls and Kotlin-generated lambdas. */
+abstract class ArchitectureCheck : DefaultTask() {
+    @get:Classpath abstract val jars: ListProperty<RegularFile>
+    @get:Classpath abstract val directories: ListProperty<Directory>
+
+    @TaskAction
+    fun verify() {
+        val roots = listOf("com/beeregg2001/komorebi/", "moe/huggy/honorebi/")
+        val violations = sortedSetOf<String>()
+        val writes = listOf("save", "set", "update", "delete", "remove", "clear")
+        fun inspect(path: String, bytes: () -> ByteArray) {
+            if (!path.endsWith(".class")) return
+            val root = roots.firstOrNull { path.startsWith(it) } ?: return
+            val source = path.removePrefix(root).removeSuffix(".class")
+            val fromData = source.startsWith("data/")
+            val fromModel = source.startsWith("viewmodel/")
+            val fromSettings = source.startsWith("ui/setting/")
+            if (!fromData && !fromModel && !fromSettings) return
+            val references = object : Remapper() {
+                override fun map(internalName: String): String {
+                    val targetRoot = roots.firstOrNull { internalName.startsWith(it) } ?: return internalName
+                    if (((fromData || fromModel) && internalName.startsWith(targetRoot + "ui/")) ||
+                        (fromData && internalName.startsWith(targetRoot + "viewmodel/"))) {
+                        violations += "$source -> ${internalName.removePrefix(targetRoot)}"
+                    }
+                    return internalName
+                }
+
+                override fun mapMethodName(owner: String, name: String, descriptor: String): String {
+                    if (fromSettings && roots.any { owner == it + "data/SettingsRepository" } && writes.any(name::startsWith)) {
+                        violations += "$source -> SettingsRepository.$name"
+                    }
+                    return name
+                }
+            }
+            ClassReader(bytes()).accept(ClassRemapper(ClassWriter(0), references), ClassReader.SKIP_DEBUG or ClassReader.SKIP_FRAMES)
+        }
+        directories.get().forEach { directory ->
+            val base = directory.asFile
+            base.walkTopDown().filter { it.isFile }.forEach { file ->
+                inspect(file.relativeTo(base).invariantSeparatorsPath) { file.readBytes() }
+            }
+        }
+        jars.get().forEach { jar ->
+            ZipFile(jar.asFile).use { zip ->
+                zip.entries().asSequence().forEach { entry ->
+                    inspect(entry.name) { zip.getInputStream(entry).use { it.readBytes() } }
+                }
+            }
+        }
+        check(violations.isEmpty()) { violations.joinToString("\n", "Architecture violations (docs/architecture.md):\n") }
+    }
+}
+
 androidComponents {
+    onVariants(selector().withBuildType("debug")) { variant ->
+        val guard = tasks.register<ArchitectureCheck>("archCheck") {
+            group = "verification"
+            description = "Check project dependency boundaries and settings writes"
+        }
+        variant.artifacts.forScope(ScopedArtifacts.Scope.PROJECT).use(guard)
+            .toGet(ScopedArtifact.CLASSES, ArchitectureCheck::jars, ArchitectureCheck::directories)
+        tasks.named("check") { dependsOn(guard) }
+    }
     onVariants(selector().all()) { variant ->
         variant.sources.assets?.addGeneratedSourceDirectory(packageConnectionSetupWeb) { it.assetOutputDirectory }
         variant.sources.assets?.addGeneratedSourceDirectory(packageDataBroadcastWeb) { it.assetOutputDirectory }
