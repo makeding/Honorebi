@@ -35,6 +35,9 @@ sealed interface PlaybackSourceRequest {
     data object Ready : PlaybackSourceRequest
     data class Pending(val previousFailure: UserFacingFailure? = null) : PlaybackSourceRequest
     data class Failed(val failure: UserFacingFailure) : PlaybackSourceRequest
+
+    val isPassiveLoading: Boolean
+        get() = this is Pending && previousFailure == null
 }
 
 /** Passive loading lane, or a stable interactive failure/retry panel. */
@@ -54,7 +57,7 @@ fun PlaybackSourceFeedback(
         is PlaybackSourceRequest.Pending -> request.previousFailure
         PlaybackSourceRequest.Ready -> null
     }
-    if (pending && failure == null) {
+    if (request.isPassiveLoading) {
         PlaybackLoadingNotice(message = loadingText, modifier = modifier)
         return
     }

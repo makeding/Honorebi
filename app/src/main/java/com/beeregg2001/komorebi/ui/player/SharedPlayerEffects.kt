@@ -78,19 +78,19 @@ internal fun PlayerDirectionalSeekCancelEffect(
 }
 
 /**
- * Schedules automatic hiding of player controls while [enabled] is true,
- * restarting whenever [enabled], [delayMs], or [lastInteractionTime] changes.
+ * Loading holds the current visibility. Start a full timeout once playback is ready.
  */
 @Composable
 internal fun PlayerControlsAutoHideEffect(
     enabled: Boolean,
+    isLoading: Boolean,
     delayMs: Long = 5_000L,
     lastInteractionTime: Long,
     onAutoHide: () -> Unit,
 ) {
     val currentOnAutoHide by rememberUpdatedState(onAutoHide)
-    LaunchedEffect(enabled, delayMs, lastInteractionTime) {
-        if (enabled) {
+    LaunchedEffect(enabled, isLoading, delayMs, lastInteractionTime) {
+        if (enabled && !isLoading) {
             delay(delayMs)
             currentOnAutoHide()
         }

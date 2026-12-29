@@ -232,7 +232,7 @@ internal fun BoxScope.RecordedPlaybackOverlays(
     timeFormat: String,
     playerClockMode: PlayerClockMode,
     tiledThumbnailUrl: String?,
-    showControls: Boolean,
+    controlsVisible: Boolean,
     isSubOverlayOpen: Boolean,
     isSeekingPreviewVisible: Boolean,
     isModern: Boolean,
@@ -265,7 +265,7 @@ internal fun BoxScope.RecordedPlaybackOverlays(
     isKeyframeGridOpen: Boolean,
     onCloseKeyframeGrid: () -> Unit,
 ) {
-    val manualCmSkipPromptBlocked = showControls ||
+    val manualCmSkipPromptBlocked = controlsVisible ||
         isSubOverlayOpen ||
         isDataBroadcastingActive ||
         showNextEpisodeCountdown ||
@@ -289,13 +289,13 @@ internal fun BoxScope.RecordedPlaybackOverlays(
 
     LaunchedEffect(
         state.manualCmSkipPromptInteractionSequence,
-        showControls,
+        controlsVisible,
         isSubOverlayOpen,
         isDataBroadcastingActive,
         showNextEpisodeCountdown,
         state.crop.mode
     ) {
-        val interactionSurfaceVisible = showControls || isSubOverlayOpen ||
+        val interactionSurfaceVisible = controlsVisible || isSubOverlayOpen ||
             isDataBroadcastingActive || showNextEpisodeCountdown ||
             state.crop.mode != PlayerCropMode.HIDDEN
         if (state.manualCmSkipPromptRestartUntilMs > 0L && interactionSurfaceVisible) {
@@ -397,7 +397,7 @@ internal fun BoxScope.RecordedPlaybackOverlays(
     }
 
     val programGenreMajors = remember(program.genres) { program.genres?.map { it.major } }
-    if (showControls && !isSubOverlayOpen && state.crop.mode == PlayerCropMode.HIDDEN) {
+    if (controlsVisible) {
         RecordedProgramStatus(program, timeFormat, presentation)
         RecordedWallClock(
             timeFormat, Modifier.align(Alignment.TopStart).padding(24.dp),
@@ -416,7 +416,7 @@ internal fun BoxScope.RecordedPlaybackOverlays(
         infoFocusRequester = infoFocusRequester,
         tiledThumbnailUrl = tiledThumbnailUrl,
         allComments = comments,
-        isVisible = showControls && !isSubOverlayOpen && state.crop.mode == PlayerCropMode.HIDDEN,
+        isVisible = controlsVisible,
         isSeekingPreviewVisible = isSeekingPreviewVisible,
         isModernUi = isModern,
         isPlaying = isPlaying,

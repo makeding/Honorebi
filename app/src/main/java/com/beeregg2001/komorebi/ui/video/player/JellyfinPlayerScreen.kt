@@ -623,6 +623,7 @@ private fun JellyfinPlayerContent(
     )
     PlayerDirectionalSeekCancelEffect(showControls = showControls, onCancel = state.directionalSeek::cancel)
     PlayerControlsAutoHideEffect(
+        isLoading = isResolving || isBuffering || !isReady,
         enabled = !isPiPMode && showControls && state.isPlayerPlaying && !isSubMenuOpen &&
             !isModernSettingsOpen && !isProgramInfoOpen && !isTrackPanelOpen &&
             !state.isSeekBarFocused && !state.directionalSeek.isHolding &&

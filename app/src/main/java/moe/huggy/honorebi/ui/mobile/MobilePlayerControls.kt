@@ -130,8 +130,8 @@ internal fun MobilePlayerControls(
     }
     val skipNow by rememberUpdatedState<(Boolean) -> Unit>(::skip)
     val currentMode by rememberUpdatedState(mode)
-    LaunchedEffect(visible, playing, dragging, menu, interaction, mode.mini, mode.fullScreen) {
-        if (visible && playing && !dragging && !menu) {
+    LaunchedEffect(visible, playing, buffering, dragging, menu, interaction, mode.mini, mode.fullScreen) {
+        if (visible && playing && !buffering && !dragging && !menu) {
             delay(3000)
             visible = false
         }

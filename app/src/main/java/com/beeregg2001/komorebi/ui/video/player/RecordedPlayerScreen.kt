@@ -409,15 +409,14 @@ internal fun RecordedPlayerScreen(
         }
     }
 
-    val isSubOverlayOpen =
-        isSubMenuOpen || isSceneSearchOpen || ui.isChapterListOpen || ui.isKeyframeGridOpen || ui.isProgramInfoOpen || ui.isModernSettingsOpen || showSourceFeedback
+    val isPanelOpen = isSubMenuOpen || isSceneSearchOpen || ui.isChapterListOpen ||
+        ui.isKeyframeGridOpen || ui.isProgramInfoOpen || ui.isModernSettingsOpen
+    // Loading still gates player input, but only a failure/retry panel covers the controls.
+    val isSubOverlayOpen = isPanelOpen || showSourceFeedback
+    val controlsVisible = showControls && !isPanelOpen && vs.crop.mode == PlayerCropMode.HIDDEN &&
+        (!showSourceFeedback || sourceRequest.isPassiveLoading)
     val subtitleAvoidanceProgressState = animateFloatAsState(
-        targetValue = if (
-            showControls &&
-            !isSubOverlayOpen &&
-            vs.crop.mode == PlayerCropMode.HIDDEN &&
-            subtitleAvoidanceObstacles.isNotEmpty()
-        ) {
+        targetValue = if (controlsVisible && subtitleAvoidanceObstacles.isNotEmpty()) {
             1f
         } else {
             0f
@@ -1126,6 +1125,7 @@ internal fun RecordedPlayerScreen(
     )
 
     PlayerControlsAutoHideEffect(
+        isLoading = isBuffering || sourceRequest is PlaybackSourceRequest.Pending || isRecordedSwitching,
         enabled = showControls && !isSubMenuOpen && !isSceneSearchOpen && !ui.isChapterListOpen &&
             !ui.isProgramInfoOpen && !ui.isModernSettingsOpen && !vs.isSeekBarFocused &&
             !vs.directionalSeek.isHolding &&
@@ -1628,7 +1628,7 @@ internal fun RecordedPlayerScreen(
                 timeFormat = timeFormat,
                 playerClockMode = playerClockMode,
                 tiledThumbnailUrl = tiledThumbnailUrl,
-                showControls = showControls,
+                controlsVisible = controlsVisible,
                 isSubOverlayOpen = isSubOverlayOpen,
                 isSeekingPreviewVisible = isSeekingPreviewVisible || vs.directionalSeek.isHolding,
                 isModern = isModern,

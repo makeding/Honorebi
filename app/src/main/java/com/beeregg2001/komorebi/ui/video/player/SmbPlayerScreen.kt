@@ -792,6 +792,7 @@ private fun SmbPlayerContent(
     )
     PlayerDirectionalSeekCancelEffect(showControls = showControls, onCancel = state.directionalSeek::cancel)
     PlayerControlsAutoHideEffect(
+        isLoading = buffering || sourceRequest is PlaybackSourceRequest.Pending,
         enabled = showControls && !isSubMenuOpen && !isModernSettingsOpen && !isProgramInfoOpen &&
             !anySubtitleOverlayOpen && !state.isSeekBarFocused &&
             !state.directionalSeek.isHolding &&
