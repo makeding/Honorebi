@@ -1,5 +1,7 @@
 package com.beeregg2001.komorebi.ui.player
 
+import com.beeregg2001.komorebi.media.session.PlaybackTarget
+
 import com.beeregg2001.komorebi.media.runtime.PlayerFactory
 
 import java.io.File

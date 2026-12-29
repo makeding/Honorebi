@@ -11,7 +11,7 @@ import com.beeregg2001.komorebi.data.model.ReservationCondition
 import com.beeregg2001.komorebi.data.model.ReserveChannel
 import com.beeregg2001.komorebi.data.model.ReserveItem
 import com.beeregg2001.komorebi.data.model.ReserveProgramDetail
-import com.beeregg2001.komorebi.ui.player.PlaybackTarget
+import com.beeregg2001.komorebi.media.session.PlaybackTarget
 import com.beeregg2001.komorebi.ui.setting.SettingsCategory
 import com.beeregg2001.komorebi.ui.setting.SettingsDestination
 import org.junit.Assert.assertEquals

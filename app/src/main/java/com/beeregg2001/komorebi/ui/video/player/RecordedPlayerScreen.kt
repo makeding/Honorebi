@@ -40,7 +40,7 @@ import com.beeregg2001.komorebi.common.safeRequestFocusWithRetry
 import com.beeregg2001.komorebi.data.model.Channel
 import com.beeregg2001.komorebi.data.model.CmSkipMode
 import com.beeregg2001.komorebi.common.UrlBuilder
-import com.beeregg2001.komorebi.ui.player.RecordedPlaybackToken
+import com.beeregg2001.komorebi.media.session.RecordedPlaybackToken
 import com.beeregg2001.komorebi.ui.player.rememberHlgToneMappingContent
 import com.beeregg2001.komorebi.media.playback.HdrToneMapping
 import com.beeregg2001.komorebi.ui.player.B60MediaPlane

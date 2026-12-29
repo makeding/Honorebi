@@ -32,8 +32,8 @@ import com.beeregg2001.komorebi.data.remote.JellyfinRemoteCommand
 import com.beeregg2001.komorebi.data.repository.NHKExclusionRepository
 import com.beeregg2001.komorebi.navigation.PlaybackOpenRequest
 import com.beeregg2001.komorebi.navigation.PlaybackOpenSource
-import com.beeregg2001.komorebi.ui.player.PlaybackSwitchReason
-import com.beeregg2001.komorebi.ui.player.PlaybackTarget
+import com.beeregg2001.komorebi.media.session.PlaybackSwitchReason
+import com.beeregg2001.komorebi.media.session.PlaybackTarget
 import com.beeregg2001.komorebi.ui.player.shouldDismissPlayerOverlaysForRemoteCommand
 import com.beeregg2001.komorebi.ui.video.player.displayLabel
 import com.beeregg2001.komorebi.viewmodel.AiConciergeAction
@@ -70,7 +70,7 @@ internal fun excludeCurrentNHKContent(
         is PlaybackTarget.Recorded -> isProgramExcluded(target.program)
         else -> false
     }
-    val excluded = isExcludedTarget(state.playbackState.renderPlaybackTarget) ||
+    val excluded = isExcludedTarget(state.playbackState.session.renderPlaybackTarget) ||
         isExcludedTarget(state.playbackState.playbackTarget)
     if (excluded) {
         state.playbackState.resetPlayback()
@@ -78,7 +78,7 @@ internal fun excludeCurrentNHKContent(
     }
     if (isExclusionActive) {
         if (invalidatePendingOpens) {
-            state.playbackState.invalidatePlaybackOpenIntents()
+            state.playbackState.session.invalidatePlaybackOpenIntents()
         }
         if (state.epgSelectedProgram?.channel_id?.let(isChannelIdExcluded) == true) {
             state.epgSelectedProgram = null
@@ -171,7 +171,7 @@ internal fun MainRootRemotePlaybackEffects(
     val showTuners by settingsViewModel.tifShowTunerInputs.collectAsStateWithLifecycle()
     var inputGeneration by remember { mutableIntStateOf(0) }
     var remoteInputs by remember { mutableStateOf<RemoteInputs?>(null) }
-    val selectedInputId = (state.playbackState.renderPlaybackTarget as? PlaybackTarget.Live)?.channel?.id
+    val selectedInputId = (state.playbackState.session.renderPlaybackTarget as? PlaybackTarget.Live)?.channel?.id
 
     DisposableEffect(context) {
         val manager = context.getSystemService(TvInputManager::class.java)
@@ -201,13 +201,13 @@ internal fun MainRootRemotePlaybackEffects(
 
     LaunchedEffect(integrationActive) {
         if (!integrationActive) {
-            (state.playbackState.renderPlaybackTarget as? PlaybackTarget.Live)
+            (state.playbackState.session.renderPlaybackTarget as? PlaybackTarget.Live)
                 ?.takeIf { it.channel.id.startsWith("tif:") }
                 ?.let { state.playbackState.leavePlayback(returningFromPlayer = false) }
         }
     }
 
-    LaunchedEffect(nhkExclusionState, state.playbackState.renderPlaybackTarget) {
+    LaunchedEffect(nhkExclusionState, state.playbackState.session.renderPlaybackTarget) {
         val newlyActivated = wasNHKExclusionLoaded && !wasNHKExclusionActive && nhkExclusionState.isActive
         wasNHKExclusionLoaded = nhkExclusionState.isLoaded
         wasNHKExclusionActive = nhkExclusionState.isActive
@@ -230,17 +230,17 @@ internal fun MainRootRemotePlaybackEffects(
             return
         }
         if (dismissOverlays) state.playbackState.dismissPlayerOverlaysForRemoteControl()
-        val intent = state.playbackState.beginPlaybackOpenIntent()
+        val intent = state.playbackState.session.beginPlaybackOpenIntent()
         scope.launch {
             when (val result = resolver.resolve(request)) {
-                PlaybackOpenResult.Excluded -> state.playbackState.failPlaybackOpenIntent(intent)
+                PlaybackOpenResult.Excluded -> state.playbackState.session.failPlaybackOpenIntent(intent)
                 is PlaybackOpenResult.Failed -> {
-                    if (state.playbackState.failPlaybackOpenIntent(intent)) {
+                    if (state.playbackState.session.failPlaybackOpenIntent(intent)) {
                         state.showToast(playbackOpenFailureToast(context.getString(playbackOpenFailureMessage(request)), result.code))
                     }
                 }
                 is PlaybackOpenResult.Ready -> {
-                    if (!state.playbackState.completePlaybackOpenIntent(intent)) return@launch
+                    if (!state.playbackState.session.completePlaybackOpenIntent(intent)) return@launch
                     state.bringRemotePlaybackToFront()
                     currentOnRemotePlaybackOpened(request.source == PlaybackOpenSource.Remote)
                     when (result) {
@@ -249,7 +249,7 @@ internal fun MainRootRemotePlaybackEffects(
                             homeViewModel.saveLastChannel(result.channel)
                         }
                         is PlaybackOpenResult.Recording -> {
-                            if (!state.playbackState.beginRecordedSwitch(result.program, result.positionMs, PlaybackSwitchReason.RemoteOpen)) {
+                            if (!state.playbackState.session.beginRecordedSwitch(result.program, result.positionMs, PlaybackSwitchReason.RemoteOpen)) {
                                 state.playbackState.enterRecorded(result.program, result.positionMs)
                             }
                         }
@@ -284,19 +284,19 @@ internal fun MainRootRemotePlaybackEffects(
         coroutineScope {
         var pendingPlay: Job? = null
         suspend fun handleOpen(command: JellyfinRemoteCommand.Open) {
-            val intent = state.playbackState.beginPlaybackOpenIntent()
+            val intent = state.playbackState.session.beginPlaybackOpenIntent()
             if (command.command == "PlayNow") {
                 delay(180L)
                 val current = state.playbackState.jellyfinAudioPlayback
                 val index = command.startIndex
                 if (current != null && command.itemIds == current.queue.map { it.id } &&
                     index in current.queue.indices && index != current.currentIndex) {
-                    if (!state.playbackState.completePlaybackOpenIntent(intent)) return
+                    if (!state.playbackState.session.completePlaybackOpenIntent(intent)) return
                     state.hasAppliedStartupChannel = true
                     state.playbackState.dismissPlayerOverlaysForRemoteControl()
                     state.bringRemotePlaybackToFront()
                     currentOnRemotePlaybackOpened(true)
-                    state.playbackState.switchAudioTrack(index, command.positionMs)
+                    state.playbackState.session.switchAudioTrack(index, command.positionMs)
                     return
                 }
             }
@@ -305,18 +305,18 @@ internal fun MainRootRemotePlaybackEffects(
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
-                if (state.playbackState.failPlaybackOpenIntent(intent)) {
+                if (state.playbackState.session.failPlaybackOpenIntent(intent)) {
                     state.showToast(context.getString(R.string.components_jellyfin_open_error, error.message))
                 }
                 return
             }
-            if (!state.playbackState.completePlaybackOpenIntent(intent)) return
+            if (!state.playbackState.session.completePlaybackOpenIntent(intent)) return
             if (items.isEmpty() || items.any { it.isAudio != items.first().isAudio }) {
                 state.showToast(context.getString(R.string.components_jellyfin_mixed_open))
                 return
             }
             if (command.command == "PlayNext" || command.command == "PlayLast") {
-                if (state.playbackState.enqueueJellyfin(items, next = command.command == "PlayNext")) return
+                if (state.playbackState.session.enqueueJellyfin(items, next = command.command == "PlayNext")) return
                 if (state.playbackState.jellyfinPlayback != null || state.playbackState.jellyfinAudioPlayback != null) {
                     state.showToast(context.getString(R.string.components_jellyfin_mixed_queue))
                     return
@@ -372,7 +372,7 @@ internal fun MainRootRemotePlaybackEffects(
             when (command) {
                 is HonomiRemoteCommand.SelectSource -> {
                     if (command.sourceId == KOMOREBI_SELF_SOURCE_ID) {
-                        val isOnTifInput = (state.playbackState.renderPlaybackTarget as? PlaybackTarget.Live)
+                        val isOnTifInput = (state.playbackState.session.renderPlaybackTarget as? PlaybackTarget.Live)
                             ?.channel?.id?.startsWith("tif:") == true
                         if (isOnTifInput) {
                             state.playbackState.leavePlayback(returningFromPlayer = false)

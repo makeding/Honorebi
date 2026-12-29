@@ -1,5 +1,9 @@
 package com.beeregg2001.komorebi.ui.main
 
+import com.beeregg2001.komorebi.media.session.PlaybackPhase
+import com.beeregg2001.komorebi.media.session.PlaybackSwitchReason
+import com.beeregg2001.komorebi.media.session.PlaybackTarget
+
 import com.beeregg2001.komorebi.ui.player.*
 
 import com.beeregg2001.komorebi.data.model.Channel
@@ -39,20 +43,20 @@ class MainRootStateTest {
         state.openSettings(SettingsDestination.DeviceCapabilities)
         state.isDataReady = true
         state.isUiReady = true
-        val session = state.playbackState.playbackSession
+        val session = state.playbackState.session.playbackSession
 
         state.bringRemotePlaybackToFront()
 
         assertFalse(state.isSettingsOpen)
         assertEquals(SettingsDestination.Default, state.settingsDestination)
         assertFalse(state.playbackState.isMiniPlayerMode)
-        assertEquals(session, state.playbackState.playbackSession)
+        assertEquals(session, state.playbackState.session.playbackSession)
         assertTrue(state.isDataReady)
         assertTrue(state.isUiReady)
         assertEquals(1, state.remotePlaybackFocusTick)
-        assertTrue(state.playbackState.beginRecordedSwitch(recording(43), reason = PlaybackSwitchReason.RemoteOpen))
+        assertTrue(state.playbackState.session.beginRecordedSwitch(recording(43), reason = PlaybackSwitchReason.RemoteOpen))
         assertFalse(state.playbackState.isMiniPlayerMode)
-        assertEquals(session, state.playbackState.playbackSession)
+        assertEquals(session, state.playbackState.session.playbackSession)
     }
 
     @Test
@@ -99,9 +103,9 @@ class MainRootStateTest {
         assertNull(state.playbackState.livePlayback)
         assertFalse(state.playbackState.isMiniPlayerMode)
         assertTrue(state.playbackState.showPlayerControls)
-        assertEquals(12_345L, state.playbackState.initialPlaybackPositionMs)
-        assertEquals(recording.id.toString(), state.playbackState.lastSelectedProgramId)
-        assertNull(state.playbackState.lastSelectedChannelId)
+        assertEquals(12_345L, state.playbackState.session.initialPlaybackPositionMs)
+        assertEquals(recording.id.toString(), state.playbackState.returnState.lastSelectedProgramId)
+        assertNull(state.playbackState.returnState.lastSelectedChannelId)
     }
 
     @Test
@@ -118,8 +122,8 @@ class MainRootStateTest {
         assertNull(state.playbackState.livePlayback)
         assertFalse(state.playbackState.isMiniPlayerMode)
         assertTrue(state.playbackState.showPlayerControls)
-        assertEquals(54_321L, state.playbackState.initialPlaybackPositionMs)
-        assertEquals(smbItem.path, state.playbackState.lastPlayedSmbPath)
+        assertEquals(54_321L, state.playbackState.session.initialPlaybackPositionMs)
+        assertEquals(smbItem.path, state.playbackState.returnState.lastPlayedSmbPath)
     }
 
     @Test
@@ -135,8 +139,8 @@ class MainRootStateTest {
         assertEquals(channel, state.playbackState.livePlayback?.channel)
         assertNull(state.playbackState.recordedPlayback)
         assertFalse(state.playbackState.isMiniPlayerMode)
-        assertEquals(channel.id, state.playbackState.lastSelectedChannelId)
-        assertNull(state.playbackState.lastSelectedProgramId)
+        assertEquals(channel.id, state.playbackState.returnState.lastSelectedChannelId)
+        assertNull(state.playbackState.returnState.lastSelectedProgramId)
     }
 
     @Test
@@ -152,7 +156,7 @@ class MainRootStateTest {
         assertFalse(state.playbackState.isPlaybackActive)
         assertFalse(state.playbackState.isMiniPlayerMode)
         assertTrue(state.playbackState.showPlayerControls)
-        assertTrue(state.playbackState.isReturningFromPlayer)
+        assertTrue(state.playbackState.returnState.isReturningFromPlayer)
     }
 
     @Test
@@ -161,16 +165,16 @@ class MainRootStateTest {
         val first = recording()
         val next = recording(id = 43)
         state.playbackState.enterRecorded(first)
-        val session = requireNotNull(state.playbackState.playbackSession)
+        val session = requireNotNull(state.playbackState.session.playbackSession)
 
-        assertTrue(state.playbackState.beginRecordedSwitch(next, reason = PlaybackSwitchReason.NextEpisode))
+        assertTrue(state.playbackState.session.beginRecordedSwitch(next, reason = PlaybackSwitchReason.NextEpisode))
         assertEquals(PlaybackTarget.Recorded(first), state.playbackState.playbackTarget)
-        assertEquals(PlaybackTarget.Recorded(next), state.playbackState.renderPlaybackTarget)
-        assertEquals(PlaybackPhase.Switching::class, state.playbackState.playbackPhase::class)
-        assertTrue(state.playbackState.commitRecordedSwitch(state.playbackState.recordedPlaybackToken))
+        assertEquals(PlaybackTarget.Recorded(next), state.playbackState.session.renderPlaybackTarget)
+        assertEquals(PlaybackPhase.Switching::class, state.playbackState.session.playbackPhase::class)
+        assertTrue(state.playbackState.commitRecordedSwitch(state.playbackState.session.recordedPlaybackToken))
 
         assertEquals(PlaybackTarget.Recorded(next), state.playbackState.playbackTarget)
-        assertEquals(session, state.playbackState.playbackSession)
+        assertEquals(session, state.playbackState.session.playbackSession)
     }
 
     @Test
@@ -226,7 +230,7 @@ class MainRootStateTest {
 
         assertTrue(state.playbackState.isMiniPlayerMode)
         assertEquals(PlaybackTarget.Live(nextChannel), state.playbackState.playbackTarget)
-        assertEquals(nextChannel.id, state.playbackState.lastSelectedChannelId)
+        assertEquals(nextChannel.id, state.playbackState.returnState.lastSelectedChannelId)
     }
 
     @Test
@@ -235,7 +239,7 @@ class MainRootStateTest {
         state.currentTabIndex = state.getVisibleTabs().indexOf("ビデオ")
         val previousFocusTick = state.launcherHomeFocusTick
         state.playbackState.enterLive(channel())
-        state.playbackState.initialPlaybackPositionMs = 9_999L
+        state.playbackState.session.initialPlaybackPositionMs = 9_999L
         state.playbackState.isMiniPlayerMode = true
         state.playbackState.isPlayerMiniListOpen = true
         state.playbackState.playerShowOverlay = true
@@ -245,14 +249,14 @@ class MainRootStateTest {
         state.playbackState.isPlayerSubMenuOpen = true
         state.playbackState.isPlayerSceneSearchOpen = true
         state.playbackState.showPlayerControls = false
-        state.playbackState.isReturningFromPlayer = true
+        state.playbackState.returnState.isReturningFromPlayer = true
         state.triggerHomeBack = true
 
         state.resetForLauncherHome()
 
         assertEquals(0, state.currentTabIndex)
         assertEquals(PlaybackTarget.None, state.playbackState.playbackTarget)
-        assertEquals(0L, state.playbackState.initialPlaybackPositionMs)
+        assertEquals(0L, state.playbackState.session.initialPlaybackPositionMs)
         assertFalse(state.playbackState.isMiniPlayerMode)
         assertFalse(state.playbackState.isPlayerMiniListOpen)
         assertFalse(state.playbackState.playerShowOverlay)
@@ -262,7 +266,7 @@ class MainRootStateTest {
         assertFalse(state.playbackState.isPlayerSubMenuOpen)
         assertFalse(state.playbackState.isPlayerSceneSearchOpen)
         assertTrue(state.playbackState.showPlayerControls)
-        assertFalse(state.playbackState.isReturningFromPlayer)
+        assertFalse(state.playbackState.returnState.isReturningFromPlayer)
         assertEquals(previousFocusTick + 1, state.launcherHomeFocusTick)
         assertFalse(state.triggerHomeBack)
     }
@@ -366,7 +370,7 @@ class MainRootStateTest {
 
         assertEquals(videoIndex, state.currentTabIndex)
         assertEquals(PlaybackTarget.None, state.playbackState.playbackTarget)
-        assertTrue(state.playbackState.isReturningFromPlayer)
+        assertTrue(state.playbackState.returnState.isReturningFromPlayer)
         assertEquals(previousFocusTick, state.launcherHomeFocusTick)
         assertFalse(state.triggerHomeBack)
     }
@@ -382,7 +386,7 @@ class MainRootStateTest {
         state.returnToCurrentTabFromModule()
 
         assertEquals(liveIndex, state.currentTabIndex)
-        assertFalse(state.playbackState.isReturningFromPlayer)
+        assertFalse(state.playbackState.returnState.isReturningFromPlayer)
         assertEquals(previousFocusTick + 1, state.launcherHomeFocusTick)
         assertFalse(state.triggerHomeBack)
     }

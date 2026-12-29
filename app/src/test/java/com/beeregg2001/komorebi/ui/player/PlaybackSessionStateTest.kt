@@ -1,5 +1,12 @@
 package com.beeregg2001.komorebi.ui.player
 
+import com.beeregg2001.komorebi.media.session.AudioRepeatMode
+import com.beeregg2001.komorebi.media.session.JellyfinAudioOrigin
+import com.beeregg2001.komorebi.media.session.PlaybackPhase
+import com.beeregg2001.komorebi.media.session.PlaybackSwitchReason
+import com.beeregg2001.komorebi.media.session.PlaybackTarget
+import moe.huggy.honorebi.ui.player.PlayerPresentationState
+
 import com.beeregg2001.komorebi.ui.player.*
 
 import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinVodItem
@@ -24,41 +31,41 @@ import org.robolectric.annotation.Config
 class PlaybackSessionStateTest {
 
     @Test fun leavingReleasesThePlayerBeforeItsTargetAndHostDisappear() {
-        val state = PlaybackSessionState()
+        val state = PlayerPresentationState()
         state.enterLive(channel())
-        val previous = state.renderPlaybackTarget
+        val previous = state.session.renderPlaybackTarget
         val released = mutableListOf<PlaybackTarget>()
-        state.registerBeforePlayerRemoval {
+        state.session.registerBeforePlayerRemoval {
             assertTrue(state.isPlaybackActive)
-            assertEquals(previous, state.renderPlaybackTarget)
+            assertEquals(previous, state.session.renderPlaybackTarget)
             released += it
         }
         state.playerShowOverlay = false
         state.handleBack()
         assertEquals(listOf(previous), released)
-        assertEquals(PlaybackTarget.None, state.renderPlaybackTarget)
+        assertEquals(PlaybackTarget.None, state.session.renderPlaybackTarget)
         state.leavePlayback()
         assertEquals(1, released.size)
     }
 
     @Test fun chromeMiniAndLiveSwitchKeepThePlayerButChangingSourceReleasesIt() {
-        val state = PlaybackSessionState()
+        val state = PlayerPresentationState()
         state.enterLive(channel())
         val released = mutableListOf<PlaybackTarget>()
-        state.registerBeforePlayerRemoval { released += it }
+        state.session.registerBeforePlayerRemoval { released += it }
         state.enterMiniPlayer()
         state.handleBack()
         state.handleBack() // Hide the information overlay.
         state.enterLive(channel())
         assertTrue(released.isEmpty())
-        val previous = state.renderPlaybackTarget
+        val previous = state.session.renderPlaybackTarget
         state.enterRecorded(recording())
         assertEquals(listOf(previous), released)
-        assertTrue(state.renderPlaybackTarget is PlaybackTarget.Recorded)
+        assertTrue(state.session.renderPlaybackTarget is PlaybackTarget.Recorded)
     }
 
     @Test fun switchingFromJellyfinToLiveOrRecordedReleasesJellyfinBeforeTargetChanges() {
-        val state = PlaybackSessionState()
+        val state = PlayerPresentationState()
         val jellyfinVideo = JellyfinVodItem(
             id = "jf-video-1",
             name = "Episode 1",
@@ -68,9 +75,9 @@ class PlaybackSessionStateTest {
         val released = mutableListOf<PlaybackTarget>()
         fun mountJellyfin(): () -> Unit {
             state.enterJellyfin(jellyfinVideo)
-            return state.registerBeforePlayerRemoval { previous ->
-                assertTrue(state.renderPlaybackTarget is PlaybackTarget.Jellyfin)
-                assertEquals(state.renderPlaybackTarget, previous)
+            return state.session.registerBeforePlayerRemoval { previous ->
+                assertTrue(state.session.renderPlaybackTarget is PlaybackTarget.Jellyfin)
+                assertEquals(state.session.renderPlaybackTarget, previous)
                 released += previous
             }
         }
@@ -80,23 +87,23 @@ class PlaybackSessionStateTest {
         disposeFirst()
         assertEquals(1, released.size)
         assertTrue(released.single() is PlaybackTarget.Jellyfin)
-        assertTrue(state.renderPlaybackTarget is PlaybackTarget.Live)
+        assertTrue(state.session.renderPlaybackTarget is PlaybackTarget.Live)
 
         val disposeSecond = mountJellyfin()
         state.enterRecorded(recording())
         disposeSecond()
         assertEquals(2, released.size)
         assertTrue(released.last() is PlaybackTarget.Jellyfin)
-        assertTrue(state.renderPlaybackTarget is PlaybackTarget.Recorded)
+        assertTrue(state.session.renderPlaybackTarget is PlaybackTarget.Recorded)
     }
 
     @Test fun resetReleasesBeforeRemovalAndAnOldHostCannotUnregisterTheCurrentHost() {
-        val state = PlaybackSessionState()
+        val state = PlayerPresentationState()
         state.enterLive(channel())
-        val unregisterOld = state.registerBeforePlayerRemoval { error("Old host") }
+        val unregisterOld = state.session.registerBeforePlayerRemoval { error("Old host") }
         var releases = 0
-        val unregisterCurrent = state.registerBeforePlayerRemoval {
-            assertTrue(state.renderPlaybackTarget is PlaybackTarget.Live)
+        val unregisterCurrent = state.session.registerBeforePlayerRemoval {
+            assertTrue(state.session.renderPlaybackTarget is PlaybackTarget.Live)
             releases++
         }
         unregisterOld()
@@ -110,7 +117,7 @@ class PlaybackSessionStateTest {
 
     @Test
     fun backClosesOneSurfaceBeforeLeavingPlayback() {
-        val state = PlaybackSessionState()
+        val state = PlayerPresentationState()
         state.enterLive(channel())
         state.enterMiniPlayer()
         state.isPlayerMiniListOpen = true
@@ -134,7 +141,7 @@ class PlaybackSessionStateTest {
 
     @Test
     fun recordedBackClosesControlsBeforeLeavingPlayback() {
-        val state = PlaybackSessionState()
+        val state = PlayerPresentationState()
         state.enterRecorded(recording())
         state.showPlayerControls = true
         state.handleBack()
@@ -146,7 +153,7 @@ class PlaybackSessionStateTest {
 
     @Test
     fun recordedBackRetiresSearchBeforeEndingSession() {
-        val state = PlaybackSessionState()
+        val state = PlayerPresentationState()
         state.enterRecorded(recording())
         state.isPlayerSubMenuOpen = true
         state.isPlayerSceneSearchOpen = true
@@ -161,41 +168,41 @@ class PlaybackSessionStateTest {
 
     @Test
     fun enterTransitions_keepExactlyOneTargetAndUpdateReturnState() {
-        val state = PlaybackSessionState()
+        val state = PlayerPresentationState()
         val channel = channel()
         val recording = recording()
 
         state.enterLive(channel)
         assertEquals(PlaybackTarget.Live(channel), state.playbackTarget)
-        assertEquals(channel.id, state.lastSelectedChannelId)
+        assertEquals(channel.id, state.returnState.lastSelectedChannelId)
 
         state.enterRecorded(recording, initialPositionMs = 12_345L)
         assertEquals(PlaybackTarget.Recorded(recording), state.playbackTarget)
-        assertEquals(12_345L, state.initialPlaybackPositionMs)
-        assertEquals(recording.id, state.lastPlayedRecordingId)
+        assertEquals(12_345L, state.session.initialPlaybackPositionMs)
+        assertEquals(recording.id, state.returnState.lastPlayedRecordingId)
         assertFalse(state.isMiniPlayerMode)
     }
 
     @Test
     fun enterMiniPlayer_marksReturningFromPlayerAndExitClearsIt() {
-        val state = PlaybackSessionState()
+        val state = PlayerPresentationState()
         state.enterLive(channel())
-        assertFalse(state.isReturningFromPlayer)
+        assertFalse(state.returnState.isReturningFromPlayer)
 
         assertTrue(state.enterMiniPlayer())
         assertTrue(state.isMiniPlayerMode)
-        assertTrue(state.isReturningFromPlayer)
+        assertTrue(state.returnState.isReturningFromPlayer)
 
         state.exitMiniPlayer()
         assertFalse(state.isMiniPlayerMode)
-        assertFalse(state.isReturningFromPlayer)
+        assertFalse(state.returnState.isReturningFromPlayer)
     }
 
     @Test
     fun resetPlayback_onlyResetsPlaybackOwnedState() {
-        val state = PlaybackSessionState()
+        val state = PlayerPresentationState()
         state.enterLive(channel())
-        state.initialPlaybackPositionMs = 7_000L
+        state.session.initialPlaybackPositionMs = 7_000L
         state.isMiniPlayerMode = true
         state.isPlayerMiniListOpen = true
         state.playerShowOverlay = true
@@ -205,12 +212,12 @@ class PlaybackSessionStateTest {
         state.isPlayerSubMenuOpen = true
         state.isPlayerSceneSearchOpen = true
         state.showPlayerControls = false
-        state.isReturningFromPlayer = true
+        state.returnState.isReturningFromPlayer = true
 
         state.resetPlayback()
 
         assertEquals(PlaybackTarget.None, state.playbackTarget)
-        assertEquals(0L, state.initialPlaybackPositionMs)
+        assertEquals(0L, state.session.initialPlaybackPositionMs)
         assertFalse(state.isMiniPlayerMode)
         assertFalse(state.isPlayerMiniListOpen)
         assertFalse(state.playerShowOverlay)
@@ -220,172 +227,172 @@ class PlaybackSessionStateTest {
         assertFalse(state.isPlayerSubMenuOpen)
         assertFalse(state.isPlayerSceneSearchOpen)
         assertTrue(state.showPlayerControls)
-        assertFalse(state.isReturningFromPlayer)
+        assertFalse(state.returnState.isReturningFromPlayer)
     }
 
     @Test
     fun recordedSwitch_keepsTheSessionAndNeverClearsTheCurrentTarget() {
-        val state = PlaybackSessionState()
+        val state = PlayerPresentationState()
         val first = recording(id = 42)
         val next = recording(id = 43)
         state.enterRecorded(first, initialPositionMs = 1_000L)
-        val session = requireNotNull(state.playbackSession)
+        val session = requireNotNull(state.session.playbackSession)
 
-        assertTrue(state.beginRecordedSwitch(next, initialPositionMs = 2_000L, reason = PlaybackSwitchReason.NextEpisode))
+        assertTrue(state.session.beginRecordedSwitch(next, initialPositionMs = 2_000L, reason = PlaybackSwitchReason.NextEpisode))
 
         assertEquals(PlaybackTarget.Recorded(first), state.playbackTarget)
-        assertEquals(PlaybackTarget.Recorded(next), state.renderPlaybackTarget)
-        assertEquals(2_000L, state.renderInitialPlaybackPositionMs)
-        assertSame(session, state.playbackSession)
+        assertEquals(PlaybackTarget.Recorded(next), state.session.renderPlaybackTarget)
+        assertEquals(2_000L, state.session.renderInitialPlaybackPositionMs)
+        assertSame(session, state.session.playbackSession)
         assertEquals(
             PlaybackPhase.Switching(
                 from = PlaybackTarget.Recorded(first),
                 to = PlaybackTarget.Recorded(next),
                 reason = PlaybackSwitchReason.NextEpisode,
                 initialPositionMs = 2_000L,
-                token = state.recordedPlaybackToken,
+                token = state.session.recordedPlaybackToken,
             ),
-            state.playbackPhase,
+            state.session.playbackPhase,
         )
-        assertTrue(state.commitRecordedSwitch(state.recordedPlaybackToken))
+        assertTrue(state.commitRecordedSwitch(state.session.recordedPlaybackToken))
         assertEquals(PlaybackTarget.Recorded(next), state.playbackTarget)
-        assertEquals(PlaybackPhase.Playing(PlaybackTarget.Recorded(next)), state.playbackPhase)
-        assertSame(session, state.playbackSession)
-        assertEquals(2_000L, state.initialPlaybackPositionMs)
+        assertEquals(PlaybackPhase.Playing(PlaybackTarget.Recorded(next)), state.session.playbackPhase)
+        assertSame(session, state.session.playbackSession)
+        assertEquals(2_000L, state.session.initialPlaybackPositionMs)
     }
 
     @Test
     fun failedRecordedSwitch_restoresThePreviousRecordingAndSession() {
-        val state = PlaybackSessionState()
+        val state = PlayerPresentationState()
         val first = recording(id = 42)
         state.enterRecorded(first, initialPositionMs = 1_000L)
-        val session = requireNotNull(state.playbackSession)
+        val session = requireNotNull(state.session.playbackSession)
 
-        assertTrue(state.beginRecordedSwitch(recording(id = 43), initialPositionMs = 2_000L, reason = PlaybackSwitchReason.QuickSelect))
-        assertTrue(state.failRecordedSwitch(state.recordedPlaybackToken))
+        assertTrue(state.session.beginRecordedSwitch(recording(id = 43), initialPositionMs = 2_000L, reason = PlaybackSwitchReason.QuickSelect))
+        assertTrue(state.session.failRecordedSwitch(state.session.recordedPlaybackToken))
 
         assertEquals(PlaybackTarget.Recorded(first), state.playbackTarget)
-        assertEquals(PlaybackTarget.Recorded(first), state.renderPlaybackTarget)
-        assertEquals(1_000L, state.renderInitialPlaybackPositionMs)
-        assertEquals(PlaybackPhase.Playing(PlaybackTarget.Recorded(first)), state.playbackPhase)
-        assertEquals(1_000L, state.initialPlaybackPositionMs)
-        assertSame(session, state.playbackSession)
+        assertEquals(PlaybackTarget.Recorded(first), state.session.renderPlaybackTarget)
+        assertEquals(1_000L, state.session.renderInitialPlaybackPositionMs)
+        assertEquals(PlaybackPhase.Playing(PlaybackTarget.Recorded(first)), state.session.playbackPhase)
+        assertEquals(1_000L, state.session.initialPlaybackPositionMs)
+        assertSame(session, state.session.playbackSession)
     }
 
     @Test
     fun recordedSwitch_rejectsTheCurrentProgram() {
-        val state = PlaybackSessionState()
+        val state = PlayerPresentationState()
         val current = recording(id = 42)
         state.enterRecorded(current)
 
         assertFalse(
-            state.beginRecordedSwitch(
+            state.session.beginRecordedSwitch(
                 current,
                 reason = PlaybackSwitchReason.QuickSelect,
             )
         )
-        assertEquals(PlaybackPhase.Playing(PlaybackTarget.Recorded(current)), state.playbackPhase)
+        assertEquals(PlaybackPhase.Playing(PlaybackTarget.Recorded(current)), state.session.playbackPhase)
     }
 
     @Test
     fun recordedSwitch_ignoresReadyAndFailureFromAnotherAttemptOrSession() {
-        val state = PlaybackSessionState()
+        val state = PlayerPresentationState()
         val first = recording(id = 42)
         state.enterRecorded(first)
-        assertTrue(state.beginRecordedSwitch(recording(id = 43), reason = PlaybackSwitchReason.NextEpisode))
-        val token = state.recordedPlaybackToken
+        assertTrue(state.session.beginRecordedSwitch(recording(id = 43), reason = PlaybackSwitchReason.NextEpisode))
+        val token = state.session.recordedPlaybackToken
         val staleAttempt = token.copy(attemptId = token.attemptId - 1)
         val staleEpoch = token.copy(sessionEpoch = token.sessionEpoch + 1)
 
         assertFalse(state.commitRecordedSwitch(staleAttempt))
-        assertFalse(state.failRecordedSwitch(staleEpoch))
-        assertEquals(PlaybackPhase.Switching::class, state.playbackPhase::class)
-        assertTrue(state.failRecordedSwitch(token))
-        assertEquals(PlaybackPhase.Playing(PlaybackTarget.Recorded(first)), state.playbackPhase)
+        assertFalse(state.session.failRecordedSwitch(staleEpoch))
+        assertEquals(PlaybackPhase.Switching::class, state.session.playbackPhase::class)
+        assertTrue(state.session.failRecordedSwitch(token))
+        assertEquals(PlaybackPhase.Playing(PlaybackTarget.Recorded(first)), state.session.playbackPhase)
     }
 
     @Test
     fun leavePlayback_endsTheSessionAndReturnsToIdle() {
-        val state = PlaybackSessionState()
+        val state = PlayerPresentationState()
         state.enterRecorded(recording())
 
         state.leavePlayback()
 
         assertEquals(PlaybackTarget.None, state.playbackTarget)
-        assertEquals(PlaybackPhase.Idle, state.playbackPhase)
-        assertNull(state.playbackSession)
+        assertEquals(PlaybackPhase.Idle, state.session.playbackPhase)
+        assertNull(state.session.playbackSession)
     }
 
     @Test
     fun recordedSwitch_isLatestWinsAndRejectsSupersededCallbacks() {
-        val state = PlaybackSessionState()
+        val state = PlayerPresentationState()
         val first = recording(id = 42)
         state.enterRecorded(first)
-        val firstToken = state.recordedPlaybackToken
+        val firstToken = state.session.recordedPlaybackToken
 
-        assertTrue(state.beginRecordedSwitch(recording(id = 43), reason = PlaybackSwitchReason.NextEpisode))
-        val secondToken = state.recordedPlaybackToken
-        assertTrue(state.beginRecordedSwitch(recording(id = 44), reason = PlaybackSwitchReason.QuickSelect))
-        val thirdToken = state.recordedPlaybackToken
+        assertTrue(state.session.beginRecordedSwitch(recording(id = 43), reason = PlaybackSwitchReason.NextEpisode))
+        val secondToken = state.session.recordedPlaybackToken
+        assertTrue(state.session.beginRecordedSwitch(recording(id = 44), reason = PlaybackSwitchReason.QuickSelect))
+        val thirdToken = state.session.recordedPlaybackToken
 
-        assertFalse(state.isCurrentRecordedPlayback(firstToken))
+        assertFalse(state.session.isCurrentRecordedPlayback(firstToken))
         assertFalse(state.commitRecordedSwitch(secondToken))
-        assertFalse(state.failRecordedSwitch(secondToken))
+        assertFalse(state.session.failRecordedSwitch(secondToken))
         assertTrue(state.commitRecordedSwitch(thirdToken))
         assertEquals(44, state.recordedPlayback?.program?.id)
     }
 
     @Test
     fun failedRecordedSwitch_issuesANewTokenForTheRollbackProgram() {
-        val state = PlaybackSessionState()
+        val state = PlayerPresentationState()
         val first = recording(id = 42)
         state.enterRecorded(first)
-        val originalToken = state.recordedPlaybackToken
-        assertTrue(state.beginRecordedSwitch(recording(id = 43), reason = PlaybackSwitchReason.NextEpisode))
-        val failedToken = state.recordedPlaybackToken
+        val originalToken = state.session.recordedPlaybackToken
+        assertTrue(state.session.beginRecordedSwitch(recording(id = 43), reason = PlaybackSwitchReason.NextEpisode))
+        val failedToken = state.session.recordedPlaybackToken
 
-        assertTrue(state.failRecordedSwitch(failedToken))
+        assertTrue(state.session.failRecordedSwitch(failedToken))
 
-        assertEquals(first.id, state.recordedPlaybackToken.programId)
-        assertFalse(state.isCurrentRecordedPlayback(originalToken))
-        assertFalse(state.isCurrentRecordedPlayback(failedToken))
+        assertEquals(first.id, state.session.recordedPlaybackToken.programId)
+        assertFalse(state.session.isCurrentRecordedPlayback(originalToken))
+        assertFalse(state.session.isCurrentRecordedPlayback(failedToken))
     }
 
     @Test
     fun playbackOpenIntent_crossTypeRequestsAreLatestWinsAndLocalPlaybackInvalidatesIt() {
-        val state = PlaybackSessionState()
-        val recordingIntent = state.beginPlaybackOpenIntent()
-        val liveIntent = state.beginPlaybackOpenIntent()
+        val state = PlayerPresentationState()
+        val recordingIntent = state.session.beginPlaybackOpenIntent()
+        val liveIntent = state.session.beginPlaybackOpenIntent()
 
-        assertFalse(state.completePlaybackOpenIntent(recordingIntent))
-        assertTrue(state.completePlaybackOpenIntent(liveIntent))
-        val liveThenRecording = state.beginPlaybackOpenIntent()
-        state.beginPlaybackOpenIntent()
-        assertFalse(state.completePlaybackOpenIntent(liveThenRecording))
+        assertFalse(state.session.completePlaybackOpenIntent(recordingIntent))
+        assertTrue(state.session.completePlaybackOpenIntent(liveIntent))
+        val liveThenRecording = state.session.beginPlaybackOpenIntent()
+        state.session.beginPlaybackOpenIntent()
+        assertFalse(state.session.completePlaybackOpenIntent(liveThenRecording))
 
-        val pending = state.beginPlaybackOpenIntent()
+        val pending = state.session.beginPlaybackOpenIntent()
         state.enterLive(channel())
-        assertFalse(state.completePlaybackOpenIntent(pending))
+        assertFalse(state.session.completePlaybackOpenIntent(pending))
     }
 
     @Test
     fun playbackSession_livesUntilLeaveEvenWhenOrdinaryEnterChangesTarget() {
-        val state = PlaybackSessionState()
+        val state = PlayerPresentationState()
         state.enterLive(channel())
-        val firstSession = requireNotNull(state.playbackSession)
+        val firstSession = requireNotNull(state.session.playbackSession)
 
         state.enterLive(channel(id = "gr-next"))
 
-        assertSame(firstSession, state.playbackSession)
+        assertSame(firstSession, state.session.playbackSession)
         assertEquals(PlaybackTarget.Live(channel(id = "gr-next")), state.playbackTarget)
 
         state.leavePlayback()
         state.enterLive(channel(id = "gr-after-leave"))
 
-        val secondSession = requireNotNull(state.playbackSession)
+        val secondSession = requireNotNull(state.session.playbackSession)
         assertFalse(firstSession == secondSession)
         assertTrue(secondSession.epoch > firstSession.epoch)
-        assertEquals(PlaybackPhase.Playing(PlaybackTarget.Live(channel(id = "gr-after-leave"))), state.playbackPhase)
+        assertEquals(PlaybackPhase.Playing(PlaybackTarget.Live(channel(id = "gr-after-leave"))), state.session.playbackPhase)
     }
 
     /**
@@ -394,7 +401,7 @@ class PlaybackSessionStateTest {
      */
     @Test
     fun remoteControlPlaybackDismissesStickyPlayerOverlays() {
-        val state = PlaybackSessionState()
+        val state = PlayerPresentationState()
         state.enterLive(channel())
         state.isPlayerMiniListOpen = true
         state.playerIsSubMenuOpen = true
@@ -451,7 +458,7 @@ class PlaybackSessionStateTest {
      */
     @Test
     fun remoteStopDoesNotLeakAnOpenMenuIntoTheNextPlayback() {
-        val state = PlaybackSessionState()
+        val state = PlayerPresentationState()
         state.enterRecorded(recording())
         state.isPlayerSubMenuOpen = true
 
@@ -464,17 +471,17 @@ class PlaybackSessionStateTest {
 
     @Test
     fun enterLiveResetsInitialPlaybackPositionMsFromPriorRecordedSession() {
-        val state = PlaybackSessionState()
+        val state = PlayerPresentationState()
         state.enterRecorded(recording(), initialPositionMs = 123_456L)
-        assertEquals(123_456L, state.initialPlaybackPositionMs)
+        assertEquals(123_456L, state.session.initialPlaybackPositionMs)
 
         state.enterLive(channel())
-        assertEquals(0L, state.initialPlaybackPositionMs)
+        assertEquals(0L, state.session.initialPlaybackPositionMs)
     }
 
     @Test
     fun enterSmbTracksSaveHistoryFlagAndIncrementsLaunchSerial() {
-        val state = PlaybackSessionState()
+        val state = PlayerPresentationState()
         val item = com.beeregg2001.komorebi.data.smb.SmbItem(
             name = "movie.mp4",
             path = "smb://nas/share/movie.mp4",
@@ -483,24 +490,24 @@ class PlaybackSessionStateTest {
             lastModified = 100L,
         )
         state.enterSmb(item, initialPositionMs = 42_000L, saveHistory = true)
-        val firstSerial = state.smbLaunchSerial
+        val firstSerial = state.session.smbLaunchSerial
         assertEquals(PlaybackTarget.Smb(item, saveHistory = true), state.playbackTarget)
-        assertEquals(42_000L, state.initialPlaybackPositionMs)
+        assertEquals(42_000L, state.session.initialPlaybackPositionMs)
 
         state.enterSmb(item, initialPositionMs = 0L, saveHistory = false)
         assertEquals(PlaybackTarget.Smb(item, saveHistory = false), state.playbackTarget)
-        assertEquals(0L, state.initialPlaybackPositionMs)
-        assertEquals(firstSerial + 1L, state.smbLaunchSerial)
+        assertEquals(0L, state.session.initialPlaybackPositionMs)
+        assertEquals(firstSerial + 1L, state.session.smbLaunchSerial)
     }
 
     @Test
     fun enterJellyfinAudio_setsQueuePinningStartTrackOnShuffleAndIncrementsLaunchSerial() {
-        val state = PlaybackSessionState()
+        val state = PlayerPresentationState()
         val tracks = listOf(audioTrack("t1"), audioTrack("t2"), audioTrack("t3"))
 
         state.enterJellyfinAudio(emptyList())
         assertEquals(PlaybackTarget.None, state.playbackTarget)
-        assertEquals(0L, state.jellyfinAudioLaunchSerial)
+        assertEquals(0L, state.session.jellyfinAudioLaunchSerial)
 
         state.enterJellyfinAudio(
             tracks = tracks,
@@ -512,7 +519,7 @@ class PlaybackSessionStateTest {
         )
 
         val target = requireNotNull(state.jellyfinAudioPlayback)
-        assertEquals(1L, state.jellyfinAudioLaunchSerial)
+        assertEquals(1L, state.session.jellyfinAudioLaunchSerial)
         assertEquals(0, target.currentIndex)
         assertEquals("t2", target.currentTrack?.id)
         assertEquals(tracks, target.unshuffledQueue)
@@ -520,87 +527,87 @@ class PlaybackSessionStateTest {
         assertTrue(target.isShuffled)
         assertEquals(AudioRepeatMode.ALL, target.repeatMode)
         assertEquals(JellyfinAudioOrigin.LIBRARY_ALBUM, target.origin)
-        assertEquals(5_000L, state.initialPlaybackPositionMs)
-        assertEquals("t2", state.lastPlayedJellyfinItemId)
-        assertEquals("t2", state.lastSelectedProgramId)
-        assertNull(state.lastSelectedChannelId)
+        assertEquals(5_000L, state.session.initialPlaybackPositionMs)
+        assertEquals("t2", state.returnState.lastPlayedJellyfinItemId)
+        assertEquals("t2", state.returnState.lastSelectedProgramId)
+        assertNull(state.returnState.lastSelectedChannelId)
         assertFalse(state.isMiniPlayerMode)
     }
 
     @Test
     fun switchAudioTrack_preservesSessionSerialAndMiniPlayerWithoutRemovingPlayer() {
-        val state = PlaybackSessionState()
+        val state = PlayerPresentationState()
         val tracks = listOf(audioTrack("t1"), audioTrack("t2"), audioTrack("t3"))
         state.enterJellyfinAudio(tracks, startIndex = 0)
-        val initialSession = requireNotNull(state.playbackSession)
-        val initialSerial = state.jellyfinAudioLaunchSerial
+        val initialSession = requireNotNull(state.session.playbackSession)
+        val initialSerial = state.session.jellyfinAudioLaunchSerial
         val removals = mutableListOf<PlaybackTarget>()
-        state.registerBeforePlayerRemoval { removals += it }
+        state.session.registerBeforePlayerRemoval { removals += it }
         state.enterMiniPlayer()
 
-        assertFalse(state.switchAudioTrack(-1))
-        assertFalse(state.switchAudioTrack(3))
-        assertTrue(state.switchAudioTrack(2, initialPositionMs = 1_234L))
+        assertFalse(state.session.switchAudioTrack(-1))
+        assertFalse(state.session.switchAudioTrack(3))
+        assertTrue(state.session.switchAudioTrack(2, initialPositionMs = 1_234L))
 
         val target = requireNotNull(state.jellyfinAudioPlayback)
         assertEquals(2, target.currentIndex)
         assertEquals("t3", target.currentTrack?.id)
-        assertEquals(1_234L, state.initialPlaybackPositionMs)
-        assertEquals("t3", state.lastPlayedJellyfinItemId)
-        assertEquals("t3", state.lastSelectedProgramId)
-        assertSame(initialSession, state.playbackSession)
-        assertEquals(initialSerial, state.jellyfinAudioLaunchSerial)
+        assertEquals(1_234L, state.session.initialPlaybackPositionMs)
+        assertEquals("t3", state.returnState.lastPlayedJellyfinItemId)
+        assertEquals("t3", state.returnState.lastSelectedProgramId)
+        assertSame(initialSession, state.session.playbackSession)
+        assertEquals(initialSerial, state.session.jellyfinAudioLaunchSerial)
         assertTrue(removals.isEmpty())
         assertTrue(state.isMiniPlayerMode)
     }
 
     @Test
     fun nextAndPreviousAudioTrack_respectRepeatModesAndManualFlag() {
-        val state = PlaybackSessionState()
+        val state = PlayerPresentationState()
         val tracks = listOf(audioTrack("t1"), audioTrack("t2"))
 
         // OFF: stops at boundaries
         state.enterJellyfinAudio(tracks, startIndex = 0, repeatMode = AudioRepeatMode.OFF)
-        assertFalse(state.previousAudioTrack())
-        assertTrue(state.nextAudioTrack(manual = true))
+        assertFalse(state.session.previousAudioTrack())
+        assertTrue(state.session.nextAudioTrack(manual = true))
         assertEquals("t2", state.jellyfinAudioPlayback?.currentTrack?.id)
-        assertFalse(state.nextAudioTrack(manual = true))
-        assertFalse(state.nextAudioTrack(manual = false))
+        assertFalse(state.session.nextAudioTrack(manual = true))
+        assertFalse(state.session.nextAudioTrack(manual = false))
 
         // ALL: wraps in both directions
-        state.cycleAudioRepeatMode()
+        state.session.cycleAudioRepeatMode()
         assertEquals(AudioRepeatMode.ALL, state.jellyfinAudioPlayback?.repeatMode)
-        assertTrue(state.nextAudioTrack(manual = false))
+        assertTrue(state.session.nextAudioTrack(manual = false))
         assertEquals("t1", state.jellyfinAudioPlayback?.currentTrack?.id)
-        assertTrue(state.previousAudioTrack())
+        assertTrue(state.session.previousAudioTrack())
         assertEquals("t2", state.jellyfinAudioPlayback?.currentTrack?.id)
 
         // ONE: manual next advances/wraps when queue.size > 1, auto-end returns false (player replays)
-        state.cycleAudioRepeatMode()
+        state.session.cycleAudioRepeatMode()
         assertEquals(AudioRepeatMode.ONE, state.jellyfinAudioPlayback?.repeatMode)
-        assertFalse(state.nextAudioTrack(manual = false))
-        assertTrue(state.nextAudioTrack(manual = true))
+        assertFalse(state.session.nextAudioTrack(manual = false))
+        assertTrue(state.session.nextAudioTrack(manual = true))
         assertEquals("t1", state.jellyfinAudioPlayback?.currentTrack?.id)
-        assertFalse(state.previousAudioTrack())
+        assertFalse(state.session.previousAudioTrack())
 
         // Wrap back to OFF
-        assertEquals(AudioRepeatMode.OFF, state.cycleAudioRepeatMode())
+        assertEquals(AudioRepeatMode.OFF, state.session.cycleAudioRepeatMode())
     }
 
     @Test
     fun toggleAudioShuffle_pinsCurrentTrackWhenEnablingAndRestoresOrderWhenDisabling() {
-        val state = PlaybackSessionState()
+        val state = PlayerPresentationState()
         val tracks = listOf(audioTrack("t1"), audioTrack("t2"), audioTrack("t3"), audioTrack("t4"))
         state.enterJellyfinAudio(tracks, startIndex = 2, shuffle = false)
 
-        assertTrue(state.toggleAudioShuffle())
+        assertTrue(state.session.toggleAudioShuffle())
         val shuffled = requireNotNull(state.jellyfinAudioPlayback)
         assertTrue(shuffled.isShuffled)
         assertEquals(0, shuffled.currentIndex)
         assertEquals("t3", shuffled.currentTrack?.id)
         assertEquals(tracks, shuffled.unshuffledQueue)
 
-        assertTrue(state.toggleAudioShuffle())
+        assertTrue(state.session.toggleAudioShuffle())
         val unshuffled = requireNotNull(state.jellyfinAudioPlayback)
         assertFalse(unshuffled.isShuffled)
         assertEquals(tracks, unshuffled.queue)
@@ -610,16 +617,16 @@ class PlaybackSessionStateTest {
 
     @Test
     fun jellyfinAudioMiniPlayer_restoresFullscreenOnBackBeforeLeaving() {
-        val state = PlaybackSessionState()
+        val state = PlayerPresentationState()
         state.enterJellyfinAudio(listOf(audioTrack("t1"), audioTrack("t2")))
 
         assertTrue(state.enterMiniPlayer())
         assertTrue(state.isMiniPlayerMode)
-        assertTrue(state.isReturningFromPlayer)
+        assertTrue(state.returnState.isReturningFromPlayer)
 
         assertEquals(PlaybackBackResult.RestoredFullscreen, state.handleBack())
         assertFalse(state.isMiniPlayerMode)
-        assertFalse(state.isReturningFromPlayer)
+        assertFalse(state.returnState.isReturningFromPlayer)
         assertTrue(state.isPlaybackActive)
 
         assertEquals(PlaybackBackResult.Handled, state.handleBack())

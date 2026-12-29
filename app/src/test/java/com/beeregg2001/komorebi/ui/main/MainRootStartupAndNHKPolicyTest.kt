@@ -11,7 +11,7 @@ import com.beeregg2001.komorebi.data.model.ReserveItem
 import com.beeregg2001.komorebi.data.model.ReserveProgramDetail
 import com.beeregg2001.komorebi.navigation.PlaybackOpenRequest
 import com.beeregg2001.komorebi.navigation.PlaybackOpenSource
-import com.beeregg2001.komorebi.ui.player.PlaybackTarget
+import com.beeregg2001.komorebi.media.session.PlaybackTarget
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -263,7 +263,7 @@ class MainRootStartupAndNHKPolicyTest {
             selectedConditionReserveItem = okReserve
             editingNewProgram = nhkEpg
         }
-        val pendingToken = modalState.playbackState.beginPlaybackOpenIntent()
+        val pendingToken = modalState.playbackState.session.beginPlaybackOpenIntent()
         val nonExcludedPlayback = excludeCurrentNHKContent(
             state = modalState,
             isExclusionActive = true,
@@ -277,7 +277,7 @@ class MainRootStartupAndNHKPolicyTest {
         assertFalse(nonExcludedPlayback)
         assertEquals(PlaybackTarget.Live(okChannel), modalState.playbackState.playbackTarget)
         assertEquals(2, idleCalls)
-        assertTrue(modalState.playbackState.isCurrentPlaybackOpenIntent(pendingToken))
+        assertTrue(modalState.playbackState.session.isCurrentPlaybackOpenIntent(pendingToken))
         assertNull(modalState.epgSelectedProgram)
         assertNull(modalState.selectedProgramForAutoReserve)
         assertNull(modalState.selectedReserve)
@@ -300,7 +300,7 @@ class MainRootStartupAndNHKPolicyTest {
             onSendIdleState = { idleCalls++ },
             invalidatePendingOpens = true,
         )
-        assertFalse(modalState.playbackState.isCurrentPlaybackOpenIntent(pendingToken))
+        assertFalse(modalState.playbackState.session.isCurrentPlaybackOpenIntent(pendingToken))
         assertNull(modalState.editingReserveItem)
         assertNull(modalState.selectedConditionReserveItem)
         assertEquals(okEpg, modalState.editingNewProgram)
@@ -309,7 +309,7 @@ class MainRootStartupAndNHKPolicyTest {
         val inactiveState = MainRootState().apply {
             epgSelectedProgram = nhkEpg
         }
-        val inactiveToken = inactiveState.playbackState.beginPlaybackOpenIntent()
+        val inactiveToken = inactiveState.playbackState.session.beginPlaybackOpenIntent()
         excludeCurrentNHKContent(
             state = inactiveState,
             isExclusionActive = false,
@@ -321,7 +321,7 @@ class MainRootStartupAndNHKPolicyTest {
             invalidatePendingOpens = true,
         )
         assertEquals(nhkEpg, inactiveState.epgSelectedProgram)
-        assertTrue(inactiveState.playbackState.isCurrentPlaybackOpenIntent(inactiveToken))
+        assertTrue(inactiveState.playbackState.session.isCurrentPlaybackOpenIntent(inactiveToken))
     }
 
     @Test

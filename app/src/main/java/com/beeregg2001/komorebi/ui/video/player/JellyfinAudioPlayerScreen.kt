@@ -144,7 +144,7 @@ import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinVodItem
 import com.beeregg2001.komorebi.media.LocalDeviceInteractive
 import com.beeregg2001.komorebi.media.RemotePlaybackCapabilities
 import com.beeregg2001.komorebi.media.SystemMediaSession
-import com.beeregg2001.komorebi.ui.player.PlaybackTarget
+import com.beeregg2001.komorebi.media.session.PlaybackTarget
 import com.beeregg2001.komorebi.media.runtime.PlayerBufferProfile
 import com.beeregg2001.komorebi.media.runtime.PlayerProfile
 import com.beeregg2001.komorebi.media.runtime.PlayerRuntime

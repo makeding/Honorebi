@@ -66,8 +66,8 @@ import com.beeregg2001.komorebi.ui.home.UpgradeSpotlightOverlay
 import com.beeregg2001.komorebi.ui.home.UpgradeTourCatalog
 import com.beeregg2001.komorebi.ui.home.rememberUpgradeSpotlightTargets
 import com.beeregg2001.komorebi.ui.home.shouldShowUpgradeLandingTour
-import com.beeregg2001.komorebi.ui.player.PlaybackPhase
-import com.beeregg2001.komorebi.ui.player.PlaybackTarget
+import com.beeregg2001.komorebi.media.session.PlaybackPhase
+import com.beeregg2001.komorebi.media.session.PlaybackTarget
 import com.beeregg2001.komorebi.ui.setting.SettingsCategory
 import com.beeregg2001.komorebi.ui.setting.SettingsDestination
 import com.beeregg2001.komorebi.ui.theme.AppTheme
@@ -289,7 +289,7 @@ fun MainRootScreen(
 
     var systemPlaybackIsPlaying by remember { mutableStateOf(false) }
     var systemPlaybackCanSeek by remember { mutableStateOf(false) }
-    val renderTarget = state.playbackState.renderPlaybackTarget
+    val renderTarget = state.playbackState.session.renderPlaybackTarget
     val isTifLiveTarget = renderTarget is PlaybackTarget.Live &&
         renderTarget.channel.id.startsWith("tif:")
     // PlaybackTarget.JellyfinAudio is audio-only and never enters OS video PiP.
@@ -568,9 +568,9 @@ fun MainRootScreen(
                         ) "Input" else "Live"
                     }
                     state.playbackState.recordedPlayback != null -> "Recorded"
-                    state.playbackState.renderPlaybackTarget is PlaybackTarget.Smb -> "Smb"
-                    state.playbackState.renderPlaybackTarget is PlaybackTarget.Jellyfin -> "Jellyfin"
-                    state.playbackState.renderPlaybackTarget is PlaybackTarget.JellyfinAudio -> "JellyfinAudio"
+                    state.playbackState.session.renderPlaybackTarget is PlaybackTarget.Smb -> "Smb"
+                    state.playbackState.session.renderPlaybackTarget is PlaybackTarget.Jellyfin -> "Jellyfin"
+                    state.playbackState.session.renderPlaybackTarget is PlaybackTarget.JellyfinAudio -> "JellyfinAudio"
                     else -> "Idle"
                 }
             }
@@ -604,10 +604,10 @@ fun MainRootScreen(
             ) {
                 val remoteVolumeControlMode by settingsViewModel.remoteVolumeControlMode.collectAsStateWithLifecycle()
                 RootSystemMediaSessionHost(
-                    playbackSessionEpoch = state.playbackState.playbackSessionEpoch,
+                    playbackSessionEpoch = state.playbackState.session.playbackSessionEpoch,
                     remoteContentType = resolveRemoteContentType(),
                     remoteSeriesId = state.playbackState.recordedPlayback?.program?.seriesId,
-                    isPlaybackSwitching = state.playbackState.playbackPhase is PlaybackPhase.Switching,
+                    isPlaybackSwitching = state.playbackState.session.playbackPhase is PlaybackPhase.Switching,
                     remoteControlClient = remoteControlViewModel.client,
                     jellyfinRemoteControlClient = remoteControlViewModel.jellyfinClient,
                     sleepTimerManager = remoteControlViewModel.sleepTimerManager,
@@ -616,7 +616,7 @@ fun MainRootScreen(
                     isDeviceInteractive = appWakeState.isInteractive,
                     isDeviceInteractiveFlow = appWakeState.isInteractiveFlow,
                     isBackgroundAudioPlaybackEnabledNow = {
-                        val currentRenderTarget = state.playbackState.renderPlaybackTarget
+                        val currentRenderTarget = state.playbackState.session.renderPlaybackTarget
                         val currentIsTifLive = currentRenderTarget is PlaybackTarget.Live &&
                             currentRenderTarget.channel.id.startsWith("tif:")
                         appWakeState.isInteractiveFlow.value &&
@@ -629,10 +629,10 @@ fun MainRootScreen(
                                         currentRenderTarget is PlaybackTarget.Smb ||
                                         currentRenderTarget is PlaybackTarget.Jellyfin)))
                     },
-                    currentPlaybackEpochNow = { state.playbackState.playbackSessionEpoch },
+                    currentPlaybackEpochNow = { state.playbackState.session.playbackSessionEpoch },
                     currentContentTypeNow = resolveRemoteContentType,
                     currentSeriesIdNow = { state.playbackState.recordedPlayback?.program?.seriesId },
-                    isPlaybackSwitchingNow = { state.playbackState.playbackPhase is PlaybackPhase.Switching },
+                    isPlaybackSwitchingNow = { state.playbackState.session.playbackPhase is PlaybackPhase.Switching },
                     onSystemPlaybackSnapshotChanged = { isPlaying, canSeek ->
                         systemPlaybackIsPlaying = isPlaying
                         systemPlaybackCanSeek = canSeek

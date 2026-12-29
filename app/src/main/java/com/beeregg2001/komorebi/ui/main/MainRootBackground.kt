@@ -37,9 +37,9 @@ import com.beeregg2001.komorebi.notification.InternalNowPlayingState
 import com.beeregg2001.komorebi.notification.MediaTransportAction
 import com.beeregg2001.komorebi.notification.NotificationCenterViewModel
 import com.beeregg2001.komorebi.ui.home.HomeLauncherScreen
-import com.beeregg2001.komorebi.ui.player.AudioRepeatMode
-import com.beeregg2001.komorebi.ui.player.JellyfinAudioOrigin
-import com.beeregg2001.komorebi.ui.player.PlaybackTarget
+import com.beeregg2001.komorebi.media.session.AudioRepeatMode
+import com.beeregg2001.komorebi.media.session.JellyfinAudioOrigin
+import com.beeregg2001.komorebi.media.session.PlaybackTarget
 import com.beeregg2001.komorebi.ui.profile.ProfilePickerMode
 import com.beeregg2001.komorebi.ui.reserve.ConditionEditDialog
 import com.beeregg2001.komorebi.ui.setting.SettingsCategory
@@ -105,8 +105,8 @@ fun MainRootBackground(
     // ★ 修正: SMBアイテムが選択されている場合も背面を非表示（ホームレイヤー維持）にする
     val showHomeLayer = !state.playbackState.isPlaybackActive || state.playbackState.isMiniPlayerMode
 
-    LaunchedEffect(state.playbackState.isReturningFromPlayer, state.playbackState.lastPlayedJellyfinItemId) {
-        if (state.playbackState.isReturningFromPlayer && state.playbackState.lastPlayedJellyfinItemId != null) {
+    LaunchedEffect(state.playbackState.returnState.isReturningFromPlayer, state.playbackState.returnState.lastPlayedJellyfinItemId) {
+        if (state.playbackState.returnState.isReturningFromPlayer && state.playbackState.returnState.lastPlayedJellyfinItemId != null) {
             homeViewModel.refreshJellyfinHomeContent(force = true)
         }
     }
@@ -128,9 +128,9 @@ fun MainRootBackground(
                         customTitle = (state.activeSubScreen as? RootSubScreen.RecordList)?.seriesTitle,
                         onProgramClick = ::openRecording,
                         onBack = { state.closeRecordings { recordViewModel.searchRecordings("") } },
-                        isReturningFromPlayer = state.playbackState.isReturningFromPlayer,
-                        lastPlayedProgramId = state.playbackState.lastPlayedRecordingId,
-                        onReturnFocusConsumed = { state.playbackState.isReturningFromPlayer = false },
+                        isReturningFromPlayer = state.playbackState.returnState.isReturningFromPlayer,
+                        lastPlayedProgramId = state.playbackState.returnState.lastPlayedRecordingId,
+                        onReturnFocusConsumed = { state.playbackState.returnState.isReturningFromPlayer = false },
                         timeFormat = timeFormat,
                         autoReserveKeywords = autoReserveKeywords,
                         onAutoReserveClick = { program ->
@@ -148,9 +148,9 @@ fun MainRootBackground(
                             state.playbackState.enterSmb(item, initialPositionMs, saveHistory)
                         },
                         // ★ 追加: 再生画面から戻ってきた際のフォーカス復帰用パラメータ
-                        isReturningFromPlayer = state.playbackState.isReturningFromPlayer,
-                        lastPlayedPath = state.playbackState.lastPlayedSmbPath,
-                        onReturnFocusConsumed = { state.playbackState.isReturningFromPlayer = false }
+                        isReturningFromPlayer = state.playbackState.returnState.isReturningFromPlayer,
+                        lastPlayedPath = state.playbackState.returnState.lastPlayedSmbPath,
+                        onReturnFocusConsumed = { state.playbackState.returnState.isReturningFromPlayer = false }
                     )
                 }
 
@@ -165,8 +165,8 @@ fun MainRootBackground(
                             state.openSettings(SettingsDestination.Category(SettingsCategory.CONNECTION))
                         },
                         initialFocusRequester = onAirInitialFocusRequester,
-                        isReturningFromPlayer = state.playbackState.isReturningFromPlayer,
-                        onReturnFocusConsumed = { state.playbackState.isReturningFromPlayer = false },
+                        isReturningFromPlayer = state.playbackState.returnState.isReturningFromPlayer,
+                        onReturnFocusConsumed = { state.playbackState.returnState.isReturningFromPlayer = false },
                         topFocusRequester = FocusRequester.Cancel,
                     )
                 }
@@ -231,7 +231,7 @@ fun MainRootBackground(
                 else -> {
                     val jellyfinConfig by homeViewModel.jellyfinConfig.collectAsStateWithLifecycle()
                     val internalNowPlaying = if (state.playbackState.isMiniPlayerMode) {
-                        when (val target = state.playbackState.renderPlaybackTarget) {
+                        when (val target = state.playbackState.session.renderPlaybackTarget) {
                             is PlaybackTarget.Live -> {
                                 val programTitle = target.channel.programPresent?.title.orEmpty()
                                 InternalNowPlayingState(
@@ -359,8 +359,8 @@ fun MainRootBackground(
                                 state.epgSelectedProgram = null; state.isEpgJumpMenuOpen = false
                             }
                         },
-                        lastPlayerChannelId = state.playbackState.lastSelectedChannelId,
-                        lastPlayerProgramId = state.playbackState.lastSelectedProgramId,
+                        lastPlayerChannelId = state.playbackState.returnState.lastSelectedChannelId,
+                        lastPlayerProgramId = state.playbackState.returnState.lastSelectedProgramId,
                         isSettingsOpen = state.isSettingsOpen,
                         onSettingsToggle = { open ->
                             if (open) state.openSettings() else state.closeSettings()
@@ -385,7 +385,7 @@ fun MainRootBackground(
                         onPlayJellyfinItem = { item, episodes ->
                             state.playbackState.enterJellyfin(item, episodes, item.playbackPositionMs)
                         },
-                        lastPlayedJellyfinItemId = state.playbackState.lastPlayedJellyfinItemId,
+                        lastPlayedJellyfinItemId = state.playbackState.returnState.lastPlayedJellyfinItemId,
                         onJellyfinSelected = { item ->
                             state.playbackState.enterJellyfin(item, emptyList(), item.playbackPositionMs)
                         },
@@ -418,8 +418,8 @@ fun MainRootBackground(
                             state.playbackState.enterSmb(item, resumeMs)
                         },
                         onShowOnAir = { state.activeSubScreen = RootSubScreen.OnAir },
-                        isReturningFromPlayer = state.playbackState.isReturningFromPlayer,
-                        onReturnFocusConsumed = { state.playbackState.isReturningFromPlayer = false },
+                        isReturningFromPlayer = state.playbackState.returnState.isReturningFromPlayer,
+                        onReturnFocusConsumed = { state.playbackState.returnState.isReturningFromPlayer = false },
                         isUiReadyFlag = state.isUiReady,
                         settingsViewModel = settingsViewModel,
                         timeFormat = timeFormat,

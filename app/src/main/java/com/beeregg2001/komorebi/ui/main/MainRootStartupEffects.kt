@@ -16,7 +16,7 @@ import com.beeregg2001.komorebi.BuildConfig
 import com.beeregg2001.komorebi.data.model.Channel
 import com.beeregg2001.komorebi.media.IdleSystemMediaSession
 import com.beeregg2001.komorebi.ui.components.DEFAULT_TOAST_DURATION_MS
-import com.beeregg2001.komorebi.ui.player.PlaybackTarget
+import com.beeregg2001.komorebi.media.session.PlaybackTarget
 import com.beeregg2001.komorebi.ui.profile.ProfilePickerMode
 import com.beeregg2001.komorebi.viewmodel.ChannelViewModel
 import com.beeregg2001.komorebi.viewmodel.EpgViewModel
@@ -113,7 +113,7 @@ internal fun MainRootStartupEffects(
         val selected = backendType ?: return@LaunchedEffect
         state.backendType = selected
         if (lastBackend != null && lastBackend != selected) {
-            if (state.playbackState.renderPlaybackTarget !is PlaybackTarget.Smb) {
+            if (state.playbackState.session.renderPlaybackTarget !is PlaybackTarget.Smb) {
                 state.playbackState.resetPlayback()
             }
             state.epgSelectedProgram = null

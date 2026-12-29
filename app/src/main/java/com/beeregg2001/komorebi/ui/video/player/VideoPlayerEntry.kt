@@ -9,8 +9,8 @@ import androidx.compose.runtime.key
 import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinVodItem
 import com.beeregg2001.komorebi.data.model.Channel
 import com.beeregg2001.komorebi.data.model.RecordedProgram
-import com.beeregg2001.komorebi.ui.player.PlaybackTarget
-import com.beeregg2001.komorebi.ui.player.RecordedPlaybackToken
+import com.beeregg2001.komorebi.media.session.PlaybackTarget
+import com.beeregg2001.komorebi.media.session.RecordedPlaybackToken
 import com.beeregg2001.komorebi.data.smb.SmbItem
 import com.beeregg2001.komorebi.ui.video.smb.SmbPlaybackMetadata
 import com.beeregg2001.komorebi.ui.video.player.policy.RecordedSwitchTerminalFailure

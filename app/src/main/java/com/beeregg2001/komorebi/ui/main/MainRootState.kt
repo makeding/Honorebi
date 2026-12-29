@@ -1,7 +1,7 @@
 package com.beeregg2001.komorebi.ui.main
 
 import androidx.compose.runtime.*
-import com.beeregg2001.komorebi.ui.player.PlaybackSessionState
+import moe.huggy.honorebi.ui.player.PlayerPresentationState
 import com.beeregg2001.komorebi.data.model.*
 import com.beeregg2001.komorebi.navigation.PlaybackOpenRequest
 import com.beeregg2001.komorebi.ui.profile.ProfilePickerMode
@@ -56,7 +56,7 @@ class AiFocusTicketManager {
 class MainRootState {
     // タブ・選択状態
     var currentTabIndex by mutableIntStateOf(0)
-    val playbackState = PlaybackSessionState()
+    val playbackState = PlayerPresentationState()
 
     var epgSelectedProgram by mutableStateOf<EpgProgram?>(null)
 

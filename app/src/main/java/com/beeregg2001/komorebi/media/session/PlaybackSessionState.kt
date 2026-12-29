@@ -1,4 +1,4 @@
-package com.beeregg2001.komorebi.ui.player
+package com.beeregg2001.komorebi.media.session
 
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.mutableLongStateOf
@@ -8,8 +8,10 @@ import androidx.compose.runtime.setValue
 import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinVodItem
 import com.beeregg2001.komorebi.data.model.Channel
 import com.beeregg2001.komorebi.data.model.RecordedProgram
-import com.beeregg2001.komorebi.data.remote.HonomiRemoteCommand
 import com.beeregg2001.komorebi.data.smb.SmbItem
+
+import moe.huggy.honorebi.navigation.PlaybackReturnState
+import moe.huggy.honorebi.media.session.PlaybackSelection
 
 /**
  * The single source of truth for the active player. Keeping the payload with
@@ -99,59 +101,10 @@ data class RecordedPlaybackToken(
 /** Identifies a latest-wins remote playback open request. */
 data class PlaybackOpenIntentToken(val id: Long)
 
-/**
- * HonomiTV のリモコンから届いたコマンドが「視聴者はテレビの前で操作していない」ことを意味するか。
- *
- * true を返すコマンドでは、テレビ画面に出したままのメニュー類を閉じる。
- * 再生終了後のおすすめメニュー (isPlayerSubMenuOpen) は自動では引っ込まない作りなので、
- * これを閉じないと Web UI から再生を再開しても本編がメニューに隠れたままになる。
- *
- * 音量と CM スキップ設定は再生そのものを動かさず、テレビ側でメニューを見ている最中に
- * 手元で音量だけ変えることもあるため、対象から外している。
- */
-internal fun shouldDismissPlayerOverlaysForRemoteCommand(command: HonomiRemoteCommand): Boolean = when (command) {
-    is HonomiRemoteCommand.OpenLive,
-    is HonomiRemoteCommand.SelectSource,
-    is HonomiRemoteCommand.OpenRecording,
-    HonomiRemoteCommand.Play,
-    HonomiRemoteCommand.Pause,
-    HonomiRemoteCommand.Stop,
-    is HonomiRemoteCommand.SeekRelative,
-    is HonomiRemoteCommand.SeekTo,
-    is HonomiRemoteCommand.SkipChapter,
-    HonomiRemoteCommand.SkipCM -> true
-    HonomiRemoteCommand.VolumeUp,
-    HonomiRemoteCommand.VolumeDown,
-    HonomiRemoteCommand.VolumeMute,
-    is HonomiRemoteCommand.SetVolume,
-    is HonomiRemoteCommand.SetCMSkipMode,
-    is HonomiRemoteCommand.EnableTemporaryNHKHide,
-    HonomiRemoteCommand.CycleAudioTrack,
-    HonomiRemoteCommand.ToggleSubtitle,
-    HonomiRemoteCommand.CycleSubtitleLanguage,
-    is HonomiRemoteCommand.SetPlaybackSpeed,
-    HonomiRemoteCommand.CyclePlaybackSpeed,
-    HonomiRemoteCommand.NextTrack,
-    HonomiRemoteCommand.PreviousTrack,
-    HonomiRemoteCommand.ToggleKaraoke,
-    HonomiRemoteCommand.ToggleLCrop,
-    HonomiRemoteCommand.TakeCapture,
-    HonomiRemoteCommand.ToggleComment,
-    HonomiRemoteCommand.ToggleScreenOff,
-    is HonomiRemoteCommand.SetSleepTimer,
-    is HonomiRemoteCommand.DataBroadcastKey -> false
-}
-
-enum class PlaybackBackResult { Ignored, Handled, RestoredFullscreen }
-
-/**
- * State and transitions that belong to playback, rather than to the launcher.
- *
- * Navigation sends requests directly to this holder; player surfaces own its controls.
- */
 @Stable
-class PlaybackSessionState {
-    var playbackTarget by mutableStateOf<PlaybackTarget>(PlaybackTarget.None)
+class PlaybackSessionState : PlaybackSelection {
+    val returnState = PlaybackReturnState()
+    override var playbackTarget by mutableStateOf<PlaybackTarget>(PlaybackTarget.None)
         private set
     var playbackPhase by mutableStateOf<PlaybackPhase>(PlaybackPhase.Idle)
         private set
@@ -174,26 +127,8 @@ class PlaybackSessionState {
         return { if (beforePlayerRemoval === action) beforePlayerRemoval = null }
     }
 
-    // Player overlays
-    var isPlayerMiniListOpen by mutableStateOf(false)
-    var playerShowOverlay by mutableStateOf(true)
-    var playerIsManualOverlay by mutableStateOf(false)
-    var playerIsPinnedOverlay by mutableStateOf(false)
-    var playerIsSubMenuOpen by mutableStateOf(false)
-    var showPlayerControls by mutableStateOf(true)
-    var isPlayerSubMenuOpen by mutableStateOf(false)
-    var isPlayerSceneSearchOpen by mutableStateOf(false)
-    var isMiniPlayerMode by mutableStateOf(false)
-
-    // Playback return and restoration state
-    var lastSelectedChannelId by mutableStateOf<String?>(null)
-    var lastSelectedProgramId by mutableStateOf<String?>(null)
-    var isReturningFromPlayer by mutableStateOf(false)
-    var lastPlayedRecordingId by mutableStateOf<Int?>(null)
-    var lastPlayedSmbPath by mutableStateOf<String?>(null)
     var smbLaunchSerial by mutableLongStateOf(0L)
         private set
-    var lastPlayedJellyfinItemId by mutableStateOf<String?>(null)
     var jellyfinLaunchSerial by mutableLongStateOf(0L)
         private set
     var jellyfinAudioLaunchSerial by mutableLongStateOf(0L)
@@ -201,7 +136,7 @@ class PlaybackSessionState {
     var jellyfinAudioReloadSerial by mutableLongStateOf(0L)
         private set
 
-    val isPlaybackActive: Boolean get() = playbackPhase !is PlaybackPhase.Idle
+    override val isPlaybackActive: Boolean get() = playbackPhase !is PlaybackPhase.Idle
     /**
      * The item a player host should materialize. During a handoff this is the
      * incoming recording, while [playbackTarget] remains the committed item
@@ -219,43 +154,34 @@ class PlaybackSessionState {
             ?: initialPlaybackPositionMs
     val recordedPlaybackToken: RecordedPlaybackToken
         get() = requireNotNull(activeRecordedPlaybackToken) { "Recorded playback must have a token" }
-    val livePlayback: PlaybackTarget.Live? get() = playbackTarget as? PlaybackTarget.Live
-    val recordedPlayback: PlaybackTarget.Recorded? get() = playbackTarget as? PlaybackTarget.Recorded
-    val smbPlayback: PlaybackTarget.Smb? get() = playbackTarget as? PlaybackTarget.Smb
-    val jellyfinPlayback: PlaybackTarget.Jellyfin? get() = playbackTarget as? PlaybackTarget.Jellyfin
-    val jellyfinAudioPlayback: PlaybackTarget.JellyfinAudio? get() = playbackTarget as? PlaybackTarget.JellyfinAudio
+    override val livePlayback: PlaybackTarget.Live? get() = playbackTarget as? PlaybackTarget.Live
+    override val recordedPlayback: PlaybackTarget.Recorded? get() = playbackTarget as? PlaybackTarget.Recorded
+    override val smbPlayback: PlaybackTarget.Smb? get() = playbackTarget as? PlaybackTarget.Smb
+    override val jellyfinPlayback: PlaybackTarget.Jellyfin? get() = playbackTarget as? PlaybackTarget.Jellyfin
+    override val jellyfinAudioPlayback: PlaybackTarget.JellyfinAudio? get() = playbackTarget as? PlaybackTarget.JellyfinAudio
 
     fun enterLive(
         channel: Channel,
-        exitMiniPlayer: Boolean = true,
     ) {
         invalidatePlaybackOpenIntents()
         startPlayback(PlaybackTarget.Live(channel), 0L)
-        lastSelectedChannelId = channel.id
-        lastSelectedProgramId = null
-        isReturningFromPlayer = false
-        if (exitMiniPlayer) isMiniPlayerMode = false
+        returnState.lastSelectedChannelId = channel.id
+        returnState.lastSelectedProgramId = null
     }
 
     fun enterRecorded(program: RecordedProgram, initialPositionMs: Long = 0L) {
         invalidatePlaybackOpenIntents()
         startPlayback(PlaybackTarget.Recorded(program), initialPositionMs)
-        lastSelectedProgramId = program.id.toString()
-        lastSelectedChannelId = null
-        lastPlayedRecordingId = program.id
-        showPlayerControls = true
-        isReturningFromPlayer = false
-        isMiniPlayerMode = false
+        returnState.lastSelectedProgramId = program.id.toString()
+        returnState.lastSelectedChannelId = null
+        returnState.lastPlayedRecordingId = program.id
     }
 
     fun enterSmb(item: SmbItem, initialPositionMs: Long = 0L, saveHistory: Boolean = true) {
         invalidatePlaybackOpenIntents()
         smbLaunchSerial += 1L
         startPlayback(PlaybackTarget.Smb(item, saveHistory = saveHistory), initialPositionMs)
-        lastPlayedSmbPath = item.path
-        showPlayerControls = true
-        isReturningFromPlayer = false
-        isMiniPlayerMode = false
+        returnState.lastPlayedSmbPath = item.path
     }
 
     fun enterJellyfin(
@@ -266,12 +192,9 @@ class PlaybackSessionState {
         invalidatePlaybackOpenIntents()
         jellyfinLaunchSerial += 1L
         startPlayback(PlaybackTarget.Jellyfin(item = item, episodes = episodes), initialPositionMs)
-        lastSelectedProgramId = item.id
-        lastSelectedChannelId = null
-        lastPlayedJellyfinItemId = item.id
-        showPlayerControls = true
-        isReturningFromPlayer = false
-        isMiniPlayerMode = false
+        returnState.lastSelectedProgramId = item.id
+        returnState.lastSelectedChannelId = null
+        returnState.lastPlayedJellyfinItemId = item.id
     }
 
     fun enterJellyfinAudio(
@@ -314,12 +237,9 @@ class PlaybackSessionState {
             ),
             initialPositionMs.coerceAtLeast(0L),
         )
-        lastSelectedProgramId = track.id
-        lastSelectedChannelId = null
-        lastPlayedJellyfinItemId = track.id
-        showPlayerControls = true
-        isReturningFromPlayer = false
-        isMiniPlayerMode = false
+        returnState.lastSelectedProgramId = track.id
+        returnState.lastSelectedChannelId = null
+        returnState.lastPlayedJellyfinItemId = track.id
     }
 
     fun enqueueJellyfin(items: List<JellyfinVodItem>, next: Boolean): Boolean {
@@ -337,7 +257,7 @@ class PlaybackSessionState {
             is PlaybackTarget.Jellyfin -> {
                 if (items.any { it.isAudio }) return false
                 val episodes = current.episodes.ifEmpty { listOf(current.item) }.toMutableList()
-                val index = episodes.indexOfFirst { it.id == lastPlayedJellyfinItemId }
+                val index = episodes.indexOfFirst { it.id == returnState.lastPlayedJellyfinItemId }
                 episodes.addAll(if (next && index >= 0) index + 1 else episodes.size, items)
                 current.copy(episodes = episodes)
             }
@@ -365,9 +285,9 @@ class PlaybackSessionState {
         playbackTarget = next
         this.initialPlaybackPositionMs = clampedPosition
         playbackPhase = PlaybackPhase.Playing(next)
-        lastSelectedProgramId = track.id
-        lastSelectedChannelId = null
-        lastPlayedJellyfinItemId = track.id
+        returnState.lastSelectedProgramId = track.id
+        returnState.lastSelectedChannelId = null
+        returnState.lastPlayedJellyfinItemId = track.id
         return true
     }
 
@@ -382,8 +302,8 @@ class PlaybackSessionState {
         playbackTarget = next
         initialPlaybackPositionMs = positionMs.coerceAtLeast(0L)
         playbackPhase = PlaybackPhase.Playing(next)
-        lastSelectedProgramId = item.id
-        lastPlayedJellyfinItemId = item.id
+        returnState.lastSelectedProgramId = item.id
+        returnState.lastPlayedJellyfinItemId = item.id
         return true
     }
 
@@ -460,45 +380,6 @@ class PlaybackSessionState {
         return nextMode
     }
 
-    fun enterMiniPlayer(): Boolean {
-        if (!isPlaybackActive) return false
-        isMiniPlayerMode = true
-        isReturningFromPlayer = true
-        return true
-    }
-
-    fun exitMiniPlayer() {
-        isMiniPlayerMode = false
-        isReturningFromPlayer = false
-    }
-
-    /** One ordered back action for every playback surface. */
-    fun handleBack(): PlaybackBackResult {
-        if (!isPlaybackActive) return PlaybackBackResult.Ignored
-        when {
-            isMiniPlayerMode -> {
-                exitMiniPlayer()
-                return PlaybackBackResult.RestoredFullscreen
-            }
-            isPlayerMiniListOpen -> isPlayerMiniListOpen = false
-            playerIsSubMenuOpen -> playerIsSubMenuOpen = false
-            livePlayback != null && (playerShowOverlay || playerIsPinnedOverlay) -> {
-                playerShowOverlay = false
-                playerIsManualOverlay = false
-                playerIsPinnedOverlay = false
-            }
-            isPlayerSubMenuOpen -> isPlayerSubMenuOpen = false
-            isPlayerSceneSearchOpen -> {
-                isPlayerSceneSearchOpen = false
-                showPlayerControls = false
-            }
-            showPlayerControls && (recordedPlayback != null || smbPlayback != null || jellyfinPlayback != null) ->
-                showPlayerControls = false
-            else -> leavePlayback()
-        }
-        return PlaybackBackResult.Handled
-    }
-
     /**
      * Starts a recorded-item handoff inside the current session.  Until
      * [commitRecordedSwitch] succeeds, [playbackTarget] stays on [from], which
@@ -534,11 +415,9 @@ class PlaybackSessionState {
         if (transition.token != token) return false
         playbackTarget = transition.to
         initialPlaybackPositionMs = transition.initialPositionMs
-        lastSelectedProgramId = transition.to.program.id.toString()
-        lastSelectedChannelId = null
-        lastPlayedRecordingId = transition.to.program.id
-        showPlayerControls = true
-        isReturningFromPlayer = false
+        returnState.lastSelectedProgramId = transition.to.program.id.toString()
+        returnState.lastSelectedChannelId = null
+        returnState.lastPlayedRecordingId = transition.to.program.id
         playbackPhase = PlaybackPhase.Playing(transition.to)
         return true
     }
@@ -552,52 +431,6 @@ class PlaybackSessionState {
         initialPlaybackPositionMs = switchRollbackPositionMs
         playbackPhase = PlaybackPhase.Playing(transition.from)
         return true
-    }
-
-    fun leavePlayback(returningFromPlayer: Boolean = true) {
-        android.util.Log.i(
-            "PlaybackSessionState",
-            "leavePlayback(returningFromPlayer=$returningFromPlayer) target=${playbackTarget::class.simpleName}",
-        )
-        invalidatePlaybackOpenIntents()
-        endPlaybackSession()
-        isMiniPlayerMode = false
-        showPlayerControls = true
-        isReturningFromPlayer = returningFromPlayer
-    }
-
-    /**
-     * リモコン操作で再生が動いたとき、テレビ画面に残っているメニュー類を畳む。
-     *
-     * 閉じる対象は、自分では引っ込まない (= テレビの前での操作でしか閉じられない) ものだけに絞っている。
-     * ライブ視聴の情報オーバーレイはサブメニューさえ閉じれば自前のタイマーで消えるので、ここでは触らない。
-     */
-    fun dismissPlayerOverlaysForRemoteControl() {
-        isPlayerMiniListOpen = false
-        playerIsSubMenuOpen = false
-        isPlayerSubMenuOpen = false
-        isPlayerSceneSearchOpen = false
-        showPlayerControls = false
-    }
-
-    fun resetPlayback(returningFromPlayer: Boolean = false) {
-        android.util.Log.i(
-            "PlaybackSessionState",
-            "resetPlayback(returningFromPlayer=$returningFromPlayer) target=${playbackTarget::class.simpleName}",
-        )
-        invalidatePlaybackOpenIntents()
-        endPlaybackSession()
-        initialPlaybackPositionMs = 0L
-        isMiniPlayerMode = false
-        isPlayerMiniListOpen = false
-        playerShowOverlay = false
-        playerIsManualOverlay = false
-        playerIsPinnedOverlay = false
-        playerIsSubMenuOpen = false
-        isPlayerSubMenuOpen = false
-        isPlayerSceneSearchOpen = false
-        showPlayerControls = true
-        isReturningFromPlayer = returningFromPlayer
     }
 
     /** The token fence is always published before UI state exposes its target. */
@@ -647,7 +480,8 @@ class PlaybackSessionState {
         programId = programId,
     )
 
-    private fun endPlaybackSession() {
+    internal fun endPlaybackSession() {
+        invalidatePlaybackOpenIntents()
         activeRecordedPlaybackToken = null
         if (renderPlaybackTarget != PlaybackTarget.None) {
             beforePlayerRemoval?.invoke(renderPlaybackTarget)

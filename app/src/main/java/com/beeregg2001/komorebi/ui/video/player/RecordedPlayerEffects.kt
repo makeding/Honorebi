@@ -28,7 +28,7 @@ import com.beeregg2001.komorebi.data.model.StreamQuality
 import com.beeregg2001.komorebi.ui.player.DataBroadcastingInputState
 import com.beeregg2001.komorebi.ui.player.PlaybackSourceRequest
 import com.beeregg2001.komorebi.ui.player.PlayerCropMode
-import com.beeregg2001.komorebi.ui.player.RecordedPlaybackToken
+import com.beeregg2001.komorebi.media.session.RecordedPlaybackToken
 import com.beeregg2001.komorebi.ui.video.player.policy.RecordedNetworkRecoveryDecision
 import com.beeregg2001.komorebi.ui.video.player.policy.RecordedNetworkRetry
 import com.beeregg2001.komorebi.ui.video.player.policy.RecordedSwitchFailureBudget

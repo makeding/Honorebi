@@ -1,6 +1,10 @@
 @file:OptIn(ExperimentalComposeUiApi::class)
 
 package com.beeregg2001.komorebi.ui.main
+
+import com.beeregg2001.komorebi.media.session.PlaybackPhase
+import com.beeregg2001.komorebi.media.session.PlaybackSwitchReason
+import com.beeregg2001.komorebi.media.session.PlaybackTarget
 import com.beeregg2001.komorebi.R
 import androidx.compose.ui.platform.LocalContext
 
@@ -75,7 +79,7 @@ fun MainRootPlaybackHost(
 ) {
     val context = LocalContext.current
     val exclusion by settingsViewModel.nhkExclusionState.collectAsStateWithLifecycle()
-    val target = state.playbackState.renderPlaybackTarget
+    val target = state.playbackState.session.renderPlaybackTarget
     if (!exclusion.isLoaded || when (target) {
             is PlaybackTarget.Live -> settingsViewModel.nhkExclusionRepository.isExcluded(target.channel)
             is PlaybackTarget.Recorded -> settingsViewModel.nhkExclusionRepository.isExcluded(target.program)
@@ -108,7 +112,7 @@ fun MainRootPlaybackHost(
     ) {
         // Switching retains the committed target for the session/Cast lease,
         // while the host materializes the incoming recording until READY.
-        when (val target = state.playbackState.renderPlaybackTarget) {
+        when (val target = state.playbackState.session.renderPlaybackTarget) {
             is PlaybackTarget.Live -> if (target.channel.id.startsWith("tif:") &&
                 !com.beeregg2001.komorebi.ui.live.usesLiveOsd(target.channel.id, target.channel.type)) {
                 val subtitle by settingsViewModel.liveSubtitleDefault.collectAsStateWithLifecycle()
@@ -145,7 +149,7 @@ fun MainRootPlaybackHost(
             } else {
                 val livePlayerViewModel: com.beeregg2001.komorebi.viewmodel.LivePlayerViewModel = hiltViewModel()
                 DisposableEffect(state.playbackState, livePlayerViewModel) {
-                    val unregister = state.playbackState.registerBeforePlayerRemoval { previous ->
+                    val unregister = state.playbackState.session.registerBeforePlayerRemoval { previous ->
                         if (previous is PlaybackTarget.Live) livePlayerViewModel.releasePlayers("before_player_removal")
                     }
                     onDispose {
@@ -202,7 +206,7 @@ fun MainRootPlaybackHost(
 
             is PlaybackTarget.Recorded -> {
                 val selectedProgram = target.program
-                val playbackToken = state.playbackState.recordedPlaybackToken
+                val playbackToken = state.playbackState.session.recordedPlaybackToken
                 val animeChannels = remember(data.groupedChannels) {
                     data.groupedChannels.values
                         .flatten()
@@ -225,7 +229,7 @@ fun MainRootPlaybackHost(
                         videoPlayerViewModel = hiltViewModel(),
                         settingsViewModel = settingsViewModel,
                         program = selectedProgram,
-                        initialPositionMs = state.playbackState.renderInitialPlaybackPositionMs,
+                        initialPositionMs = state.playbackState.session.renderInitialPlaybackPositionMs,
                         initialQuality = data.defaultVideoQuality,
                         isNetworkAvailable = data.isNetworkAvailable,
                         showControls = state.playbackState.showPlayerControls && !suppressChrome,
@@ -244,18 +248,18 @@ fun MainRootPlaybackHost(
                                 RecordedProgramSelectionReason.PreviousEpisode -> PlaybackSwitchReason.PreviousEpisode
                                 RecordedProgramSelectionReason.QuickSelect -> PlaybackSwitchReason.QuickSelect
                             }
-                            state.playbackState.beginRecordedSwitch(program = program, reason = switchReason)
+                            state.playbackState.session.beginRecordedSwitch(program = program, reason = switchReason)
                         },
                         recordedPlaybackToken = playbackToken,
-                        isCurrentRecordedPlayback = state.playbackState::isCurrentRecordedPlayback,
-                        isRecordedSwitching = state.playbackState.playbackPhase is PlaybackPhase.Switching,
+                        isCurrentRecordedPlayback = state.playbackState.session::isCurrentRecordedPlayback,
+                        isRecordedSwitching = state.playbackState.session.playbackPhase is PlaybackPhase.Switching,
                         onProgramReady = { readyProgramId, token ->
-                            if (token.programId == readyProgramId && state.playbackState.isCurrentRecordedPlayback(token)) {
+                            if (token.programId == readyProgramId && state.playbackState.session.isCurrentRecordedPlayback(token)) {
                                 state.playbackState.commitRecordedSwitch(token)
                             }
                         },
                         onRecordedSwitchTerminalFailure = { token, failure ->
-                            if (state.playbackState.isCurrentRecordedPlayback(token) && state.playbackState.failRecordedSwitch(token)) {
+                            if (state.playbackState.session.isCurrentRecordedPlayback(token) && state.playbackState.session.failRecordedSwitch(token)) {
                                 state.showToast(
                                     when (failure) {
                                         com.beeregg2001.komorebi.ui.video.player.policy.RecordedSwitchTerminalFailure.InitialUrlUnavailable ->
@@ -289,14 +293,14 @@ fun MainRootPlaybackHost(
             }
 
             is PlaybackTarget.Smb -> {
-                key(target.item.path, state.playbackState.smbLaunchSerial) {
+                key(target.item.path, state.playbackState.session.smbLaunchSerial) {
                     VideoPlayerScreen(
                         videoPlayerViewModel = hiltViewModel(),
                         settingsViewModel = settingsViewModel,
                         program = null,
                         smbItem = target.item,
                         smbMetadata = com.beeregg2001.komorebi.ui.video.smb.SmbPlaybackMetadata.from(target.item),
-                        initialPositionMs = state.playbackState.initialPlaybackPositionMs,
+                        initialPositionMs = state.playbackState.session.initialPlaybackPositionMs,
                         initialQuality = data.defaultVideoQuality,
                         isNetworkAvailable = data.isNetworkAvailable,
                         showControls = state.playbackState.showPlayerControls && !suppressChrome,
@@ -317,15 +321,15 @@ fun MainRootPlaybackHost(
             }
 
             is PlaybackTarget.Jellyfin -> {
-                key(target.item.id, state.playbackState.jellyfinLaunchSerial) {
+                key(target.item.id, state.playbackState.session.jellyfinLaunchSerial) {
                     VideoPlayerScreen(
                         videoPlayerViewModel = hiltViewModel(),
                         settingsViewModel = settingsViewModel,
                         program = null,
                         jellyfinItem = target.item,
                         jellyfinEpisodes = target.episodes,
-                        onJellyfinItemChanged = { state.playbackState.lastPlayedJellyfinItemId = it },
-                        initialPositionMs = state.playbackState.initialPlaybackPositionMs,
+                        onJellyfinItemChanged = { state.playbackState.returnState.lastPlayedJellyfinItemId = it },
+                        initialPositionMs = state.playbackState.session.initialPlaybackPositionMs,
                         initialQuality = data.defaultVideoQuality,
                         isNetworkAvailable = data.isNetworkAvailable,
                         showControls = state.playbackState.showPlayerControls && !suppressChrome,
@@ -340,48 +344,48 @@ fun MainRootPlaybackHost(
                         onPiPRequested = {
                             state.playbackState.enterMiniPlayer()
                         },
-                        onRegisterBeforePlayerRemoval = state.playbackState::registerBeforePlayerRemoval,
+                        onRegisterBeforePlayerRemoval = state.playbackState.session::registerBeforePlayerRemoval,
                     )
                 }
             }
 
             is PlaybackTarget.JellyfinAudio -> {
-                key(state.playbackState.playbackSessionEpoch, state.playbackState.jellyfinAudioLaunchSerial) {
+                key(state.playbackState.session.playbackSessionEpoch, state.playbackState.session.jellyfinAudioLaunchSerial) {
                     com.beeregg2001.komorebi.ui.video.player.JellyfinAudioPlayerScreen(
                         queue = target.queue,
                         unshuffledQueue = target.unshuffledQueue,
                         currentIndex = target.currentIndex,
                         isShuffled = target.isShuffled,
                         repeatModeName = target.repeatMode.name,
-                        initialPositionMs = state.playbackState.initialPlaybackPositionMs,
-                        reloadSerial = state.playbackState.jellyfinAudioReloadSerial,
+                        initialPositionMs = state.playbackState.session.initialPlaybackPositionMs,
+                        reloadSerial = state.playbackState.session.jellyfinAudioReloadSerial,
                         isMiniPlayerMode = state.playbackState.isMiniPlayerMode,
                         onEnterMiniPlayer = { state.playbackState.enterMiniPlayer() },
-                        onSelectTrackIndex = { index -> state.playbackState.switchAudioTrack(index) },
-                        onSwitchVariant = { item, position -> state.playbackState.switchAudioVariant(item, position) },
+                        onSelectTrackIndex = { index -> state.playbackState.session.switchAudioTrack(index) },
+                        onSwitchVariant = { item, position -> state.playbackState.session.switchAudioVariant(item, position) },
                         onNextTrack = {
-                            if (!state.playbackState.nextAudioTrack(manual = true) && !state.playbackState.isMiniPlayerMode) {
+                            if (!state.playbackState.session.nextAudioTrack(manual = true) && !state.playbackState.isMiniPlayerMode) {
                                 state.showToast(context.getString(R.string.components_no_next_track))
                             }
                         },
                         onPreviousTrack = {
-                            if (!state.playbackState.previousAudioTrack() && !state.playbackState.isMiniPlayerMode) {
+                            if (!state.playbackState.session.previousAudioTrack() && !state.playbackState.isMiniPlayerMode) {
                                 state.showToast(context.getString(R.string.components_no_previous_track))
                             }
                         },
-                        onToggleShuffle = { state.playbackState.toggleAudioShuffle() },
-                        onShuffleQueueAndPlay = { state.playbackState.shuffleAudioAndPlayNext() },
+                        onToggleShuffle = { state.playbackState.session.toggleAudioShuffle() },
+                        onShuffleQueueAndPlay = { state.playbackState.session.shuffleAudioAndPlayNext() },
                         jellyfinConnections = jellyfinConnections,
-                        onCycleRepeat = { state.playbackState.cycleAudioRepeatMode() },
+                        onCycleRepeat = { state.playbackState.session.cycleAudioRepeatMode() },
                         onTrackEnded = {
-                            if (!state.playbackState.nextAudioTrack(manual = false)) {
+                            if (!state.playbackState.session.nextAudioTrack(manual = false)) {
                                 state.playbackState.leavePlayback(returningFromPlayer = !state.playbackState.isMiniPlayerMode)
                             }
                         },
                         onBackPressed = { state.playbackState.leavePlayback() },
                         onShowToast = state::showToast,
                         onRegisterAudioTransportActions = onRegisterAudioTransportActions,
-                        onRegisterBeforePlayerRemoval = state.playbackState::registerBeforePlayerRemoval,
+                        onRegisterBeforePlayerRemoval = state.playbackState.session::registerBeforePlayerRemoval,
                     )
                 }
             }
