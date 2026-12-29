@@ -14,6 +14,7 @@ import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.ui.Alignment
 import moe.huggy.honorebi.data.BackendCapabilities
 import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.outlined.LiveTv
 import androidx.compose.material.icons.outlined.Tv
 import androidx.compose.material.icons.outlined.Settings
@@ -71,6 +72,7 @@ internal fun MobileScaffold(
     fun back() { selected = if (selected in auxiliary && parent in tabs) parent else initial }
     val pages = rememberSaveableStateHolder()
     val openDisplay = LocalOpenExternalDisplay.current
+    val switchProfile = LocalSwitchProfile.current
     BackHandler(selected != initial || (selected in auxiliary && parent in tabs)) { back() }
     BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(
         WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
@@ -106,7 +108,11 @@ internal fun MobileScaffold(
                         Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.mobile_back))
                     }
                     Text(stringResource(if (selected == MobileDestination.HOME) R.string.app_name else selected.title),
-                        Modifier.weight(1f).padding(start = 12.dp), style = MaterialTheme.typography.titleMedium)
+                        Modifier.weight(1f).padding(start = 12.dp), style = MaterialTheme.typography.titleMedium,
+                        maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                    if (switchProfile != null) IconButton(onClick = switchProfile) {
+                        Icon(Icons.Outlined.AccountCircle, stringResource(R.string.profile_settings_switch))
+                    }
                     auxiliary.filterNot { it == selected }.forEach { page ->
                         IconButton(onClick = { open(page) }) { Icon(page.icon, stringResource(page.title)) }
                     }

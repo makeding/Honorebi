@@ -21,11 +21,18 @@ import com.beeregg2001.komorebi.R
 import com.beeregg2001.komorebi.data.profile.UserProfile
 import com.beeregg2001.komorebi.viewmodel.ProfileViewModel
 
+internal val LocalSwitchProfile = staticCompositionLocalOf<(() -> Unit)?> { null }
+
 @Composable
 internal fun MobileProfileGate(profiles: ProfileViewModel, content: @Composable (UserProfile) -> Unit) {
     val state by profiles.uiState.collectAsStateWithLifecycle()
     var evaluated by remember { mutableStateOf(false) }
     var needsSelection by remember { mutableStateOf(false) }
+    var switcher by remember { mutableStateOf(false) }
+    androidx.activity.compose.BackHandler(switcher && !state.isGateLocked) {
+        profiles.clearError()
+        switcher = false
+    }
     LaunchedEffect(profiles) {
         profiles.initializeStartupGate { locked ->
             needsSelection = locked
@@ -36,13 +43,18 @@ internal fun MobileProfileGate(profiles: ProfileViewModel, content: @Composable 
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
         return
     }
-    if (!needsSelection && !state.isGateLocked && state.errorMessage == null) {
-        key(state.activeProfile.id) { content(state.activeProfile) }
+    if (!switcher && !needsSelection && !state.isGateLocked && state.errorMessage == null) {
+        val open: (() -> Unit)? = if (state.profiles.size > 1 || state.registry.isGuestModeEnabled || state.activeProfile.isGuest) {
+            { switcher = true }
+        } else null
+        CompositionLocalProvider(LocalSwitchProfile provides open) {
+            key(state.activeProfile.id) { content(state.activeProfile) }
+        }
         return
     }
     var pinTarget by remember { mutableStateOf<UserProfile?>(null) }
     fun unlock(profile: UserProfile) {
-        profiles.unlockProfile(profile.id) { needsSelection = false }
+        profiles.unlockProfile(profile.id) { needsSelection = false; switcher = false }
     }
     Box(Modifier.fillMaxSize().safeDrawingPadding(), contentAlignment = Alignment.Center) {
         LazyColumn(Modifier.widthIn(max = 480.dp).fillMaxWidth(), contentPadding = PaddingValues(24.dp)) {
@@ -53,12 +65,13 @@ internal fun MobileProfileGate(profiles: ProfileViewModel, content: @Composable 
                     leadingContent = { Icon(Icons.Outlined.AccountCircle, null) },
                     trailingContent = { if (profile.hasPin) Icon(Icons.Outlined.Lock, stringResource(R.string.profile_pin_locked_badge)) },
                     modifier = Modifier.clickable {
-                        if (profile.hasPin) pinTarget = profile else unlock(profile)
+                        if (switcher && !state.isGateLocked && profile.id == state.activeProfile.id) switcher = false
+                        else if (profile.hasPin) pinTarget = profile else unlock(profile)
                     },
                 )
             }
             if (state.registry.isGuestModeEnabled) item {
-                TextButton(onClick = { profiles.enterGuestMode { needsSelection = false } }) {
+                TextButton(onClick = { profiles.enterGuestMode { needsSelection = false; switcher = false } }) {
                     Text(stringResource(R.string.profile_guest_name))
                 }
             }

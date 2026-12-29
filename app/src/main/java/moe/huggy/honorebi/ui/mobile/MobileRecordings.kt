@@ -229,8 +229,10 @@ private fun MobileOnAir(vm: OnAirViewModel = hiltViewModel(), onProgram: (Record
     DisposableEffect(vm) { vm.onEnterPage(); onDispose { vm.onLeavePage() } }
     val expanded = state.expanded
     BackHandler(expanded != null) { vm.collapseSeries() }
-    ChoiceStrip(state.seasons.map { it.label }, state.seasons.indexOfFirst { it.id == state.selectedSeasonId }) { vm.selectSeason(state.seasons[it].id) }
-    ChoiceStrip(stringArrayResource(R.array.epg_weekdays_short).toList(), state.selectedWeekday) { vm.selectWeekday(it) }
+    ChoiceStrip(state.seasons.map { it.seasonLabel }, state.seasons.indexOfFirst { it.seasonId == state.selectedSeasonId }) {
+        vm.selectSeason(state.seasons[it].seasonId)
+    }
+    ChoiceStrip(stringArrayResource(R.array.onair_weekdays).toList(), state.selectedWeekday) { vm.selectWeekday(it) }
     when (val status = state.listStatus) {
         is OnAirLoadState.Error -> MobileError(status.message, vm::retryList)
         OnAirLoadState.Loading -> LinearProgressIndicator(Modifier.fillMaxWidth())

@@ -190,7 +190,9 @@ class ReserveViewModel private constructor(
     val toruRankingFilter: StateFlow<ToruRankingFilterOption> = _toruRankingFilter.asStateFlow()
 
     private val _toruRankingPrograms = MutableStateFlow<List<EpgProgram>>(emptyList())
-    val toruRankingPrograms: StateFlow<List<EpgProgram>> = _toruRankingPrograms.asStateFlow()
+    val toruRankingPrograms: StateFlow<List<EpgProgram>> = combine(_toruRankingPrograms, nhkExclusionRepository.state) { programs, exclusion ->
+        if (!exclusion.isLoaded) emptyList() else programs.filterNot { nhkExclusionRepository.isExcludedChannelId(it.channel_id) }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     private val _isToruRankingLoading = MutableStateFlow(false)
     val isToruRankingLoading: StateFlow<Boolean> = _isToruRankingLoading.asStateFlow()

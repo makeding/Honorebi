@@ -14,7 +14,7 @@ import com.beeregg2001.komorebi.R
 import com.beeregg2001.komorebi.ui.theme.AppTheme
 import moe.huggy.honorebi.ui.input.RemoteInputDispatcher
 import moe.huggy.honorebi.ui.input.RemoteKey
-import moe.huggy.honorebi.ui.mobile.MobileDestination
+import moe.huggy.honorebi.data.BackendCapabilities
 import moe.huggy.honorebi.ui.mobile.MobileScaffold
 import moe.huggy.honorebi.ui.mobile.MobileTheme
 import org.junit.Assert.*
@@ -43,21 +43,23 @@ class MobileDisplayHostTest {
         compose.setContent {
             MobileTheme(AppTheme.MONOTONE) {
                 MobileDisplayHost(promptBlocked = false) {
-                    MobileScaffold(MobileDestination.LIVE) { page, _ -> Text(page.name) }
+                    MobileScaffold(BackendCapabilities("KONOMITV", primary = true, jellyfin = false,
+                        smb = false, honomi = false)) { page, _ -> Text(page.name) }
                 }
             }
         }
     }
 
     private fun label(id: Int) = compose.onNodeWithText(compose.activity.getString(id))
+    private fun action(id: Int) = compose.onNodeWithContentDescription(compose.activity.getString(id))
 
     @Test
     @Config(sdk = [24, 25])
     fun androidSevenKeepsMobileUiEvenWithAnExternalDisplay() {
         val id = attachDisplay()
         showMobile()
-        compose.onNodeWithText("LIVE").assertIsDisplayed()
-        label(R.string.output_start).assertDoesNotExist()
+        compose.onNodeWithText("HOME").assertIsDisplayed()
+        action(R.string.output_start).assertDoesNotExist()
         compose.runOnIdle { ShadowDisplayManager.removeDisplay(id) }
     }
 
@@ -76,7 +78,7 @@ class MobileDisplayHostTest {
         compose.runOnIdle { session.begin(id, "Legacy HDMI") }
         compose.onNodeWithText("Legacy HDMI").assertIsDisplayed()
         compose.runOnIdle { ShadowDisplayManager.removeDisplay(id) }
-        compose.onNodeWithText("LIVE").assertIsDisplayed()
+        compose.onNodeWithText("HOME").assertIsDisplayed()
     }
 
     @Test fun hotplugAsksOnceAndRejectionKeepsManualNavigationAvailable() {
@@ -84,18 +86,18 @@ class MobileDisplayHostTest {
             PackageManager.FEATURE_ACTIVITIES_ON_SECONDARY_DISPLAYS, false,
         )
         showMobile()
-        label(R.string.output_start).assertDoesNotExist()
+        action(R.string.output_start).assertDoesNotExist()
         val id = compose.runOnIdle { attachDisplay() }
         label(R.string.mobile_keep_touch_mode).performClick()
         label(R.string.mobile_keep_touch_mode).assertDoesNotExist()
-        label(R.string.output_start).performClick()
+        action(R.string.output_start).performClick()
         label(R.string.output_failure_details).assertIsDisplayed()
         label(R.string.mobile_keep_touch_mode).performClick()
         compose.runOnIdle {
             assertNull(session.current)
             ShadowDisplayManager.removeDisplay(id)
         }
-        label(R.string.output_start).assertDoesNotExist()
+        action(R.string.output_start).assertDoesNotExist()
         val next = compose.runOnIdle { attachDisplay() }
         label(R.string.mobile_keep_touch_mode).assertIsDisplayed()
         compose.runOnIdle { ShadowDisplayManager.removeDisplay(next) }
@@ -106,7 +108,7 @@ class MobileDisplayHostTest {
         val id = attachDisplay()
         showMobile()
         label(R.string.mobile_keep_touch_mode).performClick()
-        label(R.string.appstrings_settings_title).performClick()
+        action(R.string.appstrings_settings_title).performClick()
         val events = mutableListOf<KeyEvent>()
         val callback = object : Window.Callback by compose.activity {
             override fun dispatchKeyEvent(event: KeyEvent) = events.add(event)
