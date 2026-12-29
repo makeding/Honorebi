@@ -93,7 +93,8 @@ class MobileDisplayHostTest {
         val id = compose.runOnIdle { attachDisplay() }
         label(R.string.mobile_keep_touch_mode).performClick()
         label(R.string.mobile_keep_touch_mode).assertDoesNotExist()
-        action(R.string.output_start).performClick()
+        action(R.string.appstrings_settings_title).performClick()
+        label(R.string.output_start).performClick()
         label(R.string.output_failure_details).assertIsDisplayed()
         label(R.string.mobile_keep_touch_mode).performClick()
         compose.runOnIdle {
@@ -117,6 +118,7 @@ class MobileDisplayHostTest {
         showMobile()
         label(R.string.mobile_keep_touch_mode).performClick()
         action(R.string.appstrings_settings_title).performClick()
+        label(R.string.appstrings_settings_title).performClick()
         val before = compose.onNodeWithText("SETTINGS").fetchSemanticsNode().boundsInRoot
         val layoutFlags = View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
         fun assertEdgeToEdge() {
