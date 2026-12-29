@@ -18,7 +18,6 @@ internal fun Context.isTelevisionDevice(): Boolean =
 /** Manifest component flags cannot use UI-mode resources. Only a TV enables these defaults. */
 internal fun Context.enableTelevisionComponents() {
     val components = listOf(
-        ComponentName(this, "moe.huggy.honorebi.TelevisionHome"),
         ComponentName(this, ScreensaverDreamService::class.java),
         ComponentName(this, KomorebiNotificationListenerService::class.java),
     )

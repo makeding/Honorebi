@@ -472,6 +472,7 @@ class ReserveViewModel private constructor(
         priority: Int,
         isEventRelay: Boolean,
         isExactRecord: Boolean,
+        onFailure: (UserFacingFailure) -> Unit,
         onSuccess: () -> Unit
     ) {
         viewModelScope.launch {
@@ -525,26 +526,14 @@ class ReserveViewModel private constructor(
                     recordSettings = recordSettings
                 )
 
-                reserveProvider.addReservationCondition(request)
-                    .onSuccess {
-                        // 追加に成功したらリストを更新
-                        fetchConditions(showLoading = false)
-                        fetchReserves(showLoading = false)
-                        onSuccess()
-
-                        // 新しい条件が登録された後、バックエンドが実際に番組表を検索して
-                        // 予約リスト（ReserveItem）を生成するまでにはタイムラグがあります。
-                        // そのため、3秒後に裏でこっそり予約リストを再取得し、UIに反映させます。
-                        viewModelScope.launch {
-                            delay(3000)
-                            fetchConditions(showLoading = false)
-                            fetchReserves(showLoading = false)
-                        }
-                    }
-                    .onFailure { e ->
-                        Log.e(TAG, "Failed to add EPG reservation", e)
-                        onSuccess()
-                    }
+                reserveProvider.addReservationCondition(request).getOrThrow()
+                refreshAfterConditionChange()
+                onSuccess()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                refreshAll(showLoading = false)
+                onFailure(userFacingFailure(error, "CONDITION_CREATE_FAILED"))
             } finally {
                 endLoading(blockLoading = true)
             }
@@ -571,18 +560,13 @@ class ReserveViewModel private constructor(
         priority: Int,
         isEventRelay: Boolean,
         isExactRecord: Boolean,
+        onFailure: (UserFacingFailure) -> Unit,
         onSuccess: () -> Unit
     ) {
         viewModelScope.launch {
             beginLoading(blockLoading = true)
             try {
-                // 条件を更新する前に、古い条件によって既に生成されていた予約をいったん削除します。
-                // サーバー側で条件が更新されると新しい予約を作り直しますが、古い予約が残ってしまうことがあるためのフェイルセーフです。
-                val exactComment = "EPG自動予約(${originalCondition.programSearchCondition.keyword})"
-                val relatedReserves = _reserves.value.filter { it.comment == exactComment }
-                relatedReserves.forEach { reserve ->
-                    reserveProvider.deleteReservation(reserve.id)
-                }
+                val relatedReserves = reservationsFor(originalCondition)
 
                 // 新しい時間帯・曜日の計算
                 val isNextDay = endHour < startHour || (endHour == startHour && endMinute < startMinute)
@@ -620,23 +604,15 @@ class ReserveViewModel private constructor(
                     recordSettings = recordSettings
                 )
 
-                reserveProvider.updateReservationCondition(originalCondition.id, request)
-                    .onSuccess {
-                        fetchConditions(showLoading = false)
-                        fetchReserves(showLoading = false)
-                        onSuccess()
-
-                        // 追加時と同様、バックエンドが新しい条件で予約を再構築するのを待ってから裏でリストを更新
-                        viewModelScope.launch {
-                            delay(3000)
-                            fetchConditions(showLoading = false)
-                            fetchReserves(showLoading = false)
-                        }
-                    }
-                    .onFailure { e ->
-                        Log.e(TAG, "Failed to update EPG reservation", e)
-                        onSuccess()
-                    }
+                reserveProvider.updateReservationCondition(originalCondition.id, request).getOrThrow()
+                deleteGeneratedReserves(relatedReserves)
+                refreshAfterConditionChange()
+                onSuccess()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                refreshAll(showLoading = false)
+                onFailure(userFacingFailure(error, "CONDITION_UPDATE_FAILED"))
             } finally {
                 endLoading(blockLoading = true)
             }
@@ -650,30 +626,44 @@ class ReserveViewModel private constructor(
     fun deleteConditionWithCleanup(
         condition: ReservationCondition,
         deleteRelatedReserves: Boolean,
+        onFailure: (UserFacingFailure) -> Unit,
         onSuccess: () -> Unit
     ) {
         viewModelScope.launch {
             beginLoading(blockLoading = true)
             try {
-                // 1. まず条件（ルール）自体を削除
-                reserveProvider.deleteReservationCondition(condition.id)
-
-                // 2. ユーザーが希望した場合は、このルールによって生成された予約も削除
-                if (deleteRelatedReserves) {
-                    val keyword = condition.programSearchCondition.keyword
-                    val exactComment = "EPG自動予約($keyword)"
-                    val relatedReserves = _reserves.value.filter { it.comment == exactComment }
-                    relatedReserves.forEach { reserve ->
-                        reserveProvider.deleteReservation(reserve.id)
-                    }
-                }
-
-                fetchConditions()
-                fetchReserves()
+                val related = if (deleteRelatedReserves) reservationsFor(condition) else emptyList()
+                reserveProvider.deleteReservationCondition(condition.id).getOrThrow()
+                deleteGeneratedReserves(related)
                 onSuccess()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                onFailure(userFacingFailure(error, "CONDITION_DELETE_FAILED"))
             } finally {
+                refreshAll(showLoading = false)
                 endLoading(blockLoading = true)
             }
+        }
+    }
+
+    private fun reservationsFor(condition: ReservationCondition): List<ReserveItem> {
+        val comment = "EPG自動予約(" + condition.programSearchCondition.keyword + ")"
+        return _reserves.value.filter { it.comment == comment }
+    }
+
+    private suspend fun deleteGeneratedReserves(items: List<ReserveItem>) {
+        items.forEach { reserveProvider.deleteReservation(it.id).getOrThrow() }
+    }
+
+    private fun refreshAfterConditionChange() {
+        fetchConditions(showLoading = false)
+        fetchReserves(showLoading = false)
+        // Backends materialize the generated reservations asynchronously.
+        viewModelScope.launch {
+            delay(3000)
+            fetchConditions(showLoading = false)
+            fetchReserves(showLoading = false)
         }
     }
 }

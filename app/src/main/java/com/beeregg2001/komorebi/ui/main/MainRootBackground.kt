@@ -199,6 +199,7 @@ fun MainRootBackground(
                                 priority = pri,
                                 isEventRelay = relay,
                                 isExactRecord = exact,
+                                onFailure = { state.showToast("${it.message} [${it.code}]") },
                                 onSuccess = {
                                     scope.launch {
                                         state.editingCondition = null
@@ -211,6 +212,7 @@ fun MainRootBackground(
                         onConfirmDelete = { deleteRelated ->
                             reserveViewModel.deleteConditionWithCleanup(
                                 condition = currentCondition, deleteRelatedReserves = deleteRelated,
+                                onFailure = { state.showToast("${it.message} [${it.code}]") },
                                 onSuccess = {
                                     scope.launch {
                                         state.editingCondition = null

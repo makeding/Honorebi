@@ -219,6 +219,7 @@ fun MainRootDialogs(
                     endHour = endH, endMinute = endM, excludeKeyword = exc, isTitleOnly = tOnly,
                     broadcastType = bType, isFuzzySearch = fuzzy, duplicateScope = dup,
                     priority = pri, isEventRelay = relay, isExactRecord = exact,
+                    onFailure = { state.showToast("${it.message} [${it.code}]") },
                     onSuccess = {
                         scope.launch {
                             state.selectedProgramForAutoReserve = null
@@ -349,6 +350,7 @@ fun MainRootDialogs(
                     priority = pri,
                     isEventRelay = relay,
                     isExactRecord = exact,
+                    onFailure = { state.showToast("${it.message} [${it.code}]") },
                     onSuccess = {
                         scope.launch {
                             state.epgSelectedProgram = null; delay(300)

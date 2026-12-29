@@ -655,6 +655,7 @@ internal fun MainRootAiConciergeEffect(
                         priority = 3,
                         isEventRelay = true,
                         isExactRecord = true,
+                        onFailure = { state.showToast("${it.message} [${it.code}]") },
                         onSuccess = {
                             state.showToast(context.getString(R.string.components_auto_record_created, action.keyword))
                         },
