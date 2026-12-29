@@ -99,6 +99,7 @@ private fun MobileSmb(settings: SettingsViewModel, profile: UserProfile, playbac
                     leadingContent = { Icon(if (file.isDirectory) Icons.Outlined.Folder else Icons.Outlined.Movie, null) },
                     modifier = Modifier.clickable {
                         if (file.isDirectory) vm.loadDirectory(file.path)
+                        else if (playback.smbPlayback?.item?.path == file.path) playback.exitMiniPlayer()
                         else {
                             val save = !profile.isGuest && !vm.isHistoryDisabledForPath(file.path)
                             playback.enterSmb(file, if (save) vm.resumePositionMs(file.path) else 0L, save)

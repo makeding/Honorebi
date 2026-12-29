@@ -48,7 +48,9 @@ internal fun MobilePlaybackLayout(
     val audio = target is PlaybackTarget.JellyfinAudio
     val mini = playback.isMiniPlayerMode && !osPip
     val logos by channels.channelLogoUrls.collectAsStateWithLifecycle()
-    val watch = remember(channel?.id, program?.id, target::class) { MobileWatchState() }
+    val watch = remember(channel?.id, program?.id, playback.smbPlayback?.item?.path, playback.jellyfinPlayback?.item?.id) {
+        MobileWatchState()
+    }
     val panel = remember(target::class) { MobilePanelState() }
     val timeline = remember(channel?.programPresent) { LiveProgramTimeline.from(channel?.programPresent) }
     // PiP also resizes the Activity. Keep explicit choices in the two app layouts independent.
@@ -70,7 +72,7 @@ internal fun MobilePlaybackLayout(
         val width = when {
             audio -> bodyWidth
             full -> maxWidth
-            mini -> minOf(bodyWidth - 24.dp, (bodyWidth * .55f).coerceIn(192.dp, 244.dp))
+            mini -> minOf((bodyWidth - 24.dp).coerceAtLeast(0.dp), (bodyWidth * .55f).coerceIn(192.dp, 244.dp))
             split -> bodyWidth * .60f
             else -> bodyWidth
         }

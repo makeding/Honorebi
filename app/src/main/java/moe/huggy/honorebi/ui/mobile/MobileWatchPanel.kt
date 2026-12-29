@@ -122,9 +122,10 @@ internal fun MobileWatchPanel(
                     val now = channel.programPresent
                     item { Text(channel.name, color = MaterialTheme.colorScheme.primary) }
                     if (now != null) {
-                        programme(now.title, now.startTime, now.endTime, timeFormat, now.description, now.detail)
-                        if (canReserve && now.source != "Jellyfin" && (channel.capabilities?.recording == true || now.source == "Broadcast")) {
-                            item { WatchReservation(now) }
+                        programme(now.title, now.startTime, now.endTime, timeFormat, now.description, now.detail) {
+                            if (canReserve && now.source != "Jellyfin" && (channel.capabilities?.recording == true || now.source == "Broadcast")) {
+                                WatchReservation(now)
+                            }
                         }
                     } else item { Text(stringResource(R.string.appstrings_program_info_none)) }
                     channel.programFollowing?.let { following ->
@@ -151,6 +152,7 @@ internal fun MobileWatchPanel(
 private fun LazyListScope.programme(
     title: String, start: String, end: String, format: String, description: String,
     details: Map<String, String>?, subtitle: String? = null,
+    actions: (@Composable () -> Unit)? = null,
 ) {
     item {
         Text(title, style = MaterialTheme.typography.titleLarge)
@@ -159,6 +161,7 @@ private fun LazyListScope.programme(
             Text(it, Modifier.padding(top = 4.dp), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
+    if (actions != null) item { actions() }
     if (description.isNotBlank()) item { Text(description) }
     details?.forEach { (heading, body) ->
         item {

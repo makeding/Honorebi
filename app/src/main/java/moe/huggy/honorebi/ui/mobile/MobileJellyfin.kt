@@ -224,7 +224,11 @@ internal fun MobileJellyfin(playback: PlayerPresentationState, vm: JellyfinLibra
         MobileDialog(item.name, { selected = null }) {
             Button(onClick = {
                 selected = null
-                playback.enterJellyfin(item, if (item.isEpisode) episodes else emptyList())
+                val active = playback.jellyfinPlayback
+                val currentId = active?.episodes?.find { it.id == playback.returnState.lastPlayedJellyfinItemId }?.id
+                    ?: active?.item?.id
+                if (currentId == item.id) playback.exitMiniPlayer()
+                else playback.enterJellyfin(item, if (item.isEpisode) episodes else emptyList())
             }) { Text(stringResource(if (item.playbackPositionMs > 0) R.string.mobile_resume else R.string.video_play)) }
             Text(item.overview)
         }

@@ -4,6 +4,7 @@ package moe.huggy.honorebi.ui.mobile
 
 import android.widget.Toast
 import com.beeregg2001.komorebi.data.BackgroundPlaybackMode
+import com.beeregg2001.komorebi.data.model.Channel
 import com.beeregg2001.komorebi.data.model.RecordedProgram
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
@@ -172,7 +173,7 @@ private fun MobileContent(
     LaunchedEffect(exclusions) {
         excludeCurrentNHKContent(root, settings.nhkExclusionRepository, onSendIdleState = {})
     }
-    fun playLive(channel: com.beeregg2001.komorebi.data.model.Channel) {
+    fun playLive(channel: Channel) {
         if (playback.livePlayback?.channel?.id == channel.id) playback.exitMiniPlayer()
         else playback.enterLive(channel)
     }
@@ -197,7 +198,7 @@ private fun MobileContent(
                 val result = resolver.resolve(request)
                 if (!playback.session.completePlaybackOpenIntent(token)) return@collectLatest
                 when (result) {
-                    is PlaybackOpenResult.Live -> if (!result.channel.id.startsWith("tif:")) playback.enterLive(result.channel)
+                    is PlaybackOpenResult.Live -> if (!result.channel.id.startsWith("tif:")) playLive(result.channel)
                     is PlaybackOpenResult.Recording -> {
                         if (!playback.session.beginRecordedSwitch(result.program, result.positionMs, PlaybackSwitchReason.RemoteOpen)) {
                             playback.enterRecorded(result.program, result.positionMs)
