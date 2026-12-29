@@ -1,6 +1,9 @@
 package moe.huggy.honorebi.ui.display
 
+import android.os.Build
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
+import androidx.annotation.RequiresApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -19,6 +22,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
@@ -26,14 +30,17 @@ import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.beeregg2001.komorebi.R
 import kotlin.math.abs
 import moe.huggy.honorebi.ui.input.RemoteInputDispatcher
 import moe.huggy.honorebi.ui.input.RemoteKey
 
+@RequiresApi(Build.VERSION_CODES.Q)
 @Composable
 internal fun PhoneRemote(name: String, input: RemoteInputDispatcher?, onDisconnect: () -> Unit) {
+    RemoteStatusBar()
     var gestures by rememberSaveable { mutableStateOf(false) }
     LifecycleResumeEffect(input) {
         onPauseOrDispose { input?.cancel() }
@@ -88,6 +95,30 @@ internal fun PhoneRemote(name: String, input: RemoteInputDispatcher?, onDisconne
                     RemoteActions(input)
                 }
             }
+        }
+    }
+}
+
+@Suppress("DEPRECATION")
+@RequiresApi(Build.VERSION_CODES.Q)
+@Composable
+private fun RemoteStatusBar() {
+    val window = LocalActivity.current?.window ?: return
+    val darkIcons = MaterialTheme.colorScheme.background.luminance() > 0.5f
+    DisposableEffect(window, darkIcons) {
+        val bars = WindowCompat.getInsetsController(window, window.decorView)
+        val previousColor = window.statusBarColor
+        val previousContrast = window.isStatusBarContrastEnforced
+        val previousIcons = bars.isAppearanceLightStatusBars
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        window.statusBarColor = android.graphics.Color.TRANSPARENT
+        window.isStatusBarContrastEnforced = false
+        bars.isAppearanceLightStatusBars = darkIcons
+        onDispose {
+            bars.isAppearanceLightStatusBars = previousIcons
+            window.isStatusBarContrastEnforced = previousContrast
+            window.statusBarColor = previousColor
+            WindowCompat.setDecorFitsSystemWindows(window, true)
         }
     }
 }

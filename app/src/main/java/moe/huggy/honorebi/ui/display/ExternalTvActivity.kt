@@ -83,6 +83,7 @@ internal class ExternalTvActivity : AppCompatActivity() {
     @Inject lateinit var deepLinks: DeepLinkDispatcher
     private val host = RemoteInputHost()
     private var output: TvOutput? = null
+    private var fullscreenPending = false
 
     @UnstableApi
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -98,10 +99,8 @@ internal class ExternalTvActivity : AppCompatActivity() {
             return
         }
         output = connection
-        WindowCompat.getInsetsController(window, window.decorView).apply {
-            systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-            hide(WindowInsetsCompat.Type.systemBars())
-        }
+        fullscreenPending = savedInstanceState == null
+        hideSystemBars()
         lifecycleScope.launch {
             snapshotFlow { ExternalDisplaySession.current }.first { it !== connection }
             finishAndRemoveTask()
@@ -119,6 +118,29 @@ internal class ExternalTvActivity : AppCompatActivity() {
                     )
                 }
             }
+        }
+    }
+
+    override fun onTopResumedActivityChanged(isTopResumedActivity: Boolean) {
+        super.onTopResumedActivityChanged(isTopResumedActivity)
+        if (!isTopResumedActivity || !fullscreenPending) return
+        // Desktop windowing only accepts this request from the top activity. Do not
+        // override a manual resize when focus later returns from the phone.
+        fullscreenPending = false
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE && isInMultiWindowMode) {
+            requestFullscreenMode(FULLSCREEN_MODE_REQUEST_ENTER, null)
+        }
+    }
+
+    override fun onMultiWindowModeChanged(isInMultiWindowMode: Boolean, newConfig: Configuration) {
+        super.onMultiWindowModeChanged(isInMultiWindowMode, newConfig)
+        if (!isInMultiWindowMode) hideSystemBars()
+    }
+
+    private fun hideSystemBars() {
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            hide(WindowInsetsCompat.Type.systemBars())
         }
     }
 

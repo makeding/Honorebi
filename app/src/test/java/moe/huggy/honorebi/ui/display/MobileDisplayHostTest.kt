@@ -73,6 +73,7 @@ class MobileDisplayHostTest {
         compose.runOnIdle { ShadowDisplayManager.removeDisplay(next) }
     }
 
+    @Suppress("DEPRECATION")
     @Test fun unplugCancelsHeldInputAndRestoresTheMobileDestination() {
         val id = attachDisplay()
         showMobile()
@@ -83,15 +84,21 @@ class MobileDisplayHostTest {
             override fun dispatchKeyEvent(event: KeyEvent) = events.add(event)
         }
         val input = RemoteInputDispatcher { callback }
-        compose.runOnIdle { session.begin(id, "Studio Display").attach(input) }
+        val window = compose.activity.window
+        compose.runOnIdle {
+            window.statusBarColor = android.graphics.Color.MAGENTA
+            session.begin(id, "Studio Display").attach(input)
+        }
         compose.onNodeWithText("Studio Display").assertIsDisplayed()
         compose.onNodeWithText("SETTINGS").assertDoesNotExist()
         compose.runOnIdle {
+            assertEquals(android.graphics.Color.TRANSPARENT, window.statusBarColor)
             input.press(RemoteKey.RIGHT)
             ShadowDisplayManager.removeDisplay(id)
         }
         compose.onNodeWithText("SETTINGS").assertIsDisplayed()
         compose.runOnIdle {
+            assertEquals(android.graphics.Color.MAGENTA, window.statusBarColor)
             assertNull(session.current)
             assertTrue(events.last().isCanceled)
             assertFalse(input.release(RemoteKey.RIGHT))
