@@ -1,11 +1,13 @@
 package com.beeregg2001.komorebi.ui.main
+
+import moe.huggy.honorebi.viewmodel.PlaybackOpenResolver
+import moe.huggy.honorebi.viewmodel.PlaybackOpenResult
 import com.beeregg2001.komorebi.R
 
 import android.media.tv.TvInputManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
-import android.util.Log
 import androidx.annotation.RequiresApi
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -39,7 +41,6 @@ import com.beeregg2001.komorebi.viewmodel.AiConciergeViewModel
 import com.beeregg2001.komorebi.viewmodel.ChannelViewModel
 import com.beeregg2001.komorebi.viewmodel.EpgViewModel
 import com.beeregg2001.komorebi.viewmodel.HomeViewModel
-import com.beeregg2001.komorebi.viewmodel.ProgramOpenLookup
 import com.beeregg2001.komorebi.viewmodel.RecordViewModel
 import com.beeregg2001.komorebi.viewmodel.RemoteControlViewModel
 import com.beeregg2001.komorebi.viewmodel.ReserveViewModel
@@ -50,9 +51,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeoutOrNull
 import java.time.LocalDate
 import java.time.OffsetDateTime
 
@@ -112,8 +111,6 @@ internal fun excludeCurrentNHKContent(
     invalidatePendingOpens = invalidatePendingOpens,
 )
 
-private const val REMOTE_PLAYBACK_TAG = "MainRootRemotePlayback"
-
 private data class PendingRemoteMessage(
     val id: Long,
     val message: JellyfinRemoteCommand.Message,
@@ -132,12 +129,6 @@ internal fun playbackOpenFailureMessage(request: PlaybackOpenRequest): Int = whe
 
 internal fun playbackOpenFailureToast(baseMessage: String, errorCode: String?): String =
     if (errorCode.isNullOrBlank()) baseMessage else "$baseMessage [$errorCode]"
-
-internal fun resolveLiveOpenFailureCode(isLoading: Boolean, channelError: String?): String = when {
-    isLoading -> "CHANNEL_LOAD_TIMEOUT"
-    !channelError.isNullOrBlank() -> "CHANNEL_LOAD_FAILED"
-    else -> "CHANNEL_NOT_FOUND"
-}
 
 @UnstableApi
 @RequiresApi(Build.VERSION_CODES.O)
@@ -230,132 +221,36 @@ internal fun MainRootRemotePlaybackEffects(
     }
 
     val currentIsProfileGateLocked by rememberUpdatedState(isProfileGateLocked)
-    fun openPlayback(request: PlaybackOpenRequest) {
+    val resolver = remember(channelViewModel, recordViewModel, nhkExclusionRepository) {
+        PlaybackOpenResolver(channelViewModel, recordViewModel, nhkExclusionRepository)
+    }
+    fun openPlayback(request: PlaybackOpenRequest, dismissOverlays: Boolean = false) {
         if (!state.hasEvaluatedStartupGate || currentIsProfileGateLocked || state.isProfilePickerOpen) {
             state.pendingDeepLinkWhileLocked = request
             return
         }
+        if (dismissOverlays) state.playbackState.dismissPlayerOverlaysForRemoteControl()
         val intent = state.playbackState.beginPlaybackOpenIntent()
         scope.launch {
-            val exclusionLoaded = withTimeoutOrNull(10_000) {
-                nhkExclusionRepository.state.first { it.isLoaded }
-            }
-            if (exclusionLoaded == null) {
-                Log.w(REMOTE_PLAYBACK_TAG, "Timed out waiting for NHK exclusion state before opening $request")
-                if (state.playbackState.failPlaybackOpenIntent(intent)) {
-                    state.showToast(
-                        playbackOpenFailureToast(
-                            context.getString(playbackOpenFailureMessage(request)),
-                            "EXCLUSION_LOAD_TIMEOUT",
-                        ),
-                    )
-                }
-                return@launch
-            }
-            when (request) {
-                is PlaybackOpenRequest.Live -> {
-                    val findChannel = {
-                        channelViewModel.findChannelForOpen(request.displayChannelId)
-                    }
-                    val channel: Channel? = findChannel() ?: run {
-                        channelViewModel.refreshChannelsForOpen()
-                        var retriedAfterError = false
-                        withTimeoutOrNull<Channel?>(10_000) {
-                            while (true) {
-                                findChannel()?.let { return@withTimeoutOrNull it }
-                                if (!channelViewModel.isLoading.value) {
-                                    findChannel()?.let { return@withTimeoutOrNull it }
-                                    if (channelViewModel.channelError.value != null && !retriedAfterError) {
-                                        retriedAfterError = true
-                                        delay(500)
-                                        channelViewModel.refreshChannelsForOpen()
-                                    } else {
-                                        return@withTimeoutOrNull null
-                                    }
-                                } else {
-                                    delay(100)
-                                }
-                            }
-                            @Suppress("UNREACHABLE_CODE")
-                            null
-                        }
-                    }
-                    when {
-                        channel == null -> {
-                            val code = resolveLiveOpenFailureCode(
-                                isLoading = channelViewModel.isLoading.value,
-                                channelError = channelViewModel.channelError.value,
-                            )
-                            Log.w(
-                                REMOTE_PLAYBACK_TAG,
-                                "Failed to resolve live channel '${request.displayChannelId}' (code=$code, channelError=${channelViewModel.channelError.value})",
-                            )
-                            if (state.playbackState.failPlaybackOpenIntent(intent)) {
-                                state.showToast(
-                                    playbackOpenFailureToast(
-                                        context.getString(playbackOpenFailureMessage(request)),
-                                        code,
-                                    ),
-                                )
-                            }
-                        }
-                        nhkExclusionRepository.isExcluded(channel) -> {
-                            state.playbackState.failPlaybackOpenIntent(intent)
-                        }
-                        state.playbackState.completePlaybackOpenIntent(intent) -> {
-                            state.bringRemotePlaybackToFront()
-                            currentOnRemotePlaybackOpened(request.source == PlaybackOpenSource.Remote)
-                            state.playbackState.enterLive(channel)
-                            homeViewModel.saveLastChannel(channel)
-                        }
+            when (val result = resolver.resolve(request)) {
+                PlaybackOpenResult.Excluded -> state.playbackState.failPlaybackOpenIntent(intent)
+                is PlaybackOpenResult.Failed -> {
+                    if (state.playbackState.failPlaybackOpenIntent(intent)) {
+                        state.showToast(playbackOpenFailureToast(context.getString(playbackOpenFailureMessage(request)), result.code))
                     }
                 }
-                is PlaybackOpenRequest.Recording -> {
-                    when (val lookup = recordViewModel.lookupProgramForOpen(request.recordedProgramId)) {
-                        is ProgramOpenLookup.Found -> {
-                            val program = lookup.program
-                            val positionSeconds = request.positionSeconds
-                                ?: recordViewModel.resumePositionSeconds(program)
-                            if (nhkExclusionRepository.isExcluded(program)) {
-                                state.playbackState.failPlaybackOpenIntent(intent)
-                            } else if (state.playbackState.completePlaybackOpenIntent(intent)) {
-                                state.bringRemotePlaybackToFront()
-                                currentOnRemotePlaybackOpened(request.source == PlaybackOpenSource.Remote)
-                                val positionMs = (positionSeconds * 1_000).toLong().coerceAtLeast(0L)
-                                if (!state.playbackState.beginRecordedSwitch(program, positionMs, PlaybackSwitchReason.RemoteOpen)) {
-                                    state.playbackState.enterRecorded(program, positionMs)
-                                }
-                            }
+                is PlaybackOpenResult.Ready -> {
+                    if (!state.playbackState.completePlaybackOpenIntent(intent)) return@launch
+                    state.bringRemotePlaybackToFront()
+                    currentOnRemotePlaybackOpened(request.source == PlaybackOpenSource.Remote)
+                    when (result) {
+                        is PlaybackOpenResult.Live -> {
+                            state.playbackState.enterLive(result.channel)
+                            homeViewModel.saveLastChannel(result.channel)
                         }
-                        ProgramOpenLookup.Excluded -> {
-                            state.playbackState.failPlaybackOpenIntent(intent)
-                        }
-                        ProgramOpenLookup.NotFound -> {
-                            Log.w(
-                                REMOTE_PLAYBACK_TAG,
-                                "Recorded program ${request.recordedProgramId} was not found on server",
-                            )
-                            if (state.playbackState.failPlaybackOpenIntent(intent)) {
-                                state.showToast(
-                                    playbackOpenFailureToast(
-                                        context.getString(playbackOpenFailureMessage(request)),
-                                        "RECORDING_NOT_FOUND",
-                                    ),
-                                )
-                            }
-                        }
-                        is ProgramOpenLookup.Failure -> {
-                            Log.w(
-                                REMOTE_PLAYBACK_TAG,
-                                "Failed to resolve recorded program ${request.recordedProgramId} (code=${lookup.failure.code})",
-                            )
-                            if (state.playbackState.failPlaybackOpenIntent(intent)) {
-                                state.showToast(
-                                    playbackOpenFailureToast(
-                                        context.getString(playbackOpenFailureMessage(request)),
-                                        lookup.failure.code,
-                                    ),
-                                )
+                        is PlaybackOpenResult.Recording -> {
+                            if (!state.playbackState.beginRecordedSwitch(result.program, result.positionMs, PlaybackSwitchReason.RemoteOpen)) {
+                                state.playbackState.enterRecorded(result.program, result.positionMs)
                             }
                         }
                     }
@@ -367,12 +262,7 @@ internal fun MainRootRemotePlaybackEffects(
     LaunchedEffect(deepLinkRequests) {
         deepLinkRequests.collect { request ->
             state.hasAppliedStartupChannel = true
-            if (!state.hasEvaluatedStartupGate || currentIsProfileGateLocked || state.isProfilePickerOpen) {
-                state.pendingDeepLinkWhileLocked = request
-            } else {
-                state.playbackState.dismissPlayerOverlaysForRemoteControl()
-                openPlayback(request)
-            }
+            openPlayback(request, dismissOverlays = true)
         }
     }
 
@@ -386,8 +276,7 @@ internal fun MainRootRemotePlaybackEffects(
             val pending = state.pendingDeepLinkWhileLocked ?: return@LaunchedEffect
             state.pendingDeepLinkWhileLocked = null
             state.hasAppliedStartupChannel = true
-            state.playbackState.dismissPlayerOverlaysForRemoteControl()
-            openPlayback(pending)
+            openPlayback(pending, dismissOverlays = true)
         }
     }
 

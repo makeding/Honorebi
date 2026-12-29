@@ -90,6 +90,12 @@ fun MainRootBackground(
     activeProfileAvatarFile: File? = null,
     showProfileSwitcher: Boolean = activeProfile != null,
 ) {
+    fun openRecording(program: RecordedProgram, forcedPosition: Double? = null) {
+        if (!program.isRecording && program.recordedVideo.status != "Recording" &&
+            program.recordedVideo.hasKeyFrames == false) return
+        state.playbackState.enterRecorded(program, playbackResumePositionMs(program, watchHistory, forcedPosition))
+    }
+
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val onAirInitialFocusRequester = remember { FocusRequester() }
@@ -120,16 +126,7 @@ fun MainRootBackground(
                     RecordListScreen(
                         konomiIp = konomiIp, konomiPort = konomiPort,
                         customTitle = (state.activeSubScreen as? RootSubScreen.RecordList)?.seriesTitle,
-                        onProgramClick = { program, forcedPosition ->
-                            val isRecordingProgram =
-                                program.isRecording || program.recordedVideo.status == "Recording"
-                            val isAnalyzed = isRecordingProgram || (program.recordedVideo.hasKeyFrames ?: true)
-                            if (!isAnalyzed) return@RecordListScreen
-                            state.playbackState.enterRecorded(
-                                program,
-                                playbackResumePositionMs(program, watchHistory, forcedPosition),
-                            )
-                        },
+                        onProgramClick = ::openRecording,
                         onBack = { state.closeRecordings { recordViewModel.searchRecordings("") } },
                         isReturningFromPlayer = state.playbackState.isReturningFromPlayer,
                         lastPlayedProgramId = state.playbackState.lastPlayedRecordingId,
@@ -162,18 +159,7 @@ fun MainRootBackground(
                         konomiIp = konomiIp,
                         konomiPort = konomiPort,
                         timeFormat = timeFormat,
-                        onProgramClick = { program ->
-                            val isRecordingProgram =
-                                program.isRecording || program.recordedVideo.status == "Recording"
-                            val isAnalyzed =
-                                isRecordingProgram || (program.recordedVideo.hasKeyFrames ?: true)
-                            if (isAnalyzed) {
-                                state.playbackState.enterRecorded(
-                                    program,
-                                    playbackResumePositionMs(program, watchHistory),
-                                )
-                            }
-                        },
+                        onProgramClick = { openRecording(it) },
                         onBack = { state.closeOnAir() },
                         onSettings = {
                             state.openSettings(SettingsDestination.Category(SettingsCategory.CONNECTION))
@@ -353,15 +339,7 @@ fun MainRootBackground(
                             }
                         },
                         selectedProgram = state.playbackState.recordedPlayback?.program,
-                        onProgramSelected = { program ->
-                            if (program != null) {
-                                val isRecordingProgram =
-                                    program.isRecording || program.recordedVideo.status == "Recording"
-                                val isAnalyzed = isRecordingProgram || (program.recordedVideo.hasKeyFrames ?: true)
-                                if (!isAnalyzed) return@HomeLauncherScreen
-                                state.playbackState.enterRecorded(program, playbackResumePositionMs(program, watchHistory))
-                            }
-                        },
+                        onProgramSelected = { program -> if (program != null) openRecording(program) },
                         onReserveSelected = { reserveItem -> state.selectedReserve = reserveItem },
                         onConditionClick = { condition -> state.editingCondition = condition },
                         isReserveOverlayOpen = state.hasReserveOverlay(),
