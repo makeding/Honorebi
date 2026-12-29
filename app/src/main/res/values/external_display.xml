@@ -24,4 +24,8 @@
     <string name="output_audio_display">外部ディスプレイ（HDMI / DisplayPort）</string>
     <string name="output_audio_wired">有線イヤホン</string>
     <string name="output_wake_phone">タップしてリモコンを表示</string>
+    <string name="output_display_mode">解像度とリフレッシュレート</string>
+    <string name="output_current_mode">現在の出力：%1$s</string>
+    <string name="output_mode_preference">希望する出力を選択してください。端末によっては切り替わらない場合があります。</string>
+    <string name="output_mode_default">システムの既定</string>
 </resources>

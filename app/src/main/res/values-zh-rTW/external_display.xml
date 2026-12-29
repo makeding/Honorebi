@@ -24,4 +24,8 @@
     <string name="output_audio_display">外接顯示器（HDMI / DisplayPort）</string>
     <string name="output_audio_wired">有線耳機</string>
     <string name="output_wake_phone">輕觸恢復遙控器</string>
+    <string name="output_display_mode">解析度與更新率</string>
+    <string name="output_current_mode">目前輸出：%1$s</string>
+    <string name="output_mode_preference">選擇偏好的模式。Android 可能會保留目前輸出。</string>
+    <string name="output_mode_default">跟隨系統</string>
 </resources>

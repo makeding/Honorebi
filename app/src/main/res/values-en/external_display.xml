@@ -24,4 +24,8 @@
     <string name="output_audio_display">External display (HDMI / DisplayPort)</string>
     <string name="output_audio_wired">Wired headphones</string>
     <string name="output_wake_phone">Tap to restore the remote</string>
+    <string name="output_display_mode">Resolution and refresh rate</string>
+    <string name="output_current_mode">Current output: %1$s</string>
+    <string name="output_mode_preference">Choose a preferred mode. Android may keep the current output.</string>
+    <string name="output_mode_default">System default</string>
 </resources>

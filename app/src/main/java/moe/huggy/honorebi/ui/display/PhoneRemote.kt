@@ -32,7 +32,6 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -43,24 +42,26 @@ import kotlin.math.abs
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import moe.huggy.honorebi.media.PlaybackAudioOutput
 import moe.huggy.honorebi.ui.input.RemoteInputDispatcher
 import moe.huggy.honorebi.ui.input.RemoteKey
 
 private const val REMOTE_IDLE_MS = 15_000L
+private enum class RemoteMenu { Display, Audio }
 
 @RequiresApi(Build.VERSION_CODES.O)
 @Composable
-internal fun PhoneRemote(name: String, input: RemoteInputDispatcher?, audio: PlaybackAudioOutput, onDisconnect: () -> Unit) {
+internal fun PhoneRemote(output: TvOutput, onDisconnect: () -> Unit) {
+    val input = output.input
+    val audio = output.audio
     var gestures by rememberSaveable { mutableStateOf(false) }
     var blank by remember { mutableStateOf(false) }
     var resumed by remember { mutableStateOf(false) }
-    var audioMenuOpen by remember { mutableStateOf(false) }
+    var menu by remember { mutableStateOf<RemoteMenu?>(null) }
     val scope = rememberCoroutineScope()
     var timeout by remember { mutableStateOf<Job?>(null) }
     fun restartTimeout() {
         timeout?.cancel()
-        if (resumed && input != null && !audioMenuOpen) {
+        if (resumed && input != null && menu == null) {
             timeout = scope.launch {
                 delay(REMOTE_IDLE_MS)
                 blank = true
@@ -116,11 +117,12 @@ internal fun PhoneRemote(name: String, input: RemoteInputDispatcher?, audio: Pla
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            Icon(Icons.Default.Tv, null, tint = MaterialTheme.colorScheme.primary)
-            Text(name, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium,
-                maxLines = 1, overflow = TextOverflow.Ellipsis)
-            AudioOutputMenu(audio, devices, audioMenuOpen) {
-                audioMenuOpen = it
+            DisplayModeMenu(output, Modifier.weight(1f), menu == RemoteMenu.Display) {
+                menu = if (it) RemoteMenu.Display else null
+                restartTimeout()
+            }
+            AudioOutputMenu(audio, devices, menu == RemoteMenu.Audio) {
+                menu = if (it) RemoteMenu.Audio else null
                 restartTimeout()
             }
             TextButton(onClick = onDisconnect) { Text(stringResource(R.string.output_disconnect)) }

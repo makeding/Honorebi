@@ -1,6 +1,7 @@
 package moe.huggy.honorebi.ui.display
 
 import android.app.Application
+import android.hardware.display.DisplayManager
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import android.view.KeyEvent
@@ -19,11 +20,11 @@ import moe.huggy.honorebi.ui.input.RemoteKey
 import moe.huggy.honorebi.ui.mobile.MobileTheme
 import moe.huggy.honorebi.media.ApplyPlaybackAudioOutput
 import moe.huggy.honorebi.media.LocalPlaybackAudioOutput
-import moe.huggy.honorebi.media.PlaybackAudioOutput
 import androidx.media3.exoplayer.ExoPlayer
 import java.lang.reflect.Proxy
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.shadows.AudioDeviceInfoBuilder
+import org.robolectric.shadows.ShadowDisplayManager
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
@@ -38,7 +39,8 @@ import org.robolectric.annotation.GraphicsMode
 class PhoneRemoteTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
     private val keys = mutableListOf<KeyEvent>()
-    private val audio = PlaybackAudioOutput()
+    private val output = TvOutput(1, "Studio Display", 1)
+    private val audio = output.audio
     private var disconnected = false
 
     private fun showRemote() {
@@ -46,9 +48,10 @@ class PhoneRemoteTest {
             override fun dispatchKeyEvent(event: KeyEvent) = keys.add(event)
         }
         val input = RemoteInputDispatcher { callback }
+        output.attach(input)
         compose.setContent {
             MobileTheme(AppTheme.MONOTONE) {
-                Surface { PhoneRemote("Studio Display", input, audio) { disconnected = true } }
+                Surface { PhoneRemote(output) { disconnected = true } }
             }
         }
     }
@@ -101,6 +104,37 @@ class PhoneRemoteTest {
         button(R.string.output_wake_phone).assertIsDisplayed()
     }
 
+    @Test fun outputModeIsAWindowPreferenceNotAClaimThatTheDisplaySwitched() {
+        val id = ShadowDisplayManager.addDisplay("w1920dp-h1080dp-land", 2)
+        val display = compose.activity.getSystemService(DisplayManager::class.java).getDisplay(id)
+        val current = display.mode
+        val alternate = ShadowDisplayManager.ModeBuilder.modeBuilder(current.modeId + 1)
+            .setWidth(2560).setHeight(1440).setRefreshRate(59.94f).build()
+        ShadowDisplayManager.setSupportedModes(id, current, alternate)
+        val tv = TvOutput(id, "Studio Display", 1)
+        tv.updateModes(display)
+        val window = compose.activity.window
+        compose.setContent {
+            MobileTheme(AppTheme.MONOTONE) {
+                PhoneRemote(tv) {}
+                ApplyExternalDisplayMode(window, tv.preferredModeId)
+            }
+        }
+        compose.onNodeWithText("Studio Display").performClick()
+        val mode = compose.onNodeWithText("2560×1440 · 59.94 Hz")
+        mode.performClick()
+        mode.assertIsSelected()
+        compose.runOnIdle {
+            assertEquals(alternate.modeId, window.attributes.preferredDisplayModeId)
+            assertEquals(current.modeId, tv.currentMode?.modeId)
+        }
+        label(R.string.output_mode_default).performClick()
+        compose.runOnIdle {
+            assertEquals(0, window.attributes.preferredDisplayModeId)
+            ShadowDisplayManager.removeDisplay(id)
+        }
+    }
+
     @Test fun audioChoiceReachesPlayerAndRemovalRestoresSystemRouting() {
         val speaker = AudioDeviceInfoBuilder.newBuilder().setType(AudioDeviceInfo.TYPE_BUILTIN_SPEAKER).build()
         val manager = shadowOf(compose.activity.getSystemService(AudioManager::class.java))
@@ -117,7 +151,7 @@ class PhoneRemoteTest {
         } as ExoPlayer
         compose.setContent {
             MobileTheme(AppTheme.MONOTONE) {
-                PhoneRemote("Studio Display", null, audio) {}
+                PhoneRemote(output) {}
                 CompositionLocalProvider(LocalPlaybackAudioOutput provides audio) {
                     ApplyPlaybackAudioOutput(player)
                 }

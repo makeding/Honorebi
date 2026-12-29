@@ -60,6 +60,7 @@ internal fun Activity.launchTvOutput(display: OutputDisplay) {
             session.end(output, failed = true)
             return
         }
+        output.updateModes(target)
         startActivity(intent, tvLaunchOptions(target).toBundle())
     } catch (_: SecurityException) {
         session.end(output, failed = true)
@@ -87,7 +88,12 @@ internal fun MobileDisplayHost(promptBlocked: Boolean, content: @Composable () -
             monitors = manager.externalDisplays()
             if (monitors.none { it.id == acknowledged }) acknowledged = null
             session.current?.let { active ->
-                if (monitors.none { it.id == active.displayId }) session.end(active)
+                val display = manager.getDisplay(active.displayId)
+                if (display == null || monitors.none { it.id == active.displayId }) {
+                    session.end(active)
+                } else {
+                    active.updateModes(display)
+                }
             }
             if (monitors.isEmpty()) session.dismissFailure()
         }
@@ -107,7 +113,7 @@ internal fun MobileDisplayHost(promptBlocked: Boolean, content: @Composable () -
     val state = rememberSaveableStateHolder()
     val active = session.current
     if (active != null) {
-        PhoneRemote(active.name, active.input, active.audio, onDisconnect = { session.end(active) })
+        PhoneRemote(active, onDisconnect = { session.end(active) })
         return
     }
 

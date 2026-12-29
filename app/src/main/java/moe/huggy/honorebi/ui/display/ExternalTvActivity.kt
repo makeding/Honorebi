@@ -5,6 +5,7 @@ import android.content.Intent
 import android.content.res.Configuration
 import android.os.Build
 import android.os.Bundle
+import android.view.Display
 import android.view.KeyEvent
 import androidx.activity.compose.setContent
 import androidx.annotation.RequiresApi
@@ -37,6 +38,27 @@ import moe.huggy.honorebi.media.PlaybackAudioOutput
 /** A display id may be reused. Only the activity launched for this connection may own input. */
 internal class TvOutput(val displayId: Int, val name: String, val generation: Long) {
     val audio = PlaybackAudioOutput()
+    var currentMode by mutableStateOf<Display.Mode?>(null)
+        private set
+    var modes by mutableStateOf<List<Display.Mode>>(emptyList())
+        private set
+    var preferredModeId by mutableStateOf(0)
+        private set
+
+    fun updateModes(display: Display) {
+        currentMode = display.mode
+        modes = display.supportedModes.sortedWith(
+            compareByDescending<Display.Mode> { it.physicalWidth }
+                .thenByDescending { it.physicalHeight }
+                .thenByDescending { it.refreshRate },
+        )
+        if (modes.none { it.modeId == preferredModeId }) preferredModeId = 0
+    }
+
+    fun preferMode(id: Int) {
+        if (id == 0 || modes.any { it.modeId == id }) preferredModeId = id
+    }
+
     var input by mutableStateOf<RemoteInputDispatcher?>(null)
         private set
 
@@ -108,6 +130,7 @@ internal class ExternalTvActivity : AppCompatActivity() {
             finishAndRemoveTask()
         }
         setContent {
+            ApplyExternalDisplayMode(window, connection.preferredModeId)
             CompositionLocalProvider(
                 LocalRemoteInputHost provides host,
                 LocalPlaybackAudioOutput provides connection.audio,
