@@ -177,8 +177,8 @@ class HomeViewModel @Inject constructor(
 
     var lastClickedSection: String? = null
     var lastClickedItemId: String? = null
-    internal var lastVideoCardFocus: com.beeregg2001.komorebi.ui.home.VideoCardFocus? = null
-    internal var lastVideoBannerFocus: com.beeregg2001.komorebi.ui.home.VideoBannerFocus? = null
+    internal var lastVideoCardFocus: com.beeregg2001.komorebi.navigation.VideoCardFocus? = null
+    internal var lastVideoBannerFocus: com.beeregg2001.komorebi.navigation.VideoBannerFocus? = null
 
     private val _isFallbackTriggered = MutableStateFlow(false)
     val isFallbackTriggered: StateFlow<Boolean> = _isFallbackTriggered.asStateFlow()
@@ -343,7 +343,7 @@ class HomeViewModel @Inject constructor(
             smbTriple to exclusion
         }.transformLatest { (smbTriple, exclusion) ->
             val (entities, smbItems, smbTitleModeStr) = smbTriple
-            val smbTitleMode = com.beeregg2001.komorebi.ui.video.smb.SmbTitleMode.fromKey(smbTitleModeStr)
+            val smbTitleMode = com.beeregg2001.komorebi.data.smb.SmbTitleMode.fromKey(smbTitleModeStr)
             val policyChanged = lastWatchHistoryExclusionActive != exclusion.isActive
             // Keep the previous rows visible while this ordinary update projects,
             // but do not let a playback-return fallback mistake those rows for a

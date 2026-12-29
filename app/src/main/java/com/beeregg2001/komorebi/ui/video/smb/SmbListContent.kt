@@ -1,5 +1,6 @@
 package com.beeregg2001.komorebi.ui.video.smb
 
+import com.beeregg2001.komorebi.data.smb.SmbItem
 import androidx.compose.ui.res.stringResource
 import com.beeregg2001.komorebi.R
 

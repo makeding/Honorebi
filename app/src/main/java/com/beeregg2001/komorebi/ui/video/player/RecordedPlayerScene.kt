@@ -2,6 +2,8 @@
 
 package com.beeregg2001.komorebi.ui.video.player
 
+import com.beeregg2001.komorebi.data.model.ChapterInfo
+import com.beeregg2001.komorebi.data.recording.matchesQuickSeriesProgram
 import com.beeregg2001.komorebi.data.PlayerClockMode
 
 import android.util.Log
@@ -70,12 +72,12 @@ import com.beeregg2001.komorebi.media.SystemMediaSession
 import com.beeregg2001.komorebi.data.remote.HonomiRemoteChapter
 import com.beeregg2001.komorebi.data.remote.HonomiRemoteSkipDirection
 import com.beeregg2001.komorebi.data.remote.HonomiRemoteSubtitleLanguage
-import com.beeregg2001.komorebi.ui.player.HdrToneMapping
+import com.beeregg2001.komorebi.media.playback.HdrToneMapping
 import com.beeregg2001.komorebi.ui.subtitle.NativeCaptionCue
 import com.beeregg2001.komorebi.ui.subtitle.NativeCaptionLanguage
 import com.beeregg2001.komorebi.ui.player.AribCaptionLayer
 import com.beeregg2001.komorebi.ui.subtitle.NativeCaptionOverlay
-import com.beeregg2001.komorebi.ui.video.player.policy.normalizeQuickSeriesKey
+import com.beeregg2001.komorebi.data.recording.normalizeQuickSeriesKey
 import com.beeregg2001.komorebi.util.TitleNormalizer
 import com.beeregg2001.komorebi.util.mmts.B60DataBroadcastingStore
 import kotlinx.coroutines.CoroutineScope
@@ -921,24 +923,6 @@ internal fun handleRecordedPlayerKeyEvent(
         onSpeedUp = onSpeedUp,
         onSpeedDown = onSpeedDown
     )
-}
-
-internal fun matchesQuickSeriesProgram(
-    currentProgram: RecordedProgram,
-    candidate: RecordedProgram,
-    seriesKey: String,
-    seriesTitle: String
-): Boolean {
-    if (candidate.id == currentProgram.id) return true
-    if (currentProgram.seriesId != null && candidate.seriesId != null) {
-        return candidate.seriesId == currentProgram.seriesId
-    }
-    val candidateSeries = candidate.seriesName?.trim().orEmpty()
-    val candidateDisplay = candidateSeries.ifBlank {
-        TitleNormalizer.extractDisplayTitle(candidate.title)
-    }
-    return (seriesKey.isNotBlank() && normalizeQuickSeriesKey(candidateDisplay) == seriesKey) ||
-        (seriesTitle.isNotBlank() && candidate.title.contains(seriesTitle))
 }
 
 internal fun buildRecordedSeriesQuickPrograms(

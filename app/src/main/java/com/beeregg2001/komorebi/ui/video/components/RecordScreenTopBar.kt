@@ -2,6 +2,7 @@
 
 package com.beeregg2001.komorebi.ui.video.components
 
+import com.beeregg2001.komorebi.data.model.RecordCategory
 import androidx.compose.ui.res.stringResource
 import com.beeregg2001.komorebi.R
 

@@ -6,7 +6,7 @@ import com.beeregg2001.komorebi.data.SettingsRepository
 import com.beeregg2001.komorebi.data.model.*
 import com.beeregg2001.komorebi.data.repository.NHKExclusionRepository
 import com.beeregg2001.komorebi.data.repository.RecordProvider
-import com.beeregg2001.komorebi.ui.player.recorded.RecordedPlaybackSourceResolver
+import com.beeregg2001.komorebi.media.playback.RecordedPlaybackSourceResolver
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking

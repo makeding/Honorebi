@@ -1,5 +1,6 @@
 package com.beeregg2001.komorebi.ui.video.player
 
+import com.beeregg2001.komorebi.data.model.ChapterInfo
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier

@@ -1,4 +1,4 @@
-package com.beeregg2001.komorebi.ui.player.recorded
+package com.beeregg2001.komorebi.media.playback
 
 import android.util.Log
 import com.beeregg2001.komorebi.common.UrlBuilder

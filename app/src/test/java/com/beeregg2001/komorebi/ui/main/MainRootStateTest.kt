@@ -17,7 +17,7 @@ import com.beeregg2001.komorebi.ui.home.UpgradeTourCatalog
 import com.beeregg2001.komorebi.ui.setting.SettingsCategory
 import com.beeregg2001.komorebi.ui.setting.SettingsDestination
 import com.beeregg2001.komorebi.ui.setting.SettingsFocusTarget
-import com.beeregg2001.komorebi.ui.video.smb.SmbItem
+import com.beeregg2001.komorebi.data.smb.SmbItem
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull

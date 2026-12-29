@@ -43,7 +43,7 @@ import com.beeregg2001.komorebi.ui.subtitle.NativeCaptionCue
 import com.beeregg2001.komorebi.ui.subtitle.NativeCaptionDecoder
 import com.beeregg2001.komorebi.ui.subtitle.NativeCaptionLanguage
 import com.beeregg2001.komorebi.ui.subtitle.AribId3PrivPayloadRouter
-import com.beeregg2001.komorebi.ui.player.HdrToneMapping
+import com.beeregg2001.komorebi.media.playback.HdrToneMapping
 import com.beeregg2001.komorebi.ui.player.CaptionDecodeRouter
 import com.beeregg2001.komorebi.ui.player.CaptionGenerationFence
 import com.beeregg2001.komorebi.ui.player.PlayerBufferProfile

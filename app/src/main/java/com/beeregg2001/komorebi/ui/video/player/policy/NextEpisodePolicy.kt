@@ -27,69 +27,6 @@ private const val LATE_C_PART_WINDOW_START_MS = 28 * 60 * 1000L + 30_000L
 private const val MIN_LATE_C_PART_COMMENTS = 8
 private const val MIN_LATE_C_PART_PEAK_RATIO = 1.6f
 
-fun normalizeQuickSeriesKey(value: String): String =
-    value
-        .trim()
-        .replace(Regex("[\\s　]+"), "")
-        .lowercase()
-
-fun selectNaturalEpisodePrograms(
-    currentProgram: RecordedProgram,
-    candidates: List<RecordedProgram>,
-    preferredChannelId: String?,
-): List<RecordedProgram> {
-    val uniqueCandidates = (listOf(currentProgram) + candidates).distinctBy { it.id }
-    val currentEpisode = parsePrimaryEpisodeNumber(currentProgram.episodeNumber) ?: return candidates
-        .distinctBy { it.id }
-        .sortedByDescending { it.startTime }
-
-    val numbered = uniqueCandidates
-        .mapNotNull { candidate ->
-            parsePrimaryEpisodeNumber(candidate.episodeNumber)?.let { episode -> episode to candidate }
-        }
-    val hasOtherNumberedCandidate = numbered.any { (_, candidate) -> candidate.id != currentProgram.id }
-    if (!hasOtherNumberedCandidate && uniqueCandidates.size > 1) {
-        return uniqueCandidates.sortedByDescending { it.startTime }
-    }
-
-    return numbered
-        .groupBy({ it.first }, { it.second })
-        .mapValues { (episode, programs) ->
-            if (episode == currentEpisode) {
-                programs.firstOrNull { it.id == currentProgram.id }
-            } else {
-                selectPreferredEpisodeRecording(programs, preferredChannelId)
-            } ?: programs.first()
-        }
-        .toSortedMap(compareByDescending { it })
-        .values
-        .toList()
-}
-
-/**
- * 同じ自然話数の録画から、実際に視聴する一件を選びます。
- * 完全録画を最優先し、同条件なら視聴開始時のチャンネル、実録画時間、新しい録画の順に選びます。
- */
-fun selectPreferredEpisodeRecording(
-    programs: List<RecordedProgram>,
-    preferredChannelId: String? = null,
-): RecordedProgram? = programs.maxWithOrNull(
-    compareBy<RecordedProgram>(
-        { !it.isPartiallyRecorded },
-        { preferredChannelId != null && it.channel?.id == preferredChannelId },
-        { it.recordedVideo.duration },
-        { it.startTime },
-        { it.id },
-    ),
-)
-
-internal fun parsePrimaryEpisodeNumber(value: String?): Double? =
-    value
-        ?.substringBefore('・')
-        ?.substringBefore('-')
-        ?.trim()
-        ?.toDoubleOrNull()
-
 fun isNextEpisodeLandingEligible(program: RecordedProgram): Boolean =
     program.genres.orEmpty().any { genre ->
         val label = "${genre.major} ${genre.middle}".lowercase()

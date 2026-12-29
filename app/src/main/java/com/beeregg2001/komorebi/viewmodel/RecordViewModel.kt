@@ -36,7 +36,7 @@ import com.beeregg2001.komorebi.data.repository.WatchHistoryRepository
 import com.beeregg2001.komorebi.data.sync.RecordSyncEngine
 import com.beeregg2001.komorebi.data.sync.SyncProgress
 import com.beeregg2001.komorebi.data.watchnext.WatchProgressPolicy
-import com.beeregg2001.komorebi.ui.video.components.RecordCategory
+import com.beeregg2001.komorebi.data.model.RecordCategory
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
@@ -938,7 +938,7 @@ class RecordViewModel @Inject constructor(
                 if (e is CancellationException) throw e
                 withContext(Dispatchers.Main.immediate) {
                     if (isActive && exclusion == nhkExclusionRepository.state.value) {
-                        _seriesError.value = com.beeregg2001.komorebi.ui.video.libraryFailureMessage(context, e)
+                        _seriesError.value = com.beeregg2001.komorebi.common.libraryFailureMessage(context, e)
                     }
                 }
                 Log.e(TAG, "Failed to load online filter indexes", e)

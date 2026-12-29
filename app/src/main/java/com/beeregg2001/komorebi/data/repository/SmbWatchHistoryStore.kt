@@ -6,10 +6,10 @@ import com.beeregg2001.komorebi.data.local.AppDatabase
 import com.beeregg2001.komorebi.data.model.KonomiHistoryProgram
 import com.beeregg2001.komorebi.data.model.KonomiProgram
 import com.beeregg2001.komorebi.data.model.RecordedChannel
-import com.beeregg2001.komorebi.ui.video.smb.SmbItem
-import com.beeregg2001.komorebi.ui.video.smb.SmbThumbnailCapturer
-import com.beeregg2001.komorebi.ui.video.smb.SmbTitleFormatter
-import com.beeregg2001.komorebi.ui.video.smb.SmbTitleMode
+import com.beeregg2001.komorebi.data.smb.SmbItem
+import moe.huggy.honorebi.data.smb.SmbThumbnailCache
+import com.beeregg2001.komorebi.data.smb.SmbTitleFormatter
+import com.beeregg2001.komorebi.data.smb.SmbTitleMode
 import com.beeregg2001.komorebi.util.SharedGson
 import com.google.gson.reflect.TypeToken
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -353,7 +353,7 @@ class SmbWatchHistoryStore @Inject constructor(
             runCatching { File(path).takeIf { it.exists() }?.delete() }
         }
         runCatching {
-            val cacheFile = SmbThumbnailCapturer.cacheFileFor(context, item.path)
+            val cacheFile = SmbThumbnailCache.cacheFileFor(context, item.path)
             if (cacheFile.exists()) cacheFile.delete()
         }
     }

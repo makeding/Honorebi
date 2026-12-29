@@ -1,5 +1,6 @@
 package com.beeregg2001.komorebi.data.remote
 
+import com.beeregg2001.komorebi.data.model.ChapterInfo
 import android.content.Context
 import dagger.hilt.android.qualifiers.ApplicationContext
 import com.beeregg2001.komorebi.data.repository.NHKExclusionRepository

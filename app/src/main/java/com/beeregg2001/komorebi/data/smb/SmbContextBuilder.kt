@@ -1,4 +1,4 @@
-package com.beeregg2001.komorebi.ui.video.smb.player
+package com.beeregg2001.komorebi.data.smb
 
 import jcifs.CIFSContext
 import jcifs.context.BaseContext

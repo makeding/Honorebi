@@ -58,7 +58,7 @@ import com.beeregg2001.komorebi.ui.profile.ProfileAvatarView
 import com.beeregg2001.komorebi.ui.theme.KomorebiTheme
 import com.beeregg2001.komorebi.ui.theme.TvCardFocusBorderWidth
 import com.beeregg2001.komorebi.ui.theme.tnum
-import com.beeregg2001.komorebi.viewmodel.SmbServer
+import com.beeregg2001.komorebi.data.smb.SmbServer
 import java.io.File
 
 internal object ProfileSettingsItemIndex {

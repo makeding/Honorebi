@@ -27,12 +27,12 @@ import com.beeregg2001.komorebi.data.model.RecordedProgram
 import com.beeregg2001.komorebi.ui.video.player.policy.RecordedByteSeekPolicy
 import com.beeregg2001.komorebi.ui.video.player.policy.RecordedMpegTsPassthroughPolicy
 import com.beeregg2001.komorebi.ui.video.player.policy.RecordedPlayerConstructionKey
-import com.beeregg2001.komorebi.ui.video.smb.player.SmbContextBuilder
+import com.beeregg2001.komorebi.data.smb.SmbContextBuilder
 import com.beeregg2001.komorebi.ui.video.smb.player.SmbDataSourceFactory
 import com.beeregg2001.komorebi.util.TsReadExDataSource
 import com.beeregg2001.komorebi.util.mmts.B60DataBroadcastingCallback
 import com.beeregg2001.komorebi.util.mmts.TlvExtractorsFactory
-import com.beeregg2001.komorebi.viewmodel.SmbServer
+import com.beeregg2001.komorebi.data.smb.SmbServer
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch

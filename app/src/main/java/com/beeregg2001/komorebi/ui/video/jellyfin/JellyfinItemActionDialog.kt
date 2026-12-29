@@ -1,4 +1,9 @@
-package com.beeregg2001.komorebi.ui.home.components
+package com.beeregg2001.komorebi.ui.video.jellyfin
+
+import com.beeregg2001.komorebi.data.api.jellyfin.resolveJellyfinSeriesTarget
+import com.beeregg2001.komorebi.ui.components.CardActionDialog
+import com.beeregg2001.komorebi.ui.components.CardActionItem
+import com.beeregg2001.komorebi.ui.components.CardActionRole
 import androidx.compose.ui.res.stringResource
 import com.beeregg2001.komorebi.R
 
@@ -8,7 +13,6 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.VideoLibrary
 import androidx.compose.runtime.Composable
 import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinVodItem
-import com.beeregg2001.komorebi.ui.home.resolveJellyfinSeriesTarget
 
 /**
  * Shared long-press / MENU action dialog for Jellyfin item cards across Home, Video tab,
@@ -53,30 +57,30 @@ fun JellyfinItemActionDialog(
     val actions = buildList {
         if (!item.isSeries && !item.isMusicAlbum && !item.isMusicArtist && !item.isPlaylist) {
             add(
-                HomeActionItem(
+                CardActionItem(
                     id = "play",
                     label = if (item.playbackPositionMs > 5_000L) stringResource(R.string.home_detail_5) else stringResource(R.string.home_detail_6),
                     icon = Icons.Default.PlayArrow,
-                    role = HomeActionRole.PRIMARY,
+                    role = CardActionRole.PRIMARY,
                     onClick = onPlay,
                 )
             )
         }
         if (seriesTarget != null) {
             add(
-                HomeActionItem(
+                CardActionItem(
                     id = "series",
                     label = stringResource(R.string.home_detail_7),
                     subtitle = seriesTarget.name,
                     icon = Icons.Default.VideoLibrary,
-                    role = if (item.isSeries) HomeActionRole.PRIMARY else HomeActionRole.DEFAULT,
+                    role = if (item.isSeries) CardActionRole.PRIMARY else CardActionRole.DEFAULT,
                     onClick = { onOpenSeries(seriesTarget) },
                 )
             )
         }
         if (onOpenLibrary != null) {
             add(
-                HomeActionItem(
+                CardActionItem(
                     id = "library",
                     label = stringResource(R.string.home_detail_8),
                     icon = Icons.Default.List,
@@ -85,7 +89,7 @@ fun JellyfinItemActionDialog(
             )
         }
     }
-    HomeActionDialog(
+    CardActionDialog(
         title = title,
         subtitle = subtitle.ifBlank { null },
         actions = actions,

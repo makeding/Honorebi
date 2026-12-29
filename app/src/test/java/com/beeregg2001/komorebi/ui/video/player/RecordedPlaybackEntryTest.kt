@@ -1,7 +1,7 @@
 package com.beeregg2001.komorebi.ui.video.player
 
 import com.beeregg2001.komorebi.common.UrlBuilder
-import com.beeregg2001.komorebi.ui.player.supportsOriginalMpegTsQuality
+import com.beeregg2001.komorebi.media.playback.supportsOriginalMpegTsQuality
 import com.beeregg2001.komorebi.data.model.RecordedProgram
 import com.beeregg2001.komorebi.data.model.RecordedVideo
 import com.beeregg2001.komorebi.data.model.StreamQuality

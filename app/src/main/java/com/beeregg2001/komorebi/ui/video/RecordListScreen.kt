@@ -2,6 +2,8 @@
 
 package com.beeregg2001.komorebi.ui.video
 
+import com.beeregg2001.komorebi.common.libraryFailureMessage
+import com.beeregg2001.komorebi.data.model.RecordCategory
 import androidx.compose.ui.res.stringResource
 import com.beeregg2001.komorebi.R
 
@@ -77,9 +79,9 @@ import com.beeregg2001.komorebi.common.safeRequestFocus
 import com.beeregg2001.komorebi.common.safeRequestFocusWithRetry
 import com.beeregg2001.komorebi.data.model.RecordedProgram
 import com.beeregg2001.komorebi.ui.home.SeriesJumpTarget
-import com.beeregg2001.komorebi.ui.home.components.HomeActionDialog
-import com.beeregg2001.komorebi.ui.home.components.HomeActionItem
-import com.beeregg2001.komorebi.ui.home.components.HomeActionRole
+import com.beeregg2001.komorebi.ui.components.CardActionDialog
+import com.beeregg2001.komorebi.ui.components.CardActionItem
+import com.beeregg2001.komorebi.ui.components.CardActionRole
 import com.beeregg2001.komorebi.ui.home.resolveSeriesJumpTarget
 import com.beeregg2001.komorebi.ui.theme.KomorebiTheme
 import com.beeregg2001.komorebi.ui.video.components.*
@@ -1068,7 +1070,7 @@ fun RecordListScreen(
                 val inMylist = program.id in mylistProgramIds
                 val actions = buildList {
                     add(
-                        HomeActionItem(
+                        CardActionItem(
                             id = "play",
                             label = if (program.playbackPosition > 5.0) {
                                 stringResource(R.string.home_detail_5)
@@ -1076,7 +1078,7 @@ fun RecordListScreen(
                                 stringResource(R.string.home_detail_6)
                             },
                             icon = Icons.Default.PlayArrow,
-                            role = HomeActionRole.PRIMARY,
+                            role = CardActionRole.PRIMARY,
                             onClick = {
                                 actionMenuProgram = null
                                 onProgramClick(program, null)
@@ -1085,7 +1087,7 @@ fun RecordListScreen(
                     )
                     if (seriesTarget != null) {
                         add(
-                            HomeActionItem(
+                            CardActionItem(
                                 id = "series",
                                 label = if (seriesTarget is SeriesJumpTarget.BySeriesId) {
                                     stringResource(R.string.home_conditional_3)
@@ -1114,7 +1116,7 @@ fun RecordListScreen(
                     val channelId = program.channel?.id?.takeIf { it.isNotBlank() }
                     if (channelId != null && !isTifBackend) {
                         add(
-                            HomeActionItem(
+                            CardActionItem(
                                 id = "channel_recordings",
                                 label = stringResource(R.string.home_extra_1),
                                 subtitle = program.channel?.name,
@@ -1128,7 +1130,7 @@ fun RecordListScreen(
                     }
                     if (backendType == "KONOMITV") {
                         add(
-                            HomeActionItem(
+                            CardActionItem(
                                 id = "mylist",
                                 label = if (inMylist) {
                                     stringResource(R.string.home_conditional_5)
@@ -1151,7 +1153,7 @@ fun RecordListScreen(
                         )
                         if (!program.isRecording && program.recordedVideo.status != "Recording") {
                             add(
-                                HomeActionItem(
+                                CardActionItem(
                                     id = "reanalyze",
                                     label = stringResource(R.string.video_reanalyze_action),
                                     subtitle = stringResource(R.string.video_reanalyze_subtitle),
@@ -1172,7 +1174,7 @@ fun RecordListScreen(
                         }
                     }
                 }
-                HomeActionDialog(
+                CardActionDialog(
                     title = program.title,
                     subtitle = program.channel?.name?.takeIf { it.isNotBlank() },
                     actions = actions,
@@ -1186,11 +1188,11 @@ fun RecordListScreen(
             reanalyzeChannelPicker?.let { (program, channels) ->
                 val pickerActions = buildList {
                     add(
-                        HomeActionItem(
+                        CardActionItem(
                             id = "reanalyze_auto",
                             label = stringResource(R.string.video_reanalyze_channel_auto),
                             icon = Icons.Default.Refresh,
-                            role = HomeActionRole.PRIMARY,
+                            role = CardActionRole.PRIMARY,
                             onClick = {
                                 reanalyzeChannelPicker = null
                                 startReanalyze(program, null)
@@ -1204,7 +1206,7 @@ fun RecordListScreen(
                             if (ch.isSubchannel) append(" · ").append(context.getString(R.string.video_reanalyze_subchannel))
                         }
                         add(
-                            HomeActionItem(
+                            CardActionItem(
                                 id = "reanalyze_sid_${ch.serviceId}",
                                 label = ch.channelName.ifBlank { "SID ${ch.serviceId}" },
                                 subtitle = subLabel,
@@ -1217,7 +1219,7 @@ fun RecordListScreen(
                         )
                     }
                 }
-                HomeActionDialog(
+                CardActionDialog(
                     title = stringResource(R.string.video_reanalyze_select_channel_title),
                     subtitle = program.title,
                     actions = pickerActions,

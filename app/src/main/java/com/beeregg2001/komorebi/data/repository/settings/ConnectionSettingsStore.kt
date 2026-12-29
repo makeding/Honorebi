@@ -34,7 +34,7 @@ import com.beeregg2001.komorebi.data.toCloudflareAccessConfiguration
 import com.beeregg2001.komorebi.data.toJellyfinSettingsSnapshot
 import com.beeregg2001.komorebi.data.visibleSmbServers
 import com.beeregg2001.komorebi.util.SharedGson
-import com.beeregg2001.komorebi.viewmodel.SmbServer
+import com.beeregg2001.komorebi.data.smb.SmbServer
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock

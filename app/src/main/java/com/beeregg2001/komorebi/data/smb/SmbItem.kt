@@ -1,4 +1,4 @@
-package com.beeregg2001.komorebi.ui.video.smb
+package com.beeregg2001.komorebi.data.smb
 
 data class SmbItem(
     val name: String,

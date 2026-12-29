@@ -75,7 +75,7 @@ import com.beeregg2001.komorebi.ui.components.DialogUrlBox
 import com.beeregg2001.komorebi.ui.components.ThemedDialogSurface
 import com.beeregg2001.komorebi.ui.components.dialogForeground
 import com.beeregg2001.komorebi.viewmodel.SettingsViewModel
-import com.beeregg2001.komorebi.viewmodel.SmbServer
+import com.beeregg2001.komorebi.data.smb.SmbServer
 import com.beeregg2001.komorebi.data.profile.DEFAULT_OWNER_PROFILE_ID
 import com.beeregg2001.komorebi.data.profile.UserProfile
 import com.google.zxing.BarcodeFormat

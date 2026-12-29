@@ -1,5 +1,6 @@
 package com.beeregg2001.komorebi.ui.video.player
 
+import com.beeregg2001.komorebi.data.model.ChapterInfo
 import com.beeregg2001.komorebi.data.model.CmSkipMode
 
 private const val AUTO_CM_SKIP_END_GUARD_MS = 1_500L

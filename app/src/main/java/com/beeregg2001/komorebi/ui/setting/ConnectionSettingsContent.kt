@@ -26,7 +26,7 @@ import com.beeregg2001.komorebi.data.ConnectionSource
 import com.beeregg2001.komorebi.data.ConnectionSourcePolicy
 import com.beeregg2001.komorebi.data.network.HeaderProfile
 import com.beeregg2001.komorebi.ui.theme.KomorebiTheme
-import com.beeregg2001.komorebi.viewmodel.SmbServer
+import com.beeregg2001.komorebi.data.smb.SmbServer
 
 @Composable
 fun ConnectionSettingsContent(

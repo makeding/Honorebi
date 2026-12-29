@@ -1,5 +1,8 @@
 package com.beeregg2001.komorebi.ui.video.smb
 
+import com.beeregg2001.komorebi.data.smb.SmbItem
+import com.beeregg2001.komorebi.data.smb.SmbTitleFormatter
+import com.beeregg2001.komorebi.data.smb.SmbTitleMode
 
 /**
  * Local-file presentation data. It deliberately has no recorded-program identity, provider

@@ -1,7 +1,7 @@
 package com.beeregg2001.komorebi.viewmodel
 
+import com.beeregg2001.komorebi.data.recording.normalizeQuickSeriesKey
 import com.beeregg2001.komorebi.data.repository.ChannelLogoCache
-import com.beeregg2001.komorebi.ui.video.player.ProgramDetailRequest
 import com.beeregg2001.komorebi.data.model.RecordedChannel
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.withTimeout
@@ -22,12 +22,12 @@ import com.beeregg2001.komorebi.data.repository.KonomiRepository
 import com.beeregg2001.komorebi.data.repository.NHKExclusionRepository
 import com.beeregg2001.komorebi.data.repository.RecordProvider
 import com.beeregg2001.komorebi.data.repository.WatchHistoryRepository
-import com.beeregg2001.komorebi.ui.video.player.ChapterInfo
-import com.beeregg2001.komorebi.ui.video.player.matchesQuickSeriesProgram
-import com.beeregg2001.komorebi.ui.video.player.policy.selectNaturalEpisodePrograms
-import com.beeregg2001.komorebi.ui.player.HdrToneMapping
-import com.beeregg2001.komorebi.ui.player.PlaybackQualityCatalog
-import com.beeregg2001.komorebi.ui.player.recorded.RecordedPlaybackSourceResolver
+import com.beeregg2001.komorebi.data.model.ChapterInfo
+import com.beeregg2001.komorebi.data.recording.matchesQuickSeriesProgram
+import com.beeregg2001.komorebi.data.recording.selectNaturalEpisodePrograms
+import com.beeregg2001.komorebi.media.playback.HdrToneMapping
+import com.beeregg2001.komorebi.media.playback.PlaybackQualityCatalog
+import com.beeregg2001.komorebi.media.playback.RecordedPlaybackSourceResolver
 import com.beeregg2001.komorebi.util.ChapterParser
 import com.beeregg2001.komorebi.util.TitleNormalizer
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -213,7 +213,7 @@ class VideoPlayerViewModel @Inject constructor(
         sessionId: String,
         offsetSeconds: Double = 0.0,
         isRecording: Boolean = false,
-    ): com.beeregg2001.komorebi.ui.player.recorded.RecordedPlaybackSource {
+    ): com.beeregg2001.komorebi.media.playback.RecordedPlaybackSource {
         val source = withContext(Dispatchers.IO) {
             playbackSourceResolver.resolve(videoId, quality, sessionId, offsetSeconds, isRecording)
         }
@@ -294,7 +294,7 @@ class VideoPlayerViewModel @Inject constructor(
             }.onFailure {
                 if (it is CancellationException && it !is TimeoutCancellationException) throw it
                 _programDetailRequest.value = ProgramDetailRequest(
-                    videoId, error = com.beeregg2001.komorebi.ui.video.player.programDetailFailureMessage(context, it))
+                    videoId, error = com.beeregg2001.komorebi.viewmodel.programDetailFailureMessage(context, it))
                 Log.e(TAG, "Failed to fetch program detail", it)
             }
         }

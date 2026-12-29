@@ -3,7 +3,7 @@ package com.beeregg2001.komorebi.ui.video
 import android.util.Log
 import androidx.compose.runtime.*
 import androidx.compose.ui.focus.FocusRequester
-import com.beeregg2001.komorebi.ui.video.components.RecordCategory
+import com.beeregg2001.komorebi.data.model.RecordCategory
 import com.beeregg2001.komorebi.common.safeRequestFocusWithRetry
 
 enum class FocusTicket { NONE, LIST_TOP, NAV_PANE, PANE, TARGET_ID }

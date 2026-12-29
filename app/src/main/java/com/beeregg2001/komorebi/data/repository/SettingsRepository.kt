@@ -833,10 +833,10 @@ class SettingsRepository @Inject constructor(
 
     val activeProfileIdFlow: Flow<String> = context.dataStore.data.map { it.activeProfileId() }
 
-    val allSmbServers: Flow<List<com.beeregg2001.komorebi.viewmodel.SmbServer>> =
+    val allSmbServers: Flow<List<com.beeregg2001.komorebi.data.smb.SmbServer>> =
         context.dataStore.data.map { it.storedSmbServers() }
 
-    val visibleSmbServers: Flow<List<com.beeregg2001.komorebi.viewmodel.SmbServer>> =
+    val visibleSmbServers: Flow<List<com.beeregg2001.komorebi.data.smb.SmbServer>> =
         context.dataStore.data.map { it.visibleSmbServers() }
 
     // Active profile visible SMB servers JSON
@@ -928,7 +928,7 @@ class SettingsRepository @Inject constructor(
         connectionStore.storedSmbPassword(serverId)
 
     suspend fun saveSmbServer(
-        server: com.beeregg2001.komorebi.viewmodel.SmbServer,
+        server: com.beeregg2001.komorebi.data.smb.SmbServer,
         isOwnerOrElevated: Boolean? = null,
     ) = connectionStore.saveSmbServer(server, isOwnerOrElevated)
 

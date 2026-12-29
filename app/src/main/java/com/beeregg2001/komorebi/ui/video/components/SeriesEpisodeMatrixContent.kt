@@ -37,7 +37,7 @@ import com.beeregg2001.komorebi.common.maskSpoilerTitle
 import com.beeregg2001.komorebi.data.model.RecordedProgram
 import com.beeregg2001.komorebi.ui.components.rememberChannelLogoImageLoader
 import com.beeregg2001.komorebi.ui.theme.KomorebiTheme
-import com.beeregg2001.komorebi.ui.video.player.policy.selectPreferredEpisodeRecording
+import com.beeregg2001.komorebi.data.recording.selectPreferredEpisodeRecording
 import com.beeregg2001.komorebi.viewmodel.ExpandedSeriesState
 
 data class SeriesEpisodeSlot(

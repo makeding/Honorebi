@@ -1,5 +1,6 @@
 package com.beeregg2001.komorebi.viewmodel
 
+import com.beeregg2001.komorebi.data.smb.SmbServer
 import android.content.Context
 import android.util.Log
 import androidx.lifecycle.ViewModel
@@ -11,11 +12,11 @@ import com.beeregg2001.komorebi.data.profile.ProfileSessionCoordinator
 import com.beeregg2001.komorebi.data.profile.ProfileSwitchEvent
 import com.beeregg2001.komorebi.data.repository.SmbWatchHistoryItem
 import com.beeregg2001.komorebi.data.repository.SmbWatchHistoryStore
-import com.beeregg2001.komorebi.ui.video.player.ChapterInfo
-import com.beeregg2001.komorebi.ui.video.smb.player.SmbContextBuilder
-import com.beeregg2001.komorebi.ui.video.smb.SmbItem
-import com.beeregg2001.komorebi.ui.video.smb.SmbDirectoryReader
-import com.beeregg2001.komorebi.ui.video.libraryFailureMessage
+import com.beeregg2001.komorebi.data.model.ChapterInfo
+import com.beeregg2001.komorebi.data.smb.SmbContextBuilder
+import com.beeregg2001.komorebi.data.smb.SmbItem
+import com.beeregg2001.komorebi.data.smb.SmbDirectoryReader
+import com.beeregg2001.komorebi.common.libraryFailureMessage
 import com.beeregg2001.komorebi.util.ChapterParser
 import com.beeregg2001.komorebi.util.SharedGson
 import com.google.gson.reflect.TypeToken
@@ -38,7 +39,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import org.json.JSONArray
+import moe.huggy.honorebi.data.smb.SmbProfilePreferences
 import javax.inject.Inject
 
 enum class SmbSortType { NAME, DATE, SIZE }
@@ -163,7 +164,7 @@ class SmbViewModel internal constructor(
         .map { items -> items.associateBy { it.path } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
 
-    private val prefs = context.getSharedPreferences(SMB_PREF_NAME, Context.MODE_PRIVATE)
+    private val profilePrefs = SmbProfilePreferences(context)
     private var currentProfileId: String = activeProfileIdProvider().ifBlank { DEFAULT_OWNER_PROFILE_ID }
 
     // ★ 追加: 検索用のJob（キャンセルできるように保持）
@@ -174,7 +175,6 @@ class SmbViewModel internal constructor(
     private var publishedRequest: Pair<String, String>? = null
 
     init {
-        migrateLegacySmbPrefs()
         loadPinnedFolders(currentProfileId)
         loadSearchHistory(currentProfileId)
         viewModelScope.launch {
@@ -207,32 +207,8 @@ class SmbViewModel internal constructor(
         loadSearchHistory(nextId)
     }
 
-    private fun migrateLegacySmbPrefs() {
-        if (prefs.contains(SMB_KEY_PINNED_LEGACY)) {
-            val defaultKey = pinnedKey(DEFAULT_OWNER_PROFILE_ID)
-            val editor = prefs.edit().remove(SMB_KEY_PINNED_LEGACY)
-            if (!prefs.contains(defaultKey)) {
-                prefs.getStringSet(SMB_KEY_PINNED_LEGACY, null)?.let {
-                    editor.putStringSet(defaultKey, it.toSet())
-                }
-            }
-            editor.apply()
-        }
-        val historyPrefs = context.getSharedPreferences(SMB_HISTORY_PREF, Context.MODE_PRIVATE)
-        if (historyPrefs.contains(SMB_KEY_HISTORY_LEGACY)) {
-            val defaultKey = searchHistoryKey(DEFAULT_OWNER_PROFILE_ID)
-            val editor = historyPrefs.edit().remove(SMB_KEY_HISTORY_LEGACY)
-            if (!historyPrefs.contains(defaultKey)) {
-                historyPrefs.getString(SMB_KEY_HISTORY_LEGACY, null)?.let {
-                    editor.putString(defaultKey, it)
-                }
-            }
-            editor.apply()
-        }
-    }
-
     private fun loadPinnedFolders(profileId: String = currentProfileId) {
-        val savedPaths = prefs.getStringSet(pinnedKey(profileId), emptySet()) ?: emptySet()
+        val savedPaths = profilePrefs.pinnedPaths(profileId)
         val items = savedPaths.map { path ->
             val name = path.trimEnd('/').substringAfterLast('/')
             SmbItem(name = name, path = path, isDirectory = true, size = 0, lastModified = 0)
@@ -240,17 +216,8 @@ class SmbViewModel internal constructor(
         _pinnedFolders.value = items.sortedBy { it.name.lowercase() }
     }
 
-    private fun loadSearchHistory(profileId: String = currentProfileId) {
-        try {
-            val historyPrefs = context.getSharedPreferences(SMB_HISTORY_PREF, Context.MODE_PRIVATE)
-            val jsonString = historyPrefs.getString(searchHistoryKey(profileId), "[]")
-            val jsonArray = JSONArray(jsonString)
-            val list = ArrayList<String>()
-            for (i in 0 until jsonArray.length()) list.add(jsonArray.getString(i))
-            _searchHistory.value = list
-        } catch (e: Exception) {
-            _searchHistory.value = emptyList()
-        }
+    private fun loadSearchHistory(profileId: String) {
+        _searchHistory.value = profilePrefs.searchHistory(profileId)
     }
 
     private fun addSearchHistory(query: String) {
@@ -259,14 +226,7 @@ class SmbViewModel internal constructor(
         currentList.remove(query); currentList.add(0, query)
         if (currentList.size > 5) currentList.removeAt(currentList.lastIndex)
         _searchHistory.value = currentList
-        viewModelScope.launch {
-            try {
-                val historyPrefs = context.getSharedPreferences(SMB_HISTORY_PREF, Context.MODE_PRIVATE)
-                val jsonArray = JSONArray(currentList)
-                historyPrefs.edit().putString(searchHistoryKey(profileId), jsonArray.toString()).apply()
-            } catch (e: Exception) {
-            }
-        }
+        viewModelScope.launch { profilePrefs.saveSearchHistory(profileId, currentList) }
     }
 
     fun updateSearchQuery(query: String) {
@@ -554,7 +514,7 @@ class SmbViewModel internal constructor(
         }
 
         _pinnedFolders.value = currentList.sortedBy { it.name.lowercase() }
-        prefs.edit().putStringSet(pinnedKey(currentProfileId), currentList.map { it.path }.toSet()).apply()
+        profilePrefs.savePinnedPaths(currentProfileId, currentList.map { it.path }.toSet())
         return isAdded
     }
 
@@ -576,32 +536,5 @@ class SmbViewModel internal constructor(
 
     fun resumePositionMs(path: String): Long {
         return smbWatchHistoryStore.resumePositionMs(path)
-    }
-
-    companion object {
-        private const val SMB_PREF_NAME = "smb_prefs"
-        private const val SMB_KEY_PINNED_LEGACY = "pinned_paths"
-        private const val SMB_KEY_PINNED_PREFIX = "pinned_paths_"
-        private const val SMB_HISTORY_PREF = "smb_search_history_pref"
-        private const val SMB_KEY_HISTORY_LEGACY = "smb_history_list"
-        private const val SMB_KEY_HISTORY_PREFIX = "smb_history_list_"
-
-        private fun pinnedKey(profileId: String): String =
-            "$SMB_KEY_PINNED_PREFIX${profileId.ifBlank { DEFAULT_OWNER_PROFILE_ID }}"
-
-        private fun searchHistoryKey(profileId: String): String =
-            "$SMB_KEY_HISTORY_PREFIX${profileId.ifBlank { DEFAULT_OWNER_PROFILE_ID }}"
-
-        fun clearProfileSmbPrefs(context: Context, profileId: String) {
-            val target = profileId.ifBlank { DEFAULT_OWNER_PROFILE_ID }
-            context.getSharedPreferences(SMB_PREF_NAME, Context.MODE_PRIVATE)
-                .edit()
-                .remove(pinnedKey(target))
-                .apply()
-            context.getSharedPreferences(SMB_HISTORY_PREF, Context.MODE_PRIVATE)
-                .edit()
-                .remove(searchHistoryKey(target))
-                .apply()
-        }
     }
 }

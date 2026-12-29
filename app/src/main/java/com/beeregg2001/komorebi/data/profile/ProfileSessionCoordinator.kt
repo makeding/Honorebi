@@ -1,5 +1,6 @@
 package com.beeregg2001.komorebi.data.profile
 
+import moe.huggy.honorebi.data.smb.SmbProfilePreferences
 import android.content.Context
 import android.util.Log
 import com.beeregg2001.komorebi.common.UrlBuilder
@@ -18,7 +19,6 @@ import com.beeregg2001.komorebi.data.repository.KonomiRepository
 import com.beeregg2001.komorebi.data.repository.LastChannelRepository
 import com.beeregg2001.komorebi.data.repository.SmbWatchHistoryStore
 import com.beeregg2001.komorebi.data.repository.WatchHistoryRepository
-import com.beeregg2001.komorebi.viewmodel.SmbViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -180,7 +180,7 @@ class ProfileSessionCoordinator internal constructor(
         smbWatchHistoryStore.clearProfileData(profileId)
         konomiRepository.clearProfileMylist(profileId)
         homeSnapshotCache.clearJellyfinFeed(profileId)
-        SmbViewModel.clearProfileSmbPrefs(context, profileId)
+        SmbProfilePreferences.clear(context, profileId)
 
         val nextActiveId = profileRepository.activeProfileId.value
         if (previousActiveId == profileId && nextActiveId != previousActiveId) {
@@ -284,7 +284,7 @@ class ProfileSessionCoordinator internal constructor(
         smbWatchHistoryStore.clearProfileData(GUEST_PROFILE_ID)
         konomiRepository.clearProfileMylist(GUEST_PROFILE_ID)
         homeSnapshotCache.clearJellyfinFeed(GUEST_PROFILE_ID)
-        SmbViewModel.clearProfileSmbPrefs(context, GUEST_PROFILE_ID)
+        SmbProfilePreferences.clear(context, GUEST_PROFILE_ID)
     }
 
     private fun alignStoresToProfile(profileId: String) {

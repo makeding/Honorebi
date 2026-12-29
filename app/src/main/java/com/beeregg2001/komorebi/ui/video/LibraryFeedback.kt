@@ -20,24 +20,9 @@ import com.beeregg2001.komorebi.ui.components.DialogActionButton
 import com.beeregg2001.komorebi.ui.components.DialogActionRole
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
-import com.beeregg2001.komorebi.data.api.interceptor.BackendApiException
 import com.beeregg2001.komorebi.ui.theme.KomorebiTheme
-import java.io.IOException
-import java.net.SocketTimeoutException
 
 private val LibraryFeedbackHeight = 112.dp
-
-fun libraryFailureMessage(context: android.content.Context, error: Throwable): String = when (error) {
-    is SocketTimeoutException, is kotlinx.coroutines.TimeoutCancellationException ->
-        context.getString(R.string.video_error_timeout)
-    is BackendApiException -> "${error.reason}（${error.safeCode} / HTTP ${error.status}）"
-    is retrofit2.HttpException -> context.getString(R.string.video_error_http, error.code())
-    is jcifs.smb.SmbAuthException -> context.getString(R.string.video_error_smb_auth)
-    is jcifs.smb.SmbException -> context.getString(R.string.video_error_smb, error.ntStatus.toUInt().toString(16).uppercase())
-    is java.io.FileNotFoundException -> context.getString(R.string.video_error_not_found)
-    is IOException -> context.getString(R.string.video_error_network)
-    else -> context.getString(R.string.video_error_read)
-}
 
 @Composable
 internal fun LibraryFeedback(

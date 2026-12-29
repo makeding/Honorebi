@@ -6,7 +6,7 @@ import com.beeregg2001.komorebi.data.model.*
 import com.beeregg2001.komorebi.navigation.PlaybackOpenRequest
 import com.beeregg2001.komorebi.ui.profile.ProfilePickerMode
 import com.beeregg2001.komorebi.ui.setting.SettingsDestination
-import com.beeregg2001.komorebi.ui.video.smb.SmbItem
+import com.beeregg2001.komorebi.data.smb.SmbItem
 import com.beeregg2001.komorebi.viewmodel.StartupSettingsSnapshot
 
 data class RootHostModalState(

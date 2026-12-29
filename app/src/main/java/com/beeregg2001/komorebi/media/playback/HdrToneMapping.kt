@@ -1,6 +1,6 @@
 @file:androidx.annotation.OptIn(UnstableApi::class)
 
-package com.beeregg2001.komorebi.ui.player
+package com.beeregg2001.komorebi.media.playback
 
 import android.graphics.Bitmap
 import android.os.Build

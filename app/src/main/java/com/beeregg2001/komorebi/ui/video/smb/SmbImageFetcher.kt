@@ -10,8 +10,8 @@ import coil.fetch.Fetcher
 import coil.fetch.SourceResult
 import coil.request.Options
 import com.beeregg2001.komorebi.data.SettingsRepository
-import com.beeregg2001.komorebi.ui.video.smb.player.SmbContextBuilder
-import com.beeregg2001.komorebi.viewmodel.SmbServer
+import com.beeregg2001.komorebi.data.smb.SmbContextBuilder
+import com.beeregg2001.komorebi.data.smb.SmbServer
 import jcifs.smb.SmbFile
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers

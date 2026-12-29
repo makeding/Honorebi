@@ -162,7 +162,7 @@ fun HomeLauncherScreen(
     onJellyfinSelected: (JellyfinVodItem) -> Unit = {},
     onPlayJellyfinItem: (item: JellyfinVodItem, episodes: List<JellyfinVodItem>) -> Unit = { item, _ -> onJellyfinSelected(item) },
     onPlayAudioQueue: (tracks: List<JellyfinVodItem>, startIndex: Int, shuffle: Boolean, origin: String) -> Unit = { _, _, _, _ -> },
-    onSmbSelected: (com.beeregg2001.komorebi.ui.video.smb.SmbItem, Long) -> Unit = { _, _ -> },
+    onSmbSelected: (com.beeregg2001.komorebi.data.smb.SmbItem, Long) -> Unit = { _, _ -> },
     onShowOnAir: () -> Unit = {},
     isReturningFromPlayer: Boolean = false,
     onReturnFocusConsumed: () -> Unit = {},
@@ -733,7 +733,7 @@ fun HomeLauncherScreen(
                                 onHistoryClick = { historyItem ->
                                     if (historyItem.smbPath != null) {
                                         onSmbSelected(
-                                            com.beeregg2001.komorebi.ui.video.smb.SmbItem(
+                                            com.beeregg2001.komorebi.data.smb.SmbItem(
                                                 name = historyItem.smbPath.substringAfterLast('/'),
                                                 path = historyItem.smbPath,
                                                 isDirectory = false,

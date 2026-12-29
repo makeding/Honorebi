@@ -2,6 +2,7 @@
 
 package com.beeregg2001.komorebi.ui.video.player
 
+import com.beeregg2001.komorebi.data.model.ChapterInfo
 import android.content.Context
 import android.os.SystemClock
 import android.util.Log

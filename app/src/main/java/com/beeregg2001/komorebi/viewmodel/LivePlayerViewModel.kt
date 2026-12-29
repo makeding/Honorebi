@@ -25,8 +25,8 @@ import com.beeregg2001.komorebi.data.model.StreamQuality
 import com.beeregg2001.komorebi.data.model.StreamSource
 import com.beeregg2001.komorebi.data.repository.ChannelLogoCache
 import com.beeregg2001.komorebi.data.repository.WatchHistoryRepository
-import com.beeregg2001.komorebi.ui.player.HdrToneMapping
-import com.beeregg2001.komorebi.ui.player.PlaybackQualityCatalog
+import com.beeregg2001.komorebi.media.playback.HdrToneMapping
+import com.beeregg2001.komorebi.media.playback.PlaybackQualityCatalog
 import com.beeregg2001.komorebi.ui.player.PlayerRuntime
 import com.beeregg2001.komorebi.ui.player.PlayerRuntimeState
 import com.beeregg2001.komorebi.ui.player.live.LivePlaybackSourceResolver

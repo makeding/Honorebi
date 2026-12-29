@@ -1,5 +1,7 @@
 package com.beeregg2001.komorebi.ui.video.player
 
+import com.beeregg2001.komorebi.data.model.ChapterInfo
+import com.beeregg2001.komorebi.viewmodel.ProgramDetailRequest
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth

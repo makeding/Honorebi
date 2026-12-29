@@ -475,7 +475,7 @@ class PlaybackSessionStateTest {
     @Test
     fun enterSmbTracksSaveHistoryFlagAndIncrementsLaunchSerial() {
         val state = PlaybackSessionState()
-        val item = com.beeregg2001.komorebi.ui.video.smb.SmbItem(
+        val item = com.beeregg2001.komorebi.data.smb.SmbItem(
             name = "movie.mp4",
             path = "smb://nas/share/movie.mp4",
             isDirectory = false,

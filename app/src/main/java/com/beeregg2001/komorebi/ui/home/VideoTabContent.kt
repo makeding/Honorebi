@@ -1,6 +1,15 @@
 @file:OptIn(ExperimentalTvMaterial3Api::class, ExperimentalComposeUiApi::class)
 
 package com.beeregg2001.komorebi.ui.home
+
+import com.beeregg2001.komorebi.navigation.VideoBannerFocus
+import com.beeregg2001.komorebi.navigation.VideoCardFocus
+import com.beeregg2001.komorebi.navigation.VideoFocusPolicy
+import com.beeregg2001.komorebi.navigation.VideoFocusRow
+import com.beeregg2001.komorebi.ui.components.CardActionDialog
+import com.beeregg2001.komorebi.ui.components.CardActionItem
+import com.beeregg2001.komorebi.ui.components.CardActionRole
+import com.beeregg2001.komorebi.ui.video.jellyfin.JellyfinItemActionDialog
 import android.content.Context
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -79,7 +88,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 private const val TAG = "VideoTabContent"
 
-internal enum class VideoBannerFocus { RECORDINGS, ON_AIR, SMB, JELLYFIN }
 private enum class PlayerReturnRestoreResult { WAITING, RESTORED, FAILED }
 
 @RequiresApi(Build.VERSION_CODES.O)
@@ -276,7 +284,7 @@ fun VideoTabContent(
     onOpenJellyfinEntry: (JellyfinLibraryEntry) -> Unit = {},
     onJellyfinSelected: (JellyfinVodItem) -> Unit = {},
     onPlayAudioQueue: (tracks: List<JellyfinVodItem>, startIndex: Int, shuffle: Boolean, origin: String) -> Unit = { _, _, _, _ -> },
-    onSmbSelected: (com.beeregg2001.komorebi.ui.video.smb.SmbItem, Long) -> Unit = { _, _ -> },
+    onSmbSelected: (com.beeregg2001.komorebi.data.smb.SmbItem, Long) -> Unit = { _, _ -> },
     onShowOnAir: () -> Unit = {},
     topBarFocusRequester: FocusRequester? = null,
     onScrolledChanged: (Boolean) -> Unit = {},
@@ -673,7 +681,7 @@ fun VideoTabContent(
         homeViewModel.lastVideoCardFocus = focusTarget
         if (historyItem.smbPath != null) {
             onSmbSelected(
-                com.beeregg2001.komorebi.ui.video.smb.SmbItem(
+                com.beeregg2001.komorebi.data.smb.SmbItem(
                     name = historyItem.smbPath.substringAfterLast('/'),
                     path = historyItem.smbPath,
                     isDirectory = false,
@@ -1287,11 +1295,11 @@ fun VideoTabContent(
         val inMylist = program.id in mylistProgramIds
         val actions = buildList {
             add(
-                HomeActionItem(
+                CardActionItem(
                     id = "play",
                     label = if (watchedPos > 5.0) stringResource(R.string.home_conditional_1) else stringResource(R.string.home_conditional_2),
                     icon = Icons.Default.PlayArrow,
-                    role = HomeActionRole.PRIMARY,
+                    role = CardActionRole.PRIMARY,
                     onClick = {
                         actionMenuRecording = null
                         onProgramClick(program)
@@ -1300,7 +1308,7 @@ fun VideoTabContent(
             )
             if (seriesTarget != null) {
                 add(
-                    HomeActionItem(
+                    CardActionItem(
                         id = "series",
                         label = if (seriesTarget is SeriesJumpTarget.BySeriesId) stringResource(R.string.home_conditional_3) else stringResource(R.string.home_conditional_4),
                         subtitle = seriesTarget.displayTitle,
@@ -1315,7 +1323,7 @@ fun VideoTabContent(
             val channelId = program.channel?.id?.takeIf { it.isNotBlank() }
             if (channelId != null && !isTifBackend) {
                 add(
-                    HomeActionItem(
+                    CardActionItem(
                         id = "channel_recordings",
                         label = stringResource(R.string.home_extra_1),
                         subtitle = program.channel?.name,
@@ -1330,7 +1338,7 @@ fun VideoTabContent(
             }
             if (backendType == "KONOMITV") {
                 add(
-                    HomeActionItem(
+                    CardActionItem(
                         id = "mylist",
                         label = if (inMylist) stringResource(R.string.home_conditional_5) else stringResource(R.string.home_conditional_6),
                         icon = if (inMylist) Icons.Default.Bookmark else Icons.Default.BookmarkBorder,
@@ -1345,7 +1353,7 @@ fun VideoTabContent(
                 )
                 if (!program.isRecording && program.recordedVideo.status != "Recording") {
                     add(
-                        HomeActionItem(
+                        CardActionItem(
                             id = "reanalyze",
                             label = stringResource(R.string.video_reanalyze_action),
                             subtitle = stringResource(R.string.video_reanalyze_subtitle),
@@ -1375,7 +1383,7 @@ fun VideoTabContent(
             }
             if (!isTifBackend) {
                 add(
-                    HomeActionItem(
+                    CardActionItem(
                         id = "series_list",
                         label = stringResource(R.string.home_extra_2),
                         icon = Icons.Default.List,
@@ -1387,7 +1395,7 @@ fun VideoTabContent(
                 )
             }
         }
-        HomeActionDialog(
+        CardActionDialog(
             title = spoilerTitle,
             subtitle = subtitle.takeIf { it.isNotBlank() },
             actions = actions,
@@ -1402,11 +1410,11 @@ fun VideoTabContent(
     reanalyzeChannelPicker?.let { (program, channels) ->
         val pickerActions = buildList {
             add(
-                HomeActionItem(
+                CardActionItem(
                     id = "reanalyze_auto",
                     label = stringResource(R.string.video_reanalyze_channel_auto),
                     icon = Icons.Default.Refresh,
-                    role = HomeActionRole.PRIMARY,
+                    role = CardActionRole.PRIMARY,
                     onClick = {
                         reanalyzeChannelPicker = null
                         showToast(context.getString(R.string.video_reanalyze_started))
@@ -1428,7 +1436,7 @@ fun VideoTabContent(
                     if (ch.isSubchannel) append(" · ").append(context.getString(R.string.video_reanalyze_subchannel))
                 }
                 add(
-                    HomeActionItem(
+                    CardActionItem(
                         id = "reanalyze_sid_${ch.serviceId}",
                         label = ch.channelName.ifBlank { "SID ${ch.serviceId}" },
                         subtitle = subLabel,
@@ -1449,7 +1457,7 @@ fun VideoTabContent(
                 )
             }
         }
-        HomeActionDialog(
+        CardActionDialog(
             title = stringResource(R.string.video_reanalyze_select_channel_title),
             subtitle = program.title,
             actions = pickerActions,

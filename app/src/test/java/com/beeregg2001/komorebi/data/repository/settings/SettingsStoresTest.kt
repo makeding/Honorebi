@@ -14,7 +14,7 @@ import com.beeregg2001.komorebi.data.profile.ProfileJellyfinAccount
 import com.beeregg2001.komorebi.data.profile.ProfileRegistry
 import com.beeregg2001.komorebi.data.profile.ProfileUiPreferences
 import com.beeregg2001.komorebi.data.profile.UserProfile
-import com.beeregg2001.komorebi.viewmodel.SmbServer
+import com.beeregg2001.komorebi.data.smb.SmbServer
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals

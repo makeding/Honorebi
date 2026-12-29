@@ -2,6 +2,9 @@
 
 package com.beeregg2001.komorebi.ui.home.components
 
+import com.beeregg2001.komorebi.ui.components.CardActionDialog
+import com.beeregg2001.komorebi.ui.components.CardActionItem
+import com.beeregg2001.komorebi.ui.components.CardActionRole
 import android.view.KeyEvent as AndroidKeyEvent
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PlayArrow
@@ -36,18 +39,18 @@ class HomeActionDialogTest {
         var dismissed = false
         compose.setContent {
             KomorebiTheme {
-                HomeActionDialog(
+                CardActionDialog(
                     title = "葬送のフリーレン 第28話",
                     subtitle = "テスト局 · 3/22(金)",
                     actions = listOf(
-                        HomeActionItem(
+                        CardActionItem(
                             id = "play",
                             label = "再生する",
                             icon = Icons.Default.PlayArrow,
-                            role = HomeActionRole.PRIMARY,
+                            role = CardActionRole.PRIMARY,
                             onClick = {},
                         ),
-                        HomeActionItem(
+                        CardActionItem(
                             id = "series",
                             label = "シリーズを見る",
                             subtitle = "葬送のフリーレン",

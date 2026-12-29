@@ -1,7 +1,5 @@
-package com.beeregg2001.komorebi.ui.video.smb
+package com.beeregg2001.komorebi.data.smb
 
-import com.beeregg2001.komorebi.ui.video.smb.player.SmbContextBuilder
-import com.beeregg2001.komorebi.viewmodel.SmbServer
 import jcifs.smb.SmbFile
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers

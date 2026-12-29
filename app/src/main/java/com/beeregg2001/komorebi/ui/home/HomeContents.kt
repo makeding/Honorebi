@@ -1,7 +1,12 @@
 @file:OptIn(ExperimentalTvMaterial3Api::class, ExperimentalComposeUiApi::class)
 
 package com.beeregg2001.komorebi.ui.home
+
 import moe.huggy.honorebi.ui.home.HomeJellyfinActionTarget
+import com.beeregg2001.komorebi.ui.components.CardActionDialog
+import com.beeregg2001.komorebi.ui.components.CardActionItem
+import com.beeregg2001.komorebi.ui.components.CardActionRole
+import com.beeregg2001.komorebi.ui.video.jellyfin.JellyfinItemActionDialog
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.LocalContext
 import com.beeregg2001.komorebi.R
@@ -55,7 +60,7 @@ import com.beeregg2001.komorebi.ui.home.components.*
 import com.beeregg2001.komorebi.ui.theme.KomorebiTheme
 import com.beeregg2001.komorebi.ui.theme.TvContentPaddingEnd
 import com.beeregg2001.komorebi.ui.theme.TvContentPaddingStart
-import com.beeregg2001.komorebi.ui.video.components.RecordCategory
+import com.beeregg2001.komorebi.data.model.RecordCategory
 import com.beeregg2001.komorebi.viewmodel.HomeViewModel
 import com.beeregg2001.komorebi.viewmodel.ChannelViewModel
 import com.beeregg2001.komorebi.viewmodel.JellyfinLibraryEntry
@@ -940,11 +945,11 @@ fun HomeContents(
         val inMylist = program.id in mylistProgramIds
         val actions = buildList {
             add(
-                HomeActionItem(
+                CardActionItem(
                     id = "play",
                     label = if (watchedPos > 5.0) stringResource(R.string.home_conditional_1) else stringResource(R.string.home_conditional_2),
                     icon = Icons.Default.PlayArrow,
-                    role = HomeActionRole.PRIMARY,
+                    role = CardActionRole.PRIMARY,
                     onClick = {
                         actionMenuRecording = null
                         onRecordedClick(program)
@@ -953,7 +958,7 @@ fun HomeContents(
             )
             if (seriesTarget != null) {
                 add(
-                    HomeActionItem(
+                    CardActionItem(
                         id = "series",
                         label = if (seriesTarget is SeriesJumpTarget.BySeriesId) stringResource(R.string.home_conditional_3) else stringResource(R.string.home_conditional_4),
                         subtitle = seriesTarget.displayTitle,
@@ -968,7 +973,7 @@ fun HomeContents(
             val channelId = program.channel?.id?.takeIf { it.isNotBlank() }
             if (channelId != null && !isTifBackend) {
                 add(
-                    HomeActionItem(
+                    CardActionItem(
                         id = "channel_recordings",
                         label = stringResource(R.string.home_extra_1),
                         subtitle = program.channel?.name,
@@ -982,7 +987,7 @@ fun HomeContents(
             }
             if (backendType == "KONOMITV") {
                 add(
-                    HomeActionItem(
+                    CardActionItem(
                         id = "mylist",
                         label = if (inMylist) stringResource(R.string.home_conditional_5) else stringResource(R.string.home_conditional_6),
                         icon = if (inMylist) Icons.Default.Bookmark else Icons.Default.BookmarkBorder,
@@ -996,7 +1001,7 @@ fun HomeContents(
                 )
                 if (!program.isRecording && program.recordedVideo.status != "Recording") {
                     add(
-                        HomeActionItem(
+                        CardActionItem(
                             id = "reanalyze",
                             label = stringResource(R.string.video_reanalyze_action),
                             subtitle = stringResource(R.string.video_reanalyze_subtitle),
@@ -1026,7 +1031,7 @@ fun HomeContents(
             }
             if (!isTifBackend) {
                 add(
-                    HomeActionItem(
+                    CardActionItem(
                         id = "series_list",
                         label = stringResource(R.string.home_extra_2),
                         icon = Icons.Default.List,
@@ -1038,7 +1043,7 @@ fun HomeContents(
                 )
             }
         }
-        HomeActionDialog(
+        CardActionDialog(
             title = spoilerTitle,
             subtitle = subtitle.takeIf { it.isNotBlank() },
             actions = actions,
@@ -1052,11 +1057,11 @@ fun HomeContents(
     reanalyzeChannelPicker?.let { (program, channels) ->
         val pickerActions = buildList {
             add(
-                HomeActionItem(
+                CardActionItem(
                     id = "reanalyze_auto",
                     label = stringResource(R.string.video_reanalyze_channel_auto),
                     icon = Icons.Default.Refresh,
-                    role = HomeActionRole.PRIMARY,
+                    role = CardActionRole.PRIMARY,
                     onClick = {
                         reanalyzeChannelPicker = null
                         showToast(context.getString(R.string.video_reanalyze_started))
@@ -1078,7 +1083,7 @@ fun HomeContents(
                     if (ch.isSubchannel) append(" · ").append(context.getString(R.string.video_reanalyze_subchannel))
                 }
                 add(
-                    HomeActionItem(
+                    CardActionItem(
                         id = "reanalyze_sid_${ch.serviceId}",
                         label = ch.channelName.ifBlank { "SID ${ch.serviceId}" },
                         subtitle = subLabel,
@@ -1099,7 +1104,7 @@ fun HomeContents(
                 )
             }
         }
-        HomeActionDialog(
+        CardActionDialog(
             title = stringResource(R.string.video_reanalyze_select_channel_title),
             subtitle = program.title,
             actions = pickerActions,
@@ -1155,12 +1160,12 @@ fun HomeContents(
         } else null
         val actions = buildList {
             add(
-                HomeActionItem(
+                CardActionItem(
                     id = "watch",
                     label = stringResource(R.string.home_extra_3),
                     subtitle = liveChannel.name,
                     icon = Icons.Default.LiveTv,
-                    role = HomeActionRole.PRIMARY,
+                    role = CardActionRole.PRIMARY,
                     onClick = {
                         actionMenuLastWatchedChannel = null
                         actionMenuLastWatchedFromHero = false
@@ -1170,7 +1175,7 @@ fun HomeContents(
             )
             if (seriesTarget != null) {
                 add(
-                    HomeActionItem(
+                    CardActionItem(
                         id = "series",
                         label = if (seriesTarget is SeriesJumpTarget.BySeriesId) stringResource(R.string.home_conditional_7) else stringResource(R.string.home_conditional_8),
                         subtitle = seriesTarget.displayTitle,
@@ -1185,7 +1190,7 @@ fun HomeContents(
             }
             if (!liveChannel.id.startsWith("tif:") && !isTifBackend) {
                 add(
-                    HomeActionItem(
+                    CardActionItem(
                         id = "channel_recordings",
                         label = stringResource(R.string.home_extra_1),
                         subtitle = liveChannel.name,
@@ -1200,7 +1205,7 @@ fun HomeContents(
             }
             if (!liveChannel.isJellyfin) {
                 add(
-                    HomeActionItem(
+                    CardActionItem(
                         id = "epg",
                         label = stringResource(R.string.home_extra_4),
                         subtitle = liveChannel.name,
@@ -1214,7 +1219,7 @@ fun HomeContents(
                 )
             }
         }
-        HomeActionDialog(
+        CardActionDialog(
             title = presentTitle ?: liveChannel.name,
             subtitle = if (presentTitle != null) liveChannel.name else null,
             actions = actions,
@@ -1238,12 +1243,12 @@ fun HomeContents(
         } else null
         val actions = buildList {
             add(
-                HomeActionItem(
+                CardActionItem(
                     id = "watch",
                     label = stringResource(R.string.home_extra_3),
                     subtitle = uiState.name,
                     icon = Icons.Default.LiveTv,
-                    role = HomeActionRole.PRIMARY,
+                    role = CardActionRole.PRIMARY,
                     onClick = {
                         actionMenuHotChannel = null
                         onChannelClick(channel)
@@ -1252,7 +1257,7 @@ fun HomeContents(
             )
             if (seriesTarget != null) {
                 add(
-                    HomeActionItem(
+                    CardActionItem(
                         id = "series",
                         label = if (seriesTarget is SeriesJumpTarget.BySeriesId) stringResource(R.string.home_conditional_7) else stringResource(R.string.home_conditional_8),
                         subtitle = seriesTarget.displayTitle,
@@ -1266,7 +1271,7 @@ fun HomeContents(
             }
             if (!channel.id.startsWith("tif:") && !isTifBackend) {
                 add(
-                    HomeActionItem(
+                    CardActionItem(
                         id = "channel_recordings",
                         label = stringResource(R.string.home_extra_1),
                         subtitle = uiState.name,
@@ -1280,7 +1285,7 @@ fun HomeContents(
             }
             if (!channel.isJellyfin) {
                 add(
-                    HomeActionItem(
+                    CardActionItem(
                         id = "epg",
                         label = stringResource(R.string.home_extra_4),
                         subtitle = uiState.name,
@@ -1293,7 +1298,7 @@ fun HomeContents(
                 )
             }
         }
-        HomeActionDialog(
+        CardActionDialog(
             title = programTitle ?: uiState.name,
             subtitle = context.getString(R.string.home_comments_rate, uiState.name, uiState.jikkyoForce ?: 0),
             actions = actions,
@@ -1320,11 +1325,11 @@ fun HomeContents(
         } else null
         val actions = buildList {
             add(
-                HomeActionItem(
+                CardActionItem(
                     id = "detail",
                     label = stringResource(R.string.home_extra_kanji_14),
                     icon = Icons.Default.Info,
-                    role = HomeActionRole.PRIMARY,
+                    role = CardActionRole.PRIMARY,
                     onClick = {
                         actionMenuPickup = null
                         onProgramClick(program)
@@ -1333,7 +1338,7 @@ fun HomeContents(
             )
             if (seriesTarget != null) {
                 add(
-                    HomeActionItem(
+                    CardActionItem(
                         id = "series",
                         label = if (seriesTarget is SeriesJumpTarget.BySeriesId) stringResource(R.string.home_conditional_3) else stringResource(R.string.home_conditional_4),
                         subtitle = seriesTarget.displayTitle,
@@ -1346,7 +1351,7 @@ fun HomeContents(
                 )
             }
             add(
-                HomeActionItem(
+                CardActionItem(
                     id = "epg",
                     label = stringResource(R.string.home_extra_4),
                     subtitle = channelName,
@@ -1359,7 +1364,7 @@ fun HomeContents(
             )
             if (matchedChannel != null) {
                 add(
-                    HomeActionItem(
+                    CardActionItem(
                         id = "watch",
                         label = stringResource(R.string.home_extra_3),
                         subtitle = matchedChannel.name,
@@ -1372,7 +1377,7 @@ fun HomeContents(
                 )
             }
         }
-        HomeActionDialog(
+        CardActionDialog(
             title = program.title,
             subtitle = listOfNotNull(startFormat.takeIf { it.isNotBlank() }, channelName.takeIf { it.isNotBlank() }).joinToString(" · "),
             actions = actions,
@@ -1399,11 +1404,11 @@ fun HomeContents(
         } else null
         val actions = buildList {
             add(
-                HomeActionItem(
+                CardActionItem(
                     id = "detail",
                     label = stringResource(R.string.home_extra_kanji_15),
                     icon = Icons.Default.Info,
-                    role = HomeActionRole.PRIMARY,
+                    role = CardActionRole.PRIMARY,
                     onClick = {
                         actionMenuReserve = null
                         onReserveClick(reserve)
@@ -1412,7 +1417,7 @@ fun HomeContents(
             )
             if (seriesTarget != null) {
                 add(
-                    HomeActionItem(
+                    CardActionItem(
                         id = "series",
                         label = if (seriesTarget is SeriesJumpTarget.BySeriesId) stringResource(R.string.home_conditional_3) else stringResource(R.string.home_conditional_4),
                         subtitle = seriesTarget.displayTitle,
@@ -1425,7 +1430,7 @@ fun HomeContents(
                 )
             }
             add(
-                HomeActionItem(
+                CardActionItem(
                     id = "epg",
                     label = stringResource(R.string.home_extra_4),
                     subtitle = reserve.channel.name,
@@ -1441,7 +1446,7 @@ fun HomeContents(
                 )
             )
             add(
-                HomeActionItem(
+                CardActionItem(
                     id = "reserves",
                     label = stringResource(R.string.home_extra_5),
                     icon = Icons.Default.List,
@@ -1452,7 +1457,7 @@ fun HomeContents(
                 )
             )
         }
-        HomeActionDialog(
+        CardActionDialog(
             title = reserve.program.title,
             subtitle = listOfNotNull(startFormat.takeIf { it.isNotBlank() }, reserve.channel.name.takeIf { it.isNotBlank() }).joinToString(" · "),
             actions = actions,

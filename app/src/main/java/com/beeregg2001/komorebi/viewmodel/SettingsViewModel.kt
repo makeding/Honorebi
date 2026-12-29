@@ -1,5 +1,6 @@
 package com.beeregg2001.komorebi.viewmodel
 
+import com.beeregg2001.komorebi.data.smb.SmbServer
 import com.beeregg2001.komorebi.R
 import com.beeregg2001.komorebi.BuildConfig
 import com.beeregg2001.komorebi.data.DeepTvFeature
@@ -56,7 +57,7 @@ import com.beeregg2001.komorebi.data.model.StreamQuality
 import com.beeregg2001.komorebi.data.model.CmSkipMode
 import com.beeregg2001.komorebi.data.repository.CacheManager
 import com.beeregg2001.komorebi.data.repository.WatchHistoryRepository
-import com.beeregg2001.komorebi.ui.player.PlaybackQualityCatalog
+import com.beeregg2001.komorebi.media.playback.PlaybackQualityCatalog
 import com.beeregg2001.komorebi.util.AppUpdater
 import com.beeregg2001.komorebi.util.UpdateState
 import com.beeregg2001.komorebi.data.auth.HonomiAuthRepository
@@ -68,24 +69,6 @@ data class PostRecordingBatch(
     val name: String,
     val path: String
 )
-
-@Keep
-data class SmbServer(
-    val id: String = java.util.UUID.randomUUID().toString(),
-    val name: String,
-    val ip: String,
-    val port: String,
-    val user: String,
-    val password: String,
-    val isShared: Boolean? = null,
-    val ownerProfileId: String? = null,
-) {
-    val effectiveShared: Boolean
-        get() = isShared != false
-
-    fun isVisibleTo(profileId: String): Boolean =
-        effectiveShared || ownerProfileId == profileId
-}
 
 data class StartupSettingsSnapshot(
     val startupTab: String,
@@ -117,7 +100,7 @@ class SettingsViewModel @Inject constructor(
     val updateState: StateFlow<UpdateState> = appUpdater.updateState
 
     fun saveSmbWatchProgress(
-        item: com.beeregg2001.komorebi.ui.video.smb.SmbItem,
+        item: com.beeregg2001.komorebi.data.smb.SmbItem,
         positionMs: Long,
         durationMs: Long,
         thumbnailPath: String? = null,

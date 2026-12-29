@@ -1,9 +1,9 @@
 package com.beeregg2001.komorebi.data.watchnext
 
 import com.beeregg2001.komorebi.data.model.RecordedProgram
-import com.beeregg2001.komorebi.ui.video.player.policy.normalizeQuickSeriesKey
-import com.beeregg2001.komorebi.ui.video.player.policy.parsePrimaryEpisodeNumber
-import com.beeregg2001.komorebi.ui.video.player.policy.selectPreferredEpisodeRecording
+import com.beeregg2001.komorebi.data.recording.normalizeQuickSeriesKey
+import com.beeregg2001.komorebi.data.recording.parsePrimaryEpisodeNumber
+import com.beeregg2001.komorebi.data.recording.selectPreferredEpisodeRecording
 import com.beeregg2001.komorebi.util.TitleNormalizer
 
 object NextEpisodeResolver {

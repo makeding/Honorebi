@@ -15,19 +15,12 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileOutputStream
-import java.security.MessageDigest
+import moe.huggy.honorebi.data.smb.SmbThumbnailCache.cacheFileFor
 import kotlin.coroutines.resume
 
 object SmbThumbnailCapturer {
     private const val THUMB_WIDTH = 320
     private const val THUMB_HEIGHT = 180
-
-    fun cacheFileFor(context: Context, smbPath: String): File {
-        val dir = File(context.cacheDir, "smb_thumbs").apply { mkdirs() }
-        val digest = MessageDigest.getInstance("SHA-256").digest(smbPath.toByteArray())
-        val hex = digest.joinToString("") { "%02x".format(it) }.take(24)
-        return File(dir, "$hex.jpg")
-    }
 
     fun validCachedFileFor(context: Context, smbPath: String): File? {
         val file = cacheFileFor(context, smbPath)

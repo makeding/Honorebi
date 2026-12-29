@@ -2,6 +2,7 @@
 
 package com.beeregg2001.komorebi.ui.player
 
+import com.beeregg2001.komorebi.media.playback.HdrToneMapping
 import android.content.Context
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C

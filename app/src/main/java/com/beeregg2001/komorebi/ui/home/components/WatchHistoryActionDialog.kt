@@ -1,5 +1,8 @@
 package com.beeregg2001.komorebi.ui.home.components
 
+import com.beeregg2001.komorebi.ui.components.CardActionDialog
+import com.beeregg2001.komorebi.ui.components.CardActionItem
+import com.beeregg2001.komorebi.ui.components.CardActionRole
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DeleteSweep
@@ -41,7 +44,7 @@ fun WatchHistoryActionDialog(
         if (posSec > 0L) subtitlePosition.format(source, posLabel) else source
     }
 
-    HomeActionDialog(
+    CardActionDialog(
         title = maskSpoilerTitle(
             LocalContext.current,
             history.program.title,
@@ -50,34 +53,34 @@ fun WatchHistoryActionDialog(
         ),
         subtitle = subtitle,
         actions = buildList {
-            add(HomeActionItem(
+            add(CardActionItem(
                 id = "play",
                 label = stringResource(if (history.playback_position > 5.0) R.string.home_conditional_1 else R.string.home_conditional_2),
                 icon = Icons.Default.PlayArrow,
-                role = HomeActionRole.PRIMARY,
+                role = CardActionRole.PRIMARY,
                 onClick = onPlay,
             ))
             if (onOpenSeries != null) {
-                add(HomeActionItem(
+                add(CardActionItem(
                     id = "series",
                     label = seriesLabel,
                     icon = Icons.Default.VideoLibrary,
                     onClick = onOpenSeries,
                 ))
             }
-            add(HomeActionItem(
+            add(CardActionItem(
                 id = "delete",
                 label = stringResource(R.string.home_ui_28),
                 icon = Icons.Default.Delete,
-                role = HomeActionRole.DESTRUCTIVE,
+                role = CardActionRole.DESTRUCTIVE,
                 onClick = onDelete,
             ))
             if (onClearAll != null) {
-                add(HomeActionItem(
+                add(CardActionItem(
                     id = "clear_all",
                     label = stringResource(R.string.home_ui_29),
                     icon = Icons.Default.DeleteSweep,
-                    role = HomeActionRole.DESTRUCTIVE,
+                    role = CardActionRole.DESTRUCTIVE,
                     onClick = onClearAll,
                 ))
             }

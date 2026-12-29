@@ -1,5 +1,6 @@
 package com.beeregg2001.komorebi.ui.video.player
 
+import com.beeregg2001.komorebi.viewmodel.ProgramDetailRequest
 import androidx.compose.ui.res.stringResource
 import com.beeregg2001.komorebi.R
 
@@ -18,7 +19,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Button
 import androidx.tv.material3.Text
-import com.beeregg2001.komorebi.data.api.interceptor.BackendApiException
 import com.beeregg2001.komorebi.common.safeRequestFocusWithRetry
 import com.beeregg2001.komorebi.data.model.RecordedProgram
 import com.beeregg2001.komorebi.ui.player.PlayerChannelStatus
@@ -27,19 +27,6 @@ import com.beeregg2001.komorebi.viewmodel.VideoPlayerViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-
-/** Request identity fences feedback as well as data when a recording is changed. */
-data class ProgramDetailRequest(val programId: Int? = null, val loading: Boolean = false, val error: String? = null)
-
-fun programDetailFailureMessage(context: android.content.Context, error: Throwable): String = when (error) {
-    is kotlinx.coroutines.TimeoutCancellationException, is java.net.SocketTimeoutException ->
-        context.getString(R.string.video_detail_timeout)
-    is BackendApiException ->
-        context.getString(R.string.video_detail_backend_error, error.safeCode, error.status)
-    is retrofit2.HttpException -> context.getString(R.string.video_detail_http_error, error.code())
-    is java.io.IOException -> context.getString(R.string.video_detail_network_error)
-    else -> context.getString(R.string.video_detail_read_error)
-}
 
 internal data class RecordedProgramPresentation(
     val logoUrl: String = "",

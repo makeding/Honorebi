@@ -76,13 +76,13 @@ import com.beeregg2001.komorebi.ui.subtitle.NativeCaptionLanguage
 import com.beeregg2001.komorebi.ui.subtitle.NativeCaptionOverlay
 import com.beeregg2001.komorebi.ui.subtitle.UpdateRecordedCaptionState
 import com.beeregg2001.komorebi.ui.subtitle.rememberRecordedCaptionState
-import com.beeregg2001.komorebi.ui.video.smb.SmbDirectoryReader
+import com.beeregg2001.komorebi.data.smb.SmbDirectoryReader
 import com.beeregg2001.komorebi.ui.video.smb.SmbEpisodeResolver
-import com.beeregg2001.komorebi.ui.video.smb.SmbItem
+import com.beeregg2001.komorebi.data.smb.SmbItem
 import com.beeregg2001.komorebi.ui.video.smb.SmbPlaybackMetadata
 import com.beeregg2001.komorebi.ui.video.smb.SmbThumbnailCapturer
-import com.beeregg2001.komorebi.ui.video.smb.SmbTitleFormatter
-import com.beeregg2001.komorebi.ui.video.smb.SmbTitleMode
+import com.beeregg2001.komorebi.data.smb.SmbTitleFormatter
+import com.beeregg2001.komorebi.data.smb.SmbTitleMode
 import com.beeregg2001.komorebi.ui.video.smb.subtitle.SmbSubtitleLoader
 import com.beeregg2001.komorebi.ui.video.smb.subtitle.SmbSubtitleOverlay
 import com.beeregg2001.komorebi.ui.video.smb.subtitle.SmbSubtitlePanel

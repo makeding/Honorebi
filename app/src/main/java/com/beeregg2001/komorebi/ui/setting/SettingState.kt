@@ -12,7 +12,7 @@ import androidx.compose.runtime.*
 import com.beeregg2001.komorebi.data.SettingsRepository
 import com.beeregg2001.komorebi.util.SharedGson
 import com.beeregg2001.komorebi.viewmodel.PostRecordingBatch
-import com.beeregg2001.komorebi.viewmodel.SmbServer
+import com.beeregg2001.komorebi.data.smb.SmbServer
 import com.google.gson.reflect.TypeToken
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 

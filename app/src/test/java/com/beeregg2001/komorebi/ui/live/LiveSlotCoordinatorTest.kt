@@ -12,8 +12,8 @@ import com.beeregg2001.komorebi.data.model.Channel
 import com.beeregg2001.komorebi.data.model.StreamQuality
 import com.beeregg2001.komorebi.data.model.StreamSource
 import com.beeregg2001.komorebi.ui.player.CaptionDecodeRouter
-import com.beeregg2001.komorebi.ui.player.HdrToneMapping
-import com.beeregg2001.komorebi.ui.player.HdrToneMappingRejectedException
+import com.beeregg2001.komorebi.media.playback.HdrToneMapping
+import com.beeregg2001.komorebi.media.playback.HdrToneMappingRejectedException
 import com.beeregg2001.komorebi.ui.player.PlayerRuntimeState
 import com.beeregg2001.komorebi.ui.player.live.LivePlaybackSourceResolver
 import com.beeregg2001.komorebi.ui.subtitle.NativeCaptionCue

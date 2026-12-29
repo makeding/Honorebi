@@ -1,5 +1,6 @@
 package com.beeregg2001.komorebi.ui.video.smb
 
+import com.beeregg2001.komorebi.data.smb.SmbItem
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull

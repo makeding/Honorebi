@@ -63,9 +63,9 @@ import com.beeregg2001.komorebi.ui.components.ProvidePlatformBringIntoViewSpec
 import com.beeregg2001.komorebi.ui.components.ProvideVerticalFocusScrollSpec
 import com.beeregg2001.komorebi.ui.components.rememberChannelLogoImageLoader
 import com.beeregg2001.komorebi.ui.components.tvConfirmOrMenuAction
-import com.beeregg2001.komorebi.ui.home.components.HomeActionDialog
-import com.beeregg2001.komorebi.ui.home.components.HomeActionItem
-import com.beeregg2001.komorebi.ui.home.components.HomeActionRole
+import com.beeregg2001.komorebi.ui.components.CardActionDialog
+import com.beeregg2001.komorebi.ui.components.CardActionItem
+import com.beeregg2001.komorebi.ui.components.CardActionRole
 import com.beeregg2001.komorebi.ui.live.logoUrlFor
 import com.beeregg2001.komorebi.ui.theme.KomorebiTheme
 import com.beeregg2001.komorebi.ui.theme.TvCardFamily
@@ -571,12 +571,12 @@ fun LiveContent(
         } else null
         val actions = buildList {
             add(
-                HomeActionItem(
+                CardActionItem(
                     id = "watch",
                     label = stringResource(R.string.home_extra_3),
                     subtitle = channel.name,
                     icon = Icons.Default.LiveTv,
-                    role = HomeActionRole.PRIMARY,
+                    role = CardActionRole.PRIMARY,
                     onClick = {
                         actionMenuChannel = null
                         onChannelClick(channel)
@@ -585,7 +585,7 @@ fun LiveContent(
             )
             if (seriesTarget != null) {
                 add(
-                    HomeActionItem(
+                    CardActionItem(
                         id = "series",
                         label = if (seriesTarget is SeriesJumpTarget.BySeriesId) stringResource(R.string.home_conditional_7) else stringResource(R.string.home_conditional_8),
                         subtitle = seriesTarget.displayTitle,
@@ -607,7 +607,7 @@ fun LiveContent(
             }
             if (!channel.id.startsWith("tif:") && !isTifBackend) {
                 add(
-                    HomeActionItem(
+                    CardActionItem(
                         id = "channel_recordings",
                         label = stringResource(R.string.home_extra_1),
                         subtitle = channel.name,
@@ -621,7 +621,7 @@ fun LiveContent(
                 )
             }
         }
-        HomeActionDialog(
+        CardActionDialog(
             title = if (present != null && presentTitle != null) {
                 decorateLiveProgramTitle(presentTitle, present, channel.hasPaidProgram)
             } else {

@@ -1,5 +1,6 @@
 package com.beeregg2001.komorebi.ui.video.player
 
+import com.beeregg2001.komorebi.data.model.ChapterInfo
 import com.beeregg2001.komorebi.R
 
 import android.view.KeyEvent as NativeKeyEvent
@@ -21,14 +22,6 @@ import com.beeregg2001.komorebi.ui.player.PlayerCropState
 import com.beeregg2001.komorebi.ui.player.RecordedPlayerCropInputProfile
 import com.beeregg2001.komorebi.ui.player.handleDirectAdjustKey
 import moe.huggy.honorebi.ui.player.isPlayerConfirmKey
-
-data class ChapterInfo(
-    val startTimeMs: Long,
-    val endTimeMs: Long,
-    val isCm: Boolean,
-    val isMarkerOnly: Boolean = false, // trueなら「区間」ではなく「点（マーカー）」として扱う
-    val label: String = ""             // UIに表示するチャプター名（例: "Aパート", "oxA" など）
-)
 
 internal const val MANUAL_CM_SKIP_WINDOW_MS = 10_000L
 

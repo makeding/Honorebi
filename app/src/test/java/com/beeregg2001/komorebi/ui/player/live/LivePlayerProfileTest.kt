@@ -1,7 +1,7 @@
 package com.beeregg2001.komorebi.ui.player.live
 
 import androidx.media3.exoplayer.DefaultRenderersFactory
-import com.beeregg2001.komorebi.ui.player.HdrToneMapping
+import com.beeregg2001.komorebi.media.playback.HdrToneMapping
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

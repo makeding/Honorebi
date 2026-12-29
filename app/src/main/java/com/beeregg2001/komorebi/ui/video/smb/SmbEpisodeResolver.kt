@@ -1,5 +1,6 @@
 package com.beeregg2001.komorebi.ui.video.smb
 
+import com.beeregg2001.komorebi.data.smb.SmbItem
 import java.text.Normalizer
 
 data class SmbParsedEpisode(

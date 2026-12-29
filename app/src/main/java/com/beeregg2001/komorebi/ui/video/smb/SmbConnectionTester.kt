@@ -1,7 +1,7 @@
 package com.beeregg2001.komorebi.ui.video.smb
 
 import com.beeregg2001.komorebi.setup.SmbConnectionTestResult
-import com.beeregg2001.komorebi.ui.video.smb.player.SmbContextBuilder
+import com.beeregg2001.komorebi.data.smb.SmbContextBuilder
 import jcifs.smb.SmbAuthException
 import jcifs.smb.SmbException
 import jcifs.smb.SmbFile

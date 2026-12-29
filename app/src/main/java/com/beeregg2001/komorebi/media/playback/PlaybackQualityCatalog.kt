@@ -1,4 +1,4 @@
-package com.beeregg2001.komorebi.ui.player
+package com.beeregg2001.komorebi.media.playback
 
 import android.util.Log
 import android.content.Context

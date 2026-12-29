@@ -1,5 +1,6 @@
 package com.beeregg2001.komorebi.ui.video
 
+import com.beeregg2001.komorebi.common.libraryFailureMessage
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*

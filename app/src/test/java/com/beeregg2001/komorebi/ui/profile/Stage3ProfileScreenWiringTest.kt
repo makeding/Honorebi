@@ -57,7 +57,7 @@ import com.beeregg2001.komorebi.ui.setting.SettingsCategory
 import com.beeregg2001.komorebi.ui.setting.SmbManualInputDialog
 import com.beeregg2001.komorebi.ui.setting.buildSettingSidebarRows
 import com.beeregg2001.komorebi.ui.theme.KomorebiTheme
-import com.beeregg2001.komorebi.viewmodel.SmbServer
+import com.beeregg2001.komorebi.data.smb.SmbServer
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

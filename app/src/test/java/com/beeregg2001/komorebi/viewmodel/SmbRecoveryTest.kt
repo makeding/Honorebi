@@ -1,13 +1,15 @@
 package com.beeregg2001.komorebi.viewmodel
 
+import com.beeregg2001.komorebi.data.smb.SmbServer
+import moe.huggy.honorebi.data.smb.SmbProfilePreferences
 import android.content.Context
 import androidx.compose.ui.test.junit4.createComposeRule
 import com.beeregg2001.komorebi.data.SettingsRepository
 import com.beeregg2001.komorebi.data.profile.DEFAULT_OWNER_PROFILE_ID
 import com.beeregg2001.komorebi.data.profile.ProfileSwitchEvent
 import com.beeregg2001.komorebi.data.repository.SmbWatchHistoryStore
-import com.beeregg2001.komorebi.ui.video.smb.SmbDirectoryReader
-import com.beeregg2001.komorebi.ui.video.smb.SmbItem
+import com.beeregg2001.komorebi.data.smb.SmbDirectoryReader
+import com.beeregg2001.komorebi.data.smb.SmbItem
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.collect
@@ -156,7 +158,7 @@ class SmbRecoveryTest {
         assertEquals(listOf("legacy-query"), vm.searchHistory.value)
 
         // Cascade delete helper removes kid-1 preferences cleanly
-        SmbViewModel.clearProfileSmbPrefs(app, "kid-1")
+        SmbProfilePreferences.clear(app, "kid-1")
         assertNull(app.getSharedPreferences("smb_prefs", Context.MODE_PRIVATE).getStringSet("pinned_paths_kid-1", null))
         assertNull(app.getSharedPreferences("smb_search_history_pref", Context.MODE_PRIVATE).getString("smb_history_list_kid-1", null))
     }

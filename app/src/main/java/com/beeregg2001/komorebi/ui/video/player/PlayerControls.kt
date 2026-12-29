@@ -2,6 +2,7 @@
 
 package com.beeregg2001.komorebi.ui.video.player
 
+import com.beeregg2001.komorebi.data.model.ChapterInfo
 import androidx.compose.ui.res.stringResource
 import com.beeregg2001.komorebi.R
 

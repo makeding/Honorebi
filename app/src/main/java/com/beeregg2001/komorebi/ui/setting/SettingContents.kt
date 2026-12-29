@@ -49,7 +49,7 @@ import com.beeregg2001.komorebi.ui.home.UpgradeTourTargetId
 import com.beeregg2001.komorebi.ui.home.upgradeSpotlightTarget
 import com.beeregg2001.komorebi.ui.theme.KomorebiTheme
 import com.beeregg2001.komorebi.viewmodel.PostRecordingBatch
-import com.beeregg2001.komorebi.viewmodel.SmbServer
+import com.beeregg2001.komorebi.data.smb.SmbServer
 import java.time.LocalTime
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive

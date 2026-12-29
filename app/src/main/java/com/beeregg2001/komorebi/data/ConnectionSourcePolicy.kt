@@ -153,12 +153,12 @@ internal fun Preferences.activeProfileId(): String =
 internal fun Preferences.activeProfileIsOwner(): Boolean =
     this[SettingsRepository.ACTIVE_PROFILE_IS_OWNER] ?: true
 
-internal fun Preferences.storedSmbServers(): List<com.beeregg2001.komorebi.viewmodel.SmbServer> =
+internal fun Preferences.storedSmbServers(): List<com.beeregg2001.komorebi.data.smb.SmbServer> =
     SharedGson.instance.fromJson(this[SettingsRepository.SMB_SERVER_LIST] ?: "[]",
-        object : com.google.gson.reflect.TypeToken<List<com.beeregg2001.komorebi.viewmodel.SmbServer>>() {}.type)
+        object : com.google.gson.reflect.TypeToken<List<com.beeregg2001.komorebi.data.smb.SmbServer>>() {}.type)
         ?: emptyList()
 
-internal fun Preferences.visibleSmbServers(): List<com.beeregg2001.komorebi.viewmodel.SmbServer> {
+internal fun Preferences.visibleSmbServers(): List<com.beeregg2001.komorebi.data.smb.SmbServer> {
     val profileId = activeProfileId()
     return storedSmbServers().filter { it.isVisibleTo(profileId) }
 }

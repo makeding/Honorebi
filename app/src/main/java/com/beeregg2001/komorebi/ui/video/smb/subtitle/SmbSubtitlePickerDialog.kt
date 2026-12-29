@@ -52,9 +52,9 @@ import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import com.beeregg2001.komorebi.ui.theme.KomorebiTheme
-import com.beeregg2001.komorebi.ui.video.smb.SmbDirectoryReader
-import com.beeregg2001.komorebi.ui.video.smb.SmbItem
-import com.beeregg2001.komorebi.viewmodel.SmbServer
+import com.beeregg2001.komorebi.data.smb.SmbDirectoryReader
+import com.beeregg2001.komorebi.data.smb.SmbItem
+import com.beeregg2001.komorebi.data.smb.SmbServer
 import com.beeregg2001.komorebi.common.safeRequestFocusWithRetry
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.withFrameNanos

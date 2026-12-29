@@ -18,7 +18,7 @@ import com.beeregg2001.komorebi.data.model.StreamSource
 import com.beeregg2001.komorebi.data.repository.LiveStreamSessionLease
 import com.beeregg2001.komorebi.ui.player.CaptionDecodeRouter
 import com.beeregg2001.komorebi.ui.player.CaptionGenerationFence
-import com.beeregg2001.komorebi.ui.player.HdrToneMapping
+import com.beeregg2001.komorebi.media.playback.HdrToneMapping
 import com.beeregg2001.komorebi.ui.player.PlayerRuntime
 import com.beeregg2001.komorebi.ui.player.PlayerRuntimeState
 import com.beeregg2001.komorebi.ui.player.live.LivePlaybackSourceResolver

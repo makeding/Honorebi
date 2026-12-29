@@ -1,7 +1,7 @@
 package com.beeregg2001.komorebi.util
 
 import com.beeregg2001.komorebi.data.model.CmSection
-import com.beeregg2001.komorebi.ui.video.player.ChapterInfo
+import com.beeregg2001.komorebi.data.model.ChapterInfo
 
 /** Shared decoding and parsing for external EDCB and SMB chapter files. */
 object ChapterParser {

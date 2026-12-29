@@ -1,4 +1,4 @@
-package com.beeregg2001.komorebi.ui.video.smb
+package com.beeregg2001.komorebi.data.smb
 
 enum class SmbTitleMode(val key: String, val label: String) {
     FRIENDLY("FRIENDLY", "フレンドリー表示（標準）"),

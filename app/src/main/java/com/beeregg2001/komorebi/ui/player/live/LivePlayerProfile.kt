@@ -1,7 +1,7 @@
 package com.beeregg2001.komorebi.ui.player.live
 
 import androidx.media3.exoplayer.DefaultRenderersFactory
-import com.beeregg2001.komorebi.ui.player.HdrToneMapping
+import com.beeregg2001.komorebi.media.playback.HdrToneMapping
 import com.beeregg2001.komorebi.ui.player.PlayerBufferProfile
 import com.beeregg2001.komorebi.ui.player.PlayerProfile
 

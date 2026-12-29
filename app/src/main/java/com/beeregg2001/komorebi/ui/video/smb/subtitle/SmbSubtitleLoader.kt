@@ -1,8 +1,8 @@
 package com.beeregg2001.komorebi.ui.video.smb.subtitle
 
-import com.beeregg2001.komorebi.ui.video.smb.SmbDirectoryReader
-import com.beeregg2001.komorebi.ui.video.smb.player.SmbContextBuilder
-import com.beeregg2001.komorebi.viewmodel.SmbServer
+import com.beeregg2001.komorebi.data.smb.SmbDirectoryReader
+import com.beeregg2001.komorebi.data.smb.SmbContextBuilder
+import com.beeregg2001.komorebi.data.smb.SmbServer
 import jcifs.smb.SmbFile
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext

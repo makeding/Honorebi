@@ -65,7 +65,6 @@ import com.beeregg2001.komorebi.common.safeRequestFocus
 import com.beeregg2001.komorebi.common.safeRequestFocusWithRetry
 import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinVodItem
 import com.beeregg2001.komorebi.ui.components.LocalShowToast
-import com.beeregg2001.komorebi.ui.home.components.JellyfinItemActionDialog
 import com.beeregg2001.komorebi.ui.theme.KomorebiTheme
 import com.beeregg2001.komorebi.viewmodel.JellyfinLibraryBackAction
 import com.beeregg2001.komorebi.viewmodel.JellyfinLibraryEntry

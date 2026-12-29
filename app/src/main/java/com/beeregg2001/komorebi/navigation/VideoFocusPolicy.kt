@@ -1,9 +1,11 @@
-package com.beeregg2001.komorebi.ui.home
+package com.beeregg2001.komorebi.navigation
 
 /**
  * Keeps the Video tab's restore decision independent from Compose attachment.
  * The caller scrolls the owning row before requesting the keyed card.
  */
+internal enum class VideoBannerFocus { RECORDINGS, ON_AIR, SMB, JELLYFIN }
+
 internal enum class VideoFocusRow { RECENT, HISTORY, JELLYFIN }
 
 internal data class VideoCardFocus(

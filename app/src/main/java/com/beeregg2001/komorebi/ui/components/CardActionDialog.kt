@@ -1,6 +1,6 @@
 @file:OptIn(ExperimentalTvMaterial3Api::class, ExperimentalComposeUiApi::class)
 
-package com.beeregg2001.komorebi.ui.home.components
+package com.beeregg2001.komorebi.ui.components
 import androidx.compose.ui.res.stringResource
 import com.beeregg2001.komorebi.R
 
@@ -57,24 +57,19 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import com.beeregg2001.komorebi.common.safeRequestFocusWithRetry
-import com.beeregg2001.komorebi.ui.components.DialogActionButton
-import com.beeregg2001.komorebi.ui.components.DialogActionRole
-import com.beeregg2001.komorebi.ui.components.DialogBackdropScrim
-import com.beeregg2001.komorebi.ui.components.ThemedDialogSurface
-import com.beeregg2001.komorebi.ui.components.ignoreUnpairedConfirmKeyUp
 import com.beeregg2001.komorebi.ui.theme.KomorebiTheme
 import com.beeregg2001.komorebi.ui.theme.TvCardFocusBorderWidth
 import com.beeregg2001.komorebi.ui.theme.TvCardRadiusListRow
 import kotlinx.coroutines.delay
 
-enum class HomeActionRole { PRIMARY, DEFAULT, DESTRUCTIVE }
+enum class CardActionRole { PRIMARY, DEFAULT, DESTRUCTIVE }
 
-data class HomeActionItem(
+data class CardActionItem(
     val id: String,
     val label: String,
     val subtitle: String? = null,
     val icon: ImageVector,
-    val role: HomeActionRole = HomeActionRole.DEFAULT,
+    val role: CardActionRole = CardActionRole.DEFAULT,
     val onClick: () -> Unit,
 )
 
@@ -83,10 +78,10 @@ data class HomeActionItem(
  * Guards against unpaired KeyUp from long-pressing DPAD_CENTER/ENTER and owns Back dismissal.
  */
 @Composable
-fun HomeActionDialog(
+fun CardActionDialog(
     title: String,
     subtitle: String? = null,
-    actions: List<HomeActionItem>,
+    actions: List<CardActionItem>,
     onDismiss: () -> Unit,
 ) {
     val colors = KomorebiTheme.colors
@@ -96,7 +91,7 @@ fun HomeActionDialog(
 
     LaunchedEffect(title, actions.size) {
         delay(80)
-        initialFocusRequester.safeRequestFocusWithRetry("HomeActionDialog")
+        initialFocusRequester.safeRequestFocusWithRetry("CardActionDialog")
     }
 
     Dialog(
@@ -221,7 +216,7 @@ fun HomeActionDialog(
 
 @Composable
 private fun HomeActionOptionRow(
-    item: HomeActionItem,
+    item: CardActionItem,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -230,8 +225,8 @@ private fun HomeActionOptionRow(
     val isFocused by interactionSource.collectIsFocusedAsState()
     val shape = RoundedCornerShape(TvCardRadiusListRow)
 
-    val isPrimary = item.role == HomeActionRole.PRIMARY
-    val isDestructive = item.role == HomeActionRole.DESTRUCTIVE
+    val isPrimary = item.role == CardActionRole.PRIMARY
+    val isDestructive = item.role == CardActionRole.DESTRUCTIVE
 
     val containerColor = when {
         isPrimary -> colors.accentSoft
