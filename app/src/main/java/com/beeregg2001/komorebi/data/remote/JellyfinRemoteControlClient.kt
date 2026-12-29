@@ -58,8 +58,14 @@ class JellyfinRemoteControlClient @Inject constructor(
     val commands = commandsMutable.asSharedFlow()
     private val connectionsMutable = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     val connections = connectionsMutable.asSharedFlow()
+    private val startLock = Any()
+    @Volatile
+    private var connectionJob: Job? = null
 
-    fun start(scope: CoroutineScope) = scope.launch(Dispatchers.IO) {
+    fun start(scope: CoroutineScope): Job = synchronized(startLock) {
+        val existing = connectionJob
+        if (existing?.isActive == true) return existing
+        val launched = scope.launch(Dispatchers.IO) {
         combine(
             settings.jellyfinSettings,
             settings.cloudflareAccessConfiguration,
@@ -152,5 +158,9 @@ class JellyfinRemoteControlClient @Inject constructor(
                 withContext(Dispatchers.IO) { delay(3_000) }
             }
         }
+        }
+        connectionJob = launched
+        launched
+    }
     }
 }

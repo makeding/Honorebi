@@ -30,6 +30,10 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import com.beeregg2001.komorebi.BuildConfig
 import com.beeregg2001.komorebi.data.DataBroadcastingSettings
 import com.beeregg2001.komorebi.data.model.Channel
@@ -278,6 +282,14 @@ fun B24DataBroadcastingWebViewOverlay(
     cachedAllowExternalNetwork.set(settings.allowExternalNetwork)
     cachedReceiverInfoJson.set(buildReceiverInfoJson(settings))
 
+    val lifecycleOwner = LocalLifecycleOwner.current
+    LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) {
+        webViewRef.value?.onPause()
+    }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        webViewRef.value?.onResume()
+    }
+
     key(rendererGeneration, settings.allowExternalNetwork, settings.zipcode, settings.prefectureCode) {
         val bridgeRef = remember { mutableStateOf<B24JavascriptBridge?>(null) }
         AndroidView(
@@ -373,6 +385,7 @@ fun B24DataBroadcastingWebViewOverlay(
     }
 
     LaunchedEffect(
+        lifecycleOwner,
         shellReady,
         rendererGeneration,
         konomiBaseUrl,
@@ -385,90 +398,92 @@ fun B24DataBroadcastingWebViewOverlay(
     ) {
         if (!shellReady) return@LaunchedEffect
         val serviceId = channel.serviceId ?: return@LaunchedEffect
-        val webView = webViewRef.value ?: return@LaunchedEffect
         if (konomiBaseUrl.isBlank()) return@LaunchedEffect
 
-        val startPayload = JSONObject().apply {
-            put("serviceId", serviceId)
-            put("networkId", channel.networkId ?: JSONObject.NULL)
-            put("transportStreamId", channel.transportStreamId ?: JSONObject.NULL)
-            put("rawTs", false)
-            put("userVisible", isUserVisible)
-        }
-        webView.evaluateJavascript(
-            "window.aribb24?.start?.(${JSONObject.quote(startPayload.toString())})",
-            null,
-        )
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            val webView = webViewRef.value ?: return@repeatOnLifecycle
+            val startPayload = JSONObject().apply {
+                put("serviceId", serviceId)
+                put("networkId", channel.networkId ?: JSONObject.NULL)
+                put("transportStreamId", channel.transportStreamId ?: JSONObject.NULL)
+                put("rawTs", false)
+                put("userVisible", isUserVisible)
+            }
+            webView.evaluateJavascript(
+                "window.aribb24?.start?.(${JSONObject.quote(startPayload.toString())})",
+                null,
+            )
 
-        val streamUrl = buildB24StreamUrl(
-            konomiBaseUrl = konomiBaseUrl,
-            displayChannelId = channel.displayChannelId,
-            apiQuality = apiQuality,
-        )
-        val myGeneration = streamGeneration.incrementAndGet()
-        val mainHandler = Handler(Looper.getMainLooper())
-        val call = httpClient.newCall(Request.Builder().url(streamUrl).get().build())
-        val cancelHandle = coroutineContext[Job]?.invokeOnCompletion { call.cancel() }
+            val streamUrl = buildB24StreamUrl(
+                konomiBaseUrl = konomiBaseUrl,
+                displayChannelId = channel.displayChannelId,
+                apiQuality = apiQuality,
+            )
+            val myGeneration = streamGeneration.incrementAndGet()
+            val mainHandler = Handler(Looper.getMainLooper())
+            val call = httpClient.newCall(Request.Builder().url(streamUrl).get().build())
+            val cancelHandle = coroutineContext[Job]?.invokeOnCompletion { call.cancel() }
 
-        try {
-            withContext(Dispatchers.IO) {
-                call.execute().use { response ->
-                    if (!response.isSuccessful) {
-                        Log.w(B24_TAG, "PSI stream returned HTTP ${response.code} for $streamUrl")
-                        return@use
-                    }
-                    val input = response.body.byteStream()
-                    val readBuf = ByteArray(8 * 1024)
-                    val pending = ByteArrayOutputStream(B24_CHUNK_FLUSH_BYTES)
-                    var lastFlushMs = System.currentTimeMillis()
-
-                    fun flushPending() {
-                        if (pending.size() == 0) return
-                        if (streamGeneration.get() != myGeneration) {
-                            pending.reset()
-                            return
+            try {
+                withContext(Dispatchers.IO) {
+                    call.execute().use { response ->
+                        if (!response.isSuccessful) {
+                            Log.w(B24_TAG, "PSI stream returned HTTP ${response.code} for $streamUrl")
+                            return@use
                         }
-                        val encoded = Base64.encodeToString(pending.toByteArray(), Base64.NO_WRAP)
-                        pending.reset()
-                        lastFlushMs = System.currentTimeMillis()
-                        val port = dataPortRef.get()
-                        if (port != null) {
-                            if (streamGeneration.get() != myGeneration) return
-                            runCatching { port.postMessage(WebMessage(encoded)) }
-                                .onFailure { Log.w(B24_TAG, "WebMessagePort post failed", it) }
-                        } else {
-                            mainHandler.post {
-                                if (streamGeneration.get() != myGeneration) return@post
-                                webViewRef.value?.evaluateJavascript(
-                                    "window.aribb24?.pushChunkBase64?.(${JSONObject.quote(encoded)})",
-                                    null,
-                                )
+                        val input = response.body.byteStream()
+                        val readBuf = ByteArray(8 * 1024)
+                        val pending = ByteArrayOutputStream(B24_CHUNK_FLUSH_BYTES)
+                        var lastFlushMs = System.currentTimeMillis()
+
+                        fun flushPending() {
+                            if (pending.size() == 0) return
+                            if (streamGeneration.get() != myGeneration) {
+                                pending.reset()
+                                return
+                            }
+                            val encoded = Base64.encodeToString(pending.toByteArray(), Base64.NO_WRAP)
+                            pending.reset()
+                            lastFlushMs = System.currentTimeMillis()
+                            val port = dataPortRef.get()
+                            if (port != null) {
+                                if (streamGeneration.get() != myGeneration) return
+                                runCatching { port.postMessage(WebMessage(encoded)) }
+                                    .onFailure { Log.w(B24_TAG, "WebMessagePort post failed", it) }
+                            } else {
+                                mainHandler.post {
+                                    if (streamGeneration.get() != myGeneration) return@post
+                                    webViewRef.value?.evaluateJavascript(
+                                        "window.aribb24?.pushChunkBase64?.(${JSONObject.quote(encoded)})",
+                                        null,
+                                    )
+                                }
                             }
                         }
-                    }
 
-                    while (isActive && streamGeneration.get() == myGeneration) {
-                        val read = input.read(readBuf)
-                        if (read <= 0) break
-                        pending.write(readBuf, 0, read)
-                        val now = System.currentTimeMillis()
-                        if (pending.size() >= B24_CHUNK_FLUSH_BYTES || now - lastFlushMs >= B24_CHUNK_FLUSH_MS) {
-                            flushPending()
+                        while (isActive && streamGeneration.get() == myGeneration) {
+                            val read = input.read(readBuf)
+                            if (read <= 0) break
+                            pending.write(readBuf, 0, read)
+                            val now = System.currentTimeMillis()
+                            if (pending.size() >= B24_CHUNK_FLUSH_BYTES || now - lastFlushMs >= B24_CHUNK_FLUSH_MS) {
+                                flushPending()
+                            }
                         }
+                        flushPending()
                     }
-                    flushPending()
                 }
+            } catch (ex: CancellationException) {
+                throw ex
+            } catch (ex: Exception) {
+                if (isActive) {
+                    Log.w(B24_TAG, "PSI stream interrupted for ${channel.displayChannelId}: ${ex.message}")
+                }
+            } finally {
+                cancelHandle?.dispose()
+                call.cancel()
+                mainHandler.removeCallbacksAndMessages(null)
             }
-        } catch (ex: CancellationException) {
-            throw ex
-        } catch (ex: Exception) {
-            if (isActive) {
-                Log.w(B24_TAG, "PSI stream interrupted for ${channel.displayChannelId}: ${ex.message}")
-            }
-        } finally {
-            cancelHandle?.dispose()
-            call.cancel()
-            mainHandler.removeCallbacksAndMessages(null)
         }
     }
 

@@ -3,6 +3,9 @@ package com.beeregg2001.komorebi.ui.video.player
 import android.util.Log
 import androidx.compose.runtime.*
 import androidx.compose.runtime.snapshots.SnapshotStateList
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import com.beeregg2001.komorebi.data.jikkyo.JikkyoClient
 import com.beeregg2001.komorebi.data.model.ArchivedComment
 import com.beeregg2001.komorebi.data.model.RecordedProgram
@@ -36,7 +39,9 @@ internal fun rememberRecordedComments(
     fence: RecordedPlaybackFence,
     viewModel: VideoPlayerViewModel,
     onShowToast: (String) -> Unit,
+    isActiveSession: Boolean = true,
 ): SnapshotStateList<ArchivedComment> {
+    val lifecycleOwner = LocalLifecycleOwner.current
     val videoId = program.recordedVideo.id
     val comments = remember(videoId, fence.identity) { mutableStateListOf<ArchivedComment>() }
     val keys = remember(comments) { HashSet<String>() }
@@ -49,67 +54,72 @@ internal fun rememberRecordedComments(
     SideEffect {
         if (program.isRecording || program.recordedVideo.status == "Recording") wasChase = true
     }
-    LaunchedEffect(videoId, fence.identity, wasChase) {
+    LaunchedEffect(lifecycleOwner, videoId, fence.identity, wasChase, isActiveSession) {
+        if (!isActiveSession) return@LaunchedEffect
         var reportedFailure = false
-        refreshRecordedComments(
-            keepRefreshing = { wasChase },
-            accepts = fence::accepts,
-            fetch = { viewModel.fetchRecordedComments(videoId) },
-            merge = { incoming ->
-                reportedFailure = false
-                appendUniqueArchivedComments(comments, keys, incoming)
-                Log.i("RecordedComments", "Archive merged: video=$videoId received=${incoming.size} total=${comments.size}")
-            },
-            onFailure = { error ->
-                Log.w("RecordedComments", "Archive request failed: video=$videoId", error)
-                if (!reportedFailure) {
-                    currentToast((error.message ?: "実況コメントを取得できませんでした。接続を確認してください。") + " 自動で再試行します。")
-                    reportedFailure = true
-                }
-            },
-        )
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            refreshRecordedComments(
+                keepRefreshing = { wasChase },
+                accepts = fence::accepts,
+                fetch = { viewModel.fetchRecordedComments(videoId) },
+                merge = { incoming ->
+                    reportedFailure = false
+                    appendUniqueArchivedComments(comments, keys, incoming)
+                    Log.i("RecordedComments", "Archive merged: video=$videoId received=${incoming.size} total=${comments.size}")
+                },
+                onFailure = { error ->
+                    Log.w("RecordedComments", "Archive request failed: video=$videoId", error)
+                    if (!reportedFailure) {
+                        currentToast((error.message ?: "実況コメントを取得できませんでした。接続を確認してください。") + " 自動で再試行します。")
+                        reportedFailure = true
+                    }
+                },
+            )
+        }
     }
     val recordingStart = program.recordingStartUnixOrNull()
-    LaunchedEffect(videoId, fence.identity, wasChase, recordingStart, program.channel?.id) {
-        if (!wasChase || recordingStart == null) return@LaunchedEffect
-        var watchUrl: String? = null
-        while (isActive && fence.accepts() && watchUrl == null) {
-            watchUrl = viewModel.getChaseJikkyoWatchSessionUrl(currentProgram)
-            if (watchUrl == null) delay(30_000L)
-        }
-        if (!fence.accepts() || watchUrl == null) return@LaunchedEffect
-        val pending = Channel<ArchivedComment>(256)
-        val client = JikkyoClient(watchUrl)
-        val consumer = launch {
+    LaunchedEffect(lifecycleOwner, videoId, fence.identity, wasChase, recordingStart, program.channel?.id, isActiveSession) {
+        if (!isActiveSession || !wasChase || recordingStart == null) return@LaunchedEffect
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            var watchUrl: String? = null
+            while (isActive && fence.accepts() && watchUrl == null) {
+                watchUrl = viewModel.getChaseJikkyoWatchSessionUrl(currentProgram)
+                if (watchUrl == null) delay(30_000L)
+            }
+            if (!fence.accepts() || watchUrl == null) return@repeatOnLifecycle
+            val pending = Channel<ArchivedComment>(256)
+            val client = JikkyoClient(watchUrl)
+            val consumer = launch {
+                try {
+                    for (first in pending) {
+                        val batch = arrayListOf(first)
+                        delay(250L)
+                        while (batch.size < 256) {
+                            batch.add(pending.tryReceive().getOrNull() ?: break)
+                        }
+                        if (!fence.accepts()) return@launch
+                        appendUniqueArchivedComments(comments, keys, batch)
+                        Log.i("RecordedComments", "WS merged: video=$videoId received=${batch.size} total=${comments.size}")
+                    }
+                } finally {
+                    pending.cancel()
+                }
+            }
             try {
-                for (first in pending) {
-                    val batch = arrayListOf(first)
-                    delay(250L)
-                    while (batch.size < 256) {
-                        batch.add(pending.tryReceive().getOrNull() ?: break)
+                client.startChase(recordingStart.toDouble()) { raw ->
+                    if (fence.accepts()) {
+                        parseChaseWsArchivedComment(raw, recordingStart)?.let {
+                            try { pending.send(it) } catch (_: ClosedSendChannelException) { }
+                        }
                     }
-                    if (!fence.accepts()) return@launch
-                    appendUniqueArchivedComments(comments, keys, batch)
-                    Log.i("RecordedComments", "WS merged: video=$videoId received=${batch.size} total=${comments.size}")
                 }
+                awaitCancellation()
             } finally {
+                // Release a socket callback blocked by backpressure before cancelling its connection.
                 pending.cancel()
+                client.stop()
+                consumer.cancel()
             }
-        }
-        try {
-            client.startChase(recordingStart.toDouble()) { raw ->
-                if (fence.accepts()) {
-                    parseChaseWsArchivedComment(raw, recordingStart)?.let {
-                        try { pending.send(it) } catch (_: ClosedSendChannelException) { }
-                    }
-                }
-            }
-            awaitCancellation()
-        } finally {
-            // Release a socket callback blocked by backpressure before cancelling its connection.
-            pending.cancel()
-            client.stop()
-            consumer.cancel()
         }
     }
     return comments

@@ -830,7 +830,8 @@ fun LivePlayerScreen(
                 isFocusEnabled = !isPiPMode && !isMiniListOpen && !isSubMenuOpen && ps.crop.mode == PlayerCropMode.HIDDEN,
             )
         } else {
-            if (isDataBroadcastingActive && isB60Channel) {
+            val isDataBroadcastingLifecycleActive = isDeviceInteractive && !hasStoppedByLifecycle
+            if (isDataBroadcastingLifecycleActive && isDataBroadcastingActive && isB60Channel) {
                 DataBroadcastingWebViewOverlay(
                     store = livePlayerViewModel.dataBroadcastingStore,
                     channel = currentChannelItem,
@@ -855,7 +856,7 @@ fun LivePlayerScreen(
                         .alpha(if (isDataBroadcastingBlank) 0f else 1f)
                         .zIndex(1f)
                 )
-            } else if (isB24Channel && (isDataBroadcastingActive || isB24PreloadReady)) {
+            } else if (isDataBroadcastingLifecycleActive && isB24Channel && (isDataBroadcastingActive || isB24PreloadReady)) {
                 B24DataBroadcastingWebViewOverlay(
                     httpClient = livePlayerViewModel.dataBroadcastingHttpClient,
                     konomiBaseUrl = konomiBaseUrl,

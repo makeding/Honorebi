@@ -29,6 +29,10 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import com.beeregg2001.komorebi.BuildConfig
 import com.beeregg2001.komorebi.data.DataBroadcastingSettings
 import com.beeregg2001.komorebi.data.model.Channel
@@ -191,12 +195,22 @@ fun DataBroadcastingWebViewOverlay(
     cachedAllowExternalNetwork.set(settings.allowExternalNetwork)
     cachedReceiverInfoJson.set(buildReceiverInfoJson(settings))
 
-    LaunchedEffect(Unit) {
-        while (true) {
-            cachedCurrentMediaTimeMillis.set(
-                (latestCurrentMediaTimeSeconds.invoke() * 1000.0).roundToLong()
-            )
-            delay(500)
+    val lifecycleOwner = LocalLifecycleOwner.current
+    LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) {
+        webViewRef.value?.onPause()
+    }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        webViewRef.value?.onResume()
+    }
+
+    LaunchedEffect(lifecycleOwner) {
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                cachedCurrentMediaTimeMillis.set(
+                    (latestCurrentMediaTimeSeconds.invoke() * 1000.0).roundToLong()
+                )
+                delay(500)
+            }
         }
     }
 

@@ -349,7 +349,11 @@ internal fun RecordedPlayerScreen(
 
 
     val allComments = rememberRecordedComments(
-        currentProgram, recordedPlaybackFence, videoPlayerViewModel, onShowToast
+        program = currentProgram,
+        fence = recordedPlaybackFence,
+        viewModel = videoPlayerViewModel,
+        onShowToast = onShowToast,
+        isActiveSession = isDeviceInteractive,
     )
     val isEmulator =
         remember { Build.FINGERPRINT.startsWith("generic") || Build.MODEL.contains("google_sdk") }
