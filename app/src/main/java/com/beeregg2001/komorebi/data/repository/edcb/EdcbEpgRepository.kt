@@ -57,7 +57,8 @@ class EdcbEpgRepository @Inject constructor(
                     jikkyo_force = 0,
                     is_subchannel = isSubChannel,
                     is_radiochannel = false,
-                    is_watchable = true
+                    is_watchable = true,
+                    capabilities = com.beeregg2001.komorebi.data.model.ChannelCapabilities(liveStream = true, recording = true),
                 )
 
                 val svcEvents = eventsByService["${svc.onid}_${svc.tsid}_${svc.sid}"] ?: emptyList()

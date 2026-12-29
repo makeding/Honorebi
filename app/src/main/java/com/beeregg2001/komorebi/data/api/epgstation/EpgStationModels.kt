@@ -433,7 +433,7 @@ object EpgStationDataMapper {
                     type = ch.channelType,
                     name = ch.name,
                     is_watchable = true,
-                    capabilities = ChannelCapabilities(liveStream = true),
+                    capabilities = ChannelCapabilities(liveStream = true, recording = true),
                 )
                 val epgPrograms = schedule.programs
                     .sortedBy { it.startAt }

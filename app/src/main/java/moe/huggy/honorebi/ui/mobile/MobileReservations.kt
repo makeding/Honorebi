@@ -165,7 +165,8 @@ internal fun ProgrammeDialog(
                     }
                 }
                 if (canReserve && upcoming && !program.source.equals("Jellyfin", true) &&
-                    (channel?.capabilities?.recording == true || station?.capabilities?.recording == true || item != null)) {
+                    (channel?.capabilities?.recording == true || station?.capabilities?.recording == true ||
+                        (channel == null && program.source == "Broadcast") || item != null)) {
                     OutlinedButton(onClick = { page = 1 }) { Text(stringResource(if (item == null) R.string.mobile_record else R.string.mobile_edit)) }
                     TextButton(onClick = { page = 2 }) { Text(stringResource(R.string.mobile_rules)) }
                 }

@@ -193,7 +193,7 @@ private fun MobileContent(
                     is PlaybackOpenResult.Recording -> {
                         if (!playback.session.beginRecordedSwitch(result.program, result.positionMs, PlaybackSwitchReason.RemoteOpen)) {
                             playback.enterRecorded(result.program, result.positionMs)
-                        }
+                        } else playback.exitMiniPlayer()
                     }
                     is PlaybackOpenResult.Failed -> root.showToast(
                         playbackOpenFailureToast(context.getString(playbackOpenFailureMessage(request)), result.code)
