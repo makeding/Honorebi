@@ -6,7 +6,6 @@ import moe.huggy.honorebi.media.live.LivePlaybackSession
 import com.beeregg2001.komorebi.media.session.shouldPausePlaybackForLifecycle
 
 import android.os.Build
-import android.os.PowerManager
 import android.util.Log
 import androidx.annotation.OptIn
 import androidx.annotation.RequiresApi
@@ -44,7 +43,7 @@ internal fun LiveLifecycleRecoveryEffects(
     isScreenOff: Boolean,
     onScreenOffChange: (Boolean) -> Unit,
     keepPlayingInBackground: Boolean,
-    powerManager: PowerManager?,
+    powerAllowed: () -> Boolean,
     lifecycleOwner: LifecycleOwner,
     commentWordCounterEnabled: Boolean,
     jikkyoWordCounter: JikkyoWordCounter,
@@ -71,7 +70,7 @@ internal fun LiveLifecycleRecoveryEffects(
 
     fun resumeLiveIfStopped(reason: String) {
         if (liveSession.resumeAfterLifecycle(
-                interactive = powerManager?.isInteractive != false,
+                interactive = powerAllowed(),
                 started = lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED),
             )
         ) {
@@ -114,7 +113,7 @@ internal fun LiveLifecycleRecoveryEffects(
                 currentOnCancelPendingActions()
             }
             if (event == Lifecycle.Event.ON_PAUSE) {
-                if (powerManager?.isInteractive == false) {
+                if (!powerAllowed()) {
                     Log.i(
                         tag,
                         "Live screen lifecycle ON_PAUSE standby: releasing players for channel=${currentChannelItem.displayChannelId}"
@@ -122,7 +121,7 @@ internal fun LiveLifecycleRecoveryEffects(
                     liveSession.stopForLifecycle("lifecycle_on_pause_standby")
                 }
             } else if (event == Lifecycle.Event.ON_STOP) {
-                val isStandby = powerManager?.isInteractive == false
+                val isStandby = !powerAllowed()
                 if (!shouldPausePlaybackForLifecycle(!isStandby, false, currentKeepPlayingInBackground, true)) {
                     Log.i(
                         tag,

@@ -6,7 +6,6 @@ import moe.huggy.honorebi.media.live.LivePlaybackSession
 import com.beeregg2001.komorebi.media.session.shouldPausePlaybackForLifecycle
 
 import android.os.Build
-import android.os.PowerManager
 import android.util.Log
 import androidx.annotation.OptIn
 import androidx.annotation.RequiresApi
@@ -65,7 +64,7 @@ internal fun LivePlaybackControlEffects(
     isDeviceInteractive: Boolean,
     keepPlayingInBackground: Boolean,
     hasStoppedByLifecycle: Boolean,
-    powerManager: PowerManager?,
+    powerAllowed: () -> Boolean,
     lifecycleOwner: LifecycleOwner,
     isSubtitleEnabled: Boolean,
     lastChannelIdForSwitchHint: String,
@@ -80,7 +79,7 @@ internal fun LivePlaybackControlEffects(
     val currentOnShowToast by rememberUpdatedState(onShowToast)
 
     fun playbackBlocked() = shouldPausePlaybackForLifecycle(
-        interactive = isDeviceInteractive && powerManager?.isInteractive != false,
+        interactive = isDeviceInteractive && powerAllowed(),
         started = lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED),
         keepPlaying = currentKeepPlayingInBackground,
         pauseOnStandby = true,

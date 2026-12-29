@@ -14,17 +14,26 @@ import androidx.media3.common.Player
 import com.beeregg2001.komorebi.media.LocalBackgroundAudioPlaybackEnabled
 import com.beeregg2001.komorebi.media.LocalDeviceInteractive
 
+/** TV standby always wins. Only the mobile audio setting permits playback with the screen locked. */
+@Composable
+internal fun rememberPlaybackPowerAllowed(): () -> Boolean {
+    val context = LocalContext.current
+    val power = remember(context) { context.getSystemService(PowerManager::class.java) }
+    val mobile = moe.huggy.honorebi.ui.mobile.LocalMobilePlayer.current != null
+    val audio by rememberUpdatedState(LocalBackgroundAudioPlaybackEnabled.current)
+    return remember(power, mobile) { { (mobile && audio) || power.isInteractive } }
+}
+
 @Composable
 internal fun EnforcePlaybackLifecycle(player: Player, pauseOnStandby: Boolean = true) {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    val context = LocalContext.current
-    val powerManager = remember(context) { context.getSystemService(PowerManager::class.java) }
+    val powerAllowed = rememberPlaybackPowerAllowed()
     val keepPlaying by rememberUpdatedState(LocalBackgroundAudioPlaybackEnabled.current)
     val interactive = LocalDeviceInteractive.current
 
-    DisposableEffect(player, lifecycle, powerManager, pauseOnStandby) {
+    DisposableEffect(player, lifecycle, powerAllowed, pauseOnStandby) {
         val guard = PlaybackLifecycleGuard(
-            player, lifecycle, { powerManager.isInteractive }, { keepPlaying }, pauseOnStandby,
+            player, lifecycle, powerAllowed, { keepPlaying }, pauseOnStandby,
         )
         onDispose { guard.close() }
     }

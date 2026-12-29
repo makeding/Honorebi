@@ -1,5 +1,7 @@
 package moe.huggy.honorebi.ui.mobile
 
+import android.content.pm.PackageManager
+import android.os.Build
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -13,12 +15,15 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.core.os.LocaleListCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.beeregg2001.komorebi.R
+import com.beeregg2001.komorebi.data.BackgroundPlaybackMode
+import com.beeregg2001.komorebi.data.ConnectionSource
 import com.beeregg2001.komorebi.data.ConnectionSourceSettings
 import com.beeregg2001.komorebi.data.profile.UserProfile
 import com.beeregg2001.komorebi.ui.theme.AppTheme
@@ -33,8 +38,14 @@ internal fun MobileSettings(
     onSaved: () -> Unit,
 ) {
     val theme = KomorebiTheme.theme
-    var editing by rememberSaveable { mutableStateOf(false) }
+    var editing by rememberSaveable { mutableStateOf<String?>(null) }
     val backend by settings.backendType.collectAsStateWithLifecycle()
+    val features by settings.deepTvFeatureSettings.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val pipSupported = remember(context) {
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+            context.packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)
+    }
     val language = AppCompatDelegate.getApplicationLocales().toLanguageTags()
     val languages = listOf(
         "" to stringResource(R.string.setting_language_system),
@@ -57,12 +68,19 @@ internal fun MobileSettings(
                         val ready by settings.isSettingsInitialized.collectAsStateWithLifecycle()
                         Text(if (ready) backend else stringResource(R.string.appstrings_settings_value_unset))
                     },
-                    modifier = Modifier.clickable { editing = true },
+                    modifier = Modifier.clickable { editing = backend },
                 )
             }
             if (profile.isGuest) {
                 Text(stringResource(R.string.profile_guest_settings_readonly))
             } else {
+                MobileAccounts(settings, profile) { editing = ConnectionSource.KONOMITV.backend }
+                val modes = BackgroundPlaybackMode.entries.filter { pipSupported || it != BackgroundPlaybackMode.PIP }
+                val current = features.backgroundPlaybackMode.takeIf { it in modes } ?: BackgroundPlaybackMode.OFF
+                OptionMenu(
+                    stringResource(R.string.setting_text_281da7dce794), stringResource(current.labelRes),
+                    modes.map { it.name to stringResource(it.labelRes) },
+                ) { settings.setBackgroundPlaybackMode(BackgroundPlaybackMode.valueOf(it)) }
                 OptionMenu(
                     stringResource(R.string.appstrings_settings_item_app_theme), stringResource(theme.label),
                     themes.map { it.name to stringResource(it.label) }, settings::updateAppTheme,
@@ -75,9 +93,9 @@ internal fun MobileSettings(
             }
         }
     }
-    if (editing && profile.isOwner) {
-        NetworkSourceEditor(settings, backend, onDismiss = { editing = false }, onSaved = {
-            editing = false
+    editing?.takeIf { profile.isOwner }?.let { source ->
+        NetworkSourceEditor(settings, source, onDismiss = { editing = null }, onSaved = {
+            editing = null
             onSaved()
         })
     }
@@ -142,6 +160,11 @@ private fun NetworkSourceEditor(
                     stringResource(R.string.setting_text_38c8f72777e6), source.label,
                     sources.map { it.id to it.label },
                 ) { selected = it; error = null }
+                if (source.id == ConnectionSource.KONOMITV.backend && !saving) {
+                    MobileServerDiscovery("HONOMITV") { server ->
+                        change(source.copy(host = server.address, port = server.port.toString()))
+                    }
+                }
                 OutlinedTextField(
                     source.host, { change(source.copy(host = it)) }, singleLine = true,
                     enabled = !saving, label = { Text(stringResource(R.string.appstrings_settings_item_address)) },
@@ -152,6 +175,12 @@ private fun NetworkSourceEditor(
                     enabled = !saving, label = { Text(stringResource(R.string.appstrings_settings_item_port)) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 )
+                source.httpPort?.let { httpPort ->
+                    OutlinedTextField(
+                        httpPort, { change(source.copy(httpPort = it)) }, singleLine = true, enabled = !saving,
+                        label = { Text("HTTP / HTTPS") },
+                    )
+                }
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             }
         },

@@ -23,6 +23,7 @@ import com.beeregg2001.komorebi.R
 import com.beeregg2001.komorebi.data.model.Channel
 import com.beeregg2001.komorebi.data.model.RecordedProgram
 import com.beeregg2001.komorebi.ui.components.HonorebiMark
+import com.beeregg2001.komorebi.ui.components.isPlayableForBrowse
 import com.beeregg2001.komorebi.ui.live.logoUrlFor
 import com.beeregg2001.komorebi.viewmodel.ChannelViewModel
 
@@ -102,8 +103,7 @@ internal fun MobileCatalogue(
                 }
             } else {
                 items(recent, key = { it.id }) { program ->
-                    val playable = program.isRecording || program.recordedVideo.status == "Recording" ||
-                        program.recordedVideo.hasKeyFrames != false
+                    val playable = program.isPlayableForBrowse()
                     ListItem(
                         modifier = Modifier.clickable(enabled = playable) { onRecording(program) },
                         headlineContent = { Text(program.title) },

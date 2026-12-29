@@ -3,7 +3,8 @@
 package moe.huggy.honorebi.ui.mobile
 
 import android.widget.Toast
-import androidx.activity.compose.BackHandler
+import com.beeregg2001.komorebi.data.BackgroundPlaybackMode
+import com.beeregg2001.komorebi.data.model.RecordedProgram
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -33,6 +34,10 @@ import moe.huggy.honorebi.ui.display.MobileDisplayHost
 @Composable
 internal fun MobileRootScreen(
     deepLinkRequests: Flow<PlaybackOpenRequest>,
+    isInOsPip: Boolean,
+    dismissPip: Flow<Unit>,
+    onPipState: (Boolean, Boolean, Boolean, Boolean) -> Unit,
+    onPipActions: (() -> Unit, (Long) -> Unit) -> Unit,
     showTvPrompt: Boolean,
     onTvPromptResult: (Boolean) -> Unit,
     settings: SettingsViewModel = hiltViewModel(),
@@ -63,14 +68,17 @@ internal fun MobileRootScreen(
                         }
                     },
                 )
-                else -> MobileDisplayHost(promptBlocked = showTvPrompt) {
+                else -> MobileDisplayHost(promptBlocked = showTvPrompt || isInOsPip) {
                     MobileProfileGate(hiltViewModel()) { profile ->
-                        MobileContent(settings, profile, ready.isSettingsInitialized, deepLinkRequests)
+                        MobileContent(
+                            settings, profile, ready.isSettingsInitialized, deepLinkRequests,
+                            isInOsPip, dismissPip, onPipState, onPipActions,
+                        )
                     }
                 }
             }
         }
-        if (showTvPrompt) {
+        if (showTvPrompt && !isInOsPip) {
             AlertDialog(
                 onDismissRequest = { onTvPromptResult(false) },
                 title = { Text(stringResource(R.string.mobile_tv_mode_prompt)) },
@@ -96,6 +104,10 @@ private fun MobileContent(
     profile: UserProfile,
     configured: Boolean,
     deepLinkRequests: Flow<PlaybackOpenRequest>,
+    isInOsPip: Boolean,
+    dismissPip: Flow<Unit>,
+    onPipState: (Boolean, Boolean, Boolean, Boolean) -> Unit,
+    onPipActions: (() -> Unit, (Long) -> Unit) -> Unit,
     channels: ChannelViewModel = hiltViewModel(),
 ) {
     val root = rememberMainRootState()
@@ -104,17 +116,38 @@ private fun MobileContent(
     val context = LocalContext.current
     val revision by settings.dataRefreshRevision.collectAsStateWithLifecycle()
     val wake = rememberAppWakeState(channels::setAppAwake)
-    val network by rememberNetworkConnectionStatus(wake.isAwake, wake.generation, channels::onPhysicalNetworkRestored)
+    var physicalRecovery by remember { mutableStateOf(false) }
+    val network by rememberNetworkConnectionStatus(wake.isAwake, wake.generation) { physicalRecovery = true }
+    val reconnect = remember { NetworkReconnectGate() }
     if (backend == null) return
     val available = configured && backend != "TIF"
-    LaunchedEffect(network.isAvailable) { channels.setNetworkAvailable(network.isAvailable) }
-    LaunchedEffect(available, wake.isAwake, network.isAvailable) {
+    val home: HomeViewModel? = if (available) hiltViewModel() else null
+    LaunchedEffect(available, wake.isAwake, wake.generation, network.isAvailable, physicalRecovery) {
+        channels.setNetworkAvailable(network.isAvailable)
+        val recheck = reconnect.shouldRecheck(network.isAvailable, available, wake.isAwake, wake.generation)
         if (available && wake.isAwake && network.isAvailable) {
-            channels.refreshChannelsIfStale()
+            when {
+                physicalRecovery -> {
+                    physicalRecovery = false
+                    channels.onPhysicalNetworkRestored()
+                    home?.refreshHomeData()
+                }
+                recheck -> {
+                    channels.refreshAfterRecovery()
+                    home?.refreshHomeData()
+                }
+                else -> {
+                    channels.resumeInterruptedRefreshes()
+                    channels.refreshChannelsIfStale()
+                }
+            }
         }
     }
     LaunchedEffect(revision) {
-        if (revision > 0 && available) channels.refreshChannelsForOpen()
+        if (revision > 0 && available) {
+            channels.refreshChannelsForOpen()
+            home?.refreshHomeData()
+        }
     }
     val grouped by channels.groupedChannels.collectAsStateWithLifecycle()
     val onAir = remember(grouped) {
@@ -122,11 +155,18 @@ private fun MobileContent(
             .filterValues { it.isNotEmpty() }
     }
     val recent by channels.recentRecordings.collectAsStateWithLifecycle()
-    val home: HomeViewModel? = if (available) hiltViewModel() else null
     val history = home?.watchHistory?.collectAsStateWithLifecycle()?.value.orEmpty()
     val exclusions by settings.nhkExclusionState.collectAsStateWithLifecycle()
     LaunchedEffect(exclusions) {
         excludeCurrentNHKContent(root, settings.nhkExclusionRepository, onSendIdleState = {})
+    }
+    fun playRecording(program: RecordedProgram) {
+        val position = playbackResumePositionMs(program, history)
+        if (!playback.session.beginRecordedSwitch(program, position, PlaybackSwitchReason.QuickSelect)) {
+            playback.enterRecorded(program, position)
+        } else {
+            playback.exitMiniPlayer()
+        }
     }
     if (available) {
         val recordings: RecordViewModel = hiltViewModel()
@@ -152,31 +192,46 @@ private fun MobileContent(
         }
     }
     LaunchedEffect(root.toastTick) {
-        root.toastMessage?.let { Toast.makeText(context, it, Toast.LENGTH_SHORT).show() }
+        if (!isInOsPip) root.toastMessage?.let { Toast.makeText(context, it, Toast.LENGTH_SHORT).show() }
     }
 
     // Keep the player outside the responsive layout: resizing only remeasures its Surface.
     val navigation = rememberSaveableStateHolder()
     Box(Modifier.fillMaxSize()) {
-        if (!playback.isPlaybackActive || playback.isMiniPlayerMode) {
+        if (!isInOsPip && (!playback.isPlaybackActive || playback.isMiniPlayerMode)) {
             navigation.SaveableStateProvider("catalogue") {
-                MobileScaffold(initial = if (available) MobileDestination.LIVE else MobileDestination.SETTINGS) { page, select ->
+                MobileScaffold(initial = if (available) MobileDestination.HOME else MobileDestination.SETTINGS) { page, select ->
                     when {
-                        page == MobileDestination.SETTINGS -> MobileSettings(settings, profile) { select(MobileDestination.LIVE) }
+                        page == MobileDestination.SETTINGS -> MobileSettings(settings, profile) { select(MobileDestination.HOME) }
                         !available -> MobileMessage(R.string.appstrings_setup_required_message, R.string.onair_open_connection_settings) {
                             select(MobileDestination.SETTINGS)
                         }
+                        page == MobileDestination.HOME && home != null -> MobileHome(
+                            home, channels, settings, onAir, history, recent, network.isAvailable,
+                            onLive = { playback.enterLive(it) }, onRecording = ::playRecording, select = select,
+                        )
                         else -> MobileCatalogue(
                             page = page, channels = channels, grouped = onAir, recent = recent,
                             onLive = { playback.enterLive(it) },
-                            onRecording = { playback.enterRecorded(it, playbackResumePositionMs(it, history)) },
+                            onRecording = ::playRecording,
                         )
                     }
                 }
             }
         }
         if (playback.isPlaybackActive && home != null) {
-            BackHandler { playback.handleBack() }
+            val deepTv by settings.deepTvFeatureSettings.collectAsStateWithLifecycle()
+            val backgroundMode = deepTv.backgroundPlaybackMode
+            val backgroundAudio = backgroundMode == BackgroundPlaybackMode.AUDIO_ONLY
+            var playing by remember { mutableStateOf(false) }
+            var canSeek by remember { mutableStateOf(false) }
+            MainRootOsPipEffects(
+                state = root, homeViewModel = home, defaultSystemChannel = null,
+                isInOsPip = isInOsPip, osPipDismissEvents = dismissPip,
+                isOsPipEligible = true, osPipAutoEnter = backgroundMode == BackgroundPlaybackMode.PIP,
+                effectivePipIsPlaying = playing, systemPlaybackCanSeek = canSeek,
+                onOsPipStateChanged = onPipState,
+            )
             val liveQuality by settings.liveQuality.collectAsStateWithLifecycle()
             val videoQuality by settings.videoQuality.collectAsStateWithLifecycle()
             val timeFormat by settings.timeFormat.collectAsStateWithLifecycle()
@@ -189,21 +244,34 @@ private fun MobileContent(
                 remoteControlClient = remote.client,
                 jellyfinRemoteControlClient = remote.jellyfinClient,
                 sleepTimerManager = remote.sleepTimerManager,
-                isDeviceInteractive = wake.isInteractive,
-                isDeviceInteractiveFlow = wake.isInteractiveFlow,
+                backgroundAudioPlaybackEnabled = backgroundAudio,
+                isDeviceInteractive = wake.isInteractive || backgroundAudio,
+                isBackgroundAudioPlaybackEnabledNow = {
+                    playback.isPlaybackActive && settings.deepTvFeatureSettings.value.backgroundPlaybackMode == BackgroundPlaybackMode.AUDIO_ONLY
+                },
+                currentPlaybackEpochNow = { playback.session.playbackSessionEpoch },
+                currentSeriesIdNow = { playback.recordedPlayback?.program?.seriesId },
+                isPlaybackSwitchingNow = { playback.session.playbackPhase is PlaybackPhase.Switching },
+                onSystemPlaybackSnapshotChanged = { active, seekable -> playing = active; canSeek = seekable },
+                onRegisterTransportActions = { toggle, seek, _ -> onPipActions(toggle, seek) },
+                isDeviceInteractiveFlow = if (backgroundAudio) null else wake.isInteractiveFlow,
             ) {
-                KomorebiTheme(KomorebiTheme.theme) {
-                    MainRootPlaybackHost(
-                        state = root,
-                        data = MainRootPlaybackHostData(onAir, history, recent, liveQuality, videoQuality, timeFormat, network.isAvailable),
-                        channelViewModel = channels,
-                        reserveViewModel = hiltViewModel(),
-                        recordViewModel = hiltViewModel(),
-                        settingsViewModel = settings,
-                        onSaveLastChannel = home::saveLastChannel,
-                        onPlaybackEnded = channels::fetchRecentRecordings,
-                        jellyfinConnections = remote.jellyfinClient.connections,
-                    )
+                MobilePlaybackLayout(playback, channels, onAir, recent, isInOsPip, ::playRecording) {
+                    KomorebiTheme(KomorebiTheme.theme) {
+                        MainRootPlaybackHost(
+                            state = root,
+                            isInOsPip = isInOsPip,
+                            suppressChrome = true,
+                            data = MainRootPlaybackHostData(onAir, history, recent, liveQuality, videoQuality, timeFormat, network.isAvailable),
+                            channelViewModel = channels,
+                            reserveViewModel = hiltViewModel(),
+                            recordViewModel = hiltViewModel(),
+                            settingsViewModel = settings,
+                            onSaveLastChannel = home::saveLastChannel,
+                            onPlaybackEnded = channels::fetchRecentRecordings,
+                            jellyfinConnections = remote.jellyfinClient.connections,
+                        )
+                    }
                 }
             }
         }

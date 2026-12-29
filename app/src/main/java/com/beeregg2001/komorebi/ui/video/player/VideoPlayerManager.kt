@@ -8,7 +8,6 @@ import moe.huggy.honorebi.media.session.RecordedPlaybackLifecycle
 import com.beeregg2001.komorebi.media.session.PlayerErrorRecovery
 
 import com.beeregg2001.komorebi.ui.subtitle.AssTrackRenderer
-import android.os.PowerManager
 import android.util.Log
 import androidx.compose.runtime.Composable
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -315,7 +314,7 @@ fun rememberManagedExoPlayer(
     )
     val currentLifecycle by rememberUpdatedState(lifecycleOwner.lifecycle)
     val isDeviceInteractive = com.beeregg2001.komorebi.media.LocalDeviceInteractive.current
-    val powerManager = remember(context) { context.getSystemService(PowerManager::class.java) }
+    val powerAllowed = rememberPlaybackPowerAllowed()
     val playback = remember(
         scope,
         recordedPlaybackFence.identity,
@@ -403,7 +402,7 @@ fun rememberManagedExoPlayer(
         val playback = RecordedPlaybackLifecycle(
             session = session,
             scope = scope,
-            powerManager = powerManager,
+            powerAllowed = powerAllowed,
             started = { currentLifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) },
             keepPlaying = { currentKeepPlayingInBackground },
             isCurrent = recordedPlaybackFence::accepts,

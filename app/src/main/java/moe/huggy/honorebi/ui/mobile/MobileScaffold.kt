@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.LiveTv
 import androidx.compose.material.icons.outlined.Tv
 import androidx.compose.material.icons.outlined.Settings
@@ -22,6 +23,7 @@ import com.beeregg2001.komorebi.R
 import moe.huggy.honorebi.ui.display.LocalOpenExternalDisplay
 
 internal enum class MobileDestination(@StringRes val title: Int, val icon: ImageVector) {
+    HOME(R.string.home_tab_home, Icons.Outlined.Home),
     LIVE(R.string.home_tab_live, Icons.Outlined.LiveTv),
     RECORDINGS(R.string.onair_recordings, Icons.Outlined.VideoLibrary),
     SETTINGS(R.string.appstrings_settings_title, Icons.Outlined.Settings),

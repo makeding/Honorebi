@@ -198,6 +198,10 @@ class MainActivity : AppCompatActivity() {
             if (!useTvUi) {
                 MobileRootScreen(
                     deepLinkRequests = deepLinkDispatcher.requests,
+                    isInOsPip = isInOsPip,
+                    dismissPip = osPipDismissEvents,
+                    onPipState = ::setPipState,
+                    onPipActions = ::setPipActions,
                     showTvPrompt = showTvPrompt,
                     onTvPromptResult = { confirmed ->
                         showTvPrompt = false
@@ -225,17 +229,8 @@ class MainActivity : AppCompatActivity() {
                         onRemotePlaybackOpened = ::showRemotePlayback,
                         isInOsPip = isInOsPip,
                         osPipDismissEvents = osPipDismissEvents.asSharedFlow(),
-                        onOsPipStateChanged = { eligible, autoEnter, isPlaying, canSeek ->
-                            osPipEligible = eligible
-                            osPipAutoEnter = autoEnter
-                            osPipIsPlaying = isPlaying
-                            osPipCanSeek = canSeek
-                            updatePictureInPictureParams()
-                        },
-                        onRegisterPipTransportActions = { togglePlayPause, seekRelativeMs ->
-                            pipTogglePlayPause = togglePlayPause
-                            pipSeekRelativeMs = seekRelativeMs
-                        },
+                        onOsPipStateChanged = ::setPipState,
+                        onRegisterPipTransportActions = ::setPipActions,
                         onInternalActivityLaunch = { lastInternalLaunchUptime = SystemClock.uptimeMillis() },
                         onExitApp = ::finish
                     )
@@ -322,6 +317,19 @@ class MainActivity : AppCompatActivity() {
                 }
             }
             .build()
+    }
+
+    private fun setPipState(eligible: Boolean, autoEnter: Boolean, playing: Boolean, canSeek: Boolean) {
+        osPipEligible = eligible
+        osPipAutoEnter = autoEnter
+        osPipIsPlaying = playing
+        osPipCanSeek = canSeek
+        updatePictureInPictureParams()
+    }
+
+    private fun setPipActions(toggle: () -> Unit, seek: (Long) -> Unit) {
+        pipTogglePlayPause = toggle
+        pipSeekRelativeMs = seek
     }
 
     private fun updatePictureInPictureParams() {

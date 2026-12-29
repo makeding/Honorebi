@@ -13,12 +13,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.beeregg2001.komorebi.ui.components.isPlayableForBrowse
 import com.beeregg2001.komorebi.MainActivity
 import com.beeregg2001.komorebi.R
 import com.beeregg2001.komorebi.data.model.Channel
@@ -46,6 +47,7 @@ internal fun MobilePlaybackLayout(
     val channel = stations.firstOrNull { it.id == live?.id } ?: live
     val program = (target as? PlaybackTarget.Recorded)?.program
     val view = LocalView.current
+    val layoutDirection = LocalLayoutDirection.current
     val mini = playback.isMiniPlayerMode && !osPip
     val list = rememberLazyListState()
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -90,7 +92,7 @@ internal fun MobilePlaybackLayout(
             onDispose {
                 if (full && !osPip) {
                     bars?.show(WindowInsetsCompat.Type.systemBars())
-                    if (previous != null) bars.systemBarsBehavior = previous
+                    if (previous != null) bars?.systemBarsBehavior = previous
                 }
             }
         }
@@ -110,7 +112,7 @@ internal fun MobilePlaybackLayout(
                             val format = DateTimeFormatter.ofPattern("HH:mm").withZone(ZoneId.systemDefault())
                             Text(format.format(timeline.start) + " – " + format.format(timeline.end), style = MaterialTheme.typography.labelLarge)
                         }
-                        if (!now?.description.isNullOrBlank()) Text(now!!.description)
+                        now?.description?.takeIf { it.isNotBlank() }?.let { Text(it) }
                     }
                     channel.programFollowing?.let { following ->
                         item {
@@ -142,7 +144,7 @@ internal fun MobilePlaybackLayout(
                         ListItem(
                             headlineContent = { Text(recording.title) },
                             supportingContent = { recording.channel?.let { Text(it.name) } },
-                            modifier = Modifier.clickable(enabled = recording.mobilePlayable) { onRecording(recording) },
+                            modifier = Modifier.clickable(enabled = recording.isPlayableForBrowse()) { onRecording(recording) },
                         )
                     }
                 }

@@ -168,6 +168,7 @@ fun RootSystemMediaSessionHost(
     val currentPlaybackSwitching by rememberUpdatedState(isPlaybackSwitching)
     val currentBackgroundAudioEnabled by rememberUpdatedState(backgroundAudioPlaybackEnabled)
     val currentIsDeviceInteractive by rememberUpdatedState(isDeviceInteractive)
+    val currentInteractiveFlow by rememberUpdatedState(isDeviceInteractiveFlow)
     val currentPlaybackEpoch by rememberUpdatedState(playbackSessionEpoch)
     val currentSnapshotCallback by rememberUpdatedState(onSystemPlaybackSnapshotChanged)
 
@@ -241,7 +242,7 @@ fun RootSystemMediaSessionHost(
         BackgroundPlaybackService.onPreviousRequested = { controller.skipToPrevious() }
         BackgroundPlaybackService.onNextRequested = { controller.skipToNext() }
         BackgroundPlaybackService.onStopRequested = {
-            val interactive = isDeviceInteractiveFlow?.value ?: currentIsDeviceInteractive
+            val interactive = currentInteractiveFlow?.value ?: currentIsDeviceInteractive
             if (interactive) {
                 val epochToClose = currentPlaybackEpochNow?.invoke() ?: currentPlaybackEpoch
                 controller.stop()

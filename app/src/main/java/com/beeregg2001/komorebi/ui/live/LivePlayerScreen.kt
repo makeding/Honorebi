@@ -6,7 +6,6 @@ import com.beeregg2001.komorebi.ui.player.PlaybackLoadingNotice
 
 import moe.huggy.honorebi.media.live.LivePlaybackSession
 import android.os.Build
-import android.os.PowerManager
 import android.os.SystemClock
 import android.util.Log
 import androidx.annotation.OptIn
@@ -135,7 +134,7 @@ fun LivePlayerScreen(
     val ps = rememberLivePlayerState(uiContext)
     var isScreenOff by remember { mutableStateOf(false) }
     val isDeviceInteractive = com.beeregg2001.komorebi.media.LocalDeviceInteractive.current
-    val powerManager = remember(uiContext) { uiContext.getSystemService(PowerManager::class.java) }
+    val powerAllowed = com.beeregg2001.komorebi.ui.video.player.rememberPlaybackPowerAllowed()
     val lifecycleOwner = LocalLifecycleOwner.current
     val currentKeepPlayingInBackground =
         com.beeregg2001.komorebi.media.LocalBackgroundAudioPlaybackEnabled.current
@@ -627,7 +626,7 @@ fun LivePlayerScreen(
         isScreenOff = isScreenOff,
         onScreenOffChange = { isScreenOff = it },
         keepPlayingInBackground = currentKeepPlayingInBackground,
-        powerManager = powerManager,
+        powerAllowed = powerAllowed,
         lifecycleOwner = lifecycleOwner,
         commentWordCounterEnabled = commentWordCounterEnabled,
         jikkyoWordCounter = jikkyoWordCounter,
@@ -668,7 +667,7 @@ fun LivePlayerScreen(
         isDeviceInteractive = isDeviceInteractive,
         keepPlayingInBackground = currentKeepPlayingInBackground,
         hasStoppedByLifecycle = hasStoppedByLifecycle,
-        powerManager = powerManager,
+        powerAllowed = powerAllowed,
         lifecycleOwner = lifecycleOwner,
         isSubtitleEnabled = isSubtitleEnabled,
         lastChannelIdForSwitchHint = lastChannelIdForSwitchHint,

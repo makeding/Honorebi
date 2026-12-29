@@ -181,7 +181,11 @@ class SettingsViewModel @Inject constructor(
 
     suspend fun createHonomiPairing(): Result<DeviceAuthRequest> {
         _honomiLoginInProgress.value = true
-        return honomiAuthRepository.get().createPairing().also { _honomiLoginInProgress.value = false }
+        return try {
+            honomiAuthRepository.get().createPairing()
+        } finally {
+            _honomiLoginInProgress.value = false
+        }
     }
 
     suspend fun pollHonomiPairing(pairing: DeviceAuthRequest): Result<HonomiSession?> {

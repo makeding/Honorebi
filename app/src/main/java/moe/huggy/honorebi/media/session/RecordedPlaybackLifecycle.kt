@@ -3,7 +3,6 @@
 package moe.huggy.honorebi.media.session
 
 import com.beeregg2001.komorebi.media.session.*
-import android.os.PowerManager
 import android.os.SystemClock
 import android.util.Log
 import androidx.lifecycle.Lifecycle
@@ -32,7 +31,7 @@ fun shouldAutoResumeAfterStandby(standbyDurationMs: Long): Boolean =
 internal class RecordedPlaybackLifecycle(
     private val session: OnDemandPlaybackSession,
     scope: CoroutineScope,
-    private val powerManager: PowerManager?,
+    private val powerAllowed: () -> Boolean,
     private val started: () -> Boolean,
     private val keepPlaying: () -> Boolean,
     private val isCurrent: () -> Boolean,
@@ -126,7 +125,7 @@ internal class RecordedPlaybackLifecycle(
     }
 
     private fun handleStandbyWake(reason: String) {
-        if (powerManager?.isInteractive == false ||
+        if (!powerAllowed() ||
             !started()
         ) {
             return
@@ -153,7 +152,7 @@ internal class RecordedPlaybackLifecycle(
                         pendingPausedFrameRefreshRef.compareAndSet(true, false) &&
                         !exoPlayer.playWhenReady &&
                         exoPlayer.playbackState != Player.STATE_IDLE &&
-                        powerManager?.isInteractive != false &&
+                        powerAllowed() &&
                         started()
                     ) {
                         Log.i(TAG, "Refreshing paused frame after standby wake (muted 1-frame render)")
@@ -198,12 +197,12 @@ internal class RecordedPlaybackLifecycle(
                 handleStandbyWake("ON_RESUME")
             }
             Lifecycle.Event.ON_PAUSE -> {
-                if (powerManager?.isInteractive == false) {
+                if (!powerAllowed()) {
                     pauseForStandby("ON_PAUSE standby")
                 }
             }
             Lifecycle.Event.ON_STOP -> {
-                if (powerManager?.isInteractive == false) {
+                if (!powerAllowed()) {
                     pauseForStandby("ON_STOP standby")
                 } else {
                     onStop(exoPlayer)
