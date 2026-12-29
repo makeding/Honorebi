@@ -2,6 +2,8 @@
 
 package com.beeregg2001.komorebi.ui.home
 
+import com.beeregg2001.komorebi.ui.focus.rememberVerticalRows
+
 import androidx.compose.ui.res.stringResource
 import com.beeregg2001.komorebi.R
 
@@ -210,27 +212,19 @@ fun LiveContent(
     }
     val hasVisibleChannels = firstNonEmptyRowIdx != -1
 
-    val chunkRows = remember(visibleRows) {
+    val chunkRows = remember(visibleRows, showGenreChips) {
         buildList {
+            var item = if (showGenreChips) 1 else 0
             visibleRows.forEach { row ->
-                row.channels.chunked(LIVE_GRID_COLUMNS).forEachIndexed { chunkIdx, chunk ->
-                    add(Triple(row.genreId, chunkIdx, chunk.size))
+                item++ // Non-focusable genre heading.
+                repeat((row.channels.size + LIVE_GRID_COLUMNS - 1) / LIVE_GRID_COLUMNS) { chunkIdx ->
+                    add("row-${row.genreId}-$chunkIdx" to item++)
                 }
             }
         }
     }
-    val lastCardRequesters = remember(chunkRows) {
-        chunkRows.associate { (genreId, chunkIdx, _) -> (genreId to chunkIdx) to FocusRequester() }
-    }
-    val nextChunkMap = remember(chunkRows) {
-        buildMap {
-            for (i in 0 until chunkRows.lastIndex) {
-                val cur = chunkRows[i]
-                val next = chunkRows[i + 1]
-                put(cur.first to cur.second, next)
-            }
-        }
-    }
+    val verticalRows = rememberVerticalRows(listState, chunkRows)
+    val focusedColumn = remember { mutableIntStateOf(0) }
 
     LaunchedEffect(visibleRows, liveRows, effectiveTargetChannelId) {
         val visibleChannels = visibleRows.flatMap { it.channels }
@@ -412,10 +406,12 @@ fun LiveContent(
                             key = { chunkIdx, _ -> "row-${row.genreId}-$chunkIdx" }
                         ) { chunkIdx, chunk ->
                             val isFirstRow = rowIdx == firstNonEmptyRowIdx && chunkIdx == 0
-                            val chunkLastRequester = lastCardRequesters[row.genreId to chunkIdx]
-                            val nextChunk = nextChunkMap[row.genreId to chunkIdx]
+                            val rowKey = "row-${row.genreId}-$chunkIdx"
+                            val cards = remember(chunk.size) { List(chunk.size) { FocusRequester() } }
                             Row(
-                                modifier = Modifier
+                                modifier = verticalRows.row(rowKey) {
+                                    cards[focusedColumn.intValue.coerceAtMost(cards.lastIndex)].requestFocus()
+                                }
                                     .fillMaxWidth()
                                     .padding(
                                         start = TvContentPaddingStart,
@@ -430,12 +426,6 @@ fun LiveContent(
                                         if (entryRowKey == targetRowKey) isTarget else colIdx == 0
                                     val isRightEdge = colIdx == chunk.lastIndex
                                     val cachedLogoUrl = channelLogoUrls.logoUrlFor(uiState.channel)
-                                    val nextRowLastCardRequester = if (nextChunk != null && colIdx >= nextChunk.third) {
-                                        lastCardRequesters[nextChunk.first to nextChunk.second]
-                                    } else {
-                                        null
-                                    }
-
                                     WideLiveChannelCard(
                                         uiState = uiState,
                                         cachedLogoUrl = cachedLogoUrl,
@@ -448,6 +438,7 @@ fun LiveContent(
                                         onClick = { onChannelClick(uiState.channel) },
                                         onLongClick = { actionMenuChannel = uiState.channel },
                                         onFocused = {
+                                            focusedColumn.intValue = colIdx
                                             focusedChannel = uiState
                                             channelViewModel.setLastFocusedLiveChannelId(uiState.channel.id)
                                             onFocusChannelChange(uiState.channel.id)
@@ -459,11 +450,7 @@ fun LiveContent(
                                                     Modifier.focusRequester(targetChannelFocusRequester)
                                                 } else Modifier
                                             )
-                                            .then(
-                                                if (isRightEdge && chunkLastRequester != null) {
-                                                    Modifier.focusRequester(chunkLastRequester)
-                                                } else Modifier
-                                            )
+                                            .focusRequester(cards[colIdx])
                                             .then(
                                                 if (isFirstCard) {
                                                     Modifier
@@ -494,14 +481,11 @@ fun LiveContent(
                                                         upEdgeRequester
                                                     }
                                                 }
-                                                if (nextRowLastCardRequester != null) {
-                                                    down = nextRowLastCardRequester
-                                                }
                                                 if (colIdx == 0) left = topNavFocusRequester
                                                 if (isRightEdge) right = FocusRequester.Cancel
                                             }
                                             .bottomBoundaryDown(
-                                                isBottom = nextChunk == null && sourceErrors["IPTV"].isNullOrBlank(),
+                                                isBottom = rowKey == chunkRows.last().first && sourceErrors["IPTV"].isNullOrBlank(),
                                                 onNextTab = onNextTab,
                                             )
                                     )

@@ -56,6 +56,8 @@ import com.beeregg2001.komorebi.data.util.toDeviceTime
 import com.beeregg2001.komorebi.data.watchnext.WatchProgressPolicy
 import com.beeregg2001.komorebi.ui.components.LocalShowToast
 import com.beeregg2001.komorebi.ui.components.ProvideVerticalFocusScrollSpec
+import com.beeregg2001.komorebi.ui.focus.LocalVerticalRows
+import com.beeregg2001.komorebi.ui.focus.rememberVerticalRows
 import com.beeregg2001.komorebi.ui.home.components.*
 import com.beeregg2001.komorebi.ui.theme.KomorebiTheme
 import com.beeregg2001.komorebi.ui.theme.TvContentPaddingEnd
@@ -247,6 +249,17 @@ fun HomeContents(
         }
     }
     val lazyListState = rememberLazyListState(initialFirstVisibleItemIndex = initialListIndex)
+    val verticalRows = rememberVerticalRows(lazyListState, remember(availableSections, showQuickApps) {
+        buildList {
+            if (showQuickApps) add("apps" to 1)
+            availableSections.forEachIndexed { index, section ->
+                add(section to headerCount + index)
+                if (section == "pickup" || section == "upcoming") {
+                    add("$section/link" to headerCount + index)
+                }
+            }
+        }
+    })
     val isScrolled by remember {
         derivedStateOf { lazyListState.firstVisibleItemIndex > 0 || lazyListState.firstVisibleItemScrollOffset > 24 }
     }
@@ -444,6 +457,7 @@ fun HomeContents(
         topSafeInset = 76.dp,
         bottomSafeInset = 64.dp,
     ) {
+        CompositionLocalProvider(LocalVerticalRows provides verticalRows) {
         LazyColumn(
             state = lazyListState,
             modifier = modifier
@@ -551,6 +565,7 @@ fun HomeContents(
         if (showQuickApps) {
             item(key = "dashboard_apps") {
                 HomeQuickAppsStrip(
+                    modifier = verticalRows.row("apps") { quickAppsFirstRequester.requestFocus() },
                     apps = quickApps,
                     onAppClick = {
                         clearLastClickedSection()
@@ -780,6 +795,8 @@ fun HomeContents(
             }
         }
         }
+    }
+
     }
 
     editingShortcutSlot?.let { slotIndex ->

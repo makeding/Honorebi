@@ -2,6 +2,8 @@
 
 package com.beeregg2001.komorebi.ui.video.jellyfin
 
+import com.beeregg2001.komorebi.ui.focus.rememberVerticalRows
+
 
 import androidx.compose.ui.res.stringResource
 import com.beeregg2001.komorebi.R
@@ -190,11 +192,30 @@ internal fun JellyfinMusicHubContent(
     onArtistClick: (JellyfinVodItem) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val albumLink = remember { FocusRequester() }
+    val playlistLink = remember { FocusRequester() }
+    val artistLink = remember { FocusRequester() }
+    val verticalRows = rememberVerticalRows(hubListState, buildList {
+        var item = 1
+        if (recentTracks.isNotEmpty()) add("recent" to item++)
+        if (albums.isNotEmpty()) {
+            add("albums/link" to item)
+            add("albums" to item++)
+        }
+        if (playlists.isNotEmpty()) {
+            add("playlists/link" to item)
+            add("playlists" to item++)
+        }
+        if (artists.isNotEmpty()) {
+            add("artists/link" to item)
+            add("artists" to item)
+        }
+    })
     val firstLowerZoneRequester = when {
         recentTracks.isNotEmpty() -> firstRecentRequester
-        albums.isNotEmpty() -> firstAlbumRequester
-        playlists.isNotEmpty() -> firstPlaylistRequester
-        artists.isNotEmpty() -> firstArtistRequester
+        albums.isNotEmpty() -> albumLink
+        playlists.isNotEmpty() -> playlistLink
+        artists.isNotEmpty() -> artistLink
         else -> null
     }
     val tile0Requester = categoryTileRequesters[JellyfinMusicCategory.ALBUMS] ?: remember { FocusRequester() }
@@ -277,7 +298,7 @@ internal fun JellyfinMusicHubContent(
                         state = recentRowState,
                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
                         horizontalArrangement = Arrangement.spacedBy(14.dp),
-                        modifier = Modifier
+                        modifier = verticalRows.row("recent") { firstRecentRequester.requestFocus() }
                             .fillMaxWidth()
                             .graphicsLayer { clip = false },
                     ) {
@@ -310,13 +331,14 @@ internal fun JellyfinMusicHubContent(
                         title = stringResource(R.string.video_library_3ad83697f465),
                         icon = Icons.Default.Album,
                         onSeeAll = { onOpenCategory(JellyfinMusicCategory.ALBUMS) },
+                        seeAllModifier = verticalRows.button("albums/link", albumLink),
                     )
                     val firstVisibleAlbumIdx = albumsRowState.firstVisibleItemIndex.coerceIn(0, albums.lastIndex)
                     LazyRow(
                         state = albumsRowState,
                         contentPadding = PaddingValues(horizontal = 2.dp, vertical = 4.dp),
                         horizontalArrangement = Arrangement.spacedBy(14.dp),
-                        modifier = Modifier
+                        modifier = verticalRows.row("albums") { firstAlbumRequester.requestFocus() }
                             .fillMaxWidth()
                             .graphicsLayer { clip = false },
                     ) {
@@ -350,13 +372,14 @@ internal fun JellyfinMusicHubContent(
                         title = stringResource(R.string.video_library_cb0602a69b22),
                         icon = Icons.Default.QueueMusic,
                         onSeeAll = { onOpenCategory(JellyfinMusicCategory.PLAYLISTS) },
+                        seeAllModifier = verticalRows.button("playlists/link", playlistLink),
                     )
                     val firstVisiblePlaylistIdx = playlistsRowState.firstVisibleItemIndex.coerceIn(0, playlists.lastIndex)
                     LazyRow(
                         state = playlistsRowState,
                         contentPadding = PaddingValues(horizontal = 2.dp, vertical = 4.dp),
                         horizontalArrangement = Arrangement.spacedBy(14.dp),
-                        modifier = Modifier
+                        modifier = verticalRows.row("playlists") { firstPlaylistRequester.requestFocus() }
                             .fillMaxWidth()
                             .graphicsLayer { clip = false },
                     ) {
@@ -391,13 +414,14 @@ internal fun JellyfinMusicHubContent(
                         title = stringResource(R.string.video_library_adcb0fa2e25f),
                         icon = Icons.Default.Person,
                         onSeeAll = { onOpenCategory(JellyfinMusicCategory.ARTISTS) },
+                        seeAllModifier = verticalRows.button("artists/link", artistLink),
                     )
                     val firstVisibleArtistIdx = artistsRowState.firstVisibleItemIndex.coerceIn(0, artists.lastIndex)
                     LazyRow(
                         state = artistsRowState,
                         contentPadding = PaddingValues(horizontal = 2.dp, vertical = 4.dp),
                         horizontalArrangement = Arrangement.spacedBy(14.dp),
-                        modifier = Modifier
+                        modifier = verticalRows.row("artists") { firstArtistRequester.requestFocus() }
                             .fillMaxWidth()
                             .graphicsLayer { clip = false },
                     ) {
@@ -819,6 +843,7 @@ private fun MusicHubSectionHeader(
     title: String,
     icon: ImageVector,
     onSeeAll: (() -> Unit)? = null,
+    seeAllModifier: Modifier = Modifier,
 ) {
     val colors = KomorebiTheme.colors
     var seeAllFocused by remember { mutableStateOf(false) }
@@ -847,7 +872,7 @@ private fun MusicHubSectionHeader(
             val pillShape = RoundedCornerShape(14.dp)
             Surface(
                 onClick = onSeeAll,
-                modifier = Modifier
+                modifier = seeAllModifier
                     .height(28.dp)
                     .onFocusChanged { seeAllFocused = it.isFocused || it.hasFocus },
                 shape = ClickableSurfaceDefaults.shape(pillShape),

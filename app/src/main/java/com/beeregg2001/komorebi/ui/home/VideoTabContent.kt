@@ -2,6 +2,8 @@
 
 package com.beeregg2001.komorebi.ui.home
 
+import com.beeregg2001.komorebi.ui.focus.rememberVerticalRows
+
 import com.beeregg2001.komorebi.navigation.VideoBannerFocus
 import com.beeregg2001.komorebi.navigation.VideoCardFocus
 import com.beeregg2001.komorebi.navigation.VideoFocusPolicy
@@ -455,6 +457,15 @@ fun VideoTabContent(
     val historyFocus = rememberVideoRowFocus(historyProgramIds, historyRowState)
     val genreFocus = rememberVideoRowFocus(genreIds, genreRowState)
     val seriesFocus = rememberVideoRowFocus(seriesIds, seriesRowState)
+    val verticalRows = rememberVerticalRows(listState, buildList {
+        var item = 1 // The quick entry buttons occupy column item 0.
+        if (recentItems.isNotEmpty()) add("recent" to item++)
+        if (historyItems.isNotEmpty()) add("history" to item++)
+        if (groupedSeries.isNotEmpty()) {
+            add("genre" to item)
+            if (seriesPreviewItems.isNotEmpty()) add("series" to item)
+        }
+    })
 
     val videoTitle = stringResource(R.string.home_extra_6)
     val railHeroPreview = remember(videoTitle) {
@@ -895,7 +906,8 @@ fun VideoTabContent(
                         ProvidePlatformBringIntoViewSpec {
                             LazyRow(
                                 state = recentRowState,
-                                modifier = recentFocus.groupModifier(),
+                                modifier = verticalRows.row("recent", recentFocus::requestEntryFocus)
+                                    .then(recentFocus.groupModifier()),
                                 contentPadding = PaddingValues(
                                     start = TvContentPaddingStart,
                                     end = TvContentPaddingEnd,
@@ -987,7 +999,8 @@ fun VideoTabContent(
                         ProvidePlatformBringIntoViewSpec {
                             LazyRow(
                                 state = historyRowState,
-                                modifier = historyFocus.groupModifier(),
+                                modifier = verticalRows.row("history", historyFocus::requestEntryFocus)
+                                    .then(historyFocus.groupModifier()),
                                 contentPadding = PaddingValues(
                                     start = TvContentPaddingStart,
                                     end = TvContentPaddingEnd,
@@ -1082,7 +1095,8 @@ fun VideoTabContent(
                         ProvidePlatformBringIntoViewSpec {
                             LazyRow(
                                 state = genreRowState,
-                                modifier = genreFocus.groupModifier().graphicsLayer { clip = false },
+                                modifier = verticalRows.row("genre", genreFocus::requestEntryFocus)
+                                    .then(genreFocus.groupModifier()).graphicsLayer { clip = false },
                                 contentPadding = PaddingValues(
                                     start = TvContentPaddingStart,
                                     end = TvContentPaddingEnd,
@@ -1173,7 +1187,8 @@ fun VideoTabContent(
                         ProvidePlatformBringIntoViewSpec {
                             LazyRow(
                                 state = seriesRowState,
-                                modifier = seriesFocus.groupModifier(),
+                                modifier = verticalRows.row("series", seriesFocus::requestEntryFocus)
+                                    .then(seriesFocus.groupModifier()),
                                 contentPadding = PaddingValues(
                                     start = TvContentPaddingStart,
                                     end = TvContentPaddingEnd,

@@ -55,12 +55,19 @@ import com.beeregg2001.komorebi.ui.theme.TvCardFocusBorderWidth
 import com.beeregg2001.komorebi.common.requestFocusOnNextFrames
 import com.beeregg2001.komorebi.ui.focus.StableRowFocus
 import com.beeregg2001.komorebi.ui.focus.rememberStableRowFocus
+import com.beeregg2001.komorebi.ui.focus.LocalVerticalRows
 import com.beeregg2001.komorebi.ui.theme.TvCardFocusScaleListRow
 import com.beeregg2001.komorebi.ui.theme.TvCardRadiusListRow
 import com.beeregg2001.komorebi.ui.theme.TvContentPaddingEnd
 import com.beeregg2001.komorebi.ui.theme.TvContentPaddingStart
 import com.beeregg2001.komorebi.viewmodel.HomeViewModel
 import kotlinx.coroutines.delay
+
+@Composable
+private fun StableRowFocus.sectionModifier(sectionId: String): Modifier {
+    val navigation = LocalVerticalRows.current
+    return (navigation?.row(sectionId, ::requestEntryFocus) ?: Modifier).then(groupModifier())
+}
 
 /** Creates a [LazyListState] pre-scrolled to the pending restored item if one targets [sectionId]. */
 @Composable
@@ -138,6 +145,7 @@ fun SectionHeader(title: String, icon: ImageVector, modifier: Modifier = Modifie
 
 @Composable
 fun NavigationLinkButton(
+    sectionId: String,
     label: String,
     icon: ImageVector,
     onClick: () -> Unit,
@@ -147,6 +155,8 @@ fun NavigationLinkButton(
 ) {
     val colors = KomorebiTheme.colors
     val shape = RoundedCornerShape(TvCardRadiusListRow)
+    val requester = remember { FocusRequester() }
+    val navigation = LocalVerticalRows.current
     Box(
         modifier = Modifier
             .padding(start = TvContentPaddingStart, top = 8.dp, bottom = 8.dp)
@@ -169,6 +179,7 @@ fun NavigationLinkButton(
             contentPadding = PaddingValues(horizontal = 18.dp, vertical = 8.dp),
             modifier = Modifier
                 .height(40.dp)
+                .then(navigation?.button("$sectionId/link", requester) ?: Modifier)
                 .focusProperties {
                     left = leftEdgeFocusRequester
                     right = FocusRequester.Cancel
@@ -408,7 +419,7 @@ fun LastWatchedSection(
         ProvidePlatformBringIntoViewSpec {
             LazyRow(
                 state = rowState,
-                modifier = modifier.then(rowFocus.groupModifier()),
+                modifier = modifier.then(rowFocus.sectionModifier(sectionId)),
                 contentPadding = PaddingValues(
                     start = TvContentPaddingStart,
                     end = TvContentPaddingEnd,
@@ -502,7 +513,7 @@ fun HotChannelSection(
         ProvidePlatformBringIntoViewSpec {
             LazyRow(
                 state = rowState,
-                modifier = modifier.then(rowFocus.groupModifier()),
+                modifier = modifier.then(rowFocus.sectionModifier(sectionId)),
                 contentPadding = PaddingValues(
                     start = TvContentPaddingStart,
                     end = TvContentPaddingEnd,
@@ -644,7 +655,7 @@ fun WatchHistorySection(
             LazyRow(
                 state = rowState,
                 modifier = modifier
-                    .then(rowFocus.groupModifier())
+                    .then(rowFocus.sectionModifier(sectionId))
                     .onFocusChanged { rowHasFocus = it.hasFocus },
                 contentPadding = PaddingValues(
                     start = TvContentPaddingStart,
@@ -772,7 +783,7 @@ fun RecentRecordingsSection(
         ProvidePlatformBringIntoViewSpec {
             LazyRow(
                 state = rowState,
-                modifier = modifier.then(rowFocus.groupModifier()),
+                modifier = modifier.then(rowFocus.sectionModifier(sectionId)),
                 contentPadding = PaddingValues(
                     start = TvContentPaddingStart,
                     end = TvContentPaddingEnd,
@@ -862,7 +873,7 @@ fun UpcomingReserveSection(
         ProvidePlatformBringIntoViewSpec {
             LazyRow(
                 state = rowState,
-                modifier = modifier.then(rowFocus.groupModifier()),
+                modifier = modifier.then(rowFocus.sectionModifier(sectionId)),
                 contentPadding = PaddingValues(
                     start = TvContentPaddingStart,
                     end = TvContentPaddingEnd,
@@ -914,6 +925,7 @@ fun UpcomingReserveSection(
             }
         }
         NavigationLinkButton(
+            sectionId = sectionId,
             label = stringResource(R.string.home_detail_15),
             icon = Icons.Default.List,
             onClick = { onNavigateToTab("録画予約") },
@@ -966,7 +978,7 @@ fun GenrePickupSection(
         ProvidePlatformBringIntoViewSpec {
             LazyRow(
                 state = rowState,
-                modifier = modifier.then(rowFocus.groupModifier()),
+                modifier = modifier.then(rowFocus.sectionModifier(sectionId)),
                 contentPadding = PaddingValues(
                     start = TvContentPaddingStart,
                     end = TvContentPaddingEnd,
@@ -1020,6 +1032,7 @@ fun GenrePickupSection(
             }
         }
         NavigationLinkButton(
+            sectionId = sectionId,
             label = stringResource(R.string.home_detail_17),
             icon = Icons.Default.CalendarToday,
             onClick = { onNavigateToTab("番組表") },
@@ -1283,7 +1296,7 @@ fun JellyfinHomeSection(
         ProvidePlatformBringIntoViewSpec {
             LazyRow(
                 state = rowState,
-                modifier = modifier.then(rowFocus.groupModifier()),
+                modifier = modifier.then(rowFocus.sectionModifier(sectionId)),
                 contentPadding = PaddingValues(
                     start = TvContentPaddingStart,
                     end = TvContentPaddingEnd,
@@ -1374,7 +1387,7 @@ fun JellyfinRecentAudioSection(
         ProvidePlatformBringIntoViewSpec {
             LazyRow(
                 state = rowState,
-                modifier = modifier.then(rowFocus.groupModifier()),
+                modifier = modifier.then(rowFocus.sectionModifier(sectionId)),
                 contentPadding = PaddingValues(
                     start = TvContentPaddingStart,
                     end = TvContentPaddingEnd,

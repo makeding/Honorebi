@@ -70,12 +70,12 @@ class StableRowFocus(
     /**
      * Handles an explicit directional boundary before spatial navigation can briefly focus a
      * geometrically nearer card. Restores the remembered stable ID when available; first entry
-     * chooses the first item.
+     * chooses [initialIndex] (the current channel in the live browser).
      */
-    fun requestEntryFocus(): Boolean {
+    fun requestEntryFocus(initialIndex: Int = 0): Boolean {
         val currentIds = ids()
         if (entering || currentIds.isEmpty()) return entering
-        val index = currentIds.indexOf(lastFocusedId).takeIf { it >= 0 } ?: 0
+        val index = currentIds.indexOf(lastFocusedId).takeIf { it >= 0 } ?: initialIndex
         val targetId = currentIds[index]
         val requester = requesterFor(targetId)
         if (runCatching { requester.requestFocus() }.getOrDefault(false)) return true

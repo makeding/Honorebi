@@ -2,6 +2,10 @@
 
 package com.beeregg2001.komorebi.ui.live
 
+import com.beeregg2001.komorebi.ui.focus.VerticalRowNavigation
+import com.beeregg2001.komorebi.ui.focus.rememberStableRowFocus
+import com.beeregg2001.komorebi.ui.focus.rememberVerticalRows
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -126,6 +130,7 @@ fun ChannelListOverlay(
     val firstSection = sectionKeys.firstOrNull()
     val secondSection = sectionKeys.getOrNull(1)
     val columnState = rememberLazyListState()
+    val verticalRows = rememberVerticalRows(columnState, sectionKeys.mapIndexed { index, key -> key to index })
     val secondSectionFocusRequester = remember { FocusRequester() }
     val logoImageLoader = rememberChannelLogoImageLoader()
     val backgroundBrush = remember(colors.background) {
@@ -208,6 +213,8 @@ fun ChannelListOverlay(
             if (recentChannels.isNotEmpty()) {
                 item(key = "recent-channels") {
                     ChannelSectionRow(
+                        navigation = verticalRows,
+                        section = "recent-channels",
                         title = stringResource(R.string.live_recent_channels),
                         channels = recentChannels,
                         currentChannelId = currentChannelId,
@@ -227,6 +234,7 @@ fun ChannelListOverlay(
             if (recentRecordings.isNotEmpty()) {
                 item(key = "recent-recordings") {
                     RecordingSectionRow(
+                        navigation = verticalRows,
                         programs = recentRecordings,
                         backendType = backendType,
                         konomiIp = konomiIp,
@@ -248,6 +256,8 @@ fun ChannelListOverlay(
                     else -> type
                 }
                 ChannelSectionRow(
+                    navigation = verticalRows,
+                    section = type,
                     title = label,
                     channels = channels,
                     currentChannelId = currentChannelId,
@@ -268,6 +278,8 @@ fun ChannelListOverlay(
 
 @Composable
 private fun ChannelSectionRow(
+    navigation: VerticalRowNavigation,
+    section: String,
     title: String,
     channels: List<Channel>,
     currentChannelId: String,
@@ -283,6 +295,7 @@ private fun ChannelSectionRow(
     // Compose the entry card in the first layout rather than building the start
     // of the row and immediately discarding it to scroll to the current station.
     val listState = rememberLazyListState(initialFirstVisibleItemIndex = focusIndex)
+    val rowFocus = rememberStableRowFocus(remember(channels) { channels.map { it.id } }, listState)
 
     LaunchedEffect(focusIndex) {
         if (listState.firstVisibleItemIndex != focusIndex || listState.firstVisibleItemScrollOffset != 0) {
@@ -296,7 +309,7 @@ private fun ChannelSectionRow(
             state = listState,
             contentPadding = PaddingValues(horizontal = 48.dp),
             horizontalArrangement = Arrangement.spacedBy(16.dp),
-            modifier = Modifier
+            modifier = navigation.row(section) { rowFocus.requestEntryFocus(focusIndex) }
                 .fillMaxWidth()
                 .height(100.dp)
         ) {
@@ -307,7 +320,7 @@ private fun ChannelSectionRow(
                     logoUrl = logoUrls.logoUrlFor(channel),
                     shouldCropLogo = shouldCropLogo,
                     onClick = { onChannelSelect(channel) },
-                    modifier = Modifier.then(
+                    modifier = rowFocus.itemModifier(channel.id).then(
                         if (initialFocusRequester != null && index == focusIndex) {
                             Modifier.focusRequester(initialFocusRequester)
                         } else {
@@ -323,6 +336,7 @@ private fun ChannelSectionRow(
 
 @Composable
 private fun RecordingSectionRow(
+    navigation: VerticalRowNavigation,
     programs: List<RecordedProgram>,
     backendType: String,
     konomiIp: String,
@@ -331,6 +345,7 @@ private fun RecordingSectionRow(
     initialFocusRequester: FocusRequester?
 ) {
     val listState = rememberLazyListState()
+    val rowFocus = rememberStableRowFocus(remember(programs) { programs.map { it.id.toString() } }, listState)
 
     Column(modifier = Modifier.fillMaxWidth()) {
         SectionTitle(stringResource(R.string.live_latest_recordings))
@@ -338,7 +353,7 @@ private fun RecordingSectionRow(
             state = listState,
             contentPadding = PaddingValues(horizontal = 48.dp),
             horizontalArrangement = Arrangement.spacedBy(16.dp),
-            modifier = Modifier
+            modifier = navigation.row("recent-recordings", rowFocus::requestEntryFocus)
                 .fillMaxWidth()
                 .height(114.dp)
         ) {
@@ -349,7 +364,7 @@ private fun RecordingSectionRow(
                     konomiIp = konomiIp,
                     konomiPort = konomiPort,
                     onClick = { onRecordingSelect(program) },
-                    modifier = Modifier.then(
+                    modifier = rowFocus.itemModifier(program.id.toString()).then(
                         if (initialFocusRequester != null && index == 0) {
                             Modifier.focusRequester(initialFocusRequester)
                         } else {
