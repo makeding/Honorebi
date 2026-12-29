@@ -1,10 +1,12 @@
 package moe.huggy.honorebi.ui.display
 
 import android.os.Build
+import android.view.WindowManager
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.annotation.RequiresApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
@@ -22,15 +24,19 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.beeregg2001.komorebi.R
 import kotlin.math.abs
@@ -43,20 +49,37 @@ import moe.huggy.honorebi.ui.input.RemoteKey
 internal fun PhoneRemote(name: String, input: RemoteInputDispatcher?, audio: PlaybackAudioOutput, onDisconnect: () -> Unit) {
     RemoteStatusBar()
     var gestures by rememberSaveable { mutableStateOf(false) }
+    var blank by remember { mutableStateOf(false) }
+    val devices = rememberMediaOutputs(audio)
     LifecycleResumeEffect(input) {
-        onPauseOrDispose { input?.cancel() }
+        onPauseOrDispose {
+            input?.cancel()
+            blank = false
+        }
     }
-    BackHandler { input?.tap(RemoteKey.BACK) }
+    BackHandler {
+        if (blank) blank = false else input?.tap(RemoteKey.BACK)
+    }
+    if (blank) {
+        BlankPhoneScreen { blank = false }
+        return
+    }
     Column(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 16.dp)) {
         Row(
             Modifier.fillMaxWidth().heightIn(min = 56.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Icon(Icons.Default.Tv, null, tint = MaterialTheme.colorScheme.primary)
             Text(name, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium,
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
-            AudioOutputMenu(audio)
+            IconButton(onClick = {
+                input?.cancel()
+                blank = true
+            }) {
+                Icon(Icons.Default.Bedtime, stringResource(R.string.output_blank_phone))
+            }
+            AudioOutputMenu(audio, devices)
             TextButton(onClick = onDisconnect) { Text(stringResource(R.string.output_disconnect)) }
         }
         if (input == null) {
@@ -99,6 +122,36 @@ internal fun PhoneRemote(name: String, input: RemoteInputDispatcher?, audio: Pla
             }
         }
     }
+}
+
+@Composable
+private fun BlankPhoneScreen(onWake: () -> Unit) {
+    val window = checkNotNull(LocalActivity.current).window
+    val view = LocalView.current
+    DisposableEffect(window, view) {
+        val bars = WindowCompat.getInsetsController(window, window.decorView)
+        val behavior = bars.systemBarsBehavior
+        val brightness = window.attributes.screenBrightness
+        val keepScreenOn = view.keepScreenOn
+        view.keepScreenOn = true
+        window.attributes = window.attributes.apply {
+            screenBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_OFF
+        }
+        bars.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        bars.hide(WindowInsetsCompat.Type.systemBars())
+        onDispose {
+            view.keepScreenOn = keepScreenOn
+            bars.systemBarsBehavior = behavior
+            bars.show(WindowInsetsCompat.Type.systemBars())
+            window.attributes = window.attributes.apply { screenBrightness = brightness }
+        }
+    }
+    val wake = stringResource(R.string.output_wake_phone)
+    Box(
+        Modifier.fillMaxSize().background(Color.Black)
+            .semantics { contentDescription = wake }
+            .clickable(interactionSource = null, indication = null, onClick = onWake),
+    )
 }
 
 @Suppress("DEPRECATION")

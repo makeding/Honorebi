@@ -23,4 +23,6 @@
     <string name="output_audio_phone">端末のスピーカー</string>
     <string name="output_audio_display">外部ディスプレイ（HDMI / DisplayPort）</string>
     <string name="output_audio_wired">有線イヤホン</string>
+    <string name="output_blank_phone">スマートフォンの画面を暗くする</string>
+    <string name="output_wake_phone">タップしてリモコンを表示</string>
 </resources>

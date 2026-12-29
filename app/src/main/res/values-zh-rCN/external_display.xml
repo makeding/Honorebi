@@ -23,4 +23,6 @@
     <string name="output_audio_phone">手机扬声器</string>
     <string name="output_audio_display">外接显示器（HDMI / DisplayPort）</string>
     <string name="output_audio_wired">有线耳机</string>
+    <string name="output_blank_phone">手机黑屏</string>
+    <string name="output_wake_phone">轻触恢复遥控器</string>
 </resources>

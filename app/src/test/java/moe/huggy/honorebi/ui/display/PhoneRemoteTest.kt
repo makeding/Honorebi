@@ -7,6 +7,8 @@ import android.view.KeyEvent
 import android.view.Window
 import androidx.activity.ComponentActivity
 import androidx.compose.material3.Surface
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -54,6 +56,26 @@ class PhoneRemoteTest {
     private fun button(id: Int) = compose.onNodeWithContentDescription(compose.activity.getString(id))
     private fun label(id: Int) = compose.onNodeWithText(compose.activity.getString(id))
 
+    @Test fun blankPhoneWakesOnOneTapWithoutSendingInputToTheTv() {
+        val window = compose.activity.window
+        compose.runOnUiThread {
+            window.attributes = window.attributes.apply { screenBrightness = 0.65f }
+        }
+        showRemote()
+        label(R.string.output_touchpad).performClick()
+        button(R.string.output_blank_phone).performTouchInput { click() }
+        val screen = button(R.string.output_wake_phone).assertIsDisplayed()
+        val pixels = screen.captureToImage().toPixelMap()
+        assertEquals(Color.Black, pixels[pixels.width / 2, pixels.height / 2])
+        compose.runOnIdle { assertEquals(0f, window.attributes.screenBrightness, 0f) }
+        screen.performTouchInput { click() }
+        label(R.string.output_touch_hint).assertIsDisplayed()
+        compose.runOnIdle {
+            assertEquals(0.65f, window.attributes.screenBrightness, 0f)
+            assertTrue(keys.isEmpty())
+        }
+    }
+
     @Test fun audioChoiceReachesPlayerAndRemovalRestoresSystemRouting() {
         val speaker = AudioDeviceInfoBuilder.newBuilder().setType(AudioDeviceInfo.TYPE_BUILTIN_SPEAKER).build()
         val manager = shadowOf(compose.activity.getSystemService(AudioManager::class.java))
@@ -70,7 +92,7 @@ class PhoneRemoteTest {
         } as ExoPlayer
         compose.setContent {
             MobileTheme(AppTheme.MONOTONE) {
-                AudioOutputMenu(audio)
+                AudioOutputMenu(audio, rememberMediaOutputs(audio))
                 CompositionLocalProvider(LocalPlaybackAudioOutput provides audio) {
                     ApplyPlaybackAudioOutput(player)
                 }

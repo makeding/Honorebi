@@ -48,11 +48,10 @@ private fun deviceName(device: AudioDeviceInfo?): String = when (device?.type) {
 }
 
 @Composable
-internal fun AudioOutputMenu(output: PlaybackAudioOutput) {
+internal fun rememberMediaOutputs(output: PlaybackAudioOutput): List<AudioDeviceInfo> {
     val context = LocalContext.current
     val manager = remember(context) { context.getSystemService(AudioManager::class.java) }
     var devices by remember(manager) { mutableStateOf(manager.mediaOutputs()) }
-    var expanded by remember { mutableStateOf(false) }
     DisposableEffect(manager, output) {
         fun refresh() {
             devices = manager.mediaOutputs()
@@ -67,6 +66,12 @@ internal fun AudioOutputMenu(output: PlaybackAudioOutput) {
         refresh()
         onDispose { manager.unregisterAudioDeviceCallback(callback) }
     }
+    return devices
+}
+
+@Composable
+internal fun AudioOutputMenu(output: PlaybackAudioOutput, devices: List<AudioDeviceInfo>) {
+    var expanded by remember { mutableStateOf(false) }
     val title = stringResource(R.string.output_audio)
     IconButton(onClick = { expanded = true }) {
         Icon(Icons.Default.VolumeUp, contentDescription = title)
