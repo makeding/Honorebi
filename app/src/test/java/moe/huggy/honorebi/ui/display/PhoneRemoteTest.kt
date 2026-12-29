@@ -166,6 +166,24 @@ class PhoneRemoteTest {
         compose.runOnIdle { assertEquals(listOf(null, speaker, null), routes) }
     }
 
+    @Test fun quickActionsBelowPlaybackUseTvShortcutsAndExitOnlyTheExternalSession() {
+        showRemote()
+        val transport = button(R.string.output_play_pause).fetchSemanticsNode().boundsInRoot
+        val actions = listOf(R.string.home_tab_home, R.string.home_tab_live, R.string.onair_recordings, R.string.output_disconnect)
+        for (id in actions) {
+            val action = label(id).assertIsDisplayed()
+            assertTrue(action.fetchSemanticsNode().boundsInRoot.top >= transport.bottom)
+            action.performTouchInput { click() }
+        }
+        compose.runOnIdle {
+            assertEquals(1, output.homeIntentVersion)
+            assertEquals(listOf(RemoteKey.TV, RemoteKey.DVR).flatMap { listOf(it.code, it.code) },
+                keys.map { it.keyCode })
+            assertTrue(disconnected)
+            assertFalse(compose.activity.isFinishing)
+        }
+    }
+
     @Test fun dpadDeliversPairedPressesAndSystemBackGoesToTv() {
         showRemote()
         button(R.string.output_up).assertIsDisplayed().performTouchInput { click() }
@@ -187,6 +205,8 @@ class PhoneRemoteTest {
     fun landscapeTouchpadStepsWithoutConfirmingSwipesAndCanSwitchBack() {
         showRemote()
         label(R.string.output_touchpad).assertIsDisplayed().performClick()
+        label(R.string.output_disconnect).assertIsDisplayed()
+        label(R.string.home_tab_home).assertIsDisplayed()
         val pad = label(R.string.output_touch_hint).assertIsDisplayed()
         pad.performTouchInput { swipeRight() }
         compose.runOnIdle {

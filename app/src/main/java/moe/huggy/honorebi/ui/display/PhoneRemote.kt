@@ -150,7 +150,7 @@ internal fun PhoneRemote(output: TvOutput, onDisconnect: () -> Unit) {
                     Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                         ControlPad(input, gestures, Modifier.size(pad))
                     }
-                    Column(Modifier.weight(1f).padding(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Column(Modifier.weight(1f).padding(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         ModeSwitch(gestures, switchMode)
                         RemoteActions(input)
                         QuickActions(input, output::returnHome, onDisconnect)

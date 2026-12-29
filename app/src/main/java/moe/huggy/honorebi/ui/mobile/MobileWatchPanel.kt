@@ -33,6 +33,7 @@ internal class MobilePanelState {
     val series = LazyListState()
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun MobileWatchPanel(
     modifier: Modifier,

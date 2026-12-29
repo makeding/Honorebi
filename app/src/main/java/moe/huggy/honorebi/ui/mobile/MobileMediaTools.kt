@@ -83,8 +83,10 @@ internal fun MobileMediaTools(
 }
 
 @Composable
-internal fun MobileSpeedOptions(speed: Float, changeSpeed: (Float) -> Unit) {
+internal fun MobileSpeedOptions(
+    speed: Float, changeSpeed: (Float) -> Unit,
+    speeds: List<Float> = listOf(.5f, .75f, 1f, 1.25f, 1.5f, 1.75f, 2f),
+) {
     Text(stringResource(R.string.mobile_speed))
-    val speeds = listOf(.5f, .75f, 1f, 1.25f, 1.5f, 1.75f, 2f)
     ChoiceStrip(speeds.map { it.toString() + "×" }, speeds.indexOf(speed)) { changeSpeed(speeds[it]) }
 }

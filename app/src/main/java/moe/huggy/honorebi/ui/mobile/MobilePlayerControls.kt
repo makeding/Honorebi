@@ -2,8 +2,12 @@ package moe.huggy.honorebi.ui.mobile
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -13,18 +17,29 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import androidx.media3.common.Player
+import coil.compose.AsyncImage
 import com.beeregg2001.komorebi.R
+import com.beeregg2001.komorebi.data.model.AudioMode
 import com.beeregg2001.komorebi.data.model.StreamQuality
+import com.beeregg2001.komorebi.ui.live.LiveProgramTimeline
+import com.beeregg2001.komorebi.ui.video.player.PLAYBACK_SPEEDS
 import kotlinx.coroutines.delay
+import java.time.Instant
 import java.util.Locale
+import kotlin.math.abs
 
-/** Geometry and navigation only. Transport actions come from the current playback scene. */
+/** The playback scene owns transport; the mobile host owns presentation and panels. */
 internal class MobilePlayerMode(
+    val watch: MobileWatchState,
+    val timeline: LiveProgramTimeline?,
     val fullScreen: Boolean,
     val mini: Boolean,
     val osPip: Boolean,
@@ -41,6 +56,7 @@ internal val LocalMobilePlayer = compositionLocalOf<MobilePlayerMode?> { null }
 /** Both the broadcast video plane and its ARIB overlays use this centered viewport. */
 internal fun Modifier.mobileBroadcastViewport(): Modifier = wrapContentSize().aspectRatio(16f / 9f)
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun MobilePlayerControls(
     mode: MobilePlayerMode,
@@ -56,7 +72,13 @@ internal fun MobilePlayerControls(
     toggleSubtitles: () -> Unit,
     comments: Boolean = false,
     toggleComments: (() -> Unit)? = null,
-    more: (@Composable () -> Unit)? = null,
+    logo: String = "",
+    goLive: (() -> Unit)? = null,
+    audio: AudioMode? = null,
+    toggleAudio: (() -> Unit)? = null,
+    speed: Float? = null,
+    changeSpeed: ((Float) -> Unit)? = null,
+    more: (@Composable (() -> Unit) -> Unit)? = null,
     previous: (() -> Unit)? = null,
     next: (() -> Unit)? = null,
     durationMs: Long = 0L,
@@ -82,116 +104,218 @@ internal fun MobilePlayerControls(
             }
         }
     }
-    var visible by remember(player, mode.mini) { mutableStateOf(true) }
-    var menu by remember { mutableStateOf(false) }
+    var visible by remember(player, mode.mini, mode.fullScreen) { mutableStateOf(true) }
+    var menu by remember(mode.mini) { mutableStateOf(false) }
     var dragging by remember(player) { mutableStateOf(false) }
     var interaction by remember { mutableIntStateOf(0) }
     val canSeek = seek != null && durationMs > 0L
+    var skipTarget by remember(player, mode.watch) { mutableStateOf<Long?>(null) }
+    var skipSeconds by remember(player, mode.watch) { mutableIntStateOf(0) }
     fun skip(forward: Boolean) {
         if (canSeek) {
-            seek.invoke((position() + if (forward) 10_000L else -10_000L).coerceIn(0L, durationMs))
+            val step = if (forward) 10 else -10
+            val target = ((skipTarget ?: position()) + step * 1000L).coerceIn(0L, durationMs)
+            skipTarget = target
+            skipSeconds += step
+            seek.invoke(target)
         } else if (forward) next?.invoke() else previous?.invoke()
         interaction++
     }
+    LaunchedEffect(skipTarget, skipSeconds) {
+        if (skipTarget != null) {
+            delay(800)
+            skipTarget = null
+            skipSeconds = 0
+        }
+    }
     val skipNow by rememberUpdatedState<(Boolean) -> Unit>(::skip)
-    LaunchedEffect(visible, playing, dragging, menu, interaction, mode.mini) {
-        if (visible && playing && !dragging && !menu && !mode.mini) {
-            delay(3500)
+    val currentMode by rememberUpdatedState(mode)
+    LaunchedEffect(visible, playing, dragging, menu, interaction, mode.mini, mode.fullScreen) {
+        if (visible && playing && !dragging && !menu) {
+            delay(3000)
             visible = false
         }
     }
-    Box(
-        Modifier.fillMaxSize().zIndex(8f).pointerInput(mode.mini) {
-            detectTapGestures(
-                onTap = { if (mode.mini) mode.expand() else visible = !visible },
-                onDoubleTap = { if (mode.mini) mode.expand() else skipNow(it.x >= size.width / 2) },
+    val liveLabel = stringResource(R.string.mobile_go_live)
+    val transport: @Composable RowScope.() -> Unit = {
+        if (failure != null) {
+            Text(failure, Modifier.weight(1f), color = Color.White, maxLines = if (mode.mini) 2 else 4,
+                overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
+            TextButton(onClick = retry) { Text(stringResource(R.string.player_retry), color = Color.White) }
+        } else {
+            if (canSeek || previous != null) Control(
+                if (canSeek) Icons.Default.Replay10 else Icons.Default.SkipPrevious,
+                if (canSeek) R.string.mobile_rewind else R.string.mobile_previous,
+                { skip(false) },
             )
-        },
-    ) {
-        if (mode.mini) {
-            Row(Modifier.align(Alignment.TopEnd).background(Color.Black.copy(alpha = .55f))) {
-                Control(Icons.Default.OpenInFull, R.string.mobile_expand, mode.expand)
-                Control(Icons.Default.Close, R.string.components_close, mode.close)
+            if (buffering) Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(Modifier.size(28.dp), color = Color.White)
+            } else Control(
+                if (playing) Icons.Default.Pause else Icons.Default.PlayArrow,
+                if (playing) R.string.video_pause else R.string.video_play,
+                { toggle(); interaction++ },
+            )
+            if (canSeek || next != null) Control(
+                if (canSeek) Icons.Default.Forward10 else Icons.Default.SkipNext,
+                if (canSeek) R.string.mobile_forward else R.string.mobile_next,
+                { skip(true) },
+            )
+        }
+    }
+    val liveButton: @Composable () -> Unit = {
+        if (goLive != null) Text(
+            "● LIVE", color = Color.White, style = MaterialTheme.typography.labelMedium,
+            modifier = Modifier.semantics { contentDescription = liveLabel }
+                .clickable { goLive(); interaction++ }.padding(horizontal = 10.dp, vertical = 14.dp),
+        )
+    }
+    Box(Modifier.fillMaxSize().zIndex(8f)) {
+        // A sibling behind the controls: drags starting on buttons or the slider are never swipes.
+        Box(Modifier.matchParentSize()
+            .pointerInput(player, mode.mini, mode.fullScreen) {
+                detectTapGestures(
+                    onTap = { visible = !visible },
+                    onDoubleTap = if (mode.mini) null else { point -> skipNow(point.x >= size.width / 2) },
+                )
             }
+            .pointerInput(mode.mini, mode.fullScreen) {
+                if (mode.fullScreen) return@pointerInput
+                val velocity = VelocityTracker()
+                var distance = 0f
+                detectVerticalDragGestures(
+                    onDragStart = { distance = 0f; velocity.resetTracking() },
+                    onVerticalDrag = { change, delta ->
+                        distance += delta
+                        velocity.addPosition(change.uptimeMillis, change.position)
+                    },
+                    onDragEnd = {
+                        val speed = velocity.calculateVelocity().y
+                        val threshold = if (mode.mini) 40.dp else 84.dp
+                        val flick = abs(distance) >= 24.dp.toPx() && abs(speed) >= 380.dp.toPx() && speed * distance > 0
+                        if (abs(distance) >= threshold.toPx() || flick) {
+                            when {
+                                mode.mini && distance < 0 -> currentMode.expand()
+                                mode.mini -> currentMode.close()
+                                distance > 0 -> currentMode.minimize()
+                            }
+                        }
+                    },
+                )
+            })
+        if (!visible && failure == null && !(mode.mini && !playing)) {
+            if (buffering) CircularProgressIndicator(Modifier.align(Alignment.Center).size(28.dp), color = Color.White)
+            if (skipSeconds != 0) SkipNotice(skipSeconds, Modifier.align(Alignment.Center))
             return@Box
         }
-        if (buffering && failure == null) CircularProgressIndicator(
-            Modifier.align(Alignment.Center).size(32.dp), color = Color.White,
-        )
-        if (!visible && failure == null) return@Box
         Column(
-            Modifier.fillMaxSize().background(Color.Black.copy(alpha = .48f)).displayCutoutPadding(),
+            Modifier.fillMaxSize().background(Color.Black.copy(alpha = .46f)).displayCutoutPadding(),
             verticalArrangement = Arrangement.SpaceBetween,
         ) {
+            if (mode.mini) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Control(Icons.Default.OpenInFull, R.string.mobile_expand, mode.expand)
+                    Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                        if (goLive != null) liveButton()
+                        else Text(title, color = Color.White, style = MaterialTheme.typography.labelSmall,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    Control(Icons.Default.Close, R.string.components_close, mode.close)
+                }
+                Row(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 4.dp),
+                    horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically,
+                    content = transport)
+                PlaybackProgress(mode.timeline, durationMs, position)
+                return@Column
+            }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Control(Icons.Default.KeyboardArrowDown, R.string.mobile_minimize, mode.minimize)
+                if (logo.isNotBlank()) AsyncImage(logo, null, Modifier.padding(end = 8.dp).size(32.dp))
                 Text(title, Modifier.weight(1f), color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Control(Icons.Default.ClosedCaption, R.string.player_subtitles, {
-                    toggleSubtitles(); interaction++
-                }, selected = subtitles)
-                if (toggleComments != null) Control(Icons.Default.ChatBubbleOutline, R.string.player_comments, {
-                    toggleComments(); interaction++
-                }, selected = comments)
-                more?.invoke()
-                if (selectQuality != null && qualities.isNotEmpty()) Box {
-                    Control(Icons.Default.HighQuality, R.string.live_menu_quality, { menu = true })
-                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                        qualities.forEach { option ->
-                            DropdownMenuItem(
-                                text = { Text(option.label) },
-                                trailingIcon = { if (quality?.value == option.value) Icon(Icons.Default.Check, null) },
-                                onClick = { menu = false; selectQuality(option) },
-                            )
-                        }
-                    }
-                }
+                mode.cast?.let { send -> Control(Icons.Default.Cast, R.string.mobile_send, { send(position()) }) }
                 Control(Icons.Default.Close, R.string.components_close, mode.close)
             }
             Row(
                 Modifier.weight(1f).fillMaxWidth().padding(horizontal = 12.dp),
-                horizontalArrangement = Arrangement.Center,
+                horizontalArrangement = Arrangement.spacedBy(20.dp, Alignment.CenterHorizontally),
                 verticalAlignment = Alignment.CenterVertically,
-            ) {
-                if (failure != null) {
-                    Text(failure, Modifier.weight(1f), color = Color.White)
-                    Button(onClick = retry) { Text(stringResource(R.string.player_retry)) }
-                } else {
-                    if (canSeek || previous != null) Control(
-                        if (canSeek) Icons.Default.Replay10 else Icons.Default.SkipPrevious,
-                        if (canSeek) R.string.mobile_rewind else R.string.mobile_previous,
-                        { skip(false) },
-                    )
-                    Spacer(Modifier.width(20.dp))
-                    if (buffering) Spacer(Modifier.size(48.dp)) else Control(
-                        if (playing) Icons.Default.Pause else Icons.Default.PlayArrow,
-                        if (playing) R.string.video_pause else R.string.video_play,
-                        { toggle(); interaction++ },
-                    )
-                    Spacer(Modifier.width(20.dp))
-                    if (canSeek || next != null) Control(
-                        if (canSeek) Icons.Default.Forward10 else Icons.Default.SkipNext,
-                        if (canSeek) R.string.mobile_forward else R.string.mobile_next,
-                        { skip(true) },
-                    )
-                }
-            }
-            Row(Modifier.fillMaxWidth().padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                content = transport,
+            )
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 if (canSeek) {
-                    SeekBar(durationMs, position, seek, onDrag = { dragging = it })
+                    Spacer(Modifier.width(10.dp))
+                    SeekBar(durationMs, position, seek, onDrag = { dragging = it; skipTarget = null; skipSeconds = 0 })
                 } else {
-                    Text(quality?.label.orEmpty(), Modifier.weight(1f), color = Color.White, style = MaterialTheme.typography.labelMedium)
+                    liveButton()
+                    Text(quality?.label.orEmpty(), Modifier.weight(1f), color = Color.White,
+                        style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (toggleComments != null) Control(Icons.Default.ChatBubbleOutline, R.string.player_comments, {
+                        toggleComments(); interaction++
+                    }, selected = comments)
                 }
-                mode.cast?.let { send ->
-                    Control(Icons.Default.Cast, R.string.mobile_send, { send(position()) })
-                }
+                Control(Icons.Default.ClosedCaption, R.string.player_subtitles, {
+                    toggleSubtitles(); interaction++
+                }, selected = subtitles)
+                Control(Icons.Default.Settings, R.string.player_settings, { menu = true })
                 Control(
                     if (mode.fullScreen) Icons.Default.FullscreenExit else Icons.Default.Fullscreen,
                     if (mode.fullScreen) R.string.mobile_exit_fullscreen else R.string.mobile_fullscreen,
                     mode.toggleFullScreen,
                 )
             }
+            if (goLive != null) PlaybackProgress(mode.timeline, 0L, position)
+        }
+        if (skipSeconds != 0) SkipNotice(skipSeconds, Modifier.align(Alignment.Center).offset(y = (-32).dp))
+    }
+    if (menu) ModalBottomSheet(onDismissRequest = { menu = false }) {
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)
+            .padding(bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(stringResource(R.string.player_settings), style = MaterialTheme.typography.titleLarge)
+            ToggleRow(stringResource(R.string.player_subtitles), subtitles) { toggleSubtitles() }
+            if (toggleComments != null) ToggleRow(stringResource(R.string.player_comments), comments) { toggleComments() }
+            if (audio != null && toggleAudio != null) {
+                Row(Modifier.fillMaxWidth().clickable(onClick = toggleAudio).heightIn(min = 48.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Text(stringResource(R.string.mobile_audio), Modifier.weight(1f))
+                    Text(stringResource(if (audio == AudioMode.MAIN) R.string.live_menu_main_audio else R.string.live_menu_secondary_audio),
+                        color = MaterialTheme.colorScheme.primary)
+                }
+            }
+            if (speed != null && changeSpeed != null) MobileSpeedOptions(speed, changeSpeed, PLAYBACK_SPEEDS.sorted())
+            if (selectQuality != null && qualities.isNotEmpty()) {
+                Text(stringResource(R.string.live_menu_quality), style = MaterialTheme.typography.titleMedium)
+                qualities.forEach { option ->
+                    Row(Modifier.fillMaxWidth().clickable { menu = false; selectQuality(option) }.heightIn(min = 48.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Text(option.label, Modifier.weight(1f))
+                        if (quality?.value == option.value) Icon(Icons.Default.Check, null, tint = MaterialTheme.colorScheme.primary)
+                    }
+                }
+            }
+            more?.invoke { menu = false }
         }
     }
+}
+
+@Composable
+private fun SkipNotice(seconds: Int, modifier: Modifier) {
+    Text((if (seconds > 0) "+" else "") + seconds + " s", modifier.background(Color.Black.copy(alpha = .7f))
+        .padding(horizontal = 10.dp, vertical = 4.dp), color = Color.White, style = MaterialTheme.typography.labelLarge)
+}
+
+@Composable
+private fun PlaybackProgress(timeline: LiveProgramTimeline?, duration: Long, position: () -> Long) {
+    if (timeline == null && duration <= 0L) return
+    val latestPosition by rememberUpdatedState(position)
+    var progress by remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(timeline, duration) {
+        while (true) {
+            progress = if (timeline != null) timeline.positionMs(Instant.now()).toFloat() / timeline.durationMs
+                else (latestPosition().toFloat() / duration).coerceIn(0f, 1f)
+            delay(if (timeline != null) 5000L else 500L)
+        }
+    }
+    LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth().height(3.dp),
+        trackColor = Color.White.copy(alpha = .32f))
 }
 
 @Composable
@@ -226,7 +350,7 @@ private fun RowScope.SeekBar(duration: Long, position: () -> Long, seek: (Long) 
     Text(clock(duration), color = Color.White, style = MaterialTheme.typography.labelSmall)
 }
 
-private fun clock(ms: Long): String {
+internal fun clock(ms: Long): String {
     val seconds = ms.coerceAtLeast(0L) / 1000L
     return if (seconds >= 3600) String.format(Locale.ROOT, "%d:%02d:%02d", seconds / 3600, seconds / 60 % 60, seconds % 60)
     else String.format(Locale.ROOT, "%d:%02d", seconds / 60, seconds % 60)
