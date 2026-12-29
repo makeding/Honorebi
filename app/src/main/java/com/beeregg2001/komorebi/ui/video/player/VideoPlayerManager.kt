@@ -603,7 +603,7 @@ fun rememberManagedExoPlayer(
         runtime
     }
     val exoPlayer = playerRuntime.player
-    EnforcePlaybackLifecycle(exoPlayer)
+    EnforcePlaybackLifecycle(exoPlayer, pauseOnStandby = false)
 
     LaunchedEffect(playerRuntime, vs.currentAudioMode) {
         applyAudioSelectionAndMatrix(vs.currentAudioMode, exoPlayer)
@@ -619,9 +619,8 @@ fun rememberManagedExoPlayer(
 
     fun pauseForStandby(reason: String) {
         pendingPausedFrameRefreshRef.set(false)
-        if (standbyStartedElapsedMsRef.compareAndSet(-1L, SystemClock.elapsedRealtime())) {
-            wasPlayingBeforeStandbyRef.set(exoPlayer.playWhenReady)
-        }
+        if (!standbyStartedElapsedMsRef.compareAndSet(-1L, SystemClock.elapsedRealtime())) return
+        wasPlayingBeforeStandbyRef.set(exoPlayer.playWhenReady)
         Log.i(
             TAG,
             "Pausing ExoPlayer for standby: reason=$reason, playWhenReady=${exoPlayer.playWhenReady}, " +

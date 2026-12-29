@@ -14,6 +14,9 @@ import android.graphics.drawable.BitmapDrawable
 import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.annotation.RequiresApi
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.currentStateAsState
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -623,7 +626,9 @@ fun JellyfinAudioPlayerScreen(
     }
 
     // Position ticker (100ms in Karaoke mode matching KaraFin; 250ms in standard split mode)
-    LaunchedEffect(playerRuntime, isPlaying, isKaraokeMode, isMiniPlayerMode, currentTrack.id) {
+    val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
+    LaunchedEffect(playerRuntime, isPlaying, isKaraokeMode, isMiniPlayerMode, currentTrack.id, lifecycleState, isDeviceInteractive, isScreenOff) {
+        if (!shouldSampleAudioDisplay(lifecycleState, isDeviceInteractive, isScreenOff)) return@LaunchedEffect
         while (isActive) {
             positionMs = currentAudioPositionMs(player, positionMs)
             if (player.duration > 0L) {
@@ -990,6 +995,9 @@ fun JellyfinAudioPlayerScreen(
         }
     }
 }
+
+internal fun shouldSampleAudioDisplay(lifecycleState: Lifecycle.State, interactive: Boolean, screenOff: Boolean): Boolean =
+    lifecycleState.isAtLeast(Lifecycle.State.STARTED) && interactive && !screenOff
 
 @Composable
 private fun StandardAudioSplitContent(

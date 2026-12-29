@@ -40,7 +40,7 @@ internal fun LiveLifecycleRecoveryEffects(
     isPiPMode: Boolean,
     isScreenOff: Boolean,
     onScreenOffChange: (Boolean) -> Unit,
-    hasStoppedByLifecycle: Boolean,
+    isStoppedByLifecycle: () -> Boolean,
     onHasStoppedByLifecycleChange: (Boolean) -> Unit,
     keepPlayingInBackground: Boolean,
     powerManager: PowerManager?,
@@ -57,10 +57,10 @@ internal fun LiveLifecycleRecoveryEffects(
     val currentCommentWordCounterEnabled by rememberUpdatedState(commentWordCounterEnabled)
     val currentOnCancelPendingActions by rememberUpdatedState(onCancelPendingActions)
     val currentOnDisposePendingActions by rememberUpdatedState(onDisposePendingActions)
-    val currentHasStoppedByLifecycle by rememberUpdatedState(hasStoppedByLifecycle)
+    val currentIsStoppedByLifecycle by rememberUpdatedState(isStoppedByLifecycle)
 
     fun stopLiveForLifecycle(reason: String) {
-        if (!currentHasStoppedByLifecycle) {
+        if (!currentIsStoppedByLifecycle()) {
             onHasStoppedByLifecycleChange(true)
             livePlayerViewModel.releasePlayers(reason)
         }
@@ -78,7 +78,7 @@ internal fun LiveLifecycleRecoveryEffects(
     }
 
     fun resumeLiveIfStopped(reason: String) {
-        if (currentHasStoppedByLifecycle &&
+        if (currentIsStoppedByLifecycle() &&
             powerManager?.isInteractive != false &&
             lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
         ) {
@@ -93,7 +93,7 @@ internal fun LiveLifecycleRecoveryEffects(
                 "LivePlayerScreen disposed: channel=${currentChannelItem.displayChannelId}, " +
                     "releasing players to free hardware decoders."
             )
-            livePlayerViewModel.releasePlayers("screen_dispose")
+            if (!currentIsStoppedByLifecycle()) livePlayerViewModel.releasePlayers("screen_dispose")
             channelViewModel.setLiveOverlayPollingActive(false)
         }
     }
@@ -158,7 +158,7 @@ internal fun LiveLifecycleRecoveryEffects(
                 Log.i(
                     tag,
                     "Live screen lifecycle ${event.name}: channel=${currentChannelItem.displayChannelId}, " +
-                        "wasStopped=$currentHasStoppedByLifecycle"
+                        "wasStopped=${currentIsStoppedByLifecycle()}"
                 )
                 resumeLiveIfStopped(event.name)
             }

@@ -16,22 +16,26 @@ import com.beeregg2001.komorebi.media.LocalBackgroundAudioPlaybackEnabled
 import com.beeregg2001.komorebi.media.LocalDeviceInteractive
 
 @Composable
-internal fun EnforcePlaybackLifecycle(player: Player) {
+internal fun EnforcePlaybackLifecycle(player: Player, pauseOnStandby: Boolean = true) {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val context = LocalContext.current
     val powerManager = remember(context) { context.getSystemService(PowerManager::class.java) }
     val keepPlaying by rememberUpdatedState(LocalBackgroundAudioPlaybackEnabled.current)
     val interactive = LocalDeviceInteractive.current
 
-    DisposableEffect(player, lifecycle, powerManager) {
-        fun pauseIfBackground() {
-            if (powerManager.isInteractive.not() ||
-                (!keepPlaying && !lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED))
-            ) player.pause()
+    DisposableEffect(player, lifecycle, powerManager, pauseOnStandby) {
+        fun pauseIfBackground(newPlayRequest: Boolean = false) {
+            if (shouldPausePlaybackForLifecycle(
+                    interactive = powerManager.isInteractive,
+                    started = lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED),
+                    keepPlaying = keepPlaying,
+                    pauseOnStandby = pauseOnStandby || newPlayRequest,
+                )) player.pause()
         }
         val listener = object : Player.Listener {
             override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
-                if (playWhenReady) pauseIfBackground()
+                // The recorder captures pre-standby intent itself. Later play requests must still be blocked.
+                if (playWhenReady) pauseIfBackground(newPlayRequest = true)
             }
         }
         val observer = LifecycleEventObserver { _, event ->
@@ -45,7 +49,14 @@ internal fun EnforcePlaybackLifecycle(player: Player) {
             player.removeListener(listener)
         }
     }
-    LaunchedEffect(player, interactive) {
-        if (!interactive) player.pause()
+    LaunchedEffect(player, interactive, pauseOnStandby) {
+        if (pauseOnStandby && !interactive) player.pause()
     }
 }
+
+internal fun shouldPausePlaybackForLifecycle(
+    interactive: Boolean,
+    started: Boolean,
+    keepPlaying: Boolean,
+    pauseOnStandby: Boolean,
+): Boolean = if (!interactive) pauseOnStandby else !started && !keepPlaying

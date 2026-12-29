@@ -14,7 +14,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(application = android.app.Application::class, sdk = [28], qualifiers = "w960dp-h540dp-land-mdpi")
+@Config(application = android.app.Application::class, sdk = [28], qualifiers = "ja-w960dp-h540dp-land-mdpi")
 class LiveDualPlayerTest {
     @get:Rule val compose = createComposeRule()
 

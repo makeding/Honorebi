@@ -622,7 +622,7 @@ fun LivePlayerScreen(
         isPiPMode = isPiPMode,
         isScreenOff = isScreenOff,
         onScreenOffChange = { isScreenOff = it },
-        hasStoppedByLifecycle = hasStoppedByLifecycle,
+        isStoppedByLifecycle = { hasStoppedByLifecycle },
         onHasStoppedByLifecycleChange = { hasStoppedByLifecycle = it },
         keepPlayingInBackground = currentKeepPlayingInBackground,
         powerManager = powerManager,
