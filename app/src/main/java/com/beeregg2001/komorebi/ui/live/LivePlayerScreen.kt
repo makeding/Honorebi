@@ -991,6 +991,10 @@ fun LivePlayerScreen(
                 player = mainPlayer,
                 resizeMode = mainResizeMode,
                 modifier = mainPlayerModifier
+                    .then(
+                        if (mobile != null && mainResizeMode == AspectRatioFrameLayout.RESIZE_MODE_FILL)
+                            Modifier.wrapContentSize().aspectRatio(16f / 9f) else Modifier
+                    )
                     .playerCropTransform(ps.crop)
                     .focusRequester(mainFocusRequester)
                     .focusable(!isPiPMode && !isMiniListOpen && !isSubMenuOpen && ps.crop.mode == PlayerCropMode.HIDDEN)

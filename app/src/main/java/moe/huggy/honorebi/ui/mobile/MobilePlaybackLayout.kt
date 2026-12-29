@@ -1,6 +1,7 @@
 package moe.huggy.honorebi.ui.mobile
 
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -20,7 +21,6 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import com.beeregg2001.komorebi.ui.components.isPlayableForBrowse
-import com.beeregg2001.komorebi.MainActivity
 import com.beeregg2001.komorebi.R
 import com.beeregg2001.komorebi.data.model.Channel
 import com.beeregg2001.komorebi.data.model.RecordedProgram
@@ -47,6 +47,7 @@ internal fun MobilePlaybackLayout(
     val channel = stations.firstOrNull { it.id == live?.id } ?: live
     val program = (target as? PlaybackTarget.Recorded)?.program
     val view = LocalView.current
+    val window = LocalActivity.current?.window
     val layoutDirection = LocalLayoutDirection.current
     val mini = playback.isMiniPlayerMode && !osPip
     val list = rememberLazyListState()
@@ -81,8 +82,7 @@ internal fun MobilePlaybackLayout(
                 else -> mode.minimize()
             }
         }
-        DisposableEffect(view, full, osPip) {
-            val window = (view.context as? MainActivity)?.window
+        DisposableEffect(view, window, full, osPip) {
             val bars = window?.let { WindowCompat.getInsetsController(it, view) }
             val previous = bars?.systemBarsBehavior
             if (full && !osPip) {
@@ -92,7 +92,7 @@ internal fun MobilePlaybackLayout(
             onDispose {
                 if (full && !osPip) {
                     bars?.show(WindowInsetsCompat.Type.systemBars())
-                    if (previous != null) bars?.systemBarsBehavior = previous
+                    if (previous != null) bars.systemBarsBehavior = previous
                 }
             }
         }

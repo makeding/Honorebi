@@ -1,4 +1,4 @@
-@file:OptIn(androidx.media3.common.util.UnstableApi::class)
+@file:androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 
 package moe.huggy.honorebi.ui.mobile
 
@@ -118,16 +118,20 @@ private fun MobileContent(
     val wake = rememberAppWakeState(channels::setAppAwake)
     var physicalRecovery by remember { mutableStateOf(false) }
     val network by rememberNetworkConnectionStatus(wake.isAwake, wake.generation) { physicalRecovery = true }
+    var previousTransport by remember { mutableStateOf(network.transport) }
     val reconnect = remember { NetworkReconnectGate() }
     if (backend == null) return
     val available = configured && backend != "TIF"
     val home: HomeViewModel? = if (available) hiltViewModel() else null
-    LaunchedEffect(available, wake.isAwake, wake.generation, network.isAvailable, physicalRecovery) {
+    LaunchedEffect(available, wake.isAwake, wake.generation, network, physicalRecovery) {
         channels.setNetworkAvailable(network.isAvailable)
         val recheck = reconnect.shouldRecheck(network.isAvailable, available, wake.isAwake, wake.generation)
         if (available && wake.isAwake && network.isAvailable) {
+            val switchedTransport = previousTransport != NetworkTransport.DISCONNECTED &&
+                previousTransport != network.transport
+            previousTransport = network.transport
             when {
-                physicalRecovery -> {
+                physicalRecovery || switchedTransport -> {
                     physicalRecovery = false
                     channels.onPhysicalNetworkRestored()
                     home?.refreshHomeData()

@@ -18,6 +18,7 @@ import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -173,6 +174,11 @@ internal fun BoxScope.RecordedMediaSurface(
         player = exoPlayer,
         resizeMode = resizeMode,
         modifier = videoSurfaceModifier
+            .then(
+                if (moe.huggy.honorebi.ui.mobile.LocalMobilePlayer.current != null &&
+                    resizeMode == androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FILL
+                ) Modifier.wrapContentSize().aspectRatio(16f / 9f) else Modifier
+            )
             .playerCropTransform(state.crop)
             .semantics {
                 contentDescription = if (renderedFrameGeneration > 0) {

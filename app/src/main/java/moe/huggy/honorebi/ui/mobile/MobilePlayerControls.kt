@@ -83,7 +83,7 @@ internal fun MobilePlayerControls(
     val canSeek = seek != null && durationMs > 0L
     fun skip(forward: Boolean) {
         if (canSeek) {
-            seek?.invoke((position() + if (forward) 10_000L else -10_000L).coerceIn(0L, durationMs))
+            seek.invoke((position() + if (forward) 10_000L else -10_000L).coerceIn(0L, durationMs))
         } else if (forward) next?.invoke() else previous?.invoke()
         interaction++
     }
@@ -169,7 +169,7 @@ internal fun MobilePlayerControls(
                 }
             }
             Row(Modifier.fillMaxWidth().padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (canSeek && seek != null) {
+                if (canSeek) {
                     SeekBar(durationMs, position, seek, onDrag = { dragging = it })
                 } else {
                     Text(quality.label, Modifier.weight(1f), color = Color.White, style = MaterialTheme.typography.labelMedium)
