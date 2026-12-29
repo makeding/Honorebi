@@ -92,6 +92,8 @@ internal fun MainRootStartupEffects(
     isProfileGateLocked: Boolean,
     isEpgReady: Boolean,
     isNetworkAvailable: Boolean,
+    physicalRecoveryPending: Boolean,
+    onPhysicalRecoveryConsumed: () -> Unit,
     hideAppsTab: Boolean,
     shouldAutoShowUpgradeTour: Boolean,
     homeIntentVersion: Int,
@@ -261,19 +263,35 @@ internal fun MainRootStartupEffects(
     }
 
     val reconnectGate = remember { NetworkReconnectGate() }
-    LaunchedEffect(tif, isNetworkAvailable, isSettingsInitialized, appWakeState.isAwake, appWakeState.generation) {
+    var lastTifRefreshGeneration by remember { mutableStateOf<Int?>(null) }
+    LaunchedEffect(tif, isNetworkAvailable, isSettingsInitialized, appWakeState.isAwake, appWakeState.generation, physicalRecoveryPending) {
         channelViewModel.setNetworkAvailable(isNetworkAvailable)
         if (tif) {
-            if (appWakeState.isAwake && isSettingsInitialized) {
+            if (physicalRecoveryPending) onPhysicalRecoveryConsumed()
+            if (!isSettingsInitialized) lastTifRefreshGeneration = null
+            if (appWakeState.isAwake && isSettingsInitialized && lastTifRefreshGeneration != appWakeState.generation) {
+                lastTifRefreshGeneration = appWakeState.generation
                 channelViewModel.fetchChannels(afterNetworkRecovery = true)
                 epgViewModel.refreshEpgData()
+            } else if (appWakeState.isAwake && isSettingsInitialized) {
+                channelViewModel.resumeInterruptedRefreshes()
             }
             return@LaunchedEffect
         }
-        if (reconnectGate.shouldRecheck(isNetworkAvailable, isSettingsInitialized, appWakeState.isAwake, appWakeState.generation)) {
+        lastTifRefreshGeneration = null
+        val recheck = reconnectGate.shouldRecheck(isNetworkAvailable, isSettingsInitialized, appWakeState.isAwake, appWakeState.generation)
+        val online = appWakeState.isAwake && isSettingsInitialized && isNetworkAvailable
+        if (recheck || (online && physicalRecoveryPending)) {
             if (state.showConnectionErrorDialog) state.isConnectionRetryPending = true
-            channelViewModel.refreshAfterRecovery()
+            if (physicalRecoveryPending) {
+                channelViewModel.onPhysicalNetworkRestored()
+                onPhysicalRecoveryConsumed()
+            } else {
+                channelViewModel.refreshAfterRecovery()
+            }
             homeViewModel.refreshHomeData()
+        } else if (online) {
+            channelViewModel.resumeInterruptedRefreshes()
         }
         if (appWakeState.isAwake && isSettingsInitialized && !isNetworkAvailable &&
             !state.isOfflineMode && !state.showConnectionErrorDialog
@@ -308,8 +326,8 @@ internal fun MainRootStartupEffects(
 
     LaunchedEffect(isSettingsInitialized, state.isDataReady, appWakeState.isAwake) {
         if (isSettingsInitialized && state.isDataReady && appWakeState.isAwake && !hasTriggeredDeferredPreloads) {
-            hasTriggeredDeferredPreloads = true
             delay(600L)
+            hasTriggeredDeferredPreloads = true
             epgViewModel.preloadAllEpgData()
             reserveViewModel.fetchReserves()
         }
@@ -389,15 +407,17 @@ internal fun MainRootStartupEffects(
     }
 
     val latestStartupUpdateGate by rememberUpdatedState(startupUpdateGateReady)
+    var lastUpdateWakeGeneration by remember { mutableStateOf<Int?>(null) }
     LaunchedEffect(appWakeState.isAwake, appWakeState.generation) {
-        if (appWakeState.isAwake) {
+        if (appWakeState.isAwake && lastUpdateWakeGeneration != appWakeState.generation) {
             settingsViewModel.nhkExclusionRepository.refreshExpiry()
             if (appWakeState.generation > 0) {
+                lastUpdateWakeGeneration = appWakeState.generation
                 homeViewModel.checkForUpdatesAutomatically()
-                homeViewModel.refreshLauncherApps()
             } else {
                 snapshotFlow { latestStartupUpdateGate }.first { it }
                 delay(5_000)
+                lastUpdateWakeGeneration = appWakeState.generation
                 homeViewModel.checkForUpdatesAutomatically()
             }
         }

@@ -267,14 +267,10 @@ fun MainRootScreen(
     }
 
     val networkConnectionStatus by rememberNetworkConnectionStatus(
+    var pendingPhysicalNetworkRecovery by remember { mutableStateOf(false) }
         awake = appWakeState.isAwake,
         wakeGeneration = appWakeState.generation,
-        onPhysicalNetworkRestored = {
-            if (appWakeState.isAwake && isSettingsInitialized) {
-                channelViewModel.onPhysicalNetworkRestored()
-                homeViewModel.refreshHomeData()
-            }
-        },
+        onPhysicalNetworkRestored = { pendingPhysicalNetworkRecovery = true },
     )
     val isNetworkAvailable = networkConnectionStatus.isAvailable
     val watchHistory by homeViewModel.watchHistory.collectAsState()
@@ -469,6 +465,8 @@ fun MainRootScreen(
         isChannelLoading = isChannelLoading,
         isChannelError = isChannelError,
         isSettingsInitialized = isSettingsInitialized,
+        physicalRecoveryPending = pendingPhysicalNetworkRecovery,
+        onPhysicalRecoveryConsumed = { pendingPhysicalNetworkRecovery = false },
         isAccountRecoveryPending = accountRecoveryState.isPending,
         isProfileGateLocked = profileUiState.isGateLocked,
         isEpgReady = isEpgReady,

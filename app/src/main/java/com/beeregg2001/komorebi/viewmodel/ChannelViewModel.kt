@@ -141,6 +141,8 @@ class ChannelViewModel @Inject constructor(
 
     fun setNetworkAvailable(available: Boolean) = appContentStore.setNetworkAvailable(available)
 
+    fun resumeInterruptedRefreshes() = appContentStore.resumeInterruptedRefreshes()
+
     fun refreshAfterRecovery() {
         appContentStore.refreshAfterRecovery()
     }

@@ -128,6 +128,22 @@ class AppWakeRecoveryTest {
         } finally { scope.cancel() }
     }
 
+    @Test(timeout = 10_000) fun ordinaryResumeCompletesInterruptedInitialRequest() = runBlocking {
+        val held = CompletableDeferred<Unit>()
+        val provider = FakeLiveProvider().apply { hold = held }
+        try {
+            val store = store(provider)
+            store.setAppAwake(false)
+            store.setAppAwake(true)
+            store.resumeInterruptedRefreshes()
+            held.complete(Unit)
+            store.isChannelsLoading.first { !it }
+            assertEquals(2, provider.requests)
+            assertEquals("old", store.groupedChannels.value["GR"]!!.single().id)
+            assertEquals(1, provider.maxConcurrent)
+        } finally { scope.cancel() }
+    }
+
     @Test(timeout = 10_000) fun retryExhaustionIsBoundedAndSleepCancelsAnOldRetryWait() = runBlocking {
         val provider = FakeLiveProvider().apply { failuresRemaining = 100 }
         try {

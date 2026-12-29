@@ -6,7 +6,7 @@ internal class NetworkReconnectGate {
     private var lastWakeGeneration = 0
 
     fun shouldRecheck(available: Boolean, settingsInitialized: Boolean, awake: Boolean = true, wakeGeneration: Int = 0): Boolean {
-        if (!available || !awake || wakeGeneration != lastWakeGeneration) needsRecheck = true
+        if (!available || wakeGeneration != lastWakeGeneration) needsRecheck = true
         lastWakeGeneration = wakeGeneration
         if (!available || !awake || !settingsInitialized || !needsRecheck) return false
         needsRecheck = false

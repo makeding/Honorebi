@@ -24,6 +24,39 @@ import java.time.Duration
 class NetworkLifecycleTest {
     @get:Rule val compose = createComposeRule()
 
+    @Test fun linkLostAndRestoredDuringPauseNotifiesPhysicalRecovery() {
+        val manager = RuntimeEnvironment.getApplication().getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        val shadow = shadowOf(manager)
+        shadow.clearAllNetworks()
+        val network = ShadowNetwork.newInstance(789)
+        val caps = NetworkCapabilities().apply { shadowOf(this).addTransportType(NetworkCapabilities.TRANSPORT_WIFI) }
+        shadow.addNetwork(network, null)
+        shadow.setNetworkCapabilities(network, caps)
+        val awake = mutableStateOf(true)
+        var physicalRestores = 0
+        lateinit var status: State<NetworkConnectionStatus>
+        compose.setContent {
+            status = rememberNetworkConnectionStatus(awake.value, 0) { physicalRestores++ }
+        }
+        compose.runOnIdle {
+            assertEquals(NetworkConnectionStatus(NetworkTransport.WIFI, true), status.value)
+            awake.value = false
+            shadow.clearAllNetworks()
+            shadow.networkCallbacks.forEach { it.onLost(network) }
+        }
+        shadowOf(Looper.getMainLooper()).idle()
+        compose.runOnIdle {
+            shadow.addNetwork(network, null)
+            shadow.setNetworkCapabilities(network, caps)
+            shadow.networkCallbacks.forEach { it.onAvailable(network) }
+        }
+        shadowOf(Looper.getMainLooper()).idle()
+        compose.runOnIdle {
+            assertEquals(1, physicalRestores)
+            assertEquals(NetworkConnectionStatus(NetworkTransport.WIFI, true), status.value)
+        }
+    }
+
     @Test
     fun pauseKeepsConnectedNetworkAndWakeGraceAbsorbsBriefLinkBringUp() {
         val manager = RuntimeEnvironment.getApplication().getSystemService(

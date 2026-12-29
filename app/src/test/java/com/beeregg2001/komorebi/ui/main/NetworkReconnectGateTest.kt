@@ -6,6 +6,20 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class NetworkReconnectGateTest {
+    @Test fun ordinaryPauseAndResumeDoesNotRequestRecovery() {
+        val gate = NetworkReconnectGate()
+        assertFalse(gate.shouldRecheck(true, true, awake = true))
+        assertFalse(gate.shouldRecheck(true, true, awake = false))
+        assertFalse(gate.shouldRecheck(true, true, awake = true))
+    }
+
+    @Test fun disconnectedWhilePausedRecoversOnceOnResume() {
+        val gate = NetworkReconnectGate()
+        assertFalse(gate.shouldRecheck(false, true, awake = false))
+        assertFalse(gate.shouldRecheck(true, true, awake = false))
+        assertTrue(gate.shouldRecheck(true, true, awake = true))
+        assertFalse(gate.shouldRecheck(true, true, awake = true))
+    }
     @Test fun wakeRechecksEvenWhenNoNetworkLostCallbackWasDelivered() {
         val gate = NetworkReconnectGate()
         assertFalse(gate.shouldRecheck(true, true, awake = true, wakeGeneration = 0))

@@ -56,13 +56,15 @@ internal fun rememberAppWakeState(onAwakeChanged: (Boolean) -> Unit = {}): AppWa
         var resumed = lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
         var interactive = powerManager.isInteractive
         var wasAwake = false
+        var screenWasOff = !interactive
 
         fun update() {
             state.isInteractive = interactive
             state._isInteractiveFlow.value = interactive
             val next = resumed && interactive
             if (next && !state.isAwake) {
-                if (wasAwake) state.generation++
+                if (wasAwake && screenWasOff) state.generation++
+                screenWasOff = false
                 wasAwake = true
                 state.sessionStartedAtMillis = SystemClock.elapsedRealtime()
             }
@@ -75,7 +77,7 @@ internal fun rememberAppWakeState(onAwakeChanged: (Boolean) -> Unit = {}): AppWa
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
                 when (intent.action) {
-                    Intent.ACTION_SCREEN_OFF -> interactive = false
+                    Intent.ACTION_SCREEN_OFF -> { interactive = false; screenWasOff = true }
                     Intent.ACTION_SCREEN_ON -> interactive = true
                     else -> return
                 }
@@ -98,6 +100,7 @@ internal fun rememberAppWakeState(onAwakeChanged: (Boolean) -> Unit = {}): AppWa
                 Lifecycle.Event.ON_PAUSE, Lifecycle.Event.ON_STOP, Lifecycle.Event.ON_DESTROY -> {
                     resumed = false
                     interactive = powerManager.isInteractive
+                    if (!interactive) screenWasOff = true
                 }
                 else -> return@LifecycleEventObserver
             }

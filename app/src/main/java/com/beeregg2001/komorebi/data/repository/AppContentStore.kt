@@ -122,6 +122,8 @@ class AppContentStore internal constructor(
     private var hasFetchedChannels = false
     private var lastRecordingsFetchedAtMillis = 0L
     private var appAwake = true
+    private var interruptedChannelRefresh = false
+    private var interruptedRecordingRefresh = false
     private val wakeGeneration = MutableStateFlow(0)
     private var channelRecoveryPending = false
     private var recordingRecoveryPending = false
@@ -134,7 +136,7 @@ class AppContentStore internal constructor(
     fun setNetworkAvailable(available: Boolean) {
         if (networkAvailable == available) return
         networkAvailable = available
-        wakeGeneration.value++
+        if (activeBackend != "TIF") wakeGeneration.value++
     }
     @Volatile
     private var isRecordingPollingEnabled = false
@@ -197,23 +199,44 @@ class AppContentStore internal constructor(
     }
 
     fun setLauncherPollingActive(active: Boolean) {
+        val wasActive = isChannelPollingActive()
         isLauncherPollingActive = active
+        if (!wasActive && isChannelPollingActive()) refreshProgress()
     }
 
     fun setLiveOverlayPollingActive(active: Boolean) {
+        val wasActive = isChannelPollingActive()
         isLiveOverlayPollingActive = active
+        if (!wasActive && isChannelPollingActive()) refreshProgress()
     }
 
     fun setAppAwake(awake: Boolean) {
         if (appAwake == awake) return
+        if (!awake) {
+            interruptedChannelRefresh = interruptedChannelRefresh || channelRefreshRunner.isRunning || _isChannelsLoading.value
+            interruptedRecordingRefresh = interruptedRecordingRefresh ||
+                (isRecordingPollingEnabled && (recordingRefreshRunner.isRunning || _isRecordingsLoading.value))
+        }
         appAwake = awake
         wakeGeneration.value++
+        if (awake && isChannelPollingActive()) refreshProgress()
+    }
+
+    /** Only a normal foreground return needs this. A network/wake recovery already refreshes both. */
+    fun resumeInterruptedRefreshes() {
+        if (interruptedChannelRefresh && channelSourceAvailable()) {
+            refreshChannels(queueIfRunning = true)
+        }
+        if (interruptedRecordingRefresh && networkAvailable && activeBackend != "TIF") {
+            refreshRecentRecordings(afterRecovery = true)
+        }
     }
 
     fun refreshChannels(
         afterNetworkRecovery: Boolean = false,
         queueIfRunning: Boolean = afterNetworkRecovery,
     ) {
+        interruptedChannelRefresh = !appAwake
         channelRecoveryPending = channelRecoveryPending || afterNetworkRecovery
         channelRetry.reset()
         _isChannelsLoading.value = true
@@ -255,6 +278,7 @@ class AppContentStore internal constructor(
         // Recordings are intentionally lazy.  The first recording surface to call
         // this method opts into both the initial request and subsequent polling.
         isRecordingPollingEnabled = true
+        interruptedRecordingRefresh = !appAwake
         recordingRecoveryPending = recordingRecoveryPending || afterRecovery
         recordingRetry.reset()
         _isRecordingsLoading.value = true
@@ -344,13 +368,22 @@ class AppContentStore internal constructor(
         progressUpdateJob = scope.launch {
             while (isActive) {
                 delay(PROGRESS_REFRESH_INTERVAL_MS)
-                if (_groupedChannels.value.isNotEmpty()) {
-                    val newRows = transformToUiState(_groupedChannels.value)
-                    if (_liveRows.value != newRows) {
-                        _liveRows.value = newRows
-                    }
+                if (appAwake && isChannelPollingActive() && _groupedChannels.value.isNotEmpty()) {
+                    updateProgress()
                 }
             }
+        }
+    }
+
+    private fun refreshProgress() {
+        if (appAwake && _groupedChannels.value.isNotEmpty()) scope.launch { updateProgress() }
+    }
+
+    private suspend fun updateProgress() {
+        val grouped = _groupedChannels.value
+        val newRows = transformToUiState(grouped)
+        if (appAwake && isChannelPollingActive() && grouped === _groupedChannels.value && _liveRows.value != newRows) {
+            _liveRows.value = newRows
         }
     }
 
