@@ -1,0 +1,5 @@
+<resources>
+    <string name="mobile_tv_mode_prompt">テレビモードに切り替えますか？</string>
+    <string name="mobile_tv_mode_description">十字キーを検出しました。リモコンで操作しやすい画面に切り替えます。</string>
+    <string name="mobile_keep_touch_mode">このまま使う</string>
+</resources>

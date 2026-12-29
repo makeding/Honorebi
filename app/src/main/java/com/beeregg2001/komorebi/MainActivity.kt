@@ -31,6 +31,10 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.runtime.*
 import androidx.media3.common.util.UnstableApi
 import com.beeregg2001.komorebi.navigation.DeepLinkDispatcher
+import moe.huggy.honorebi.device.isTelevisionDevice
+import moe.huggy.honorebi.device.isPhysicalDpad
+import moe.huggy.honorebi.ui.mobile.MobileRootScreen
+import moe.huggy.honorebi.ui.display.ExternalDisplaySession
 import moe.huggy.honorebi.ui.input.LocalRemoteInputHost
 import moe.huggy.honorebi.ui.input.RemoteInputHost
 import moe.huggy.honorebi.ui.input.isScreensaverMediaKey
@@ -56,7 +60,11 @@ class MainActivity : AppCompatActivity() {
     @Inject lateinit var appUpdater: AppUpdater
     @Inject lateinit var deepLinkDispatcher: DeepLinkDispatcher
 
-    private val inputHost = RemoteInputHost()
+    private val television by lazy { isTelevisionDevice() }
+    private var useTvUi by mutableStateOf(false)
+    private var showTvPrompt by mutableStateOf(false)
+    private var tvPromptHandled = false
+    private val inputHost by lazy { RemoteInputHost() }
     internal val remoteInput get() = inputHost.dispatcher
 
     private val homeIntentVersionState = mutableIntStateOf(0)
@@ -114,6 +122,16 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (!useTvUi) {
+            if (!tvPromptHandled && ExternalDisplaySession.current == null && event.isPhysicalDpad()) {
+                if (event.action == KeyEvent.ACTION_UP && !event.isCanceled) {
+                    tvPromptHandled = true
+                    showTvPrompt = true
+                }
+                return true
+            }
+            return super.dispatchKeyEvent(event)
+        }
         if (cecKeyAction?.invoke(event) == true) return true
         if (event.action == KeyEvent.ACTION_DOWN && !event.isScreensaverMediaKey()) {
             ScreensaverInteractionTracker.onUserInteraction()
@@ -122,7 +140,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
-        if (event.actionMasked == MotionEvent.ACTION_DOWN) ScreensaverInteractionTracker.onUserInteraction()
+        if (useTvUi && event.actionMasked == MotionEvent.ACTION_DOWN) ScreensaverInteractionTracker.onUserInteraction()
         return super.dispatchTouchEvent(event)
     }
 
@@ -140,12 +158,17 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         setTheme(R.style.Theme_Komorebi)
         super.onCreate(savedInstanceState)
-        val tvTweaksFilter = IntentFilter().apply {
-            addAction("moe.huggy.tvtweaks.action.HOME")
-            addAction("moe.huggy.tvtweaks.action.SETTINGS")
+        useTvUi = television || savedInstanceState?.getBoolean("useTvUi") == true
+        tvPromptHandled = savedInstanceState?.getBoolean("tvPromptHandled") == true
+        showTvPrompt = savedInstanceState?.getBoolean("showTvPrompt") == true
+        if (television) {
+            val tvTweaksFilter = IntentFilter().apply {
+                addAction("moe.huggy.tvtweaks.action.HOME")
+                addAction("moe.huggy.tvtweaks.action.SETTINGS")
+            }
+            ContextCompat.registerReceiver(this, homeKeyReceiver,
+                tvTweaksFilter, ContextCompat.RECEIVER_EXPORTED)
         }
-        ContextCompat.registerReceiver(this, homeKeyReceiver,
-            tvTweaksFilter, ContextCompat.RECEIVER_EXPORTED)
 
         val launchedFromDeepLink = savedInstanceState == null && deepLinkDispatcher.dispatch(intent)
 
@@ -172,6 +195,20 @@ class MainActivity : AppCompatActivity() {
         }
 
         setContent {
+            if (!useTvUi) {
+                MobileRootScreen(
+                    deepLinkRequests = deepLinkDispatcher.requests,
+                    showTvPrompt = showTvPrompt,
+                    onTvPromptResult = { confirmed ->
+                        showTvPrompt = false
+                        if (confirmed) {
+                            inputHost.start(window)
+                            useTvUi = true
+                        }
+                    },
+                )
+                return@setContent
+            }
             CompositionLocalProvider(LocalRemoteInputHost provides inputHost) {
                 KomorebiTheme {
                     // アプリのメインナビゲーション
@@ -207,13 +244,20 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putBoolean("useTvUi", useTvUi)
+        outState.putBoolean("tvPromptHandled", tvPromptHandled)
+        outState.putBoolean("showTvPrompt", showTvPrompt)
+        super.onSaveInstanceState(outState)
+    }
+
     override fun onStart() {
         super.onStart()
-        inputHost.start(window)
+        if (useTvUi) inputHost.start(window)
     }
 
     override fun onDestroy() {
-        runCatching { unregisterReceiver(homeKeyReceiver) }
+        if (television) runCatching { unregisterReceiver(homeKeyReceiver) }
         runCatching { unregisterReceiver(pipActionReceiver) }
         super.onDestroy()
     }
@@ -381,7 +425,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onStop() {
-        inputHost.stop()
+        if (useTvUi) inputHost.stop()
         super.onStop()
         if (powerManager?.isInteractive == false) {
             stoppedDuringStandby = true
@@ -402,6 +446,7 @@ class MainActivity : AppCompatActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         if (intent.hasCategory(Intent.CATEGORY_HOME)) {
+            if (!television) return
             if (shouldSuppressStandbyHomeIntent("onNewIntent.HOME")) return
             val cecAction = cecHomeAction
             if (cecAction != null) cecAction() else homeIntentVersion++

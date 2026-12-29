@@ -1,0 +1,21 @@
+<resources>
+    <string name="output_start">外部画面</string>
+    <string name="output_prompt">%1$s にテレビ画面を表示しますか？</string>
+    <string name="output_description">スマートフォンをリモコンとして使用します。端末で再生中の動画は引き継がれません。</string>
+    <string name="output_failed">%1$s に表示できません</string>
+    <string name="output_failure_details">外部画面でアプリを起動できません。端末の外部ディスプレイ設定を確認してください。</string>
+    <string name="output_disconnect">表示を終了</string>
+    <string name="output_waiting">外部画面でアプリを開くとリモコンを使用できます。</string>
+    <string name="output_dpad">十字キー</string>
+    <string name="output_touchpad">ジェスチャー</string>
+    <string name="output_touch_hint">スワイプで移動、タップで決定</string>
+    <string name="output_up">上</string>
+    <string name="output_down">下</string>
+    <string name="output_left">左</string>
+    <string name="output_right">右</string>
+    <string name="output_menu">メニュー</string>
+    <string name="output_guide">番組表</string>
+    <string name="output_ch_up">チャンネル＋</string>
+    <string name="output_ch_down">チャンネル－</string>
+    <string name="output_play_pause">再生・一時停止</string>
+</resources>

@@ -367,6 +367,55 @@ object KomorebiTheme {
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
 fun KomorebiTheme(theme: AppTheme = AppTheme.MONOTONE, content: @Composable () -> Unit) {
+    ProvideKomorebiPalette(theme) {
+        val komorebiColors = KomorebiTheme.colors
+        val onAccent = komorebiColors.onAccent
+
+        val materialColorScheme = if (komorebiColors.isDark) {
+            darkColorScheme(
+                primary = komorebiColors.accent,
+                onPrimary = onAccent,
+                secondary = komorebiColors.accent,
+                onSecondary = onAccent,
+                tertiary = komorebiColors.accent,
+                onTertiary = onAccent,
+                background = komorebiColors.background,
+                onBackground = komorebiColors.textPrimary,
+                surface = komorebiColors.surface,
+                onSurface = komorebiColors.textPrimary,
+                surfaceVariant = komorebiColors.surface2,
+                onSurfaceVariant = komorebiColors.textSecondary,
+                error = komorebiColors.danger,
+            )
+        } else {
+            lightColorScheme(
+                primary = komorebiColors.accent,
+                onPrimary = onAccent,
+                secondary = komorebiColors.accent,
+                onSecondary = onAccent,
+                tertiary = komorebiColors.accent,
+                onTertiary = onAccent,
+                background = komorebiColors.background,
+                onBackground = komorebiColors.textPrimary,
+                surface = komorebiColors.surface,
+                onSurface = komorebiColors.textPrimary,
+                surfaceVariant = komorebiColors.surface2,
+                onSurfaceVariant = komorebiColors.textSecondary,
+                error = komorebiColors.danger,
+            )
+        }
+
+        MaterialTheme(
+            colorScheme = materialColorScheme,
+            typography = AppTypography,
+            content = content
+        )
+    }
+}
+
+@RequiresApi(Build.VERSION_CODES.O)
+@Composable
+internal fun ProvideKomorebiPalette(theme: AppTheme, content: @Composable () -> Unit) {
     // ★ 1分ごとに現在時刻を更新して時間連動を実現
     var currentTime by remember { mutableStateOf(LocalTime.now()) }
     LaunchedEffect(Unit) {
@@ -405,50 +454,10 @@ fun KomorebiTheme(theme: AppTheme = AppTheme.MONOTONE, content: @Composable () -
         else -> MonotonePalette
     }
 
-    val onAccent = komorebiColors.onAccent
-
-    val materialColorScheme = if (komorebiColors.isDark) {
-        darkColorScheme(
-            primary = komorebiColors.accent,
-            onPrimary = onAccent,
-            secondary = komorebiColors.accent,
-            onSecondary = onAccent,
-            tertiary = komorebiColors.accent,
-            onTertiary = onAccent,
-            background = komorebiColors.background,
-            onBackground = komorebiColors.textPrimary,
-            surface = komorebiColors.surface,
-            onSurface = komorebiColors.textPrimary,
-            surfaceVariant = komorebiColors.surface2,
-            onSurfaceVariant = komorebiColors.textSecondary,
-            error = komorebiColors.danger,
-        )
-    } else {
-        lightColorScheme(
-            primary = komorebiColors.accent,
-            onPrimary = onAccent,
-            secondary = komorebiColors.accent,
-            onSecondary = onAccent,
-            tertiary = komorebiColors.accent,
-            onTertiary = onAccent,
-            background = komorebiColors.background,
-            onBackground = komorebiColors.textPrimary,
-            surface = komorebiColors.surface,
-            onSurface = komorebiColors.textPrimary,
-            surfaceVariant = komorebiColors.surface2,
-            onSurfaceVariant = komorebiColors.textSecondary,
-            error = komorebiColors.danger,
-        )
-    }
-
     CompositionLocalProvider(
         LocalKomorebiColors provides komorebiColors,
         LocalAppTheme provides theme
     ) {
-        MaterialTheme(
-            colorScheme = materialColorScheme,
-            typography = AppTypography,
-            content = content
-        )
+        content()
     }
 }

@@ -1,0 +1,5 @@
+<resources>
+    <string name="mobile_tv_mode_prompt">切換至電視模式？</string>
+    <string name="mobile_tv_mode_description">偵測到方向鍵，電視模式更適合使用遙控器操作。</string>
+    <string name="mobile_keep_touch_mode">保持行動模式</string>
+</resources>

@@ -1,0 +1,21 @@
+<resources>
+    <string name="output_start">使用外屏</string>
+    <string name="output_prompt">在 %1$s 上显示电视界面？</string>
+    <string name="output_description">手机将变为遥控器。当前播放的内容不会转到外屏。</string>
+    <string name="output_failed">无法在 %1$s 上显示</string>
+    <string name="output_failure_details">系统无法在外屏启动应用，请检查外接显示器设置。</string>
+    <string name="output_disconnect">结束外屏显示</string>
+    <string name="output_waiting">应用在外屏上显示时即可使用遥控器。</string>
+    <string name="output_dpad">方向键</string>
+    <string name="output_touchpad">手势</string>
+    <string name="output_touch_hint">滑动移动焦点，轻点确认</string>
+    <string name="output_up">上</string>
+    <string name="output_down">下</string>
+    <string name="output_left">左</string>
+    <string name="output_right">右</string>
+    <string name="output_menu">菜单</string>
+    <string name="output_guide">节目表</string>
+    <string name="output_ch_up">频道加</string>
+    <string name="output_ch_down">频道减</string>
+    <string name="output_play_pause">播放或暂停</string>
+</resources>

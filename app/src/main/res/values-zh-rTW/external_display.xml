@@ -1,0 +1,21 @@
+<resources>
+    <string name="output_start">使用外接螢幕</string>
+    <string name="output_prompt">在 %1$s 上顯示電視介面？</string>
+    <string name="output_description">手機將變為遙控器。目前播放的內容不會轉到外接螢幕。</string>
+    <string name="output_failed">無法在 %1$s 上顯示</string>
+    <string name="output_failure_details">系統無法在外接螢幕啟動應用程式，請檢查外接顯示器設定。</string>
+    <string name="output_disconnect">結束外接顯示</string>
+    <string name="output_waiting">應用程式在外接螢幕顯示時即可使用遙控器。</string>
+    <string name="output_dpad">方向鍵</string>
+    <string name="output_touchpad">手勢</string>
+    <string name="output_touch_hint">滑動移動焦點，輕點確認</string>
+    <string name="output_up">上</string>
+    <string name="output_down">下</string>
+    <string name="output_left">左</string>
+    <string name="output_right">右</string>
+    <string name="output_menu">選單</string>
+    <string name="output_guide">節目表</string>
+    <string name="output_ch_up">頻道加</string>
+    <string name="output_ch_down">頻道減</string>
+    <string name="output_play_pause">播放或暫停</string>
+</resources>

@@ -1,0 +1,100 @@
+package moe.huggy.honorebi.ui.display
+
+import android.app.Application
+import android.content.pm.PackageManager
+import android.hardware.display.DisplayManager
+import android.view.Display
+import android.view.KeyEvent
+import android.view.Window
+import androidx.activity.ComponentActivity
+import androidx.compose.material3.Text
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import com.beeregg2001.komorebi.R
+import com.beeregg2001.komorebi.ui.theme.AppTheme
+import moe.huggy.honorebi.ui.input.RemoteInputDispatcher
+import moe.huggy.honorebi.ui.input.RemoteKey
+import moe.huggy.honorebi.ui.mobile.MobileDestination
+import moe.huggy.honorebi.ui.mobile.MobileScaffold
+import moe.huggy.honorebi.ui.mobile.MobileTheme
+import org.junit.Assert.*
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowDisplayManager
+
+@RunWith(RobolectricTestRunner::class)
+@Config(application = Application::class, sdk = [29], qualifiers = "en-rUS-w390dp-h800dp-port-mdpi")
+class MobileDisplayHostTest {
+    @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
+    private val session = ExternalDisplaySession
+
+    private fun attachDisplay(): Int {
+        val id = ShadowDisplayManager.addDisplay("w1280dp-h720dp-land", 2)
+        val display = compose.activity.getSystemService(DisplayManager::class.java).getDisplay(id)
+        shadowOf(display).setFlags(Display.FLAG_PRESENTATION)
+        return id
+    }
+
+    private fun showMobile() {
+        compose.setContent {
+            MobileTheme(AppTheme.MONOTONE) {
+                MobileDisplayHost(promptBlocked = false) {
+                    MobileScaffold(MobileDestination.LIVE) { page, _ -> Text(page.name) }
+                }
+            }
+        }
+    }
+
+    private fun label(id: Int) = compose.onNodeWithText(compose.activity.getString(id))
+
+    @Test fun hotplugAsksOnceAndRejectionKeepsManualNavigationAvailable() {
+        shadowOf(compose.activity.packageManager).setSystemFeature(
+            PackageManager.FEATURE_ACTIVITIES_ON_SECONDARY_DISPLAYS, false,
+        )
+        showMobile()
+        label(R.string.output_start).assertDoesNotExist()
+        val id = compose.runOnIdle { attachDisplay() }
+        label(R.string.mobile_keep_touch_mode).performClick()
+        label(R.string.mobile_keep_touch_mode).assertDoesNotExist()
+        label(R.string.output_start).performClick()
+        label(R.string.output_failure_details).assertIsDisplayed()
+        label(R.string.mobile_keep_touch_mode).performClick()
+        compose.runOnIdle {
+            assertNull(session.current)
+            ShadowDisplayManager.removeDisplay(id)
+        }
+        label(R.string.output_start).assertDoesNotExist()
+        val next = compose.runOnIdle { attachDisplay() }
+        label(R.string.mobile_keep_touch_mode).assertIsDisplayed()
+        compose.runOnIdle { ShadowDisplayManager.removeDisplay(next) }
+    }
+
+    @Test fun unplugCancelsHeldInputAndRestoresTheMobileDestination() {
+        val id = attachDisplay()
+        showMobile()
+        label(R.string.mobile_keep_touch_mode).performClick()
+        label(R.string.appstrings_settings_title).performClick()
+        val events = mutableListOf<KeyEvent>()
+        val callback = object : Window.Callback by compose.activity {
+            override fun dispatchKeyEvent(event: KeyEvent) = events.add(event)
+        }
+        val input = RemoteInputDispatcher { callback }
+        compose.runOnIdle { session.begin(id, "Studio Display").attach(input) }
+        compose.onNodeWithText("Studio Display").assertIsDisplayed()
+        compose.onNodeWithText("SETTINGS").assertDoesNotExist()
+        compose.runOnIdle {
+            input.press(RemoteKey.RIGHT)
+            ShadowDisplayManager.removeDisplay(id)
+        }
+        compose.onNodeWithText("SETTINGS").assertIsDisplayed()
+        compose.runOnIdle {
+            assertNull(session.current)
+            assertTrue(events.last().isCanceled)
+            assertFalse(input.release(RemoteKey.RIGHT))
+        }
+    }
+}

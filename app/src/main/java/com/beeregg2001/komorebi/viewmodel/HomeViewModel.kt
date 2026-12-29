@@ -184,10 +184,12 @@ class HomeViewModel @Inject constructor(
     val isFallbackTriggered: StateFlow<Boolean> = _isFallbackTriggered.asStateFlow()
 
     private val createdAtNanos = System.nanoTime()
-    private val _rawLauncherApps = MutableStateFlow<List<LauncherApp>>(emptyList())
     private val launcherRefreshRequests = CoroutineChannel<Unit>(CoroutineChannel.CONFLATED)
+    // The mobile host also consumes history, but never subscribes to the television launcher.
+    private val rawLauncherApps = launcherAppRepository.observeLauncherApps(launcherRefreshRequests.receiveAsFlow())
+        .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
     val launcherApps: StateFlow<List<LauncherApp>> = combine(
-        _rawLauncherApps,
+        rawLauncherApps,
         settingsRepository.launcherAppOrder,
         settingsRepository.launcherAppHidden
     ) { apps, orderJson, hiddenJson ->
@@ -202,7 +204,7 @@ class HomeViewModel @Inject constructor(
             )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     val hiddenLauncherApps: StateFlow<List<LauncherApp>> = combine(
-        _rawLauncherApps,
+        rawLauncherApps,
         settingsRepository.launcherAppOrder,
         settingsRepository.launcherAppHidden
     ) { apps, orderJson, hiddenJson ->
@@ -216,15 +218,6 @@ class HomeViewModel @Inject constructor(
                     .thenBy(String.CASE_INSENSITIVE_ORDER) { it.label }
             )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
-
-    init {
-        // This scan now publishes metadata/resource URIs only. Artwork itself is
-        // decoded lazily and cached by Coil when a launcher card becomes visible.
-        viewModelScope.launch {
-            launcherAppRepository.observeLauncherApps(launcherRefreshRequests.receiveAsFlow())
-                .collect { _rawLauncherApps.value = it }
-        }
-    }
 
     fun clearFocusMemory() {
         lastClickedSection = null

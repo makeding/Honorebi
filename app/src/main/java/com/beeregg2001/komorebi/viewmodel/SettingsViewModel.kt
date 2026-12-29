@@ -1,6 +1,7 @@
 package com.beeregg2001.komorebi.viewmodel
 
 import moe.huggy.honorebi.viewmodel.SettingsActions
+import moe.huggy.honorebi.device.isTelevisionDevice
 import com.beeregg2001.komorebi.data.smb.SmbServer
 import com.beeregg2001.komorebi.R
 import com.beeregg2001.komorebi.BuildConfig
@@ -26,6 +27,7 @@ import com.beeregg2001.komorebi.data.network.HeaderProfileConfiguration
 import com.beeregg2001.komorebi.data.network.HeaderProfileSettings
 import com.beeregg2001.komorebi.data.network.HeaderProfileTarget
 import com.beeregg2001.komorebi.data.ConnectionSourcePolicy
+import com.beeregg2001.komorebi.data.ConnectionSourceSettings
 import com.beeregg2001.komorebi.data.JellyfinSettingsSnapshot
 import com.beeregg2001.komorebi.data.SettingsRepository
 import com.beeregg2001.komorebi.data.repository.jellyfin.JellyfinAuthService
@@ -762,7 +764,7 @@ class SettingsViewModel @Inject constructor(
 
     init {
         viewModelScope.launch(Dispatchers.IO) {
-            tifSupported.value = runCatching { TifInput.isSupported(context) }.getOrDefault(false)
+            tifSupported.value = context.isTelevisionDevice() && runCatching { TifInput.isSupported(context) }.getOrDefault(false)
         }
         // ★ 修正: 初期化時の重い同期処理をバックグラウンドに回し、UI描画後に遅らせる
         viewModelScope.launch {
@@ -880,6 +882,21 @@ class SettingsViewModel @Inject constructor(
         if (nextOwner != null) settingsRepository.setRecordCacheOwner(nextOwner)
         _dataRefreshRevision.value++
         viewModelScope.launch { forceSyncStreamQualities() }
+    }
+
+    internal suspend fun networkSources(): List<ConnectionSourceSettings> =
+        withContext(Dispatchers.IO) { settingsRepository.connectionSettings().sources }
+
+    internal suspend fun saveNetworkSource(source: ConnectionSourceSettings) = withContext(Dispatchers.IO) {
+        connectionUpdateMutex.withLock {
+            val before = settingsRepository.connectionSettings()
+            val updated = before.copy(
+                sources = before.sources.map { if (it.id == source.id) source else it },
+                mainSystem = source.id,
+            )
+            val saved = settingsRepository.saveConnectionSettings(updated)
+            connectionConfigurationChanged(before, saved)
+        }
     }
 
     private fun updateConnectionField(key: androidx.datastore.preferences.core.Preferences.Key<String>, value: String) =

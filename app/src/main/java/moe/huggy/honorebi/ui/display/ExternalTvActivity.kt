@@ -1,0 +1,168 @@
+package moe.huggy.honorebi.ui.display
+
+import android.app.Activity
+import android.content.Intent
+import android.content.res.Configuration
+import android.os.Build
+import android.os.Bundle
+import android.view.KeyEvent
+import androidx.activity.compose.setContent
+import androidx.annotation.RequiresApi
+import androidx.appcompat.app.AppCompatActivity
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.lifecycleScope
+import androidx.media3.common.util.UnstableApi
+import com.beeregg2001.komorebi.navigation.DeepLinkDispatcher
+import com.beeregg2001.komorebi.ui.main.MainRootScreen
+import com.beeregg2001.komorebi.ui.screensaver.ScreensaverInteractionTracker
+import com.beeregg2001.komorebi.ui.theme.KomorebiTheme
+import dagger.hilt.android.AndroidEntryPoint
+import javax.inject.Inject
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import moe.huggy.honorebi.ui.input.LocalRemoteInputHost
+import moe.huggy.honorebi.ui.input.RemoteInputDispatcher
+import moe.huggy.honorebi.ui.input.RemoteInputHost
+import moe.huggy.honorebi.ui.input.isScreensaverMediaKey
+
+/** A display id may be reused. Only the activity launched for this connection may own input. */
+internal class TvOutput(val displayId: Int, val name: String, val generation: Long) {
+    var input by mutableStateOf<RemoteInputDispatcher?>(null)
+        private set
+
+    fun attach(dispatcher: RemoteInputDispatcher) {
+        input = dispatcher
+    }
+
+    fun detach(dispatcher: RemoteInputDispatcher) {
+        if (input === dispatcher) {
+            dispatcher.cancel()
+            input = null
+        }
+    }
+}
+
+internal object ExternalDisplaySession {
+    private var generation = 0L
+    var current by mutableStateOf<TvOutput?>(null)
+        private set
+    var launchFailed by mutableStateOf(false)
+        private set
+
+    fun begin(displayId: Int, name: String): TvOutput {
+        launchFailed = false
+        return TvOutput(displayId, name, ++generation).also { current = it }
+    }
+
+    fun end(output: TvOutput, failed: Boolean = false) {
+        if (current !== output) return
+        output.input?.let(output::detach)
+        current = null
+        launchFailed = failed
+    }
+
+    fun dismissFailure() {
+        launchFailed = false
+    }
+}
+
+@Suppress("DEPRECATION")
+internal fun Activity.hostDisplayId(): Int = windowManager.defaultDisplay.displayId
+
+@RequiresApi(Build.VERSION_CODES.Q)
+@AndroidEntryPoint
+internal class ExternalTvActivity : AppCompatActivity() {
+    @Inject lateinit var deepLinks: DeepLinkDispatcher
+    private val host = RemoteInputHost()
+    private var output: TvOutput? = null
+
+    @UnstableApi
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        val connection = ExternalDisplaySession.current
+        if (connection == null || connection.generation != intent.getLongExtra(EXTRA_GENERATION, -1L)) {
+            finishAndRemoveTask()
+            return
+        }
+        if (hostDisplayId() != connection.displayId) {
+            ExternalDisplaySession.end(connection, failed = true)
+            finishAndRemoveTask()
+            return
+        }
+        output = connection
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            hide(WindowInsetsCompat.Type.systemBars())
+        }
+        lifecycleScope.launch {
+            snapshotFlow { ExternalDisplaySession.current }.first { it !== connection }
+            finishAndRemoveTask()
+        }
+        setContent {
+            CompositionLocalProvider(LocalRemoteInputHost provides host) {
+                KomorebiTheme {
+                    MainRootScreen(
+                        channelViewModel = hiltViewModel(),
+                        epgViewModel = hiltViewModel(),
+                        homeViewModel = hiltViewModel(),
+                        recordViewModel = hiltViewModel(),
+                        deepLinkRequests = deepLinks.requests,
+                        onExitApp = { ExternalDisplaySession.end(connection) },
+                    )
+                }
+            }
+        }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        val connection = output ?: return
+        if (connection !== ExternalDisplaySession.current || hostDisplayId() != connection.displayId) {
+            ExternalDisplaySession.end(connection)
+            finishAndRemoveTask()
+            return
+        }
+        host.start(window)
+        connection.attach(host.dispatcher)
+    }
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (event.action == KeyEvent.ACTION_DOWN && !event.isScreensaverMediaKey()) {
+            ScreensaverInteractionTracker.onUserInteraction()
+        }
+        return super.dispatchKeyEvent(event)
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        output?.let { if (hostDisplayId() != it.displayId) ExternalDisplaySession.end(it) }
+    }
+
+    override fun onStop() {
+        output?.detach(host.dispatcher)
+        host.stop()
+        super.onStop()
+    }
+
+    override fun onDestroy() {
+        if (!isChangingConfigurations) output?.let { ExternalDisplaySession.end(it) }
+        super.onDestroy()
+    }
+
+    companion object {
+        private const val EXTRA_GENERATION = "outputGeneration"
+
+        fun launchIntent(activity: Activity, output: TvOutput): Intent =
+            Intent(activity, ExternalTvActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK)
+                .putExtra(EXTRA_GENERATION, output.generation)
+    }
+}

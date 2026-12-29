@@ -1,0 +1,5 @@
+<resources>
+    <string name="mobile_tv_mode_prompt">Switch to TV mode?</string>
+    <string name="mobile_tv_mode_description">A D-pad was detected. TV mode is designed for remote controls.</string>
+    <string name="mobile_keep_touch_mode">Stay in mobile mode</string>
+</resources>

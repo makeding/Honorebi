@@ -1,5 +1,7 @@
 package com.beeregg2001.komorebi
 
+import moe.huggy.honorebi.device.isTelevisionDevice
+
 import android.app.ActivityManager
 import android.app.Application
 import android.os.Build
@@ -115,7 +117,7 @@ class MainApplication : Application(), Configuration.Provider, ImageLoaderFactor
             delay(RECORD_SYNC_SCHEDULE_DELAY_MS)
             // バックグラウンド同期スケジュールを登録
             runCatching { RecordSyncWorker.schedule(this@MainApplication) }
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && isTelevisionDevice()) {
                 runCatching { watchNextSync.get().start(appScope) }
                 runCatching { previewChannelSync.get().start(appScope) }
             }

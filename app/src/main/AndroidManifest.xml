@@ -113,17 +113,33 @@
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
             </intent-filter>
             <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.HOME" />
-                <category android:name="android.intent.category.DEFAULT" />
-            </intent-filter>
-            <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:scheme="komorebi" android:host="recording" />
                 <data android:scheme="komorebi" android:host="live" />
             </intent-filter>
         </activity>
+
+        <activity
+            android:name="moe.huggy.honorebi.ui.display.ExternalTvActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:taskAffinity="${applicationId}.externalTv"
+            android:resizeableActivity="true"
+            android:theme="@style/Theme.Komorebi"
+            android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation|locale|layoutDirection" />
+
+        <activity-alias
+            android:name="moe.huggy.honorebi.TelevisionHome"
+            android:targetActivity=".MainActivity"
+            android:enabled="@bool/television_components"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.HOME" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity-alias>
 
         <activity
             android:name=".util.AppRestartActivity"
@@ -140,6 +156,7 @@
 
         <service
             android:name=".ui.screensaver.ScreensaverDreamService"
+            android:enabled="@bool/television_components"
             android:exported="true"
             android:permission="android.permission.BIND_DREAM_SERVICE">
             <intent-filter>
@@ -153,6 +170,7 @@
 
         <service
             android:name=".notification.KomorebiNotificationListenerService"
+            android:enabled="@bool/television_components"
             android:exported="true"
             android:label="@string/app_name"
             android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">

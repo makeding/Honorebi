@@ -1,0 +1,21 @@
+<resources>
+    <string name="output_start">External TV</string>
+    <string name="output_prompt">Show the TV interface on %1$s?</string>
+    <string name="output_description">Your phone becomes the remote. Current playback won’t transfer.</string>
+    <string name="output_failed">Unable to open on %1$s</string>
+    <string name="output_failure_details">Android could not open the app on this display. Check your connected display settings.</string>
+    <string name="output_disconnect">Disconnect</string>
+    <string name="output_waiting">The remote is available when the app is visible on the external display.</string>
+    <string name="output_dpad">D-pad</string>
+    <string name="output_touchpad">Gestures</string>
+    <string name="output_touch_hint">Swipe to move, tap to select</string>
+    <string name="output_up">Up</string>
+    <string name="output_down">Down</string>
+    <string name="output_left">Left</string>
+    <string name="output_right">Right</string>
+    <string name="output_menu">Menu</string>
+    <string name="output_guide">Guide</string>
+    <string name="output_ch_up">Channel up</string>
+    <string name="output_ch_down">Channel down</string>
+    <string name="output_play_pause">Play or pause</string>
+</resources>
