@@ -134,6 +134,10 @@ class DataBroadcastingInputState(
         cancelPendingBack()
         backKeyDownTimeMs = 0L
         backKeyLongPressed = false
+        cancelConfirm()
+    }
+
+    internal fun cancelConfirm() {
         enterKeyDownTimeMs = 0L
         enterKeyLongPressed = false
     }
@@ -240,8 +244,7 @@ class DataBroadcastingInputState(
         if (keyEvent.nativeKeyEvent.isCanceled) {
             backKeyDownTimeMs = 0L
             backKeyLongPressed = false
-            enterKeyDownTimeMs = 0L
-            enterKeyLongPressed = false
+            cancelConfirm()
             return true
         }
 

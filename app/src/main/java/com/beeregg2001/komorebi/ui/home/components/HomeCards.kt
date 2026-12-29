@@ -26,6 +26,7 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import moe.huggy.honorebi.ui.input.isConfirmKey
+import moe.huggy.honorebi.ui.input.LocalRemoteInputHost
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -756,6 +757,7 @@ fun LauncherAppCard(
     var consumedLongPress by remember(app.stableId) { mutableStateOf(false) }
     var confirmPressed by remember(app.stableId) { mutableStateOf(false) }
     var longPressJob by remember(app.stableId) { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+    val input = LocalRemoteInputHost.current?.dispatcher
     val scope = rememberCoroutineScope()
     val colors = KomorebiTheme.colors
     val context = LocalContext.current
@@ -891,6 +893,11 @@ fun LauncherAppCard(
                         confirmPressed = true
                         consumedLongPress = false
                         longPressJob?.cancel()
+                        input?.onConfirmCancel(event.nativeKeyEvent) {
+                            longPressJob?.cancel()
+                            confirmPressed = false
+                            consumedLongPress = false
+                        }
                         longPressJob = scope.launch {
                             kotlinx.coroutines.delay(350)
                             if (confirmPressed) {

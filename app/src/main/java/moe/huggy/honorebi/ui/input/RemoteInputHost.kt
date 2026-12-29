@@ -2,6 +2,7 @@ package moe.huggy.honorebi.ui.input
 
 import android.view.Window
 import androidx.annotation.MainThread
+import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AlertDialogDefaults
 import androidx.compose.runtime.Composable
@@ -9,6 +10,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -45,6 +47,15 @@ internal class RemoteInputHost {
 
 internal val LocalRemoteInputHost = staticCompositionLocalOf<RemoteInputHost?> { null }
 
+/** Suppress canceled confirmation clicks, but let an owner with a pending gesture clean it up. */
+internal fun Modifier.remoteConfirmBoundary(host: RemoteInputHost?): Modifier =
+    if (host == null) this else onPreviewKeyEvent { event ->
+        if (event.nativeKeyEvent.repeatCount == 0) {
+            host.dispatcher.onConfirmCancel(event.nativeKeyEvent) {}
+        }
+        false
+    }
+
 @Composable
 private fun RegisterDialogWindow() {
     val host = LocalRemoteInputHost.current ?: return
@@ -63,7 +74,9 @@ internal fun RemoteDialog(
 ) {
     Dialog(onDismissRequest, properties) {
         RegisterDialogWindow()
-        content()
+        Box(Modifier.remoteConfirmBoundary(LocalRemoteInputHost.current), propagateMinConstraints = true) {
+            content()
+        }
     }
 }
 
@@ -82,7 +95,7 @@ internal fun RemoteAlertDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismissRequest,
-        modifier = modifier,
+        modifier = modifier.remoteConfirmBoundary(LocalRemoteInputHost.current),
         properties = properties,
         containerColor = containerColor,
         titleContentColor = titleContentColor,

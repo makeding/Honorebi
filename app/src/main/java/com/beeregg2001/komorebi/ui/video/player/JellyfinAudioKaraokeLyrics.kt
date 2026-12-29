@@ -1808,6 +1808,7 @@ private fun KaraokeLyricOffsetDrawer(
     var heldKey by remember { mutableStateOf<Key?>(null) }
     var repeatJob by remember { mutableStateOf<Job?>(null) }
     var centerHeld by remember { mutableStateOf(false) }
+    val remoteInput = moe.huggy.honorebi.ui.input.LocalRemoteInputHost.current?.dispatcher
 
     fun releaseAdjustment() {
         repeatJob?.cancel()
@@ -1889,6 +1890,7 @@ private fun KaraokeLyricOffsetDrawer(
                     Key.DirectionCenter, Key.Enter -> {
                         if (event.type == KeyEventType.KeyDown && !centerHeld) {
                             centerHeld = true
+                            remoteInput?.onConfirmCancel(event.nativeKeyEvent) { centerHeld = false }
                             releaseAdjustment()
                             onApplyAndClose()
                         } else if (event.type == KeyEventType.KeyUp) {

@@ -34,6 +34,8 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
+import moe.huggy.honorebi.ui.input.LocalRemoteInputHost
+import moe.huggy.honorebi.ui.input.remoteConfirmBoundary
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -651,18 +653,27 @@ fun MainRootScreen(
                 ) {
                     val colors = KomorebiTheme.colors
                     val backPressedDispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
+                    val inputHost = LocalRemoteInputHost.current
 
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
                             // ★ 修正: onPreviewKeyEvent（トップダウン）に戻し、グローバルショートカットの確実性を復活
+                            .remoteConfirmBoundary(inputHost)
                             .onPreviewKeyEvent { event ->
-                                remoteKeyController.handlePreviewKeyEvent(
+                                val handled = remoteKeyController.handlePreviewKeyEvent(
                                     nativeEvent = event.nativeKeyEvent,
                                     cmPanicZapEnabled = cmPanicZapEnabled == "ON",
                                     tunableChannels = tunableChannels,
                                     onSaveLastChannel = homeViewModel::saveLastChannel,
                                 )
+                                if (handled) {
+                                    inputHost?.dispatcher?.onConfirmCancel(event.nativeKeyEvent) {
+                                        remoteKeyController.isLongPressHandled = false
+                                        remoteKeyController.consumedOsdActionKeyCode = null
+                                    }
+                                }
+                                handled
                             }
                             .onKeyEvent { event ->
                                 val handledByRemote = remoteKeyController.handleKeyEvent(

@@ -247,6 +247,7 @@ internal fun RecordedPlayerScreen(
     val vs = rememberVideoPlayerState()
     var isStandbyPausedOsdPending by remember(currentProgram.id) { mutableStateOf(false) }
     val dataBroadcastingInput = rememberDataBroadcastingInputState(currentProgram.id)
+    val remoteInput = moe.huggy.honorebi.ui.input.LocalRemoteInputHost.current?.dispatcher
     val dataBroadcastingChannel = remember(currentProgram) {
         currentProgram.toDataBroadcastingChannel()
     }
@@ -1481,6 +1482,10 @@ internal fun RecordedPlayerScreen(
             .fillMaxSize()
             .background(Color.Black)
             .onPreviewKeyEvent { keyEvent ->
+                remoteInput?.onConfirmCancel(keyEvent.nativeKeyEvent) {
+                    armedManualCmSkipTargetMs = null
+                    dataBroadcastingInput.cancelConfirm()
+                }
                 handleRecordedPlayerKeyEvent(
                     keyEvent = keyEvent,
                     isPiPMode = isPiPMode,

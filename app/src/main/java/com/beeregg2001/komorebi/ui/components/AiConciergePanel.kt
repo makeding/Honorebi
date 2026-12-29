@@ -368,6 +368,7 @@ fun AiConciergePanel(
                     }
 
                     var isMicLongPressHandled by remember { mutableStateOf(false) }
+                    val remoteInput = moe.huggy.honorebi.ui.input.LocalRemoteInputHost.current?.dispatcher
 
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(16.dp),
@@ -393,6 +394,10 @@ fun AiConciergePanel(
                                             if (event.type == KeyEventType.KeyDown) {
                                                 if (event.nativeKeyEvent.isLongPress && !isMicLongPressHandled) {
                                                     isMicLongPressHandled = true
+                                                    remoteInput?.onConfirmCancel(event.nativeKeyEvent) {
+                                                        isMicLongPressHandled = false
+                                                        onMicLongPressEnd()
+                                                    }
                                                     onMicLongPressStart()
                                                     return@onPreviewKeyEvent true
                                                 }

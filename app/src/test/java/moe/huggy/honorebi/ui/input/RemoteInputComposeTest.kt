@@ -53,7 +53,9 @@ class RemoteInputComposeTest {
         compose.runOnUiThread { host.start(compose.activity.window) }
         compose.setContent {
             CompositionLocalProvider(LocalRemoteInputHost provides host) {
-                KomorebiTheme { content() }
+                KomorebiTheme {
+                    Box(Modifier.remoteConfirmBoundary(host)) { content() }
+                }
             }
         }
     }

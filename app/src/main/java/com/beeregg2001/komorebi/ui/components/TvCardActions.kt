@@ -14,6 +14,7 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import moe.huggy.honorebi.ui.input.isConfirmKey
+import moe.huggy.honorebi.ui.input.LocalRemoteInputHost
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -32,6 +33,7 @@ fun Modifier.tvConfirmOrMenuAction(
     if (onMenuAction == null) return this
     return composed {
         val scope = rememberCoroutineScope()
+        val input = LocalRemoteInputHost.current?.dispatcher
         val currentOnClick by rememberUpdatedState(onClick)
         val currentOnMenuAction by rememberUpdatedState(onMenuAction)
         var confirmPressed by remember { mutableStateOf(false) }
@@ -56,6 +58,11 @@ fun Modifier.tvConfirmOrMenuAction(
                         confirmPressed = true
                         consumedLongPress = false
                         longPressJob?.cancel()
+                        input?.onConfirmCancel(event.nativeKeyEvent) {
+                            longPressJob?.cancel()
+                            confirmPressed = false
+                            consumedLongPress = false
+                        }
                         longPressJob = scope.launch {
                             delay(CARD_LONG_PRESS_MS)
                             if (confirmPressed) {

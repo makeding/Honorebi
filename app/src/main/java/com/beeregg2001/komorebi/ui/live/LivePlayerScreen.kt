@@ -29,6 +29,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.*
+import moe.huggy.honorebi.ui.input.LocalRemoteInputHost
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
@@ -736,6 +737,7 @@ fun LivePlayerScreen(
     )
 
     var playerRootOrigin by remember { mutableStateOf(Offset.Zero) }
+    val remoteInput = LocalRemoteInputHost.current?.dispatcher
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -743,6 +745,10 @@ fun LivePlayerScreen(
             .background(Color.Black)
             .onKeyEvent { keyEvent ->
                 if (isPiPMode) return@onKeyEvent false
+                remoteInput?.onConfirmCancel(keyEvent.nativeKeyEvent) {
+                    ps.isCenterLongPressHandled = false
+                    dataBroadcastingInput.cancelConfirm()
+                }
                 if (isDataBroadcastingToggleKeyEvent(keyEvent)) {
                     dataBroadcastingInput.recordInputDevice(keyEvent.nativeKeyEvent.device)
                     dataBroadcastingInput.reset()
