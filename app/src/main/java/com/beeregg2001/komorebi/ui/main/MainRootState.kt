@@ -21,6 +21,14 @@ data class RootHostModalState(
 
 enum class AiFocusTicket { NONE, PANEL_DEFAULT }
 
+/** Mutually exclusive full-screen sub-screens mounted in place of or above launcher tabs. */
+sealed interface RootSubScreen {
+    data object RecordList : RootSubScreen
+    data object SeriesList : RootSubScreen
+    data object SmbLibrary : RootSubScreen
+    data object OnAir : RootSubScreen
+}
+
 @Stable
 class AiFocusTicketManager {
     var currentTicket by mutableStateOf(AiFocusTicket.NONE)
@@ -107,10 +115,35 @@ class MainRootState {
     var remotePlaybackFocusTick by mutableIntStateOf(0)
         private set
 
-    var isRecordListOpen by mutableStateOf(false)
-    var isSeriesListOpen by mutableStateOf(false)
-    var isSmbLibraryOpen by mutableStateOf(false)
-    var isOnAirOpen by mutableStateOf(false)
+    var activeSubScreen by mutableStateOf<RootSubScreen?>(null)
+
+    var isRecordListOpen: Boolean
+        get() = activeSubScreen == RootSubScreen.RecordList
+        set(value) {
+            if (value) activeSubScreen = RootSubScreen.RecordList
+            else if (activeSubScreen == RootSubScreen.RecordList) activeSubScreen = null
+        }
+
+    var isSeriesListOpen: Boolean
+        get() = activeSubScreen == RootSubScreen.SeriesList
+        set(value) {
+            if (value) activeSubScreen = RootSubScreen.SeriesList
+            else if (activeSubScreen == RootSubScreen.SeriesList) activeSubScreen = null
+        }
+
+    var isSmbLibraryOpen: Boolean
+        get() = activeSubScreen == RootSubScreen.SmbLibrary
+        set(value) {
+            if (value) activeSubScreen = RootSubScreen.SmbLibrary
+            else if (activeSubScreen == RootSubScreen.SmbLibrary) activeSubScreen = null
+        }
+
+    var isOnAirOpen: Boolean
+        get() = activeSubScreen == RootSubScreen.OnAir
+        set(value) {
+            if (value) activeSubScreen = RootSubScreen.OnAir
+            else if (activeSubScreen == RootSubScreen.OnAir) activeSubScreen = null
+        }
     var isJellyfinTabEnabled by mutableStateOf(false)
         private set
 
@@ -183,11 +216,7 @@ class MainRootState {
     }
 
     /** Sub-screens mounted in place of or above the launcher tabs. */
-    fun hasLauncherSubScreen(): Boolean =
-        isRecordListOpen ||
-            isSeriesListOpen ||
-            isSmbLibraryOpen ||
-            isOnAirOpen
+    fun hasLauncherSubScreen(): Boolean = activeSubScreen != null
 
     /** Reservation-specific detail/edit/delete modals (used by ReserveListScreen focus suspension & restore). */
     fun hasReserveOverlay(): Boolean =
@@ -269,10 +298,7 @@ class MainRootState {
         editingCondition = null
         selectedConditionReserveItem = null
         openedSeriesTitle = null
-        isRecordListOpen = false
-        isSeriesListOpen = false
-        isSmbLibraryOpen = false
-        isOnAirOpen = false
+        activeSubScreen = null
         isEpgJumpMenuOpen = false
         showDeleteConfirmDialog = false
         isAiConciergeOpen = false
