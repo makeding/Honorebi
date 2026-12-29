@@ -2,4 +2,16 @@
     <string name="mobile_tv_mode_prompt">テレビモードに切り替えますか？</string>
     <string name="mobile_tv_mode_description">十字キーを検出しました。リモコンで操作しやすい画面に切り替えます。</string>
     <string name="mobile_keep_touch_mode">このまま使う</string>
+    <string name="mobile_fullscreen">全画面</string>
+    <string name="mobile_exit_fullscreen">全画面を解除</string>
+    <string name="mobile_minimize">ミニプレイヤーにする</string>
+    <string name="mobile_expand">プレイヤーに戻る</string>
+    <string name="mobile_previous">前のチャンネル</string>
+    <string name="mobile_next">次のチャンネル</string>
+    <string name="mobile_rewind">10 秒戻す</string>
+    <string name="mobile_forward">10 秒進める</string>
+    <string name="mobile_resume">視聴を続ける</string>
+    <string name="mobile_picks">おすすめの番組</string>
+    <string name="mobile_authorize">ブラウザで認証する</string>
+    <string name="mobile_offline">ネットワークに接続されていません</string>
 </resources>

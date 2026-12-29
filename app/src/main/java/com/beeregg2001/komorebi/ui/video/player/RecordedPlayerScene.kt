@@ -351,6 +351,7 @@ internal fun BoxScope.RecordedPlaybackOverlays(
         visible = true,
         modifier = Modifier.fillMaxSize()
     )
+    if (moe.huggy.honorebi.ui.mobile.LocalMobilePlayer.current != null) return
     if (isBuffering) {
         PlaybackLoadingNotice()
     }

@@ -167,6 +167,7 @@ internal fun RecordedPlayerScreen(
     settingsViewModel: SettingsViewModel
 ) {
     val context = LocalContext.current
+    val mobile = moe.huggy.honorebi.ui.mobile.LocalMobilePlayer.current
     val initialProgram = program
     val recordedPlaybackFence = remember(recordedPlaybackToken, initialProgram.id) {
         RecordedPlaybackFence(
@@ -1341,6 +1342,7 @@ internal fun RecordedPlayerScreen(
     )
 
     RecordedOverlayAndFocusEffects(
+        useTvFocus = mobile == null,
         context = context,
         exoPlayer = exoPlayer,
         vs = vs,
@@ -1463,6 +1465,14 @@ internal fun RecordedPlayerScreen(
         onSubMenuToggle(false)
         vs.lastInteractionTime = System.currentTimeMillis()
     }
+    val retrySource: () -> Unit = {
+        if (sourceRequest is PlaybackSourceRequest.Failed && currentPlaybackFence.accepts()) {
+            sourceRequest = PlaybackSourceRequest.Pending((sourceRequest as PlaybackSourceRequest.Failed).failure)
+            preparedPlaybackKey = null
+            currentSessionId = UUID.randomUUID().toString()
+            initialUrlRetryNonce++
+        }
+    }
     val labelContext = LocalContext.current
     val toggleCmSkipMode: () -> Unit = {
         val nextMode = cmSkipMode.next()
@@ -1482,6 +1492,7 @@ internal fun RecordedPlayerScreen(
             .fillMaxSize()
             .background(Color.Black)
             .onPreviewKeyEvent { keyEvent ->
+                if (mobile != null) return@onPreviewKeyEvent false
                 remoteInput?.onConfirmCancel(keyEvent.nativeKeyEvent) {
                     armedManualCmSkipTargetMs = null
                     dataBroadcastingInput.cancelConfirm()
@@ -1682,6 +1693,36 @@ internal fun RecordedPlayerScreen(
                 onCloseKeyframeGrid = { ui.isKeyframeGridOpen = false }
             )
 
+            if (mobile != null) {
+                val failed = sourceRequest as? PlaybackSourceRequest.Failed
+                moe.huggy.honorebi.ui.mobile.MobilePlayerControls(
+                    mode = mobile,
+                    player = exoPlayer,
+                    title = currentProgram.title,
+                    buffering = isBuffering || sourceRequest is PlaybackSourceRequest.Pending,
+                    failure = entryError ?: failed?.failure?.message ?: tsRecoveryFailure,
+                    retry = {
+                        when {
+                            containerDetailError != null -> videoPlayerViewModel.fetchProgramDetail(initialProgram.id)
+                            qualityLoadError != null -> videoPlayerViewModel.fetchAvailableQualities(currentProgram)
+                            failed != null -> retrySource()
+                            tsRecoveryFailure != null -> performSeek(getCurrentPositionMs() + 30_000L)
+                        }
+                    },
+                    qualities = availableQualities,
+                    quality = vs.currentQuality,
+                    selectQuality = selectQuality,
+                    subtitles = vs.isSubtitleEnabled,
+                    toggleSubtitles = toggleSubtitle,
+                    comments = vs.isCommentEnabled,
+                    toggleComments = toggleComment,
+                    position = getEffectivePositionMs,
+                    durationMs = totalDurationForControls,
+                    seek = performSeek,
+                )
+                return@Box
+            }
+
             if (!showSourceFeedback) RecordedPlayerMenus(
                 isModernSettingsOpen = ui.isModernSettingsOpen,
                 program = currentProgram,
@@ -1796,14 +1837,7 @@ internal fun RecordedPlayerScreen(
             PlaybackSourceFeedback(
                 request = sourceRequest,
                 modifier = Modifier.align(Alignment.Center),
-                onRetry = {
-                    if (sourceRequest is PlaybackSourceRequest.Failed && currentPlaybackFence.accepts()) {
-                        sourceRequest = PlaybackSourceRequest.Pending((sourceRequest as PlaybackSourceRequest.Failed).failure)
-                        preparedPlaybackKey = null
-                        currentSessionId = UUID.randomUUID().toString()
-                        initialUrlRetryNonce++
-                    }
-                },
+                onRetry = retrySource,
             )
         }
         if (!isPiPMode && !isSubOverlayOpen && sourceRequest == PlaybackSourceRequest.Ready && tsRecoveryFailure != null) {

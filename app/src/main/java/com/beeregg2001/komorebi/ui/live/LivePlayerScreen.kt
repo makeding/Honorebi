@@ -131,6 +131,7 @@ fun LivePlayerScreen(
     val colors = KomorebiTheme.colors
     val scope = rememberCoroutineScope()
 
+    val mobile = moe.huggy.honorebi.ui.mobile.LocalMobilePlayer.current
     val ps = rememberLivePlayerState(uiContext)
     var isScreenOff by remember { mutableStateOf(false) }
     val isDeviceInteractive = com.beeregg2001.komorebi.media.LocalDeviceInteractive.current
@@ -224,7 +225,7 @@ fun LivePlayerScreen(
     val currentIsSubMenuOpen by rememberUpdatedState(isSubMenuOpen)
     val currentIsMiniListOpen by rememberUpdatedState(isMiniListOpen)
 
-    var isHeavyUiReady by remember { mutableStateOf(false) }
+    var isHeavyUiReady by remember { mutableStateOf(mobile != null) }
     val isEmulator =
         remember { Build.FINGERPRINT.startsWith("generic") || Build.MODEL.contains("google_sdk") || Build.PRODUCT == "google_sdk" }
 
@@ -673,7 +674,7 @@ fun LivePlayerScreen(
         lastChannelIdForSwitchHint = lastChannelIdForSwitchHint,
         onLastChannelIdForSwitchHintChange = { lastChannelIdForSwitchHint = it },
         onChannelSwitchDebouncingChange = { isChannelSwitchDebouncing = it },
-        mainFocusRequester = mainFocusRequester,
+        mainFocusRequester = if (mobile == null) mainFocusRequester else null,
         onChannelPlaybackCommitted = onChannelPlaybackCommitted,
         onShowToast = onShowToast,
     )
@@ -703,7 +704,7 @@ fun LivePlayerScreen(
         label = "liveOverlaySubtitleAvoidance"
     )
 
-    LiveOverlayAndFocusEffects(
+    if (mobile == null) LiveOverlayAndFocusEffects(
         tag = TAG,
         currentChannelItem = currentChannelItem,
         displayFlatChannels = displayFlatChannels,
@@ -736,6 +737,35 @@ fun LivePlayerScreen(
         onB60CaptionSubscribedChange = { isB60CaptionSubscribed = it },
     )
 
+    val selectQuality: (StreamQuality) -> Unit = {
+        val switchingFromTif = isTifChannel
+        if (switchingFromTif) {
+            isTifChannel = false
+        }
+        if (ps.currentQuality != it || switchingFromTif) {
+            val switchedInPlace = !switchingFromTif && ps.currentQuality.isRawMmts && it.isRawMmts &&
+                liveSession.switchRawMmtsLayer(
+                    quality = it,
+                    mainAudio = ps.currentAudioMode == AudioMode.MAIN
+                )
+            if (switchedInPlace || switchingFromTif || !ps.currentQuality.isRawMmts || !it.isRawMmts) {
+                ps.currentQuality = it
+                if (!it.isRawMmts) liveSession.saveLiveQuality(it.value)
+                if (!switchedInPlace) ps.retryKey++
+                onShowToast(
+                    if (switchedInPlace) {
+                        uiContext.getString(R.string.live_screen_switch_to, it.label)
+                    } else {
+                        String.format(uiContext.getString(R.string.appstrings_toast_quality_changed), it.label)
+                    }
+                )
+            } else {
+                onShowToast(uiContext.getString(R.string.live_screen_switch_not_ready))
+            }
+        }
+        onSubMenuToggle(false)
+    }
+
     var playerRootOrigin by remember { mutableStateOf(Offset.Zero) }
     val remoteInput = LocalRemoteInputHost.current?.dispatcher
     Box(
@@ -744,7 +774,7 @@ fun LivePlayerScreen(
             .onGloballyPositioned { coordinates -> playerRootOrigin = coordinates.positionInRoot() }
             .background(Color.Black)
             .onKeyEvent { keyEvent ->
-                if (isPiPMode) return@onKeyEvent false
+                if (mobile != null || isPiPMode) return@onKeyEvent false
                 remoteInput?.onConfirmCancel(keyEvent.nativeKeyEvent) {
                     ps.isCenterLongPressHandled = false
                     dataBroadcastingInput.cancelConfirm()
@@ -1023,6 +1053,27 @@ fun LivePlayerScreen(
                     )
                 }
             }
+        }
+
+        if (mobile != null) {
+            moe.huggy.honorebi.ui.mobile.MobilePlayerControls(
+                mode = mobile,
+                player = mainPlayer,
+                title = currentChannelItem.name,
+                buffering = mainPlayer == null || mainPlaybackState == Player.STATE_BUFFERING,
+                failure = mainError,
+                retry = { liveSession.retry(); ps.retry() },
+                qualities = effectiveAvailableQualities,
+                quality = ps.currentQuality,
+                selectQuality = selectQuality,
+                subtitles = isSubtitleEnabled,
+                toggleSubtitles = toggleLiveSubtitle,
+                comments = isCommentEnabled,
+                toggleComments = { isCommentEnabled = !isCommentEnabled },
+                previous = previousChannel?.let { station -> { onChannelSelect(station) } },
+                next = nextChannel?.let { station -> { onChannelSelect(station) } },
+            )
+            return@Box
         }
 
         androidx.compose.animation.AnimatedVisibility(
@@ -1396,34 +1447,7 @@ fun LivePlayerScreen(
                 onAudioToggle = toggleLiveAudio,
                 onSubtitleToggle = toggleLiveSubtitle,
                 onSubtitleLanguageToggle = toggleLiveSubtitleLanguage,
-                onQualitySelect = {
-                    val switchingFromTif = isTifChannel
-                    if (switchingFromTif) {
-                        isTifChannel = false
-                    }
-                    if (ps.currentQuality != it || switchingFromTif) {
-                        val switchedInPlace = !switchingFromTif && ps.currentQuality.isRawMmts && it.isRawMmts &&
-                            liveSession.switchRawMmtsLayer(
-                                quality = it,
-                                mainAudio = ps.currentAudioMode == AudioMode.MAIN
-                            )
-                        if (switchedInPlace || switchingFromTif || !ps.currentQuality.isRawMmts || !it.isRawMmts) {
-                            ps.currentQuality = it
-                            if (!it.isRawMmts) liveSession.saveLiveQuality(it.value)
-                            if (!switchedInPlace) ps.retryKey++
-                            onShowToast(
-                                if (switchedInPlace) {
-                                    uiContext.getString(R.string.live_screen_switch_to, it.label)
-                                } else {
-                                    String.format(uiContext.getString(R.string.appstrings_toast_quality_changed), it.label)
-                                }
-                            )
-                        } else {
-                            onShowToast(uiContext.getString(R.string.live_screen_switch_not_ready))
-                        }
-                    }
-                    onSubMenuToggle(false)
-                },
+                onQualitySelect = selectQuality,
                 onCommentToggle = {
                     isCommentEnabled = !isCommentEnabled
                     onShowToast(

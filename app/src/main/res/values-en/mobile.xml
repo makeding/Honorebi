@@ -2,4 +2,16 @@
     <string name="mobile_tv_mode_prompt">Switch to TV mode?</string>
     <string name="mobile_tv_mode_description">A D-pad was detected. TV mode is designed for remote controls.</string>
     <string name="mobile_keep_touch_mode">Stay in mobile mode</string>
+    <string name="mobile_fullscreen">Full screen</string>
+    <string name="mobile_exit_fullscreen">Exit full screen</string>
+    <string name="mobile_minimize">Minimize player</string>
+    <string name="mobile_expand">Expand player</string>
+    <string name="mobile_previous">Previous channel</string>
+    <string name="mobile_next">Next channel</string>
+    <string name="mobile_rewind">Back 10 seconds</string>
+    <string name="mobile_forward">Forward 10 seconds</string>
+    <string name="mobile_resume">Continue watching</string>
+    <string name="mobile_picks">Recommended programmes</string>
+    <string name="mobile_authorize">Authorize in browser</string>
+    <string name="mobile_offline">No network connection</string>
 </resources>

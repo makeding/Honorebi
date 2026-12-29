@@ -2,4 +2,16 @@
     <string name="mobile_tv_mode_prompt">切换到电视模式？</string>
     <string name="mobile_tv_mode_description">检测到方向键，电视模式更适合使用遥控器操作。</string>
     <string name="mobile_keep_touch_mode">保持移动模式</string>
+    <string name="mobile_fullscreen">全屏</string>
+    <string name="mobile_exit_fullscreen">退出全屏</string>
+    <string name="mobile_minimize">收起为迷你播放器</string>
+    <string name="mobile_expand">展开播放器</string>
+    <string name="mobile_previous">上一频道</string>
+    <string name="mobile_next">下一频道</string>
+    <string name="mobile_rewind">后退 10 秒</string>
+    <string name="mobile_forward">前进 10 秒</string>
+    <string name="mobile_resume">继续观看</string>
+    <string name="mobile_picks">推荐节目</string>
+    <string name="mobile_authorize">在浏览器中授权</string>
+    <string name="mobile_offline">网络未连接</string>
 </resources>

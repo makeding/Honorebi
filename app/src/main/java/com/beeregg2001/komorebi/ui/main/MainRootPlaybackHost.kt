@@ -79,6 +79,7 @@ fun MainRootPlaybackHost(
 ) {
     val context = LocalContext.current
     val exclusion by settingsViewModel.nhkExclusionState.collectAsStateWithLifecycle()
+    val mobile = moe.huggy.honorebi.ui.mobile.LocalMobilePlayer.current != null
     val controller = state.playbackState.session.controller
     val target = state.playbackState.session.renderPlaybackTarget
     if (!exclusion.isLoaded || when (target) {
@@ -100,7 +101,7 @@ fun MainRootPlaybackHost(
     }
 
     MiniPlayerTransformLayout(
-        isMiniPlayerMode = state.playbackState.isMiniPlayerMode && !isInOsPip,
+        isMiniPlayerMode = !mobile && state.playbackState.isMiniPlayerMode && !isInOsPip,
         hideMiniPlayerSurface = target is PlaybackTarget.JellyfinAudio,
         modifier = Modifier
             .fillMaxSize()
@@ -191,7 +192,7 @@ fun MainRootPlaybackHost(
                     state.openSettings(SettingsDestination.DeviceCapabilities)
                 },
                 onShowToast = state::showToast,
-                isPiPMode = state.playbackState.isMiniPlayerMode,
+                isPiPMode = !mobile && state.playbackState.isMiniPlayerMode,
                 onPiPRequested = {
                     state.playbackState.enterMiniPlayer()
                 },
@@ -280,7 +281,7 @@ fun MainRootPlaybackHost(
                         onPlaybackEnded = onPlaybackEnded,
                         onBackPressed = { state.playbackState.leavePlayback() },
                         onShowToast = state::showToast,
-                        isPiPMode = state.playbackState.isMiniPlayerMode,
+                        isPiPMode = !mobile && state.playbackState.isMiniPlayerMode,
                         onPiPRequested = {
                             state.playbackState.enterMiniPlayer()
                         },
@@ -309,7 +310,7 @@ fun MainRootPlaybackHost(
                         shouldPersistWatchHistory = { target.saveHistory },
                         onBackPressed = { state.playbackState.leavePlayback() },
                         onShowToast = state::showToast,
-                        isPiPMode = state.playbackState.isMiniPlayerMode,
+                        isPiPMode = !mobile && state.playbackState.isMiniPlayerMode,
                         onPiPRequested = {
                             state.playbackState.enterMiniPlayer()
                         },
@@ -338,7 +339,7 @@ fun MainRootPlaybackHost(
                         onSceneSearchToggle = { state.playbackState.isPlayerSceneSearchOpen = it },
                         onBackPressed = { state.playbackState.leavePlayback() },
                         onShowToast = state::showToast,
-                        isPiPMode = state.playbackState.isMiniPlayerMode,
+                        isPiPMode = !mobile && state.playbackState.isMiniPlayerMode,
                         onPiPRequested = {
                             state.playbackState.enterMiniPlayer()
                         },

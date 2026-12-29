@@ -71,7 +71,7 @@ internal fun LivePlaybackControlEffects(
     lastChannelIdForSwitchHint: String,
     onLastChannelIdForSwitchHintChange: (String) -> Unit,
     onChannelSwitchDebouncingChange: (Boolean) -> Unit,
-    mainFocusRequester: FocusRequester,
+    mainFocusRequester: FocusRequester?,
     onChannelPlaybackCommitted: (Channel) -> Unit,
     onShowToast: (String) -> Unit,
 ) {
@@ -232,7 +232,7 @@ internal fun LivePlaybackControlEffects(
             onPlaybackRequestCommitted = onChannelPlaybackCommitted,
         )
         delay(300)
-        mainFocusRequester.safeRequestFocus(tag)
+        mainFocusRequester?.safeRequestFocus(tag)
     }
 
     LaunchedEffect(

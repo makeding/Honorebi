@@ -655,6 +655,7 @@ internal fun RecordedStreamMaintenanceEffect(
 
 @Composable
 internal fun RecordedOverlayAndFocusEffects(
+    useTvFocus: Boolean,
     context: Context,
     exoPlayer: ExoPlayer,
     vs: VideoPlayerState,
@@ -830,7 +831,7 @@ internal fun RecordedOverlayAndFocusEffects(
         vs.crop.mode,
         showSourceFeedback,
     ) {
-        if (latestIsPiPMode) return@LaunchedEffect
+        if (!useTvFocus || latestIsPiPMode) return@LaunchedEffect
         val isImmediateModernControlsFocus =
             latestSourceRequest == PlaybackSourceRequest.Ready &&
                 !isSubMenuOpen &&
