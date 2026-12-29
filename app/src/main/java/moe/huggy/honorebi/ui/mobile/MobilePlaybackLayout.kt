@@ -3,11 +3,8 @@ package moe.huggy.honorebi.ui.mobile
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -21,23 +18,21 @@ import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
-import com.beeregg2001.komorebi.ui.components.isPlayableForBrowse
-import com.beeregg2001.komorebi.R
+import com.beeregg2001.komorebi.ui.live.logoUrlFor
 import com.beeregg2001.komorebi.data.model.Channel
 import com.beeregg2001.komorebi.data.model.RecordedProgram
 import com.beeregg2001.komorebi.media.session.PlaybackTarget
 import com.beeregg2001.komorebi.ui.live.LiveProgramTimeline
 import com.beeregg2001.komorebi.viewmodel.ChannelViewModel
 import moe.huggy.honorebi.ui.player.PlayerPresentationState
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
 
 @Composable
 internal fun MobilePlaybackLayout(
     playback: PlayerPresentationState,
     channels: ChannelViewModel,
     grouped: Map<String, List<Channel>>,
-    recent: List<RecordedProgram>,
+    timeFormat: String,
+    canReserve: Boolean,
     osPip: Boolean,
     onRecording: (RecordedProgram) -> Unit,
     cast: ((Long) -> Unit)?,
@@ -53,10 +48,19 @@ internal fun MobilePlaybackLayout(
     val layoutDirection = LocalLayoutDirection.current
     val audio = target is PlaybackTarget.JellyfinAudio
     val mini = playback.isMiniPlayerMode && !osPip
-    val list = rememberLazyListState()
+    val logos by channels.channelLogoUrls.collectAsStateWithLifecycle()
+    val watch = remember(channel?.id, program?.id, target::class) { MobileWatchState() }
+    val panel = remember(target::class) { MobilePanelState() }
+    val timeline = remember(channel?.programPresent) { LiveProgramTimeline.from(channel?.programPresent) }
+    // PiP also resizes the Activity. Keep explicit choices in the two app layouts independent.
+    var wideExpanded by remember { mutableStateOf(true) }
+    var tallExpanded by remember { mutableStateOf(false) }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val landscapePhone = maxWidth > maxHeight && maxHeight < 600.dp
-        var expanded by remember(landscapePhone) { mutableStateOf(landscapePhone) }
+        val expanded = if (landscapePhone) wideExpanded else tallExpanded
+        fun setExpanded(value: Boolean) {
+            if (landscapePhone) wideExpanded = value else tallExpanded = value
+        }
         val full = !mini && (audio || expanded || osPip)
         val split = !full && !mini && maxWidth >= 840.dp
         val inset = WindowInsets.safeDrawing.asPaddingValues()
@@ -67,18 +71,24 @@ internal fun MobilePlaybackLayout(
         val width = when {
             audio -> bodyWidth
             full -> maxWidth
-            mini -> minOf(232.dp, bodyWidth * .55f)
+            mini -> minOf(bodyWidth - 24.dp, (bodyWidth * .55f).coerceIn(192.dp, 244.dp))
             split -> bodyWidth * .60f
             else -> bodyWidth
         }
-        val height = if (audio && mini) 76.dp else if (full) maxHeight else minOf(width * 9 / 16, bodyHeight * if (split) .85f else .56f)
+        val height = when {
+            audio && mini -> 76.dp
+            full -> maxHeight
+            mini -> width * 9 / 16
+            else -> minOf(width * 9 / 16, bodyHeight * if (split) .85f else .56f)
+        }
         val videoHeight = minOf(height, width * 9 / 16)
         val fontSize = (videoHeight * .065f).coerceIn(7.dp, 26.dp)
         val mode = MobilePlayerMode(
             commentBasePx = with(LocalDensity.current) { fontSize.toPx() },
-            cast = cast,
+            cast = cast, watch = watch, timeline = timeline,
+            logo = channel?.let { logos.logoUrlFor(it) }.orEmpty(),
             fullScreen = full, mini = mini, osPip = osPip,
-            toggleFullScreen = { expanded = !expanded },
+            toggleFullScreen = { setExpanded(!expanded) },
             minimize = { playback.enterMiniPlayer() },
             expand = playback::exitMiniPlayer,
             close = { playback.leavePlayback() },
@@ -86,7 +96,7 @@ internal fun MobilePlaybackLayout(
         BackHandler(!osPip) {
             when {
                 mini -> mode.close()
-                full && !audio -> expanded = false
+                full && !audio -> setExpanded(false)
                 else -> mode.minimize()
             }
         }
@@ -106,78 +116,22 @@ internal fun MobilePlaybackLayout(
         }
         if (!mini) Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background))
         if (!full && !mini) {
-            val panel = Modifier.fillMaxSize().padding(inset).padding(
+            val panelModifier = Modifier.fillMaxSize().padding(inset).padding(
                 start = if (split) width else 0.dp,
                 top = if (split) 0.dp else height,
             )
-            LazyColumn(panel, state = list, contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (channel != null) {
-                    val now = channel.programPresent
-                    item {
-                        Text(channel.name, color = MaterialTheme.colorScheme.primary)
-                        Text(now?.title ?: stringResource(R.string.appstrings_program_info_none), style = MaterialTheme.typography.titleLarge)
-                        LiveProgramTimeline.from(now)?.let { timeline ->
-                            val format = DateTimeFormatter.ofPattern("HH:mm").withZone(ZoneId.systemDefault())
-                            Text(format.format(timeline.start) + " – " + format.format(timeline.end), style = MaterialTheme.typography.labelLarge)
-                        }
-                        now?.description?.takeIf { it.isNotBlank() }?.let { Text(it) }
-                    }
-                    channel.programFollowing?.let { following ->
-                        item {
-                            Text(stringResource(R.string.home_ui_14), color = MaterialTheme.colorScheme.primary)
-                            Text(following.title, style = MaterialTheme.typography.titleMedium)
-                        }
-                    }
-                    item { Text(stringResource(R.string.video_info_channel), style = MaterialTheme.typography.titleMedium) }
-                    items(stations, key = { it.id }) { station ->
-                        ListItem(
-                            modifier = Modifier.clickable(enabled = station.id != channel.id) { playback.enterLive(station) },
-                            headlineContent = { Text(station.name) },
-                            supportingContent = { station.programPresent?.let { Text(it.title) } },
-                            leadingContent = { Text(station.channelNumber) },
-                            colors = ListItemDefaults.colors(
-                                containerColor = if (station.id == channel.id) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface,
-                            ),
-                        )
-                    }
-                } else if (program != null) {
-                    item {
-                        program.channel?.let { Text(it.name, color = MaterialTheme.colorScheme.primary) }
-                        Text(program.title, style = MaterialTheme.typography.titleLarge)
-                        program.subtitle?.let { Text(it, style = MaterialTheme.typography.titleMedium) }
-                        Text(program.description)
-                    }
-                    item { Text(stringResource(R.string.home_section_4), style = MaterialTheme.typography.titleMedium) }
-                    items(recent.filterNot { it.id == program.id }, key = { it.id }) { recording ->
-                        ListItem(
-                            headlineContent = { Text(recording.title) },
-                            supportingContent = { recording.channel?.let { Text(it.name) } },
-                            modifier = Modifier.clickable(enabled = recording.isPlayableForBrowse()) { onRecording(recording) },
-                        )
-                    }
-                } else if (target is PlaybackTarget.Jellyfin) {
-                    val current = target.episodes.find { it.id == playback.returnState.lastPlayedJellyfinItemId } ?: target.item
-                    item {
-                        Text(current.name, style = MaterialTheme.typography.titleLarge)
-                        Text(current.overview)
-                    }
-                    items(target.episodes) { episode ->
-                        ListItem(headlineContent = { Text(episode.name) },
-                            modifier = Modifier.clickable(enabled = episode.id != current.id) {
-                                playback.enterJellyfin(episode, target.episodes)
-                            })
-                    }
-                } else if (target is PlaybackTarget.Smb) {
-                    item { Text(target.item.name, style = MaterialTheme.typography.titleLarge) }
-                }
-            }
+            MobileWatchPanel(
+                panelModifier, panel, watch, target, channel, grouped, logos, timeFormat,
+                canReserve, playback, onRecording,
+            )
         }
         // Always one composition site for the media host, even during rotation and PiP.
         val placement = when {
             audio && mini -> Modifier.align(Alignment.BottomCenter).padding(inset).padding(bottom = if (maxWidth < 600.dp) 80.dp else 0.dp)
             audio -> Modifier.fillMaxSize().padding(inset)
             full -> Modifier.fillMaxSize()
-            mini -> Modifier.align(Alignment.BottomEnd).padding(inset).padding(end = 12.dp, bottom = 92.dp)
+            mini -> Modifier.align(Alignment.BottomEnd).padding(inset)
+                .padding(end = 12.dp, bottom = if (maxWidth < 600.dp) 92.dp else 12.dp)
             split -> Modifier.align(Alignment.CenterStart).padding(inset)
             else -> Modifier.align(Alignment.TopStart).padding(inset)
         }
@@ -187,6 +141,7 @@ internal fun MobilePlaybackLayout(
         }
     }
     if (channel != null) {
+        LaunchedEffect(stations.map { it.id }) { channels.prefetchChannelLogoUrls(stations) }
         DisposableEffect(channels) {
             channels.setLiveOverlayPollingActive(true)
             onDispose { channels.setLiveOverlayPollingActive(false) }

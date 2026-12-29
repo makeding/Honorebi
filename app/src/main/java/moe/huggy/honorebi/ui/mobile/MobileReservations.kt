@@ -178,7 +178,7 @@ internal fun ProgrammeDialog(
 }
 
 @Composable
-private fun SingleEditor(id: String, item: ReserveItem?, vm: ReserveViewModel, done: () -> Unit) {
+internal fun SingleEditor(id: String, item: ReserveItem?, vm: ReserveViewModel, done: () -> Unit) {
     var options by remember { mutableStateOf(item?.recordSettings ?: ReserveRecordSettings()) }
     var before by remember { mutableStateOf(options.startMargin.toString()) }
     var after by remember { mutableStateOf(options.endMargin.toString()) }

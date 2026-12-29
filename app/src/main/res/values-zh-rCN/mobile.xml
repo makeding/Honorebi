@@ -86,4 +86,9 @@
     <string name="mobile_add_queue">添加到队列</string>
     <string name="mobile_local_play">在本机播放</string>
     <string name="mobile_instrumental">切换伴奏</string>
+    <string name="mobile_program_info">节目信息</string>
+    <string name="mobile_go_live">回到直播</string>
+    <string name="mobile_empty_comments">暂无评论</string>
+    <string name="mobile_follow_playback">跟随播放进度</string>
+    <string name="mobile_latest_comments">回到最新评论</string>
 </resources>

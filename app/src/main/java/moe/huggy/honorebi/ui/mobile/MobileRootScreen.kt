@@ -172,7 +172,15 @@ private fun MobileContent(
     LaunchedEffect(exclusions) {
         excludeCurrentNHKContent(root, settings.nhkExclusionRepository, onSendIdleState = {})
     }
+    fun playLive(channel: com.beeregg2001.komorebi.data.model.Channel) {
+        if (playback.livePlayback?.channel?.id == channel.id) playback.exitMiniPlayer()
+        else playback.enterLive(channel)
+    }
     fun playRecording(program: RecordedProgram) {
+        if (playback.recordedPlayback?.program?.id == program.id) {
+            playback.exitMiniPlayer()
+            return
+        }
         val position = playbackResumePositionMs(program, history)
         if (!playback.session.beginRecordedSwitch(program, position, PlaybackSwitchReason.QuickSelect)) {
             playback.enterRecorded(program, position)
@@ -219,10 +227,10 @@ private fun MobileContent(
                         page == MobileDestination.REMOTE -> MobileRemote(stations = onAir.values.flatten(), openLocal = receive)
                         page == MobileDestination.GUIDE && capabilities.guide -> MobileGuide(
                             onAir.values.flatten(), capabilities.reservations,
-                            { playback.enterLive(it) }, { playback.enterRecorded(it, 0L) },
+                            ::playLive, { playback.enterRecorded(it, 0L) },
                         )
                         page == MobileDestination.RESERVATIONS && capabilities.reservations -> MobileReservations(
-                            onAir.values.flatten(), capabilities.extras, { playback.enterLive(it) }, { playback.enterRecorded(it, 0L) },
+                            onAir.values.flatten(), capabilities.extras, ::playLive, { playback.enterRecorded(it, 0L) },
                         )
                         page == MobileDestination.RECORDINGS && capabilities.recordings -> MobileRecordings(
                             capabilities, settings, ::playRecording,
@@ -232,11 +240,11 @@ private fun MobileContent(
                         }
                         page == MobileDestination.HOME && home != null -> MobileHome(
                             home, channels, settings, onAir, history, recent, network.isAvailable, capabilities.recordings,
-                            onLive = { playback.enterLive(it) }, onRecording = ::playRecording, select = select,
+                            onLive = ::playLive, onRecording = ::playRecording, select = select,
                         )
                         else -> MobileCatalogue(
                             page = page, channels = channels, grouped = onAir, recent = recent,
-                            onLive = { playback.enterLive(it) },
+                            onLive = ::playLive,
                             onRecording = ::playRecording,
                         )
                     }
@@ -301,7 +309,7 @@ private fun MobileContent(
                         }
                     }
                 } else null
-                MobilePlaybackLayout(playback, channels, onAir, recent, isInOsPip, ::playRecording, cast) {
+                MobilePlaybackLayout(playback, channels, onAir, timeFormat, capabilities.reservations, isInOsPip, ::playRecording, cast) {
                     KomorebiTheme(KomorebiTheme.theme) {
                         MainRootPlaybackHost(
                             state = root,

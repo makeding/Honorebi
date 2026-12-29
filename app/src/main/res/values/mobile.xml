@@ -86,4 +86,9 @@
     <string name="mobile_add_queue">キューに追加</string>
     <string name="mobile_local_play">この端末で再生</string>
     <string name="mobile_instrumental">ボーカル切替</string>
+    <string name="mobile_program_info">番組情報</string>
+    <string name="mobile_go_live">ライブに戻る</string>
+    <string name="mobile_empty_comments">コメントはまだありません</string>
+    <string name="mobile_follow_playback">再生位置に戻る</string>
+    <string name="mobile_latest_comments">最新のコメントへ</string>
 </resources>
