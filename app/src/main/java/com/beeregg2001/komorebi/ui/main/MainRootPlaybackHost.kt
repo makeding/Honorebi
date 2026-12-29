@@ -60,6 +60,10 @@ data class MainRootPlaybackHostData(
 fun MainRootPlaybackHost(
     state: MainRootState,
     data: MainRootPlaybackHostData,
+    channelViewModel: com.beeregg2001.komorebi.viewmodel.ChannelViewModel,
+    reserveViewModel: com.beeregg2001.komorebi.viewmodel.ReserveViewModel,
+    recordViewModel: com.beeregg2001.komorebi.viewmodel.RecordViewModel,
+    settingsViewModel: com.beeregg2001.komorebi.viewmodel.SettingsViewModel,
     onSaveLastChannel: (Channel) -> Unit,
     onPlaybackEnded: () -> Unit,
     suppressChrome: Boolean = false,
@@ -70,7 +74,6 @@ fun MainRootPlaybackHost(
     jellyfinConnections: kotlinx.coroutines.flow.Flow<Unit>,
 ) {
     val context = LocalContext.current
-    val settingsViewModel: com.beeregg2001.komorebi.viewmodel.SettingsViewModel = hiltViewModel()
     val exclusion by settingsViewModel.nhkExclusionState.collectAsStateWithLifecycle()
     val target = state.playbackState.renderPlaybackTarget
     if (!exclusion.isLoaded || when (target) {
@@ -89,20 +92,6 @@ fun MainRootPlaybackHost(
         if (state.remotePlaybackFocusTick == 0) return@LaunchedEffect
         withFrameNanos { }
         playbackFocusRequester.safeRequestFocusWithRetry("RemotePlaybackFocus")
-    }
-
-    val animeChannels = remember(data.groupedChannels) {
-        data.groupedChannels.values
-            .flatten()
-            .filter { channel ->
-                val present = channel.programPresent ?: return@filter false
-                val genreHit = present.genres.orEmpty().any {
-                    it.major == "アニメ・特撮" || it.major.contains("アニメ")
-                }
-                genreHit || present.title.contains("アニメ")
-            }
-            .distinctBy { it.id }
-            .take(20)
     }
 
     MiniPlayerTransformLayout(
@@ -165,10 +154,10 @@ fun MainRootPlaybackHost(
                     }
                 }
                 LivePlayerScreen(
-                channelViewModel = hiltViewModel(),
-                reserveViewModel = hiltViewModel(),
-                recordViewModel = hiltViewModel(),
-                settingsViewModel = hiltViewModel(),
+                channelViewModel = channelViewModel,
+                reserveViewModel = reserveViewModel,
+                recordViewModel = recordViewModel,
+                settingsViewModel = settingsViewModel,
                 livePlayerViewModel = livePlayerViewModel,
                 channel = target.channel,
                 initialQuality = data.defaultLiveQuality,
@@ -214,6 +203,19 @@ fun MainRootPlaybackHost(
             is PlaybackTarget.Recorded -> {
                 val selectedProgram = target.program
                 val playbackToken = state.playbackState.recordedPlaybackToken
+                val animeChannels = remember(data.groupedChannels) {
+                    data.groupedChannels.values
+                        .flatten()
+                        .filter { channel ->
+                            val present = channel.programPresent ?: return@filter false
+                            val genreHit = present.genres.orEmpty().any {
+                                it.major == "アニメ・特撮" || it.major.contains("アニメ")
+                            }
+                            genreHit || present.title.contains("アニメ")
+                        }
+                        .distinctBy { it.id }
+                        .take(20)
+                }
                 // Capture commitment for this player instance: its disposal still persists A
                 // while B is being prepared, but an uncommitted B never writes history.
                 val shouldPersistSelectedProgram =
@@ -221,7 +223,7 @@ fun MainRootPlaybackHost(
                 androidx.compose.runtime.key(playbackToken) {
                     VideoPlayerScreen(
                         videoPlayerViewModel = hiltViewModel(),
-                        settingsViewModel = hiltViewModel(),
+                        settingsViewModel = settingsViewModel,
                         program = selectedProgram,
                         initialPositionMs = state.playbackState.renderInitialPlaybackPositionMs,
                         initialQuality = data.defaultVideoQuality,
@@ -290,7 +292,7 @@ fun MainRootPlaybackHost(
                 key(target.item.path, state.playbackState.smbLaunchSerial) {
                     VideoPlayerScreen(
                         videoPlayerViewModel = hiltViewModel(),
-                        settingsViewModel = hiltViewModel(),
+                        settingsViewModel = settingsViewModel,
                         program = null,
                         smbItem = target.item,
                         smbMetadata = com.beeregg2001.komorebi.ui.video.smb.SmbPlaybackMetadata.from(target.item),
@@ -318,7 +320,7 @@ fun MainRootPlaybackHost(
                 key(target.item.id, state.playbackState.jellyfinLaunchSerial) {
                     VideoPlayerScreen(
                         videoPlayerViewModel = hiltViewModel(),
-                        settingsViewModel = hiltViewModel(),
+                        settingsViewModel = settingsViewModel,
                         program = null,
                         jellyfinItem = target.item,
                         jellyfinEpisodes = target.episodes,

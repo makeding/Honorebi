@@ -91,7 +91,8 @@ fun MainRootBackground(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val onAirInitialFocusRequester = remember { FocusRequester() }
-    val jellyfinLibraryViewModel: JellyfinLibraryViewModel = hiltViewModel()
+    val jellyfinLibraryViewModel: JellyfinLibraryViewModel? =
+        if (state.isJellyfinTabEnabled) hiltViewModel() else null
 
     // ★ 修正: SMBアイテムが選択されている場合も背面を非表示（ホームレイヤー維持）にする
     val showHomeLayer = !state.playbackState.isPlaybackActive || state.playbackState.isMiniPlayerMode
@@ -412,7 +413,7 @@ fun MainRootBackground(
                         },
                         onPlayAudioQueue = { tracks, startIndex, shuffle, origin ->
                             if (origin == "LIBRARY_RESUME") scope.launch {
-                                val restored = try { jellyfinLibraryViewModel.restoredAudioQueue() } catch (error: Exception) {
+                                val restored = try { jellyfinLibraryViewModel?.restoredAudioQueue() } catch (error: Exception) {
                                     state.showToast(context.getString(R.string.components_queue_error, error.message))
                                     return@launch
                                 }

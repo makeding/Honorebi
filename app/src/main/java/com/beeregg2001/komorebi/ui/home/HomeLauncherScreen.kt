@@ -157,7 +157,7 @@ fun HomeLauncherScreen(
     onShowSeriesList: () -> Unit = {},
     onShowSmbLibrary: () -> Unit = {},
     showJellyfinTab: Boolean = false,
-    jellyfinLibraryViewModel: JellyfinLibraryViewModel = hiltViewModel(),
+    jellyfinLibraryViewModel: JellyfinLibraryViewModel? = null,
     lastPlayedJellyfinItemId: String? = null,
     onJellyfinSelected: (JellyfinVodItem) -> Unit = {},
     onPlayJellyfinItem: (item: JellyfinVodItem, episodes: List<JellyfinVodItem>) -> Unit = { item, _ -> onJellyfinSelected(item) },
@@ -725,12 +725,15 @@ fun HomeLauncherScreen(
                         val openJellyfinEntry: (JellyfinLibraryEntry) -> Unit = { entry ->
                             if (LauncherTab.JELLYFIN in visibleTabs) {
                                 jellyfinReturnTab = tabController.activeTab.takeIf { it != LauncherTab.JELLYFIN }
-                                jellyfinLibraryViewModel.openEntry(entry)
+                                jellyfinLibraryViewModel?.openEntry(entry)
                                 navigateToTab(
                                     LauncherTab.JELLYFIN,
                                     entry is JellyfinLibraryEntry.Root,
                                 )
                             }
+                        }
+                        val getChannelLogoUrl: suspend (String) -> String = remember(channelViewModel) {
+                            channelViewModel::getChannelLogoUrl
                         }
 
                         when (snapshot.tab) {
@@ -742,7 +745,7 @@ fun HomeLauncherScreen(
                                 channelViewModel = channelViewModel,
                                 reserves = reserves,
                                 groupedChannels = groupedChannels,
-                                getLogoUrl = { channelId -> channelViewModel.getChannelLogoUrl(channelId) },
+                                getLogoUrl = getChannelLogoUrl,
                                 shouldCropLogo = shouldCropLogo,
                                 onChannelClick = onChannelClick,
                                 onHistoryClick = { historyItem ->
@@ -925,7 +928,7 @@ fun HomeLauncherScreen(
                             LauncherTab.JELLYFIN -> com.beeregg2001.komorebi.ui.video.jellyfin.JellyfinLibraryScreen(
                                 onPlayItem = onPlayJellyfinItem,
                                 onPlayAudioQueue = onPlayAudioQueue,
-                                viewModel = jellyfinLibraryViewModel,
+                                viewModel = jellyfinLibraryViewModel ?: hiltViewModel(),
                                 isReturningFromPlayer = isReturningFromPlayer && isCurrentSnapshot,
                                 lastPlayedItemId = lastPlayedJellyfinItemId,
                                 onReturnFocusConsumed = onReturnFocusConsumed,
@@ -984,7 +987,7 @@ fun HomeLauncherScreen(
                                 } else {
                                     null
                                 },
-                                availableTypes = groupedChannels.keys.toList(),
+                                availableTypes = remember(groupedChannels) { groupedChannels.keys.toList() },
                                 onJumpStateChanged = { ui.isEpgJumping = it },
                                 reserves = reserves,
                                 onUpdateTargetTime = { epgViewModel.updateTargetTime(it) },

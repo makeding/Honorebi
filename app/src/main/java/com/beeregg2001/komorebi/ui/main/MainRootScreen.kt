@@ -784,6 +784,10 @@ fun MainRootScreen(
                                 if (state.playbackState.isPlaybackActive) {
                                     MainRootPlaybackHost(
                                         state = state,
+                                        channelViewModel = channelViewModel,
+                                        reserveViewModel = reserveViewModel,
+                                        recordViewModel = recordViewModel,
+                                        settingsViewModel = settingsViewModel,
                                         jellyfinConnections = remoteControlViewModel.jellyfinClient.connections,
                                         suppressChrome = (screensaverHostState.isVisible && screensaverHostState.usePlayerSaver) || isInOsPip,
                                         isInOsPip = isInOsPip,
