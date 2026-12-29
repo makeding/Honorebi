@@ -554,7 +554,10 @@ fun MainRootDialogs(
         SessionExpiredDialog(setupViewModel)
     }
 
-    if (updateState is UpdateState.UpdateAvailable) {
+    if (updateState is UpdateState.UpdateAvailable &&
+        !isProfileGateLocked &&
+        !state.isProfilePickerOpen
+    ) {
         val available = updateState
         RobustUpdateDialog(
             versionName = available.versionName, releaseNotes = available.releaseNotes,
