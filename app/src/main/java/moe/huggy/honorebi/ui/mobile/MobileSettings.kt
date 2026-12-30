@@ -31,6 +31,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.beeregg2001.komorebi.R
 import com.beeregg2001.komorebi.data.BackgroundPlaybackMode
 import com.beeregg2001.komorebi.data.ConnectionSource
+import com.beeregg2001.komorebi.data.ConnectionSourcePolicy
 import com.beeregg2001.komorebi.data.ConnectionSourceSettings
 import com.beeregg2001.komorebi.data.model.StreamQuality
 import com.beeregg2001.komorebi.data.profile.UserProfile
@@ -132,6 +133,16 @@ internal fun MobileSettings(
                         })
                     },
                     modifier = Modifier.clickable { editing = backend },
+                )
+                val epgStationIp by settings.epgStationIp.collectAsStateWithLifecycle()
+                val epgStationPort by settings.epgStationPort.collectAsStateWithLifecycle()
+                ListItem(
+                    headlineContent = { Text(ConnectionSource.EPGSTATION.label) },
+                    supportingContent = {
+                        val endpoint = ConnectionSourcePolicy.sourceEndpointLabel(epgStationIp, epgStationPort)
+                        Text(endpoint.ifBlank { stringResource(R.string.appstrings_settings_value_unset) })
+                    },
+                    modifier = Modifier.clickable { editing = ConnectionSource.EPGSTATION.backend },
                 )
             }
             if (profile.isGuest) {

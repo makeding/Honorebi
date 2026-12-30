@@ -60,7 +60,6 @@ import com.beeregg2001.komorebi.data.model.StreamQuality
 import com.beeregg2001.komorebi.data.model.StreamSource
 import com.beeregg2001.komorebi.data.model.CmSkipMode
 import com.beeregg2001.komorebi.data.repository.CacheManager
-import com.beeregg2001.komorebi.data.repository.WatchHistoryRepository
 import com.beeregg2001.komorebi.media.playback.PlaybackQualityCatalog
 import com.beeregg2001.komorebi.util.AppUpdater
 import com.beeregg2001.komorebi.util.UpdateState
@@ -88,7 +87,6 @@ class SettingsViewModel @Inject constructor(
     private val syncEngine: RecordSyncEngine,
     private val db: AppDatabase,
     private val honomiAuthRepository: dagger.Lazy<HonomiAuthRepository>,
-    private val watchHistoryRepository: WatchHistoryRepository,
     private val playbackQualityCatalog: PlaybackQualityCatalog,
     private val cacheManager: CacheManager,
     private val appUpdater: AppUpdater,
@@ -191,7 +189,7 @@ class SettingsViewModel @Inject constructor(
 
     suspend fun pollHonomiPairing(pairing: DeviceAuthRequest): Result<HonomiSession?> {
         return honomiAuthRepository.get().pollPairing(pairing).onSuccess { session ->
-            if (session != null) watchHistoryRepository.syncWithServer()
+            if (session != null) profileSessionCoordinator.launchWatchHistorySync()
         }
     }
 
@@ -1268,7 +1266,7 @@ class SettingsViewModel @Inject constructor(
         pollHonomiPairing = { pairing, isActive ->
             honomiAuthRepository.get().pollPairing(pairing, isActive)
         },
-        onHonomiPaired = { viewModelScope.launch { watchHistoryRepository.syncWithServer() } },
+        onHonomiPaired = profileSessionCoordinator::launchWatchHistorySync,
         onHonomiLogout = ::logoutHonomi,
         profileRepository = profileRepository,
         profileSessionCoordinator = profileSessionCoordinator,

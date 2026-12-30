@@ -294,16 +294,20 @@ class ProfileSessionCoordinator internal constructor(
         konomiRepository.switchProfile(profileId)
     }
 
-    private fun launchHonomiBackgroundSync() {
+    internal fun launchWatchHistorySync() {
         asyncScope.launch {
             try {
                 watchHistoryRepository.syncWithServer()
             } catch (e: CancellationException) {
                 throw e
             } catch (t: Throwable) {
-                Log.w(TAG, "Watch history server sync after profile switch failed", t)
+                Log.w(TAG, "Watch history server sync failed", t)
             }
         }
+    }
+
+    private fun launchHonomiBackgroundSync() {
+        launchWatchHistorySync()
         asyncScope.launch {
             try {
                 konomiRepository.refreshMylist()
