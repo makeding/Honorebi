@@ -385,7 +385,7 @@ object EpgStationDataMapper {
                 serviceId = ch.serviceId,
                 type = ch.broadcastType,
                 isWatchable = true,
-                isDisplay = true,
+                isDisplay = present != null,
                 programPresent = present?.toDomainProgram(),
                 programFollowing = following?.toDomainProgram(),
                 remocon_Id = ch.remoteControlKeyId,

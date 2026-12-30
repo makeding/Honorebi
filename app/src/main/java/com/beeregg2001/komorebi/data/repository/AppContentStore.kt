@@ -461,6 +461,9 @@ class AppContentStore internal constructor(
                         transportStreamId = apiChannel.transportStreamId,
                         source = apiChannel.source,
                         capabilities = apiChannel.capabilities,
+                        viewerCount = apiChannel.viewerCount,
+                        hasPaidProgram = apiChannel.hasPaidProgram,
+                        terrestrialRegions = apiChannel.terrestrialRegions,
                     )
                 }
 

@@ -143,7 +143,7 @@ internal fun MobilePlayerSettingsPanel(
         }
     }
 
-    val surfaceBg = if (isOverlayDark) Color(0xEB14161A) else MaterialTheme.colorScheme.surface
+    val surfaceBg = if (isOverlayDark) Color(0xFF14161A) else MaterialTheme.colorScheme.surface
     val textPrimary = if (isOverlayDark) Color.White else MaterialTheme.colorScheme.onSurface
     val textSecondary = if (isOverlayDark) Color.White.copy(alpha = 0.68f) else MaterialTheme.colorScheme.onSurfaceVariant
     val dividerColor = if (isOverlayDark) Color.White.copy(alpha = 0.10f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)

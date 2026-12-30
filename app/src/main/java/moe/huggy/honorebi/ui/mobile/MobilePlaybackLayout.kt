@@ -7,13 +7,12 @@ import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -233,7 +232,17 @@ internal fun MobilePlaybackLayout(
         val miniY = with(density) { miniPosY.value.toDp() }
 
         // Interpolated geometry between normal and miniplayer
-        val width = lerp(normalWidth, miniWidth, progress)
+        val drawerOpen = full && !mini && !osPip && settingsHost.isOpen && settingsHost.config != null
+        val drawerWidth = minOf(maxWidth * 0.40f, 320.dp).coerceAtLeast(268.dp)
+        val drawerProgress by animateFloatAsState(
+            targetValue = if (drawerOpen) 1f else 0f,
+            animationSpec = spring(
+                dampingRatio = Spring.DampingRatioNoBouncy,
+                stiffness = Spring.StiffnessMediumLow,
+            ),
+            label = "landscapeSettingsDrawer",
+        )
+        val width = (lerp(normalWidth, miniWidth, progress) - drawerWidth * drawerProgress).coerceAtLeast(0.dp)
         val height = lerp(normalHeight, miniHeight, progress)
         val offsetX = lerp(normalX, miniX, progress)
         val offsetY = lerp(normalY, miniY, progress)
@@ -389,59 +398,53 @@ internal fun MobilePlaybackLayout(
                 .then(if (full && !audio) Modifier else Modifier.consumeWindowInsets(inset))
         ) {
             CompositionLocalProvider(LocalMobilePlayer provides mode) { player() }
-            if (full && !mini && !osPip) {
-                val showDrawer = settingsHost.isOpen && settingsHost.config != null
-                AnimatedVisibility(
-                    visible = showDrawer,
-                    enter = fadeIn(tween(160)),
-                    exit = fadeOut(tween(160)),
-                    modifier = Modifier.fillMaxSize().zIndex(20f),
-                ) {
-                    Box(
-                        Modifier
-                            .fillMaxSize()
-                            .background(Color.Black.copy(alpha = 0.28f))
-                            .pointerInput(Unit) {
-                                detectTapGestures { settingsHost.close() }
-                            }
-                    )
-                }
-                AnimatedVisibility(
-                    visible = showDrawer,
-                    enter = slideInHorizontally(tween(200)) { it } + fadeIn(tween(150)),
-                    exit = slideOutHorizontally(tween(180)) { it } + fadeOut(tween(140)),
-                    modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight().zIndex(21f),
-                ) {
-                    settingsHost.config?.let { cfg ->
-                        val drawerWidth = minOf(this@BoxWithConstraints.maxWidth * 0.44f, 340.dp).coerceAtLeast(280.dp)
-                        Box(
-                            Modifier
-                                .width(drawerWidth)
-                                .fillMaxHeight()
-                                .pointerInput(Unit) {
-                                    var dragX = 0f
-                                    detectHorizontalDragGestures(
-                                        onDragStart = { dragX = 0f },
-                                        onHorizontalDrag = { _, dragAmount -> dragX += dragAmount },
-                                        onDragEnd = { if (dragX > 56.dp.toPx()) settingsHost.close() },
-                                    )
-                                }
-                        ) {
-                            MobilePlayerSettingsPanel(
-                                config = cfg,
-                                isOverlayDark = true,
-                                onClose = { settingsHost.close() },
-                                modifier = Modifier.fillMaxSize(),
-                            )
-                            Box(
-                                Modifier
-                                    .align(Alignment.CenterStart)
-                                    .fillMaxHeight()
-                                    .width(1.dp)
-                                    .background(Color.White.copy(alpha = 0.12f))
+            if (drawerOpen) {
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .zIndex(20f)
+                        .pointerInput(Unit) {
+                            detectTapGestures { settingsHost.close() }
+                        }
+                )
+            }
+        }
+        if (full && !mini && !osPip && drawerProgress > 0.001f) {
+            settingsHost.config?.let { cfg ->
+                Box(
+                    Modifier
+                        .align(Alignment.CenterEnd)
+                        .width(drawerWidth)
+                        .fillMaxHeight()
+                        .zIndex(21f)
+                        .graphicsLayer {
+                            translationX = with(density) { (drawerWidth * (1f - drawerProgress)).toPx() }
+                        }
+                        .pointerInput(Unit) {
+                            var dragX = 0f
+                            detectHorizontalDragGestures(
+                                onDragStart = { dragX = 0f },
+                                onHorizontalDrag = { _, dragAmount -> dragX += dragAmount },
+                                onDragEnd = { if (dragX > 56.dp.toPx()) settingsHost.close() },
                             )
                         }
-                    }
+                ) {
+                    MobilePlayerSettingsPanel(
+                        config = cfg,
+                        isOverlayDark = true,
+                        onClose = { settingsHost.close() },
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(Color(0xFF14161A))
+                            .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.End + WindowInsetsSides.Vertical)),
+                    )
+                    Box(
+                        Modifier
+                            .align(Alignment.CenterStart)
+                            .fillMaxHeight()
+                            .width(1.dp)
+                            .background(Color.White.copy(alpha = 0.12f))
+                    )
                 }
             }
         }
