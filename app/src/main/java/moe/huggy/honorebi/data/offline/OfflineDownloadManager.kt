@@ -57,9 +57,7 @@ class OfflineDownloadManager @Inject constructor(
     @Synchronized fun resume(id: String, meteredApproved: Boolean = false) {
         val item = store.items.value.first { it.id == id }
         check(item.state in setOf(OfflineDownloadState.FAILED, OfflineDownloadState.CANCELLED, OfflineDownloadState.PAUSED_METERED, OfflineDownloadState.PAUSED))
-        files.delete(item.generation)
-        val (generation, _) = files.create()
-        store.put(item.copy(generation = generation, state = OfflineDownloadState.WAITING, bytes = 0, error = "", meteredApproved = meteredApproved, progressMs = 0, etaSeconds = -1))
+        store.put(item.copy(state = OfflineDownloadState.WAITING, error = "", meteredApproved = meteredApproved, etaSeconds = -1))
         schedule(id)
     }
 
@@ -86,17 +84,15 @@ class OfflineDownloadManager @Inject constructor(
         store.allowMetered = allow
         if (!allow) return
         store.items.value.filter { it.state == OfflineDownloadState.PAUSED_METERED }.forEach { item ->
-            val (generation, _) = files.create()
             val updated = store.update(item.id) {
                 if (it.generation == item.generation && it.state == OfflineDownloadState.PAUSED_METERED)
-                    it.copy(generation = generation, state = OfflineDownloadState.WAITING, bytes = 0, error = "")
+                    it.copy(state = OfflineDownloadState.WAITING, error = "")
                 else it
             }
-            if (updated?.generation == generation) {
+            if (updated?.generation == item.generation && updated.state == OfflineDownloadState.WAITING) {
                 work.cancelUniqueWork(workName(item.id))
-                files.delete(item.generation)
                 schedule(item.id)
-            } else files.delete(generation)
+            }
         }
     }
 

@@ -344,6 +344,7 @@ private fun MobileContent(
                         }
                         page == MobileDestination.HOME && home != null -> MobileHome(
                             home, channels, settings, onAir, history, recent, network.isAvailable, capabilities.recordings,
+                            canReserve = capabilities.reservations,
                             onLive = ::playLive, onRecording = ::playRecording, select = select,
                         )
                         else -> MobileCatalogue(

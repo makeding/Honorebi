@@ -28,6 +28,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.text.font.FontWeight
@@ -292,82 +293,153 @@ internal fun MobileReservations(
     selected?.let { p -> ProgrammeDialog(p, null, stations, logos, true, vm, play, chase) { selected = null } }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun ProgrammeDialog(
     program: EpgProgram, channel: EpgChannel?, stations: List<Channel>, logos: Map<String, String>, canReserve: Boolean,
     reservations: ReserveViewModel, play: (Channel) -> Unit, chase: (RecordedProgram) -> Unit,
+    channelName: String? = null,
     close: () -> Unit,
 ) {
     val station = stations.find { it.id == program.channel_id || it.displayChannelId == channel?.display_channel_id }
     val reserved by reservations.reserves.collectAsStateWithLifecycle()
     val item = reserved.find { it.program.id == program.id }
     val now = OffsetDateTime.now()
-    val upcoming = OffsetDateTime.parse(program.end_time).isAfter(now)
-    val live = upcoming && !OffsetDateTime.parse(program.start_time).isAfter(now)
+    val upcoming = runCatching { OffsetDateTime.parse(program.end_time).isAfter(now) }.getOrDefault(false)
+    val live = upcoming && runCatching { !OffsetDateTime.parse(program.start_time).isAfter(now) }.getOrDefault(false)
     var page by remember(program.id) { mutableIntStateOf(0) }
     var chaseError by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     val unavailable = stringResource(R.string.mobile_empty)
-    MobileDialog(program.title, close) {
-        when (page) {
-            1 -> SingleEditor(program.id, item, reservations, close)
-            2 -> RuleEditor(reservations, null, program, channel, close)
-            else -> {
-                val logoId = station?.id ?: channel?.id ?: program.channel_id
-                val chNumber = station?.channelNumber ?: channel?.channel_number.orEmpty()
-                val chName = station?.name ?: channel?.name.orEmpty()
-                val isIptv = (station?.type ?: channel?.type).equals("IPTV", ignoreCase = true)
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    ChannelLogoBox(
-                        logoUrl = logos[logoId].orEmpty(),
-                        isIptv = isIptv,
-                        fallbackText = chNumber,
-                        width = 44.dp,
-                        height = 36.dp,
-                        cornerRadius = 3.dp,
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val scrollState = rememberScrollState()
+    val sheetScrollConnection = rememberBottomSheetScrollConnection { scrollState.value == 0 }
+    ModalBottomSheet(
+        onDismissRequest = close,
+        sheetState = sheetState,
+    ) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .nestedScroll(sheetScrollConnection)
+                .verticalScroll(scrollState)
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            if (page != 0) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    IconButton(onClick = { page = 0 }, modifier = Modifier.size(36.dp)) {
+                        Icon(Icons.Outlined.ArrowBack, stringResource(R.string.mobile_back))
+                    }
+                    Text(
+                        stringResource(if (page == 1) (if (item == null) R.string.mobile_record else R.string.mobile_edit) else R.string.mobile_rules),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
                     )
-                    Column {
-                        if (chName.isNotBlank()) {
+                }
+            }
+            when (page) {
+                1 -> SingleEditor(program.id, item, reservations, close)
+                2 -> RuleEditor(reservations, null, program, channel, close)
+                else -> {
+                    val logoId = station?.id ?: channel?.id ?: program.channel_id
+                    val chNumber = station?.channelNumber ?: channel?.channel_number.orEmpty()
+                    val chName = station?.name ?: channel?.name ?: channelName.orEmpty()
+                    val isIptv = (station?.type ?: channel?.type).equals("IPTV", ignoreCase = true)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        ChannelLogoBox(
+                            logoUrl = logos[logoId].orEmpty(),
+                            isIptv = isIptv,
+                            fallbackText = chNumber,
+                            width = 44.dp,
+                            height = 26.dp,
+                            cornerRadius = 3.dp,
+                        )
+                        Column(Modifier.weight(1f)) {
+                            if (chName.isNotBlank()) {
+                                Text(
+                                    if (!isIptv && chNumber.isNotBlank()) "Ch: $chNumber $chName" else chName,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
                             Text(
-                                if (!isIptv && chNumber.isNotBlank()) "Ch: $chNumber $chName" else chName,
-                                fontSize = 13.5.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                mobileTime(program.start_time) + " – " + mobileTime(program.end_time).substringAfter(" "),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.primary,
                             )
                         }
-                        Text(mobileTime(program.start_time), fontSize = 12.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                }
-                (program.gguideImageUrl ?: item?.gguideImageUrl)?.let {
-                    AsyncImage(it, null, Modifier.fillMaxWidth().heightIn(max = 160.dp).clip(RoundedCornerShape(8.dp)), contentScale = ContentScale.Crop)
-                }
-                if (live && station != null) {
-                    Button(onClick = { close(); play(station) }) { Text(stringResource(R.string.video_play)) }
-                    if (canReserve && item?.isRecordingInProgress == true) {
-                        val records: RecordViewModel = hiltViewModel()
-                        TextButton(onClick = {
-                            scope.launch {
-                                when (val result = records.fetchCurrentRecordingForChannel(station)) {
-                                    is ChaseRecordingLookupResult.Found -> { close(); chase(result.program) }
-                                    is ChaseRecordingLookupResult.Failure -> chaseError = result.failure.message
-                                    ChaseRecordingLookupResult.Unavailable -> chaseError = unavailable
+                    DecoratedProgramText(
+                        text = program.title,
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    (program.gguideImageUrl ?: item?.gguideImageUrl)?.let {
+                        AsyncImage(
+                            it, null,
+                            Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(10.dp)),
+                            contentScale = ContentScale.Crop,
+                        )
+                    }
+                    val reservable = canReserve && upcoming && !program.source.equals("Jellyfin", true) &&
+                        (channel?.capabilities?.recording == true || station?.capabilities?.recording == true ||
+                            (channel == null && program.source == "Broadcast") || item != null)
+                    if ((live && station != null) || reservable) {
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            if (live && station != null) {
+                                Button(onClick = { close(); play(station) }, modifier = Modifier.weight(1f)) {
+                                    Text(stringResource(R.string.video_play))
+                                }
+                                if (canReserve && item?.isRecordingInProgress == true) {
+                                    val records: RecordViewModel = hiltViewModel()
+                                    OutlinedButton(onClick = {
+                                        scope.launch {
+                                            when (val result = records.fetchCurrentRecordingForChannel(station)) {
+                                                is ChaseRecordingLookupResult.Found -> { close(); chase(result.program) }
+                                                is ChaseRecordingLookupResult.Failure -> chaseError = result.failure.message
+                                                ChaseRecordingLookupResult.Unavailable -> chaseError = unavailable
+                                            }
+                                        }
+                                    }) { Text(stringResource(R.string.mobile_play_chase)) }
                                 }
                             }
-                        }) { Text(stringResource(R.string.mobile_play_chase)) }
-                        chaseError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                            if (reservable) {
+                                if (live && station != null) {
+                                    OutlinedButton(onClick = { page = 1 }) {
+                                        Text(stringResource(if (item == null) R.string.mobile_record else R.string.mobile_edit))
+                                    }
+                                } else {
+                                    Button(onClick = { page = 1 }, modifier = Modifier.weight(1f)) {
+                                        Text(stringResource(if (item == null) R.string.mobile_record else R.string.mobile_edit))
+                                    }
+                                    OutlinedButton(onClick = { page = 2 }, modifier = Modifier.weight(1f)) {
+                                        Text(stringResource(R.string.mobile_rules))
+                                    }
+                                }
+                            }
+                        }
+                        if (reservable && live && station != null) {
+                            TextButton(onClick = { page = 2 }) { Text(stringResource(R.string.mobile_rules)) }
+                        }
+                        chaseError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
                     }
-                }
-                if (canReserve && upcoming && !program.source.equals("Jellyfin", true) &&
-                    (channel?.capabilities?.recording == true || station?.capabilities?.recording == true ||
-                        (channel == null && program.source == "Broadcast") || item != null)) {
-                    OutlinedButton(onClick = { page = 1 }) { Text(stringResource(if (item == null) R.string.mobile_record else R.string.mobile_edit)) }
-                    TextButton(onClick = { page = 2 }) { Text(stringResource(R.string.mobile_rules)) }
-                }
-                if (program.description.isNotBlank()) {
-                    LinkedText(program.description, fontSize = 13.sp, lineHeight = 20.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                program.detail?.forEach { (title, text) ->
-                    Text(title, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 6.dp))
-                    LinkedText(text, fontSize = 13.sp, lineHeight = 20.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (program.description.isNotBlank()) {
+                        LinkedText(program.description, fontSize = 13.5.sp, lineHeight = 21.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    program.detail?.forEach { (title, text) ->
+                        Column(Modifier.padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                            LinkedText(text, fontSize = 13.sp, lineHeight = 20.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
                 }
             }
         }

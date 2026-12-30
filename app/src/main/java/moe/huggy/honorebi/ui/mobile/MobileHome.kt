@@ -22,6 +22,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import com.beeregg2001.komorebi.R
@@ -38,6 +39,7 @@ import com.beeregg2001.komorebi.ui.live.logoUrlFor
 import com.beeregg2001.komorebi.ui.main.playbackResumePositionMs
 import com.beeregg2001.komorebi.viewmodel.ChannelViewModel
 import com.beeregg2001.komorebi.viewmodel.HomeViewModel
+import com.beeregg2001.komorebi.viewmodel.ReserveViewModel
 import com.beeregg2001.komorebi.viewmodel.SettingsViewModel
 import java.time.OffsetDateTime
 import java.time.ZoneId
@@ -53,9 +55,11 @@ internal fun MobileHome(
     recent: List<RecordedProgram>,
     online: Boolean,
     allowRecordings: Boolean,
+    canReserve: Boolean = false,
     onLive: (Channel) -> Unit,
     onRecording: (RecordedProgram) -> Unit,
     select: (MobileDestination) -> Unit,
+    reservations: ReserveViewModel = hiltViewModel(),
 ) {
     val sections by home.homeSectionVisibility.collectAsStateWithLifecycle()
     val picks by home.genrePickupPrograms.collectAsStateWithLifecycle()
@@ -66,12 +70,12 @@ internal fun MobileHome(
     val backend by settings.backendType.collectAsStateWithLifecycle()
     val ip by settings.konomiIp.collectAsStateWithLifecycle()
     val port by settings.konomiPort.collectAsStateWithLifecycle()
-    val stations = remember(grouped, pinnedIds) {
-        val all = grouped.values.flatten().distinctBy { it.id }
-        val byId = all.associateBy { it.id }
+    val allStations = remember(grouped) { grouped.values.flatten().distinctBy { it.id } }
+    val stations = remember(allStations, pinnedIds) {
+        val byId = allStations.associateBy { it.id }
         val pinned = pinnedIds.mapNotNull { byId[it] }
         val pinnedSet = pinned.mapTo(hashSetOf()) { it.id }
-        val rest = all.filterNot { it.id in pinnedSet }.sortedByDescending { it.viewerCount ?: 0 }
+        val rest = allStations.filterNot { it.id in pinnedSet }.sortedByDescending { it.viewerCount ?: 0 }
         (pinned + rest).take(12)
     }
     val resume = remember(history, recent) {
@@ -80,7 +84,7 @@ internal fun MobileHome(
             .filter { it.isPlayableForBrowse() && playbackResumePositionMs(it, history) > 0L }
             .distinctBy { it.id }.take(12).toList()
     }
-    var detail by remember { mutableStateOf<EpgProgram?>(null) }
+    var detail by remember { mutableStateOf<Pair<EpgProgram, String>?>(null) }
     DisposableEffect(channels) {
         channels.startPolling()
         onDispose { channels.stopPolling() }
@@ -91,6 +95,7 @@ internal fun MobileHome(
         if (sections.showRecentRecordings) channels.fetchRecentRecordings()
     }
     LaunchedEffect(channels) { channels.refreshPinnedChannels() }
+    LaunchedEffect(canReserve) { if (canReserve) reservations.fetchReserves() }
     LaunchedEffect(stations.map { it.id }) { channels.prefetchChannelLogoUrls(stations) }
     fun refresh() {
         channels.fetchChannels()
@@ -210,7 +215,7 @@ internal fun MobileHome(
             item { SectionTitle(R.string.mobile_picks) }
             items(picks) { (program, name) ->
                 ListItem(
-                    modifier = Modifier.clickable { detail = program },
+                    modifier = Modifier.clickable { detail = program to name },
                     overlineContent = { Text(name + "  ·  " + pickupTime(program)) },
                     headlineContent = { DecoratedProgramText(program.title, maxLines = 2, overflow = TextOverflow.Ellipsis) },
                     supportingContent = { Text(program.description, maxLines = 2, overflow = TextOverflow.Ellipsis) },
@@ -227,21 +232,18 @@ internal fun MobileHome(
             }
         }
     }
-    detail?.let { program ->
-        AlertDialog(
-            onDismissRequest = { detail = null },
-            title = { DecoratedProgramText(program.title, maxLines = 3, overflow = TextOverflow.Ellipsis) },
-            text = {
-                Column(Modifier.verticalScroll(rememberScrollState())) {
-                    Text(pickupTime(program), color = MaterialTheme.colorScheme.primary)
-                    LinkedText(program.description)
-                    program.detail?.forEach { (heading, description) ->
-                        Text(heading, Modifier.padding(top = 12.dp), style = MaterialTheme.typography.titleSmall)
-                        LinkedText(description)
-                    }
-                }
-            },
-            confirmButton = { TextButton(onClick = { detail = null }) { Text(stringResource(R.string.components_close)) } },
+    detail?.let { (program, channelName) ->
+        ProgrammeDialog(
+            program = program,
+            channel = null,
+            stations = allStations,
+            logos = logos,
+            canReserve = canReserve,
+            reservations = reservations,
+            play = onLive,
+            chase = onRecording,
+            channelName = channelName,
+            close = { detail = null },
         )
     }
 }

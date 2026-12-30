@@ -55,9 +55,8 @@ class OfflineDownloadWorker @AssistedInject constructor(
         var complete = false
         try {
             if (item.state != OfflineDownloadState.WAITING || !files.directory(item.generation).isDirectory) {
-                files.delete(item.generation)
-                check(files.directory(item.generation).mkdir())
-                val restarted = store.update(id) { if (it.generation == item.generation && (it.state in OfflineDownloadManager.activeStates || it.state == OfflineDownloadState.PAUSED_METERED)) it.copy(state = OfflineDownloadState.WAITING, bytes = 0) else it }
+                check(files.directory(item.generation).isDirectory || files.directory(item.generation).mkdir())
+                val restarted = store.update(id) { if (it.generation == item.generation && (it.state in OfflineDownloadManager.activeStates || it.state == OfflineDownloadState.PAUSED_METERED)) it.copy(state = OfflineDownloadState.WAITING) else it }
                 check(restarted?.generation == item.generation && restarted.state == OfflineDownloadState.WAITING)
             }
             if (!policy.canTransfer(store.allowMetered, item.meteredApproved)) {
@@ -68,9 +67,11 @@ class OfflineDownloadWorker @AssistedInject constructor(
             connectivity.registerDefaultNetworkCallback(callback)
             val started = store.update(id) { if (it.state == OfflineDownloadState.WAITING && it.generation == item.generation) it.copy(state = OfflineDownloadState.DOWNLOADING) else it }
             check(started?.state == OfflineDownloadState.DOWNLOADING && started.generation == item.generation)
-            saveThumbnail(item, files, policy)
+            if (!files.directory(item.generation).resolve("thumbnail.webp").isFile) saveThumbnail(item, files, policy)
             coroutineContext.ensureActive()
-            val url = item.server.toHttpUrl().newBuilder().addPathSegments("api/streams/video").addPathSegment(item.videoId.toString()).addPathSegment(item.quality).addPathSegment("offline-stream").build()
+            val index = OfflineSegmentIndex(files.directory(item.generation))
+            val url = item.server.toHttpUrl().newBuilder().addPathSegments("api/streams/video").addPathSegment(item.videoId.toString()).addPathSegment(item.quality).addPathSegment("offline-stream")
+                .addQueryParameter("start_sequence", index.segments.size.toString()).addQueryParameter("file_hash", item.fileHash).build()
             val request = Request.Builder().url(url)
                 .tag(OfflineBackendTarget::class.java, OfflineBackendTarget(item.server, item.profile)).build()
             call = http.newBuilder().readTimeout(0, TimeUnit.SECONDS).build().newCall(request)
@@ -79,8 +80,8 @@ class OfflineDownloadWorker @AssistedInject constructor(
             call!!.execute().use { response ->
                 check(response.isSuccessful) { "HTTP ${response.code}" }
                 val source = response.body!!.byteStream()
-                var count = 0L
-                var saved = 0L
+                var count = index.segments.indices.sumOf { files.directory(item.generation).resolve("segments/$it.ts").length() }
+                var saved = count
                 val stream = OfflineTransferInputStream(source, checkNetwork = {
                     if (isStopped || callback.interruption != null || !policy.canTransfer(store.allowMetered, item.meteredApproved)) throw IOException("download interrupted")
                 }, onBytesRead = { n ->
@@ -92,11 +93,12 @@ class OfflineDownloadWorker @AssistedInject constructor(
                 })
                 val totalMs = (org.json.JSONObject(item.programJson).getJSONObject("recorded_video").getDouble("duration") * 1000).toLong()
                 val startedAt = android.os.SystemClock.elapsedRealtime()
-                var mediaMs = 0L
+                val initialMediaMs = index.segments.sumOf { it.durationMs.toLong() }
+                var mediaMs = initialMediaMs
                 val result = OfflineStreamReader.read(stream, files.directory(item.generation), OfflineStreamReader.Identity(item.videoId, item.fileHash, item.quality)) { duration ->
                     mediaMs += duration
                     val elapsed = android.os.SystemClock.elapsedRealtime() - startedAt
-                    val eta = if (mediaMs > 0 && totalMs > mediaMs) ((totalMs - mediaMs).toDouble() * elapsed / mediaMs / 1000).toLong() else 0
+                    val eta = if (mediaMs > initialMediaMs && totalMs > mediaMs) ((totalMs - mediaMs).toDouble() * elapsed / (mediaMs - initialMediaMs) / 1000).toLong() else 0
                     store.update(id) { if (it.generation == item.generation && it.state == OfflineDownloadState.DOWNLOADING) it.copy(progressMs = mediaMs, etaSeconds = eta) else it }
                     val percent = if (totalMs > 0) (mediaMs * 100 / totalMs).toInt().coerceIn(0, 99) else 0
                     context.getSystemService(NotificationManager::class.java).notify(id.hashCode(), foreground(item.title, percent).notification)
@@ -124,7 +126,6 @@ class OfflineDownloadWorker @AssistedInject constructor(
             if (interrupted && updated?.generation == item.generation && updated.state in setOf(OfflineDownloadState.WAITING, OfflineDownloadState.PAUSED_METERED)) Result.retry() else Result.failure()
         } finally {
             runCatching { connectivity.unregisterNetworkCallback(callback) }
-            if (!complete) files.delete(item.generation)
             call = null
             cancellation.dispose()
         }
