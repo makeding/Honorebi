@@ -366,38 +366,106 @@ internal fun MobilePlaybackLayout(
                 settingsHost.config = existing.copy(seriesOptions = fullscreenSeriesOptions)
             }
         }
-        val quickChannelGroups = remember(channel?.id, grouped, logos) {
-            val active = channel ?: return@remember emptyList<MobileQuickChannelGroup>()
-            val nowMs = Instant.now().toEpochMilli()
-            grouped.entries.mapNotNull { (groupName, stations) ->
-                val list = stations.filter { it.id != active.id }.take(14)
-                if (list.isEmpty()) null
-                else MobileQuickChannelGroup(
-                    name = groupName,
-                    channels = list.map { station ->
-                        val present = station.programPresent
-                        val progress = present?.let { p ->
-                            runCatching {
-                                val start = OffsetDateTime.parse(p.startTime).toInstant().toEpochMilli()
-                                val end = OffsetDateTime.parse(p.endTime).toInstant().toEpochMilli()
-                                val span = (end - start).coerceAtLeast(1L)
-                                ((nowMs - start).toFloat() / span.toFloat()).coerceIn(0f, 1f)
-                            }.getOrNull()
-                        }
-                        MobileQuickChannel(
-                            id = station.id,
-                            name = station.name,
-                            channelNumber = station.channelNumber,
-                            logoUrl = logos.logoUrlFor(station),
-                            isIptv = station.type.equals("IPTV", ignoreCase = true),
-                            programTitle = present?.title.orEmpty(),
-                            timeRange = present?.let { mobileProgramTimeRange(it.startTime, it.endTime) }.orEmpty(),
-                            progress = progress,
-                            nextProgramTitle = station.programFollowing?.title.orEmpty(),
-                            onSelect = { playback.enterLive(station) },
-                        )
-                    },
-                )
+        val quickChannelGroups = remember(target, channel?.id, grouped, logos, watch.series, playback.returnState.lastPlayedJellyfinItemId, timeFormat) {
+            val active = channel
+            if (active != null) {
+                val nowMs = Instant.now().toEpochMilli()
+                return@remember grouped.entries.mapNotNull { (groupName, stations) ->
+                    val list = stations.filter { it.id != active.id }.take(24)
+                    if (list.isEmpty()) null
+                    else MobileQuickChannelGroup(
+                        name = groupName,
+                        channels = list.map { station ->
+                            val present = station.programPresent
+                            val progress = present?.let { p ->
+                                runCatching {
+                                    val start = OffsetDateTime.parse(p.startTime).toInstant().toEpochMilli()
+                                    val end = OffsetDateTime.parse(p.endTime).toInstant().toEpochMilli()
+                                    val span = (end - start).coerceAtLeast(1L)
+                                    ((nowMs - start).toFloat() / span.toFloat()).coerceIn(0f, 1f)
+                                }.getOrNull()
+                            }
+                            MobileQuickChannel(
+                                id = station.id,
+                                name = station.name,
+                                channelNumber = station.channelNumber,
+                                logoUrl = logos.logoUrlFor(station),
+                                isIptv = station.type.equals("IPTV", ignoreCase = true),
+                                programTitle = present?.title.orEmpty(),
+                                timeRange = present?.let { mobileProgramTimeRange(it.startTime, it.endTime) }.orEmpty(),
+                                progress = progress,
+                                nextProgramTitle = station.programFollowing?.title.orEmpty(),
+                                onSelect = { playback.enterLive(station) },
+                            )
+                        },
+                    )
+                }
+            }
+            when (target) {
+                is PlaybackTarget.Recorded -> {
+                    val rec = target.program
+                    val others = watch.series.filter { it.id != rec.id && it.isPlayableForBrowse() }.take(14)
+                    if (others.isEmpty()) emptyList()
+                    else listOf(
+                        MobileQuickChannelGroup(
+                            name = "",
+                            isEpisodeGroup = true,
+                            channels = others.mapIndexed { idx, ep ->
+                                val durMin = (ep.recordedVideo.duration / 60.0).toInt()
+                                val meta = listOfNotNull(
+                                    ep.channel?.name?.takeIf { it.isNotBlank() },
+                                    formatBroadcastTime(ep.startTime, ep.endTime, timeFormat),
+                                ).joinToString(" · ")
+                                MobileQuickChannel(
+                                    id = "rec_${ep.id}",
+                                    name = meta.ifBlank { "#${idx + 1}" },
+                                    channelNumber = ep.episodeNumber?.takeIf { it.isNotBlank() } ?: "#${idx + 1}",
+                                    logoUrl = (ep.directThumbnailUrl ?: ep.apiThumbnailUrl).orEmpty(),
+                                    isIptv = false,
+                                    isEpisode = true,
+                                    programTitle = ep.title,
+                                    timeRange = if (durMin > 0) "${durMin}分" else "",
+                                    onSelect = { onRecording(ep) },
+                                )
+                            },
+                        ),
+                    )
+                }
+                is PlaybackTarget.Jellyfin -> {
+                    val currentId = playback.returnState.lastPlayedJellyfinItemId ?: target.item.id
+                    val all = target.episodes
+                    val curIdx = all.indexOfFirst { it.id == currentId }.coerceAtLeast(0)
+                    val others = if (all.size <= 15) {
+                        all.filter { it.id != currentId }
+                    } else {
+                        val start = (curIdx - 7).coerceIn(0, (all.size - 15).coerceAtLeast(0))
+                        all.subList(start, (start + 15).coerceAtMost(all.size)).filter { it.id != currentId }
+                    }.take(14)
+                    if (others.isEmpty()) emptyList()
+                    else listOf(
+                        MobileQuickChannelGroup(
+                            name = "",
+                            isEpisodeGroup = true,
+                            channels = others.mapIndexed { idx, ep ->
+                                val durMin = (ep.durationMs / 60_000L).toInt()
+                                val label = ep.indexNumber?.let { "#$it" } ?: "#${idx + 1}"
+                                MobileQuickChannel(
+                                    id = "jf_${ep.id}",
+                                    name = label,
+                                    channelNumber = label,
+                                    logoUrl = "",
+                                    isIptv = false,
+                                    isEpisode = true,
+                                    programTitle = ep.name,
+                                    timeRange = if (durMin > 0) "${durMin}分" else "",
+                                    progress = ep.progressFraction?.takeIf { it > 0f },
+                                    onSelect = { playback.enterJellyfin(ep, target.episodes) },
+                                )
+                            },
+                        ),
+                    )
+                }
+                else -> emptyList()
             }
         }
         val activeQuickChannelGroup = remember(channel?.id, grouped) {
