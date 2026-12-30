@@ -7,6 +7,7 @@ import com.beeregg2001.komorebi.BuildConfig
 import com.beeregg2001.komorebi.common.UrlBuilder
 import com.beeregg2001.komorebi.data.api.KonomiApi
 import com.beeregg2001.komorebi.data.api.HistorySyncBackendTarget
+import com.beeregg2001.komorebi.data.api.OfflineBackendTarget
 import com.beeregg2001.komorebi.data.api.epgstation.EpgStationApi
 import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinAuthHeader
 import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinServerConfig
@@ -82,7 +83,14 @@ object NetworkModule {
             addInterceptor(Interceptor { chain ->
                 val request = chain.request()
                 val pinnedHistory = request.tag(HistorySyncBackendTarget::class.java)
+                val offline = request.tag(OfflineBackendTarget::class.java)
+                if (offline != null && sessionStore.currentProfileId() != offline.profileId) {
+                    throw java.io.IOException("Offline download profile changed")
+                }
                 val session = sessionStore.current()
+                if (offline != null && sessionStore.currentProfileId() != offline.profileId) {
+                    throw java.io.IOException("Offline download profile changed")
+                }
                 val requestOrigin = "${request.url.scheme}://${request.url.host}:${request.url.port}"
                 val authenticated = if (pinnedHistory != null) {
                     request.newBuilder().header("Authorization", pinnedHistory.authorization).build()

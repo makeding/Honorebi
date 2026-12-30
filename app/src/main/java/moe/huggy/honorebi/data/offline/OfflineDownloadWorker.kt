@@ -8,6 +8,7 @@ import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.os.Build
+import com.beeregg2001.komorebi.data.api.OfflineBackendTarget
 import androidx.core.app.NotificationCompat
 import androidx.hilt.work.HiltWorker
 import androidx.work.CoroutineWorker
@@ -72,7 +73,8 @@ class OfflineDownloadWorker @AssistedInject constructor(
             val started = store.update(id) { if (it.state == OfflineDownloadState.WAITING && it.generation == item.generation) it.copy(state = OfflineDownloadState.DOWNLOADING) else it }
             check(started?.state == OfflineDownloadState.DOWNLOADING && started.generation == item.generation)
             val url = item.server.toHttpUrl().newBuilder().addPathSegments("api/streams/video").addPathSegment(item.videoId.toString()).addPathSegment(item.quality).addPathSegment("offline-stream").build()
-            val request = Request.Builder().url(url).build()
+            val request = Request.Builder().url(url)
+                .tag(OfflineBackendTarget::class.java, OfflineBackendTarget(item.server, item.profile)).build()
             call = http.newBuilder().readTimeout(0, TimeUnit.SECONDS).build().newCall(request)
             coroutineContext.ensureActive()
             if (!policy.canTransfer(store.allowMetered, item.meteredApproved)) throw IOException("network policy changed")
