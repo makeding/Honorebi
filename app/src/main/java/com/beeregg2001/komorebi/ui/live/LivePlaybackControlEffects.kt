@@ -125,8 +125,8 @@ internal fun LivePlaybackControlEffects(
         }
     }
 
-    LaunchedEffect(isSourceInitialized, ps.currentStreamSource, ps.isEdcbDirect) {
-        if (isSourceInitialized) liveSession.fetchAvailableQualities(ps.currentStreamSource, ps.isEdcbDirect)
+    LaunchedEffect(ps.currentStreamSource, ps.isEdcbDirect) {
+        liveSession.fetchAvailableQualities(ps.currentStreamSource, ps.isEdcbDirect)
     }
 
     var bs4kInitialQualityApplied by remember(currentChannelItem.id) { mutableStateOf(false) }
@@ -135,12 +135,10 @@ internal fun LivePlaybackControlEffects(
         isQualitiesLoaded,
         currentLiveQualityStr,
         currentChannelItem.id,
-        ps.currentStreamSource,
     ) {
         if (isQualitiesLoaded && effectiveAvailableQualities.isNotEmpty()) {
-            val isBs4k = currentChannelItem.type.equals("BS4K", ignoreCase = true)
+            val isBs4k = ps.currentStreamSource != StreamSource.EPGSTATION && currentChannelItem.type.equals("BS4K", ignoreCase = true)
             val matched = when {
-                isBs4k && ps.currentStreamSource == StreamSource.EPGSTATION -> effectiveAvailableQualities.first()
                 isBs4k && !bs4kInitialQualityApplied -> effectiveAvailableQualities.firstOrNull { it.isRawMmts }
                 isBs4k -> effectiveAvailableQualities.firstOrNull { it.value == ps.currentQuality.value }
                 else -> effectiveAvailableQualities.find { it.value == currentLiveQualityStr }

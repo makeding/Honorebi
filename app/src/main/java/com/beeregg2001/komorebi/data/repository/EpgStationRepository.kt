@@ -7,6 +7,7 @@ import com.beeregg2001.komorebi.data.api.epgstation.EpgStationApi
 import com.beeregg2001.komorebi.data.api.epgstation.EpgStationChannel
 import com.beeregg2001.komorebi.data.api.epgstation.EpgStationConfig
 import com.beeregg2001.komorebi.data.api.epgstation.EpgStationDataMapper
+import com.beeregg2001.komorebi.data.api.epgstation.EpgStationDataMapper.playbackFile
 import com.beeregg2001.komorebi.data.api.epgstation.EpgStationDataMapper.toEpgChannelWrappers
 import com.beeregg2001.komorebi.data.api.epgstation.EpgStationDataMapper.toRecordedProgram
 import com.beeregg2001.komorebi.data.api.epgstation.EpgStationDataMapper.toReservationCondition
@@ -35,6 +36,7 @@ class EpgStationRepository private constructor(
     private val api: EpgStationApi,
     private val baseUrlProvider: suspend () -> String,
     private val nowProvider: () -> Long,
+    private val preferOriginal: suspend () -> Boolean,
 ) : LiveProvider, RecordProvider, ReserveProvider, EpgProvider {
 
     @Inject
@@ -53,6 +55,7 @@ class EpgStationRepository private constructor(
             }
         },
         nowProvider = System::currentTimeMillis,
+        preferOriginal = { settingsRepository.preferOriginalMpegTs.first() == "ON" },
     )
 
     companion object {
@@ -65,7 +68,8 @@ class EpgStationRepository private constructor(
             api: EpgStationApi,
             baseUrlProvider: suspend () -> String,
             nowProvider: () -> Long = System::currentTimeMillis,
-        ): EpgStationRepository = EpgStationRepository(api, baseUrlProvider, nowProvider)
+            preferOriginal: suspend () -> Boolean = { false },
+        ): EpgStationRepository = EpgStationRepository(api, baseUrlProvider, nowProvider, preferOriginal)
     }
 
     @Volatile
@@ -97,7 +101,7 @@ class EpgStationRepository private constructor(
     suspend fun getLiveStreamQualities(): List<StreamQuality> {
         val config = api.getConfig().also { cachedConfig = it }
         return config.streamConfig?.live?.ts?.m2ts.orEmpty().mapIndexed { index, mode ->
-            StreamQuality(label = mode.name, value = index.toString(), isRawTs = mode.isUnconverted)
+            StreamQuality(label = mode.name, value = index.toString())
         }
     }
 
@@ -194,9 +198,10 @@ class EpgStationRepository private constructor(
         }
         val channels = channelsDeferred.await()
         val response = recordedDeferred.await()
+        val original = preferOriginal()
         RecordedApiResponse(
             total = response.total,
-            recordedPrograms = response.records.map { it.toRecordedProgram(channels, baseUrl) },
+            recordedPrograms = response.records.map { it.toRecordedProgram(channels, baseUrl, original) },
         )
     }
 
@@ -207,7 +212,7 @@ class EpgStationRepository private constructor(
             val itemDeferred = async { api.getRecordedProgram(videoId, isHalfWidth = false) }
             val channels = channelsDeferred.await()
             val item = itemDeferred.await()
-            Result.success(item.toRecordedProgram(channels, baseUrl))
+            Result.success(item.toRecordedProgram(channels, baseUrl, preferOriginal()))
         }
     } catch (e: CancellationException) {
         throw e
@@ -236,9 +241,10 @@ class EpgStationRepository private constructor(
         }
         val channels = channelsDeferred.await()
         val response = recordedDeferred.await()
+        val original = preferOriginal()
         RecordedApiResponse(
             total = response.total,
-            recordedPrograms = response.records.map { it.toRecordedProgram(channels, baseUrl) },
+            recordedPrograms = response.records.map { it.toRecordedProgram(channels, baseUrl, original) },
         )
     }
 
@@ -251,10 +257,10 @@ class EpgStationRepository private constructor(
     ): String {
         val baseUrl = requireBaseUrl()
         val item = api.getRecordedProgram(videoId, isHalfWidth = false)
-        val primaryFile = item.videoFiles?.firstOrNull { it.type.equals("encoded", ignoreCase = true) }
-            ?: item.videoFiles?.firstOrNull()
-        val videoFileId = primaryFile?.id ?: throw IOException("EPGStation に再生可能な録画ファイルがありません。")
-        return "$baseUrl/api/videos/$videoFileId"
+        val file = item.playbackFile(getChannelMap(), preferOriginal())
+            ?: throw IOException("EPGStation に再生可能な録画ファイルがありません。")
+        val url = "$baseUrl/api/videos/${file.id}"
+        return if (file.type == "ts") "$url?isDownload=true" else url
     }
 
     override suspend fun getStreamQualities(): List<StreamQuality> =

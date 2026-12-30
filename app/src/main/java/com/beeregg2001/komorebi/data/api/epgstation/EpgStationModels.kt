@@ -291,7 +291,6 @@ data class EpgStationRecordedTsConfig(
 
 data class EpgStationStreamModeItem(
     val name: String = "",
-    val isUnconverted: Boolean = false,
 )
 
 /**
@@ -472,9 +471,24 @@ object EpgStationDataMapper {
         )
     }
 
+    fun EpgStationRecordedItem.playbackFile(
+        channelsById: Map<Long, EpgStationChannel>,
+        preferOriginal: Boolean,
+    ): EpgStationVideoFile? {
+        val files = videoFiles.orEmpty()
+        val original = files.firstOrNull { it.type == "ts" }
+        val isBs4k = channelId?.let { channelsById[it]?.channelType } == "BS4K"
+        if (original != null && (preferOriginal || isBs4k || original.isMmts)) return original
+        return files.firstOrNull { it.type.equals("encoded", ignoreCase = true) } ?: files.firstOrNull()
+    }
+
+    private val EpgStationVideoFile.isMmts: Boolean
+        get() = filename.endsWith(".mmts", ignoreCase = true) || filename.endsWith(".tlv", ignoreCase = true)
+
     fun EpgStationRecordedItem.toRecordedProgram(
         channelsById: Map<Long, EpgStationChannel>,
         baseUrl: String,
+        preferOriginal: Boolean,
     ): RecordedProgram {
         val durationSec = ((endAt - startAt) / 1000.0).coerceAtLeast(0.0)
         val ch = channelId?.let { channelsById[it] }
@@ -489,11 +503,9 @@ object EpgStationDataMapper {
                 channelNumber = resolveChannelNumber(it),
             )
         }
-        val primaryFile = videoFiles?.firstOrNull { it.type.equals("encoded", ignoreCase = true) }
-            ?: videoFiles?.firstOrNull()
+        val primaryFile = playbackFile(channelsById, preferOriginal)
         val container = when {
-            primaryFile?.filename?.endsWith(".mmts", ignoreCase = true) == true ||
-                primaryFile?.filename?.endsWith(".tlv", ignoreCase = true) == true -> "MMT/TLV"
+            primaryFile?.isMmts == true -> "MMT/TLV"
             primaryFile?.filename?.endsWith(".mp4", ignoreCase = true) == true -> "MP4"
             primaryFile?.filename?.endsWith(".webm", ignoreCase = true) == true -> "WebM"
             primaryFile?.type.equals("encoded", ignoreCase = true) -> "MP4"
