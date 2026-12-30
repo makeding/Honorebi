@@ -26,7 +26,7 @@ class LocalRecording internal constructor(val uri: Uri, val name: String) {
     private val current = MutableStateFlow<B60EventInfo?>(null)
     val program = current.asStateFlow()
 
-    internal fun eventReader() = EventReader(current)
+    internal val events = EventReader(current)
 }
 
 /** The demuxer can deliver EIT before the first MPT or interleave several services. */

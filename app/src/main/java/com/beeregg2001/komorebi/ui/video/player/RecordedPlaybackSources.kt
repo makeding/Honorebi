@@ -408,6 +408,7 @@ internal fun buildRecordedExtractorsFactory(
     dataBroadcastingCallback: B60DataBroadcastingCallback?,
     seekResolutionRef: AtomicReference<RecordedSeekResolution?>? = null,
     assController: com.beeregg2001.komorebi.ui.subtitle.AssTrackController? = null,
+    onTlvTracksChanged: (List<com.beeregg2001.komorebi.util.mmts.TlvTrackInfo>) -> Unit = {},
 ): ExtractorsFactory = object : ExtractorsFactory {
     override fun createExtractors(): Array<Extractor> = create(false)
 
@@ -429,6 +430,7 @@ internal fun buildRecordedExtractorsFactory(
                     ?.times(1_000L) ?: C.TIME_UNSET
             },
             sourceLengthProvider = fileSizeBytesRef::get,
+            onTracksChanged = onTlvTracksChanged,
             onSubtitleDataReceived = onRawMmtsSubtitleData,
             dataBroadcastingCallback = dataBroadcastingCallback,
         ).createExtractors()

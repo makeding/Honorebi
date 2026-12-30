@@ -62,6 +62,8 @@ internal fun MobileWatchPanel(
     onRecording: (RecordedProgram) -> Unit,
 ) {
     val recorded = (target as? PlaybackTarget.Recorded)?.program
+    val local = (target as? PlaybackTarget.LocalFile)?.recording
+    val event = local?.program?.collectAsStateWithLifecycle()?.value
     val jellyfin = target as? PlaybackTarget.Jellyfin
     val current = jellyfin?.let { show ->
         show.episodes.find { it.id == playback.returnState.lastPlayedJellyfinItemId } ?: show.item
@@ -358,6 +360,15 @@ internal fun MobileWatchPanel(
                 } else if (current != null) {
                     item { Text(current.name, fontSize = 19.sp, fontWeight = FontWeight.Bold) }
                     item { Text(current.overview, fontSize = 13.sp, lineHeight = 21.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                } else if (local != null) {
+                    programmeDetails(
+                        title = event?.title?.takeIf { it.isNotBlank() } ?: local.name,
+                        timeText = event?.let { moe.huggy.honorebi.ui.player.localBroadcastTime(it) },
+                        description = event?.description.orEmpty(),
+                        genres = emptyList(),
+                        details = null,
+                        subtitle = local.name.takeIf { !event?.title.isNullOrBlank() },
+                    )
                 } else if (target is PlaybackTarget.Smb) {
                     item { Text(target.item.name, fontSize = 19.sp, fontWeight = FontWeight.Bold) }
                 }

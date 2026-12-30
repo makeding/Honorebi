@@ -289,6 +289,15 @@ fun MainRootPlaybackHost(
                 }
             }
 
+            is PlaybackTarget.LocalFile -> key(target.recording) {
+                moe.huggy.honorebi.ui.player.LocalRecordingScreen(
+                    recording = target.recording,
+                    playback = state.playbackState,
+                    settings = settingsViewModel,
+                    timeFormat = data.timeFormat,
+                    suppressChrome = suppressChrome && !mobile,
+                )
+            }
             is PlaybackTarget.Smb -> {
                 key(target.item.path, state.playbackState.session.smbLaunchSerial) {
                     VideoPlayerScreen(

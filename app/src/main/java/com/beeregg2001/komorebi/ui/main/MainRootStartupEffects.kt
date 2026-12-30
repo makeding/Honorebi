@@ -113,7 +113,8 @@ internal fun MainRootStartupEffects(
         val selected = backendType ?: return@LaunchedEffect
         state.backendType = selected
         if (lastBackend != null && lastBackend != selected) {
-            if (state.playbackState.session.renderPlaybackTarget !is PlaybackTarget.Smb) {
+            if (state.playbackState.session.renderPlaybackTarget !is PlaybackTarget.Smb &&
+                state.playbackState.session.renderPlaybackTarget !is PlaybackTarget.LocalFile) {
                 state.playbackState.resetPlayback()
             }
             state.epgSelectedProgram = null
@@ -147,11 +148,13 @@ internal fun MainRootStartupEffects(
     }
 
     var startedStartupGateEvaluation by remember { mutableStateOf(false) }
+    val openingFile = state.pendingDeepLinkWhileLocked is com.beeregg2001.komorebi.navigation.PlaybackOpenRequest.LocalFile
     LaunchedEffect(
         isSettingsInitialized,
+        openingFile,
         isAccountRecoveryPending,
     ) {
-        if (isSettingsInitialized &&
+        if ((isSettingsInitialized || openingFile) &&
             !isAccountRecoveryPending &&
             !startedStartupGateEvaluation &&
             !state.hasEvaluatedStartupGate

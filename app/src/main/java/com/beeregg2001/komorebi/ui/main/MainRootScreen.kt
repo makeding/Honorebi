@@ -292,12 +292,14 @@ fun MainRootScreen(
     var systemPlaybackIsPlaying by remember { mutableStateOf(false) }
     var systemPlaybackCanSeek by remember { mutableStateOf(false) }
     val renderTarget = state.playbackState.session.renderPlaybackTarget
+    val localFile = renderTarget is PlaybackTarget.LocalFile
     val isTifLiveTarget = renderTarget is PlaybackTarget.Live &&
         renderTarget.channel.id.startsWith("tif:")
     // PlaybackTarget.JellyfinAudio is audio-only and never enters OS video PiP.
     val isOsPipEligible = state.playbackState.isPlaybackActive &&
         (renderTarget is PlaybackTarget.Live ||
             renderTarget is PlaybackTarget.Recorded ||
+            localFile ||
             renderTarget is PlaybackTarget.Smb ||
             renderTarget is PlaybackTarget.Jellyfin) &&
         !state.isSettingsOpen &&
@@ -312,6 +314,7 @@ fun MainRootScreen(
                     !isTifLiveTarget &&
                     (renderTarget is PlaybackTarget.Live ||
                         renderTarget is PlaybackTarget.Recorded ||
+                        localFile ||
                         renderTarget is PlaybackTarget.Smb ||
                         renderTarget is PlaybackTarget.Jellyfin)))
 
@@ -404,10 +407,10 @@ fun MainRootScreen(
         isProfileGateLocked = profileUiState.isGateLocked,
     )
     val startupRenderPlan = startupRenderPlan(
-        isSystemReady = isSystemReady,
-        isSettingsInitialized = isSettingsInitialized,
-        hasConnectionError = state.showConnectionErrorDialog,
-        isSyncingInitial = isSyncingInitial && !tif,
+        isSystemReady = isSystemReady || localFile,
+        isSettingsInitialized = isSettingsInitialized || localFile,
+        hasConnectionError = state.showConnectionErrorDialog && !localFile,
+        isSyncingInitial = isSyncingInitial && !tif && !localFile,
         isPlaybackActive = state.playbackState.isPlaybackActive,
         isStartupProfileGatePending = isStartupProfileGatePending,
         isStartupProfileGateBlocking = isStartupProfileGateBlocking,
@@ -570,6 +573,7 @@ fun MainRootScreen(
                         ) "Input" else "Live"
                     }
                     state.playbackState.recordedPlayback != null -> "Recorded"
+                    state.playbackState.session.renderPlaybackTarget is PlaybackTarget.LocalFile -> "LocalFile"
                     state.playbackState.session.renderPlaybackTarget is PlaybackTarget.Smb -> "Smb"
                     state.playbackState.session.renderPlaybackTarget is PlaybackTarget.Jellyfin -> "Jellyfin"
                     state.playbackState.session.renderPlaybackTarget is PlaybackTarget.JellyfinAudio -> "JellyfinAudio"
@@ -631,6 +635,7 @@ fun MainRootScreen(
                                     (currentRenderTarget is PlaybackTarget.Live ||
                                         currentRenderTarget is PlaybackTarget.Recorded ||
                                         currentRenderTarget is PlaybackTarget.Smb ||
+                                        currentRenderTarget is PlaybackTarget.LocalFile ||
                                         currentRenderTarget is PlaybackTarget.Jellyfin)))
                     },
                     currentPlaybackEpochNow = { state.playbackState.session.playbackSessionEpoch },
@@ -846,7 +851,7 @@ fun MainRootScreen(
                             }
                         }
 
-                        if (state.showConnectionErrorDialog &&
+                        if (state.showConnectionErrorDialog && !localFile &&
                             isSettingsInitialized &&
                             !state.isSettingsOpen &&
                             !isStartupProfileGatePending &&

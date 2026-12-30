@@ -72,6 +72,7 @@ internal class MainRootRemoteKeyController(
         val isLiveFullscreen = liveChannel != null && !state.playbackState.isMiniPlayerMode
         val isVideoFullscreen =
             (state.playbackState.recordedPlayback != null ||
+                state.playbackState.playbackTarget is com.beeregg2001.komorebi.media.session.PlaybackTarget.LocalFile ||
                 state.playbackState.smbPlayback != null ||
                 state.playbackState.jellyfinPlayback != null ||
                 state.playbackState.jellyfinAudioPlayback != null) &&
@@ -289,6 +290,7 @@ internal class MainRootRemoteKeyController(
         // 親玉（MainRoot）がイベントを横取りせず、子要素（PlayerControlsの早送り連打など）にイベントを譲る！
         val isVideoUiVisible =
             (state.playbackState.recordedPlayback != null ||
+                state.playbackState.playbackTarget is com.beeregg2001.komorebi.media.session.PlaybackTarget.LocalFile ||
                 state.playbackState.smbPlayback != null ||
                 state.playbackState.jellyfinPlayback != null ||
                 state.playbackState.jellyfinAudioPlayback != null) && state.playbackState.showPlayerControls

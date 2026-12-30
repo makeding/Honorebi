@@ -249,6 +249,12 @@ fun MainRootBackground(
                                 badgeLabel = stringResource(R.string.components_playing),
                                 isPlaying = true,
                             )
+                            is PlaybackTarget.LocalFile -> InternalNowPlayingState(
+                                title = target.recording.name,
+                                subtitle = "MMT/TLV",
+                                badgeLabel = stringResource(R.string.components_playing),
+                                isPlaying = true,
+                            )
                             is PlaybackTarget.Smb -> InternalNowPlayingState(
                                 title = target.item.name,
                                 subtitle = "SMB",

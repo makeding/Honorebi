@@ -483,7 +483,8 @@ fun MainRootDialogs(
             onImportPrevious = { setupViewModel.importSavedAccountAndSettings() },
             onStartFresh = { setupViewModel.startFreshFromAccountRecovery() },
         )
-    } else if ((!isSettingsInitialized || initialQrOpen) && !state.isSettingsOpen && state.isSplashFinished) {
+    } else if ((!isSettingsInitialized || initialQrOpen) && !state.isSettingsOpen && state.isSplashFinished &&
+        state.playbackState.session.renderPlaybackTarget !is com.beeregg2001.komorebi.media.session.PlaybackTarget.LocalFile) {
         val setupState by setupViewModel.connectionSetupState.collectAsStateWithLifecycle()
         val setupIp by setupViewModel.localIpAddress.collectAsStateWithLifecycle()
         com.beeregg2001.komorebi.ui.setting.ConnectionSetupDialog(

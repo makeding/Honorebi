@@ -153,6 +153,7 @@ fun rememberManagedExoPlayer(
     onStopOrDispose: (ExoPlayer) -> Unit,
     onPausedAfterStandby: () -> Unit = {},
     settingsViewModel: SettingsViewModel,
+    localRecording: moe.huggy.honorebi.media.local.LocalRecording? = null,
     assController: com.beeregg2001.komorebi.ui.subtitle.AssTrackController? = null,
 ): ExoPlayer {
     val context = LocalContext.current
@@ -160,11 +161,11 @@ fun rememberManagedExoPlayer(
 
     val backendType by settingsViewModel.backendType.collectAsStateWithLifecycle()
     val edcbPlayMethod by settingsViewModel.edcbRecordPlayMethod.collectAsStateWithLifecycle()
-    val isEdcbDirect = (backendType == "EDCB" && edcbPlayMethod == "DIRECT")
+    val isEdcbDirect = localRecording == null && backendType == "EDCB" && edcbPlayMethod == "DIRECT"
     val isRecordingChasePlayback =
         program?.isRecording == true || program?.recordedVideo?.status.equals("Recording", ignoreCase = true)
-    val isRawMmtsPlayback = program?.requiresRawMmtsPlayback == true &&
-        vs.currentQuality.isRawMmts
+    val isRawMmtsPlayback = localRecording != null ||
+        (program?.requiresRawMmtsPlayback == true && vs.currentQuality.isRawMmts)
     val isOriginalMpegTsPlayback = RecordedMpegTsPassthroughPolicy.shouldUseTsReadEx(
         containerFormat = program?.recordedVideo?.containerFormat,
         qualityValue = vs.currentQuality.value,
@@ -172,7 +173,9 @@ fun rememberManagedExoPlayer(
     val programDurationUs = ((program?.recordedVideo?.duration ?: 0.0) * 1_000_000.0).toLong()
     val epgDurationUs = program?.epgDurationUs() ?: C.TIME_UNSET
     val tsreadexServiceId = program?.channel?.serviceId ?: -1
-    val smbServerList by settingsViewModel.smbServerList.collectAsStateWithLifecycle()
+    val smbServerList = if (localRecording == null) {
+        settingsViewModel.smbServerList.collectAsStateWithLifecycle().value
+    } else emptyList()
     val programRef = remember(program?.id) { AtomicReference(program) }
     val programDurationUsRef = remember(program?.id) { AtomicLong(programDurationUs) }
     SideEffect {
@@ -325,25 +328,29 @@ fun rememberManagedExoPlayer(
         assController,
     ) {
         Log.i(TAG, "Building recorded ExoPlayer: $constructionKey")
-        val httpDataSourceFactory = playbackHttpDataSourceFactory(context)
-        val accessSettings = dagger.hilt.android.EntryPointAccessors.fromApplication(
-            context.applicationContext, com.beeregg2001.komorebi.util.PlaybackHttpEntryPoint::class.java
-        ).settingsRepository()
+        val originalDataSourceFactory = if (localRecording != null) {
+            androidx.media3.datasource.DefaultDataSource.Factory(context)
+        } else {
+            val httpDataSourceFactory = playbackHttpDataSourceFactory(context)
+            val accessSettings = dagger.hilt.android.EntryPointAccessors.fromApplication(
+                context.applicationContext, com.beeregg2001.komorebi.util.PlaybackHttpEntryPoint::class.java
+            ).settingsRepository()
 
-        val nativeLib = NativeLib()
+            val nativeLib = NativeLib()
 
-        val originalDataSourceFactory = buildRecordedDataSourceFactory(
-            nativeLib = nativeLib,
-            httpDataSourceFactory = httpDataSourceFactory,
-            accessConfiguration = { accessSettings.awaitCloudflareAccessConfigurationBlocking() },
-            constructionKey = constructionKey,
-            smbServerList = smbServerList,
-            scope = scope,
-            fileSizeBytesRef = fileSizeBytesRef,
-            fileSizeReferenceDurationUsRef = fileSizeReferenceDurationUsRef,
-            programRef = programRef,
-            programDurationUsRef = programDurationUsRef,
-        )
+            buildRecordedDataSourceFactory(
+                nativeLib = nativeLib,
+                httpDataSourceFactory = httpDataSourceFactory,
+                accessConfiguration = { accessSettings.awaitCloudflareAccessConfigurationBlocking() },
+                constructionKey = constructionKey,
+                smbServerList = smbServerList,
+                scope = scope,
+                fileSizeBytesRef = fileSizeBytesRef,
+                fileSizeReferenceDurationUsRef = fileSizeReferenceDurationUsRef,
+                programRef = programRef,
+                programDurationUsRef = programDurationUsRef,
+            )
+        }
         val dataSourceFactory = DataSource.Factory {
             originalDataSourceFactory.createDataSource().apply {
                 if (sourceBytesRead != null) addTransferListener(object : TransferListener {
@@ -371,12 +378,17 @@ fun rememberManagedExoPlayer(
                 }
             },
             dataBroadcastingCallback = dataBroadcastingCallback,
+            onTlvTracksChanged = { localRecording?.events?.tracksChanged(it) },
             seekResolutionRef = seekResolutionRef,
             assController = assController,
         )
 
-        val mediaSourceFactory = DefaultMediaSourceFactory(dataSourceFactory, customExtractorsFactory)
-            .setLoadErrorHandlingPolicy(HonomiLikeHlsLoadErrorHandlingPolicy(isNetworkAvailable))
+        val mediaSourceFactory = if (localRecording != null) {
+            androidx.media3.exoplayer.source.ProgressiveMediaSource.Factory(dataSourceFactory, customExtractorsFactory)
+        } else {
+            DefaultMediaSourceFactory(dataSourceFactory, customExtractorsFactory)
+                .setLoadErrorHandlingPolicy(HonomiLikeHlsLoadErrorHandlingPolicy(isNetworkAvailable))
+        }
 
         val bufferProfile = RecordedPlayerBufferProfile.select(
             isRawMmtsPlayback = isRawMmtsPlayback,
