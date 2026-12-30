@@ -74,9 +74,16 @@ internal fun initialLiveQuality(
 internal fun liveSlotQuality(
     availableQualities: List<StreamQuality>, channel: Channel, broadcastPreference: String,
     source: StreamSource = StreamSource.KONOMITV,
+    preferRawMmts: Boolean = true,
 ): StreamQuality {
     val qualities = effectiveLiveQualities(availableQualities, channel, source = source)
-    if (source != StreamSource.EPGSTATION && channel.type.equals("BS4K", ignoreCase = true)) return qualities.first()
+    if (source != StreamSource.EPGSTATION && channel.type.equals("BS4K", ignoreCase = true)) {
+        if (preferRawMmts) return qualities.first()
+        val transcoded = qualities.filterNot { it.isRawMmts }
+        return transcoded.firstOrNull { it.value == broadcastPreference }
+            ?: transcoded.firstOrNull()
+            ?: qualities.first()
+    }
     return initialLiveQuality(qualities, channel, source, broadcastPreference)
         ?: qualities.firstOrNull()
         ?: StreamQuality.DEFAULT_QUALITIES.first()

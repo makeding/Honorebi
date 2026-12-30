@@ -20,6 +20,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import com.beeregg2001.komorebi.R
@@ -130,6 +131,8 @@ internal fun LivePlaybackControlEffects(
         if (isSourceInitialized) liveSession.fetchAvailableQualities(ps.currentStreamSource, ps.isEdcbDirect)
     }
 
+    val isCapabilityError by liveSession.mainPlayerErrorIsCapabilityRelated.collectAsStateWithLifecycle()
+    val mainRuntimeState by liveSession.mainRuntimeState.collectAsStateWithLifecycle()
     var bs4kInitialQualityApplied by remember(currentChannelItem.id) { mutableStateOf(false) }
     LaunchedEffect(
         effectiveAvailableQualities,
@@ -139,8 +142,20 @@ internal fun LivePlaybackControlEffects(
     ) {
         if (isQualitiesLoaded && effectiveAvailableQualities.isNotEmpty()) {
             val isBs4k = ps.currentStreamSource != StreamSource.EPGSTATION && currentChannelItem.type.equals("BS4K", ignoreCase = true)
+            val preferRawMmts = isBs4k &&
+                com.beeregg2001.komorebi.ui.setting.DeviceCapabilityDetector.shouldPreferRawMmtsForChannel(
+                    uiContext,
+                    currentChannelItem,
+                )
             val matched = when {
-                isBs4k && !bs4kInitialQualityApplied -> effectiveAvailableQualities.firstOrNull { it.isRawMmts }
+                isBs4k && !bs4kInitialQualityApplied -> if (preferRawMmts) {
+                    effectiveAvailableQualities.firstOrNull { it.isRawMmts }
+                } else {
+                    val transcoded = effectiveAvailableQualities.filterNot { it.isRawMmts }
+                    transcoded.firstOrNull { it.value == currentLiveQualityStr }
+                        ?: transcoded.firstOrNull()
+                        ?: effectiveAvailableQualities.firstOrNull { it.isRawMmts }
+                }
                 isBs4k -> effectiveAvailableQualities.firstOrNull { it.value == ps.currentQuality.value }
                 else -> initialLiveQuality(effectiveAvailableQualities, currentChannelItem, ps.currentStreamSource, currentLiveQualityStr)
             }
@@ -159,6 +174,49 @@ internal fun LivePlaybackControlEffects(
                 }
             }
             if (isBs4k) bs4kInitialQualityApplied = true
+        }
+    }
+
+    // If Raw MMTS fails with a confirmed hardware decoder capability error, persist the
+    // unsupported flag for this broadcast tier (BS8K vs BS4K) and fall back to transcoding.
+    LaunchedEffect(
+        isCapabilityError,
+        mainError,
+        currentChannelItem.id,
+        ps.currentQuality.isRawMmts,
+        effectiveAvailableQualities,
+        currentLiveQualityStr,
+    ) {
+        if (isCapabilityError && mainError != null && ps.currentQuality.isRawMmts &&
+            ps.currentStreamSource != StreamSource.EPGSTATION &&
+            currentChannelItem.type.equals("BS4K", ignoreCase = true)
+        ) {
+            val isBs8k = com.beeregg2001.komorebi.ui.setting.DeviceCapabilityDetector.isBs8kChannel(currentChannelItem)
+            com.beeregg2001.komorebi.ui.setting.DeviceCapabilityDetector.markDirectUnsupported(uiContext, isBs8k)
+            val transcoded = effectiveAvailableQualities.filterNot { it.isRawMmts }
+            val fallback = transcoded.firstOrNull { it.value == currentLiveQualityStr } ?: transcoded.firstOrNull()
+            if (fallback != null) {
+                ps.currentQuality = fallback
+                currentOnShowToast("この端末では直接再生に対応していないため、トランスコード再生に切り替えました")
+            }
+        }
+    }
+
+    // If the user explicitly switches back to TLV passthrough and it renders video frames,
+    // clear the persisted unsupported flag.
+    LaunchedEffect(
+        currentChannelItem.id,
+        ps.currentQuality.isRawMmts,
+        mainRuntimeState.renderedFrameGeneration,
+        mainError,
+    ) {
+        if (ps.currentQuality.isRawMmts &&
+            mainRuntimeState.renderedFrameGeneration > 0 &&
+            mainError == null &&
+            currentChannelItem.type.equals("BS4K", ignoreCase = true)
+        ) {
+            val isBs8k = com.beeregg2001.komorebi.ui.setting.DeviceCapabilityDetector.isBs8kChannel(currentChannelItem)
+            com.beeregg2001.komorebi.ui.setting.DeviceCapabilityDetector.clearDirectUnsupported(uiContext, isBs8k)
         }
     }
 

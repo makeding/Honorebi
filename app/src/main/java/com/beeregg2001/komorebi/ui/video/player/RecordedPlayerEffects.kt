@@ -89,6 +89,8 @@ internal fun RecordedProgramEntryEffects(
         if (entryError != null) detailRetryFocusRequester.safeRequestFocus(TAG)
     }
 
+    val uiContext = androidx.compose.ui.platform.LocalContext.current
+
     LaunchedEffect(
         availableQualities,
         qualityReady,
@@ -105,6 +107,10 @@ internal fun RecordedProgramEntryEffects(
                 preferOriginalMpegTs = preferOriginalMpegTs == "ON",
                 isMmtRecording = requiresRawMmtsPlayback,
                 mmtsInitialQualityApplied = mmtsInitialQualityApplied,
+                preferRawMmts = com.beeregg2001.komorebi.ui.setting.DeviceCapabilityDetector.shouldPreferRawMmtsForRecording(
+                    uiContext,
+                    currentProgram,
+                ),
             )
             val wasAvailable = availableQualities.any { it.value == vs.currentQuality.value }
             vs.currentQuality = selected

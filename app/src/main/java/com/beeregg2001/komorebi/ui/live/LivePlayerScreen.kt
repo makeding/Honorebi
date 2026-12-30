@@ -352,7 +352,16 @@ fun LivePlayerScreen(
 
     val currentLiveQualityStr by settingsViewModel.liveQuality.collectAsStateWithLifecycle()
     val dualQuality = ps.dualRightChannel?.let {
-        liveSlotQuality(availableQualities, it, currentLiveQualityStr, ps.currentStreamSource)
+        liveSlotQuality(
+            availableQualities,
+            it,
+            currentLiveQualityStr,
+            ps.currentStreamSource,
+            preferRawMmts = com.beeregg2001.komorebi.ui.setting.DeviceCapabilityDetector.shouldPreferRawMmtsForChannel(
+                uiContext,
+                it,
+            ),
+        )
     }
     val dualQualityKey = dualQuality?.let {
         if (it.isRawMmts) StreamQuality.RAW_MMTS_PRIMARY_VALUE else it.value
@@ -373,7 +382,16 @@ fun LivePlayerScreen(
         if (konomiIp.isBlank()) "" else com.beeregg2001.komorebi.common.UrlBuilder.formatBaseUrl(konomiIp, konomiPort, "https")
     }
     val b24ApiQuality = remember(availableQualities, currentChannelItem.id, currentLiveQualityStr, ps.currentStreamSource) {
-        liveSlotQuality(availableQualities, currentChannelItem, currentLiveQualityStr, ps.currentStreamSource).value
+        liveSlotQuality(
+            availableQualities,
+            currentChannelItem,
+            currentLiveQualityStr,
+            ps.currentStreamSource,
+            preferRawMmts = com.beeregg2001.komorebi.ui.setting.DeviceCapabilityDetector.shouldPreferRawMmtsForChannel(
+                uiContext,
+                currentChannelItem,
+            ),
+        ).value
     }
     var isB24PreloadReady by remember(currentChannelItem.id, b24ApiQuality) { mutableStateOf(false) }
     val dispatchDataBroadcastingRemoteKey: (String) -> Unit = { key ->

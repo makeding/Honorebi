@@ -109,9 +109,16 @@ internal fun chooseRecordedQuality(
     preferOriginalMpegTs: Boolean,
     isMmtRecording: Boolean,
     mmtsInitialQualityApplied: Boolean,
+    preferRawMmts: Boolean = true,
 ): StreamQuality {
     if (isMmtRecording && !mmtsInitialQualityApplied) {
-        return availableQualities.firstOrNull { it.isRawMmts } ?: availableQualities.first()
+        if (preferRawMmts) {
+            return availableQualities.firstOrNull { it.isRawMmts } ?: availableQualities.first()
+        }
+        return availableQualities.firstOrNull { !it.isRawMmts && it.value == savedQuality }
+            ?: availableQualities.firstOrNull { !it.isRawMmts && it.value != StreamQuality.ORIGINAL_MPEG_TS_VALUE }
+            ?: availableQualities.firstOrNull { !it.isRawMmts }
+            ?: availableQualities.first()
     }
     val preferredOriginal = if (preferOriginalMpegTs && !isMmtRecording) {
         availableQualities.firstOrNull { it.value == StreamQuality.ORIGINAL_MPEG_TS_VALUE }
@@ -641,6 +648,27 @@ internal fun RecordedPlayerScreen(
                 )
                 return@rememberManagedExoPlayer PlayerErrorRecovery.Handled
             }
+            if (requiresRawMmtsPlayback &&
+                vs.currentQuality.isRawMmts &&
+                com.beeregg2001.komorebi.ui.setting.DeviceCapabilityDetector.isCapabilityRelatedError(error)
+            ) {
+                val isBs8k = com.beeregg2001.komorebi.ui.setting.DeviceCapabilityDetector.isBs8kProgram(currentProgram)
+                com.beeregg2001.komorebi.ui.setting.DeviceCapabilityDetector.markDirectUnsupported(context, isBs8k)
+                val transcoded = availableQualities.filterNot { it.isRawMmts }
+                val fallback = transcoded.firstOrNull { it.value == currentVideoQualityStr }
+                    ?: transcoded.firstOrNull { it.value != StreamQuality.ORIGINAL_MPEG_TS_VALUE }
+                    ?: transcoded.firstOrNull()
+                if (fallback != null) {
+                    val currentPosition = player.currentPosition
+                        .takeUnless { it == C.TIME_UNSET || it < 0L }
+                        ?: playbackPositionMs
+                    pendingPlayerResumePositionMs = currentPosition
+                    playbackPositionMs = currentPosition
+                    vs.currentQuality = fallback
+                    onShowToast("この端末では直接再生に対応していないため、トランスコード再生に切り替えました")
+                    return@rememberManagedExoPlayer PlayerErrorRecovery.Handled
+                }
+            }
             if (tsRecoveryEnabled && error.isTsDamageError()) {
                 tsRecoveryPolicy.failureReason = if (error.errorCode == PlaybackException.ERROR_CODE_DECODING_FAILED) {
                     context.getString(com.beeregg2001.komorebi.R.string.video_decode_failed, error.errorCodeName)
@@ -767,7 +795,13 @@ internal fun RecordedPlayerScreen(
         onWaitingChanged = { isWaitingForNetworkRecovery = it },
         onTerminalSwitchFailure = currentTerminalSwitchFailure,
         onProgramReady = currentOnProgramReady,
-        onRenderedFirstFrame = { renderedFrameGeneration++ },
+        onRenderedFirstFrame = {
+            renderedFrameGeneration++
+            if (requiresRawMmtsPlayback && vs.currentQuality.isRawMmts) {
+                val isBs8k = com.beeregg2001.komorebi.ui.setting.DeviceCapabilityDetector.isBs8kProgram(currentProgram)
+                com.beeregg2001.komorebi.ui.setting.DeviceCapabilityDetector.clearDirectUnsupported(context, isBs8k)
+            }
+        },
         onIsPlayingChanged = { isActuallyPlaying = it },
     )
 
