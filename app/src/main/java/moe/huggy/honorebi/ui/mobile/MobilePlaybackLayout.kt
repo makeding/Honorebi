@@ -20,7 +20,14 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ChevronLeft
+import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -113,8 +120,11 @@ internal fun MobilePlaybackLayout(
     var tallExpanded by remember { mutableStateOf(false) }
 
     val scope = rememberCoroutineScope()
+    val haptic = LocalHapticFeedback.current
     val miniProgress = remember { Animatable(if (mini) 1f else 0f) }
     var dragging by remember { mutableStateOf(false) }
+    var miniDragging by remember { mutableStateOf(false) }
+    var miniStashedSide by remember { mutableIntStateOf(0) }
     var pullDragX by remember { mutableFloatStateOf(0f) }
     var pullDragY by remember { mutableFloatStateOf(0f) }
     // Free-floating PiP-like position for the in-app miniplayer (snaps to left/right edges).
@@ -148,6 +158,10 @@ internal fun MobilePlaybackLayout(
         }
     }
     LaunchedEffect(mini, osPip) {
+        if (!mini || osPip) {
+            miniDragging = false
+            miniStashedSide = 0
+        }
         if (mini || osPip) {
             settingsHost.close()
             activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
@@ -218,10 +232,26 @@ internal fun MobilePlaybackLayout(
         val miniWidth = if (audio) bodyWidth else minOf((bodyWidth - 24.dp).coerceAtLeast(0.dp), (bodyWidth * .55f).coerceIn(192.dp, 244.dp))
         val miniHeight = if (audio) 76.dp else miniWidth * 9 / 16
         val miniBottomMargin = if (audio) (if (maxWidth < 600.dp) 80.dp else 0.dp) else (if (maxWidth < 600.dp) 92.dp else 12.dp)
+        val screenWidthPx = with(density) { maxWidth.toPx() }
+        val screenHeightPx = with(density) { maxHeight.toPx() }
+        val miniWidthPx = with(density) { miniWidth.toPx() }
+        val miniHeightPx = with(density) { miniHeight.toPx() }
+        val stashPeekPx = with(density) { 28.dp.toPx() }
+        val stashTriggerPx = with(density) { 52.dp.toPx() }
         val minMiniX = with(density) { (leftInset + 12.dp).toPx() }
         val maxMiniX = with(density) { (maxWidth - rightInset - miniWidth - 12.dp).coerceAtLeast(leftInset + 12.dp).toPx() }
         val minMiniY = with(density) { (topInset + 12.dp).toPx() }
         val maxMiniY = with(density) { (maxHeight - bottomInset - miniHeight - miniBottomMargin).coerceAtLeast(topInset + 12.dp).toPx() }
+        val dismissCenterX = screenWidthPx / 2f
+        val dismissCenterY = screenHeightPx - with(density) { (bottomInset + 56.dp).toPx() }
+        val dismissRadiusPx = with(density) { 74.dp.toPx() }
+        val inDismissZone = miniDragging && !audio && kotlin.math.hypot(
+            (miniPosX.value + miniWidthPx / 2f - dismissCenterX).toDouble(),
+            (miniPosY.value + miniHeightPx / 2f - dismissCenterY).toDouble(),
+        ) < dismissRadiusPx
+        LaunchedEffect(inDismissZone) {
+            if (inDismissZone) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+        }
         val defaultMiniX = if (audio) with(density) { leftInset.toPx() } else maxMiniX
         val defaultMiniY = maxMiniY
         LaunchedEffect(defaultMiniX, defaultMiniY, minMiniX, maxMiniX, minMiniY, maxMiniY, audio) {
@@ -229,7 +259,7 @@ internal fun MobilePlaybackLayout(
                 miniPosX.snapTo(defaultMiniX)
                 miniPosY.snapTo(defaultMiniY)
                 miniPositioned = true
-            } else {
+            } else if (miniStashedSide == 0) {
                 miniPosX.snapTo(miniPosX.value.coerceIn(minMiniX, maxMiniX))
                 miniPosY.snapTo(miniPosY.value.coerceIn(minMiniY, maxMiniY))
             }
@@ -312,26 +342,51 @@ internal fun MobilePlaybackLayout(
             },
             onMiniDrag = { dx, dy ->
                 if (!audio) {
+                    miniDragging = true
+                    miniStashedSide = 0
                     scope.launch {
-                        miniPosX.snapTo((miniPosX.value + dx).coerceIn(minMiniX - 36f, maxMiniX + 36f))
-                        miniPosY.snapTo((miniPosY.value + dy).coerceIn(minMiniY - 36f, maxMiniY + 36f))
+                        miniPosX.snapTo((miniPosX.value + dx).coerceIn(-miniWidthPx * 0.7f, screenWidthPx - miniWidthPx * 0.3f))
+                        miniPosY.snapTo((miniPosY.value + dy).coerceIn(minMiniY - 36f, screenHeightPx - miniHeightPx * 0.35f))
                     }
                 }
             },
             onMiniDragEnd = { vx, vy ->
                 if (!audio) {
-                    val decay = exponentialDecay<Float>(frictionMultiplier = 2.2f)
-                    val projectedX = decay.calculateTargetValue(miniPosX.value, vx)
-                    val projectedY = decay.calculateTargetValue(miniPosY.value, vy)
-                    val midX = (minMiniX + maxMiniX) / 2f
-                    val targetX = if (projectedX < midX) minMiniX else maxMiniX
-                    val targetY = projectedY.coerceIn(minMiniY, maxMiniY)
-                    val pipSpring = spring<Float>(dampingRatio = 0.78f, stiffness = Spring.StiffnessMediumLow)
-                    scope.launch {
-                        miniPosX.animateTo(targetX, animationSpec = pipSpring, initialVelocity = vx)
-                    }
-                    scope.launch {
-                        miniPosY.animateTo(targetY, animationSpec = pipSpring, initialVelocity = vy)
+                    val shouldDismiss = inDismissZone
+                    miniDragging = false
+                    if (shouldDismiss) {
+                        playback.leavePlayback()
+                    } else {
+                        val decay = exponentialDecay<Float>(frictionMultiplier = 2.2f)
+                        val projectedX = decay.calculateTargetValue(miniPosX.value, vx)
+                        val projectedY = decay.calculateTargetValue(miniPosY.value, vy)
+                        val midX = (minMiniX + maxMiniX) / 2f
+                        val stashLeft = miniPosX.value < minMiniX - stashTriggerPx ||
+                            (miniPosX.value < minMiniX + stashPeekPx && vx < -1500f)
+                        val stashRight = miniPosX.value > maxMiniX + stashTriggerPx ||
+                            (miniPosX.value > maxMiniX - stashPeekPx && vx > 1500f)
+                        val targetX = when {
+                            stashLeft -> {
+                                miniStashedSide = -1
+                                -miniWidthPx + stashPeekPx
+                            }
+                            stashRight -> {
+                                miniStashedSide = 1
+                                screenWidthPx - stashPeekPx
+                            }
+                            else -> {
+                                miniStashedSide = 0
+                                if (projectedX < midX) minMiniX else maxMiniX
+                            }
+                        }
+                        val targetY = projectedY.coerceIn(minMiniY, maxMiniY)
+                        val pipSpring = spring<Float>(dampingRatio = 0.78f, stiffness = Spring.StiffnessMediumLow)
+                        scope.launch {
+                            miniPosX.animateTo(targetX, animationSpec = pipSpring, initialVelocity = vx)
+                        }
+                        scope.launch {
+                            miniPosY.animateTo(targetY, animationSpec = pipSpring, initialVelocity = vy)
+                        }
                     }
                 }
             },
@@ -444,6 +499,37 @@ internal fun MobilePlaybackLayout(
                 .then(if (full && !audio) Modifier else Modifier.consumeWindowInsets(systemInset))
         ) {
             CompositionLocalProvider(LocalMobilePlayer provides mode) { player() }
+            if (mini && !osPip && !audio && miniStashedSide != 0) {
+                val isLeft = miniStashedSide < 0
+                Box(
+                    modifier = Modifier
+                        .align(if (isLeft) Alignment.CenterEnd else Alignment.CenterStart)
+                        .width(28.dp)
+                        .fillMaxHeight()
+                        .zIndex(25f)
+                        .background(Color.Black.copy(alpha = 0.65f))
+                        .pointerInput(miniStashedSide) {
+                            detectTapGestures {
+                                val targetX = if (isLeft) minMiniX else maxMiniX
+                                miniStashedSide = 0
+                                scope.launch {
+                                    miniPosX.animateTo(
+                                        targetX,
+                                        spring(dampingRatio = 0.78f, stiffness = Spring.StiffnessMediumLow),
+                                    )
+                                }
+                            }
+                        },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        if (isLeft) Icons.Default.ChevronRight else Icons.Default.ChevronLeft,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+            }
             if (drawerOpen) {
                 Box(
                     Modifier
@@ -453,6 +539,38 @@ internal fun MobilePlaybackLayout(
                             detectTapGestures { settingsHost.close() }
                         }
                 )
+            }
+        }
+        AnimatedVisibility(
+            visible = miniDragging && mini && !osPip && !audio,
+            enter = fadeIn(tween(140)),
+            exit = fadeOut(tween(140)),
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = bottomInset + 28.dp)
+                .zIndex(30f),
+        ) {
+            val dismissScale by animateFloatAsState(
+                targetValue = if (inDismissZone) 1.18f else 1f,
+                animationSpec = spring(dampingRatio = 0.7f, stiffness = Spring.StiffnessMedium),
+                label = "pipDismissScale",
+            )
+            Surface(
+                shape = CircleShape,
+                color = if (inDismissZone) Color(0xFFD32F2F) else Color(0xCC1E1E24),
+                shadowElevation = 6.dp,
+                modifier = Modifier
+                    .size(56.dp)
+                    .graphicsLayer { scaleX = dismissScale; scaleY = dismissScale },
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        Icons.Default.Close,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(26.dp),
+                    )
+                }
             }
         }
         if (full && !mini && !osPip && drawerProgress > 0.001f) {
