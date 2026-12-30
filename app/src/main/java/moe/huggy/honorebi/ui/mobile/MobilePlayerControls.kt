@@ -263,8 +263,14 @@ internal fun MobilePlayerControls(
         .asPaddingValues()
     val edgeLeftPx = with(density) { maxOf(systemGestureInsets.calculateLeftPadding(layoutDirection), 32.dp).toPx() }
     val edgeRightPx = with(density) { maxOf(systemGestureInsets.calculateRightPadding(layoutDirection), 32.dp).toPx() }
-    val edgeTopPx = with(density) { maxOf(systemGestureInsets.calculateTopPadding(), 32.dp).toPx() }
-    val edgeBottomPx = with(density) { maxOf(systemGestureInsets.calculateBottomPadding(), 32.dp).toPx() }
+    val edgeTopPx = with(density) { maxOf(systemGestureInsets.calculateTopPadding() + (if (mode.fullScreen) 12.dp else 0.dp), if (mode.fullScreen) 44.dp else 32.dp).toPx() }
+    val edgeBottomPx = with(density) {
+        if (mode.fullScreen) {
+            maxOf(systemGestureInsets.calculateBottomPadding() + 32.dp, 64.dp).toPx()
+        } else {
+            maxOf(systemGestureInsets.calculateBottomPadding(), 28.dp).toPx()
+        }
+    }
     val currentEdgeLeft by rememberUpdatedState(edgeLeftPx)
     val currentEdgeRight by rememberUpdatedState(edgeRightPx)
     val currentEdgeTop by rememberUpdatedState(edgeTopPx)
@@ -796,8 +802,8 @@ internal fun MobilePlayerControls(
                     Modifier
                         .fillMaxSize()
                         .windowInsetsPadding(WindowInsets.navigationBarsIgnoringVisibility.union(WindowInsets.displayCutout))
-                        .padding(start = 20.dp),
-                    contentAlignment = Alignment.CenterStart,
+                        .padding(end = 20.dp),
+                    contentAlignment = Alignment.CenterEnd,
                 ) {
                     Surface(
                         onClick = {
@@ -896,24 +902,36 @@ internal fun MobilePlayerControls(
                                     buttonSize = barButtonSize,
                                 )
                             }
-                            if (toggleComments != null) Control(Icons.Default.ChatBubble, R.string.player_comments, {
-                                toggleComments(); interaction++
-                            }, active = comments, iconSize = barIconSize, buttonSize = barButtonSize)
-                            Control(Icons.Default.ClosedCaption, R.string.player_subtitles, {
-                                toggleSubtitles(); interaction++
-                            }, active = subtitles, iconSize = barCcIconSize, buttonSize = barButtonSize)
-                            Control(Icons.Default.Settings, R.string.player_settings, ::openSettings, iconSize = barIconSize, buttonSize = barButtonSize)
-                            FullscreenClockText(Modifier.padding(horizontal = 8.dp))
+                            FullscreenClockText(Modifier.padding(start = 8.dp, end = 6.dp))
+                        } else {
+                            mode.cast?.let { send -> Control(Icons.Default.Cast, R.string.mobile_send, { send(position()) }, iconSize = barIconSize, buttonSize = barButtonSize) }
+                            Control(Icons.Default.Close, R.string.components_close, mode.close, iconSize = barIconSize, buttonSize = barButtonSize)
                         }
-                        mode.cast?.let { send -> Control(Icons.Default.Cast, R.string.mobile_send, { send(position()) }, iconSize = barIconSize, buttonSize = barButtonSize) }
-                        Control(Icons.Default.Close, R.string.components_close, mode.close, iconSize = barIconSize, buttonSize = barButtonSize)
                     }
-                    Row(
-                        Modifier.weight(1f).fillMaxWidth().padding(horizontal = 12.dp),
-                        horizontalArrangement = Arrangement.spacedBy(if (mode.fullScreen) 32.dp else 20.dp, Alignment.CenterHorizontally),
-                        verticalAlignment = Alignment.CenterVertically,
-                        content = transport,
-                    )
+                    Box(Modifier.weight(1f).fillMaxWidth()) {
+                        Row(
+                            Modifier.align(Alignment.Center).padding(horizontal = 12.dp),
+                            horizontalArrangement = Arrangement.spacedBy(if (mode.fullScreen) 32.dp else 20.dp, Alignment.CenterHorizontally),
+                            verticalAlignment = Alignment.CenterVertically,
+                            content = transport,
+                        )
+                        if (mode.fullScreen) {
+                            Control(
+                                Icons.Default.LockOpen,
+                                R.string.player_settings,
+                                {
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    mode.settingsHost.close()
+                                    screenLocked = true
+                                    visible = true
+                                    interaction++
+                                },
+                                iconSize = barIconSize,
+                                buttonSize = barButtonSize,
+                                modifier = Modifier.align(Alignment.CenterEnd).padding(end = 4.dp),
+                            )
+                        }
+                    }
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         if (canSeek) {
                             Spacer(Modifier.width(10.dp))
@@ -936,31 +954,14 @@ internal fun MobilePlayerControls(
                                 overflow = TextOverflow.Ellipsis,
                             )
                         }
-                        if (!mode.fullScreen) {
-                            Spacer(Modifier.width(4.dp))
-                            if (toggleComments != null) Control(Icons.Default.ChatBubble, R.string.player_comments, {
-                                toggleComments(); interaction++
-                            }, active = comments, iconSize = barIconSize, buttonSize = barButtonSize)
-                            Control(Icons.Default.ClosedCaption, R.string.player_subtitles, {
-                                toggleSubtitles(); interaction++
-                            }, active = subtitles, iconSize = barCcIconSize, buttonSize = barButtonSize)
-                            Control(Icons.Default.Settings, R.string.player_settings, ::openSettings, iconSize = barIconSize, buttonSize = barButtonSize)
-                        }
-                        if (mode.fullScreen) {
-                            Control(
-                                Icons.Default.LockOpen,
-                                R.string.player_settings,
-                                {
-                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                    mode.settingsHost.close()
-                                    screenLocked = true
-                                    visible = true
-                                    interaction++
-                                },
-                                iconSize = barIconSize,
-                                buttonSize = barButtonSize,
-                            )
-                        }
+                        Spacer(Modifier.width(4.dp))
+                        if (toggleComments != null) Control(Icons.Default.ChatBubble, R.string.player_comments, {
+                            toggleComments(); interaction++
+                        }, active = comments, iconSize = barIconSize, buttonSize = barButtonSize)
+                        Control(Icons.Default.ClosedCaption, R.string.player_subtitles, {
+                            toggleSubtitles(); interaction++
+                        }, active = subtitles, iconSize = barCcIconSize, buttonSize = barButtonSize)
+                        Control(Icons.Default.Settings, R.string.player_settings, ::openSettings, iconSize = barIconSize, buttonSize = barButtonSize)
                         Control(
                             if (mode.fullScreen) Icons.Default.FullscreenExit else Icons.Default.Fullscreen,
                             if (mode.fullScreen) R.string.mobile_exit_fullscreen else R.string.mobile_fullscreen,
