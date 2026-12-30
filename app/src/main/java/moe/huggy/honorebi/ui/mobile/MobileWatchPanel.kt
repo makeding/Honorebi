@@ -406,36 +406,59 @@ internal fun MobileWatchPanel(
                                     fontSize = 12.sp,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
-                                FilledTonalButton(
-                                    onClick = { records.toggleMylist(recorded) {} },
-                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                                FlowRow(
+                                    modifier = Modifier.padding(top = 6.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp),
                                 ) {
-                                    Icon(
-                                        if (inMylist) Icons.Outlined.Check else Icons.Outlined.Add,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(16.dp),
-                                    )
-                                    Spacer(Modifier.width(6.dp))
-                                    Text(
-                                        if (inMylist) "マイリストに追加済み" else "マイリストに追加",
-                                        fontSize = 12.5.sp,
-                                    )
-                                }
-                                if (download != null && !recorded.isRecordingInProgress()) {
-                                    val offlineState = offlineStatus(LocalOfflineItems.current, recorded.id)
-                                    val label = when (offlineState) {
-                                        moe.huggy.honorebi.data.offline.OfflineDownloadState.WAITING -> R.string.mobile_offline_waiting
-                                        moe.huggy.honorebi.data.offline.OfflineDownloadState.DOWNLOADING -> R.string.mobile_offline_downloading
-                                        moe.huggy.honorebi.data.offline.OfflineDownloadState.FINALIZING -> R.string.mobile_offline_finalizing
-                                        moe.huggy.honorebi.data.offline.OfflineDownloadState.PAUSED_METERED -> R.string.mobile_offline_paused
-                                        moe.huggy.honorebi.data.offline.OfflineDownloadState.PAUSED -> R.string.mobile_offline_paused_manual
-                                        moe.huggy.honorebi.data.offline.OfflineDownloadState.COMPLETED -> R.string.mobile_offline_completed
-                                        else -> R.string.mobile_offline_download
-                                    }
-                                    FilledTonalButton(onClick = { download(recorded) }) {
-                                        Icon(if (offlineState == moe.huggy.honorebi.data.offline.OfflineDownloadState.COMPLETED) Icons.Outlined.Check else Icons.Outlined.Download, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    val actionShape = RoundedCornerShape(8.dp)
+                                    val actionPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp)
+                                    FilledTonalButton(
+                                        onClick = { records.toggleMylist(recorded) {} },
+                                        modifier = Modifier.height(36.dp),
+                                        shape = actionShape,
+                                        contentPadding = actionPadding,
+                                    ) {
+                                        Icon(
+                                            if (inMylist) Icons.Outlined.Check else Icons.Outlined.Add,
+                                            contentDescription = null,
+                                            tint = if (inMylist) MaterialTheme.colorScheme.primary else LocalContentColor.current,
+                                            modifier = Modifier.size(16.dp),
+                                        )
                                         Spacer(Modifier.width(6.dp))
-                                        Text(stringResource(label), fontSize = 12.5.sp)
+                                        Text(
+                                            if (inMylist) "マイリストに追加済み" else "マイリストに追加",
+                                            fontSize = 12.5.sp,
+                                            maxLines = 1,
+                                        )
+                                    }
+                                    if (download != null && !recorded.isRecordingInProgress()) {
+                                        val offlineState = offlineStatus(LocalOfflineItems.current, recorded.id)
+                                        val label = when (offlineState) {
+                                            moe.huggy.honorebi.data.offline.OfflineDownloadState.WAITING -> R.string.mobile_offline_waiting
+                                            moe.huggy.honorebi.data.offline.OfflineDownloadState.DOWNLOADING -> R.string.mobile_offline_downloading
+                                            moe.huggy.honorebi.data.offline.OfflineDownloadState.FINALIZING -> R.string.mobile_offline_finalizing
+                                            moe.huggy.honorebi.data.offline.OfflineDownloadState.PAUSED_METERED -> R.string.mobile_offline_paused
+                                            moe.huggy.honorebi.data.offline.OfflineDownloadState.PAUSED -> R.string.mobile_offline_paused_manual
+                                            moe.huggy.honorebi.data.offline.OfflineDownloadState.COMPLETED -> R.string.mobile_offline_completed
+                                            else -> R.string.mobile_offline_download
+                                        }
+                                        val isCompleted = offlineState == moe.huggy.honorebi.data.offline.OfflineDownloadState.COMPLETED
+                                        FilledTonalButton(
+                                            onClick = { download(recorded) },
+                                            modifier = Modifier.height(36.dp),
+                                            shape = actionShape,
+                                            contentPadding = actionPadding,
+                                        ) {
+                                            Icon(
+                                                if (isCompleted) Icons.Outlined.Check else Icons.Outlined.Download,
+                                                contentDescription = null,
+                                                tint = if (isCompleted) MaterialTheme.colorScheme.primary else LocalContentColor.current,
+                                                modifier = Modifier.size(16.dp),
+                                            )
+                                            Spacer(Modifier.width(6.dp))
+                                            Text(stringResource(label), fontSize = 12.5.sp, maxLines = 1)
+                                        }
                                     }
                                 }
                             }

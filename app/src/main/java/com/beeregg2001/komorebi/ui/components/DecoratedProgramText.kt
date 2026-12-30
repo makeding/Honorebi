@@ -15,6 +15,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.Placeholder
 import androidx.compose.ui.text.PlaceholderVerticalAlign
@@ -76,7 +77,7 @@ private fun badgeWidthEm(symbol: String): TextUnit {
         units += if (ch.code <= 0x7F) 0.58f else 0.96f
     }
     // Padding + inline margin so single-character marks like 終 / 字 / デ and 2-char marks like 4K form crisp pills.
-    return (units + 0.50f).coerceAtLeast(1.38f).em
+    return (units + 0.56f).coerceAtLeast(1.44f).em
 }
 
 /**
@@ -98,7 +99,7 @@ fun DecoratedProgramText(
     minLines: Int = 1,
     style: TextStyle = LocalTextStyle.current,
     badgeBackground: Color = KomorebiTheme.colors.accent,
-    badgeContentColor: Color = KomorebiTheme.colors.onAccent,
+    badgeContentColor: Color = if (badgeBackground.luminance() > 0.72f) Color(0xFF141414) else Color.White,
 ) {
     val parsed = remember(text) { parseDecoratedProgramText(text) }
     if (parsed.symbols.isEmpty()) {
@@ -135,7 +136,7 @@ fun DecoratedProgramText(
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(horizontal = 1.5.dp),
+                        .padding(horizontal = 2.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     Box(
