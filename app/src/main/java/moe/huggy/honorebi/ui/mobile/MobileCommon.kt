@@ -525,9 +525,31 @@ internal fun mobileProgramProgress(startIso: String, endIso: String): Float = ru
 
 private val URL_REGEX = Regex("""https?://[^\s<>()「」『』【】、。]+""")
 
+internal fun openInAppBrowser(context: android.content.Context, url: String) {
+    val uri = Uri.parse(url)
+    val customTabIntent = Intent(Intent.ACTION_VIEW, uri).apply {
+        putExtras(android.os.Bundle().apply {
+            putBinder("android.support.customtabs.extra.SESSION", null)
+        })
+        putExtra("android.support.customtabs.extra.TITLE_VISIBILITY", 1)
+        putExtra("android.support.customtabs.extra.ENABLE_URLBAR_HIDING", true)
+        if (context !is android.app.Activity) {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+    }
+    runCatching { context.startActivity(customTabIntent) }.onFailure {
+        runCatching {
+            val fallback = Intent(Intent.ACTION_VIEW, uri).apply {
+                if (context !is android.app.Activity) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(fallback)
+        }
+    }
+}
+
 /**
  * Renders text with clickable auto-linkified `http://` and `https://` URLs matching HonomiTV Web's `Utils.URLtoLink`.
- * Clicking a URL while playing video enters OS PiP automatically (if eligible) before opening the browser.
+ * Clicking a URL while playing video enters OS PiP automatically (if eligible) before opening the in-app browser tab.
  */
 @Composable
 internal fun LinkedText(
@@ -555,12 +577,7 @@ internal fun LinkedText(
                         ),
                         linkInteractionListener = {
                             activity?.enterPipIfEligible()
-                            runCatching {
-                                val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
-                                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                }
-                                context.startActivity(intent)
-                            }
+                            openInAppBrowser(context, url)
                         },
                     )
                 ) {

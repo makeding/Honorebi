@@ -44,7 +44,9 @@ import kotlinx.coroutines.launch
 @Composable
 internal fun MobileReservations(
     stations: List<Channel>, logos: Map<String, String>, ranking: Boolean, play: (Channel) -> Unit,
-    chase: (RecordedProgram) -> Unit, vm: ReserveViewModel = hiltViewModel(),
+    chase: (RecordedProgram) -> Unit,
+    home: HomeViewModel? = null,
+    vm: ReserveViewModel = hiltViewModel(),
 ) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     val items by vm.reserves.collectAsStateWithLifecycle()
@@ -57,16 +59,30 @@ internal fun MobileReservations(
     val rankFilter by vm.toruRankingFilter.collectAsStateWithLifecycle()
     val rankError by vm.toruRankingError.collectAsStateWithLifecycle()
     val rankLoading by vm.isToruRankingLoading.collectAsStateWithLifecycle()
+    val picks = home?.genrePickupPrograms?.collectAsStateWithLifecycle()?.value.orEmpty()
     var editing by remember { mutableStateOf<ReserveItem?>(null) }
     var rule by remember { mutableStateOf<ReservationCondition?>(null) }
-    var selected by remember { mutableStateOf<EpgProgram?>(null) }
-    val labels = listOfNotNull(stringResource(R.string.mobile_schedule), stringResource(R.string.mobile_rules),
-        if (ranking) stringResource(R.string.mobile_rank) else null)
+    var selected by remember { mutableStateOf<Pair<EpgProgram, String?>?>(null) }
+    val rankTabIndex = if (ranking) 2 else -1
+    val picksTabIndex = if (home != null) (if (ranking) 3 else 2) else -1
+    val labels = buildList {
+        add(stringResource(R.string.mobile_schedule))
+        add(stringResource(R.string.mobile_rules))
+        if (ranking) add(stringResource(R.string.mobile_rank))
+        if (home != null) add(stringResource(R.string.mobile_picks))
+    }
     LaunchedEffect(vm) { vm.refreshAll() }
-    LaunchedEffect(tab, ranking) { if (ranking && tab == 2) vm.refreshToruRanking() }
+    LaunchedEffect(tab, ranking) { if (ranking && tab == rankTabIndex) vm.refreshToruRanking() }
+    LaunchedEffect(tab, home) { if (home != null && tab == picksTabIndex) home.refreshHomeDataIfStale() }
     RegisterMobileRefresh(
         enabled = !(pending || busy || rankLoading),
-        onClick = { if (tab == 2) vm.refreshToruRanking() else vm.refreshAll() },
+        onClick = {
+            when (tab) {
+                rankTabIndex -> vm.refreshToruRanking()
+                picksTabIndex -> home?.refreshHomeData()
+                else -> vm.refreshAll()
+            }
+        },
     )
     Column(Modifier.fillMaxSize()) {
         val pagerState = rememberSyncedPagerState(labels.size, tab) { tab = it }
@@ -78,9 +94,14 @@ internal fun MobileReservations(
             verticalAlignment = Alignment.Top,
         ) { page ->
             Column(Modifier.fillMaxSize()) {
-        val failure = when (page) { 0 -> error?.message; 1 -> ruleError?.message; else -> rankError }
-        if (failure != null) MobileError(failure) { if (page == 2) vm.refreshToruRanking() else vm.refreshAll() }
-        if (ranking && page == 2) {
+        val failure = when (page) {
+            0 -> error?.message
+            1 -> ruleError?.message
+            rankTabIndex -> rankError
+            else -> null
+        }
+        if (failure != null) MobileError(failure) { if (page == rankTabIndex) vm.refreshToruRanking() else vm.refreshAll() }
+        if (ranking && page == rankTabIndex) {
             val filters = ToruRankingFilterOption.entries
             ChoiceStrip(filters.map { it.genre ?: it.channelType ?: stringResource(R.string.mobile_all) }, rankFilter.ordinal) {
                 vm.selectToruRankingFilter(filters[it])
@@ -223,13 +244,12 @@ internal fun MobileReservations(
                         }
                     }
                 }
-                else -> items(ranked.indices.toList()) { idx ->
+                rankTabIndex -> items(ranked.indices.toList()) { idx ->
                     val program = ranked[idx]
                     Surface(
-                        onClick = { selected = program },
-                        shape = RoundedCornerShape(10.dp),
+                        onClick = { selected = program to null },
+                        shape = RoundedCornerShape(8.dp),
                         color = MaterialTheme.colorScheme.surfaceContainer,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
                     ) {
                         Row(
                             Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
@@ -265,9 +285,63 @@ internal fun MobileReservations(
                         }
                     }
                 }
+                picksTabIndex -> items(picks) { (program, channelName) ->
+                    Surface(
+                        onClick = { selected = program to channelName },
+                        shape = RoundedCornerShape(8.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainer,
+                    ) {
+                        Row(
+                            Modifier.fillMaxWidth().padding(12.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Text(
+                                    listOfNotNull(channelName.takeIf { it.isNotBlank() }, mobileTime(program.start_time).takeIf { it.isNotBlank() }).joinToString(" · "),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                DecoratedProgramText(
+                                    program.title,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                if (program.description.isNotBlank()) {
+                                    Text(
+                                        program.description,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            }
+                            program.gguideImageUrl?.let { url ->
+                                Surface(shape = RoundedCornerShape(6.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
+                                    AsyncImage(
+                                        url, null,
+                                        Modifier.size(88.dp, 50.dp).clip(RoundedCornerShape(6.dp)),
+                                        contentScale = ContentScale.Crop,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
             }
             if (!busy && !pending && !rankLoading && failure == null &&
-                when (page) { 0 -> items.isEmpty(); 1 -> rules.isEmpty(); else -> ranked.isEmpty() }
+                when (page) {
+                    0 -> items.isEmpty()
+                    1 -> rules.isEmpty()
+                    rankTabIndex -> ranked.isEmpty()
+                    picksTabIndex -> picks.isEmpty()
+                    else -> false
+                }
             ) item { Text(stringResource(R.string.mobile_empty), Modifier.padding(20.dp)) }
         }
             }
@@ -288,7 +362,9 @@ internal fun MobileReservations(
             }
         }
     }
-    selected?.let { p -> ProgrammeDialog(p, null, stations, logos, true, vm, play, chase) { selected = null } }
+    selected?.let { (p, chName) ->
+        ProgrammeDialog(p, null, stations, logos, true, vm, play, chase, channelName = chName) { selected = null }
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

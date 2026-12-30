@@ -173,14 +173,6 @@ internal fun MobileMyPage(
                 badgeCount = offlineActiveCount,
                 onClick = { select(MobileDestination.OFFLINE) },
             )
-            if (capabilities.live) {
-                MyPageNavRow(
-                    icon = Icons.Outlined.Home,
-                    label = stringResource(R.string.home_tab_home),
-                    supporting = stringResource(R.string.mobile_mypage_home_summary),
-                    onClick = { select(MobileDestination.HOME) },
-                )
-            }
             if (capabilities.guide) {
                 MyPageNavRow(
                     icon = Icons.Outlined.CalendarMonth,

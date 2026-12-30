@@ -17,6 +17,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Send
 import androidx.compose.material.icons.outlined.Palette
@@ -195,12 +196,14 @@ internal fun MobileCommentPanel(watch: MobileWatchState, recorded: Boolean) = ke
                                 fontFamily = FontFamily.Monospace,
                                 color = if (isCurrent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                             )
-                            Text(
-                                comment.text,
-                                fontSize = 13.sp,
-                                lineHeight = 19.sp,
-                                color = if (isCurrent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                            )
+                            SelectionContainer {
+                                Text(
+                                    comment.text,
+                                    fontSize = 13.sp,
+                                    lineHeight = 19.sp,
+                                    color = if (isCurrent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                                )
+                            }
                         }
                     }
                 } else {
@@ -223,13 +226,15 @@ internal fun MobileCommentPanel(watch: MobileWatchState, recorded: Boolean) = ke
                                 fontFamily = FontFamily.Monospace,
                                 color = if (item.myPost) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
                             )
-                            Text(
-                                item.text,
-                                fontSize = 13.sp,
-                                lineHeight = 19.sp,
-                                fontWeight = if (item.myPost) FontWeight.SemiBold else FontWeight.Normal,
-                                color = if (item.myPost) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                            )
+                            SelectionContainer {
+                                Text(
+                                    item.text,
+                                    fontSize = 13.sp,
+                                    lineHeight = 19.sp,
+                                    fontWeight = if (item.myPost) FontWeight.SemiBold else FontWeight.Normal,
+                                    color = if (item.myPost) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                                )
+                            }
                         }
                     }
                 }
@@ -295,7 +300,7 @@ private fun LiveCommentComposer(
 
     Surface(
         color = MaterialTheme.colorScheme.surfaceContainer,
-        modifier = Modifier.fillMaxWidth().imePadding(),
+        modifier = Modifier.fillMaxWidth(),
     ) {
         Column(Modifier.fillMaxWidth()) {
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f))

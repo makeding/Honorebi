@@ -101,7 +101,6 @@ internal fun RegisterMobileSearch(active: Boolean, onToggle: () -> Unit) {
 }
 
 internal enum class MobileDestination(@StringRes val title: Int, val icon: ImageVector) {
-    HOME(R.string.home_tab_home, Icons.Outlined.Home),
     LIVE(R.string.mobile_nav_tv, Icons.Outlined.Tv),
     GUIDE(R.string.home_tab_epg, Icons.Outlined.CalendarMonth),
     RECORDINGS(R.string.mobile_nav_videos, Icons.Outlined.VideoLibrary),

@@ -8,6 +8,8 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.calculateTargetValue
+import androidx.compose.animation.core.exponentialDecay
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -178,11 +180,13 @@ internal fun MobilePlaybackLayout(
         }
         val full = !mini && (audio || expanded || osPip) && progress < 0.01f
         val split = !full && !mini && maxWidth >= 840.dp
-        val inset = WindowInsets.safeDrawing.asPaddingValues()
-        val leftInset = inset.calculateLeftPadding(layoutDirection)
-        val rightInset = inset.calculateRightPadding(layoutDirection)
-        val topInset = inset.calculateTopPadding()
-        val bottomInset = inset.calculateBottomPadding()
+        val systemInset = WindowInsets.systemBars.union(WindowInsets.displayCutout).asPaddingValues()
+        val imeBottom = WindowInsets.ime.asPaddingValues().calculateBottomPadding()
+        val leftInset = systemInset.calculateLeftPadding(layoutDirection)
+        val rightInset = systemInset.calculateRightPadding(layoutDirection)
+        val topInset = systemInset.calculateTopPadding()
+        val bottomInset = systemInset.calculateBottomPadding()
+        val panelBottomInset = maxOf(bottomInset, imeBottom)
         val bodyWidth = (maxWidth - leftInset - rightInset).coerceAtLeast(0.dp)
         val bodyHeight = (maxHeight - topInset - bottomInset).coerceAtLeast(0.dp)
 
@@ -273,20 +277,25 @@ internal fun MobilePlaybackLayout(
             onMiniDrag = { dx, dy ->
                 if (!audio) {
                     scope.launch {
-                        miniPosX.snapTo((miniPosX.value + dx).coerceIn(minMiniX - 24f, maxMiniX + 24f))
-                        miniPosY.snapTo((miniPosY.value + dy).coerceIn(minMiniY, maxMiniY))
+                        miniPosX.snapTo((miniPosX.value + dx).coerceIn(minMiniX - 36f, maxMiniX + 36f))
+                        miniPosY.snapTo((miniPosY.value + dy).coerceIn(minMiniY - 36f, maxMiniY + 36f))
                     }
                 }
             },
-            onMiniDragEnd = {
+            onMiniDragEnd = { vx, vy ->
                 if (!audio) {
+                    val decay = exponentialDecay<Float>(frictionMultiplier = 2.2f)
+                    val projectedX = decay.calculateTargetValue(miniPosX.value, vx)
+                    val projectedY = decay.calculateTargetValue(miniPosY.value, vy)
                     val midX = (minMiniX + maxMiniX) / 2f
-                    val targetX = if (miniPosX.value < midX) minMiniX else maxMiniX
+                    val targetX = if (projectedX < midX) minMiniX else maxMiniX
+                    val targetY = projectedY.coerceIn(minMiniY, maxMiniY)
+                    val pipSpring = spring<Float>(dampingRatio = 0.78f, stiffness = Spring.StiffnessMediumLow)
                     scope.launch {
-                        miniPosX.animateTo(
-                            targetX,
-                            spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium),
-                        )
+                        miniPosX.animateTo(targetX, animationSpec = pipSpring, initialVelocity = vx)
+                    }
+                    scope.launch {
+                        miniPosY.animateTo(targetY, animationSpec = pipSpring, initialVelocity = vy)
                     }
                 }
             },
@@ -345,10 +354,11 @@ internal fun MobilePlaybackLayout(
                     alpha = panelAlpha
                     translationY = with(density) { (48.dp * progress).toPx() }
                 }
-                .padding(inset)
                 .padding(
-                    start = if (split) normalWidth else 0.dp,
-                    top = if (split) 0.dp else normalHeight,
+                    start = leftInset + if (split) normalWidth else 0.dp,
+                    end = rightInset,
+                    top = topInset + if (split) 0.dp else normalHeight,
+                    bottom = panelBottomInset,
                 )
             Box(panelModifier) {
                 MobileWatchPanel(
@@ -395,7 +405,7 @@ internal fun MobilePlaybackLayout(
                         )
                     }
                 }
-                .then(if (full && !audio) Modifier else Modifier.consumeWindowInsets(inset))
+                .then(if (full && !audio) Modifier else Modifier.consumeWindowInsets(systemInset))
         ) {
             CompositionLocalProvider(LocalMobilePlayer provides mode) { player() }
             if (drawerOpen) {

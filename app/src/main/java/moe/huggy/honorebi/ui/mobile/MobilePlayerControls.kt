@@ -96,7 +96,7 @@ internal class MobilePlayerMode(
     val close: () -> Unit,
     val onDragProgress: (Float?) -> Unit = {},
     val onMiniDrag: (Float, Float) -> Unit = { _, _ -> },
-    val onMiniDragEnd: () -> Unit = {},
+    val onMiniDragEnd: (Float, Float) -> Unit = { _, _ -> },
 )
 
 internal val LocalMobilePlayer = compositionLocalOf<MobilePlayerMode?> { null }
@@ -363,6 +363,9 @@ internal fun MobilePlayerControls(
                     onDrag = { change, dragAmount ->
                         if (gestureKind == -1) return@detectDragGestures
                         if (currentMode.mini) {
+                            totalX += dragAmount.x
+                            totalY += dragAmount.y
+                            velocity.addPosition(change.uptimeMillis, Offset(totalX, totalY))
                             currentMode.onMiniDrag(dragAmount.x, dragAmount.y)
                             return@detectDragGestures
                         }
@@ -431,7 +434,7 @@ internal fun MobilePlayerControls(
                     },
                     onDragCancel = {
                         if (currentMode.mini) {
-                            currentMode.onMiniDragEnd()
+                            currentMode.onMiniDragEnd(0f, 0f)
                             return@detectDragGestures
                         }
                         if (gestureKind == 1) {
@@ -445,7 +448,8 @@ internal fun MobilePlayerControls(
                     },
                     onDragEnd = {
                         if (currentMode.mini) {
-                            currentMode.onMiniDragEnd()
+                            val v = velocity.calculateVelocity()
+                            currentMode.onMiniDragEnd(v.x, v.y)
                             return@detectDragGestures
                         }
                         when (gestureKind) {

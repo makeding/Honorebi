@@ -116,6 +116,7 @@ private fun HonomiPairing(settings: SettingsViewModel, dismiss: () -> Unit) {
             return@LaunchedEffect
         }
         request = pairing
+        openInAppBrowser(context, pairing.verificationUrl)
         val completed = withTimeoutOrNull(pairing.expiresIn * 1000L) {
             while (true) {
                 delay(pairing.interval * 1000L)
@@ -151,7 +152,7 @@ private fun HonomiPairing(settings: SettingsViewModel, dismiss: () -> Unit) {
         confirmButton = {
             if (error != null) TextButton(onClick = { attempt++ }) { Text(stringResource(R.string.home_retry)) }
             else request?.let { pairing ->
-                TextButton(onClick = { uriHandler.openUri(pairing.verificationUrl) }) {
+                TextButton(onClick = { openInAppBrowser(context, pairing.verificationUrl) }) {
                     Text(stringResource(R.string.mobile_authorize))
                 }
             }

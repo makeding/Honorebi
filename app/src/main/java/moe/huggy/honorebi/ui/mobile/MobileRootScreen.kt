@@ -336,6 +336,7 @@ private fun MobileContent(
                         )
                         page == MobileDestination.RESERVATIONS && capabilities.reservations -> MobileReservations(
                             onAir.values.flatten(), logos, capabilities.extras, ::playLive, { playback.enterRecorded(it, 0L) },
+                            home = home,
                         )
                         page == MobileDestination.ON_AIR && capabilities.extras -> MobileOnAirScreen(
                             caps = capabilities,
@@ -350,11 +351,6 @@ private fun MobileContent(
                         !available -> MobileMessage(R.string.appstrings_setup_required_message, R.string.onair_open_connection_settings) {
                             select(MobileDestination.SETTINGS)
                         }
-                        page == MobileDestination.HOME && home != null -> MobileHome(
-                            home, channels, settings, onAir, history, recent, network.isAvailable, capabilities.recordings,
-                            canReserve = capabilities.reservations,
-                            onLive = ::playLive, onRecording = ::playRecording, select = select,
-                        )
                         else -> MobileCatalogue(
                             page = page, channels = channels, grouped = onAir, recent = recent,
                             onLive = ::playLive,

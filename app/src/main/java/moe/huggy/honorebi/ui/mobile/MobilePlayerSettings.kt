@@ -230,7 +230,7 @@ internal fun MobilePlayerSettingsPanel(
             ) {
                 when (page) {
                     SettingsSubPage.MAIN -> {
-                        val quickTiles = buildQuickTiles(config, onClose)
+                        val quickTiles = buildQuickTiles(config, onClose) { subPage = it }
                         if (quickTiles.isNotEmpty()) {
                             QuickTileGrid(
                                 tiles = quickTiles,
@@ -552,6 +552,7 @@ internal fun MobilePlayerSettingsPanel(
 private fun buildQuickTiles(
     config: MobilePlayerSettingsConfig,
     onClose: () -> Unit,
+    onOpenSubPage: (SettingsSubPage) -> Unit,
 ): List<QuickTileItem> {
     val list = mutableListOf<QuickTileItem>()
     if (config.toggleSubtitles != null) {
@@ -577,15 +578,11 @@ private fun buildQuickTiles(
             label = stringResource(R.string.player_crop),
             active = crop.isEnabled,
             onClick = {
-                if (crop.isEnabled) {
-                    crop.isEnabled = false
-                    crop.reset()
-                } else {
+                if (!crop.isEnabled && crop.zoomPercent <= 100f) {
                     crop.isEnabled = true
-                    if (crop.zoomPercent <= 100f) {
-                        crop.zoomPercent = 120f
-                    }
+                    crop.zoomPercent = 120f
                 }
+                onOpenSubPage(SettingsSubPage.LCROP)
             },
         )
     }
@@ -1053,24 +1050,24 @@ private fun LCropSubPage(
                 Text("${crop.xPercent.roundToInt()}%", color = textPrimary, style = MaterialTheme.typography.labelMedium)
             }
             Slider(
-                value = crop.xPercent.coerceIn(0f, 100f),
+                value = crop.xPercent.coerceIn(-50f, 50f),
                 onValueChange = {
                     crop.xPercent = it
-                    if (it > 0f) crop.isEnabled = true
+                    if (it != 0f) crop.isEnabled = true
                 },
-                valueRange = 0f..100f,
+                valueRange = -50f..50f,
             )
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text("Y", color = textSecondary, style = MaterialTheme.typography.labelMedium)
                 Text("${crop.yPercent.roundToInt()}%", color = textPrimary, style = MaterialTheme.typography.labelMedium)
             }
             Slider(
-                value = crop.yPercent.coerceIn(0f, 100f),
+                value = crop.yPercent.coerceIn(-50f, 50f),
                 onValueChange = {
                     crop.yPercent = it
-                    if (it > 0f) crop.isEnabled = true
+                    if (it != 0f) crop.isEnabled = true
                 },
-                valueRange = 0f..100f,
+                valueRange = -50f..50f,
             )
         }
 

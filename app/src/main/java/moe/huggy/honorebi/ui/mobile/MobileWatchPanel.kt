@@ -32,6 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -489,7 +490,8 @@ internal fun MobileWatchPanel(
         }
             }
         }
-        if (tabs.size > 1) {
+        val imeVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+        if (tabs.size > 1 && !imeVisible) {
             WatchPanelBottomNavigation(
                 tabs = tabs,
                 selectedIndex = pagerState.currentPage.coerceAtMost(tabs.lastIndex),
