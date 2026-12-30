@@ -81,6 +81,7 @@ internal fun MobilePlaybackLayout(
     onRecording: (RecordedProgram) -> Unit,
     cast: ((Long) -> Unit)?,
     onRevealCatalogue: (Boolean) -> Unit = {},
+    onFullScreenChanged: (Boolean) -> Unit = {},
     player: @Composable () -> Unit,
 ) {
     val stations = remember(grouped) { grouped.values.flatten().distinctBy { it.id } }
@@ -213,6 +214,7 @@ internal fun MobilePlaybackLayout(
             }
         }
         val full = !mini && (audio || expanded || osPip) && progress < 0.01f
+        LaunchedEffect(full) { onFullScreenChanged(full) }
         val split = !full && !mini && maxWidth >= 840.dp
         val systemInset = WindowInsets.systemBars.union(WindowInsets.displayCutout).asPaddingValues()
         val imeBottom = WindowInsets.ime.asPaddingValues().calculateBottomPadding()
@@ -585,9 +587,8 @@ internal fun MobilePlaybackLayout(
         )
         BackHandler(!osPip) {
             when {
-                mini -> mode.close()
                 full && !audio -> setExpanded(false)
-                else -> mode.minimize()
+                else -> mode.close()
             }
         }
         val isDarkTheme = com.beeregg2001.komorebi.ui.theme.KomorebiTheme.colors.isDark

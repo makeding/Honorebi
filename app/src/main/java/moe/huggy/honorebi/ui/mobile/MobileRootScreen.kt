@@ -393,10 +393,12 @@ private fun MobileContent(
             val backgroundAudio = audio || backgroundMode == BackgroundPlaybackMode.AUDIO_ONLY
             var playing by remember { mutableStateOf(false) }
             var canSeek by remember { mutableStateOf(false) }
+            var isFullScreen by remember { mutableStateOf(false) }
             MainRootOsPipEffects(
                 state = root, homeViewModel = home, defaultSystemChannel = null,
                 isInOsPip = isInOsPip, osPipDismissEvents = dismissPip,
-                isOsPipEligible = !audio && sendTarget == null, osPipAutoEnter = backgroundMode == BackgroundPlaybackMode.PIP,
+                isOsPipEligible = !audio && sendTarget == null,
+                osPipAutoEnter = backgroundMode == BackgroundPlaybackMode.PIP && !isFullScreen,
                 effectivePipIsPlaying = playing, systemPlaybackCanSeek = canSeek,
                 onOsPipStateChanged = onPipState,
             )
@@ -446,6 +448,7 @@ private fun MobileContent(
                     onRecording = ::playRecording,
                     cast = cast,
                     onRevealCatalogue = { revealCatalogue = it },
+                    onFullScreenChanged = { isFullScreen = it },
                 ) {
                     KomorebiTheme(KomorebiTheme.theme) {
                         MainRootPlaybackHost(

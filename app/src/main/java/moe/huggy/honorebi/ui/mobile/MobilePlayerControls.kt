@@ -759,7 +759,7 @@ internal fun MobilePlayerControls(
             seconds = skipSeconds,
             modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight().fillMaxWidth(0.40f),
         )
-        val showChrome = visible || failure != null || (mode.mini && !playing)
+        val showChrome = visible || radialOpen || failure != null || (mode.mini && !playing)
         if (!showChrome && buffering) {
             CircularProgressIndicator(Modifier.align(Alignment.Center).size(28.dp), color = Color.White)
         }
@@ -1019,10 +1019,13 @@ internal fun MobilePlayerControls(
                                     onOpenChange = { open ->
                                         radialOpen = open
                                         if (open) {
+                                            visible = true
+                                            interaction++
                                             radialGroupName = currentActiveGroup
                                         } else {
                                             radialSelectedIndex = -1
                                             radialAimedChannel = null
+                                            interaction++
                                         }
                                     },
                                     onGroupChange = { newGroup ->
@@ -1331,20 +1334,19 @@ private fun RadialChannelTrigger(
         val to = (from + maxPageCapacity).coerceAtMost(allChannels.size)
         if (from < to) allChannels.subList(from, to) else emptyList()
     }
-    // Include a page-turn pill on the inner ring when a broadcast wave (e.g. CS) exceeds one fan page.
+    // Keep the inner broadcast-wave ring 100% fixed to `groups` only so wave pills never shift when paging CS.
     val hasPagerPill = pageCount > 1
-    val innerPillCount = (if (hasGroupRing) groups.size else 0) + (if (hasPagerPill) 1 else 0)
-    val groupSlots = remember(innerPillCount, maxYDp) {
-        if (innerPillCount > 0) buildRadialGroupSlots(innerPillCount, maxYDp) else emptyList()
+    val groupSlots = remember(groups.size, hasGroupRing, maxYDp) {
+        if (hasGroupRing) buildRadialGroupSlots(groups.size, maxYDp) else emptyList()
     }
-    val channelSlots = remember(channels.size, innerPillCount > 0, maxYDp, maxRadiusDp) {
-        buildRadialChannelSlots(channels.size, innerPillCount > 0, maxYDp, maxRadiusDp)
+    val channelSlots = remember(channels.size, hasGroupRing, maxYDp, maxRadiusDp) {
+        buildRadialChannelSlots(channels.size, hasGroupRing, maxYDp, maxRadiusDp)
     }
     val latestGroups by rememberUpdatedState(groups)
     val latestChannels by rememberUpdatedState(channels)
     val latestGroupSlots by rememberUpdatedState(groupSlots)
     val latestChannelSlots by rememberUpdatedState(channelSlots)
-    val latestHasInnerRing by rememberUpdatedState(innerPillCount > 0)
+    val latestHasGroupRing by rememberUpdatedState(hasGroupRing)
     val latestHasPagerPill by rememberUpdatedState(hasPagerPill)
     val latestPageCount by rememberUpdatedState(pageCount)
     val latestOnOpenChange by rememberUpdatedState(onOpenChange)
@@ -1439,28 +1441,21 @@ private fun RadialChannelTrigger(
                 }
             }
 
-            // Innermost ring: sparse broadcast wave pills (GR / BS / CS / BS4K / IPTV) + page pill when >1 page
+            // Innermost ring: fixed broadcast wave pills only (never shifted by pagination)
             groupSlots.forEach { slot ->
-                val isPagerSlot = hasPagerPill && slot.index == innerPillCount - 1
-                val grp = if (!isPagerSlot && hasGroupRing) groups.getOrNull(slot.index) else null
+                val grp = groups.getOrNull(slot.index) ?: return@forEach
                 val rad = slot.angleDeg * (PI / 180.0)
                 val rPx = with(density) { (slot.radiusDp * expandProgress).toPx() }
                 val ox = (cos(rad) * rPx).roundToInt()
                 val oy = (sin(rad) * rPx).roundToInt()
-                val isCurrentGroup = grp != null && grp.name == activeGroup?.name
-                val isHovering = (grp != null && grp.name == pendingHoverGroup && !isCurrentGroup) ||
-                    (isPagerSlot && pendingPageTurn)
-                val pillLabel = when {
-                    isPagerSlot -> "${safePage + 1}/$pageCount ↻"
-                    grp?.name == "ピン留め" -> "ピン"
-                    else -> grp?.name.orEmpty()
-                }
+                val isCurrentGroup = grp.name == activeGroup?.name
+                val isHovering = grp.name == pendingHoverGroup && !isCurrentGroup
+                val pillLabel = if (grp.name == "ピン留め") "ピン" else grp.name
                 Surface(
                     shape = RoundedCornerShape(14.dp),
                     color = when {
                         isCurrentGroup -> accent
                         isHovering -> Color(0xEB2A303D)
-                        isPagerSlot -> Color(0xE6262C38)
                         else -> Color(0xD91A1D24)
                     },
                     border = BorderStroke(
@@ -1468,7 +1463,6 @@ private fun RadialChannelTrigger(
                         color = when {
                             isCurrentGroup -> Color.White
                             isHovering -> accent
-                            isPagerSlot -> accent.copy(alpha = 0.6f)
                             else -> Color.White.copy(alpha = 0.30f)
                         },
                     ),
@@ -1485,7 +1479,37 @@ private fun RadialChannelTrigger(
                         text = pillLabel,
                         color = if (isCurrentGroup) onAccent else Color.White,
                         fontSize = 11.sp,
-                        fontWeight = if (isCurrentGroup || isPagerSlot) FontWeight.Bold else FontWeight.Medium,
+                        fontWeight = if (isCurrentGroup) FontWeight.Bold else FontWeight.Medium,
+                        maxLines = 1,
+                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+                    )
+                }
+            }
+
+            // Dedicated fixed pager pill directly below the trigger hub when >1 page (keeps inner wave ring stable)
+            if (hasPagerPill) {
+                val pagerY = with(density) { (68.dp * expandProgress).toPx().roundToInt() }
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = if (pendingPageTurn) Color(0xEB2A303D) else Color(0xE6202530),
+                    border = BorderStroke(
+                        width = if (pendingPageTurn) 1.5.dp else 1.dp,
+                        color = if (pendingPageTurn) accent else accent.copy(alpha = 0.65f),
+                    ),
+                    shadowElevation = 4.dp,
+                    modifier = Modifier
+                        .offset { IntOffset(0, pagerY) }
+                        .graphicsLayer {
+                            alpha = expandProgress
+                            scaleX = expandProgress
+                            scaleY = expandProgress
+                        },
+                ) {
+                    Text(
+                        text = "${safePage + 1}/$pageCount ↻",
+                        color = Color.White,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
                         maxLines = 1,
                         modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
                     )
@@ -1615,15 +1639,27 @@ private fun RadialChannelTrigger(
                                 val dx = change.position.x - cx
                                 val dy = change.position.y - cy
                                 val dist = sqrt(dx * dx + dy * dy)
-                                if (dist < cancelRadiusPx || dx > 20f) {
+                                val pagerCenterY = 68.dp.toPx()
+                                val inDedicatedPager = latestHasPagerPill &&
+                                    abs(dx) <= 44.dp.toPx() &&
+                                    abs(dy - pagerCenterY) <= 32.dp.toPx()
+                                if (inDedicatedPager) {
+                                    pendingHoverGroup = null
+                                    pendingPageTurn = true
+                                    if (currentSel != -1) {
+                                        currentSel = -1
+                                        latestOnSelectedChange(-1, null)
+                                    }
+                                } else if (dist < cancelRadiusPx || dx > 20f) {
                                     pendingHoverGroup = null
                                     pendingPageTurn = false
                                     if (currentSel != -1) {
                                         currentSel = -1
                                         latestOnSelectedChange(-1, null)
                                     }
-                                } else if (latestHasInnerRing && dist <= groupOuterBoundaryPx) {
-                                    // Inner ring: snap cleanly to nearest wave pill or pager pill; dwell debounce prevents pass-through misfires.
+                                } else if (latestHasGroupRing && dist <= groupOuterBoundaryPx) {
+                                    // Inner ring: fixed broadcast wave pills only; 140ms dwell debounce prevents pass-through misfires.
+                                    pendingPageTurn = false
                                     val gSlots = latestGroupSlots
                                     var bestSlotIdx = -1
                                     var bestDist = Float.MAX_VALUE
@@ -1638,17 +1674,10 @@ private fun RadialChannelTrigger(
                                             bestSlotIdx = slot.index
                                         }
                                     }
-                                    val isPagerHit = latestHasPagerPill && bestSlotIdx == gSlots.lastIndex && bestDist <= 64.dp.toPx()
-                                    if (isPagerHit) {
-                                        pendingHoverGroup = null
-                                        pendingPageTurn = true
+                                    pendingHoverGroup = if (bestSlotIdx in latestGroups.indices && bestDist <= 64.dp.toPx()) {
+                                        latestGroups[bestSlotIdx].name
                                     } else {
-                                        pendingPageTurn = false
-                                        pendingHoverGroup = if (bestSlotIdx in latestGroups.indices && bestDist <= 64.dp.toPx()) {
-                                            latestGroups[bestSlotIdx].name
-                                        } else {
-                                            null
-                                        }
+                                        null
                                     }
                                     if (currentSel != -1) {
                                         currentSel = -1
