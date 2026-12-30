@@ -67,6 +67,17 @@ internal fun MobilePlaybackLayout(
     val audio = target is PlaybackTarget.JellyfinAudio
     val mini = playback.isMiniPlayerMode && !osPip
     val logos by channels.channelLogoUrls.collectAsStateWithLifecycle()
+    val channelIdForLogo = channel?.id ?: program?.channel?.id
+    val channelIsIptv = (channel?.type ?: program?.channel?.type).equals("IPTV", ignoreCase = true)
+    var resolvedLogoUrl by remember(channelIdForLogo) {
+        mutableStateOf(channelIdForLogo?.let { logos[it] }.orEmpty())
+    }
+    LaunchedEffect(channelIdForLogo, logos) {
+        val id = channelIdForLogo ?: return@LaunchedEffect
+        val cached = logos[id]
+        if (!cached.isNullOrBlank()) resolvedLogoUrl = cached
+        else resolvedLogoUrl = runCatching { channels.getChannelLogoUrl(id) }.getOrDefault("")
+    }
     val watch = remember(channel?.id, program?.id, playback.smbPlayback?.item?.path, playback.jellyfinPlayback?.item?.id,
         (target as? PlaybackTarget.LocalFile)?.recording) {
         MobileWatchState()
@@ -211,6 +222,8 @@ internal fun MobilePlaybackLayout(
             commentBasePx = with(density) { fontSize.toPx() },
             cast = cast, watch = watch, timeline = timeline,
             fullScreen = full, mini = mini, osPip = osPip,
+            channelLogoUrl = resolvedLogoUrl,
+            channelIsIptv = channelIsIptv,
             toggleFullScreen = { setExpanded(!expanded) },
             minimize = { playback.enterMiniPlayer() },
             expand = playback::exitMiniPlayer,

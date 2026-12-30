@@ -71,6 +71,8 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.time.Instant
+import java.time.LocalTime
+import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -84,6 +86,8 @@ internal class MobilePlayerMode(
     val osPip: Boolean,
     val commentBasePx: Float,
     val cast: ((Long) -> Unit)?,
+    val channelLogoUrl: String = "",
+    val channelIsIptv: Boolean = false,
     val toggleFullScreen: () -> Unit,
     val minimize: () -> Unit,
     val expand: () -> Unit,
@@ -532,20 +536,30 @@ internal fun MobilePlayerControls(
                         content = transport)
                     PlaybackProgress(mode.timeline, durationMs, position)
                 } else {
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = if (mode.fullScreen) 8.dp else 0.dp), verticalAlignment = Alignment.CenterVertically) {
+                        val effectiveLogo = logo.ifBlank { mode.channelLogoUrl }
                         if (!mode.fullScreen) {
                             Control(Icons.Default.KeyboardArrowDown, R.string.mobile_minimize, mode.minimize)
+                            if (effectiveLogo.isNotBlank()) ChannelLogoBox(
+                                logoUrl = effectiveLogo,
+                                isIptv = mode.channelIsIptv,
+                                width = 44.dp,
+                                height = 25.dp,
+                                cornerRadius = 3.dp,
+                                modifier = Modifier.padding(end = 8.dp),
+                            )
+                        } else if (effectiveLogo.isNotBlank()) {
+                            ChannelLogoBox(
+                                logoUrl = effectiveLogo,
+                                isIptv = mode.channelIsIptv,
+                                width = 48.dp,
+                                height = 27.dp,
+                                cornerRadius = 4.dp,
+                                modifier = Modifier.padding(start = 4.dp, end = 10.dp),
+                            )
                         } else {
-                            Spacer(Modifier.width(12.dp))
+                            Spacer(Modifier.width(8.dp))
                         }
-                        if (logo.isNotBlank()) ChannelLogoBox(
-                            logoUrl = logo,
-                            isIptv = false,
-                            width = 44.dp,
-                            height = 25.dp,
-                            cornerRadius = 3.dp,
-                            modifier = Modifier.padding(end = 8.dp),
-                        )
                         DecoratedProgramText(title, Modifier.weight(1f), color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         if (mode.fullScreen) {
                             if (toggleComments != null) Control(Icons.Default.ChatBubbleOutline, R.string.player_comments, {
@@ -555,6 +569,7 @@ internal fun MobilePlayerControls(
                                 toggleSubtitles(); interaction++
                             }, selected = subtitles)
                             Control(Icons.Default.Settings, R.string.player_settings, { menu = true })
+                            FullscreenClockText(Modifier.padding(horizontal = 6.dp))
                         }
                         mode.cast?.let { send -> Control(Icons.Default.Cast, R.string.mobile_send, { send(position()) }) }
                         Control(Icons.Default.Close, R.string.components_close, mode.close)
@@ -662,6 +677,24 @@ internal fun MobilePlayerControls(
             }
         }
     }
+}
+
+@Composable
+private fun FullscreenClockText(modifier: Modifier = Modifier) {
+    var nowText by remember { mutableStateOf(LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm"))) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            nowText = LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm"))
+            delay(15_000L)
+        }
+    }
+    Text(
+        nowText,
+        modifier = modifier,
+        color = Color.White.copy(alpha = 0.9f),
+        style = MaterialTheme.typography.labelLarge,
+        fontWeight = FontWeight.SemiBold,
+    )
 }
 
 @Composable

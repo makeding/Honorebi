@@ -3,6 +3,14 @@
 package moe.huggy.honorebi.ui.mobile
 
 import android.widget.Toast
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Cast
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import android.net.Uri
 import com.beeregg2001.komorebi.data.BackgroundPlaybackMode
 import com.beeregg2001.komorebi.data.model.Channel
@@ -416,12 +424,43 @@ private fun MobileContent(
         }
     }
     if (!isInOsPip) sendTarget?.let { request ->
-        AlertDialog(
+        Dialog(
             onDismissRequest = { sendTarget = null },
-            title = { Text(stringResource(R.string.mobile_remote)) },
-            text = { MobileRemote(request, onAir.values.flatten(), receive) },
-            confirmButton = { TextButton(onClick = { sendTarget = null }) { Text(stringResource(R.string.components_close)) } },
-        )
+            properties = DialogProperties(usePlatformDefaultWidth = false),
+        ) {
+            Box(
+                Modifier.fillMaxSize().padding(16.dp),
+                contentAlignment = Alignment.TopEnd,
+            ) {
+                Surface(
+                    modifier = Modifier.widthIn(min = 260.dp, max = 340.dp).heightIn(max = 420.dp),
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
+                    shadowElevation = 12.dp,
+                ) {
+                    Column(Modifier.fillMaxWidth()) {
+                        Row(
+                            Modifier.fillMaxWidth().padding(start = 14.dp, end = 6.dp, top = 6.dp, bottom = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Icon(Icons.Outlined.Cast, null, tint = MaterialTheme.colorScheme.primary)
+                            Text(
+                                stringResource(R.string.mobile_remote),
+                                modifier = Modifier.weight(1f),
+                                style = MaterialTheme.typography.titleSmall,
+                            )
+                            IconButton(onClick = { sendTarget = null }) {
+                                Icon(Icons.Outlined.Close, stringResource(R.string.components_close))
+                            }
+                        }
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+                        MobileRemote(request, onAir.values.flatten(), receive)
+                    }
+                }
+            }
+        }
     }
     downloadProgram?.let { program ->
         MobileOfflineDownloadDialog(program, policy.requiresApproval(), allowMetered,

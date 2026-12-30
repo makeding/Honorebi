@@ -263,8 +263,9 @@ internal fun LiveChannelCard(
 @Composable
 internal fun MobileError(message: String, retry: () -> Unit) {
     ListItem(
-        headlineContent = { Text(message, color = MaterialTheme.colorScheme.error) },
+        headlineContent = { Text(message, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) },
         trailingContent = { TextButton(onClick = retry) { Text(stringResource(R.string.home_retry)) } },
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
     )
 }
 
