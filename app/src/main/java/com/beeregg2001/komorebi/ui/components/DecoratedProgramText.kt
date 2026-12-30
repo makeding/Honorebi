@@ -10,7 +10,10 @@ import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -42,6 +45,48 @@ private data class DecoratedProgramSpec(
     val text: AnnotatedString,
     val symbols: List<String>,
 )
+
+private data class TrailingAribSplit(
+    val body: String,
+    val trailing: String,
+    val trailingCount: Int,
+)
+
+private fun splitTrailingAribMarks(raw: String): TrailingAribSplit? {
+    if (!raw.contains('[') && !raw.contains('(')) return null
+    val matches = ARIB_ENCLOSED_MARK_REGEX.findAll(raw).toList()
+    if (matches.isEmpty()) return null
+    var tailStart = raw.length
+    var count = 0
+    for (i in matches.lastIndex downTo 0) {
+        val m = matches[i]
+        val between = raw.substring(m.range.last + 1, tailStart)
+        if (between.isBlank()) {
+            tailStart = m.range.first
+            count++
+        } else {
+            break
+        }
+    }
+    if (count == 0 || tailStart == 0) return null
+    val body = raw.substring(0, tailStart).trimEnd()
+    if (body.isEmpty()) return null
+    val trailing = raw.substring(tailStart).trimStart()
+    return TrailingAribSplit(body = body, trailing = trailing, trailingCount = count)
+}
+
+private fun safePrefixWithoutSplittingMark(body: String, maxChars: Int): String {
+    if (maxChars >= body.length) return body
+    if (maxChars <= 0) return ""
+    var end = maxChars
+    for (m in ARIB_ENCLOSED_MARK_REGEX.findAll(body)) {
+        if (m.range.first < end && end <= m.range.last) {
+            end = m.range.first
+            break
+        }
+    }
+    return body.substring(0, end).trimEnd()
+}
 
 private fun parseDecoratedProgramText(raw: String): DecoratedProgramSpec {
     if (!raw.contains('[') && !raw.contains('(')) {
@@ -97,14 +142,27 @@ fun DecoratedProgramText(
     softWrap: Boolean = true,
     maxLines: Int = Int.MAX_VALUE,
     minLines: Int = 1,
+    preserveTrailingBadges: Boolean = false,
     style: TextStyle = LocalTextStyle.current,
     badgeBackground: Color = KomorebiTheme.colors.accent,
     badgeContentColor: Color = if (badgeBackground.luminance() > 0.72f) Color(0xFF141414) else Color.White,
 ) {
-    val parsed = remember(text) { parseDecoratedProgramText(text) }
+    val trailingSplit = remember(text, preserveTrailingBadges, maxLines) {
+        if (preserveTrailingBadges && maxLines != Int.MAX_VALUE) splitTrailingAribMarks(text) else null
+    }
+    var trimmedBodyLen by remember(text, maxLines) { mutableIntStateOf(-1) }
+    val effectiveText = remember(text, trailingSplit, trimmedBodyLen) {
+        if (trailingSplit != null && trimmedBodyLen >= 0) {
+            val prefix = safePrefixWithoutSplittingMark(trailingSplit.body, trimmedBodyLen)
+            "${prefix}… ${trailingSplit.trailing}"
+        } else {
+            text
+        }
+    }
+    val parsed = remember(effectiveText) { parseDecoratedProgramText(effectiveText) }
     if (parsed.symbols.isEmpty()) {
         Text(
-            text = text,
+            text = effectiveText,
             modifier = modifier,
             color = color,
             fontSize = fontSize,
@@ -172,6 +230,23 @@ fun DecoratedProgramText(
         maxLines = maxLines,
         minLines = minLines,
         inlineContent = inlineContent,
+        onTextLayout = { layout ->
+            if (trailingSplit != null && layout.hasVisualOverflow && layout.lineCount > 0) {
+                val lastVisibleOffset = layout.getLineEnd(
+                    (maxLines - 1).coerceAtMost(layout.lineCount - 1),
+                    visibleEnd = true,
+                )
+                val nextLen = if (trimmedBodyLen < 0) {
+                    (lastVisibleOffset - trailingSplit.trailingCount * 2 - 2)
+                        .coerceIn(1, (trailingSplit.body.length - 1).coerceAtLeast(1))
+                } else {
+                    (trimmedBodyLen - 2).coerceAtLeast(1)
+                }
+                if (nextLen != trimmedBodyLen && (trimmedBodyLen < 0 || nextLen < trimmedBodyLen)) {
+                    trimmedBodyLen = nextLen
+                }
+            }
+        },
         style = style,
     )
 }

@@ -105,7 +105,7 @@ internal val LocalMobilePlayer = compositionLocalOf<MobilePlayerMode?> { null }
 /** Both the broadcast video plane and its ARIB overlays use this centered viewport. */
 internal fun Modifier.mobileBroadcastViewport(): Modifier = wrapContentSize().aspectRatio(16f / 9f)
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 internal fun MobilePlayerControls(
     mode: MobilePlayerMode,
@@ -251,36 +251,44 @@ internal fun MobilePlayerControls(
                 overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
             TextButton(onClick = retry) { Text(stringResource(R.string.player_retry), color = Color.White) }
         } else {
+            val centerIconSize = if (mode.fullScreen) 44.dp else 28.dp
+            val centerButtonSize = if (mode.fullScreen) 72.dp else 48.dp
+            val sideIconSize = if (mode.fullScreen) 38.dp else 28.dp
+            val sideButtonSize = if (mode.fullScreen) 60.dp else 48.dp
             if (!canSeek && previous != null) Control(
                 Icons.Default.SkipPrevious,
                 R.string.mobile_previous,
                 { skip(false) },
-                iconSize = 28.dp,
-                buttonSize = 48.dp,
+                iconSize = sideIconSize,
+                buttonSize = sideButtonSize,
             )
-            if (buffering) Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(Modifier.size(28.dp), color = Color.White)
+            if (buffering) Box(Modifier.size(centerButtonSize), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(Modifier.size(if (mode.fullScreen) 38.dp else 28.dp), color = Color.White)
             } else Control(
                 if (playing) Icons.Default.Pause else Icons.Default.PlayArrow,
                 if (playing) R.string.video_pause else R.string.video_play,
                 { toggle(); interaction++ },
-                iconSize = 28.dp,
-                buttonSize = 48.dp,
+                iconSize = centerIconSize,
+                buttonSize = centerButtonSize,
             )
             if (!canSeek && next != null) Control(
                 Icons.Default.SkipNext,
                 R.string.mobile_next,
                 { skip(true) },
-                iconSize = 28.dp,
-                buttonSize = 48.dp,
+                iconSize = sideIconSize,
+                buttonSize = sideButtonSize,
             )
         }
     }
     val liveButton: @Composable () -> Unit = {
         if (goLive != null) Text(
-            "● LIVE", color = Color.White, style = MaterialTheme.typography.labelMedium,
+            "● LIVE",
+            color = Color.White,
+            style = if (mode.fullScreen) MaterialTheme.typography.titleSmall else MaterialTheme.typography.labelMedium,
+            fontWeight = if (mode.fullScreen) FontWeight.Bold else FontWeight.Medium,
             modifier = Modifier.semantics { contentDescription = liveLabel }
-                .clickable { goLive(); interaction++ }.padding(horizontal = 10.dp, vertical = 14.dp),
+                .clickable { goLive(); interaction++ }
+                .padding(horizontal = if (mode.fullScreen) 14.dp else 10.dp, vertical = 14.dp),
         )
     }
     Box(Modifier.fillMaxSize().zIndex(8f)) {
@@ -674,14 +682,27 @@ internal fun MobilePlayerControls(
                     }
                 }
             } else {
+                val barIconSize = if (mode.fullScreen) 28.dp else 20.dp
+                val barCcIconSize = if (mode.fullScreen) 30.dp else 22.dp
+                val barButtonSize = if (mode.fullScreen) 52.dp else 38.dp
+                val fullSafeModifier = if (mode.fullScreen) {
+                    Modifier
+                        .windowInsetsPadding(WindowInsets.navigationBarsIgnoringVisibility.union(WindowInsets.displayCutout))
+                        .padding(horizontal = 14.dp, vertical = 6.dp)
+                } else {
+                    Modifier.displayCutoutPadding()
+                }
                 Column(
-                    Modifier.fillMaxSize().background(Color.Black.copy(alpha = .46f)).displayCutoutPadding(),
+                    Modifier
+                        .fillMaxSize()
+                        .background(Color.Black.copy(alpha = .46f))
+                        .then(fullSafeModifier),
                     verticalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    Row(Modifier.fillMaxWidth().padding(horizontal = if (mode.fullScreen) 8.dp else 0.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = if (mode.fullScreen) 4.dp else 0.dp), verticalAlignment = Alignment.CenterVertically) {
                         val effectiveLogo = logo.ifBlank { mode.channelLogoUrl }
                         if (!mode.fullScreen) {
-                            Control(Icons.Default.KeyboardArrowDown, R.string.mobile_minimize, mode.minimize)
+                            Control(Icons.Default.KeyboardArrowDown, R.string.mobile_minimize, mode.minimize, iconSize = barIconSize, buttonSize = barButtonSize)
                             if (effectiveLogo.isNotBlank()) ChannelLogoBox(
                                 logoUrl = effectiveLogo,
                                 isIptv = mode.channelIsIptv,
@@ -694,31 +715,40 @@ internal fun MobilePlayerControls(
                             ChannelLogoBox(
                                 logoUrl = effectiveLogo,
                                 isIptv = mode.channelIsIptv,
-                                width = 48.dp,
-                                height = 27.dp,
+                                width = 58.dp,
+                                height = 33.dp,
                                 cornerRadius = 4.dp,
-                                modifier = Modifier.padding(start = 4.dp, end = 10.dp),
+                                modifier = Modifier.padding(start = 4.dp, end = 12.dp),
                             )
                         } else {
                             Spacer(Modifier.width(8.dp))
                         }
-                        DecoratedProgramText(title, Modifier.weight(1f), color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        DecoratedProgramText(
+                            title,
+                            Modifier.weight(1f),
+                            color = Color.White,
+                            fontSize = if (mode.fullScreen) 17.sp else 14.sp,
+                            fontWeight = if (mode.fullScreen) FontWeight.SemiBold else FontWeight.Normal,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            preserveTrailingBadges = true,
+                        )
                         if (mode.fullScreen) {
                             if (toggleComments != null) Control(Icons.Default.ChatBubble, R.string.player_comments, {
                                 toggleComments(); interaction++
-                            }, active = comments)
+                            }, active = comments, iconSize = barIconSize, buttonSize = barButtonSize)
                             Control(Icons.Default.ClosedCaption, R.string.player_subtitles, {
                                 toggleSubtitles(); interaction++
-                            }, active = subtitles, iconSize = 22.dp)
-                            Control(Icons.Default.Settings, R.string.player_settings, ::openSettings)
-                            FullscreenClockText(Modifier.padding(horizontal = 6.dp))
+                            }, active = subtitles, iconSize = barCcIconSize, buttonSize = barButtonSize)
+                            Control(Icons.Default.Settings, R.string.player_settings, ::openSettings, iconSize = barIconSize, buttonSize = barButtonSize)
+                            FullscreenClockText(Modifier.padding(horizontal = 8.dp))
                         }
-                        mode.cast?.let { send -> Control(Icons.Default.Cast, R.string.mobile_send, { send(position()) }) }
-                        Control(Icons.Default.Close, R.string.components_close, mode.close)
+                        mode.cast?.let { send -> Control(Icons.Default.Cast, R.string.mobile_send, { send(position()) }, iconSize = barIconSize, buttonSize = barButtonSize) }
+                        Control(Icons.Default.Close, R.string.components_close, mode.close, iconSize = barIconSize, buttonSize = barButtonSize)
                     }
                     Row(
                         Modifier.weight(1f).fillMaxWidth().padding(horizontal = 12.dp),
-                        horizontalArrangement = Arrangement.spacedBy(20.dp, Alignment.CenterHorizontally),
+                        horizontalArrangement = Arrangement.spacedBy(if (mode.fullScreen) 32.dp else 20.dp, Alignment.CenterHorizontally),
                         verticalAlignment = Alignment.CenterVertically,
                         content = transport,
                     )
@@ -731,29 +761,43 @@ internal fun MobilePlayerControls(
                                 externalPreviewMs = scrubPreviewMs,
                                 seek = seek,
                                 onDrag = { dragging = it; skipTarget = null; skipSeconds = 0 },
+                                fullScreen = mode.fullScreen,
                             )
                         } else {
                             liveButton()
-                            Text(quality?.label.orEmpty(), Modifier.weight(1f), color = Color.White,
-                                style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(
+                                quality?.label.orEmpty(),
+                                Modifier.weight(1f),
+                                color = Color.White,
+                                style = if (mode.fullScreen) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.labelSmall,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
                         }
                         if (!mode.fullScreen) {
                             Spacer(Modifier.width(4.dp))
                             if (toggleComments != null) Control(Icons.Default.ChatBubble, R.string.player_comments, {
                                 toggleComments(); interaction++
-                            }, active = comments)
+                            }, active = comments, iconSize = barIconSize, buttonSize = barButtonSize)
                             Control(Icons.Default.ClosedCaption, R.string.player_subtitles, {
                                 toggleSubtitles(); interaction++
-                            }, active = subtitles, iconSize = 22.dp)
-                            Control(Icons.Default.Settings, R.string.player_settings, ::openSettings)
+                            }, active = subtitles, iconSize = barCcIconSize, buttonSize = barButtonSize)
+                            Control(Icons.Default.Settings, R.string.player_settings, ::openSettings, iconSize = barIconSize, buttonSize = barButtonSize)
                         }
                         Control(
                             if (mode.fullScreen) Icons.Default.FullscreenExit else Icons.Default.Fullscreen,
                             if (mode.fullScreen) R.string.mobile_exit_fullscreen else R.string.mobile_fullscreen,
                             mode.toggleFullScreen,
+                            iconSize = barIconSize,
+                            buttonSize = barButtonSize,
                         )
                     }
-                    if (goLive != null) PlaybackProgress(mode.timeline, 0L, position)
+                    if (goLive != null) PlaybackProgress(
+                        mode.timeline,
+                        0L,
+                        position,
+                        modifier = if (mode.fullScreen) Modifier.padding(horizontal = 4.dp) else Modifier,
+                    )
                 }
             }
         }
@@ -773,7 +817,7 @@ private fun FullscreenClockText(modifier: Modifier = Modifier) {
         nowText,
         modifier = modifier,
         color = Color.White.copy(alpha = 0.9f),
-        style = MaterialTheme.typography.labelLarge,
+        style = MaterialTheme.typography.titleMedium,
         fontWeight = FontWeight.SemiBold,
     )
 }
@@ -869,7 +913,12 @@ private fun SkipSideOverlay(
 }
 
 @Composable
-private fun PlaybackProgress(timeline: LiveProgramTimeline?, duration: Long, position: () -> Long) {
+private fun PlaybackProgress(
+    timeline: LiveProgramTimeline?,
+    duration: Long,
+    position: () -> Long,
+    modifier: Modifier = Modifier,
+) {
     if (timeline == null && duration <= 0L) return
     val latestPosition by rememberUpdatedState(position)
     var progress by remember { mutableFloatStateOf(0f) }
@@ -880,7 +929,7 @@ private fun PlaybackProgress(timeline: LiveProgramTimeline?, duration: Long, pos
             delay(if (timeline != null) 5000L else 500L)
         }
     }
-    LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth().height(3.dp),
+    LinearProgressIndicator(progress = { progress }, modifier = modifier.fillMaxWidth().height(3.dp),
         trackColor = Color.White.copy(alpha = .32f))
 }
 
@@ -911,6 +960,7 @@ private fun RowScope.SeekBar(
     externalPreviewMs: Long?,
     seek: (Long) -> Unit,
     onDrag: (Boolean) -> Unit,
+    fullScreen: Boolean = false,
 ) {
     val latestPosition by rememberUpdatedState(position)
     val latestSeek by rememberUpdatedState(seek)
@@ -941,16 +991,35 @@ private fun RowScope.SeekBar(
     val displayedMs = dragMs ?: externalPreviewMs ?: pendingSeekMs ?: current
     val fraction = if (duration > 0L) (displayedMs.toFloat() / duration.toFloat()).coerceIn(0f, 1f) else 0f
     val active = isBarDragging || externalPreviewMs != null
-    val trackHeight by animateDpAsState(if (active) 7.dp else 4.dp, spring(stiffness = Spring.StiffnessMedium), label = "trackH")
-    val thumbRadius by animateDpAsState(if (active) 8.dp else 6.dp, spring(stiffness = Spring.StiffnessMedium), label = "thumbR")
+    val trackHeight by animateDpAsState(
+        when {
+            fullScreen && active -> 9.dp
+            fullScreen -> 5.dp
+            active -> 7.dp
+            else -> 4.dp
+        },
+        spring(stiffness = Spring.StiffnessMedium),
+        label = "trackH",
+    )
+    val thumbRadius by animateDpAsState(
+        when {
+            fullScreen && active -> 11.dp
+            fullScreen -> 8.dp
+            active -> 8.dp
+            else -> 6.dp
+        },
+        spring(stiffness = Spring.StiffnessMedium),
+        label = "thumbR",
+    )
     val activeColor = MaterialTheme.colorScheme.primary
+    val timeStyle = if (fullScreen) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.labelSmall
 
-    Text(clock(displayedMs), color = Color.White, style = MaterialTheme.typography.labelSmall)
+    Text(clock(displayedMs), color = Color.White, style = timeStyle)
     Box(
         modifier = Modifier
             .weight(1f)
-            .height(44.dp)
-            .padding(horizontal = 8.dp)
+            .height(if (fullScreen) 52.dp else 44.dp)
+            .padding(horizontal = if (fullScreen) 12.dp else 8.dp)
             .pointerInput(duration) {
                 if (duration <= 0L) return@pointerInput
                 detectTapGestures { offset ->
@@ -1021,7 +1090,7 @@ private fun RowScope.SeekBar(
             )
         }
     }
-    Text(clock(duration), color = Color.White, style = MaterialTheme.typography.labelSmall)
+    Text(clock(duration), color = Color.White, style = timeStyle)
 }
 
 internal fun clock(ms: Long): String {

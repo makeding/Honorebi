@@ -137,74 +137,29 @@ internal fun MobileWatchPanel(
                         verticalAlignment = Alignment.Top,
                     ) { gIdx ->
                         val gKey = groups.getOrNull(gIdx)
+                        val groupStations = grouped[gKey].orEmpty()
                         LazyColumn(Modifier.fillMaxSize()) {
-                            items(grouped[gKey].orEmpty(), key = { it.id }) { station ->
-                                val logo = logos.logoUrlFor(station)
-                                val active = station.id == channel?.id
-                                val present = station.programPresent
-                                ListItem(
-                                    modifier = Modifier.clickable(enabled = !active) { playback.enterLive(station) },
-                                    leadingContent = {
-                                        ChannelLogoBox(
-                                            logoUrl = logo,
-                                            isIptv = station.type.equals("IPTV", ignoreCase = true),
-                                            fallbackText = station.channelNumber,
-                                            width = 54.dp,
-                                            height = 31.dp,
-                                            cornerRadius = 4.dp,
-                                        )
-                                    },
-                                    overlineContent = { Text(station.name) },
-                                    headlineContent = {
-                                        DecoratedProgramText(
-                                            present?.let { decorateLiveProgramTitle(it.title, it, station.hasPaidProgram) }
-                                                ?: stringResource(R.string.appstrings_program_info_none)
-                                        )
-                                    },
-                                    supportingContent = {
-                                        val range = present?.let { mobileProgramTimeRange(it.startTime, it.endTime) }.orEmpty()
-                                        val next = station.programFollowing?.let { stringResource(R.string.home_ui_14) + " · " + it.title }
-                                        val line = listOfNotNull(range.takeIf { it.isNotEmpty() }, next).joinToString("  ")
-                                        if (line.isNotEmpty()) Text(line)
-                                    },
-                                    colors = ListItemDefaults.colors(containerColor = if (active) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface),
+                            items(groupStations, key = { it.id }) { station ->
+                                WatchChannelRow(
+                                    station = station,
+                                    logoUrl = logos.logoUrlFor(station),
+                                    active = station.id == channel?.id,
+                                    onClick = { playback.enterLive(station) },
                                 )
+                                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.22f))
                             }
                         }
                     }
                 } else {
                     LazyColumn(state = panel.channels) {
                         items(grouped[group].orEmpty(), key = { it.id }) { station ->
-                            val logo = logos.logoUrlFor(station)
-                            val active = station.id == channel?.id
-                            val present = station.programPresent
-                            ListItem(
-                                modifier = Modifier.clickable(enabled = !active) { playback.enterLive(station) },
-                                leadingContent = {
-                                    ChannelLogoBox(
-                                        logoUrl = logo,
-                                        isIptv = station.type.equals("IPTV", ignoreCase = true),
-                                        fallbackText = station.channelNumber,
-                                        width = 54.dp,
-                                        height = 31.dp,
-                                        cornerRadius = 4.dp,
-                                    )
-                                },
-                                overlineContent = { Text(station.name) },
-                                headlineContent = {
-                                    DecoratedProgramText(
-                                        present?.let { decorateLiveProgramTitle(it.title, it, station.hasPaidProgram) }
-                                            ?: stringResource(R.string.appstrings_program_info_none)
-                                    )
-                                },
-                                supportingContent = {
-                                    val range = present?.let { mobileProgramTimeRange(it.startTime, it.endTime) }.orEmpty()
-                                    val next = station.programFollowing?.let { stringResource(R.string.home_ui_14) + " · " + it.title }
-                                    val line = listOfNotNull(range.takeIf { it.isNotEmpty() }, next).joinToString("  ")
-                                    if (line.isNotEmpty()) Text(line)
-                                },
-                                colors = ListItemDefaults.colors(containerColor = if (active) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface),
+                            WatchChannelRow(
+                                station = station,
+                                logoUrl = logos.logoUrlFor(station),
+                                active = station.id == channel?.id,
+                                onClick = { playback.enterLive(station) },
                             )
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.22f))
                         }
                     }
                 }
@@ -560,6 +515,74 @@ internal fun MobileWatchPanel(
 /**
  * Mirrors HonomiTV Web `Watch/Panel.vue` `.watch-panel__navigation` bottom icon+label bar.
  */
+@Composable
+private fun WatchChannelRow(
+    station: Channel,
+    logoUrl: String,
+    active: Boolean,
+    onClick: () -> Unit,
+) {
+    val present = station.programPresent
+    val containerColor = if (active) {
+        MaterialTheme.colorScheme.secondaryContainer
+    } else {
+        MaterialTheme.colorScheme.surface
+    }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(containerColor)
+            .clickable(enabled = !active, onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        ChannelLogoBox(
+            logoUrl = logoUrl,
+            isIptv = station.type.equals("IPTV", ignoreCase = true),
+            fallbackText = station.channelNumber,
+            width = 56.dp,
+            height = 32.dp,
+            cornerRadius = 4.dp,
+        )
+        Spacer(Modifier.width(14.dp))
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(3.dp),
+        ) {
+            Text(
+                text = station.name,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            DecoratedProgramText(
+                text = present?.let { decorateLiveProgramTitle(it.title, it, station.hasPaidProgram) }
+                    ?: stringResource(R.string.appstrings_program_info_none),
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.Medium,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                preserveTrailingBadges = true,
+            )
+            val range = present?.let { mobileProgramTimeRange(it.startTime, it.endTime) }.orEmpty()
+            val next = station.programFollowing?.let { stringResource(R.string.home_ui_14) + " · " + it.title }
+            val line = listOfNotNull(range.takeIf { it.isNotEmpty() }, next).joinToString("  ")
+            if (line.isNotEmpty()) {
+                DecoratedProgramText(
+                    text = line,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    preserveTrailingBadges = true,
+                )
+            }
+        }
+    }
+}
+
 @Composable
 private fun WatchPanelBottomNavigation(
     tabs: List<Int>,
