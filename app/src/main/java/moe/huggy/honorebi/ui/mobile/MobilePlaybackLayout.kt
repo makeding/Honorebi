@@ -1,29 +1,42 @@
 package moe.huggy.honorebi.ui.mobile
 
+import android.graphics.Rect
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.lerp
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import com.beeregg2001.komorebi.MainActivity
 import com.beeregg2001.komorebi.data.model.Channel
 import com.beeregg2001.komorebi.data.model.RecordedProgram
 import com.beeregg2001.komorebi.media.session.PlaybackTarget
 import com.beeregg2001.komorebi.ui.live.LiveProgramTimeline
 import com.beeregg2001.komorebi.viewmodel.ChannelViewModel
+import kotlinx.coroutines.launch
 import moe.huggy.honorebi.ui.player.PlayerPresentationState
+import kotlin.math.roundToInt
 
 @Composable
 internal fun MobilePlaybackLayout(
@@ -35,6 +48,7 @@ internal fun MobilePlaybackLayout(
     osPip: Boolean,
     onRecording: (RecordedProgram) -> Unit,
     cast: ((Long) -> Unit)?,
+    onRevealCatalogue: (Boolean) -> Unit = {},
     player: @Composable () -> Unit,
 ) {
     val stations = remember(grouped) { grouped.values.flatten().distinctBy { it.id } }
@@ -43,8 +57,11 @@ internal fun MobilePlaybackLayout(
     val channel = stations.firstOrNull { it.id == live?.id } ?: live
     val program = (target as? PlaybackTarget.Recorded)?.program
     val view = LocalView.current
-    val window = LocalActivity.current?.window
+    val activity = LocalActivity.current
+    val window = activity?.window
+    val mainActivity = activity as? MainActivity
     val layoutDirection = LocalLayoutDirection.current
+    val density = LocalDensity.current
     val audio = target is PlaybackTarget.JellyfinAudio
     val mini = playback.isMiniPlayerMode && !osPip
     val logos by channels.channelLogoUrls.collectAsStateWithLifecycle()
@@ -56,42 +73,104 @@ internal fun MobilePlaybackLayout(
     // PiP also resizes the Activity. Keep explicit choices in the two app layouts independent.
     var wideExpanded by remember { mutableStateOf(true) }
     var tallExpanded by remember { mutableStateOf(false) }
+
+    val scope = rememberCoroutineScope()
+    val miniProgress = remember { Animatable(if (mini) 1f else 0f) }
+    var dragging by remember { mutableStateOf(false) }
+    LaunchedEffect(mini, osPip, dragging) {
+        if (osPip) {
+            dragging = false
+            miniProgress.snapTo(0f)
+        } else if (!dragging) {
+            miniProgress.animateTo(
+                targetValue = if (mini) 1f else 0f,
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioNoBouncy,
+                    stiffness = Spring.StiffnessMediumLow,
+                ),
+            )
+        }
+    }
+    val progress = if (osPip) 0f else miniProgress.value.coerceIn(0f, 1f)
+    val shouldRevealCatalogue = !osPip && (mini || progress > 0.001f)
+    LaunchedEffect(shouldRevealCatalogue) {
+        onRevealCatalogue(shouldRevealCatalogue)
+    }
+    DisposableEffect(mainActivity) {
+        onDispose { mainActivity?.updatePipSourceRectHint(null) }
+    }
+
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val landscapePhone = maxWidth > maxHeight && maxHeight < 600.dp
         val expanded = if (landscapePhone) wideExpanded else tallExpanded
         fun setExpanded(value: Boolean) {
             if (landscapePhone) wideExpanded = value else tallExpanded = value
         }
-        val full = !mini && (audio || expanded || osPip)
+        val full = !mini && (audio || expanded || osPip) && progress < 0.01f
         val split = !full && !mini && maxWidth >= 840.dp
         val inset = WindowInsets.safeDrawing.asPaddingValues()
-        val top = inset.calculateTopPadding()
-        val bottom = inset.calculateBottomPadding()
-        val bodyWidth = maxWidth - inset.calculateLeftPadding(layoutDirection) - inset.calculateRightPadding(layoutDirection)
-        val bodyHeight = maxHeight - top - bottom
-        val width = when {
+        val leftInset = inset.calculateLeftPadding(layoutDirection)
+        val rightInset = inset.calculateRightPadding(layoutDirection)
+        val topInset = inset.calculateTopPadding()
+        val bottomInset = inset.calculateBottomPadding()
+        val bodyWidth = (maxWidth - leftInset - rightInset).coerceAtLeast(0.dp)
+        val bodyHeight = (maxHeight - topInset - bottomInset).coerceAtLeast(0.dp)
+
+        // Expanded / normal geometry
+        val normalWidth = when {
             audio -> bodyWidth
-            full -> maxWidth
-            mini -> minOf((bodyWidth - 24.dp).coerceAtLeast(0.dp), (bodyWidth * .55f).coerceIn(192.dp, 244.dp))
+            osPip || expanded -> maxWidth
             split -> bodyWidth * .60f
             else -> bodyWidth
         }
-        val height = when {
-            audio && mini -> 76.dp
-            full -> maxHeight
-            mini -> width * 9 / 16
-            else -> minOf(width * 9 / 16, bodyHeight * if (split) .85f else .56f)
+        val normalHeight = when {
+            osPip || expanded -> maxHeight
+            audio -> bodyHeight
+            else -> minOf(normalWidth * 9 / 16, bodyHeight * if (split) .85f else .56f)
         }
+        val normalX = when {
+            osPip || expanded -> 0.dp
+            else -> leftInset
+        }
+        val normalY = when {
+            osPip || expanded -> 0.dp
+            split -> topInset + ((bodyHeight - normalHeight) / 2f).coerceAtLeast(0.dp)
+            else -> topInset
+        }
+
+        // Miniplayer geometry
+        val miniWidth = if (audio) bodyWidth else minOf((bodyWidth - 24.dp).coerceAtLeast(0.dp), (bodyWidth * .55f).coerceIn(192.dp, 244.dp))
+        val miniHeight = if (audio) 76.dp else miniWidth * 9 / 16
+        val miniBottomMargin = if (audio) (if (maxWidth < 600.dp) 80.dp else 0.dp) else (if (maxWidth < 600.dp) 92.dp else 12.dp)
+        val miniX = if (audio) leftInset else (maxWidth - rightInset - miniWidth - 12.dp).coerceAtLeast(leftInset)
+        val miniY = (maxHeight - bottomInset - miniHeight - miniBottomMargin).coerceAtLeast(topInset)
+
+        // Interpolated geometry between normal and miniplayer
+        val width = lerp(normalWidth, miniWidth, progress)
+        val height = lerp(normalHeight, miniHeight, progress)
+        val offsetX = lerp(normalX, miniX, progress)
+        val offsetY = lerp(normalY, miniY, progress)
+        val cornerRadius = lerp(0.dp, 12.dp, progress)
+        val elevation = lerp(0.dp, 8.dp, progress)
+
         val videoHeight = minOf(height, width * 9 / 16)
         val fontSize = (videoHeight * .065f).coerceIn(7.dp, 26.dp)
         val mode = MobilePlayerMode(
-            commentBasePx = with(LocalDensity.current) { fontSize.toPx() },
+            commentBasePx = with(density) { fontSize.toPx() },
             cast = cast, watch = watch, timeline = timeline,
             fullScreen = full, mini = mini, osPip = osPip,
             toggleFullScreen = { setExpanded(!expanded) },
             minimize = { playback.enterMiniPlayer() },
             expand = playback::exitMiniPlayer,
             close = { playback.leavePlayback() },
+            onDragProgress = { fraction ->
+                if (fraction == null) {
+                    dragging = false
+                } else {
+                    dragging = true
+                    scope.launch { miniProgress.snapTo(fraction.coerceIn(0f, 1f)) }
+                }
+            },
         )
         BackHandler(!osPip) {
             when {
@@ -114,29 +193,57 @@ internal fun MobilePlaybackLayout(
                 }
             }
         }
-        if (!mini) Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background))
-        if (!full && !mini) {
-            val panelModifier = Modifier.fillMaxSize().padding(inset).padding(
-                start = if (split) width else 0.dp,
-                top = if (split) 0.dp else height,
+        val backdropAlpha = (1f - progress * 1.25f).coerceIn(0f, 1f)
+        if (backdropAlpha > 0.001f) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .graphicsLayer { alpha = backdropAlpha }
+                    .background(MaterialTheme.colorScheme.background)
             )
+        }
+        val panelAlpha = (1f - progress * 1.6f).coerceIn(0f, 1f)
+        if (!full && !osPip && panelAlpha > 0.001f) {
+            val panelModifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    alpha = panelAlpha
+                    translationY = with(density) { (48.dp * progress).toPx() }
+                }
+                .padding(inset)
+                .padding(
+                    start = if (split) normalWidth else 0.dp,
+                    top = if (split) 0.dp else normalHeight,
+                )
             MobileWatchPanel(
                 panelModifier, panel, watch, target, channel, grouped, logos, channels, timeFormat,
                 canReserve, playback, onRecording,
             )
         }
         // Always one composition site for the media host, even during rotation and PiP.
-        val placement = when {
-            audio && mini -> Modifier.align(Alignment.BottomCenter).padding(inset).padding(bottom = if (maxWidth < 600.dp) 80.dp else 0.dp)
-            audio -> Modifier.fillMaxSize().padding(inset)
-            full -> Modifier.fillMaxSize()
-            mini -> Modifier.align(Alignment.BottomEnd).padding(inset)
-                .padding(end = 12.dp, bottom = if (maxWidth < 600.dp) 92.dp else 12.dp)
-            split -> Modifier.align(Alignment.CenterStart).padding(inset)
-            else -> Modifier.align(Alignment.TopStart).padding(inset)
-        }
-        Box(placement.size(width, height).background(Color.Black)
-            .then(if (full && !audio) Modifier else Modifier.consumeWindowInsets(inset))) {
+        val shape = RoundedCornerShape(cornerRadius)
+        Box(
+            Modifier
+                .offset {
+                    IntOffset(
+                        with(density) { offsetX.toPx() }.roundToInt(),
+                        with(density) { offsetY.toPx() }.roundToInt(),
+                    )
+                }
+                .size(width, height)
+                .shadow(elevation, shape, clip = false)
+                .clip(shape)
+                .background(Color.Black)
+                .onGloballyPositioned { coords ->
+                    if (!osPip && !audio) {
+                        val b = coords.boundsInWindow()
+                        mainActivity?.updatePipSourceRectHint(
+                            Rect(b.left.roundToInt(), b.top.roundToInt(), b.right.roundToInt(), b.bottom.roundToInt())
+                        )
+                    }
+                }
+                .then(if (full && !audio) Modifier else Modifier.consumeWindowInsets(inset))
+        ) {
             CompositionLocalProvider(LocalMobilePlayer provides mode) { player() }
         }
     }

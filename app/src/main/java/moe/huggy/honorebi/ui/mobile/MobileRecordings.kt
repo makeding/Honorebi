@@ -68,7 +68,7 @@ internal fun MobileRecordings(
     val channelId by vm.selectedChannelId.collectAsStateWithLifecycle()
     var weekday by rememberSaveable { mutableIntStateOf(0) }
     var category by rememberSaveable { mutableStateOf(selected) }
-    var detail by remember { mutableStateOf<RecordedProgram?>(null) }
+    val bookmarks by vm.mylistEntries.collectAsStateWithLifecycle()
     val categories = RecordCategory.entries.filter { caps.extras || it !in listOf(RecordCategory.MYLIST, RecordCategory.CAPTURES) }
     val heading = categories.map { stringResource(it.label) }
     fun select(c: RecordCategory) {
@@ -149,7 +149,34 @@ internal fun MobileRecordings(
                 val busy by vm.isMylistLoading.collectAsStateWithLifecycle()
                 if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
                 failure?.let { MobileError(it.message, vm::loadMylistPrograms) }
-                LazyColumn { items(mylist) { show -> ListItem(headlineContent = { Text(show.title) }, modifier = Modifier.clickable { detail = show }) } }
+                LazyColumn(
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    items(mylist, key = { it.id }) { show ->
+                        val playable = show.isPlayableForBrowse()
+                        ListItem(
+                            headlineContent = { Text(show.title, maxLines = 2, overflow = TextOverflow.Ellipsis) },
+                            supportingContent = {
+                                val meta = listOfNotNull(
+                                    show.channel?.name?.takeIf { it.isNotBlank() },
+                                    mobileTime(show.startTime).takeIf { it.isNotBlank() },
+                                ).joinToString(" · ")
+                                if (meta.isNotEmpty()) Text(meta, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            },
+                            trailingContent = {
+                                IconButton(onClick = {
+                                    vm.toggleMylist(show) { result ->
+                                        if (result.isSuccess) vm.loadMylistPrograms()
+                                    }
+                                }) {
+                                    Icon(Icons.Outlined.Delete, stringResource(R.string.appstrings_button_delete))
+                                }
+                            },
+                            modifier = Modifier.clickable(enabled = playable) { play(show) },
+                        )
+                    }
+                }
                 return@Column
             }
             else -> Unit
@@ -235,9 +262,12 @@ internal fun MobileRecordings(
                             }
                         }
                     }
+                    val playable = program.isPlayableForBrowse()
+                    val inMylist = bookmarks.any { it.id == program.id && it.type == "RecordedProgram" }
                     if (list) {
                         Surface(
-                            onClick = { detail = program },
+                            onClick = { if (playable) play(program) },
+                            enabled = playable,
                             shape = RoundedCornerShape(10.dp),
                             color = MaterialTheme.colorScheme.surfaceContainer,
                             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
@@ -282,10 +312,41 @@ internal fun MobileRecordings(
                                         maxLines = 1,
                                     )
                                 }
+                                if (caps.extras) {
+                                    IconButton(
+                                        onClick = { vm.toggleMylist(program) {} },
+                                        modifier = Modifier.size(36.dp),
+                                    ) {
+                                        Icon(
+                                            if (inMylist) Icons.Outlined.Check else Icons.Outlined.Add,
+                                            stringResource(R.string.video_category_mylist),
+                                            tint = if (inMylist) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                }
                             }
                         }
-                    } else Column(Modifier.clickable { detail = program }) {
-                        ThumbnailBox(Modifier.fillMaxWidth().aspectRatio(16f / 9f), RoundedCornerShape(8.dp))
+                    } else Column(Modifier.clickable(enabled = playable) { play(program) }) {
+                        Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f)) {
+                            ThumbnailBox(Modifier.fillMaxSize(), RoundedCornerShape(8.dp))
+                            if (caps.extras) {
+                                Surface(
+                                    onClick = { vm.toggleMylist(program) {} },
+                                    shape = RoundedCornerShape(6.dp),
+                                    color = Color.Black.copy(alpha = 0.62f),
+                                    modifier = Modifier.align(Alignment.TopEnd).padding(4.dp).size(28.dp),
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            if (inMylist) Icons.Outlined.Check else Icons.Outlined.Add,
+                                            stringResource(R.string.video_category_mylist),
+                                            tint = if (inMylist) MaterialTheme.colorScheme.primary else Color.White,
+                                            modifier = Modifier.size(16.dp),
+                                        )
+                                    }
+                                }
+                            }
+                        }
                         Text(
                             program.title,
                             modifier = Modifier.padding(top = 6.dp),
@@ -328,55 +389,6 @@ internal fun MobileRecordings(
                         else -> Unit
                     }
                 }
-            }
-        }
-    }
-    detail?.let { program ->
-        var failure by remember { mutableStateOf<String?>(null) }
-        val bookmarks by vm.mylistEntries.collectAsStateWithLifecycle()
-        val ch = program.channel
-        MobileDialog(program.title, { detail = null }) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                if (ch != null) {
-                    ChannelLogoBox(
-                        logoUrl = logos[ch.id].orEmpty(),
-                        isIptv = ch.type.equals("IPTV", ignoreCase = true),
-                        fallbackText = ch.channelNumber,
-                        width = 44.dp,
-                        height = 36.dp,
-                        cornerRadius = 3.dp,
-                    )
-                }
-                Column {
-                    ch?.let {
-                        Text(
-                            if (it.type.equals("IPTV", ignoreCase = true)) it.name else "Ch: ${it.channelNumber} ${it.name}",
-                            fontSize = 13.5.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    Text(mobileTime(program.startTime), fontSize = 12.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Button(enabled = program.isPlayableForBrowse(), onClick = { detail = null; play(program) }) { Text(stringResource(R.string.video_play)) }
-                if (caps.extras) TextButton(onClick = {
-                    vm.toggleMylist(program) { result ->
-                        failure = result.exceptionOrNull()?.let { userFacingFailure(it, "MYLIST").message }
-                        if (result.isSuccess && category == RecordCategory.MYLIST) vm.loadMylistPrograms()
-                    }
-                }) {
-                    Icon(if (bookmarks.any { it.id == program.id && it.type == "RecordedProgram" }) Icons.Outlined.Check else Icons.Outlined.Add, null)
-                    Text(stringResource(R.string.video_category_mylist))
-                }
-            }
-            failure?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-            if (program.description.isNotBlank()) {
-                Text(program.description, fontSize = 13.sp, lineHeight = 20.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            program.detail?.forEach { (label, value) ->
-                Text(label, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 6.dp))
-                Text(value, fontSize = 13.sp, lineHeight = 20.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }

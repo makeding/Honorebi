@@ -222,8 +222,12 @@ private fun MobileContent(
 
     // Keep the player outside the responsive layout: resizing only remeasures its Surface.
     val navigation = rememberSaveableStateHolder()
+    var revealCatalogue by remember { mutableStateOf(false) }
+    LaunchedEffect(playback.isPlaybackActive) {
+        if (!playback.isPlaybackActive) revealCatalogue = false
+    }
     Box(Modifier.fillMaxSize()) {
-        if (!isInOsPip && (!playback.isPlaybackActive || playback.isMiniPlayerMode)) {
+        if (!isInOsPip && (!playback.isPlaybackActive || playback.isMiniPlayerMode || revealCatalogue)) {
             navigation.SaveableStateProvider("catalogue") {
                 MobileScaffold(capabilities) { page, select ->
                     val logos by channels.channelLogoUrls.collectAsStateWithLifecycle()
@@ -322,7 +326,12 @@ private fun MobileContent(
                         }
                     }
                 } else null
-                MobilePlaybackLayout(playback, channels, onAir, timeFormat, capabilities.reservations, isInOsPip, ::playRecording, cast) {
+                MobilePlaybackLayout(
+                    playback, channels, onAir, timeFormat, capabilities.reservations, isInOsPip,
+                    onRecording = ::playRecording,
+                    cast = cast,
+                    onRevealCatalogue = { revealCatalogue = it },
+                ) {
                     KomorebiTheme(KomorebiTheme.theme) {
                         MainRootPlaybackHost(
                             state = root,

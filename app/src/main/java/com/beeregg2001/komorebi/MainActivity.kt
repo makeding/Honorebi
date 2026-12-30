@@ -10,6 +10,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.content.res.Configuration
+import android.graphics.Rect
 import android.graphics.drawable.Icon
 import android.os.Build
 import android.os.Bundle
@@ -102,6 +103,7 @@ class MainActivity : AppCompatActivity() {
     private var osPipAutoEnter = false
     private var osPipIsPlaying = false
     private var osPipCanSeek = false
+    private var pipSourceRectHint: Rect? = null
     private var pipTogglePlayPause: (() -> Unit)? = null
     private var pipSeekRelativeMs: ((Long) -> Unit)? = null
     private var lastInternalLaunchUptime = 0L
@@ -318,12 +320,20 @@ class MainActivity : AppCompatActivity() {
             .setAspectRatio(Rational(16, 9))
             .setActions(actions)
             .apply {
+                pipSourceRectHint?.takeIf { !it.isEmpty }?.let { setSourceRectHint(it) }
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                     setAutoEnterEnabled(osPipEligible && osPipAutoEnter && osPipIsPlaying)
                     setSeamlessResizeEnabled(true)
                 }
             }
             .build()
+    }
+
+    internal fun updatePipSourceRectHint(rect: Rect?) {
+        val normalized = rect?.takeIf { !it.isEmpty }
+        if (pipSourceRectHint == normalized) return
+        pipSourceRectHint = normalized
+        if (osPipEligible) updatePictureInPictureParams()
     }
 
     private fun setPipState(eligible: Boolean, autoEnter: Boolean, playing: Boolean, canSeek: Boolean) {

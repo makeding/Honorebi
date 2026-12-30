@@ -49,6 +49,7 @@ internal class MobilePlayerMode(
     val minimize: () -> Unit,
     val expand: () -> Unit,
     val close: () -> Unit,
+    val onDragProgress: (Float?) -> Unit = {},
 )
 
 internal val LocalMobilePlayer = compositionLocalOf<MobilePlayerMode?> { null }
@@ -182,12 +183,20 @@ internal fun MobilePlayerControls(
                 if (mode.fullScreen) return@pointerInput
                 val velocity = VelocityTracker()
                 var distance = 0f
+                val dragSpanPx = 260.dp.toPx()
                 detectVerticalDragGestures(
                     onDragStart = { distance = 0f; velocity.resetTracking() },
                     onVerticalDrag = { change, delta ->
                         distance += delta
                         velocity.addPosition(change.uptimeMillis, change.position)
+                        val fraction = if (currentMode.mini) {
+                            (1f + distance / dragSpanPx).coerceIn(0f, 1f)
+                        } else {
+                            (distance / dragSpanPx).coerceIn(0f, 1f)
+                        }
+                        currentMode.onDragProgress(fraction)
                     },
+                    onDragCancel = { currentMode.onDragProgress(null) },
                     onDragEnd = {
                         val speed = velocity.calculateVelocity().y
                         val threshold = if (mode.mini) 40.dp else 84.dp
@@ -199,6 +208,7 @@ internal fun MobilePlayerControls(
                                 distance > 0 -> currentMode.minimize()
                             }
                         }
+                        currentMode.onDragProgress(null)
                     },
                 )
             })
@@ -229,7 +239,14 @@ internal fun MobilePlayerControls(
             }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Control(Icons.Default.KeyboardArrowDown, R.string.mobile_minimize, mode.minimize)
-                if (logo.isNotBlank()) AsyncImage(logo, null, Modifier.padding(end = 8.dp).size(32.dp))
+                if (logo.isNotBlank()) ChannelLogoBox(
+                    logoUrl = logo,
+                    isIptv = false,
+                    width = 44.dp,
+                    height = 25.dp,
+                    cornerRadius = 3.dp,
+                    modifier = Modifier.padding(end = 8.dp),
+                )
                 Text(title, Modifier.weight(1f), color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 mode.cast?.let { send -> Control(Icons.Default.Cast, R.string.mobile_send, { send(position()) }) }
                 Control(Icons.Default.Close, R.string.components_close, mode.close)
