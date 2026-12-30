@@ -9,6 +9,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
@@ -94,13 +95,20 @@ internal fun MobileWatchPanel(
         if (channel != null || recorded != null) add(R.string.guide_comments)
     }
     val selected = panel.selected.coerceAtMost(tabs.lastIndex)
+    val pagerState = rememberSyncedPagerState(tabs.size, selected) { panel.selected = it }
     Column(modifier) {
-        if (tabs.size > 1) PrimaryTabRow(selectedTabIndex = selected) {
+        if (tabs.size > 1) PrimaryTabRow(selectedTabIndex = pagerState.currentPage.coerceAtMost(tabs.lastIndex)) {
             tabs.forEachIndexed { index, label ->
-                Tab(selected == index, onClick = { panel.selected = index }, text = { Text(stringResource(label)) })
+                Tab(pagerState.currentPage == index, onClick = { panel.selected = index }, text = { Text(stringResource(label)) })
             }
         }
-        when (tabs[selected]) {
+        HorizontalPager(
+            state = pagerState,
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+            verticalAlignment = Alignment.Top,
+        ) { page ->
+            Column(Modifier.fillMaxSize()) {
+        when (tabs[page]) {
             R.string.video_info_channel -> {
                 val groups = grouped.keys.toList()
                 val group = panel.group?.takeIf { it in grouped }
@@ -448,6 +456,8 @@ internal fun MobileWatchPanel(
                 } else if (target is PlaybackTarget.Smb) {
                     item { Text(target.item.name, fontSize = 19.sp, fontWeight = FontWeight.Bold) }
                 }
+            }
+        }
             }
         }
     }

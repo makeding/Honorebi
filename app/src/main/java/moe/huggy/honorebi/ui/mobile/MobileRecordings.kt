@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.verticalScroll
@@ -96,9 +97,25 @@ internal fun MobileRecordings(
     val recovery by vm.recoveryVersion.collectAsStateWithLifecycle()
     LaunchedEffect(recovery) { if (recovery > 0) vm.refreshIndexesAfterRecovery() }
     Column(Modifier.fillMaxSize()) {
-        ChoiceStrip(heading, categories.indexOf(category)) {
+        val selectedIndex = categories.indexOf(category).coerceAtLeast(0)
+        val pagerState = rememberSyncedPagerState(categories.size, selectedIndex) { page ->
+            val target = categories[page]
+            if (target != category) select(target)
+        }
+        ChoiceStrip(heading, pagerState.currentPage) {
             select(categories[it])
         }
+        HorizontalPager(
+            state = pagerState,
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+            verticalAlignment = Alignment.Top,
+        ) { page ->
+            val pageCategory = categories[page]
+            if (pageCategory != category) {
+                Box(Modifier.fillMaxSize())
+                return@HorizontalPager
+            }
+            Column(Modifier.fillMaxSize()) {
         if (category == RecordCategory.CAPTURES) {
             MobileCaptures(vm)
             return@Column
@@ -540,6 +557,8 @@ internal fun MobileRecordings(
                         else -> Unit
                     }
                 }
+            }
+        }
             }
         }
     }

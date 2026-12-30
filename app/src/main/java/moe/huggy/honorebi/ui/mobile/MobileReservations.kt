@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.verticalScroll
@@ -67,21 +68,29 @@ internal fun MobileReservations(
         onClick = { if (tab == 2) vm.refreshToruRanking() else vm.refreshAll() },
     )
     Column(Modifier.fillMaxSize()) {
-        ChoiceStrip(labels, tab) { tab = it }
+        val pagerState = rememberSyncedPagerState(labels.size, tab) { tab = it }
+        ChoiceStrip(labels, pagerState.currentPage) { tab = it }
         if (pending || busy || rankLoading) LinearProgressIndicator(Modifier.fillMaxWidth())
-        val failure = when (tab) { 0 -> error?.message; 1 -> ruleError?.message; else -> rankError }
-        if (failure != null) MobileError(failure) { if (tab == 2) vm.refreshToruRanking() else vm.refreshAll() }
-        if (ranking && tab == 2) {
+        HorizontalPager(
+            state = pagerState,
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+            verticalAlignment = Alignment.Top,
+        ) { page ->
+            Column(Modifier.fillMaxSize()) {
+        val failure = when (page) { 0 -> error?.message; 1 -> ruleError?.message; else -> rankError }
+        if (failure != null) MobileError(failure) { if (page == 2) vm.refreshToruRanking() else vm.refreshAll() }
+        if (ranking && page == 2) {
             val filters = ToruRankingFilterOption.entries
             ChoiceStrip(filters.map { it.genre ?: it.channelType ?: stringResource(R.string.mobile_all) }, rankFilter.ordinal) {
                 vm.selectToruRankingFilter(filters[it])
             }
         }
         LazyColumn(
+            modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            when (tab) {
+            when (page) {
                 0 -> items(items, key = { it.id }) { item ->
                     val isIptv = item.channel.type.equals("IPTV", ignoreCase = true)
                     val isConflict = item.recordingAvailability in listOf("Partial", "Partially", "None", "Unavailable")
@@ -259,8 +268,10 @@ internal fun MobileReservations(
                 }
             }
             if (!busy && !pending && !rankLoading && failure == null &&
-                when (tab) { 0 -> items.isEmpty(); 1 -> rules.isEmpty(); else -> ranked.isEmpty() }
+                when (page) { 0 -> items.isEmpty(); 1 -> rules.isEmpty(); else -> ranked.isEmpty() }
             ) item { Text(stringResource(R.string.mobile_empty), Modifier.padding(20.dp)) }
+        }
+            }
         }
     }
     editing?.let { item ->

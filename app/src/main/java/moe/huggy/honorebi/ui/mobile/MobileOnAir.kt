@@ -152,34 +152,34 @@ internal fun MobileOnAirScreen(
         ) {
             weekdays.forEachIndexed { dayIndex, dayLabel ->
                 val daySeries = seriesByWeekday.getOrElse(dayIndex) { emptyList() }
-                val headerAccent = when (dayIndex) {
-                    5 -> Color(0xFF42A5F5) // Saturday
-                    6 -> Color(0xFFEF5350) // Sunday
-                    else -> MaterialTheme.colorScheme.onSurface
-                }
+                val dayColor = com.beeregg2001.komorebi.ui.onair.OnAirWeekdayColors[dayIndex % com.beeregg2001.komorebi.ui.onair.OnAirWeekdayColors.size]
                 Column(
                     Modifier.width(164.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Surface(
                         shape = RoundedCornerShape(8.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        color = dayColor,
                     ) {
                         Row(
-                            Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
+                            Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 7.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(
                                 dayLabel,
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.Bold,
-                                color = headerAccent,
+                                color = Color.White,
                                 modifier = Modifier.weight(1f),
                             )
                             Text(
-                                "${daySeries.size}件",
+                                stringResource(R.string.onair_item_count, daySeries.size),
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontWeight = FontWeight.Medium,
+                                color = Color.White.copy(alpha = 0.95f),
+                                modifier = Modifier
+                                    .background(Color.Black.copy(alpha = 0.22f), RoundedCornerShape(4.dp))
+                                    .padding(horizontal = 6.dp, vertical = 2.dp),
                             )
                         }
                     }

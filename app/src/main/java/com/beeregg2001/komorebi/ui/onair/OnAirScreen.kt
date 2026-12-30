@@ -74,7 +74,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 private val JST: ZoneId = ZoneId.of("Asia/Tokyo")
 
 // HonomiTV の放送中グリッドに合わせた曜日ごとのカラー。
-private val weekdayColors = listOf(
+internal val OnAirWeekdayColors = listOf(
     Color(0xFFE76F51), // 月
     Color(0xFFE9A23B), // 火
     Color(0xFF84A83F), // 水
@@ -639,7 +639,7 @@ fun OnAirScreen(
                                             DayHeader(
                                                 label = weekdays[day],
                                                 count = if (isLoading && state.series.isEmpty()) -1 else daySeries.size,
-                                                color = weekdayColors[day % weekdayColors.size],
+                                                color = OnAirWeekdayColors[day % OnAirWeekdayColors.size],
                                                 highlighted = day == state.selectedWeekday,
                                                 attention = currentSeason && daySeries.any { isOnAirSeriesInAttentionWindow(it, nowJst) },
                                                 focusRequester = headerFocus.getValue(day),
