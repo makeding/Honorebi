@@ -31,6 +31,7 @@ fun RecordNavigationPane(
     isOverlay: Boolean,
     navPaneFocusRequester: FocusRequester,
     ticketManager: FocusTicketManager,
+    onOfflineSelect: (() -> Unit)? = null,
     // ★追加: ペインから右に戻る際の外部ロジック
     onRightKeyFromNav: () -> Unit = {},
     modifier: Modifier = Modifier
@@ -75,6 +76,16 @@ fun RecordNavigationPane(
                     onRightKey = onRightKeyFromNav
                 )
                 Spacer(modifier = Modifier.height(8.dp))
+            }
+            if (onOfflineSelect != null) {
+                Surface(onClick = onOfflineSelect, modifier = Modifier.fillMaxWidth().height(48.dp).padding(horizontal = 12.dp),
+                    colors = ClickableSurfaceDefaults.colors(containerColor = Color.Transparent, focusedContainerColor = colors.textPrimary,
+                        contentColor = colors.textPrimary, focusedContentColor = if (colors.isDark) Color.Black else Color.White),
+                    shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(8.dp))) {
+                    Row(Modifier.fillMaxSize().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(stringResource(com.beeregg2001.komorebi.R.string.offline_tv_title), fontSize = 15.sp)
+                    }
+                }
             }
         }
     }

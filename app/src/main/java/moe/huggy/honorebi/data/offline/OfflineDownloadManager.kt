@@ -1,0 +1,86 @@
+package moe.huggy.honorebi.data.offline
+
+import android.content.Context
+import androidx.work.Constraints
+import androidx.work.ExistingWorkPolicy
+import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkManager
+import androidx.work.workDataOf
+import dagger.hilt.android.qualifiers.ApplicationContext
+import java.util.UUID
+import javax.inject.Inject
+import javax.inject.Singleton
+
+@Singleton
+class OfflineDownloadManager @Inject constructor(
+    @ApplicationContext private val context: Context,
+    val store: OfflineDownloadStore,
+) {
+    private val files = OfflineGenerationStore(context)
+    private val work = WorkManager.getInstance(context)
+
+    @Synchronized fun enqueue(server: String, profile: String, videoId: Int, fileHash: String, quality: String, title: String, programJson: String, meteredApproved: Boolean = false): String {
+        check(canEnqueue(store.items.value, server, profile, videoId))
+        val (generation, _) = files.create()
+        val item = OfflineDownload(UUID.randomUUID().toString(), server.trimEnd('/'), profile, videoId, fileHash, quality, title, generation, OfflineDownloadState.WAITING, meteredApproved = meteredApproved, programJson = programJson)
+        store.put(item)
+        schedule(item.id)
+        return item.id
+    }
+
+    @Synchronized fun resume(id: String, meteredApproved: Boolean = false) {
+        val item = store.items.value.first { it.id == id }
+        check(item.state in setOf(OfflineDownloadState.FAILED, OfflineDownloadState.CANCELLED, OfflineDownloadState.PAUSED_METERED))
+        files.delete(item.generation)
+        val (generation, _) = files.create()
+        store.put(item.copy(generation = generation, state = OfflineDownloadState.WAITING, bytes = 0, error = "", meteredApproved = meteredApproved))
+        schedule(id)
+    }
+
+    @Synchronized fun cancel(id: String) {
+        store.update(id) { it.copy(state = OfflineDownloadState.CANCELLED) }
+        work.cancelUniqueWork(workName(id))
+    }
+
+    @Synchronized fun delete(id: String) {
+        val item = store.items.value.first { it.id == id }
+        check(item.state !in pendingStates)
+        store.remove(id)
+        files.delete(item.generation)
+    }
+
+    @Synchronized fun setAllowMetered(allow: Boolean) {
+        store.allowMetered = allow
+        if (!allow) return
+        store.items.value.filter { it.state == OfflineDownloadState.PAUSED_METERED }.forEach { item ->
+            val (generation, _) = files.create()
+            val updated = store.update(item.id) {
+                if (it.generation == item.generation && it.state == OfflineDownloadState.PAUSED_METERED)
+                    it.copy(generation = generation, state = OfflineDownloadState.WAITING, bytes = 0, error = "")
+                else it
+            }
+            if (updated?.generation == generation) {
+                work.cancelUniqueWork(workName(item.id))
+                files.delete(item.generation)
+                schedule(item.id)
+            } else files.delete(generation)
+        }
+    }
+
+    private fun schedule(id: String) {
+        val request = OneTimeWorkRequestBuilder<OfflineDownloadWorker>()
+            .setInputData(workDataOf("id" to id))
+            .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+            .build()
+        work.enqueueUniqueWork(workName(id), ExistingWorkPolicy.REPLACE, request)
+    }
+
+    private fun workName(id: String) = "offline-download-$id"
+    companion object {
+        val activeStates = setOf(OfflineDownloadState.WAITING, OfflineDownloadState.DOWNLOADING, OfflineDownloadState.FINALIZING)
+        val pendingStates = activeStates + OfflineDownloadState.PAUSED_METERED
+        fun canEnqueue(items: List<OfflineDownload>, server: String, profile: String, videoId: Int): Boolean =
+            items.none { it.server == server.trimEnd('/') && it.profile == profile && it.videoId == videoId && it.state in pendingStates }
+    }
+}

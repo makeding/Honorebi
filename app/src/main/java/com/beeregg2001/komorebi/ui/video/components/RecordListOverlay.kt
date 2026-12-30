@@ -53,6 +53,7 @@ fun RecordListOverlay(
     isNavOverlayVisible: Boolean,
     paneTransitionState: MutableTransitionState<Boolean>,
     hasContent: Boolean,
+    onOfflineSelect: (() -> Unit)? = null,
     onCategorySelect: (RecordCategory) -> Unit,
     onGenreSelect: (String?) -> Unit,
     onChannelSelect: (String?) -> Unit,
@@ -120,6 +121,7 @@ fun RecordListOverlay(
                 isOverlay = true,
                 navPaneFocusRequester = focuses.navPane,
                 ticketManager = ticketManager,
+                onOfflineSelect = onOfflineSelect,
                 onRightKeyFromNav = onRightKeyFromNav, // ★
                 modifier = Modifier
                     .fillMaxWidth()
@@ -263,6 +265,7 @@ fun RecordListOverlay(
                 isOverlay = false,
                 navPaneFocusRequester = focuses.navPane,
                 ticketManager = ticketManager,
+                onOfflineSelect = onOfflineSelect,
                 onRightKeyFromNav = onRightKeyFromNav, // ★
                 modifier = Modifier
                     .fillMaxWidth()

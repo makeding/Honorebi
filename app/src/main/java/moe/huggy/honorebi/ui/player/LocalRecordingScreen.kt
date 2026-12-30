@@ -6,6 +6,7 @@ import android.view.KeyEvent
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -40,6 +41,7 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import moe.huggy.honorebi.media.local.LocalRecording
 import moe.huggy.honorebi.ui.input.RemoteDialog
 import moe.huggy.honorebi.ui.input.isConfirmOrNumpadEnter
@@ -118,10 +120,16 @@ internal fun LocalRecordingScreen(
         captions.seek()
         player.seekTo(it)
     }
-    RecordedRawMmtsSeekEffects(player, recording, activeSeek, scheduler, state, { activeSeek = it }, ::scheduleSeek, {})
+    if (!recording.isOfflineHls) {
+        RecordedRawMmtsSeekEffects(player, recording, activeSeek, scheduler, state, { activeSeek = it }, ::scheduleSeek, {})
+    }
     fun seek(ms: Long) {
         if (!player.isCurrentMediaItemSeekable || duration <= 0L) return
         val target = ms.coerceIn(0L, duration)
+        if (recording.isOfflineHls) {
+            player.seekTo(target)
+            return
+        }
         state.pendingSeekPositionMs = target
         scheduler.request(target)
         scheduleSeek()
@@ -227,19 +235,35 @@ internal fun LocalRecordingScreen(
                 val focus = remember { FocusRequester() }
                 RemoteDialog(onDismissRequest = close) {
                     LaunchedEffect(Unit) { focus.safeRequestFocus() }
-                    ThemedDialogSurface(width = 580.dp) {
-                        Text(title)
-                        if (info) {
-                            broadcastTime?.let { Text(it) }
-                            Text(event?.description.orEmpty(), Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()))
-                            if (title != recording.name) Text(recording.name)
-                        } else {
-                            Button(onClick = { state.isSubtitleEnabled = !state.isSubtitleEnabled }) {
-                                Text(stringResource(R.string.player_subtitles) + if (state.isSubtitleEnabled) " ✓" else "")
-                            }
+                    val scroll = rememberScrollState()
+                    ThemedDialogSurface(width = 580.dp, modifier = Modifier.onPreviewKeyEvent {
+                        val key = it.nativeKeyEvent
+                        if (!info || key.action != KeyEvent.ACTION_DOWN) return@onPreviewKeyEvent false
+                        val delta = when (key.keyCode) {
+                            KeyEvent.KEYCODE_DPAD_UP -> -scroll.viewportSize / 2f
+                            KeyEvent.KEYCODE_DPAD_DOWN -> scroll.viewportSize / 2f
+                            else -> return@onPreviewKeyEvent false
                         }
-                        Button(onClick = close, modifier = Modifier.focusRequester(focus)) {
-                            Text(stringResource(R.string.components_close))
+                        scope.launch { scroll.animateScrollBy(delta) }
+                        true
+                    }) {
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Column(Modifier.weight(1f, fill = false).verticalScroll(scroll),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text(title)
+                                if (info) {
+                                    broadcastTime?.let { Text(it) }
+                                    event?.description?.takeIf { it.isNotBlank() }?.let { Text(it) }
+                                    if (title != recording.name) Text(recording.name)
+                                } else {
+                                    Button(onClick = { state.isSubtitleEnabled = !state.isSubtitleEnabled }) {
+                                        Text(stringResource(R.string.player_subtitles) + if (state.isSubtitleEnabled) " ✓" else "")
+                                    }
+                                }
+                            }
+                            Button(onClick = close, modifier = Modifier.focusRequester(focus)) {
+                                Text(stringResource(R.string.components_close))
+                            }
                         }
                     }
                 }

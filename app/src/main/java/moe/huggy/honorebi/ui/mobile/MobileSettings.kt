@@ -49,6 +49,7 @@ internal fun MobileSettings(
     onSaved: () -> Unit,
 ) {
     val theme = KomorebiTheme.theme
+    val offlineMetered = LocalOfflineMeteredSetting.current
     var editing by rememberSaveable { mutableStateOf<String?>(null) }
     val backend by settings.backendType.collectAsStateWithLifecycle()
     val features by settings.deepTvFeatureSettings.collectAsStateWithLifecycle()
@@ -91,6 +92,10 @@ internal fun MobileSettings(
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Text(profile.name, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+            if (offlineMetered != null) {
+                ListItem(headlineContent = { Text(stringResource(R.string.mobile_offline_allow_metered)) },
+                    trailingContent = { Switch(checked = offlineMetered.first, onCheckedChange = offlineMetered.second) })
+            }
             Surface(
                 shape = RoundedCornerShape(10.dp),
                 color = MaterialTheme.colorScheme.surfaceContainer,

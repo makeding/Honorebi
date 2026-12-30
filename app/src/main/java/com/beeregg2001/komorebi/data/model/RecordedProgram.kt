@@ -129,6 +129,7 @@ data class RecordedVideo(
     @SerializedName("cm_sections") val cmSections: List<CmSection>? = null,
     /** Local-only source text for preserving named chapter markers during playback. */
     val chapterText: String? = null,
+    @SerializedName("file_hash") val fileHash: String? = null,
 )
 
 data class ThumbnailInfo(

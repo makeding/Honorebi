@@ -39,6 +39,7 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.VideoLibrary
 import androidx.compose.material3.Text
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.tv.material3.Button
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
@@ -105,6 +106,7 @@ fun RecordListScreen(
     customTitle: String? = null,
     onProgramClick: (RecordedProgram, Double?) -> Unit,
     onBack: () -> Unit,
+    onOfflineSelect: (() -> Unit)? = null,
     isFromVideoTabSearch: Boolean = false,
     isReturningFromPlayer: Boolean = false,
     lastPlayedProgramId: Int? = null,
@@ -136,6 +138,9 @@ fun RecordListScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(24.dp)
             ) {
+                if (onOfflineSelect != null) {
+                    Button(onClick = onOfflineSelect) { Text(stringResource(R.string.offline_tv_title)) }
+                }
                 CircularProgressIndicator(
                     color = colors.accent,
                     modifier = Modifier.size(64.dp),
@@ -1004,6 +1009,7 @@ fun RecordListScreen(
                     isNavOverlayVisible = isNavOverlayVisible,
                     paneTransitionState = paneTransitionState,
                     hasContent = hasContent,
+                    onOfflineSelect = onOfflineSelect,
                     onCategorySelect = handleCategorySelect,
                     onGenreSelect = { viewModel.updateGenre(it) },
                     onChannelSelect = { viewModel.updateChannel(it) },

@@ -1,5 +1,7 @@
 package moe.huggy.honorebi.ui.mobile
 
+import com.beeregg2001.komorebi.ui.components.isRecordingInProgress
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -11,6 +13,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -372,6 +375,7 @@ internal fun MobileWatchPanel(
                             val records: RecordViewModel = hiltViewModel()
                             val mylistEntries by records.mylistEntries.collectAsStateWithLifecycle()
                             val inMylist = mylistEntries.any { it.id == recorded.id && it.type == "RecordedProgram" }
+                            val download = LocalOfflineDownload.current
                             Column(
                                 Modifier.padding(top = 6.dp),
                                 verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -408,6 +412,13 @@ internal fun MobileWatchPanel(
                                         if (inMylist) "マイリストに追加済み" else "マイリストに追加",
                                         fontSize = 12.5.sp,
                                     )
+                                }
+                                if (download != null && !recorded.isRecordingInProgress()) {
+                                    FilledTonalButton(onClick = { download(recorded) }) {
+                                        Icon(Icons.Outlined.Download, contentDescription = null, modifier = Modifier.size(16.dp))
+                                        Spacer(Modifier.width(6.dp))
+                                        Text(stringResource(R.string.mobile_offline_download), fontSize = 12.5.sp)
+                                    }
                                 }
                             }
                         },

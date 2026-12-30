@@ -16,6 +16,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -87,6 +89,7 @@ fun MainRootBackground(
     onSendInternalMediaAction: ((MediaTransportAction) -> Unit)? = null,
     isProfileGateLocked: Boolean = false,
     activeProfile: UserProfile? = null,
+    activeProfileId: String,
     activeProfileAvatarFile: File? = null,
     showProfileSwitcher: Boolean = activeProfile != null,
 ) {
@@ -97,6 +100,24 @@ fun MainRootBackground(
     }
 
     val context = LocalContext.current
+    val offlineManager = remember(context) {
+        dagger.hilt.android.EntryPointAccessors.fromApplication(context.applicationContext, OfflineTvEntryPoint::class.java).offlineDownloads()
+    }
+    val offlineItems by offlineManager.store.items.collectAsStateWithLifecycle()
+    val exclusion by settingsViewModel.nhkExclusionState.collectAsStateWithLifecycle()
+    val offlineVideos = if (!isProfileGateLocked && exclusion.isLoaded) offlineItems.mapNotNull { item ->
+        if (item.profile != activeProfileId || item.state != moe.huggy.honorebi.data.offline.OfflineDownloadState.COMPLETED) return@mapNotNull null
+        val program = offlineProgram(item) ?: return@mapNotNull null
+        val playlist = moe.huggy.honorebi.data.offline.OfflineGenerationStore(context).directory(item.generation).resolve("playlist.m3u8")
+        if (!playlist.isFile || settingsViewModel.nhkExclusionRepository.isExcluded(program)) null else item to program
+    } else emptyList()
+    var showOfflineVideos by remember { mutableStateOf(false) }
+    if (showOfflineVideos && offlineVideos.isNotEmpty()) {
+        OfflineTvVideos(offlineVideos, onDismiss = { showOfflineVideos = false }) { recording ->
+            showOfflineVideos = false
+            state.playbackState.enterLocalFile(recording)
+        }
+    }
     val scope = rememberCoroutineScope()
     val onAirInitialFocusRequester = remember { FocusRequester() }
     val jellyfinLibraryViewModel: JellyfinLibraryViewModel? =
@@ -128,6 +149,7 @@ fun MainRootBackground(
                         customTitle = (state.activeSubScreen as? RootSubScreen.RecordList)?.seriesTitle,
                         onProgramClick = ::openRecording,
                         onBack = { state.closeRecordings { recordViewModel.searchRecordings("") } },
+                        onOfflineSelect = if (offlineVideos.isNotEmpty()) ({ showOfflineVideos = true }) else null,
                         isReturningFromPlayer = state.playbackState.returnState.isReturningFromPlayer,
                         lastPlayedProgramId = state.playbackState.returnState.lastPlayedRecordingId,
                         onReturnFocusConsumed = { state.playbackState.returnState.isReturningFromPlayer = false },

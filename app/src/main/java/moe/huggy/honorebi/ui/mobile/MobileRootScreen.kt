@@ -3,6 +3,7 @@
 package moe.huggy.honorebi.ui.mobile
 
 import android.widget.Toast
+import android.net.Uri
 import com.beeregg2001.komorebi.data.BackgroundPlaybackMode
 import com.beeregg2001.komorebi.data.model.Channel
 import com.beeregg2001.komorebi.data.model.RecordedProgram
@@ -32,6 +33,17 @@ import com.beeregg2001.komorebi.ui.theme.KomorebiTheme
 import com.beeregg2001.komorebi.viewmodel.*
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import com.beeregg2001.komorebi.common.UrlBuilder
+import moe.huggy.honorebi.viewmodel.OfflineDownloadsViewModel
+import moe.huggy.honorebi.data.offline.OfflineDownload
+import moe.huggy.honorebi.data.offline.OfflineDownloadManager
+import moe.huggy.honorebi.data.offline.OfflineGenerationStore
+import moe.huggy.honorebi.data.offline.OfflineNetworkPolicy
+import moe.huggy.honorebi.media.local.LocalRecording
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import moe.huggy.honorebi.viewmodel.PlaybackOpenResolver
 import moe.huggy.honorebi.viewmodel.PlaybackOpenResult
 import moe.huggy.honorebi.viewmodel.resolveFile
@@ -125,6 +137,33 @@ private fun MobileContent(
     }
     val capabilities = settings.mobileCapabilities.collectAsStateWithLifecycle(initialValue = null).value ?: return
     val context = LocalContext.current
+    val offline: OfflineDownloadsViewModel = hiltViewModel()
+    val manager = offline.manager
+    val downloads by manager.store.items.collectAsStateWithLifecycle()
+    val allowMetered by manager.store.allowMeteredFlow.collectAsStateWithLifecycle()
+    val offlineError by offline.error.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
+    val policy = remember(context) { OfflineNetworkPolicy(context) }
+    val exclusionState by settings.nhkExclusionState.collectAsStateWithLifecycle()
+    var downloadProgram by remember { mutableStateOf<RecordedProgram?>(null) }
+    var resumeDownload by remember { mutableStateOf<OfflineDownload?>(null) }
+    val ip by settings.konomiIp.collectAsStateWithLifecycle()
+    val port by settings.konomiPort.collectAsStateWithLifecycle()
+    val server = UrlBuilder.formatBaseUrl(ip, port, "https")
+    val visibleDownloads = remember(downloads, profile.id, exclusionState) {
+        downloads.filter { it.profile == profile.id && exclusionState.isLoaded &&
+            !settings.nhkExclusionRepository.isExcluded(offline.program(it.programJson)) }
+    }
+    fun playOffline(item: OfflineDownload) {
+        scope.launch {
+            settings.nhkExclusionRepository.state.first { it.isLoaded }
+            val program = offline.program(item.programJson)
+            val playlist = OfflineGenerationStore(context).directory(item.generation).resolve("playlist.m3u8")
+            if (item.profile == profile.id && !settings.nhkExclusionRepository.isExcluded(program) && playlist.isFile) {
+                playback.enterLocalFile(LocalRecording(Uri.fromFile(playlist), item.title, isOfflineHls = true, offlineProgram = program))
+            } else if (!playlist.isFile) offline.showError(context.getString(R.string.local_bs4k_open_error))
+        }
+    }
     val revision by settings.dataRefreshRevision.collectAsStateWithLifecycle()
     val wake = rememberAppWakeState(channels::setAppAwake)
     var physicalRecovery by remember { mutableStateOf(false) }
@@ -195,30 +234,32 @@ private fun MobileContent(
         }
     }
     val recordings: RecordViewModel? = if (available) hiltViewModel() else null
-    LaunchedEffect(deepLinkRequests, recordings) {
-            val resolver = recordings?.let { PlaybackOpenResolver(channels, it, settings.nhkExclusionRepository) }
-            merge(deepLinkRequests, remoteOpens).collectLatest { request ->
-                if (request is PlaybackOpenRequest.Castable && resolver == null) return@collectLatest
-                val token = playback.session.beginPlaybackOpenIntent()
-                val result = when (request) {
-                    is PlaybackOpenRequest.LocalFile -> request.resolveFile(context)
-                    is PlaybackOpenRequest.Castable -> requireNotNull(resolver).resolve(request)
-                }
-                if (!playback.session.completePlaybackOpenIntent(token)) return@collectLatest
-                when (result) {
-                    is PlaybackOpenResult.LocalFile -> playback.enterLocalFile(result.recording)
-                    is PlaybackOpenResult.Live -> if (!result.channel.id.startsWith("tif:")) playLive(result.channel)
-                    is PlaybackOpenResult.Recording -> {
-                        if (!playback.session.beginRecordedSwitch(result.program, result.positionMs, PlaybackSwitchReason.RemoteOpen)) {
-                            playback.enterRecorded(result.program, result.positionMs)
-                        } else playback.exitMiniPlayer()
-                    }
-                    is PlaybackOpenResult.Failed -> root.showToast(
-                        playbackOpenFailureToast(context.getString(playbackOpenFailureMessage(request)), result.code)
-                    )
-                    PlaybackOpenResult.Excluded -> Unit
+    val currentRecordings by rememberUpdatedState(recordings)
+    LaunchedEffect(deepLinkRequests, remoteOpens) {
+        merge(deepLinkRequests, remoteOpens).collectLatest { request ->
+            val token = playback.session.beginPlaybackOpenIntent()
+            val result = when (request) {
+                is PlaybackOpenRequest.LocalFile -> request.resolveFile(context)
+                is PlaybackOpenRequest.Castable -> {
+                    val ready = snapshotFlow { currentRecordings }.filterNotNull().first()
+                    PlaybackOpenResolver(channels, ready, settings.nhkExclusionRepository).resolve(request)
                 }
             }
+            if (!playback.session.completePlaybackOpenIntent(token)) return@collectLatest
+            when (result) {
+                is PlaybackOpenResult.LocalFile -> playback.enterLocalFile(result.recording)
+                is PlaybackOpenResult.Live -> if (!result.channel.id.startsWith("tif:")) playLive(result.channel)
+                is PlaybackOpenResult.Recording -> {
+                    if (!playback.session.beginRecordedSwitch(result.program, result.positionMs, PlaybackSwitchReason.RemoteOpen)) {
+                        playback.enterRecorded(result.program, result.positionMs)
+                    } else playback.exitMiniPlayer()
+                }
+                is PlaybackOpenResult.Failed -> root.showToast(
+                    playbackOpenFailureToast(context.getString(playbackOpenFailureMessage(request)), result.code)
+                )
+                PlaybackOpenResult.Excluded -> Unit
+            }
+        }
     }
     LaunchedEffect(root.toastTick) {
         if (!isInOsPip) root.toastMessage?.let { Toast.makeText(context, it, Toast.LENGTH_SHORT).show() }
@@ -230,6 +271,11 @@ private fun MobileContent(
     LaunchedEffect(playback.isPlaybackActive) {
         if (!playback.isPlaybackActive) revealCatalogue = false
     }
+    CompositionLocalProvider(
+        LocalOfflineDownload provides if (capabilities.honomi) ({ program: RecordedProgram -> downloadProgram = program }) else null,
+        LocalOfflineMeteredSetting provides (allowMetered to manager::setAllowMetered),
+        LocalOfflineActiveCount provides visibleDownloads.count { it.state in OfflineDownloadManager.activeStates },
+    ) {
     Box(Modifier.fillMaxSize()) {
         if (!isInOsPip && (!playback.isPlaybackActive || playback.isMiniPlayerMode || revealCatalogue)) {
             navigation.SaveableStateProvider("catalogue") {
@@ -237,6 +283,12 @@ private fun MobileContent(
                     val logos by channels.channelLogoUrls.collectAsStateWithLifecycle()
                     val pinnedIds by channels.pinnedChannelIds.collectAsStateWithLifecycle()
                     when {
+                        page == MobileDestination.OFFLINE -> MobileOfflineList(
+                            visibleDownloads, ::playOffline,
+                            onDelete = { manager.delete(it.id) }, onCancel = { manager.cancel(it.id) },
+                            onContinue = { if (policy.isMetered() && !allowMetered) resumeDownload = it else manager.resume(it.id) },
+                            allowMetered = allowMetered, onAllowMetered = manager::setAllowMetered,
+                        )
                         page == MobileDestination.SETTINGS -> MobileSettings(settings, profile, network) { select(MobileDestination.HOME) }
                         page == MobileDestination.LIBRARY -> MobileLibrary(capabilities, settings, profile, playback)
                         page == MobileDestination.REMOTE -> MobileRemote(stations = onAir.values.flatten(), openLocal = receive)
@@ -369,5 +421,25 @@ private fun MobileContent(
             text = { MobileRemote(request, onAir.values.flatten(), receive) },
             confirmButton = { TextButton(onClick = { sendTarget = null }) { Text(stringResource(R.string.components_close)) } },
         )
+    }
+    downloadProgram?.let { program ->
+        MobileOfflineDownloadDialog(program, policy.isMetered(), allowMetered,
+            onDismiss = { downloadProgram = null },
+            onStart = { quality, approved ->
+                offline.start(server, profile.id, program, quality, approved)
+                downloadProgram = null
+            })
+    }
+    resumeDownload?.let { item ->
+        AlertDialog(onDismissRequest = { resumeDownload = null },
+            title = { Text(stringResource(R.string.mobile_offline_metered_title)) },
+            text = { Text(stringResource(R.string.mobile_offline_metered_message)) },
+            confirmButton = { TextButton(onClick = { manager.resume(item.id, true); resumeDownload = null }) { Text(stringResource(R.string.mobile_offline_continue)) } },
+            dismissButton = { TextButton(onClick = { resumeDownload = null }) { Text(stringResource(android.R.string.cancel)) } })
+    }
+    offlineError?.let { message ->
+        AlertDialog(onDismissRequest = offline::dismissError, title = { Text(stringResource(R.string.mobile_offline_failed)) },
+            text = { Text(message) }, confirmButton = { TextButton(onClick = offline::dismissError) { Text(stringResource(android.R.string.ok)) } })
+    }
     }
 }

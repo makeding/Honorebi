@@ -22,7 +22,12 @@ internal fun isLocalRecording(name: String, mimeType: String?): Boolean =
         mimeType in mmtsTypes && '.' !in name
 
 /** A transient Android read grant, never a server recording id or a history entry. */
-class LocalRecording internal constructor(val uri: Uri, val name: String) {
+class LocalRecording internal constructor(
+    val uri: Uri,
+    val name: String,
+    val isOfflineHls: Boolean = false,
+    val offlineProgram: com.beeregg2001.komorebi.data.model.RecordedProgram? = null,
+) {
     private val current = MutableStateFlow<B60EventInfo?>(null)
     val program = current.asStateFlow()
 

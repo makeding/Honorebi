@@ -23,6 +23,6 @@ class OfflineGenerationStore(context: Context) {
 
     fun delete(id: String) {
         val directory = directory(id)
-        check(!directory.exists() || directory.deleteRecursively())
+        check(!directory.exists() || directory.deleteRecursively() || !directory.exists())
     }
 }

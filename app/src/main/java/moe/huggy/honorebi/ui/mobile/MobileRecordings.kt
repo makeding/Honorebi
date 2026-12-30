@@ -45,6 +45,7 @@ import com.beeregg2001.komorebi.common.UrlBuilder
 import com.beeregg2001.komorebi.common.userFacingFailure
 import com.beeregg2001.komorebi.ui.components.DecoratedProgramText
 import com.beeregg2001.komorebi.ui.components.isPlayableForBrowse
+import com.beeregg2001.komorebi.ui.components.isRecordingInProgress
 import com.beeregg2001.komorebi.ui.components.recordedThumbnailModel
 import com.beeregg2001.komorebi.ui.video.components.label
 import moe.huggy.honorebi.data.BackendCapabilities
@@ -70,6 +71,7 @@ internal fun MobileRecordings(
     var weekday by rememberSaveable { mutableIntStateOf(0) }
     var category by rememberSaveable { mutableStateOf(selected) }
     val bookmarks by vm.mylistEntries.collectAsStateWithLifecycle()
+    val download = LocalOfflineDownload.current
     val categories = RecordCategory.entries.filter { caps.extras || it !in listOf(RecordCategory.MYLIST, RecordCategory.CAPTURES) }
     val heading = categories.map { stringResource(it.label) }
     fun select(c: RecordCategory) {
@@ -432,6 +434,11 @@ internal fun MobileRecordings(
                                         )
                                     }
                                 }
+                                if (download != null && !program.isRecordingInProgress()) {
+                                    IconButton(onClick = { download(program) }, modifier = Modifier.size(36.dp)) {
+                                        Icon(Icons.Outlined.Download, stringResource(R.string.mobile_offline_download))
+                                    }
+                                }
                             }
                         }
                     } else Column(Modifier.clickable(enabled = playable) { play(program) }) {
@@ -451,6 +458,19 @@ internal fun MobileRecordings(
                                             tint = if (inMylist) MaterialTheme.colorScheme.primary else Color.White,
                                             modifier = Modifier.size(16.dp),
                                         )
+                                    }
+                                }
+                            }
+                            if (download != null && !program.isRecordingInProgress()) {
+                                Surface(
+                                    onClick = { download(program) },
+                                    shape = RoundedCornerShape(6.dp),
+                                    color = Color.Black.copy(alpha = 0.62f),
+                                    modifier = Modifier.align(Alignment.TopStart).padding(4.dp).size(28.dp),
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(Icons.Outlined.Download, stringResource(R.string.mobile_offline_download),
+                                            tint = Color.White, modifier = Modifier.size(16.dp))
                                     }
                                 }
                             }

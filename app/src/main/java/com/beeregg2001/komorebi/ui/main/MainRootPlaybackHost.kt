@@ -85,6 +85,9 @@ fun MainRootPlaybackHost(
     if (!exclusion.isLoaded || when (target) {
             is PlaybackTarget.Live -> settingsViewModel.nhkExclusionRepository.isExcluded(target.channel)
             is PlaybackTarget.Recorded -> settingsViewModel.nhkExclusionRepository.isExcluded(target.program)
+            is PlaybackTarget.LocalFile -> target.recording.offlineProgram?.let {
+                settingsViewModel.nhkExclusionRepository.isExcluded(it)
+            } ?: false
             else -> false
         }) return
     // Keep MediaRouter2 route discovery alive for the whole playback session.

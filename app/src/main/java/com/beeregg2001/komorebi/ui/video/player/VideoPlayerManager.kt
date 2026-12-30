@@ -164,7 +164,7 @@ fun rememberManagedExoPlayer(
     val isEdcbDirect = localRecording == null && backendType == "EDCB" && edcbPlayMethod == "DIRECT"
     val isRecordingChasePlayback =
         program?.isRecording == true || program?.recordedVideo?.status.equals("Recording", ignoreCase = true)
-    val isRawMmtsPlayback = localRecording != null ||
+    val isRawMmtsPlayback = (localRecording != null && !localRecording.isOfflineHls) ||
         (program?.requiresRawMmtsPlayback == true && vs.currentQuality.isRawMmts)
     val isOriginalMpegTsPlayback = RecordedMpegTsPassthroughPolicy.shouldUseTsReadEx(
         containerFormat = program?.recordedVideo?.containerFormat,
@@ -383,8 +383,10 @@ fun rememberManagedExoPlayer(
             assController = assController,
         )
 
-        val mediaSourceFactory = if (localRecording != null) {
+        val mediaSourceFactory = if (localRecording != null && !localRecording.isOfflineHls) {
             androidx.media3.exoplayer.source.ProgressiveMediaSource.Factory(dataSourceFactory, customExtractorsFactory)
+        } else if (localRecording?.isOfflineHls == true) {
+            DefaultMediaSourceFactory(dataSourceFactory)
         } else {
             DefaultMediaSourceFactory(dataSourceFactory, customExtractorsFactory)
                 .setLoadErrorHandlingPolicy(HonomiLikeHlsLoadErrorHandlingPolicy(isNetworkAvailable))

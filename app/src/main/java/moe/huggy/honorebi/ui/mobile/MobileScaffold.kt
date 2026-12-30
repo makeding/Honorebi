@@ -11,6 +11,7 @@ import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Cast
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material.icons.outlined.Download
 import androidx.compose.ui.Alignment
 import moe.huggy.honorebi.data.BackendCapabilities
 import androidx.compose.material.icons.outlined.Home
@@ -66,6 +67,7 @@ internal class MobileTopBarActions {
 }
 
 private val LocalMobileTopBarActions = staticCompositionLocalOf<MobileTopBarActions?> { null }
+internal val LocalOfflineActiveCount = staticCompositionLocalOf { 0 }
 
 @Composable
 internal fun RegisterMobileRefresh(enabled: Boolean, onClick: () -> Unit) {
@@ -100,6 +102,7 @@ internal enum class MobileDestination(@StringRes val title: Int, val icon: Image
     RECORDINGS(R.string.onair_recordings, Icons.Outlined.VideoLibrary),
     ON_AIR(R.string.home_tab_on_air, Icons.Outlined.CalendarToday),
     LIBRARY(R.string.mobile_library, Icons.Outlined.Folder),
+    OFFLINE(R.string.mobile_offline_download, Icons.Outlined.Download),
     RESERVATIONS(R.string.mobile_schedule, Icons.Outlined.Schedule),
     REMOTE(R.string.mobile_remote, Icons.Outlined.Cast),
     SETTINGS(R.string.appstrings_settings_title, Icons.Outlined.Settings),
@@ -121,6 +124,7 @@ internal fun MobileScaffold(
     var selected by rememberSaveable { mutableStateOf(initial) }
     var parent by rememberSaveable { mutableStateOf(initial) }
     val auxiliary = listOfNotNull(
+        MobileDestination.OFFLINE,
         MobileDestination.ON_AIR.takeIf { capabilities.extras },
         MobileDestination.RESERVATIONS.takeIf { capabilities.reservations },
         MobileDestination.REMOTE.takeIf { capabilities.honomi },
@@ -137,6 +141,7 @@ internal fun MobileScaffold(
     fun back() { selected = if (selected in auxiliary && parent in tabs) parent else initial }
     val pages = rememberSaveableStateHolder()
     val topBarActions = remember { MobileTopBarActions() }
+    val offlineActiveCount = LocalOfflineActiveCount.current
     val openDisplay = LocalOpenExternalDisplay.current
     val switchProfile = LocalSwitchProfile.current
     BackHandler(selected != initial || (selected in auxiliary && parent in tabs)) { back() }
@@ -196,11 +201,16 @@ internal fun MobileScaffold(
                             Icon(Icons.Outlined.Refresh, stringResource(R.string.appstrings_button_retry))
                         }
                     }
+                    IconButton(onClick = { open(MobileDestination.OFFLINE) }) {
+                        BadgedBox(badge = { if (offlineActiveCount > 0) Badge { Text(offlineActiveCount.toString()) } }) {
+                            Icon(Icons.Outlined.Download, stringResource(R.string.mobile_offline_download))
+                        }
+                    }
                     if (rail) {
                         if (switchProfile != null) IconButton(onClick = switchProfile) {
                             Icon(Icons.Outlined.AccountCircle, stringResource(R.string.profile_settings_switch))
                         }
-                        auxiliary.filterNot { it == selected }.forEach { page ->
+                        auxiliary.filterNot { it == selected || it == MobileDestination.OFFLINE }.forEach { page ->
                             IconButton(onClick = { open(page) }) { Icon(page.icon, stringResource(page.title)) }
                         }
                     } else {

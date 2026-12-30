@@ -768,6 +768,7 @@ fun MainRootScreen(
                                     hasPendingHomeIntent = { latestHomeIntentVersion() != navController.handledHomeIntentVersion },
                                     systemPlaybackIsPlaying = systemPlaybackIsPlaying,
                                     isProfileGateLocked = profileUiState.isGateLocked,
+                                    activeProfileId = profileUiState.activeProfile.id,
                                     activeProfile = if (profileUiState.profiles.size > 1 || profileUiState.activeProfile.isGuest) {
                                         profileUiState.activeProfile
                                     } else {
@@ -858,18 +859,31 @@ fun MainRootScreen(
                             !isStartupProfileGateBlocking
                         ) {
                             val localRecordedCount by recordViewModel.localRecordedCount.collectAsStateWithLifecycle()
+                            val offlineStore = remember(context) {
+                                dagger.hilt.android.EntryPointAccessors.fromApplication(context.applicationContext, OfflineTvEntryPoint::class.java).offlineDownloads().store
+                            }
+                            val offlineItems by offlineStore.items.collectAsStateWithLifecycle()
+                            val offlineExclusion by settingsViewModel.nhkExclusionState.collectAsStateWithLifecycle()
                             val hasOfflineCache = remember(
                                 groupedChannels,
                                 watchHistory,
                                 recentRecordings,
                                 lastChannels,
                                 localRecordedCount,
+                                offlineItems,
+                                offlineExclusion,
+                                profileUiState.activeProfile.id,
                             ) {
                                 groupedChannels.isNotEmpty() ||
                                     watchHistory.isNotEmpty() ||
                                     recentRecordings.isNotEmpty() ||
                                     lastChannels.isNotEmpty() ||
-                                    localRecordedCount > 0
+                                    localRecordedCount > 0 || offlineExclusion.isLoaded && offlineItems.any { item ->
+                                        item.profile == profileUiState.activeProfile.id &&
+                                            item.state == moe.huggy.honorebi.data.offline.OfflineDownloadState.COMPLETED &&
+                                            offlineProgram(item)?.let { !settingsViewModel.nhkExclusionRepository.isExcluded(it) } == true &&
+                                            moe.huggy.honorebi.data.offline.OfflineGenerationStore(context).directory(item.generation).resolve("playlist.m3u8").isFile
+                                    }
                             }
 
                             OfflineGuideScreen(
