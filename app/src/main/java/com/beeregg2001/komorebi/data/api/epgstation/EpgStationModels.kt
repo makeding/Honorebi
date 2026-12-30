@@ -291,6 +291,7 @@ data class EpgStationRecordedTsConfig(
 
 data class EpgStationStreamModeItem(
     val name: String = "",
+    val isUnconverted: Boolean = false,
 )
 
 /**

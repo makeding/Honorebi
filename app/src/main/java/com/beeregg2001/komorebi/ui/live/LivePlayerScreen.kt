@@ -346,7 +346,11 @@ fun LivePlayerScreen(
         ps.currentQuality.value
     }
 
-    val currentLiveQualityStr by settingsViewModel.liveQuality.collectAsStateWithLifecycle()
+    val savedLiveQuality by settingsViewModel.liveQuality.collectAsStateWithLifecycle()
+    val preferOriginalMpegTs by settingsViewModel.preferOriginalMpegTs.collectAsStateWithLifecycle()
+    val currentLiveQualityStr = if (ps.currentStreamSource == StreamSource.EPGSTATION && preferOriginalMpegTs == "ON") {
+        availableQualities.firstOrNull { it.isRawTs }?.value ?: savedLiveQuality
+    } else savedLiveQuality
     val dualQuality = ps.dualRightChannel?.let {
         liveSlotQuality(availableQualities, it, currentLiveQualityStr, ps.currentStreamSource)
     }
