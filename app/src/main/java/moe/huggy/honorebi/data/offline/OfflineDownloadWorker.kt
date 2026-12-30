@@ -25,6 +25,9 @@ import okhttp3.Request
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import java.io.IOException
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 @HiltWorker
 class OfflineDownloadWorker @AssistedInject constructor(
@@ -40,8 +43,11 @@ class OfflineDownloadWorker @AssistedInject constructor(
         val id = inputData.getString("id") ?: return@withContext Result.failure()
         val item = store.items.value.firstOrNull { it.id == id } ?: return@withContext Result.success()
         if (item.state !in OfflineDownloadManager.activeStates && item.state != OfflineDownloadState.PAUSED_METERED) return@withContext Result.success()
+        locks.computeIfAbsent(id) { Mutex() }.withLock {
         val policy = OfflineNetworkPolicy(context)
         val files = OfflineGenerationStore(context)
+        val directory = files.directory(item.generation)
+        check(directory.isDirectory || directory.mkdirs())
         val connectivity = context.getSystemService(ConnectivityManager::class.java)
         val cancellation = coroutineContext[Job]!!.invokeOnCompletion(onCancelling = true, invokeImmediately = true) { cause ->
             if (cause != null) call?.cancel()
@@ -52,7 +58,6 @@ class OfflineDownloadWorker @AssistedInject constructor(
             if (permitted) null else if (capabilities != null || policy.requiresApproval())
                 OfflineDownloadState.PAUSED_METERED else OfflineDownloadState.WAITING
         }, cancelRequest = { call?.cancel() })
-        var complete = false
         try {
             if (item.state != OfflineDownloadState.WAITING || !files.directory(item.generation).isDirectory) {
                 check(files.directory(item.generation).isDirectory || files.directory(item.generation).mkdir())
@@ -107,7 +112,6 @@ class OfflineDownloadWorker @AssistedInject constructor(
                 val current = store.update(id) { if (it.state == OfflineDownloadState.DOWNLOADING && it.generation == item.generation) it.copy(state = OfflineDownloadState.FINALIZING) else it }
                 check(current?.state == OfflineDownloadState.FINALIZING && current.generation == item.generation)
                 val old = store.complete(id, result.sizeBytes)
-                complete = true
                 old.forEach { files.delete(it.generation) }
             }
             Result.success()
@@ -129,7 +133,10 @@ class OfflineDownloadWorker @AssistedInject constructor(
             call = null
             cancellation.dispose()
         }
+        }
     }
+
+    private companion object { val locks = ConcurrentHashMap<String, Mutex>() }
 
     private fun saveThumbnail(item: OfflineDownload, files: OfflineGenerationStore, policy: OfflineNetworkPolicy) {
         if (!policy.canTransfer(store.allowMetered, item.meteredApproved)) return

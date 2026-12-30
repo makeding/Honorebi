@@ -42,7 +42,7 @@ internal fun offlineStatus(items: List<OfflineDownload>, videoId: Int): OfflineD
         ?: items.firstOrNull { it.videoId == videoId && it.state == OfflineDownloadState.COMPLETED }?.state
 
 private val OFFLINE_QUALITY_CHOICES = listOf(
-    "copy" to "オリジナル (無変換)",
+    "copy" to "copy",
     "1080p-60fps" to "1080p (60fps)",
     "1080p" to "1080p",
     "810p" to "810p",
@@ -53,8 +53,8 @@ private val OFFLINE_QUALITY_CHOICES = listOf(
     "240p" to "240p",
 )
 
-private fun formatOfflineQualityLabel(raw: String): String {
-    if (raw == "copy") return "オリジナル"
+private fun formatOfflineQualityLabel(raw: String, original: String): String {
+    if (raw == "copy") return original
     return raw.replace("-hevc", " · HEVC").replace("-24fps", " · 24fps").replace("-60fps", " (60fps)")
 }
 
@@ -142,7 +142,8 @@ internal fun MobileOfflineDownloadDialog(
                         }
                     }
                     var expanded by remember { mutableStateOf(false) }
-                    val selectedLabel = OFFLINE_QUALITY_CHOICES.firstOrNull { it.first == quality }?.second ?: quality
+                    val selectedLabel = if (quality == "copy") stringResource(R.string.mobile_offline_original_copy)
+                        else OFFLINE_QUALITY_CHOICES.firstOrNull { it.first == quality }?.second ?: quality
                     Box {
                         Surface(
                             onClick = { expanded = true },
@@ -155,7 +156,7 @@ internal fun MobileOfflineDownloadDialog(
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Column(Modifier.weight(1f)) {
-                                    Text("画質", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text(stringResource(R.string.mobile_offline_quality), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     Text(selectedLabel, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
                                 }
                                 Icon(Icons.Outlined.ArrowDropDown, null)
@@ -164,7 +165,7 @@ internal fun MobileOfflineDownloadDialog(
                         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
                             OFFLINE_QUALITY_CHOICES.forEach { (value, label) ->
                                 DropdownMenuItem(
-                                    text = { Text(label) },
+                                    text = { Text(if (value == "copy") stringResource(R.string.mobile_offline_original_copy) else label) },
                                     trailingIcon = { if (value == quality) Icon(Icons.Outlined.Check, null) },
                                     onClick = { quality = value; expanded = false },
                                 )
@@ -196,8 +197,8 @@ internal fun MobileOfflineDownloadDialog(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Column(Modifier.weight(1f)) {
-                            Text("HEVC (省データ)", style = MaterialTheme.typography.bodyMedium)
-                            Text("容量を 50〜70% 削減", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(stringResource(R.string.mobile_offline_hevc), style = MaterialTheme.typography.bodyMedium)
+                            Text(stringResource(R.string.mobile_offline_hevc_savings), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         Switch(checked = hevc && canHevc, onCheckedChange = { hevc = it }, enabled = canHevc)
                     }
@@ -205,7 +206,7 @@ internal fun MobileOfflineDownloadDialog(
                         Modifier.fillMaxWidth().clickable(enabled = canFps24) { fps24 = !fps24 },
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text("24fps モード", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                        Text(stringResource(R.string.mobile_offline_24fps), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
                         Switch(checked = fps24 && canFps24, onCheckedChange = { fps24 = it }, enabled = canFps24)
                     }
                 }
@@ -264,7 +265,7 @@ internal fun MobileOfflineList(
                     }
                     if (completed.isNotEmpty()) {
                         Text(
-                            "保存済み ${completed.size}件 · 合計 ${formatOfflineBytes(totalBytes)}",
+                            stringResource(R.string.mobile_offline_saved_total, completed.size, formatOfflineBytes(totalBytes)),
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -372,7 +373,7 @@ internal fun MobileOfflineList(
                                 overflow = TextOverflow.Ellipsis,
                             )
                             Text(
-                                "${formatOfflineQualityLabel(item.quality)} · ${formatOfflineBytes(item.bytes)}",
+                                "${formatOfflineQualityLabel(item.quality, stringResource(R.string.mobile_offline_original))} · ${formatOfflineBytes(item.bytes)}",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,

@@ -1,11 +1,30 @@
 <resources>
-    <string name="mobile_offline_notification_title">通知を許可</string><string name="mobile_offline_notification_denied">ダウンロード通知が表示されません。設定で通知を許可してください。</string>
-    <string name="mobile_offline_pause">一時停止</string><string name="mobile_offline_paused_manual">一時停止中（再開時は最初から）</string><string name="mobile_offline_progress">約 %1$d%% · 残り約 %2$d 分</string>
+    <string name="mobile_offline_original_copy">オリジナル (無変換)</string>
+    <string name="mobile_offline_original">オリジナル</string>
+    <string name="mobile_offline_quality">画質</string>
+    <string name="mobile_offline_hevc">HEVC (省データ)</string>
+    <string name="mobile_offline_hevc_savings" formatted="false">容量を 50〜70% 削減</string>
+    <string name="mobile_offline_24fps">24fps モード</string>
+    <string name="mobile_offline_saved_total">保存済み %1$d 件 · 合計 %2$s</string>
+    <string name="mobile_offline_notification_title">通知を許可</string>
+    <string name="mobile_offline_notification_denied">ダウンロード通知が表示されません。設定で通知を許可してください。</string>
+    <string name="mobile_offline_pause">一時停止</string>
+    <string name="mobile_offline_paused_manual">一時停止中</string>
+    <string name="mobile_offline_progress">約 %1$d%% · 残り約 %2$d 分</string>
     <string name="mobile_offline_download">オフライン保存</string>
     <string name="mobile_offline_allow_metered">モバイル・従量制通信でも確認せず保存する</string>
     <string name="mobile_offline_play">再生</string>
     <string name="mobile_offline_continue">続行</string>
-    <string name="mobile_offline_empty">保存済みの動画はありません</string><string name="mobile_offline_retry_hint">接続を確認して再試行してください</string><string name="mobile_offline_estimated">推定サイズ: 約 %1$d MB</string>
-    <string name="mobile_offline_metered_title">モバイル・従量制通信で保存</string><string name="mobile_offline_metered_message">モバイルデータ通信などの料金が発生する場合があります。続行しますか？</string>
-    <string name="mobile_offline_waiting">待機中</string><string name="mobile_offline_downloading">保存中</string><string name="mobile_offline_finalizing">完了処理中</string><string name="mobile_offline_completed">保存済み</string><string name="mobile_offline_failed">失敗</string><string name="mobile_offline_cancelled">キャンセル済み</string><string name="mobile_offline_paused">モバイル・従量制通信のため一時停止</string>
+    <string name="mobile_offline_empty">保存済みの動画はありません</string>
+    <string name="mobile_offline_retry_hint">接続を確認して再試行してください</string>
+    <string name="mobile_offline_estimated">推定サイズ: 約 %1$d MB</string>
+    <string name="mobile_offline_metered_title">モバイル・従量制通信で保存</string>
+    <string name="mobile_offline_metered_message">モバイルデータ通信などの料金が発生する場合があります。続行しますか？</string>
+    <string name="mobile_offline_waiting">待機中</string>
+    <string name="mobile_offline_downloading">保存中</string>
+    <string name="mobile_offline_finalizing">完了処理中</string>
+    <string name="mobile_offline_completed">保存済み</string>
+    <string name="mobile_offline_failed">失敗</string>
+    <string name="mobile_offline_cancelled">キャンセル済み</string>
+    <string name="mobile_offline_paused">モバイル・従量制通信のため一時停止</string>
 </resources>
