@@ -180,14 +180,20 @@ internal fun MobilePlaybackLayout(
                 else -> mode.minimize()
             }
         }
-        DisposableEffect(view, window, full, audio, osPip) {
+        val isDarkTheme = com.beeregg2001.komorebi.ui.theme.KomorebiTheme.colors.isDark
+        val videoAtTop = !mini && !audio && !osPip && !split
+        DisposableEffect(view, window, full, audio, osPip, videoAtTop, isDarkTheme) {
             val bars = window?.let { WindowCompat.getInsetsController(it, view) }
             val previous = bars?.systemBarsBehavior
+            if (videoAtTop || (full && !audio && !osPip)) {
+                bars?.isAppearanceLightStatusBars = false
+            }
             if (full && !audio && !osPip) {
                 bars?.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
                 bars?.hide(WindowInsetsCompat.Type.systemBars())
             }
             onDispose {
+                bars?.isAppearanceLightStatusBars = !isDarkTheme
                 if (full && !audio && !osPip) {
                     bars?.show(WindowInsetsCompat.Type.systemBars())
                     if (previous != null) bars.systemBarsBehavior = previous
@@ -200,8 +206,18 @@ internal fun MobilePlaybackLayout(
                 Modifier
                     .fillMaxSize()
                     .graphicsLayer { alpha = backdropAlpha }
-                    .background(MaterialTheme.colorScheme.background)
+                    .background(if (full && !audio) Color.Black else MaterialTheme.colorScheme.background)
             )
+            if (videoAtTop && !full && topInset > 0.dp) {
+                // Seamless pure-black status bar / punch-hole strip above portrait video like YouTube/Bilibili.
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(topInset)
+                        .graphicsLayer { alpha = backdropAlpha }
+                        .background(Color.Black)
+                )
+            }
         }
         val panelAlpha = (1f - progress * 1.6f).coerceIn(0f, 1f)
         if (!full && !osPip && panelAlpha > 0.001f) {

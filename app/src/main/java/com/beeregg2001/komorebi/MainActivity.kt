@@ -20,6 +20,7 @@ import android.util.Log
 import android.util.Rational
 import android.view.KeyEvent
 import android.view.MotionEvent
+import android.view.WindowManager
 import android.annotation.SuppressLint
 import androidx.appcompat.app.AppCompatActivity
 import androidx.activity.compose.setContent
@@ -167,6 +168,15 @@ class MainActivity : AppCompatActivity() {
             val transparent = SystemBarStyle.auto(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
             enableEdgeToEdge(statusBarStyle = transparent, navigationBarStyle = transparent)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) window.isNavigationBarContrastEnforced = false
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                window.attributes = window.attributes.apply {
+                    layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+                }
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                window.attributes = window.attributes.apply {
+                    layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+                }
+            }
         }
         tvPromptHandled = savedInstanceState?.getBoolean("tvPromptHandled") == true
         showTvPrompt = savedInstanceState?.getBoolean("showTvPrompt") == true
