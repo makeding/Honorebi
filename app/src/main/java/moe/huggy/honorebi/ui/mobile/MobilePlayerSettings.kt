@@ -12,6 +12,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -27,6 +28,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.font.FontWeight
@@ -53,12 +55,26 @@ internal data class MobileSettingsOption(
     val onSelect: () -> Unit,
 )
 
+internal enum class MobileSettingsSubPage {
+    MAIN,
+    QUALITY,
+    SOURCE,
+    SPEED,
+    AUDIO,
+    SUBTITLES,
+    LCROP,
+    DATA_BROADCASTING,
+    CHAPTERS,
+}
+
 internal class MobileSettingsHostState {
     var isOpen by mutableStateOf(false)
     var config by mutableStateOf<MobilePlayerSettingsConfig?>(null)
+    var subPage by mutableStateOf(MobileSettingsSubPage.MAIN)
 
     fun close() {
         isOpen = false
+        subPage = MobileSettingsSubPage.MAIN
     }
 }
 
@@ -96,6 +112,7 @@ internal data class MobilePlayerSettingsConfig(
     val dataBroadcastingAvailable: Boolean = false,
     val dataBroadcastingActive: Boolean = false,
     val onDataBroadcastingToggle: (() -> Unit)? = null,
+    val onDataBroadcastingKey: ((String) -> Unit)? = null,
     val isRecording: Boolean = false,
     val isRecordSubmitting: Boolean = false,
     val onRecordToggle: (() -> Unit)? = null,
@@ -106,17 +123,6 @@ internal data class MobilePlayerSettingsConfig(
     val onSelectChapter: ((Long) -> Unit)? = null,
     val onNextEpisode: (() -> Unit)? = null,
 )
-
-private enum class SettingsSubPage {
-    MAIN,
-    QUALITY,
-    SOURCE,
-    SPEED,
-    AUDIO,
-    SUBTITLES,
-    LCROP,
-    CHAPTERS,
-}
 
 private data class QuickTileItem(
     val icon: ImageVector,
@@ -134,51 +140,69 @@ internal fun MobilePlayerSettingsPanel(
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
     bottomInset: Dp = 0.dp,
+    subPage: MobileSettingsSubPage = MobileSettingsSubPage.MAIN,
+    onSubPageChange: (MobileSettingsSubPage) -> Unit = {},
 ) {
-    var subPage by remember { mutableStateOf(SettingsSubPage.MAIN) }
-
     BackHandler(enabled = true) {
-        if (subPage != SettingsSubPage.MAIN) {
-            subPage = SettingsSubPage.MAIN
+        if (subPage != MobileSettingsSubPage.MAIN) {
+            onSubPageChange(MobileSettingsSubPage.MAIN)
         } else {
             onClose()
         }
     }
 
-    val surfaceBg = if (isOverlayDark) Color(0xFF14161A) else MaterialTheme.colorScheme.surface
+    val isTransparentLCrop = isOverlayDark && subPage == MobileSettingsSubPage.LCROP
+    val surfaceBg = if (isOverlayDark) Color.Transparent else MaterialTheme.colorScheme.surface
     val textPrimary = if (isOverlayDark) Color.White else MaterialTheme.colorScheme.onSurface
-    val textSecondary = if (isOverlayDark) Color.White.copy(alpha = 0.68f) else MaterialTheme.colorScheme.onSurfaceVariant
-    val dividerColor = if (isOverlayDark) Color.White.copy(alpha = 0.10f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
-    val tileInactiveBg = if (isOverlayDark) Color.White.copy(alpha = 0.08f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f)
-    val tileActiveBg = if (isOverlayDark) MaterialTheme.colorScheme.primary.copy(alpha = 0.26f) else MaterialTheme.colorScheme.primaryContainer
+    val textSecondary = if (isOverlayDark) Color.White.copy(alpha = 0.72f) else MaterialTheme.colorScheme.onSurfaceVariant
+    val dividerColor = if (isOverlayDark) Color.White.copy(alpha = 0.12f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
+    val tileInactiveBg = when {
+        isTransparentLCrop -> Color.White.copy(alpha = 0.15f)
+        isOverlayDark -> Color.White.copy(alpha = 0.08f)
+        else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f)
+    }
+    val tileActiveBg = if (isOverlayDark) MaterialTheme.colorScheme.primary.copy(alpha = 0.30f) else MaterialTheme.colorScheme.primaryContainer
     val tileActiveContent = if (isOverlayDark) Color.White else MaterialTheme.colorScheme.onPrimaryContainer
     val accent = MaterialTheme.colorScheme.primary
 
     val headerTitle = when (subPage) {
-        SettingsSubPage.MAIN -> stringResource(R.string.player_settings)
-        SettingsSubPage.QUALITY -> stringResource(R.string.live_menu_quality)
-        SettingsSubPage.SOURCE -> stringResource(R.string.live_menu_source)
-        SettingsSubPage.SPEED -> stringResource(R.string.mobile_speed)
-        SettingsSubPage.AUDIO -> stringResource(R.string.mobile_audio)
-        SettingsSubPage.SUBTITLES -> stringResource(R.string.player_subtitle_language)
-        SettingsSubPage.LCROP -> stringResource(R.string.player_crop)
-        SettingsSubPage.CHAPTERS -> stringResource(R.string.mobile_chapters)
+        MobileSettingsSubPage.MAIN -> stringResource(R.string.player_settings)
+        MobileSettingsSubPage.QUALITY -> stringResource(R.string.live_menu_quality)
+        MobileSettingsSubPage.SOURCE -> stringResource(R.string.live_menu_source)
+        MobileSettingsSubPage.SPEED -> stringResource(R.string.mobile_speed)
+        MobileSettingsSubPage.AUDIO -> stringResource(R.string.mobile_audio)
+        MobileSettingsSubPage.SUBTITLES -> stringResource(R.string.player_subtitle_language)
+        MobileSettingsSubPage.LCROP -> stringResource(R.string.player_crop)
+        MobileSettingsSubPage.DATA_BROADCASTING -> stringResource(R.string.live_menu_data_broadcast)
+        MobileSettingsSubPage.CHAPTERS -> stringResource(R.string.mobile_chapters)
     }
 
     Column(
         modifier = modifier
             .background(surfaceBg),
     ) {
-        // Header bar
+        // Header bar (supports swipe-down to close in portrait for one-handed ergonomics)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(48.dp)
+                .then(
+                    if (!isOverlayDark) {
+                        Modifier.pointerInput(onClose) {
+                            var dragY = 0f
+                            detectVerticalDragGestures(
+                                onDragStart = { dragY = 0f },
+                                onVerticalDrag = { _, dragAmount -> dragY += dragAmount },
+                                onDragEnd = { if (dragY > 48.dp.toPx()) onClose() },
+                            )
+                        }
+                    } else Modifier,
+                )
                 .padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (subPage != SettingsSubPage.MAIN) {
-                IconButton(onClick = { subPage = SettingsSubPage.MAIN }, modifier = Modifier.size(40.dp)) {
+            if (subPage != MobileSettingsSubPage.MAIN) {
+                IconButton(onClick = { onSubPageChange(MobileSettingsSubPage.MAIN) }, modifier = Modifier.size(40.dp)) {
                     Icon(
                         Icons.AutoMirrored.Filled.ArrowBack,
                         contentDescription = stringResource(R.string.player_back),
@@ -212,7 +236,7 @@ internal fun MobilePlayerSettingsPanel(
         AnimatedContent(
             targetState = subPage,
             transitionSpec = {
-                if (targetState != SettingsSubPage.MAIN) {
+                if (targetState != MobileSettingsSubPage.MAIN) {
                     (slideInHorizontally(tween(180)) { it / 3 } + fadeIn(tween(160))) togetherWith
                         (slideOutHorizontally(tween(160)) { -it / 4 } + fadeOut(tween(120)))
                 } else {
@@ -231,8 +255,8 @@ internal fun MobilePlayerSettingsPanel(
                     .padding(bottom = 16.dp + bottomInset),
             ) {
                 when (page) {
-                    SettingsSubPage.MAIN -> {
-                        val quickTiles = buildQuickTiles(config, onClose) { subPage = it }
+                    MobileSettingsSubPage.MAIN -> {
+                        val quickTiles = buildQuickTiles(config, onClose) { onSubPageChange(it) }
                         if (quickTiles.isNotEmpty()) {
                             QuickTileGrid(
                                 tiles = quickTiles,
@@ -259,7 +283,7 @@ internal fun MobilePlayerSettingsPanel(
                                 textPrimary = textPrimary,
                                 textSecondary = textSecondary,
                                 accent = accent,
-                                onClick = { subPage = SettingsSubPage.QUALITY },
+                                onClick = { onSubPageChange(MobileSettingsSubPage.QUALITY) },
                             )
                         }
 
@@ -272,7 +296,7 @@ internal fun MobilePlayerSettingsPanel(
                                 textPrimary = textPrimary,
                                 textSecondary = textSecondary,
                                 accent = accent,
-                                onClick = { subPage = SettingsSubPage.SOURCE },
+                                onClick = { onSubPageChange(MobileSettingsSubPage.SOURCE) },
                             )
                         }
 
@@ -285,7 +309,7 @@ internal fun MobilePlayerSettingsPanel(
                                 textPrimary = textPrimary,
                                 textSecondary = textSecondary,
                                 accent = accent,
-                                onClick = { subPage = SettingsSubPage.SPEED },
+                                onClick = { onSubPageChange(MobileSettingsSubPage.SPEED) },
                             )
                         }
 
@@ -298,7 +322,7 @@ internal fun MobilePlayerSettingsPanel(
                                 textPrimary = textPrimary,
                                 textSecondary = textSecondary,
                                 accent = accent,
-                                onClick = { subPage = SettingsSubPage.AUDIO },
+                                onClick = { onSubPageChange(MobileSettingsSubPage.AUDIO) },
                             )
                         } else if (config.audio != null && config.toggleAudio != null) {
                             val audioLabel = stringResource(
@@ -325,7 +349,7 @@ internal fun MobilePlayerSettingsPanel(
                                 textPrimary = textPrimary,
                                 textSecondary = textSecondary,
                                 accent = accent,
-                                onClick = { subPage = SettingsSubPage.SUBTITLES },
+                                onClick = { onSubPageChange(MobileSettingsSubPage.SUBTITLES) },
                             )
                         }
 
@@ -357,7 +381,7 @@ internal fun MobilePlayerSettingsPanel(
                                 textPrimary = textPrimary,
                                 textSecondary = textSecondary,
                                 accent = if (crop.isEnabled) accent else textSecondary,
-                                onClick = { subPage = SettingsSubPage.LCROP },
+                                onClick = { onSubPageChange(MobileSettingsSubPage.LCROP) },
                             )
                         }
 
@@ -383,7 +407,7 @@ internal fun MobilePlayerSettingsPanel(
                                 textPrimary = textPrimary,
                                 textSecondary = textSecondary,
                                 accent = textSecondary,
-                                onClick = { subPage = SettingsSubPage.CHAPTERS },
+                                onClick = { onSubPageChange(MobileSettingsSubPage.CHAPTERS) },
                             )
                         }
 
@@ -426,7 +450,7 @@ internal fun MobilePlayerSettingsPanel(
                         }
                     }
 
-                    SettingsSubPage.QUALITY -> {
+                    MobileSettingsSubPage.QUALITY -> {
                         config.qualities.forEach { option ->
                             val selected = config.quality?.value == option.value
                             OptionSelectRow(
@@ -439,13 +463,13 @@ internal fun MobilePlayerSettingsPanel(
                                 activeBg = tileActiveBg,
                                 onClick = {
                                     config.selectQuality?.invoke(option)
-                                    subPage = SettingsSubPage.MAIN
+                                    onSubPageChange(MobileSettingsSubPage.MAIN)
                                 },
                             )
                         }
                     }
 
-                    SettingsSubPage.SOURCE -> {
+                    MobileSettingsSubPage.SOURCE -> {
                         config.sourceOptions.forEach { option ->
                             OptionSelectRow(
                                 label = option.label,
@@ -457,13 +481,13 @@ internal fun MobilePlayerSettingsPanel(
                                 activeBg = tileActiveBg,
                                 onClick = {
                                     option.onSelect()
-                                    subPage = SettingsSubPage.MAIN
+                                    onSubPageChange(MobileSettingsSubPage.MAIN)
                                 },
                             )
                         }
                     }
 
-                    SettingsSubPage.SPEED -> {
+                    MobileSettingsSubPage.SPEED -> {
                         val currentSpeed = config.speed ?: 1.0f
                         SpeedSubPage(
                             currentSpeed = currentSpeed,
@@ -477,7 +501,7 @@ internal fun MobilePlayerSettingsPanel(
                         )
                     }
 
-                    SettingsSubPage.AUDIO -> {
+                    MobileSettingsSubPage.AUDIO -> {
                         config.audioOptions.forEach { option ->
                             OptionSelectRow(
                                 label = option.label,
@@ -489,13 +513,13 @@ internal fun MobilePlayerSettingsPanel(
                                 activeBg = tileActiveBg,
                                 onClick = {
                                     option.onSelect()
-                                    subPage = SettingsSubPage.MAIN
+                                    onSubPageChange(MobileSettingsSubPage.MAIN)
                                 },
                             )
                         }
                     }
 
-                    SettingsSubPage.SUBTITLES -> {
+                    MobileSettingsSubPage.SUBTITLES -> {
                         config.subtitleOptions.forEach { option ->
                             OptionSelectRow(
                                 label = option.label,
@@ -507,13 +531,13 @@ internal fun MobilePlayerSettingsPanel(
                                 activeBg = tileActiveBg,
                                 onClick = {
                                     option.onSelect()
-                                    subPage = SettingsSubPage.MAIN
+                                    onSubPageChange(MobileSettingsSubPage.MAIN)
                                 },
                             )
                         }
                     }
 
-                    SettingsSubPage.LCROP -> {
+                    MobileSettingsSubPage.LCROP -> {
                         config.crop?.let { crop ->
                             LCropSubPage(
                                 crop = crop,
@@ -527,7 +551,26 @@ internal fun MobilePlayerSettingsPanel(
                         }
                     }
 
-                    SettingsSubPage.CHAPTERS -> {
+                    MobileSettingsSubPage.DATA_BROADCASTING -> {
+                        DataBroadcastingSubPage(
+                            available = config.dataBroadcastingAvailable,
+                            active = config.dataBroadcastingActive,
+                            isCompact = isOverlayDark,
+                            tileInactiveBg = tileInactiveBg,
+                            textPrimary = textPrimary,
+                            textSecondary = textSecondary,
+                            accent = accent,
+                            onKey = { key ->
+                                if (config.onDataBroadcastingKey != null) {
+                                    config.onDataBroadcastingKey.invoke(key)
+                                } else if (key == "data") {
+                                    config.onDataBroadcastingToggle?.invoke()
+                                }
+                            },
+                        )
+                    }
+
+                    MobileSettingsSubPage.CHAPTERS -> {
                         config.chapters.forEach { chapter ->
                             OptionSelectRow(
                                 label = chapter.label,
@@ -554,7 +597,7 @@ internal fun MobilePlayerSettingsPanel(
 private fun buildQuickTiles(
     config: MobilePlayerSettingsConfig,
     onClose: () -> Unit,
-    onOpenSubPage: (SettingsSubPage) -> Unit,
+    onOpenSubPage: (MobileSettingsSubPage) -> Unit,
 ): List<QuickTileItem> {
     val list = mutableListOf<QuickTileItem>()
     if (config.toggleSubtitles != null) {
@@ -584,7 +627,7 @@ private fun buildQuickTiles(
                     crop.isEnabled = true
                     crop.zoomPercent = 120f
                 }
-                onOpenSubPage(SettingsSubPage.LCROP)
+                onOpenSubPage(MobileSettingsSubPage.LCROP)
             },
         )
     }
@@ -594,7 +637,6 @@ private fun buildQuickTiles(
             label = stringResource(R.string.player_capture),
             active = false,
             onClick = {
-                onClose()
                 config.onCapture.invoke()
             },
         )
@@ -639,14 +681,20 @@ private fun buildQuickTiles(
             onClick = config.onSignalInfoToggle,
         )
     }
-    if (config.dataBroadcastingAvailable && config.onDataBroadcastingToggle != null) {
+    if (config.dataBroadcastingAvailable && (config.onDataBroadcastingToggle != null || config.onDataBroadcastingKey != null)) {
         list += QuickTileItem(
             icon = ImageVector.vectorResource(R.drawable.ic_data_broadcasting),
             label = stringResource(R.string.live_menu_data_broadcast),
             active = config.dataBroadcastingActive,
             onClick = {
-                onClose()
-                config.onDataBroadcastingToggle.invoke()
+                if (!config.dataBroadcastingActive) {
+                    if (config.onDataBroadcastingKey != null) {
+                        config.onDataBroadcastingKey.invoke("data")
+                    } else {
+                        config.onDataBroadcastingToggle?.invoke()
+                    }
+                }
+                onOpenSubPage(MobileSettingsSubPage.DATA_BROADCASTING)
             },
         )
     }
@@ -667,7 +715,7 @@ private fun QuickTileGrid(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 10.dp),
+            .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         tiles.chunked(columns).forEach { rowItems ->
@@ -1083,6 +1131,229 @@ private fun LCropSubPage(
             shape = RoundedCornerShape(10.dp),
         ) {
             Text(stringResource(R.string.player_crop_reset), color = textPrimary)
+        }
+    }
+}
+
+/**
+ * Mobile-dedicated data broadcasting remote modelled after HonomiTV Web's RemoteDeviceDialog:
+ * `d` toggle button, 4 color keys (青/赤/緑/黄), 3x3 D-pad (上/左/決定/右/下), and `戻る`.
+ */
+@Composable
+private fun DataBroadcastingSubPage(
+    available: Boolean,
+    active: Boolean,
+    isCompact: Boolean,
+    tileInactiveBg: Color,
+    textPrimary: Color,
+    textSecondary: Color,
+    accent: Color,
+    onKey: (String) -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        // Header status + d button
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.live_menu_data_broadcast),
+                    color = textPrimary,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Medium,
+                )
+                Surface(
+                    shape = RoundedCornerShape(6.dp),
+                    color = if (active) accent.copy(alpha = 0.22f) else tileInactiveBg,
+                ) {
+                    Text(
+                        text = if (active) "表示中" else stringResource(R.string.player_sleep_timer_off),
+                        color = if (active) accent else textSecondary,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                    )
+                }
+            }
+            Surface(
+                onClick = { onKey("data") },
+                enabled = available,
+                shape = RoundedCornerShape(10.dp),
+                color = if (active) accent else tileInactiveBg,
+                border = if (!active) BorderStroke(1.dp, accent.copy(alpha = 0.45f)) else null,
+                modifier = Modifier.height(38.dp).widthIn(min = 54.dp),
+            ) {
+                Box(
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = stringResource(R.string.player_key_data),
+                        color = if (active) Color.White else accent,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+            }
+        }
+
+        // 4 Color keys (Blue / Red / Green / Yellow)
+        val colorKeys = listOf(
+            Triple("blue", R.string.player_key_blue, Color(0xFF1E88E5)),
+            Triple("red", R.string.player_key_red, Color(0xFFD32F2F)),
+            Triple("green", R.string.player_key_green, Color(0xFF2E7D32)),
+            Triple("yellow", R.string.player_key_yellow, Color(0xFFFBC02D)),
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            colorKeys.forEach { (wireKey, labelRes, color) ->
+                val isYellow = wireKey == "yellow"
+                Surface(
+                    onClick = { onKey(wireKey) },
+                    enabled = available,
+                    shape = RoundedCornerShape(10.dp),
+                    color = color.copy(alpha = if (available) 0.90f else 0.35f),
+                    modifier = Modifier.weight(1f).height(42.dp),
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Text(
+                            text = stringResource(labelRes),
+                            color = if (isYellow) Color(0xFF1A1A1A) else Color.White,
+                            fontSize = 13.5.sp,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
+                }
+            }
+        }
+
+        // 3x3 D-pad + Back button
+        val dpadCellSize = if (isCompact) 46.dp else 52.dp
+        val dpadGap = 8.dp
+        val dpad = @Composable {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(dpadGap),
+            ) {
+                // Up
+                Surface(
+                    onClick = { onKey("up") },
+                    enabled = available,
+                    shape = RoundedCornerShape(12.dp),
+                    color = tileInactiveBg,
+                    modifier = Modifier.size(dpadCellSize),
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(Icons.Default.KeyboardArrowUp, contentDescription = "上", tint = textPrimary)
+                    }
+                }
+                // Left / Enter / Right
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(dpadGap),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Surface(
+                        onClick = { onKey("left") },
+                        enabled = available,
+                        shape = RoundedCornerShape(12.dp),
+                        color = tileInactiveBg,
+                        modifier = Modifier.size(dpadCellSize),
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(Icons.Default.KeyboardArrowLeft, contentDescription = "左", tint = textPrimary)
+                        }
+                    }
+                    Surface(
+                        onClick = { onKey("enter") },
+                        enabled = available,
+                        shape = RoundedCornerShape(12.dp),
+                        color = accent.copy(alpha = 0.24f),
+                        border = BorderStroke(1.dp, accent.copy(alpha = 0.65f)),
+                        modifier = Modifier.size(dpadCellSize),
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Text(
+                                text = "決定",
+                                color = textPrimary,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold,
+                            )
+                        }
+                    }
+                    Surface(
+                        onClick = { onKey("right") },
+                        enabled = available,
+                        shape = RoundedCornerShape(12.dp),
+                        color = tileInactiveBg,
+                        modifier = Modifier.size(dpadCellSize),
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(Icons.Default.KeyboardArrowRight, contentDescription = "右", tint = textPrimary)
+                        }
+                    }
+                }
+                // Down
+                Surface(
+                    onClick = { onKey("down") },
+                    enabled = available,
+                    shape = RoundedCornerShape(12.dp),
+                    color = tileInactiveBg,
+                    modifier = Modifier.size(dpadCellSize),
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(Icons.Default.KeyboardArrowDown, contentDescription = "下", tint = textPrimary)
+                    }
+                }
+            }
+        }
+        val backButton = @Composable {
+            OutlinedButton(
+                onClick = { onKey("back") },
+                enabled = available,
+                shape = RoundedCornerShape(10.dp),
+                modifier = if (isCompact) Modifier.fillMaxWidth().height(42.dp) else Modifier.height(44.dp),
+            ) {
+                Icon(
+                    Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = null,
+                    tint = textPrimary,
+                    modifier = Modifier.size(16.dp),
+                )
+                Spacer(Modifier.width(6.dp))
+                Text(stringResource(R.string.player_key_back), color = textPrimary, fontWeight = FontWeight.Medium)
+            }
+        }
+
+        if (isCompact) {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                dpad()
+                backButton()
+            }
+        } else {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(20.dp, Alignment.CenterHorizontally),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                dpad()
+                backButton()
+            }
         }
     }
 }

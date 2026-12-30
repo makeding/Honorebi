@@ -286,7 +286,16 @@ internal fun MobilePlaybackLayout(
             ),
             label = "landscapeSettingsDrawer",
         )
-        val width = (lerp(normalWidth, miniWidth, progress) - drawerWidth * drawerProgress).coerceAtLeast(0.dp)
+        // L-crop adjustment overlays semi-transparently over the full unshifted video for accurate preview.
+        val videoAvoidProgress by animateFloatAsState(
+            targetValue = if (drawerOpen && settingsHost.subPage != MobileSettingsSubPage.LCROP) 1f else 0f,
+            animationSpec = spring(
+                dampingRatio = Spring.DampingRatioNoBouncy,
+                stiffness = Spring.StiffnessMediumLow,
+            ),
+            label = "landscapeSettingsVideoAvoid",
+        )
+        val width = (lerp(normalWidth, miniWidth, progress) - drawerWidth * videoAvoidProgress).coerceAtLeast(0.dp)
         val height = lerp(normalHeight, miniHeight, progress)
         val gestureOffsetX = with(density) {
             (normalX.toPx() + (normalWidth.toPx() - width.toPx()) / 2f + pullDragX)
@@ -478,6 +487,8 @@ internal fun MobilePlaybackLayout(
                             onClose = { settingsHost.close() },
                             modifier = Modifier.fillMaxSize(),
                             bottomInset = panelInnerBottomInset,
+                            subPage = settingsHost.subPage,
+                            onSubPageChange = { settingsHost.subPage = it },
                         )
                     }
                 }
@@ -634,13 +645,20 @@ internal fun MobilePlaybackLayout(
                             )
                         }
                 ) {
+                    val drawerBg = if (settingsHost.subPage == MobileSettingsSubPage.LCROP) {
+                        Color(0xFF14161A).copy(alpha = 0.52f)
+                    } else {
+                        Color(0xFF14161A)
+                    }
                     MobilePlayerSettingsPanel(
                         config = cfg,
                         isOverlayDark = true,
                         onClose = { settingsHost.close() },
+                        subPage = settingsHost.subPage,
+                        onSubPageChange = { settingsHost.subPage = it },
                         modifier = Modifier
                             .fillMaxSize()
-                            .background(Color(0xFF14161A))
+                            .background(drawerBg)
                             .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.End + WindowInsetsSides.Vertical)),
                     )
                     Box(

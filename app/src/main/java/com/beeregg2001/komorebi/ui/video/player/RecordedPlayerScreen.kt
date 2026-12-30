@@ -301,7 +301,7 @@ internal fun RecordedPlayerScreen(
             dataBroadcastingInput.reset()
             onSubMenuToggle(false)
             onShowControlsChange(false)
-            if (!hasShownDataBroadcastingHint) {
+            if (mobile == null && !hasShownDataBroadcastingHint) {
                 hasShownDataBroadcastingHint = true
                 onShowToast(
                     context.getString(com.beeregg2001.komorebi.R.string.video_data_broadcast_hint)
@@ -1765,8 +1765,20 @@ internal fun RecordedPlayerScreen(
                             }
                         },
                         dataBroadcastingAvailable = isDataBroadcastingAvailable,
-                        dataBroadcastingActive = isDataBroadcastingActive,
+                        dataBroadcastingActive = isDataBroadcastingActive && !isDataBroadcastingBlank,
                         onDataBroadcastingToggle = if (isDataBroadcastingAvailable) openDataBroadcasting else null,
+                        onDataBroadcastingKey = if (isDataBroadcastingAvailable) ({ key ->
+                            dataBroadcastingInput.reset()
+                            if (key == "data") {
+                                if (!isDataBroadcastingActive) {
+                                    openDataBroadcasting()
+                                } else {
+                                    dispatchDataBroadcastingRemoteKey("data")
+                                }
+                            } else if (isDataBroadcastingActive && !isDataBroadcastingBlank) {
+                                dispatchDataBroadcastingRemoteKey(key)
+                            }
+                        }) else null,
                     ),
                 )
                 return@controls
@@ -1845,7 +1857,8 @@ internal fun RecordedPlayerScreen(
         }
 
         com.beeregg2001.komorebi.ui.player.SharedDataBroadcastingVirtualRemoteHost(
-            visible = !isPiPMode &&
+            visible = mobile == null &&
+                !isPiPMode &&
                 isDataBroadcastingActive &&
                 !isDataBroadcastingBlank &&
                 dataBroadcastingInput.isVirtualRemoteVisible,

@@ -409,12 +409,14 @@ fun LivePlayerScreen(
             localDataBroadcastingMode = true
             isDataBroadcastingBlank = false
             dataBroadcastingInput.closeVirtualRemote()
-            dataBroadcastingInput.onDataBroadcastingActivated(dataBroadcastingSettings.virtualRemoteMode)
-            if (!hasShownDataBroadcastingHint) {
-                hasShownDataBroadcastingHint = true
-                onShowToast(
-                    uiContext.getString(R.string.live_screen_remote_hint)
-                )
+            if (mobile == null) {
+                dataBroadcastingInput.onDataBroadcastingActivated(dataBroadcastingSettings.virtualRemoteMode)
+                if (!hasShownDataBroadcastingHint) {
+                    hasShownDataBroadcastingHint = true
+                    onShowToast(
+                        uiContext.getString(R.string.live_screen_remote_hint)
+                    )
+                }
             }
         }
     }
@@ -1237,8 +1239,24 @@ fun LivePlayerScreen(
                     signalInfoVisible = ps.isSignalInfoVisible,
                     onSignalInfoToggle = { ps.isSignalInfoVisible = !ps.isSignalInfoVisible },
                     dataBroadcastingAvailable = isDataBroadcastingSupported,
-                    dataBroadcastingActive = isDataBroadcastingActive,
+                    dataBroadcastingActive = isDataBroadcastingActive && !isDataBroadcastingBlank,
                     onDataBroadcastingToggle = if (isDataBroadcastingSupported) ({ openLocalDataBroadcasting() }) else null,
+                    onDataBroadcastingKey = if (isDataBroadcastingSupported) ({ key ->
+                        dataBroadcastingInput.reset()
+                        if (key == "data") {
+                            if (!isDataBroadcastingActive && !isDataBroadcastingMode && !ps.isDualDisplayMode) {
+                                openLocalDataBroadcasting()
+                            } else if (isDataBroadcastingActive) {
+                                dispatchDataBroadcastingRemoteKey("data")
+                            }
+                        } else if (isDataBroadcastingActive) {
+                            if (key == "back") {
+                                dispatchDataBroadcastingBack()
+                            } else if (!isDataBroadcastingBlank) {
+                                dispatchDataBroadcastingRemoteKey(key)
+                            }
+                        }
+                    }) else null,
                     isRecording = isRecording,
                     isRecordSubmitting = isRecordActionSubmitting || isRecordActionPending,
                     onRecordToggle = {
@@ -1702,7 +1720,8 @@ fun LivePlayerScreen(
         }
 
         SharedDataBroadcastingVirtualRemoteHost(
-            visible = !isPiPMode &&
+            visible = mobile == null &&
+                !isPiPMode &&
                 !ps.isDualDisplayMode &&
                 isDataBroadcastingActive &&
                 !isDataBroadcastingBlank &&
