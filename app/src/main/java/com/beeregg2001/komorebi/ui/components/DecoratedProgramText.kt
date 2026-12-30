@@ -19,6 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.Placeholder
 import androidx.compose.ui.text.PlaceholderVerticalAlign
@@ -147,10 +148,12 @@ fun DecoratedProgramText(
     badgeBackground: Color = KomorebiTheme.colors.accent,
     badgeContentColor: Color = if (badgeBackground.luminance() > 0.72f) Color(0xFF141414) else Color.White,
 ) {
+    val screenWidthDp = LocalConfiguration.current.screenWidthDp
     val trailingSplit = remember(text, preserveTrailingBadges, maxLines) {
         if (preserveTrailingBadges && maxLines != Int.MAX_VALUE) splitTrailingAribMarks(text) else null
     }
-    var trimmedBodyLen by remember(text, maxLines) { mutableIntStateOf(-1) }
+    var trimmedBodyLen by remember(text, maxLines, fontSize, style.fontSize, screenWidthDp) { mutableIntStateOf(-1) }
+    var lastLayoutWidth by remember(text, maxLines, fontSize, style.fontSize, screenWidthDp) { mutableIntStateOf(0) }
     val effectiveText = remember(text, trailingSplit, trimmedBodyLen) {
         if (trailingSplit != null && trimmedBodyLen >= 0) {
             val prefix = safePrefixWithoutSplittingMark(trailingSplit.body, trimmedBodyLen)
@@ -231,19 +234,28 @@ fun DecoratedProgramText(
         minLines = minLines,
         inlineContent = inlineContent,
         onTextLayout = { layout ->
-            if (trailingSplit != null && layout.hasVisualOverflow && layout.lineCount > 0) {
-                val lastVisibleOffset = layout.getLineEnd(
-                    (maxLines - 1).coerceAtMost(layout.lineCount - 1),
-                    visibleEnd = true,
-                )
-                val nextLen = if (trimmedBodyLen < 0) {
-                    (lastVisibleOffset - trailingSplit.trailingCount * 2 - 2)
-                        .coerceIn(1, (trailingSplit.body.length - 1).coerceAtLeast(1))
+            if (trailingSplit != null && layout.lineCount > 0) {
+                val width = layout.size.width
+                if (lastLayoutWidth > 0 && width > lastLayoutWidth + 4 && trimmedBodyLen >= 0) {
+                    lastLayoutWidth = width
+                    trimmedBodyLen = -1
                 } else {
-                    (trimmedBodyLen - 2).coerceAtLeast(1)
-                }
-                if (nextLen != trimmedBodyLen && (trimmedBodyLen < 0 || nextLen < trimmedBodyLen)) {
-                    trimmedBodyLen = nextLen
+                    lastLayoutWidth = width
+                    if (layout.hasVisualOverflow) {
+                        val lastVisibleOffset = layout.getLineEnd(
+                            (maxLines - 1).coerceAtMost(layout.lineCount - 1),
+                            visibleEnd = true,
+                        )
+                        val nextLen = if (trimmedBodyLen < 0) {
+                            (lastVisibleOffset - trailingSplit.trailingCount * 2 - 2)
+                                .coerceIn(1, (trailingSplit.body.length - 1).coerceAtLeast(1))
+                        } else {
+                            (trimmedBodyLen - 2).coerceAtLeast(1)
+                        }
+                        if (nextLen != trimmedBodyLen && (trimmedBodyLen < 0 || nextLen < trimmedBodyLen)) {
+                            trimmedBodyLen = nextLen
+                        }
+                    }
                 }
             }
         },

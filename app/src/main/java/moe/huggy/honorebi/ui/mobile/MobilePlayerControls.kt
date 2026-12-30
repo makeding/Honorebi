@@ -51,6 +51,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -196,8 +197,14 @@ internal fun MobilePlayerControls(
     var visible by remember(player, mode.mini, mode.fullScreen) { mutableStateOf(!mode.mini) }
     var screenLocked by remember(player) { mutableStateOf(false) }
     var radialOpen by remember(player, mode.fullScreen) { mutableStateOf(false) }
+    val currentActiveGroup by rememberUpdatedState(mode.activeQuickChannelGroup)
     var radialGroupName by remember(player, mode.fullScreen, mode.activeQuickChannelGroup) {
         mutableStateOf(mode.activeQuickChannelGroup)
+    }
+    LaunchedEffect(mode.activeQuickChannelGroup) {
+        if (!radialOpen && mode.activeQuickChannelGroup.isNotBlank()) {
+            radialGroupName = mode.activeQuickChannelGroup
+        }
     }
     var radialSelectedIndex by remember(player, mode.fullScreen) { mutableIntStateOf(-1) }
     val menuOpen = mode.settingsHost.isOpen
@@ -1012,7 +1019,7 @@ internal fun MobilePlayerControls(
                                     onOpenChange = { open ->
                                         radialOpen = open
                                         if (open) {
-                                            radialGroupName = mode.activeQuickChannelGroup
+                                            radialGroupName = currentActiveGroup
                                         } else {
                                             radialSelectedIndex = -1
                                         }
@@ -1305,7 +1312,16 @@ private fun RadialChannelTrigger(
         ?: groupSlots.maxOfOrNull { it.radiusDp }
         ?: 124.dp
     val accent = MaterialTheme.colorScheme.primary
-    val onAccent = MaterialTheme.colorScheme.onPrimary
+    val onAccent = if (accent.luminance() > 0.55f) Color(0xFF141414) else Color.White
+    // Dwell-time guard for the inner broadcast-wave ring so swiping straight out to channels doesn't misfire.
+    var pendingHoverGroup by remember(isOpen) { mutableStateOf<String?>(null) }
+    LaunchedEffect(pendingHoverGroup, isOpen) {
+        val target = pendingHoverGroup
+        if (isOpen && target != null && target != activeGroup?.name) {
+            delay(220L)
+            latestOnGroupChange(target)
+        }
+    }
 
     Box(
         modifier = modifier.size(54.dp),
@@ -1366,12 +1382,21 @@ private fun RadialChannelTrigger(
                 val ox = (cos(rad) * rPx).roundToInt()
                 val oy = (sin(rad) * rPx).roundToInt()
                 val isCurrentGroup = grp.name == activeGroup?.name
+                val isHoveringGroup = grp.name == pendingHoverGroup && !isCurrentGroup
                 Surface(
                     shape = RoundedCornerShape(14.dp),
-                    color = if (isCurrentGroup) accent else Color(0xD91A1D24),
+                    color = when {
+                        isCurrentGroup -> accent
+                        isHoveringGroup -> Color(0xEB2A303D)
+                        else -> Color(0xD91A1D24)
+                    },
                     border = BorderStroke(
-                        width = if (isCurrentGroup) 1.5.dp else 1.dp,
-                        color = if (isCurrentGroup) Color.White else Color.White.copy(alpha = 0.30f),
+                        width = if (isCurrentGroup || isHoveringGroup) 1.5.dp else 1.dp,
+                        color = when {
+                            isCurrentGroup -> Color.White
+                            isHoveringGroup -> accent
+                            else -> Color.White.copy(alpha = 0.30f)
+                        },
                     ),
                     shadowElevation = if (isCurrentGroup) 6.dp else 2.dp,
                     modifier = Modifier
@@ -1499,6 +1524,7 @@ private fun RadialChannelTrigger(
                                 val change = event.changes.firstOrNull { it.id == down.id } ?: break
                                 if (!change.pressed) {
                                     change.consume()
+                                    pendingHoverGroup = null
                                     val list = latestChannels
                                     if (currentSel in list.indices) {
                                         latestOnConfirm(list[currentSel])
@@ -1512,12 +1538,13 @@ private fun RadialChannelTrigger(
                                 val dy = change.position.y - cy
                                 val dist = sqrt(dx * dx + dy * dy)
                                 if (dist < cancelRadiusPx || dx > 20f) {
+                                    pendingHoverGroup = null
                                     if (currentSel != -1) {
                                         currentSel = -1
                                         latestOnSelectedChange(-1)
                                     }
                                 } else if (latestHasGroupRing && dist <= groupOuterBoundaryPx) {
-                                    // Inner ring: hover a broadcast wave pill to dynamically load its channels in outer rings
+                                    // Inner ring: require a short dwell (220ms) before switching broadcast wave so fast pass-through swipes don't misfire.
                                     val gSlots = latestGroupSlots
                                     var bestGroupIdx = -1
                                     var bestDist = Float.MAX_VALUE
@@ -1532,14 +1559,17 @@ private fun RadialChannelTrigger(
                                             bestGroupIdx = slot.index
                                         }
                                     }
-                                    if (bestGroupIdx in latestGroups.indices && bestDist <= 48.dp.toPx()) {
-                                        latestOnGroupChange(latestGroups[bestGroupIdx].name)
+                                    pendingHoverGroup = if (bestGroupIdx in latestGroups.indices && bestDist <= 34.dp.toPx()) {
+                                        latestGroups[bestGroupIdx].name
+                                    } else {
+                                        null
                                     }
                                     if (currentSel != -1) {
                                         currentSel = -1
                                         latestOnSelectedChange(-1)
                                     }
                                 } else {
+                                    pendingHoverGroup = null
                                     // Outer ring(s): select nearest channel tile
                                     val cSlots = latestChannelSlots
                                     var bestIdx = -1

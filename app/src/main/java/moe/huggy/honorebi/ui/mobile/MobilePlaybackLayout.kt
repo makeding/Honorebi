@@ -468,9 +468,10 @@ internal fun MobilePlaybackLayout(
                 else -> emptyList()
             }
         }
-        val activeQuickChannelGroup = remember(channel?.id, grouped) {
+        val activeQuickChannelGroup = remember(channel?.id, channel?.type, grouped) {
             val active = channel ?: return@remember ""
             grouped.entries.firstOrNull { (_, list) -> list.any { it.id == active.id } }?.key
+                ?: grouped.keys.firstOrNull { it.equals(active.type, ignoreCase = true) }
                 ?: grouped.keys.firstOrNull().orEmpty()
         }
         val mode = MobilePlayerMode(
