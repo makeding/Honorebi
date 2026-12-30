@@ -43,7 +43,8 @@
     <string name="mobile_fuzzy">Fuzzy search</string>
     <string name="mobile_all">All</string>
     <string name="mobile_play_chase">Watch from the start</string>
-    <string name="mobile_remote">TV remote</string>
+    <string name="mobile_remote">Cast &amp; Remote</string>
+    <string name="mobile_device_capabilities">Device Playback Capability</string>
     <string name="mobile_library">Library</string>
     <string name="mobile_smb">Network shares</string>
     <string name="mobile_back">Go back</string>

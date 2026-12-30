@@ -43,7 +43,8 @@
     <string name="mobile_fuzzy">あいまい検索</string>
     <string name="mobile_all">すべて</string>
     <string name="mobile_play_chase">追いかけ再生</string>
-    <string name="mobile_remote">テレビを操作</string>
+    <string name="mobile_remote">キャスト・リモコン</string>
+    <string name="mobile_device_capabilities">スマホ再生能力</string>
     <string name="mobile_library">ライブラリ</string>
     <string name="mobile_smb">共有フォルダ</string>
     <string name="mobile_back">前の画面</string>

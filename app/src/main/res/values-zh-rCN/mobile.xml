@@ -43,7 +43,8 @@
     <string name="mobile_fuzzy">模糊搜索</string>
     <string name="mobile_all">全部</string>
     <string name="mobile_play_chase">追赶播放</string>
-    <string name="mobile_remote">电视遥控</string>
+    <string name="mobile_remote">投屏与遥控</string>
+    <string name="mobile_device_capabilities">手机播放能力</string>
     <string name="mobile_library">媒体库</string>
     <string name="mobile_smb">网络共享</string>
     <string name="mobile_back">返回</string>

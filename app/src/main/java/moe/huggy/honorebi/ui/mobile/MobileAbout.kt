@@ -63,6 +63,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -110,6 +111,26 @@ internal fun MobileAbout(settings: SettingsViewModel) {
     var showCapabilities by remember { mutableStateOf(false) }
     var showLicenses by remember { mutableStateOf(false) }
     var showRestartConfirm by remember { mutableStateOf(false) }
+    var manualCheckPending by remember { mutableStateOf(false) }
+
+    LaunchedEffect(updateState, manualCheckPending) {
+        if (!manualCheckPending) return@LaunchedEffect
+        when (val state = updateState) {
+            is UpdateState.UpToDate -> {
+                Toast.makeText(context, context.getString(R.string.setting_text_10e6fbef0c2d), Toast.LENGTH_SHORT).show()
+                manualCheckPending = false
+            }
+            is UpdateState.Error -> {
+                Toast.makeText(context, state.message, Toast.LENGTH_LONG).show()
+                manualCheckPending = false
+            }
+            is UpdateState.UpdateAvailable,
+            is UpdateState.Cancelled -> {
+                manualCheckPending = false
+            }
+            else -> Unit
+        }
+    }
 
     val isUpdateBusy = updateState is UpdateState.Checking ||
         updateState is UpdateState.Downloading ||
@@ -243,13 +264,6 @@ internal fun MobileAbout(settings: SettingsViewModel) {
                         supportingContent = {
                             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Text(checkStatusText)
-                                if (updateState is UpdateState.Downloading) {
-                                    val progress = (updateState as UpdateState.Downloading).progressPercentage
-                                    LinearProgressIndicator(
-                                        progress = { (progress / 100f).coerceIn(0f, 1f) },
-                                        modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-                                    )
-                                }
                                 (updateState as? UpdateState.Error)?.message?.let { errorMsg ->
                                     Text(
                                         text = errorMsg,
@@ -260,6 +274,7 @@ internal fun MobileAbout(settings: SettingsViewModel) {
                             }
                         },
                         modifier = Modifier.clickable(enabled = !isUpdateBusy) {
+                            manualCheckPending = true
                             settings.checkForUpdates()
                         },
                     )
@@ -278,7 +293,7 @@ internal fun MobileAbout(settings: SettingsViewModel) {
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                         ListItem(
                             leadingContent = { Icon(Icons.Outlined.Memory, null) },
-                            headlineContent = { Text(stringResource(R.string.setting_text_3d47d39253a9)) },
+                            headlineContent = { Text(stringResource(R.string.mobile_device_capabilities)) },
                             trailingContent = { Icon(Icons.Outlined.ChevronRight, null) },
                             modifier = Modifier.clickable { showCapabilities = true },
                         )
@@ -511,7 +526,7 @@ private fun MobileDeviceCapabilitiesDialog(onDismiss: () -> Unit) {
                     Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f)) {
                         Text(
-                            stringResource(R.string.setting_text_3d47d39253a9),
+                            stringResource(R.string.mobile_device_capabilities),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                         )
