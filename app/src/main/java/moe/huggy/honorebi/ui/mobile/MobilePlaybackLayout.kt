@@ -208,7 +208,9 @@ internal fun MobilePlaybackLayout(
         val rightInset = systemInset.calculateRightPadding(layoutDirection)
         val topInset = systemInset.calculateTopPadding()
         val bottomInset = systemInset.calculateBottomPadding()
-        val panelBottomInset = maxOf(bottomInset, imeBottom)
+        val imeVisible = imeBottom > 0.dp
+        val panelBottomInset = if (imeVisible) maxOf(bottomInset, imeBottom) else 0.dp
+        val panelInnerBottomInset = if (imeVisible) 0.dp else bottomInset
         val bodyWidth = (maxWidth - leftInset - rightInset).coerceAtLeast(0.dp)
         val bodyHeight = (maxHeight - topInset - bottomInset).coerceAtLeast(0.dp)
 
@@ -460,6 +462,8 @@ internal fun MobilePlaybackLayout(
                 MobileWatchPanel(
                     Modifier.fillMaxSize(), panel, watch, target, channel, grouped, logos, channels, timeFormat,
                     canReserve, playback, onRecording,
+                    bottomInset = panelInnerBottomInset,
+                    imeVisible = imeVisible,
                 )
                 AnimatedVisibility(
                     visible = settingsHost.isOpen && settingsHost.config != null,
@@ -473,6 +477,7 @@ internal fun MobilePlaybackLayout(
                             isOverlayDark = false,
                             onClose = { settingsHost.close() },
                             modifier = Modifier.fillMaxSize(),
+                            bottomInset = panelInnerBottomInset,
                         )
                     }
                 }

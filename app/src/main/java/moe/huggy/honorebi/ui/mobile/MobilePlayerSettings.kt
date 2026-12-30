@@ -31,6 +31,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.beeregg2001.komorebi.R
@@ -132,6 +133,7 @@ internal fun MobilePlayerSettingsPanel(
     isOverlayDark: Boolean,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
+    bottomInset: Dp = 0.dp,
 ) {
     var subPage by remember { mutableStateOf(SettingsSubPage.MAIN) }
 
@@ -226,7 +228,7 @@ internal fun MobilePlayerSettingsPanel(
                 modifier = Modifier
                     .fillMaxSize()
                     .verticalScroll(scroll)
-                    .padding(bottom = 16.dp),
+                    .padding(bottom = 16.dp + bottomInset),
             ) {
                 when (page) {
                     SettingsSubPage.MAIN -> {

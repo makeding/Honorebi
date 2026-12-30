@@ -32,10 +32,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -79,6 +79,8 @@ internal fun MobileWatchPanel(
     canReserve: Boolean,
     playback: PlayerPresentationState,
     onRecording: (RecordedProgram) -> Unit,
+    bottomInset: Dp = 0.dp,
+    imeVisible: Boolean = false,
 ) {
     val recorded = (target as? PlaybackTarget.Recorded)?.program
     val local = (target as? PlaybackTarget.LocalFile)?.recording
@@ -278,7 +280,12 @@ internal fun MobileWatchPanel(
             R.string.guide_comments -> MobileCommentPanel(watch, recorded != null)
             else -> LazyColumn(
                 state = watch.details,
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+                contentPadding = PaddingValues(
+                    start = 16.dp,
+                    end = 16.dp,
+                    top = 14.dp,
+                    bottom = 14.dp + if (tabs.size <= 1) bottomInset else 0.dp,
+                ),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 if (channel != null) {
@@ -539,11 +546,11 @@ internal fun MobileWatchPanel(
         }
             }
         }
-        val imeVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
         if (tabs.size > 1 && !imeVisible) {
             WatchPanelBottomNavigation(
                 tabs = tabs,
                 selectedIndex = pagerState.currentPage.coerceAtMost(tabs.lastIndex),
+                bottomInset = bottomInset,
                 onSelect = { panel.selected = it },
             )
         }
@@ -557,6 +564,7 @@ internal fun MobileWatchPanel(
 private fun WatchPanelBottomNavigation(
     tabs: List<Int>,
     selectedIndex: Int,
+    bottomInset: Dp,
     onSelect: (Int) -> Unit,
 ) {
     Surface(
@@ -564,7 +572,7 @@ private fun WatchPanelBottomNavigation(
         tonalElevation = 2.dp,
         modifier = Modifier.fillMaxWidth(),
     ) {
-        Column(Modifier.fillMaxWidth()) {
+        Column(Modifier.fillMaxWidth().padding(bottom = bottomInset)) {
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f))
             Row(
                 modifier = Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 4.dp),
