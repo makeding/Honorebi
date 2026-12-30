@@ -26,8 +26,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -38,6 +40,7 @@ import com.beeregg2001.komorebi.R
 import com.beeregg2001.komorebi.ui.components.HonorebiMark
 import com.beeregg2001.komorebi.ui.theme.KomorebiTheme
 import com.beeregg2001.komorebi.ui.theme.SeasonalEasterEgg
+import com.beeregg2001.komorebi.ui.theme.SeasonalEvent
 import com.beeregg2001.komorebi.ui.theme.tnum
 import kotlin.math.PI
 import kotlin.math.sin
@@ -54,7 +57,7 @@ fun LoadingScreen(
 ) {
     val colors = KomorebiTheme.colors
 
-    val isChristmas = remember { SeasonalEasterEgg.isChristmasSeason() }
+    val seasonalEvent = remember { SeasonalEasterEgg.currentEvent() }
 
     Box(
         modifier = Modifier
@@ -62,8 +65,11 @@ fun LoadingScreen(
             .background(colors.background),
         contentAlignment = Alignment.Center,
     ) {
-        if (isChristmas) {
-            ChristmasSnowfallOverlay()
+        when (seasonalEvent) {
+            SeasonalEvent.CHRISTMAS -> ChristmasSnowfallOverlay()
+            SeasonalEvent.NEW_YEAR -> NewYearConfettiOverlay()
+            SeasonalEvent.SETSUBUN -> SetsubunBeansOverlay()
+            SeasonalEvent.NONE -> Unit
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             HonorebiMark(
@@ -189,6 +195,126 @@ private fun ChristmasSnowfallOverlay() {
                 radius = flake.radiusDp.dp.toPx(),
                 center = Offset(x, y),
             )
+        }
+    }
+}
+
+@Composable
+private fun NewYearConfettiOverlay() {
+    val palette = remember {
+        listOf(
+            Color(0xFFFFD54F), // gold leaf
+            Color(0xFFFFB300), // warm gold
+            Color(0xFFEF5350), // vermilion red
+            Color(0xFFFFFFFF), // white
+        )
+    }
+    val flakes = remember {
+        List(26) { index ->
+            val seed = index * 43 + 19
+            SnowflakeSpec(
+                xFraction = ((seed * 67) % 100) / 100f,
+                yOffset = ((seed * 37) % 100) / 100f,
+                radiusDp = 2.0f + (index % 4) * 0.65f,
+                speedCycles = 1 + (index % 2),
+                driftAmplitudeDp = 8f + (index % 5) * 3f,
+                phaseOffset = index * 0.55f,
+                alpha = 0.24f + (index % 4) * 0.09f,
+            )
+        }
+    }
+    val infiniteTransition = rememberInfiniteTransition(label = "new_year_confetti")
+    val tick by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 13_000, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart,
+        ),
+        label = "new_year_confetti_tick",
+    )
+
+    Canvas(modifier = Modifier.fillMaxSize()) {
+        val width = size.width
+        val height = size.height
+        flakes.forEachIndexed { index, flake ->
+            val yProgress = (flake.yOffset + tick * flake.speedCycles) % 1f
+            val y = yProgress * height
+            val xDrift = sin(tick * 2f * PI + flake.phaseOffset).toFloat() *
+                flake.driftAmplitudeDp.dp.toPx()
+            val x = (flake.xFraction * width + xDrift).coerceIn(0f, width)
+            val s = flake.radiusDp.dp.toPx() * 2f
+            val angle = (tick * 360f * flake.speedCycles + index * 47f) % 360f
+            val color = palette[index % palette.size].copy(alpha = flake.alpha)
+            withTransform({
+                rotate(degrees = angle, pivot = Offset(x, y))
+            }) {
+                drawRect(
+                    color = color,
+                    topLeft = Offset(x - s * 0.65f, y - s * 0.35f),
+                    size = Size(s * 1.3f, s * 0.7f),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SetsubunBeansOverlay() {
+    val beanColors = remember {
+        listOf(
+            Color(0xFF8E2430), // azuki red bean
+            Color(0xFFA6323C), // bright azuki
+            Color(0xFFE0B973), // roasted fukumame soybean
+        )
+    }
+    val beans = remember {
+        List(24) { index ->
+            val seed = index * 53 + 11
+            SnowflakeSpec(
+                xFraction = ((seed * 71) % 100) / 100f,
+                yOffset = ((seed * 29) % 100) / 100f,
+                radiusDp = 2.4f + (index % 3) * 0.6f,
+                speedCycles = 1 + (index % 2),
+                driftAmplitudeDp = 10f + (index % 4) * 3.5f,
+                phaseOffset = index * 0.62f,
+                alpha = 0.28f + (index % 3) * 0.1f,
+            )
+        }
+    }
+    val infiniteTransition = rememberInfiniteTransition(label = "setsubun_beans")
+    val tick by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 10_500, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart,
+        ),
+        label = "setsubun_beans_tick",
+    )
+
+    Canvas(modifier = Modifier.fillMaxSize()) {
+        val width = size.width
+        val height = size.height
+        beans.forEachIndexed { index, bean ->
+            val yProgress = (bean.yOffset + tick * bean.speedCycles) % 1f
+            val y = yProgress * height
+            val xDrift = sin(tick * 2f * PI + bean.phaseOffset).toFloat() *
+                bean.driftAmplitudeDp.dp.toPx()
+            val x = (bean.xFraction * width + xDrift).coerceIn(0f, width)
+            val rx = bean.radiusDp.dp.toPx() * 1.25f
+            val ry = bean.radiusDp.dp.toPx() * 0.85f
+            val angle = (tick * 360f * bean.speedCycles + index * 59f) % 360f
+            val color = beanColors[index % beanColors.size].copy(alpha = bean.alpha)
+            withTransform({
+                rotate(degrees = angle, pivot = Offset(x, y))
+            }) {
+                drawOval(
+                    color = color,
+                    topLeft = Offset(x - rx, y - ry),
+                    size = Size(rx * 2f, ry * 2f),
+                )
+            }
         }
     }
 }
