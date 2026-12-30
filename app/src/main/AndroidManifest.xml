@@ -170,6 +170,13 @@
         </activity>
 
         <activity
+            android:name="moe.huggy.honorebi.ui.display.ExternalDisplayPromptActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:taskAffinity="${applicationId}.externalPrompt"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
+        <activity
             android:name="moe.huggy.honorebi.ui.display.ExternalTvActivity"
             android:exported="false"
             android:excludeFromRecents="true"

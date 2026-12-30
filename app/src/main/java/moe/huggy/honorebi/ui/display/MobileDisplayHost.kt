@@ -3,26 +3,38 @@ package moe.huggy.honorebi.ui.display
 import android.app.Activity
 import android.app.ActivityManager
 import android.app.ActivityOptions
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Point
 import android.graphics.Rect
 import android.hardware.display.DisplayManager
 import android.os.Build
+import android.os.Bundle
 import android.view.Display
+import androidx.activity.ComponentActivity
 import androidx.activity.compose.LocalActivity
+import androidx.activity.compose.setContent
 import androidx.annotation.RequiresApi
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import com.beeregg2001.komorebi.R
+import com.beeregg2001.komorebi.ui.theme.AppTheme
+import com.beeregg2001.komorebi.ui.theme.KomorebiTheme
+import kotlinx.coroutines.delay
+import moe.huggy.honorebi.ui.mobile.MobileTheme
 
 internal val LocalOpenExternalDisplay = staticCompositionLocalOf<(() -> Unit)?> { null }
 
 internal data class OutputDisplay(val id: Int, val name: String)
+
+private const val OUTPUT_START_TIMEOUT_MS = 5_000L
 
 internal fun DisplayManager.externalDisplays(): List<OutputDisplay> =
     getDisplays(DisplayManager.DISPLAY_CATEGORY_PRESENTATION)
@@ -112,29 +124,64 @@ internal fun MobileDisplayHost(promptBlocked: Boolean, content: @Composable () -
 
     val state = rememberSaveableStateHolder()
     val active = session.current
-    if (active != null) {
+    if (active != null && active.restoreTask != null) {
         PhoneRemote(active, onDisconnect = { session.end(active) })
         return
     }
 
     // DisplayManager orders presentation displays by preference.
     val display = monitors.firstOrNull()
+    val theme = KomorebiTheme.theme
+    val needsPhoneTask = Build.VERSION.SDK_INT >= 37 && session.hasHostedTask
     val open = display?.let { target ->
         {
             acknowledged = target.id
-            activity.launchTvOutput(target)
+            if (needsPhoneTask) {
+                ExternalDisplayPromptActivity.show(activity, target, theme, session.launchFailed)
+                session.dismissFailure()
+            } else {
+                activity.launchTvOutput(target)
+            }
         }
     }
     CompositionLocalProvider(LocalOpenExternalDisplay provides open) {
         state.SaveableStateProvider("mobile") { content() }
     }
+    if (active != null) {
+        // A blocked cross-display start can return normally without creating an Activity.
+        // Only onStart attaching the dispatcher acknowledges the launch.
+        LaunchedEffect(active) {
+            delay(OUTPUT_START_TIMEOUT_MS)
+            if (active.restoreTask == null) session.end(active, failed = true)
+        }
+        val cancel = { session.end(active) }
+        AlertDialog(
+            onDismissRequest = cancel,
+            title = { Text(active.name) },
+            text = { CircularProgressIndicator() },
+            confirmButton = {
+                TextButton(onClick = cancel) { Text(stringResource(R.string.mobile_keep_touch_mode)) }
+            },
+        )
+        return
+    }
     if (display == null || open == null || promptBlocked) return
     val failed = session.launchFailed
     if (acknowledged == display.id && !failed) return
-    val dismiss = {
+    if (needsPhoneTask) {
+        if (LocalWindowInfo.current.isWindowFocused) {
+            LaunchedEffect(display.id, failed) { open() }
+        }
+        return
+    }
+    OutputPrompt(display, failed, open) {
         acknowledged = display.id
         session.dismissFailure()
     }
+}
+
+@Composable
+private fun OutputPrompt(display: OutputDisplay, failed: Boolean, open: () -> Unit, dismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = dismiss,
         title = { Text(stringResource(if (failed) R.string.output_failed else R.string.output_prompt, display.name)) },
@@ -148,4 +195,59 @@ internal fun MobileDisplayHost(promptBlocked: Boolean, content: @Composable () -
             TextButton(onClick = dismiss) { Text(stringResource(R.string.mobile_keep_touch_mode)) }
         },
     )
+}
+
+/**
+ * On Android 17 removing the external task can record a focus loss on display 0
+ * for the whole UID. A Dialog in the still-visible phone task doesn't regain task
+ * focus. Present the reconnect choice in its own phone task, before the user's tap.
+ */
+@RequiresApi(37)
+internal class ExternalDisplayPromptActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        val id = intent.getIntExtra(EXTRA_DISPLAY, Display.INVALID_DISPLAY)
+        val manager = getSystemService(DisplayManager::class.java)
+        val target = manager.externalDisplays().firstOrNull { it.id == id }
+        if (target == null || hostDisplayId() != Display.DEFAULT_DISPLAY) {
+            finish()
+            return
+        }
+        val theme = AppTheme.valueOf(checkNotNull(intent.getStringExtra(EXTRA_THEME)))
+        setContent {
+            DisposableEffect(manager) {
+                val listener = object : DisplayManager.DisplayListener {
+                    override fun onDisplayAdded(displayId: Int) = Unit
+                    override fun onDisplayChanged(displayId: Int) = Unit
+                    override fun onDisplayRemoved(displayId: Int) {
+                        if (displayId == id) finish()
+                    }
+                }
+                manager.registerDisplayListener(listener, null)
+                onDispose { manager.unregisterDisplayListener(listener) }
+            }
+            MobileTheme(theme) {
+                OutputPrompt(target, intent.getBooleanExtra(EXTRA_FAILED, false), open = {
+                    launchTvOutput(target)
+                    finish()
+                }, dismiss = { finish() })
+            }
+        }
+    }
+
+    companion object {
+        private const val EXTRA_DISPLAY = "displayId"
+        private const val EXTRA_THEME = "theme"
+        private const val EXTRA_FAILED = "failed"
+
+        fun show(activity: Activity, display: OutputDisplay, theme: AppTheme, failed: Boolean) {
+            activity.startActivity(
+                Intent(activity, ExternalDisplayPromptActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    .putExtra(EXTRA_DISPLAY, display.id)
+                    .putExtra(EXTRA_THEME, theme.name)
+                    .putExtra(EXTRA_FAILED, failed),
+            )
+        }
+    }
 }

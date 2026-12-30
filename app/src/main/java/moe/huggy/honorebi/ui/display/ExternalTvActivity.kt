@@ -13,6 +13,7 @@ import androidx.activity.compose.setContent
 import androidx.annotation.RequiresApi
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -23,6 +24,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.util.UnstableApi
 import com.beeregg2001.komorebi.navigation.DeepLinkDispatcher
 import com.beeregg2001.komorebi.ui.main.MainRootScreen
@@ -71,7 +73,7 @@ internal class TvOutput(val displayId: Int, val name: String, val generation: Lo
 
     var input by mutableStateOf<RemoteInputDispatcher?>(null)
         private set
-    var restoreTask: (() -> Unit)? = null
+    var restoreTask by mutableStateOf<(() -> Unit)?>(null)
         private set
 
     fun attach(dispatcher: RemoteInputDispatcher, restore: () -> Unit) {
@@ -89,6 +91,8 @@ internal class TvOutput(val displayId: Int, val name: String, val generation: Lo
 
 internal object ExternalDisplaySession {
     private var generation = 0L
+    var hasHostedTask = false
+        private set
     var current by mutableStateOf<TvOutput?>(null)
         private set
     var launchFailed by mutableStateOf(false)
@@ -101,6 +105,7 @@ internal object ExternalDisplaySession {
 
     fun end(output: TvOutput, failed: Boolean = false) {
         if (current !== output) return
+        if (output.restoreTask != null) hasHostedTask = true
         output.input?.let(output::detach)
         current = null
         launchFailed = failed
@@ -150,6 +155,9 @@ internal class ExternalTvActivity : AppCompatActivity() {
             finishAndRemoveTask()
         }
         setContent {
+            // Phone gestures do not reset the external display group's idle timer.
+            val allowSleep by ScreensaverInteractionTracker.systemSleepAllowed.collectAsStateWithLifecycle()
+            SideEffect { window.decorView.keepScreenOn = !allowSleep }
             ApplyExternalDisplayMode(window, connection.preferredModeId)
             CompositionLocalProvider(
                 LocalRemoteInputHost provides host,

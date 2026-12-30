@@ -863,7 +863,10 @@ class SettingsRepository @Inject constructor(
     val epgFontSizeScale: Flow<String> = context.dataStore.data.map { it[EPG_FONT_SIZE_SCALE] ?: "1.0" }
     val epgVisibleHours: Flow<String> = context.dataStore.data.map { it[EPG_VISIBLE_HOURS] ?: "6" }
     val debugMenuEnabled: Flow<Boolean> = context.dataStore.data.map { it[DEBUG_MENU_ENABLED] ?: false }
-    val playerDrmEnabled: Flow<Boolean> = context.dataStore.data.map { it[PLAYER_DRM_ENABLED] ?: true }
+    val playerDrmEnabled: Flow<Boolean> = context.dataStore.data.map { prefs ->
+        val debugEnabled = prefs[DEBUG_MENU_ENABLED] ?: false
+        if (!debugEnabled) true else (prefs[PLAYER_DRM_ENABLED] ?: false)
+    }
 
     val notificationOngoingCollapsed: Flow<Boolean> =
         context.dataStore.data.map { it[NOTIFICATION_ONGOING_COLLAPSED] ?: false }
