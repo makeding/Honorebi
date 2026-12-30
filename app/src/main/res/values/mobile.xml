@@ -104,4 +104,6 @@
     <string name="mobile_comment_send_failed">コメントの送信に失敗しました</string>
     <string name="mobile_comment_not_allowed">コメントの投稿が許可されていません</string>
     <string name="mobile_comment_not_connected">実況サーバーに未接続です</string>
+    <string name="mobile_output_dont_ask_again">次回から確認せず自動で出力する</string>
+    <string name="mobile_output_auto_launch_setting">外部ディスプレイ接続時に自動でテレビ出力</string>
 </resources>

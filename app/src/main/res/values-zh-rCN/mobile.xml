@@ -104,4 +104,6 @@
     <string name="mobile_comment_send_failed">弹幕发送失败</string>
     <string name="mobile_comment_not_allowed">当前不允许发送弹幕</string>
     <string name="mobile_comment_not_connected">尚未连接到实况服务器</string>
+    <string name="mobile_output_dont_ask_again">下次不再提示，直接输出到电视</string>
+    <string name="mobile_output_auto_launch_setting">连接外接显示器时自动输出到电视</string>
 </resources>

@@ -218,17 +218,13 @@ internal fun MobileScaffold(
                             }
                         }
                     }
-                    if (capabilities.honomi && selected != MobileDestination.REMOTE) {
-                        IconButton(onClick = { open(MobileDestination.REMOTE) }) {
-                            Icon(Icons.Outlined.Cast, stringResource(R.string.mobile_remote))
-                        }
-                    }
-                    if (openDisplay != null && !rail) {
-                        IconButton(onClick = openDisplay) {
+                    if ((capabilities.honomi || openDisplay != null) && selected != MobileDestination.REMOTE) {
+                        val directDisplayOnly = !capabilities.honomi && openDisplay != null
+                        IconButton(onClick = { if (directDisplayOnly) openDisplay() else open(MobileDestination.REMOTE) }) {
                             Icon(
-                                Icons.Outlined.Tv,
-                                stringResource(R.string.output_start),
-                                tint = MaterialTheme.colorScheme.primary,
+                                Icons.Outlined.Cast,
+                                stringResource(if (directDisplayOnly) R.string.output_start else R.string.mobile_remote),
+                                tint = if (openDisplay != null) MaterialTheme.colorScheme.primary else LocalContentColor.current,
                             )
                         }
                     }

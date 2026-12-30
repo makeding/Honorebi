@@ -104,4 +104,6 @@
     <string name="mobile_comment_send_failed">Failed to post comment</string>
     <string name="mobile_comment_not_allowed">Comment posting is not allowed</string>
     <string name="mobile_comment_not_connected">Not connected to comment server</string>
+    <string name="mobile_output_dont_ask_again">Don\'t ask again (auto-launch TV)</string>
+    <string name="mobile_output_auto_launch_setting">Auto-launch TV output on external display</string>
 </resources>

@@ -2,6 +2,7 @@ package moe.huggy.honorebi.ui.display
 
 import android.app.Activity
 import android.app.ActivityManager
+import android.content.Context
 import android.app.ActivityOptions
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -15,8 +16,18 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.setContent
 import androidx.annotation.RequiresApi
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
@@ -79,6 +90,21 @@ internal fun Activity.launchTvOutput(display: OutputDisplay) {
     } catch (_: IllegalArgumentException) {
         // The monitor can be removed between the policy check and startActivity.
         session.end(output, failed = true)
+    }
+}
+
+internal object ExternalDisplayPrefs {
+    private const val PREFS_NAME = "honorebi_external_display"
+    private const val KEY_AUTO_LAUNCH = "auto_launch"
+
+    fun isAutoLaunch(context: Context): Boolean =
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getBoolean(KEY_AUTO_LAUNCH, false)
+
+    fun setAutoLaunch(context: Context, enabled: Boolean) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean(KEY_AUTO_LAUNCH, enabled)
+            .apply()
     }
 }
 
@@ -168,26 +194,62 @@ internal fun MobileDisplayHost(promptBlocked: Boolean, content: @Composable () -
     if (display == null || open == null || promptBlocked) return
     val failed = session.launchFailed
     if (acknowledged == display.id && !failed) return
+    if (!failed && !needsPhoneTask && ExternalDisplayPrefs.isAutoLaunch(activity)) {
+        LaunchedEffect(display.id) { open() }
+        return
+    }
     if (needsPhoneTask) {
         if (LocalWindowInfo.current.isWindowFocused) {
             LaunchedEffect(display.id, failed) { open() }
         }
         return
     }
-    OutputPrompt(display, failed, open) {
-        acknowledged = display.id
-        session.dismissFailure()
-    }
+    OutputPrompt(
+        display = display,
+        failed = failed,
+        open = { dontAskAgain ->
+            if (dontAskAgain) ExternalDisplayPrefs.setAutoLaunch(activity, true)
+            open()
+        },
+        dismiss = {
+            acknowledged = display.id
+            session.dismissFailure()
+        },
+    )
 }
 
 @Composable
-private fun OutputPrompt(display: OutputDisplay, failed: Boolean, open: () -> Unit, dismiss: () -> Unit) {
+private fun OutputPrompt(
+    display: OutputDisplay,
+    failed: Boolean,
+    open: (dontAskAgain: Boolean) -> Unit,
+    dismiss: () -> Unit,
+) {
+    var dontAskAgain by remember(display.id, failed) { mutableStateOf(false) }
     AlertDialog(
         onDismissRequest = dismiss,
         title = { Text(stringResource(if (failed) R.string.output_failed else R.string.output_prompt, display.name)) },
-        text = { Text(stringResource(if (failed) R.string.output_failure_details else R.string.output_description)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(stringResource(if (failed) R.string.output_failure_details else R.string.output_description))
+                if (!failed) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { dontAskAgain = !dontAskAgain },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Checkbox(checked = dontAskAgain, onCheckedChange = { dontAskAgain = it })
+                        Text(
+                            stringResource(R.string.mobile_output_dont_ask_again),
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    }
+                }
+            }
+        },
         confirmButton = {
-            TextButton(onClick = open) {
+            TextButton(onClick = { open(dontAskAgain) }) {
                 Text(stringResource(if (failed) R.string.onair_retry else R.string.output_start))
             }
         },

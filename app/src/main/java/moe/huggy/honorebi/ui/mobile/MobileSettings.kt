@@ -41,6 +41,7 @@ import com.beeregg2001.komorebi.ui.theme.AppTheme
 import com.beeregg2001.komorebi.ui.theme.KomorebiTheme
 import com.beeregg2001.komorebi.viewmodel.SettingsViewModel
 import kotlinx.coroutines.launch
+import moe.huggy.honorebi.ui.display.ExternalDisplayPrefs
 
 @Composable
 internal fun MobileSettings(
@@ -99,6 +100,21 @@ internal fun MobileSettings(
             if (offlineMetered != null) {
                 ListItem(headlineContent = { Text(stringResource(R.string.mobile_offline_allow_metered)) },
                     trailingContent = { Switch(checked = offlineMetered.first, onCheckedChange = offlineMetered.second) })
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                var autoExternalTv by remember { mutableStateOf(ExternalDisplayPrefs.isAutoLaunch(context)) }
+                ListItem(
+                    headlineContent = { Text(stringResource(R.string.mobile_output_auto_launch_setting)) },
+                    trailingContent = {
+                        Switch(
+                            checked = autoExternalTv,
+                            onCheckedChange = { enabled ->
+                                autoExternalTv = enabled
+                                ExternalDisplayPrefs.setAutoLaunch(context, enabled)
+                            },
+                        )
+                    },
+                )
             }
             Surface(
                 shape = RoundedCornerShape(10.dp),
