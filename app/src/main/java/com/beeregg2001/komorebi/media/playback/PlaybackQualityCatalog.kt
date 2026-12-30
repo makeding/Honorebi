@@ -2,9 +2,12 @@ package com.beeregg2001.komorebi.media.playback
 
 import android.util.Log
 import android.content.Context
+import android.media.MediaCodecList
+import android.media.MediaFormat
 import dagger.hilt.android.qualifiers.ApplicationContext
 import com.beeregg2001.komorebi.R
 import com.beeregg2001.komorebi.data.SettingsRepository
+import com.beeregg2001.komorebi.data.model.Channel
 import com.beeregg2001.komorebi.data.model.RecordedProgram
 import com.beeregg2001.komorebi.data.model.StreamQuality
 import com.beeregg2001.komorebi.data.model.StreamSource
@@ -122,6 +125,15 @@ class PlaybackQualityCatalog @Inject constructor(
         val STREAM_QUALITY_LIST_TYPE = object : TypeToken<List<StreamQuality>>() {}.type
     }
 }
+
+private val hasMpeg2VideoDecoder by lazy {
+    MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos.any { codec ->
+        !codec.isEncoder && codec.supportedTypes.any { it.equals(MediaFormat.MIMETYPE_VIDEO_MPEG2, ignoreCase = true) }
+    }
+}
+
+internal fun Channel.needsMpeg2Transcoding(): Boolean =
+    programPresent?.videoCodec == "mpeg2" && !hasMpeg2VideoDecoder
 
 internal fun supportsOriginalMpegTsQuality(program: RecordedProgram): Boolean =
     !program.isRecording &&

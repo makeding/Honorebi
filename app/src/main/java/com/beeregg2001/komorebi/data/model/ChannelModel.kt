@@ -76,6 +76,7 @@ data class Program(
     @SerializedName("video_resolution") val videoResolution: String? = null,
     val source: String = "Broadcast",
     @SerializedName("is_free") val isFree: Boolean = true,
+    @SerializedName("video_codec") val videoCodec: String? = null,
 )
 
 private val FREE_PROGRAM_MARKER_REGEX = Regex("""\[(?:無|無料)]|🈚|無料""")

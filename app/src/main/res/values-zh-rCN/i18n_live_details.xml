@@ -54,6 +54,7 @@
     <string name="live_vm_broadcast_stopped">广播流已停止</string>
     <string name="live_vm_status_disconnected">广播状态连接已断开</string>
     <string name="live_vm_stream_timeout_retry">创建流超时，请重试。</string>
+    <string name="live_mpeg2_decoder_missing">此设备无法解码 MPEG-2 视频，不能以无转换方式播放当前节目。请选择其他画质。</string>
     <string name="live_vm_network_tv_denied">网络电视访问被拒绝，请检查连接设置和登录状态。</string>
     <string name="live_vm_network_tv_missing">未找到所选网络电视频道，请刷新频道列表。</string>
     <string name="live_vm_network_tv_invalid">无法接受网络电视播放请求，请选择其他频道或重试。</string>

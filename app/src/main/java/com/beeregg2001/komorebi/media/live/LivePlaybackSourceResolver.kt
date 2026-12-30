@@ -17,6 +17,7 @@ import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import androidx.media3.extractor.ExtractorsFactory
 import androidx.media3.extractor.ts.TsExtractor
 import com.beeregg2001.komorebi.common.UrlBuilder
+import com.beeregg2001.komorebi.R
 import com.beeregg2001.komorebi.data.SettingsRepository
 import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinAuthHeader
 import com.beeregg2001.komorebi.data.api.jellyfin.toServerConfig
@@ -28,6 +29,7 @@ import com.beeregg2001.komorebi.data.repository.LiveProvider
 import com.beeregg2001.komorebi.data.repository.LiveStreamSessionLease
 import com.beeregg2001.komorebi.data.repository.jellyfin.JellyfinClientRepository
 import com.beeregg2001.komorebi.media.runtime.PlayerRuntime
+import com.beeregg2001.komorebi.media.playback.needsMpeg2Transcoding
 import com.beeregg2001.komorebi.util.TsReadExDataSourceFactory
 import com.beeregg2001.komorebi.util.mmts.B60DataBroadcastingCallback
 import com.beeregg2001.komorebi.util.mmts.B62SubtitleSample
@@ -146,7 +148,12 @@ class LivePlaybackSourceResolver @Inject constructor(
         val isEdcbDirect = source == StreamSource.EDCB && requestedIsEdcbDirect
         val config = settingsRepository.getBackendConfig(source)
         val url = when (source) {
-            StreamSource.EPGSTATION -> liveProvider.getLiveStreamUrl(channel.id, quality.value, streamNumber)
+            StreamSource.EPGSTATION -> {
+                if (quality.isRawTs && channel.needsMpeg2Transcoding()) {
+                    throw IOException(context.getString(R.string.live_mpeg2_decoder_missing))
+                }
+                liveProvider.getLiveStreamUrl(channel.id, quality.value, streamNumber)
+            }
             StreamSource.EDCB -> {
                 if (!isEdcbDirect) {
                     val hlsUrl = liveProvider.getLiveStreamUrl(channel.id, quality.value, streamNumber)

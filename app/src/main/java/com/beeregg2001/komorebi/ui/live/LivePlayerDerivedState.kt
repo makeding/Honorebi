@@ -3,6 +3,7 @@ package com.beeregg2001.komorebi.ui.live
 import com.beeregg2001.komorebi.data.model.Channel
 import com.beeregg2001.komorebi.data.model.StreamQuality
 import com.beeregg2001.komorebi.data.model.StreamSource
+import com.beeregg2001.komorebi.media.playback.needsMpeg2Transcoding
 
 /**
  * The channel data used by the live-player UI, derived from the currently selected
@@ -59,6 +60,16 @@ internal fun effectiveLiveQualities(
         availableQualities
     }
 
+internal fun initialLiveQuality(
+    qualities: List<StreamQuality>, channel: Channel, source: StreamSource, preference: String,
+): StreamQuality? {
+    val saved = qualities.firstOrNull { it.value == preference }
+    if (source == StreamSource.EPGSTATION && (saved == null || saved.isRawTs) && channel.needsMpeg2Transcoding()) {
+        return qualities.firstOrNull { !it.isRawTs }
+    }
+    return saved
+}
+
 /** Resolve each slot from its own channel and the broadcast preference, never another slot. */
 internal fun liveSlotQuality(
     availableQualities: List<StreamQuality>, channel: Channel, broadcastPreference: String,
@@ -66,7 +77,7 @@ internal fun liveSlotQuality(
 ): StreamQuality {
     val qualities = effectiveLiveQualities(availableQualities, channel, source = source)
     if (source != StreamSource.EPGSTATION && channel.type.equals("BS4K", ignoreCase = true)) return qualities.first()
-    return qualities.firstOrNull { it.value == broadcastPreference }
+    return initialLiveQuality(qualities, channel, source, broadcastPreference)
         ?: qualities.firstOrNull()
         ?: StreamQuality.DEFAULT_QUALITIES.first()
 }

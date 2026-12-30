@@ -101,7 +101,7 @@ class EpgStationRepository private constructor(
     suspend fun getLiveStreamQualities(): List<StreamQuality> {
         val config = api.getConfig().also { cachedConfig = it }
         return config.streamConfig?.live?.ts?.m2ts.orEmpty().mapIndexed { index, mode ->
-            StreamQuality(label = mode.name, value = index.toString())
+            StreamQuality(label = mode.name, value = index.toString(), isRawTs = mode.isUnconverted)
         }
     }
 

@@ -54,6 +54,7 @@
     <string name="live_vm_broadcast_stopped">放送ストリームが停止しました</string>
     <string name="live_vm_status_disconnected">放送状態の接続が切断されました</string>
     <string name="live_vm_stream_timeout_retry">ストリームの作成がタイムアウトしました。再試行してください。</string>
+    <string name="live_mpeg2_decoder_missing">この端末は MPEG-2 映像をデコードできないため、この番組を無変換で再生できません。別の画質を選択してください。</string>
     <string name="live_vm_network_tv_denied">ネットテレビへのアクセスが拒否されました。接続設定とログイン状態を確認してください。</string>
     <string name="live_vm_network_tv_missing">選択したネットテレビのチャンネルが見つかりません。チャンネル一覧を更新してください。</string>
     <string name="live_vm_network_tv_invalid">ネットテレビの再生要求を受け付けられませんでした。別のチャンネルを選ぶか再試行してください。</string>

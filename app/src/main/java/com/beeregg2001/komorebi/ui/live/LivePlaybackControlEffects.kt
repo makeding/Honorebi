@@ -28,6 +28,7 @@ import com.beeregg2001.komorebi.data.model.AudioMode
 import com.beeregg2001.komorebi.data.model.Channel
 import com.beeregg2001.komorebi.data.model.StreamQuality
 import com.beeregg2001.komorebi.data.model.StreamSource
+import com.beeregg2001.komorebi.media.playback.needsMpeg2Transcoding
 import kotlinx.coroutines.delay
 
 /**
@@ -125,8 +126,8 @@ internal fun LivePlaybackControlEffects(
         }
     }
 
-    LaunchedEffect(ps.currentStreamSource, ps.isEdcbDirect) {
-        liveSession.fetchAvailableQualities(ps.currentStreamSource, ps.isEdcbDirect)
+    LaunchedEffect(isSourceInitialized, ps.currentStreamSource, ps.isEdcbDirect) {
+        if (isSourceInitialized) liveSession.fetchAvailableQualities(ps.currentStreamSource, ps.isEdcbDirect)
     }
 
     var bs4kInitialQualityApplied by remember(currentChannelItem.id) { mutableStateOf(false) }
@@ -141,14 +142,15 @@ internal fun LivePlaybackControlEffects(
             val matched = when {
                 isBs4k && !bs4kInitialQualityApplied -> effectiveAvailableQualities.firstOrNull { it.isRawMmts }
                 isBs4k -> effectiveAvailableQualities.firstOrNull { it.value == ps.currentQuality.value }
-                else -> effectiveAvailableQualities.find { it.value == currentLiveQualityStr }
+                else -> initialLiveQuality(effectiveAvailableQualities, currentChannelItem, ps.currentStreamSource, currentLiveQualityStr)
             }
             if (matched != null) {
                 ps.currentQuality = matched
             } else {
                 val fallback = effectiveAvailableQualities.first()
                 ps.currentQuality = fallback
-                if (!fallback.isRawMmts && !currentChannelItem.supportsLiveStreamSession()) {
+                val channelOnly = ps.currentStreamSource == StreamSource.EPGSTATION && currentChannelItem.needsMpeg2Transcoding()
+                if (!channelOnly && !fallback.isRawMmts && !currentChannelItem.supportsLiveStreamSession()) {
                     Log.w(
                         tag,
                         "User's liveQuality ($currentLiveQualityStr) is not in the list. Falling back to default."

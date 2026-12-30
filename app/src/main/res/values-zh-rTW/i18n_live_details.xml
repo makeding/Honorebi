@@ -54,6 +54,7 @@
     <string name="live_vm_broadcast_stopped">廣播串流已停止</string>
     <string name="live_vm_status_disconnected">廣播狀態連線已中斷</string>
     <string name="live_vm_stream_timeout_retry">建立串流逾時，請重試。</string>
+    <string name="live_mpeg2_decoder_missing">此裝置無法解碼 MPEG-2 影片，無法以無轉換方式播放目前的節目。請選擇其他畫質。</string>
     <string name="live_vm_network_tv_denied">網路電視存取被拒絕，請檢查連線設定與登入狀態。</string>
     <string name="live_vm_network_tv_missing">找不到所選網路電視頻道，請重新整理頻道清單。</string>
     <string name="live_vm_network_tv_invalid">無法接受網路電視播放請求，請選擇其他頻道或重試。</string>

@@ -54,6 +54,7 @@
     <string name="live_vm_broadcast_stopped">Broadcast stream stopped</string>
     <string name="live_vm_status_disconnected">Broadcast status connection lost</string>
     <string name="live_vm_stream_timeout_retry">Stream creation timed out. Please try again.</string>
+    <string name="live_mpeg2_decoder_missing">This device cannot decode MPEG-2 video, so it cannot play this program without transcoding. Choose another quality.</string>
     <string name="live_vm_network_tv_denied">Access to Internet TV was denied. Check your connection and login status.</string>
     <string name="live_vm_network_tv_missing">Selected Internet TV channel not found. Refresh the channel list.</string>
     <string name="live_vm_network_tv_invalid">Internet TV playback request rejected. Pick another channel or retry.</string>

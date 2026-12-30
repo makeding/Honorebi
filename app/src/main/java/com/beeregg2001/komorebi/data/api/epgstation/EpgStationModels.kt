@@ -291,6 +291,7 @@ data class EpgStationRecordedTsConfig(
 
 data class EpgStationStreamModeItem(
     val name: String = "",
+    val isUnconverted: Boolean = false,
 )
 
 /**
@@ -417,6 +418,7 @@ object EpgStationDataMapper {
             duration = durationSec,
             genres = mappedGenres,
             videoResolution = videoResolution,
+            videoCodec = videoType,
         )
     }
 

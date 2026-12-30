@@ -45,6 +45,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.AspectRatioFrameLayout
 import com.beeregg2001.komorebi.data.remote.HonomiRemoteSubtitleLanguage
 import com.beeregg2001.komorebi.media.RemotePlaybackCapabilities
+import com.beeregg2001.komorebi.media.playback.needsMpeg2Transcoding
 import com.beeregg2001.komorebi.media.SystemMediaSession
 import androidx.tv.material3.*
 import com.beeregg2001.komorebi.data.SettingsRepository
@@ -738,7 +739,34 @@ fun LivePlayerScreen(
         onB60CaptionSubscribedChange = { isB60CaptionSubscribed = it },
     )
 
-    val selectQuality: (StreamQuality) -> Unit = {
+    var showMpeg2Warning by remember(currentChannelItem.id, ps.currentStreamSource) { mutableStateOf(false) }
+    if (showMpeg2Warning) {
+        val dismiss = { showMpeg2Warning = false }
+        moe.huggy.honorebi.ui.input.RemoteAlertDialog(
+            onDismissRequest = dismiss,
+            containerColor = colors.overlay,
+            titleContentColor = colors.textPrimary,
+            textContentColor = colors.textSecondary,
+            title = { Text(uiContext.getString(R.string.appstrings_dialog_quality_title), color = colors.textPrimary) },
+            text = { Text(uiContext.getString(R.string.live_mpeg2_decoder_missing), color = colors.textSecondary) },
+            confirmButton = {
+                val label = uiContext.getString(R.string.appstrings_button_ok)
+                if (mobile != null) {
+                    androidx.compose.material3.TextButton(onClick = dismiss) { androidx.compose.material3.Text(label) }
+                } else {
+                    val focus = remember { FocusRequester() }
+                    LaunchedEffect(Unit) { focus.safeRequestFocusWithRetry("LiveQualityWarning") }
+                    Button(onClick = dismiss, modifier = Modifier.focusRequester(focus)) { Text(label) }
+                }
+            },
+        )
+    }
+
+    val selectQuality: (StreamQuality) -> Unit = select@{
+        if (ps.currentStreamSource == StreamSource.EPGSTATION && it.isRawTs && currentChannelItem.needsMpeg2Transcoding()) {
+            showMpeg2Warning = true
+            return@select
+        }
         val switchingFromTif = isTifChannel
         if (switchingFromTif) {
             isTifChannel = false
