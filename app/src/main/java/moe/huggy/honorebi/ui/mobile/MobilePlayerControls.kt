@@ -4,9 +4,28 @@ import android.content.Context
 import android.media.AudioManager
 import androidx.activity.compose.LocalActivity
 import androidx.annotation.StringRes
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -19,8 +38,15 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.platform.LocalContext
@@ -29,7 +55,9 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import androidx.media3.common.Player
 import coil.compose.AsyncImage
@@ -118,7 +146,7 @@ internal fun MobilePlayerControls(
             }
         }
     }
-    var visible by remember(player, mode.mini, mode.fullScreen) { mutableStateOf(true) }
+    var visible by remember(player, mode.mini, mode.fullScreen) { mutableStateOf(!mode.mini) }
     var menu by remember(mode.mini) { mutableStateOf(false) }
     var dragging by remember(player) { mutableStateOf(false) }
     var interaction by remember { mutableIntStateOf(0) }
@@ -171,9 +199,9 @@ internal fun MobilePlayerControls(
                 overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
             TextButton(onClick = retry) { Text(stringResource(R.string.player_retry), color = Color.White) }
         } else {
-            if (canSeek || previous != null) Control(
-                if (canSeek) Icons.Default.Replay10 else Icons.Default.SkipPrevious,
-                if (canSeek) R.string.mobile_rewind else R.string.mobile_previous,
+            if (!canSeek && previous != null) Control(
+                Icons.Default.SkipPrevious,
+                R.string.mobile_previous,
                 { skip(false) },
             )
             if (buffering) Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
@@ -183,9 +211,9 @@ internal fun MobilePlayerControls(
                 if (playing) R.string.video_pause else R.string.video_play,
                 { toggle(); interaction++ },
             )
-            if (canSeek || next != null) Control(
-                if (canSeek) Icons.Default.Forward10 else Icons.Default.SkipNext,
-                if (canSeek) R.string.mobile_forward else R.string.mobile_next,
+            if (!canSeek && next != null) Control(
+                Icons.Default.SkipNext,
+                R.string.mobile_next,
                 { skip(true) },
             )
         }
@@ -376,45 +404,70 @@ internal fun MobilePlayerControls(
                     },
                 )
             })
-        if (holdFastForward) {
-            Text(
-                "2.0x ▶▶",
-                Modifier.align(Alignment.TopCenter).padding(top = 14.dp)
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(Color.Black.copy(alpha = .72f))
-                    .padding(horizontal = 12.dp, vertical = 5.dp),
-                color = Color.White,
-                style = MaterialTheme.typography.labelMedium,
-            )
+        AnimatedVisibility(
+            visible = holdFastForward,
+            enter = fadeIn(tween(140)) + slideInVertically(tween(160)) { -it / 2 },
+            exit = fadeOut(tween(160)) + slideOutVertically(tween(160)) { -it / 2 },
+            modifier = Modifier.align(Alignment.TopCenter).padding(top = 14.dp),
+        ) {
+            FastForwardPill()
         }
-        scrubPreviewMs?.let { previewMs ->
+        AnimatedVisibility(
+            visible = scrubPreviewMs != null,
+            enter = fadeIn(tween(120)) + scaleIn(tween(140), initialScale = 0.92f),
+            exit = fadeOut(tween(150)) + scaleOut(tween(150), targetScale = 0.94f),
+            modifier = Modifier.align(Alignment.Center),
+        ) {
+            val previewMs = scrubPreviewMs ?: 0L
             val sign = if (scrubDeltaSec >= 0) "+" else ""
+            val fraction = if (durationMs > 0L) (previewMs.toFloat() / durationMs).coerceIn(0f, 1f) else 0f
             Column(
-                Modifier.align(Alignment.Center)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(Color.Black.copy(alpha = .76f))
-                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                Modifier
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(Color.Black.copy(alpha = .78f))
+                    .padding(horizontal = 18.dp, vertical = 12.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(5.dp),
             ) {
-                Text(
-                    "${clock(previewMs)} / ${clock(durationMs)}",
-                    color = Color.White,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                )
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        clock(previewMs),
+                        color = Color.White,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Text(
+                        "/ ${clock(durationMs)}",
+                        color = Color.White.copy(alpha = 0.7f),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
                 Text(
                     "${sign}${scrubDeltaSec}s",
                     color = MaterialTheme.colorScheme.primary,
                     style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                LinearProgressIndicator(
+                    progress = { fraction },
+                    modifier = Modifier.width(124.dp).height(3.dp).clip(RoundedCornerShape(2.dp)),
+                    color = MaterialTheme.colorScheme.primary,
+                    trackColor = Color.White.copy(alpha = 0.25f),
                 )
             }
         }
-        hudKind?.let { kind ->
-            val isBright = kind == "brightness"
+        AnimatedVisibility(
+            visible = hudKind != null,
+            enter = fadeIn(tween(120)) + scaleIn(tween(140), initialScale = 0.92f),
+            exit = fadeOut(tween(160)) + scaleOut(tween(160), targetScale = 0.94f),
+            modifier = Modifier.align(Alignment.Center),
+        ) {
+            val isBright = hudKind == "brightness"
+            val smoothFraction by animateFloatAsState(hudFraction, spring(stiffness = Spring.StiffnessHigh), label = "hud")
             Row(
-                Modifier.align(Alignment.Center)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(Color.Black.copy(alpha = .76f))
+                Modifier
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(Color.Black.copy(alpha = .78f))
                     .padding(horizontal = 16.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -422,141 +475,283 @@ internal fun MobilePlayerControls(
                 Icon(
                     when {
                         isBright -> Icons.Default.BrightnessHigh
-                        hudFraction <= 0.01f -> Icons.Default.VolumeOff
+                        smoothFraction <= 0.01f -> Icons.Default.VolumeOff
                         else -> Icons.Default.VolumeUp
                     },
                     contentDescription = null,
                     tint = Color.White,
                 )
                 LinearProgressIndicator(
-                    progress = { hudFraction },
-                    modifier = Modifier.width(100.dp).height(4.dp).clip(RoundedCornerShape(2.dp)),
+                    progress = { smoothFraction },
+                    modifier = Modifier.width(104.dp).height(4.dp).clip(RoundedCornerShape(2.dp)),
                     color = MaterialTheme.colorScheme.primary,
                     trackColor = Color.White.copy(alpha = 0.25f),
                 )
-                Text("${(hudFraction * 100).roundToInt()}%", color = Color.White, style = MaterialTheme.typography.labelMedium)
+                Text("${(smoothFraction * 100).roundToInt()}%", color = Color.White, style = MaterialTheme.typography.labelMedium)
             }
         }
-        if (skipSeconds != 0) {
-            SkipNotice(
-                seconds = skipSeconds,
-                modifier = Modifier
-                    .align(if (skipSeconds > 0) Alignment.CenterEnd else Alignment.CenterStart)
-                    .padding(horizontal = 24.dp),
-            )
+        // Curved side glow + animated chevron wave for left/right consecutive skip gesture
+        SkipSideOverlay(
+            visible = skipSeconds < 0,
+            forward = false,
+            seconds = skipSeconds,
+            modifier = Modifier.align(Alignment.CenterStart).fillMaxHeight().fillMaxWidth(0.40f),
+        )
+        SkipSideOverlay(
+            visible = skipSeconds > 0,
+            forward = true,
+            seconds = skipSeconds,
+            modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight().fillMaxWidth(0.40f),
+        )
+        val showChrome = visible || failure != null || (mode.mini && !playing)
+        if (!showChrome && buffering) {
+            CircularProgressIndicator(Modifier.align(Alignment.Center).size(28.dp), color = Color.White)
         }
-        if (!visible && failure == null && !(mode.mini && !playing)) {
-            if (buffering) CircularProgressIndicator(Modifier.align(Alignment.Center).size(28.dp), color = Color.White)
-            return@Box
-        }
-        Column(
-            Modifier.fillMaxSize().background(Color.Black.copy(alpha = .46f)).displayCutoutPadding(),
-            verticalArrangement = Arrangement.SpaceBetween,
+        AnimatedVisibility(
+            visible = showChrome,
+            enter = fadeIn(tween(160)),
+            exit = fadeOut(tween(200)),
+            modifier = Modifier.fillMaxSize(),
         ) {
-            if (mode.mini) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Control(Icons.Default.OpenInFull, R.string.mobile_expand, mode.expand)
-                    Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                        if (goLive != null) liveButton()
-                        else Text(title, color = Color.White, style = MaterialTheme.typography.labelSmall,
-                            maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Column(
+                Modifier.fillMaxSize().background(Color.Black.copy(alpha = .46f)).displayCutoutPadding(),
+                verticalArrangement = Arrangement.SpaceBetween,
+            ) {
+                if (mode.mini) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Control(Icons.Default.OpenInFull, R.string.mobile_expand, mode.expand)
+                        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                            if (goLive != null) liveButton()
+                            else Text(title, color = Color.White, style = MaterialTheme.typography.labelSmall,
+                                maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        Control(Icons.Default.Close, R.string.components_close, mode.close)
                     }
-                    Control(Icons.Default.Close, R.string.components_close, mode.close)
-                }
-                Row(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 4.dp),
-                    horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically,
-                    content = transport)
-                PlaybackProgress(mode.timeline, durationMs, position)
-                return@Column
-            }
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Control(Icons.Default.KeyboardArrowDown, R.string.mobile_minimize, mode.minimize)
-                if (logo.isNotBlank()) ChannelLogoBox(
-                    logoUrl = logo,
-                    isIptv = false,
-                    width = 44.dp,
-                    height = 25.dp,
-                    cornerRadius = 3.dp,
-                    modifier = Modifier.padding(end = 8.dp),
-                )
-                DecoratedProgramText(title, Modifier.weight(1f), color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                mode.cast?.let { send -> Control(Icons.Default.Cast, R.string.mobile_send, { send(position()) }) }
-                Control(Icons.Default.Close, R.string.components_close, mode.close)
-            }
-            Row(
-                Modifier.weight(1f).fillMaxWidth().padding(horizontal = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(20.dp, Alignment.CenterHorizontally),
-                verticalAlignment = Alignment.CenterVertically,
-                content = transport,
-            )
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                if (canSeek) {
-                    Spacer(Modifier.width(10.dp))
-                    SeekBar(durationMs, position, seek, onDrag = { dragging = it; skipTarget = null; skipSeconds = 0 })
+                    Row(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 4.dp),
+                        horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically,
+                        content = transport)
+                    PlaybackProgress(mode.timeline, durationMs, position)
                 } else {
-                    liveButton()
-                    Text(quality?.label.orEmpty(), Modifier.weight(1f), color = Color.White,
-                        style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        if (!mode.fullScreen) {
+                            Control(Icons.Default.KeyboardArrowDown, R.string.mobile_minimize, mode.minimize)
+                        } else {
+                            Spacer(Modifier.width(12.dp))
+                        }
+                        if (logo.isNotBlank()) ChannelLogoBox(
+                            logoUrl = logo,
+                            isIptv = false,
+                            width = 44.dp,
+                            height = 25.dp,
+                            cornerRadius = 3.dp,
+                            modifier = Modifier.padding(end = 8.dp),
+                        )
+                        DecoratedProgramText(title, Modifier.weight(1f), color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (mode.fullScreen) {
+                            if (toggleComments != null) Control(Icons.Default.ChatBubbleOutline, R.string.player_comments, {
+                                toggleComments(); interaction++
+                            }, selected = comments)
+                            Control(Icons.Default.ClosedCaption, R.string.player_subtitles, {
+                                toggleSubtitles(); interaction++
+                            }, selected = subtitles)
+                            Control(Icons.Default.Settings, R.string.player_settings, { menu = true })
+                        }
+                        mode.cast?.let { send -> Control(Icons.Default.Cast, R.string.mobile_send, { send(position()) }) }
+                        Control(Icons.Default.Close, R.string.components_close, mode.close)
+                    }
+                    Row(
+                        Modifier.weight(1f).fillMaxWidth().padding(horizontal = 12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(20.dp, Alignment.CenterHorizontally),
+                        verticalAlignment = Alignment.CenterVertically,
+                        content = transport,
+                    )
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        if (canSeek) {
+                            Spacer(Modifier.width(10.dp))
+                            SeekBar(
+                                duration = durationMs,
+                                position = position,
+                                externalPreviewMs = scrubPreviewMs,
+                                seek = seek,
+                                onDrag = { dragging = it; skipTarget = null; skipSeconds = 0 },
+                            )
+                        } else {
+                            liveButton()
+                            Text(quality?.label.orEmpty(), Modifier.weight(1f), color = Color.White,
+                                style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        if (!mode.fullScreen) {
+                            if (toggleComments != null) Control(Icons.Default.ChatBubbleOutline, R.string.player_comments, {
+                                toggleComments(); interaction++
+                            }, selected = comments)
+                            Control(Icons.Default.ClosedCaption, R.string.player_subtitles, {
+                                toggleSubtitles(); interaction++
+                            }, selected = subtitles)
+                            Control(Icons.Default.Settings, R.string.player_settings, { menu = true })
+                        }
+                        Control(
+                            if (mode.fullScreen) Icons.Default.FullscreenExit else Icons.Default.Fullscreen,
+                            if (mode.fullScreen) R.string.mobile_exit_fullscreen else R.string.mobile_fullscreen,
+                            mode.toggleFullScreen,
+                        )
+                    }
+                    if (goLive != null) PlaybackProgress(mode.timeline, 0L, position)
                 }
-                if (toggleComments != null) Control(Icons.Default.ChatBubbleOutline, R.string.player_comments, {
-                    toggleComments(); interaction++
-                }, selected = comments)
-                Control(Icons.Default.ClosedCaption, R.string.player_subtitles, {
-                    toggleSubtitles(); interaction++
-                }, selected = subtitles)
-                Control(Icons.Default.Settings, R.string.player_settings, { menu = true })
-                Control(
-                    if (mode.fullScreen) Icons.Default.FullscreenExit else Icons.Default.Fullscreen,
-                    if (mode.fullScreen) R.string.mobile_exit_fullscreen else R.string.mobile_fullscreen,
-                    mode.toggleFullScreen,
-                )
             }
-            if (goLive != null) PlaybackProgress(mode.timeline, 0L, position)
         }
     }
-    if (menu) ModalBottomSheet(onDismissRequest = { menu = false }) {
-        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)
-            .padding(bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(stringResource(R.string.player_settings), style = MaterialTheme.typography.titleLarge)
-            ToggleRow(stringResource(R.string.player_subtitles), subtitles) { toggleSubtitles() }
-            if (toggleComments != null) ToggleRow(stringResource(R.string.player_comments), comments) { toggleComments() }
-            if (audio != null && toggleAudio != null) {
-                Row(Modifier.fillMaxWidth().clickable(onClick = toggleAudio).heightIn(min = 48.dp),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    Text(stringResource(R.string.mobile_audio), Modifier.weight(1f))
-                    Text(stringResource(if (audio == AudioMode.MAIN) R.string.live_menu_main_audio else R.string.live_menu_secondary_audio),
-                        color = MaterialTheme.colorScheme.primary)
+    if (menu) {
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        val scrollState = rememberScrollState()
+        val sortedSpeeds = remember { PLAYBACK_SPEEDS.sorted() }
+        val sheetScrollConnection = remember(scrollState) {
+            object : NestedScrollConnection {
+                override fun onPostScroll(
+                    consumed: Offset,
+                    available: Offset,
+                    source: NestedScrollSource,
+                ): Offset = when {
+                    available.y < 0f || source != NestedScrollSource.UserInput -> available.copy(x = 0f)
+                    consumed.y != 0f || scrollState.value > 0 -> available.copy(x = 0f)
+                    else -> Offset.Zero
+                }
+
+                override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity = when {
+                    available.y < 0f -> available.copy(x = 0f)
+                    available.y > 0f && (consumed.y != 0f || scrollState.value > 0) -> available.copy(x = 0f)
+                    else -> Velocity.Zero
                 }
             }
-            if (speed != null && changeSpeed != null) MobileSpeedOptions(speed, changeSpeed, PLAYBACK_SPEEDS.sorted())
-            if (selectQuality != null && qualities.isNotEmpty()) {
-                Text(stringResource(R.string.live_menu_quality), style = MaterialTheme.typography.titleMedium)
-                qualities.forEach { option ->
-                    Row(Modifier.fillMaxWidth().clickable { menu = false; selectQuality(option) }.heightIn(min = 48.dp),
+        }
+        ModalBottomSheet(
+            onDismissRequest = { menu = false },
+            sheetState = sheetState,
+        ) {
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .nestedScroll(sheetScrollConnection)
+                    .verticalScroll(scrollState)
+                    .padding(horizontal = 20.dp)
+                    .padding(bottom = 20.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Text(stringResource(R.string.player_settings), style = MaterialTheme.typography.titleLarge)
+                ToggleRow(stringResource(R.string.player_subtitles), subtitles) { toggleSubtitles() }
+                if (toggleComments != null) ToggleRow(stringResource(R.string.player_comments), comments) { toggleComments() }
+                if (audio != null && toggleAudio != null) {
+                    Row(Modifier.fillMaxWidth().clickable(onClick = toggleAudio).heightIn(min = 48.dp),
                         verticalAlignment = Alignment.CenterVertically) {
-                        Text(option.label, Modifier.weight(1f))
-                        if (quality?.value == option.value) Icon(Icons.Default.Check, null, tint = MaterialTheme.colorScheme.primary)
+                        Text(stringResource(R.string.mobile_audio), Modifier.weight(1f))
+                        Text(stringResource(if (audio == AudioMode.MAIN) R.string.live_menu_main_audio else R.string.live_menu_secondary_audio),
+                            color = MaterialTheme.colorScheme.primary)
                     }
                 }
+                if (speed != null && changeSpeed != null) MobileSpeedOptions(speed, changeSpeed, sortedSpeeds)
+                if (selectQuality != null && qualities.isNotEmpty()) {
+                    Text(stringResource(R.string.live_menu_quality), style = MaterialTheme.typography.titleMedium)
+                    qualities.forEach { option ->
+                        Row(Modifier.fillMaxWidth().clickable { menu = false; selectQuality(option) }.heightIn(min = 48.dp),
+                            verticalAlignment = Alignment.CenterVertically) {
+                            Text(option.label, Modifier.weight(1f))
+                            if (quality?.value == option.value) Icon(Icons.Default.Check, null, tint = MaterialTheme.colorScheme.primary)
+                        }
+                    }
+                }
+                more?.invoke { menu = false }
             }
-            more?.invoke { menu = false }
         }
     }
 }
 
 @Composable
-private fun SkipNotice(seconds: Int, modifier: Modifier) {
-    val label = if (seconds > 0) "+${seconds}s »" else "« ${seconds}s"
-    Text(
-        label,
-        modifier
-            .clip(RoundedCornerShape(18.dp))
-            .background(Color.Black.copy(alpha = .74f))
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        color = Color.White,
-        style = MaterialTheme.typography.titleSmall,
-        fontWeight = FontWeight.Bold,
+private fun FastForwardPill() {
+    val transition = rememberInfiniteTransition(label = "ff")
+    val phase by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(750, easing = LinearEasing), RepeatMode.Restart),
+        label = "ffPhase",
     )
+    Row(
+        Modifier
+            .clip(RoundedCornerShape(18.dp))
+            .background(Color.Black.copy(alpha = .76f))
+            .padding(horizontal = 14.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        Text("2.0x ", color = Color.White, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+        repeat(3) { idx ->
+            val alpha = ((phase * 3f - idx + 3f) % 3f).let { if (it < 1f) 1f else 0.35f }
+            Text("▶", fontSize = 10.sp, color = MaterialTheme.colorScheme.primary.copy(alpha = alpha))
+        }
+    }
+}
+
+@Composable
+private fun SkipSideOverlay(
+    visible: Boolean,
+    forward: Boolean,
+    seconds: Int,
+    modifier: Modifier = Modifier,
+) {
+    val shape = if (forward) {
+        RoundedCornerShape(topStart = 140.dp, bottomStart = 140.dp)
+    } else {
+        RoundedCornerShape(topEnd = 140.dp, bottomEnd = 140.dp)
+    }
+    AnimatedVisibility(
+        visible = visible,
+        enter = fadeIn(tween(110)) + scaleIn(tween(140), initialScale = 0.9f),
+        exit = fadeOut(tween(220)) + scaleOut(tween(220), targetScale = 0.95f),
+        modifier = modifier,
+    ) {
+        val transition = rememberInfiniteTransition(label = "skipWave")
+        val wave by transition.animateFloat(
+            initialValue = 0f,
+            targetValue = 3f,
+            animationSpec = infiniteRepeatable(tween(650, easing = LinearEasing), RepeatMode.Restart),
+            label = "skipPhase",
+        )
+        val popScale by animateFloatAsState(
+            targetValue = if (seconds != 0) 1f else 0.85f,
+            animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+            label = "skipPop",
+        )
+        Box(
+            Modifier
+                .fillMaxSize()
+                .clip(shape)
+                .background(Color.White.copy(alpha = 0.16f)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Column(
+                modifier = Modifier.graphicsLayer { scaleX = popScale; scaleY = popScale },
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                    val order = if (forward) listOf(0, 1, 2) else listOf(2, 1, 0)
+                    order.forEach { step ->
+                        val alpha = (1f - abs(wave - step).coerceAtMost(1f)).coerceIn(0.3f, 1f)
+                        Text(
+                            if (forward) "›" else "‹",
+                            fontSize = 26.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White.copy(alpha = alpha),
+                        )
+                    }
+                }
+                Text(
+                    if (forward) "+${abs(seconds)}s" else "-${abs(seconds)}s",
+                    color = Color.White,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+        }
+    }
 }
 
 @Composable
@@ -583,27 +778,122 @@ private fun Control(icon: ImageVector, @StringRes label: Int, action: () -> Unit
 }
 
 @Composable
-private fun RowScope.SeekBar(duration: Long, position: () -> Long, seek: (Long) -> Unit, onDrag: (Boolean) -> Unit) {
-    val latest by rememberUpdatedState(position)
-    var current by remember { mutableLongStateOf(position()) }
-    var preview by remember { mutableStateOf<Long?>(null) }
-    LaunchedEffect(Unit) {
+private fun RowScope.SeekBar(
+    duration: Long,
+    position: () -> Long,
+    externalPreviewMs: Long?,
+    seek: (Long) -> Unit,
+    onDrag: (Boolean) -> Unit,
+) {
+    val latestPosition by rememberUpdatedState(position)
+    val latestSeek by rememberUpdatedState(seek)
+    val latestOnDrag by rememberUpdatedState(onDrag)
+    var current by remember(duration) { mutableLongStateOf(position()) }
+    var dragMs by remember(duration) { mutableStateOf<Long?>(null) }
+    var pendingSeekMs by remember(duration) { mutableStateOf<Long?>(null) }
+    var isBarDragging by remember { mutableStateOf(false) }
+
+    LaunchedEffect(duration) {
         while (true) {
-            current = latest()
-            delay(500L)
+            val pos = latestPosition()
+            current = pos
+            val pending = pendingSeekMs
+            if (pending != null && abs(pos - pending) <= 1500L) {
+                pendingSeekMs = null
+            }
+            delay(250L)
         }
     }
-    Text(clock(preview ?: current), color = Color.White, style = MaterialTheme.typography.labelSmall)
-    Slider(
-        modifier = Modifier.weight(1f).padding(horizontal = 6.dp),
-        value = ((preview ?: current).toFloat() / duration).coerceIn(0f, 1f),
-        onValueChange = { preview = (it * duration).toLong().coerceIn(0L, duration); onDrag(true) },
-        onValueChangeFinished = {
-            preview?.let { current = it; seek(it) }
-            preview = null
-            onDrag(false)
-        },
-    )
+    LaunchedEffect(pendingSeekMs) {
+        if (pendingSeekMs != null) {
+            delay(1500L)
+            pendingSeekMs = null
+        }
+    }
+
+    val displayedMs = dragMs ?: externalPreviewMs ?: pendingSeekMs ?: current
+    val fraction = if (duration > 0L) (displayedMs.toFloat() / duration.toFloat()).coerceIn(0f, 1f) else 0f
+    val active = isBarDragging || externalPreviewMs != null
+    val trackHeight by animateDpAsState(if (active) 7.dp else 4.dp, spring(stiffness = Spring.StiffnessMedium), label = "trackH")
+    val thumbRadius by animateDpAsState(if (active) 8.dp else 6.dp, spring(stiffness = Spring.StiffnessMedium), label = "thumbR")
+    val activeColor = MaterialTheme.colorScheme.primary
+
+    Text(clock(displayedMs), color = Color.White, style = MaterialTheme.typography.labelSmall)
+    Box(
+        modifier = Modifier
+            .weight(1f)
+            .height(44.dp)
+            .padding(horizontal = 8.dp)
+            .pointerInput(duration) {
+                if (duration <= 0L) return@pointerInput
+                detectTapGestures { offset ->
+                    val ratio = (offset.x / size.width.coerceAtLeast(1)).coerceIn(0f, 1f)
+                    val target = (ratio * duration).toLong()
+                    pendingSeekMs = target
+                    current = target
+                    latestSeek(target)
+                }
+            }
+            .pointerInput(duration) {
+                if (duration <= 0L) return@pointerInput
+                detectHorizontalDragGestures(
+                    onDragStart = { offset ->
+                        isBarDragging = true
+                        latestOnDrag(true)
+                        val ratio = (offset.x / size.width.coerceAtLeast(1)).coerceIn(0f, 1f)
+                        dragMs = (ratio * duration).toLong()
+                    },
+                    onHorizontalDrag = { change, _ ->
+                        change.consume()
+                        val ratio = (change.position.x / size.width.coerceAtLeast(1)).coerceIn(0f, 1f)
+                        dragMs = (ratio * duration).toLong()
+                    },
+                    onDragCancel = {
+                        dragMs = null
+                        isBarDragging = false
+                        latestOnDrag(false)
+                    },
+                    onDragEnd = {
+                        val target = dragMs
+                        dragMs = null
+                        isBarDragging = false
+                        latestOnDrag(false)
+                        if (target != null) {
+                            pendingSeekMs = target
+                            current = target
+                            latestSeek(target)
+                        }
+                    },
+                )
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        Canvas(Modifier.fillMaxWidth().height(20.dp)) {
+            val cy = size.height / 2f
+            val h = trackHeight.toPx()
+            val r = h / 2f
+            val fillW = (size.width * fraction).coerceIn(0f, size.width)
+            drawRoundRect(
+                color = Color.White.copy(alpha = 0.28f),
+                topLeft = Offset(0f, cy - r),
+                size = Size(size.width, h),
+                cornerRadius = CornerRadius(r, r),
+            )
+            if (fillW > 0f) {
+                drawRoundRect(
+                    color = activeColor,
+                    topLeft = Offset(0f, cy - r),
+                    size = Size(fillW, h),
+                    cornerRadius = CornerRadius(r, r),
+                )
+            }
+            drawCircle(
+                color = Color.White,
+                radius = thumbRadius.toPx(),
+                center = Offset(fillW.coerceIn(thumbRadius.toPx(), (size.width - thumbRadius.toPx()).coerceAtLeast(thumbRadius.toPx())), cy),
+            )
+        }
+    }
     Text(clock(duration), color = Color.White, style = MaterialTheme.typography.labelSmall)
 }
 

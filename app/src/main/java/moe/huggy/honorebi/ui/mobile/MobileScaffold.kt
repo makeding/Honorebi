@@ -162,7 +162,7 @@ internal fun MobileScaffold(
                             selected = selected == page,
                             onClick = { open(page) },
                             icon = { Icon(page.icon, contentDescription = null) },
-                            label = { Text(stringResource(page.title)) },
+                            label = { Text(stringResource(page.title), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
                         )
                     }
                     if (openDisplay != null) {
@@ -264,7 +264,7 @@ internal fun MobileScaffold(
                                 selected = selected == page,
                                 onClick = { open(page) },
                                 icon = { Icon(page.icon, contentDescription = null) },
-                                label = { Text(stringResource(page.title)) },
+                                label = { Text(stringResource(page.title), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
                             )
                         }
                     }

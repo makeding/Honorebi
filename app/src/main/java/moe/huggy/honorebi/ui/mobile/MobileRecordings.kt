@@ -70,21 +70,27 @@ internal fun MobileRecordings(
     val channelId by vm.selectedChannelId.collectAsStateWithLifecycle()
     var weekday by rememberSaveable { mutableIntStateOf(0) }
     var category by rememberSaveable { mutableStateOf(selected) }
+    var searchOpen by rememberSaveable { mutableStateOf(false) }
     val bookmarks by vm.mylistEntries.collectAsStateWithLifecycle()
     val download = LocalOfflineDownload.current
     val categories = RecordCategory.entries.filter { caps.extras || it !in listOf(RecordCategory.MYLIST, RecordCategory.CAPTURES) }
     val heading = categories.map { stringResource(it.label) }
     fun select(c: RecordCategory) {
         if (search.isNotEmpty()) vm.clearSearch()
+        searchOpen = false
         category = c
         vm.updateCategory(if (c == RecordCategory.UNWATCHED || c == RecordCategory.TIME) RecordCategory.ALL else c)
     }
     fun clearSearch() {
         vm.clearSearch()
+        searchOpen = false
         category = vm.selectedCategory.value
     }
-    BackHandler(search.isNotBlank() || category != RecordCategory.ALL) {
-        if (search.isNotBlank()) clearSearch() else select(RecordCategory.ALL)
+    RegisterMobileSearch(active = searchOpen || search.isNotEmpty()) {
+        if (searchOpen || search.isNotEmpty()) clearSearch() else searchOpen = true
+    }
+    BackHandler(search.isNotBlank() || searchOpen || category != RecordCategory.ALL) {
+        if (search.isNotBlank() || searchOpen) clearSearch() else select(RecordCategory.ALL)
     }
     LaunchedEffect(vm) { vm.triggerSmartSync() }
     val recovery by vm.recoveryVersion.collectAsStateWithLifecycle()
@@ -97,12 +103,24 @@ internal fun MobileRecordings(
             MobileCaptures(vm)
             return@Column
         }
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        if (searchOpen || search.isNotEmpty()) {
+            MobileSearch(query, vm::updateSearchQuery, {
+                if (it.isBlank()) clearSearch() else { category = RecordCategory.ALL; vm.searchRecordings(it) }
+            }, ::clearSearch)
+        }
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             Box(Modifier.weight(1f)) {
-                if (title != null) TextButton(onClick = ::clearSearch) { Text(title.orEmpty()) }
-                else MobileSearch(query, vm::updateSearchQuery, {
-                    if (it.isBlank()) clearSearch() else { category = RecordCategory.ALL; vm.searchRecordings(it) }
-                }, ::clearSearch)
+                if (title != null) {
+                    InputChip(
+                        selected = true,
+                        onClick = ::clearSearch,
+                        label = { Text(title.orEmpty(), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        trailingIcon = { Icon(Icons.Outlined.Clear, stringResource(R.string.components_close), Modifier.size(16.dp)) },
+                    )
+                }
             }
             IconButton(onClick = { vm.setSort(RecordSortType.DATE, if (order == RecordSortOrder.ASC) RecordSortOrder.DESC else RecordSortOrder.ASC) }) {
                 Icon(if (order == RecordSortOrder.ASC) Icons.Outlined.ArrowUpward else Icons.Outlined.ArrowDownward,

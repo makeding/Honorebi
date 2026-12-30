@@ -8,14 +8,19 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -124,12 +129,28 @@ internal fun MobileJellyfin(playback: PlayerPresentationState, vm: JellyfinLibra
                     else -> JellyfinAudioOrigin.LIBRARY_TRACKS
                 })
             }
-            else -> selected = item
+            else -> {
+                val active = playback.jellyfinPlayback
+                val currentId = active?.episodes?.find { it.id == playback.returnState.lastPlayedJellyfinItemId }?.id
+                    ?: active?.item?.id
+                if (currentId == item.id) playback.exitMiniPlayer()
+                else playback.enterJellyfin(item, if (item.isEpisode) episodes else emptyList())
+            }
+        }
+    }
+    var searchOpen by rememberSaveable { mutableStateOf(false) }
+    RegisterMobileSearch(active = searchOpen || activeQuery.isNotEmpty()) {
+        if (searchOpen || activeQuery.isNotEmpty()) {
+            searchOpen = false
+            vm.clearSearch()
+        } else {
+            searchOpen = true
         }
     }
     if (nested) TextButton(onClick = ::back) {
-        Icon(Icons.Outlined.KeyboardArrowUp, stringResource(R.string.mobile_back))
-        Text(current?.name ?: stringResource(R.string.mobile_back))
+        Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.mobile_back))
+        Spacer(Modifier.width(4.dp))
+        Text(current?.name ?: stringResource(R.string.mobile_back), maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
     if (current == null) {
         if (modes.size > 1) ChoiceStrip(modes.map {
@@ -170,7 +191,12 @@ internal fun MobileJellyfin(playback: PlayerPresentationState, vm: JellyfinLibra
                 }
             }) { Text(stringResource(R.string.mobile_resume_queue)) }
         }
-        MobileSearch(query, vm::updateSearchQuery, vm::executeSearch, vm::clearSearch)
+        if (searchOpen || activeQuery.isNotEmpty()) {
+            MobileSearch(query, vm::updateSearchQuery, vm::executeSearch) {
+                vm.clearSearch()
+                searchOpen = false
+            }
+        }
         if (!hub) Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f)) {
                 ChoiceStrip(JellyfinVodSortBy.entries.map { stringResource(it.label) }, sort.ordinal) {
@@ -200,7 +226,9 @@ internal fun MobileJellyfin(playback: PlayerPresentationState, vm: JellyfinLibra
                             ImageRequest.Builder(context).data(vm.getImageUrl(item.effectiveArtworkItemId))
                                 .addHeader(JellyfinAuthHeader.HEADER_NAME, JellyfinAuthHeader.build(config)).build()
                         }
-                        AsyncImage(image, null, Modifier.size(58.dp, 72.dp))
+                        Surface(shape = RoundedCornerShape(6.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
+                            AsyncImage(image, null, Modifier.size(56.dp, 72.dp).clip(RoundedCornerShape(6.dp)), contentScale = ContentScale.Crop)
+                        }
                     },
                     trailingContent = {
                         Row {

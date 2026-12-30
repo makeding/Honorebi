@@ -230,7 +230,7 @@ internal fun MobileHome(
     detail?.let { program ->
         AlertDialog(
             onDismissRequest = { detail = null },
-            title = { Text(program.title) },
+            title = { DecoratedProgramText(program.title, maxLines = 3, overflow = TextOverflow.Ellipsis) },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
                     Text(pickupTime(program), color = MaterialTheme.colorScheme.primary)

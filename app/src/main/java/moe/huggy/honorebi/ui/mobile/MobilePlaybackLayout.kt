@@ -1,5 +1,6 @@
 package moe.huggy.honorebi.ui.mobile
 
+import android.content.pm.ActivityInfo
 import android.graphics.Rect
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
@@ -34,6 +35,7 @@ import com.beeregg2001.komorebi.data.model.RecordedProgram
 import com.beeregg2001.komorebi.media.session.PlaybackTarget
 import com.beeregg2001.komorebi.ui.live.LiveProgramTimeline
 import com.beeregg2001.komorebi.viewmodel.ChannelViewModel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import moe.huggy.honorebi.ui.player.PlayerPresentationState
 import kotlin.math.roundToInt
@@ -101,15 +103,44 @@ internal fun MobilePlaybackLayout(
     LaunchedEffect(shouldRevealCatalogue) {
         onRevealCatalogue(shouldRevealCatalogue)
     }
-    DisposableEffect(mainActivity) {
-        onDispose { mainActivity?.updatePipSourceRectHint(null) }
+    var pendingPortraitRelease by remember { mutableIntStateOf(0) }
+    LaunchedEffect(pendingPortraitRelease) {
+        if (pendingPortraitRelease > 0) {
+            delay(1200L)
+            activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+        }
+    }
+    LaunchedEffect(mini, osPip) {
+        if (mini || osPip) {
+            activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+        }
+    }
+    DisposableEffect(mainActivity, activity) {
+        onDispose {
+            mainActivity?.updatePipSourceRectHint(null)
+            activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+        }
     }
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val landscapePhone = maxWidth > maxHeight && maxHeight < 600.dp
+        val isPhone = minOf(maxWidth, maxHeight) < 600.dp
+        val landscapePhone = isPhone && maxWidth > maxHeight
         val expanded = if (landscapePhone) wideExpanded else tallExpanded
         fun setExpanded(value: Boolean) {
-            if (landscapePhone) wideExpanded = value else tallExpanded = value
+            if (isPhone && !audio && !osPip) {
+                if (value) {
+                    tallExpanded = true
+                    wideExpanded = true
+                    activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                } else {
+                    tallExpanded = false
+                    wideExpanded = false
+                    activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_USER_PORTRAIT
+                    pendingPortraitRelease++
+                }
+            } else {
+                if (landscapePhone) wideExpanded = value else tallExpanded = value
+            }
         }
         val full = !mini && (audio || expanded || osPip) && progress < 0.01f
         val split = !full && !mini && maxWidth >= 840.dp

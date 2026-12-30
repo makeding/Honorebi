@@ -272,7 +272,7 @@ internal fun MobileError(message: String, retry: () -> Unit) {
 internal fun MobileDialog(title: String, close: () -> Unit, body: @Composable ColumnScope.() -> Unit) {
     AlertDialog(
         onDismissRequest = close,
-        title = { Text(title, maxLines = 3, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
+        title = { DecoratedProgramText(title, maxLines = 3, overflow = TextOverflow.Ellipsis) },
         text = { Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp), content = body) },
         confirmButton = { TextButton(onClick = close) { Text(stringResource(R.string.components_close)) } },
     )
