@@ -139,14 +139,17 @@ internal fun MobileJellyfin(playback: PlayerPresentationState, vm: JellyfinLibra
         }
     }
     var searchOpen by rememberSaveable { mutableStateOf(false) }
-    RegisterMobileSearch(active = searchOpen || activeQuery.isNotEmpty()) {
-        if (searchOpen || activeQuery.isNotEmpty()) {
+    RegisterMobileSearch(
+        active = searchOpen || activeQuery.isNotEmpty(),
+        query = query,
+        onQueryChange = vm::updateSearchQuery,
+        onSubmit = vm::executeSearch,
+        onOpen = { searchOpen = true },
+        onClose = {
             searchOpen = false
             vm.clearSearch()
-        } else {
-            searchOpen = true
-        }
-    }
+        },
+    )
     if (nested) TextButton(onClick = ::back) {
         Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.mobile_back))
         Spacer(Modifier.width(4.dp))
@@ -190,12 +193,6 @@ internal fun MobileJellyfin(playback: PlayerPresentationState, vm: JellyfinLibra
                     }
                 }
             }) { Text(stringResource(R.string.mobile_resume_queue)) }
-        }
-        if (searchOpen || activeQuery.isNotEmpty()) {
-            MobileSearch(query, vm::updateSearchQuery, vm::executeSearch) {
-                vm.clearSearch()
-                searchOpen = false
-            }
         }
         if (!hub) Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f)) {

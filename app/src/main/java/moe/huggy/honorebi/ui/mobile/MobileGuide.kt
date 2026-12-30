@@ -81,14 +81,17 @@ internal fun MobileGuide(
     val start = remember { OffsetDateTime.now().deviceTvDayStart() }
     val target = start.plusDays(day.toLong())
 
-    RegisterMobileSearch(active = searchOpen || active.isNotEmpty()) {
-        if (searchOpen || active.isNotEmpty()) {
+    RegisterMobileSearch(
+        active = searchOpen || active.isNotEmpty(),
+        query = query,
+        onQueryChange = epg::updateSearchQuery,
+        onSubmit = { epg.executeSearch(it) },
+        onOpen = { searchOpen = true },
+        onClose = {
             searchOpen = false
             epg.clearSearch()
-        } else {
-            searchOpen = true
-        }
-    }
+        },
+    )
     RegisterMobileRefresh(enabled = epg.uiState !is EpgUiState.Loading) {
         epg.refreshEpgData()
         if (canReserve) reservations.fetchReserves()
@@ -103,12 +106,6 @@ internal fun MobileGuide(
     }
 
     Column(Modifier.fillMaxSize()) {
-        if (searchOpen || active.isNotEmpty()) {
-            MobileSearch(query, epg::updateSearchQuery, { epg.executeSearch(it) }) {
-                epg.clearSearch()
-                searchOpen = false
-            }
-        }
         if (active.isNotEmpty() || busy) {
             if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
             else if (results.isEmpty()) MobileMessage(R.string.mobile_empty, R.string.mobile_back, epg::clearSearch)

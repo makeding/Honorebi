@@ -87,9 +87,16 @@ internal fun MobileRecordings(
         searchOpen = false
         category = vm.selectedCategory.value
     }
-    RegisterMobileSearch(active = searchOpen || search.isNotEmpty()) {
-        if (searchOpen || search.isNotEmpty()) clearSearch() else searchOpen = true
-    }
+    RegisterMobileSearch(
+        active = searchOpen || search.isNotEmpty(),
+        query = query,
+        onQueryChange = vm::updateSearchQuery,
+        onSubmit = {
+            if (it.isBlank()) clearSearch() else { category = RecordCategory.ALL; vm.searchRecordings(it) }
+        },
+        onOpen = { searchOpen = true },
+        onClose = ::clearSearch,
+    )
     BackHandler(search.isNotBlank() || searchOpen || category != RecordCategory.ALL) {
         if (search.isNotBlank() || searchOpen) clearSearch() else select(RecordCategory.ALL)
     }
@@ -119,11 +126,6 @@ internal fun MobileRecordings(
         if (category == RecordCategory.CAPTURES) {
             MobileCaptures(vm)
             return@Column
-        }
-        if (searchOpen || search.isNotEmpty()) {
-            MobileSearch(query, vm::updateSearchQuery, {
-                if (it.isBlank()) clearSearch() else { category = RecordCategory.ALL; vm.searchRecordings(it) }
-            }, ::clearSearch)
         }
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 2.dp),

@@ -7,14 +7,17 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.CalendarToday
 import androidx.compose.material.icons.outlined.Cast
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Folder
-import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.PersonOutline
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Search
@@ -28,12 +31,17 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -48,10 +56,20 @@ internal class MobileRefreshAction(
     val onClick: () -> Unit,
 )
 
+internal class MobileSearchAction(
+    val owner: Any,
+    val active: Boolean,
+    val query: String,
+    val onQueryChange: (String) -> Unit,
+    val onSubmit: (String) -> Unit,
+    val onOpen: () -> Unit,
+    val onClose: () -> Unit,
+)
+
 internal class MobileTopBarActions {
     var refresh by mutableStateOf<MobileRefreshAction?>(null)
         private set
-    var search by mutableStateOf<MobileRefreshAction?>(null)
+    var search by mutableStateOf<MobileSearchAction?>(null)
         private set
 
     fun setRefresh(owner: Any, enabled: Boolean, onClick: () -> Unit) {
@@ -62,8 +80,8 @@ internal class MobileTopBarActions {
         if (refresh?.owner === owner) refresh = null
     }
 
-    fun setSearch(owner: Any, active: Boolean, onClick: () -> Unit) {
-        search = MobileRefreshAction(owner, active, onClick)
+    fun registerSearch(action: MobileSearchAction) {
+        search = action
     }
 
     fun clearSearch(owner: Any) {
@@ -88,12 +106,32 @@ internal fun RegisterMobileRefresh(enabled: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-internal fun RegisterMobileSearch(active: Boolean, onToggle: () -> Unit) {
+internal fun RegisterMobileSearch(
+    active: Boolean,
+    query: String,
+    onQueryChange: (String) -> Unit,
+    onSubmit: (String) -> Unit,
+    onOpen: () -> Unit,
+    onClose: () -> Unit,
+) {
     val actions = LocalMobileTopBarActions.current ?: return
     val owner = remember { Any() }
-    val currentOnToggle by rememberUpdatedState(onToggle)
-    LaunchedEffect(actions, owner, active) {
-        actions.setSearch(owner, active) { currentOnToggle() }
+    val latestQueryChange by rememberUpdatedState(onQueryChange)
+    val latestSubmit by rememberUpdatedState(onSubmit)
+    val latestOpen by rememberUpdatedState(onOpen)
+    val latestClose by rememberUpdatedState(onClose)
+    LaunchedEffect(actions, owner, active, query) {
+        actions.registerSearch(
+            MobileSearchAction(
+                owner = owner,
+                active = active,
+                query = query,
+                onQueryChange = { latestQueryChange(it) },
+                onSubmit = { latestSubmit(it) },
+                onOpen = { latestOpen() },
+                onClose = { latestClose() },
+            )
+        )
     }
     DisposableEffect(actions, owner) {
         onDispose { actions.clearSearch(owner) }
@@ -177,55 +215,113 @@ internal fun MobileScaffold(
                 }
             }
             Column(Modifier.weight(1f).fillMaxHeight()) {
-                // Mirrors HonomiTV SPHeaderBar.vue: clean logo + title + contextual actions, no cluttered overflow menu
-                Row(
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(end = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    if (isAuxiliary && parent in tabs) {
-                        IconButton(onClick = ::back) {
-                            Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.mobile_back))
-                        }
-                    } else {
-                        HonorebiMark(Modifier.padding(start = 14.dp).size(26.dp))
+                // Mirrors classic Material Design / HonomiTV SPHeaderBar.vue:
+                // tapping search transforms the entire top bar into an inline search input.
+                val searchAction = topBarActions.search
+                if (searchAction != null && searchAction.active) {
+                    val focusRequester = remember { FocusRequester() }
+                    LaunchedEffect(searchAction.owner) {
+                        runCatching { focusRequester.requestFocus() }
                     }
-                    Text(
-                        stringResource(selected.title),
-                        Modifier.weight(1f).padding(start = if (isAuxiliary && parent in tabs) 4.dp else 10.dp),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    if (selected == MobileDestination.LIVE && capabilities.guide && MobileDestination.GUIDE !in tabs) {
-                        IconButton(onClick = { open(MobileDestination.GUIDE) }) {
-                            Icon(Icons.Outlined.CalendarMonth, stringResource(R.string.home_tab_epg))
+                    BackHandler { searchAction.onClose() }
+                    Surface(
+                        color = MaterialTheme.colorScheme.surfaceContainer,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Column(Modifier.fillMaxWidth()) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(end = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                IconButton(onClick = searchAction.onClose) {
+                                    Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.mobile_back))
+                                }
+                                Box(
+                                    modifier = Modifier.weight(1f).padding(horizontal = 4.dp),
+                                    contentAlignment = Alignment.CenterStart,
+                                ) {
+                                    if (searchAction.query.isEmpty()) {
+                                        Text(
+                                            stringResource(R.string.mobile_search),
+                                            style = MaterialTheme.typography.bodyLarge,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                                        )
+                                    }
+                                    BasicTextField(
+                                        value = searchAction.query,
+                                        onValueChange = searchAction.onQueryChange,
+                                        singleLine = true,
+                                        textStyle = TextStyle(
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            fontSize = 16.sp,
+                                        ),
+                                        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                                        keyboardActions = KeyboardActions(onSearch = { searchAction.onSubmit(searchAction.query) }),
+                                        modifier = Modifier.fillMaxWidth().focusRequester(focusRequester),
+                                    )
+                                }
+                                IconButton(
+                                    onClick = {
+                                        if (searchAction.query.isNotEmpty()) searchAction.onQueryChange("")
+                                        else searchAction.onClose()
+                                    },
+                                ) {
+                                    Icon(Icons.Outlined.Close, stringResource(R.string.components_close))
+                                }
+                            }
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
                         }
                     }
-                    topBarActions.search?.let { action ->
-                        IconButton(onClick = action.onClick) {
-                            Icon(
-                                Icons.Outlined.Search,
-                                stringResource(R.string.mobile_search),
-                                tint = if (action.enabled) MaterialTheme.colorScheme.primary else LocalContentColor.current,
-                            )
+                } else {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(end = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        if (isAuxiliary && parent in tabs) {
+                            IconButton(onClick = ::back) {
+                                Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.mobile_back))
+                            }
+                        } else {
+                            HonorebiMark(Modifier.padding(start = 14.dp).size(26.dp))
                         }
-                    }
-                    if (selected != MobileDestination.OFFLINE && offlineActiveCount > 0) {
-                        IconButton(onClick = { open(MobileDestination.OFFLINE) }) {
-                            BadgedBox(badge = { Badge { Text(offlineActiveCount.toString()) } }) {
-                                Icon(Icons.Outlined.Download, stringResource(R.string.mobile_offline_download))
+                        Text(
+                            stringResource(selected.title),
+                            Modifier.weight(1f).padding(start = if (isAuxiliary && parent in tabs) 4.dp else 10.dp),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        if (selected == MobileDestination.LIVE && capabilities.guide && MobileDestination.GUIDE !in tabs) {
+                            IconButton(onClick = { open(MobileDestination.GUIDE) }) {
+                                Icon(Icons.Outlined.CalendarMonth, stringResource(R.string.home_tab_epg))
                             }
                         }
-                    }
-                    if ((capabilities.honomi || openDisplay != null) && selected != MobileDestination.REMOTE) {
-                        val directDisplayOnly = !capabilities.honomi && openDisplay != null
-                        IconButton(onClick = { if (directDisplayOnly) openDisplay() else open(MobileDestination.REMOTE) }) {
-                            Icon(
-                                Icons.Outlined.Cast,
-                                stringResource(if (directDisplayOnly) R.string.output_start else R.string.mobile_remote),
-                                tint = if (openDisplay != null) MaterialTheme.colorScheme.primary else LocalContentColor.current,
-                            )
+                        searchAction?.let { action ->
+                            IconButton(onClick = action.onOpen) {
+                                Icon(
+                                    Icons.Outlined.Search,
+                                    stringResource(R.string.mobile_search),
+                                )
+                            }
+                        }
+                        if (selected != MobileDestination.OFFLINE && offlineActiveCount > 0) {
+                            IconButton(onClick = { open(MobileDestination.OFFLINE) }) {
+                                BadgedBox(badge = { Badge { Text(offlineActiveCount.toString()) } }) {
+                                    Icon(Icons.Outlined.Download, stringResource(R.string.mobile_offline_download))
+                                }
+                            }
+                        }
+                        if ((capabilities.honomi || openDisplay != null) && selected != MobileDestination.REMOTE) {
+                            val directDisplayOnly = !capabilities.honomi && openDisplay != null
+                            IconButton(onClick = { if (directDisplayOnly) openDisplay() else open(MobileDestination.REMOTE) }) {
+                                Icon(
+                                    Icons.Outlined.Cast,
+                                    stringResource(if (directDisplayOnly) R.string.output_start else R.string.mobile_remote),
+                                    tint = if (openDisplay != null) MaterialTheme.colorScheme.primary else LocalContentColor.current,
+                                )
+                            }
                         }
                     }
                 }

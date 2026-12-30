@@ -40,10 +40,17 @@ internal fun MobileCatalogue(
     var searchOpen by rememberSaveable { mutableStateOf(false) }
     var searchQuery by rememberSaveable { mutableStateOf("") }
     if (live) {
-        RegisterMobileSearch(active = searchOpen) {
-            searchOpen = !searchOpen
-            if (!searchOpen) searchQuery = ""
-        }
+        RegisterMobileSearch(
+            active = searchOpen,
+            query = searchQuery,
+            onQueryChange = { searchQuery = it },
+            onSubmit = {},
+            onOpen = { searchOpen = true },
+            onClose = {
+                searchOpen = false
+                searchQuery = ""
+            },
+        )
     }
     val allStations = remember(grouped) { grouped.values.flatten().distinctBy { it.id } }
     val pinnedStations = remember(allStations, pinnedIds) {
@@ -108,9 +115,6 @@ internal fun MobileCatalogue(
         LaunchedEffect(channels) { channels.fetchRecentRecordings() }
     }
     Column(Modifier.fillMaxSize()) {
-        if (live && searchOpen) {
-            MobileSearch(searchQuery, { searchQuery = it }, {}, { searchQuery = "" })
-        }
         if (live && filterOptions.size > 1) {
             val pagerState = rememberSyncedPagerState(filterOptions.size, clampedIndex) { selectedTypeIndex = it }
             WebTabStrip(filterOptions, pagerState.currentPage) { selectedTypeIndex = it }
