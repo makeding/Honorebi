@@ -41,6 +41,11 @@ class PlaybackQualityCatalog @Inject constructor(
 
     suspend fun recorded(program: RecordedProgram?): List<StreamQuality> {
         return when (settingsRepository.backendType.first()) {
+            "EPGSTATION" -> when {
+                program?.requiresRawMmtsPlayback == true -> listOf(StreamQuality.recordedRawMmts())
+                program?.recordedVideo?.containerFormat == "MPEG-TS" -> listOf(StreamQuality.originalMpegTs())
+                else -> directQuality()
+            }
             "EDCB" -> if (settingsRepository.edcbRecordPlayMethod.first() == "DIRECT") {
                 directQuality()
             } else {

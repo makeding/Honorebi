@@ -113,7 +113,9 @@ class EpgStationRepository private constructor(
     }
 
     private fun scheduleTypes(selected: String? = null) =
-        listOf("GR", "BS", "CS", "SKY", "BS4K").associateWith { selected == null || it.equals(selected, ignoreCase = true) }
+        listOf("GR", "GR-ALT", "BS", "CS", "SKY", "BS4K").associateWith { type ->
+            selected == null || type.removeSuffix("-ALT").equals(selected, ignoreCase = true)
+        }
 
     private fun normalizeChannelId(channelId: String): String =
         channelId.removePrefix("epgstation_")

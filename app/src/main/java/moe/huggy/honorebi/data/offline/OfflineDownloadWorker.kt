@@ -106,7 +106,9 @@ class OfflineDownloadWorker @AssistedInject constructor(
                     val eta = if (mediaMs > initialMediaMs && totalMs > mediaMs) ((totalMs - mediaMs).toDouble() * elapsed / (mediaMs - initialMediaMs) / 1000).toLong() else 0
                     store.update(id) { if (it.generation == item.generation && it.state == OfflineDownloadState.DOWNLOADING) it.copy(progressMs = mediaMs, etaSeconds = eta) else it }
                     val percent = if (totalMs > 0) (mediaMs * 100 / totalMs).toInt().coerceIn(0, 99) else 0
-                    context.getSystemService(NotificationManager::class.java).notify(id.hashCode(), foreground(item.title, percent).notification)
+                    val progressNotification = foreground(item.title, percent)
+                    context.getSystemService(NotificationManager::class.java)
+                        .notify(progressNotification.notificationId, progressNotification.notification)
                 }
                 check(!isStopped && callback.interruption == null && policy.canTransfer(store.allowMetered, item.meteredApproved))
                 val current = store.update(id) { if (it.state == OfflineDownloadState.DOWNLOADING && it.generation == item.generation) it.copy(state = OfflineDownloadState.FINALIZING) else it }

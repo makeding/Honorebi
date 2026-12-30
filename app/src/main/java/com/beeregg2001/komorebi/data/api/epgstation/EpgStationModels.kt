@@ -353,6 +353,9 @@ object EpgStationDataMapper {
         return EpgStationRuleGenre(genre = majorEntry.key, subGenre = subCode)
     }
 
+    private val EpgStationChannel.broadcastType: String
+        get() = if (channelType == "GR-ALT") "GR" else channelType
+
     fun resolveChannelNumber(channel: EpgStationChannel): String =
         channel.channel.orEmpty().ifBlank {
             channel.remoteControlKeyId?.toString() ?: channel.serviceId.toString()
@@ -379,7 +382,7 @@ object EpgStationDataMapper {
                 channelNumber = resolveChannelNumber(ch),
                 networkId = ch.networkId,
                 serviceId = ch.serviceId,
-                type = ch.channelType,
+                type = ch.broadcastType,
                 isWatchable = true,
                 isDisplay = true,
                 programPresent = present?.toDomainProgram(),
@@ -422,7 +425,7 @@ object EpgStationDataMapper {
         channelTypeFilter: String? = null,
     ): List<EpgChannelWrapper> {
         return schedules
-            .filter { channelTypeFilter == null || it.channel.channelType.equals(channelTypeFilter, ignoreCase = true) }
+            .filter { channelTypeFilter == null || it.channel.broadcastType.equals(channelTypeFilter, ignoreCase = true) }
             .map { schedule ->
                 val ch = schedule.channel
                 val channelIdStr = ch.id.toString()
@@ -433,7 +436,7 @@ object EpgStationDataMapper {
                     service_id = ch.serviceId.toInt(),
                     remocon_id = ch.remoteControlKeyId,
                     channel_number = resolveChannelNumber(ch),
-                    type = ch.channelType,
+                    type = ch.broadcastType,
                     name = ch.name,
                     is_watchable = true,
                     capabilities = ChannelCapabilities(liveStream = true, recording = true),
@@ -480,7 +483,7 @@ object EpgStationDataMapper {
                 networkId = it.networkId.toInt(),
                 serviceId = it.serviceId.toInt(),
                 displayChannelId = it.id.toString(),
-                type = it.channelType,
+                type = it.broadcastType,
                 name = it.name,
                 channelNumber = resolveChannelNumber(it),
             )
@@ -488,6 +491,8 @@ object EpgStationDataMapper {
         val primaryFile = videoFiles?.firstOrNull { it.type.equals("encoded", ignoreCase = true) }
             ?: videoFiles?.firstOrNull()
         val container = when {
+            primaryFile?.filename?.endsWith(".mmts", ignoreCase = true) == true ||
+                primaryFile?.filename?.endsWith(".tlv", ignoreCase = true) == true -> "MMT/TLV"
             primaryFile?.filename?.endsWith(".mp4", ignoreCase = true) == true -> "MP4"
             primaryFile?.filename?.endsWith(".webm", ignoreCase = true) == true -> "WebM"
             primaryFile?.type.equals("encoded", ignoreCase = true) -> "MP4"
@@ -535,7 +540,7 @@ object EpgStationDataMapper {
             service_Id = ch?.serviceId ?: 0L,
             channelNumber = ch?.let(::resolveChannelNumber) ?: channelId.toString(),
             displayChannelId = channelId.toString(),
-            type = ch?.channelType ?: "GR",
+            type = ch?.broadcastType ?: "GR",
             name = ch?.name ?: "不明なチャンネル",
         )
         val durationSec = ((endAt - startAt) / 1000L).coerceAtLeast(0L).toInt()

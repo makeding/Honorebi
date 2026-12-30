@@ -95,6 +95,9 @@ data class RecordedProgram(
     /** 録画の再生経路は放送チャンネルではなく、保存されたファイルのコンテナ形式で決める。 */
     val requiresRawMmtsPlayback: Boolean
         get() = recordedVideo.containerFormat.equals("MMT/TLV", ignoreCase = true)
+
+    fun needsContainerDetail(backend: String): Boolean =
+        (backend == "KONOMITV" || backend == "EPGSTATION") && recordedVideo.containerFormat.isBlank()
 }
 
 // CM区間（チャプター）のデータモデル

@@ -252,8 +252,7 @@ class VideoPlayerViewModel @Inject constructor(
                     _programDetail.value = null
                     return@onSuccess
                 }
-                if (settingsRepository.backendType.first() == "KONOMITV" &&
-                    program.recordedVideo.containerFormat.isBlank()) {
+                if (program.needsContainerDetail(settingsRepository.backendType.first())) {
                     _programDetailRequest.value = ProgramDetailRequest(
                         videoId, error = "ファイル形式を確認できませんでした。再試行してください。（CONTAINER_FORMAT）")
                     return@onSuccess

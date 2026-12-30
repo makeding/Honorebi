@@ -42,14 +42,15 @@ class RecordedPlaybackSourceResolver @Inject constructor(
                 throw IllegalStateException("NHK_EXCLUDED")
             }
         }
-        when (quality) {
-            StreamQuality.RAW_MMTS_PRIMARY_VALUE -> RecordedPlaybackSource(
+        val isKonomi = settingsRepository.backendType.first() == "KONOMITV"
+        when {
+            isKonomi && quality == StreamQuality.RAW_MMTS_PRIMARY_VALUE -> RecordedPlaybackSource(
                 url = UrlBuilder.getVideoRawMmtsUrl(
                     settingsRepository.konomiIp.first(), settingsRepository.konomiPort.first(), videoId,
                 ),
                 usesTranscodingLiveWindow = false,
             )
-            StreamQuality.ORIGINAL_MPEG_TS_VALUE -> RecordedPlaybackSource(
+            isKonomi && quality == StreamQuality.ORIGINAL_MPEG_TS_VALUE -> RecordedPlaybackSource(
                 url = UrlBuilder.getVideoOriginalDownloadUrl(
                     settingsRepository.konomiIp.first(), settingsRepository.konomiPort.first(), videoId,
                 ),

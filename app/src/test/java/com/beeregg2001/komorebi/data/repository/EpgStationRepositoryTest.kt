@@ -501,7 +501,7 @@ class EpgStationRepositoryTest {
         val repo = EpgStationRepository.createForTest(api, { "http://192.168.1.10:8888" })
 
         val grOnly = repo.getEpgPrograms(channelType = "GR")
-        assertEquals(mapOf("GR" to true, "BS" to false, "CS" to false, "SKY" to false, "BS4K" to false), api.lastScheduleTypes)
+        assertEquals(mapOf("GR" to true, "GR-ALT" to true, "BS" to false, "CS" to false, "SKY" to false, "BS4K" to false), api.lastScheduleTypes)
         assertEquals(1, grOnly.size)
         assertEquals("地上波番組", grOnly.first().programs.first().title)
 

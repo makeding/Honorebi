@@ -98,7 +98,7 @@ internal fun canResolveRecordedPlaybackUrl(
     availableQualities: List<StreamQuality>,
     selectedQuality: StreamQuality,
 ): Boolean = program.id != 0 && qualitiesLoaded && qualitiesProgramId == program.id &&
-    (backendType != "KONOMITV" || program.recordedVideo.containerFormat.isNotBlank()) &&
+    !program.needsContainerDetail(backendType) &&
     selectedQuality.value.isNotBlank() &&
     availableQualities.any { it.value == selectedQuality.value }
 
@@ -202,9 +202,9 @@ internal fun RecordedPlayerScreen(
     var isBuffering by remember { mutableStateOf(true) }
 
     val qualityReady = isQualitiesLoaded && qualitiesProgramId == currentProgram.id &&
-        (backendType != "KONOMITV" || currentProgram.recordedVideo.containerFormat.isNotBlank())
+        !currentProgram.needsContainerDetail(backendType)
     val containerDetailError = detailRequest.error.takeIf {
-        backendType == "KONOMITV" && initialProgram.recordedVideo.containerFormat.isBlank() &&
+        initialProgram.needsContainerDetail(backendType) &&
             detailRequest.programId == initialProgram.id
     }
     val qualityLoadError = if (qualityReady && availableQualities.isEmpty()) {

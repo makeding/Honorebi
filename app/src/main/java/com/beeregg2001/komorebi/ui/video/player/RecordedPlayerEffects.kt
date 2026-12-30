@@ -73,7 +73,7 @@ internal fun RecordedProgramEntryEffects(
         if (!currentFence.accepts()) return@LaunchedEffect
         currentOnProgramChanged(initialProgram)
         videoPlayerViewModel.fetchProgramDetail(initialProgram.id)
-        if (backendType != "KONOMITV" || initialProgram.recordedVideo.containerFormat.isNotBlank()) {
+        if (!initialProgram.needsContainerDetail(backendType)) {
             videoPlayerViewModel.fetchAvailableQualities(initialProgram)
         }
     }
