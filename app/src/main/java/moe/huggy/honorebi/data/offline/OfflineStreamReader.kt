@@ -12,8 +12,8 @@ object OfflineStreamReader {
     data class Identity(val videoId: Int, val fileHash: String, val quality: String)
     data class Result(val segmentCount: Int, val sizeBytes: Long, val playlist: File)
 
-    fun read(input: InputStream, directory: File, expected: Identity): Result {
-        check(directory.isDirectory && directory.listFiles()?.isEmpty() == true)
+    fun read(input: InputStream, directory: File, expected: Identity, onSegment: (Long) -> Unit = {}): Result {
+        check(directory.isDirectory && directory.listFiles()?.all { it.name == "thumbnail.webp" } == true)
         val stream = DataInputStream(input)
         val magic = ByteArray(8)
         stream.readFully(magic)
@@ -51,6 +51,7 @@ object OfflineStreamReader {
                 }
             }
             durations.add(duration)
+            onSegment(duration.toLong())
             total += length
         }
         val playlist = File(directory, "playlist.m3u8")

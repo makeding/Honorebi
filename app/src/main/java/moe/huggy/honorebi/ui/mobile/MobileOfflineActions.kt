@@ -126,6 +126,7 @@ internal fun MobileOfflineDownloadDialog(
                             OfflineDownloadState.DOWNLOADING -> R.string.mobile_offline_downloading
                             OfflineDownloadState.FINALIZING -> R.string.mobile_offline_finalizing
                             OfflineDownloadState.PAUSED_METERED -> R.string.mobile_offline_paused
+                            OfflineDownloadState.PAUSED -> R.string.mobile_offline_paused_manual
                             else -> R.string.mobile_offline_completed
                         }
                         Surface(
@@ -232,6 +233,7 @@ internal fun MobileOfflineList(
     onPlay: (OfflineDownload) -> Unit,
     onDelete: (OfflineDownload) -> Unit,
     onCancel: (OfflineDownload) -> Unit,
+    onPause: (OfflineDownload) -> Unit,
     onContinue: (OfflineDownload) -> Unit,
     allowMetered: Boolean,
     onAllowMetered: (Boolean) -> Unit,
@@ -296,7 +298,9 @@ internal fun MobileOfflineList(
             val isActive = item.state in OfflineDownloadManager.activeStates
             val isPending = item.state in OfflineDownloadManager.pendingStates
             val isFailed = item.state == OfflineDownloadState.FAILED
-            val isPaused = item.state == OfflineDownloadState.PAUSED_METERED
+            val isPaused = item.state == OfflineDownloadState.PAUSED_METERED || item.state == OfflineDownloadState.PAUSED
+            val totalMs = (org.json.JSONObject(item.programJson).getJSONObject("recorded_video").getDouble("duration") * 1000).toLong()
+            val progress = if (totalMs > 0) (item.progressMs.toFloat() / totalMs).coerceIn(0f, 0.99f) else 0f
             val stateLabel = stringResource(
                 when (item.state) {
                     OfflineDownloadState.WAITING -> R.string.mobile_offline_waiting
@@ -306,6 +310,7 @@ internal fun MobileOfflineList(
                     OfflineDownloadState.FAILED -> R.string.mobile_offline_failed
                     OfflineDownloadState.CANCELLED -> R.string.mobile_offline_cancelled
                     OfflineDownloadState.PAUSED_METERED -> R.string.mobile_offline_paused
+                    OfflineDownloadState.PAUSED -> R.string.mobile_offline_paused_manual
                 }
             )
             Surface(
@@ -373,6 +378,9 @@ internal fun MobileOfflineList(
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
+                            if (item.state == OfflineDownloadState.DOWNLOADING && item.progressMs > 0 && totalMs > 0) {
+                                Text(stringResource(R.string.mobile_offline_progress, (progress * 100).toInt(), (item.etaSeconds / 60).coerceAtLeast(1)), style = MaterialTheme.typography.labelSmall)
+                            }
                             if (item.error.isNotBlank()) {
                                 Text(
                                     item.error,
@@ -384,6 +392,11 @@ internal fun MobileOfflineList(
                             }
                         }
                         Row(verticalAlignment = Alignment.CenterVertically) {
+                            if (item.state == OfflineDownloadState.WAITING || item.state == OfflineDownloadState.DOWNLOADING) {
+                                IconButton(onClick = { onPause(item) }, modifier = Modifier.size(36.dp)) {
+                                    Icon(Icons.Outlined.Pause, stringResource(R.string.mobile_offline_pause))
+                                }
+                            }
                             if (isPaused || isFailed) {
                                 IconButton(onClick = { onContinue(item) }, modifier = Modifier.size(36.dp)) {
                                     Icon(Icons.Outlined.Refresh, stringResource(R.string.mobile_offline_continue), tint = MaterialTheme.colorScheme.primary)
@@ -401,7 +414,8 @@ internal fun MobileOfflineList(
                         }
                     }
                     if (isActive) {
-                        LinearProgressIndicator(Modifier.fillMaxWidth().height(3.dp))
+                        if (item.progressMs > 0 && totalMs > 0) LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth().height(6.dp))
+                        else LinearProgressIndicator(Modifier.fillMaxWidth().height(6.dp))
                     }
                 }
             }

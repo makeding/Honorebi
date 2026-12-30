@@ -428,6 +428,7 @@ internal fun MobileWatchPanel(
                                         moe.huggy.honorebi.data.offline.OfflineDownloadState.DOWNLOADING -> R.string.mobile_offline_downloading
                                         moe.huggy.honorebi.data.offline.OfflineDownloadState.FINALIZING -> R.string.mobile_offline_finalizing
                                         moe.huggy.honorebi.data.offline.OfflineDownloadState.PAUSED_METERED -> R.string.mobile_offline_paused
+                                        moe.huggy.honorebi.data.offline.OfflineDownloadState.PAUSED -> R.string.mobile_offline_paused_manual
                                         moe.huggy.honorebi.data.offline.OfflineDownloadState.COMPLETED -> R.string.mobile_offline_completed
                                         else -> R.string.mobile_offline_download
                                     }

@@ -1,4 +1,6 @@
 <resources>
+    <string name="mobile_offline_notification_title">通知を許可</string><string name="mobile_offline_notification_denied">ダウンロード通知が表示されません。設定で通知を許可してください。</string>
+    <string name="mobile_offline_pause">一時停止</string><string name="mobile_offline_paused_manual">一時停止中（再開時は最初から）</string><string name="mobile_offline_progress">約 %1$d%% · 残り約 %2$d 分</string>
     <string name="mobile_offline_download">オフライン保存</string>
     <string name="mobile_offline_allow_metered">モバイル・従量制通信でも確認せず保存する</string>
     <string name="mobile_offline_play">再生</string>

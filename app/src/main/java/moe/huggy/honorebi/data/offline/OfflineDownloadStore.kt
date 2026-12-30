@@ -53,7 +53,8 @@ class OfflineDownloadStore @Inject constructor(@ApplicationContext context: Cont
                 .put("fileHash", item.fileHash).put("quality", item.quality)
                 .put("title", item.title).put("generation", item.generation)
                 .put("state", item.state.name).put("bytes", item.bytes)
-                .put("error", item.error).put("meteredApproved", item.meteredApproved).put("programJson", item.programJson))
+                .put("error", item.error).put("meteredApproved", item.meteredApproved).put("programJson", item.programJson)
+                .put("progressMs", item.progressMs).put("etaSeconds", item.etaSeconds))
         }
         check(prefs.edit().putString("items", array.toString()).commit())
         mutableItems.value = items
@@ -67,12 +68,13 @@ class OfflineDownloadStore @Inject constructor(@ApplicationContext context: Cont
                 obj.getInt("videoId"), obj.getString("fileHash"), obj.getString("quality"),
                 obj.getString("title"), obj.getString("generation"),
                 OfflineDownloadState.valueOf(obj.getString("state")), obj.getLong("bytes"),
-                obj.optString("error", ""), obj.getBoolean("meteredApproved"), obj.optString("programJson", ""))
+                obj.optString("error", ""), obj.getBoolean("meteredApproved"), obj.optString("programJson", ""),
+                obj.optLong("progressMs", 0), obj.optLong("etaSeconds", -1))
         }
     }
 }
 
-enum class OfflineDownloadState { WAITING, DOWNLOADING, FINALIZING, COMPLETED, FAILED, CANCELLED, PAUSED_METERED }
+enum class OfflineDownloadState { WAITING, DOWNLOADING, FINALIZING, COMPLETED, FAILED, CANCELLED, PAUSED_METERED, PAUSED }
 
 data class OfflineDownload(
     val id: String,
@@ -88,4 +90,6 @@ data class OfflineDownload(
     val error: String = "",
     val meteredApproved: Boolean = false,
     val programJson: String = "",
+    val progressMs: Long = 0,
+    val etaSeconds: Long = -1,
 )

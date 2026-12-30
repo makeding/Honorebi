@@ -56,11 +56,16 @@ class OfflineDownloadManager @Inject constructor(
 
     @Synchronized fun resume(id: String, meteredApproved: Boolean = false) {
         val item = store.items.value.first { it.id == id }
-        check(item.state in setOf(OfflineDownloadState.FAILED, OfflineDownloadState.CANCELLED, OfflineDownloadState.PAUSED_METERED))
+        check(item.state in setOf(OfflineDownloadState.FAILED, OfflineDownloadState.CANCELLED, OfflineDownloadState.PAUSED_METERED, OfflineDownloadState.PAUSED))
         files.delete(item.generation)
         val (generation, _) = files.create()
-        store.put(item.copy(generation = generation, state = OfflineDownloadState.WAITING, bytes = 0, error = "", meteredApproved = meteredApproved))
+        store.put(item.copy(generation = generation, state = OfflineDownloadState.WAITING, bytes = 0, error = "", meteredApproved = meteredApproved, progressMs = 0, etaSeconds = -1))
         schedule(id)
+    }
+
+    @Synchronized fun pause(id: String) {
+        store.update(id) { if (it.state in activeStates) it.copy(state = OfflineDownloadState.PAUSED, etaSeconds = -1) else it }
+        work.cancelUniqueWork(workName(id))
     }
 
     @Synchronized fun cancel(id: String) {
@@ -106,7 +111,7 @@ class OfflineDownloadManager @Inject constructor(
     private fun workName(id: String) = "offline-download-$id"
     companion object {
         val activeStates = setOf(OfflineDownloadState.WAITING, OfflineDownloadState.DOWNLOADING, OfflineDownloadState.FINALIZING)
-        val pendingStates = activeStates + OfflineDownloadState.PAUSED_METERED
+        val pendingStates = activeStates + setOf(OfflineDownloadState.PAUSED_METERED, OfflineDownloadState.PAUSED)
         fun canEnqueue(items: List<OfflineDownload>, server: String, profile: String, videoId: Int): Boolean =
             items.none { it.server == server.trimEnd('/') && it.profile == profile && it.videoId == videoId && it.state in pendingStates }
     }

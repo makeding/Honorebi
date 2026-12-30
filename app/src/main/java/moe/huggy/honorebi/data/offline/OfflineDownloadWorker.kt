@@ -68,6 +68,8 @@ class OfflineDownloadWorker @AssistedInject constructor(
             connectivity.registerDefaultNetworkCallback(callback)
             val started = store.update(id) { if (it.state == OfflineDownloadState.WAITING && it.generation == item.generation) it.copy(state = OfflineDownloadState.DOWNLOADING) else it }
             check(started?.state == OfflineDownloadState.DOWNLOADING && started.generation == item.generation)
+            saveThumbnail(item, files, policy)
+            coroutineContext.ensureActive()
             val url = item.server.toHttpUrl().newBuilder().addPathSegments("api/streams/video").addPathSegment(item.videoId.toString()).addPathSegment(item.quality).addPathSegment("offline-stream").build()
             val request = Request.Builder().url(url)
                 .tag(OfflineBackendTarget::class.java, OfflineBackendTarget(item.server, item.profile)).build()
@@ -88,11 +90,18 @@ class OfflineDownloadWorker @AssistedInject constructor(
                         store.update(id) { if (it.generation == item.generation && it.state == OfflineDownloadState.DOWNLOADING) it.copy(bytes = count) else it }
                     }
                 })
-                val result = OfflineStreamReader.read(stream, files.directory(item.generation), OfflineStreamReader.Identity(item.videoId, item.fileHash, item.quality))
+                val totalMs = (org.json.JSONObject(item.programJson).getJSONObject("recorded_video").getDouble("duration") * 1000).toLong()
+                val startedAt = android.os.SystemClock.elapsedRealtime()
+                var mediaMs = 0L
+                val result = OfflineStreamReader.read(stream, files.directory(item.generation), OfflineStreamReader.Identity(item.videoId, item.fileHash, item.quality)) { duration ->
+                    mediaMs += duration
+                    val elapsed = android.os.SystemClock.elapsedRealtime() - startedAt
+                    val eta = if (mediaMs > 0 && totalMs > mediaMs) ((totalMs - mediaMs).toDouble() * elapsed / mediaMs / 1000).toLong() else 0
+                    store.update(id) { if (it.generation == item.generation && it.state == OfflineDownloadState.DOWNLOADING) it.copy(progressMs = mediaMs, etaSeconds = eta) else it }
+                    val percent = if (totalMs > 0) (mediaMs * 100 / totalMs).toInt().coerceIn(0, 99) else 0
+                    context.getSystemService(NotificationManager::class.java).notify(id.hashCode(), foreground(item.title, percent).notification)
+                }
                 check(!isStopped && callback.interruption == null && policy.canTransfer(store.allowMetered, item.meteredApproved))
-                saveThumbnail(item, files, policy)
-                coroutineContext.ensureActive()
-                check(!isStopped)
                 val current = store.update(id) { if (it.state == OfflineDownloadState.DOWNLOADING && it.generation == item.generation) it.copy(state = OfflineDownloadState.FINALIZING) else it }
                 check(current?.state == OfflineDownloadState.FINALIZING && current.generation == item.generation)
                 val old = store.complete(id, result.sizeBytes)
@@ -148,12 +157,13 @@ class OfflineDownloadWorker @AssistedInject constructor(
         }
     }
 
-    private fun foreground(title: String): ForegroundInfo {
+    private fun foreground(title: String, progress: Int? = null): ForegroundInfo {
         val manager = context.getSystemService(NotificationManager::class.java)
         if (Build.VERSION.SDK_INT >= 26) manager.createNotificationChannel(NotificationChannel("offline_download", "Offline downloads", NotificationManager.IMPORTANCE_LOW))
         val notification = NotificationCompat.Builder(context, "offline_download")
             .setSmallIcon(android.R.drawable.stat_sys_download)
-            .setContentTitle(title).setContentText("Downloading").setOngoing(true).build()
+            .setContentTitle(title).setContentText(if (progress == null) context.getString(com.beeregg2001.komorebi.R.string.mobile_offline_downloading) else "$progress%")
+            .setProgress(100, progress ?: 0, progress == null).setOnlyAlertOnce(true).setOngoing(true).build()
         return if (Build.VERSION.SDK_INT >= 29) ForegroundInfo(id.hashCode(), notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC) else ForegroundInfo(id.hashCode(), notification)
     }
 }

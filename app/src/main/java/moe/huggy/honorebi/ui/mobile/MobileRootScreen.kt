@@ -12,6 +12,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import android.net.Uri
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import com.beeregg2001.komorebi.data.BackgroundPlaybackMode
 import com.beeregg2001.komorebi.data.model.Channel
 import com.beeregg2001.komorebi.data.model.RecordedProgram
@@ -146,6 +154,19 @@ private fun MobileContent(
     val capabilities = settings.mobileCapabilities.collectAsStateWithLifecycle(initialValue = null).value ?: return
     val context = LocalContext.current
     val offline: OfflineDownloadsViewModel = hiltViewModel()
+    var pendingNotificationAction by remember { mutableStateOf<(() -> Unit)?>(null) }
+    var notificationDenied by remember { mutableStateOf(false) }
+    val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        pendingNotificationAction?.invoke()
+        pendingNotificationAction = null
+        if (!granted) notificationDenied = true
+    }
+    fun withDownloadNotification(action: () -> Unit) {
+        if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            pendingNotificationAction = action
+            notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else action()
+    }
     val manager = offline.manager
     val downloads by manager.store.items.collectAsStateWithLifecycle()
     val allowMetered by manager.store.allowMeteredFlow.collectAsStateWithLifecycle()
@@ -294,8 +315,8 @@ private fun MobileContent(
                     when {
                         page == MobileDestination.OFFLINE -> MobileOfflineList(
                             visibleDownloads, ::playOffline,
-                            onDelete = { manager.delete(it.id) }, onCancel = { manager.cancel(it.id) },
-                            onContinue = { if (policy.requiresApproval() && !allowMetered) resumeDownload = it else manager.resume(it.id) },
+                            onDelete = { manager.delete(it.id) }, onCancel = { manager.cancel(it.id) }, onPause = { manager.pause(it.id) },
+                            onContinue = { if (policy.requiresApproval() && !allowMetered) resumeDownload = it else withDownloadNotification { manager.resume(it.id) } },
                             allowMetered = allowMetered, onAllowMetered = manager::setAllowMetered,
                         )
                         page == MobileDestination.SETTINGS -> MobileSettings(settings, profile, network) { select(MobileDestination.HOME) }
@@ -466,7 +487,7 @@ private fun MobileContent(
         MobileOfflineDownloadDialog(program, policy.requiresApproval(), allowMetered,
             onDismiss = { downloadProgram = null },
             onStart = { quality, approved ->
-                offline.start(server, profile.id, program, quality, approved)
+                withDownloadNotification { offline.start(server, profile.id, program, quality, approved) }
                 downloadProgram = null
             })
     }
@@ -474,12 +495,22 @@ private fun MobileContent(
         AlertDialog(onDismissRequest = { resumeDownload = null },
             title = { Text(stringResource(R.string.mobile_offline_metered_title)) },
             text = { Text(stringResource(R.string.mobile_offline_metered_message)) },
-            confirmButton = { TextButton(onClick = { manager.resume(item.id, true); resumeDownload = null }) { Text(stringResource(R.string.mobile_offline_continue)) } },
+            confirmButton = { TextButton(onClick = { withDownloadNotification { manager.resume(item.id, true) }; resumeDownload = null }) { Text(stringResource(R.string.mobile_offline_continue)) } },
             dismissButton = { TextButton(onClick = { resumeDownload = null }) { Text(stringResource(android.R.string.cancel)) } })
     }
     offlineError?.let { message ->
         AlertDialog(onDismissRequest = offline::dismissError, title = { Text(stringResource(R.string.mobile_offline_failed)) },
             text = { Text(message) }, confirmButton = { TextButton(onClick = offline::dismissError) { Text(stringResource(android.R.string.ok)) } })
+    }
+    if (notificationDenied) {
+        AlertDialog(onDismissRequest = { notificationDenied = false },
+            title = { Text(stringResource(R.string.mobile_offline_notification_title)) },
+            text = { Text(stringResource(R.string.mobile_offline_notification_denied)) },
+            confirmButton = { TextButton(onClick = {
+                notificationDenied = false
+                context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
+            }) { Text(stringResource(R.string.appstrings_settings_title)) } },
+            dismissButton = { TextButton(onClick = { notificationDenied = false }) { Text(stringResource(android.R.string.cancel)) } })
     }
     }
 }

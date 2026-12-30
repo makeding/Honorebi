@@ -1,4 +1,6 @@
 <resources>
+    <string name="mobile_offline_notification_title">Allow notifications</string><string name="mobile_offline_notification_denied">Download notifications are hidden. Enable notifications in settings.</string>
+    <string name="mobile_offline_pause">Pause</string><string name="mobile_offline_paused_manual">Paused (restarts from beginning)</string><string name="mobile_offline_progress">About %1$d%% · about %2$d min left</string>
     <string name="mobile_offline_download">Download offline</string>
     <string name="mobile_offline_allow_metered">Download on mobile or metered networks without asking</string>
     <string name="mobile_offline_play">Play</string>
