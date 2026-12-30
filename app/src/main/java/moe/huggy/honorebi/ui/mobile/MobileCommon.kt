@@ -244,6 +244,11 @@ internal fun LiveChannelCard(
     showNext: Boolean = false,
     isPinned: Boolean = false,
     onTogglePin: (() -> Unit)? = null,
+    displayJikkyoForce: Int? = channel.jikkyoForce,
+    displayViewerCount: Int? = channel.viewerCount,
+    alternateChannels: List<Channel> = emptyList(),
+    logoUrlFor: ((Channel) -> String)? = null,
+    onAlternateClick: ((Channel) -> Unit)? = null,
     onClick: () -> Unit,
 ) {
     val present = channel.programPresent
@@ -277,7 +282,7 @@ internal fun LiveChannelCard(
                     )
                     Column(Modifier.weight(1f).padding(start = 10.dp, end = 6.dp)) {
                         Text(
-                            channel.name,
+                            if (channel.type.equals("IPTV", ignoreCase = true)) channel.name else "Ch: ${channel.channelNumber} ${channel.name}",
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.Bold,
                             maxLines = 1,
@@ -287,7 +292,7 @@ internal fun LiveChannelCard(
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            channel.jikkyoForce?.let { force ->
+                            displayJikkyoForce?.let { force ->
                                 val forceColor = jikkyoForceColor(force, MaterialTheme.colorScheme.onSurfaceVariant)
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                                     Icon(
@@ -305,7 +310,7 @@ internal fun LiveChannelCard(
                                     )
                                 }
                             }
-                            channel.viewerCount?.let { viewers ->
+                            displayViewerCount?.let { viewers ->
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                                     Icon(
                                         Icons.Outlined.Visibility,
@@ -318,6 +323,30 @@ internal fun LiveChannelCard(
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         maxLines = 1,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    if (alternateChannels.isNotEmpty() && onAlternateClick != null) {
+                        Row(
+                            modifier = Modifier.padding(end = 4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            alternateChannels.take(2).forEach { alt ->
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(4.dp))
+                                        .clickable { onAlternateClick(alt) },
+                                ) {
+                                    ChannelLogoBox(
+                                        logoUrl = logoUrlFor?.invoke(alt).orEmpty(),
+                                        isIptv = alt.type.equals("IPTV", ignoreCase = true),
+                                        fallbackText = alt.channelNumber,
+                                        width = 38.dp,
+                                        height = 22.dp,
+                                        cornerRadius = 4.dp,
                                     )
                                 }
                             }

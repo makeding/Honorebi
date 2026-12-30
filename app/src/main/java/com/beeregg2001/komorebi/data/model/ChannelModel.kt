@@ -55,6 +55,7 @@ data class Channel(
     val capabilities: ChannelCapabilities = ChannelCapabilities(),
     @SerializedName("viewer_count") val viewerCount: Int? = null,
     @SerializedName("has_paid_program") val hasPaidProgram: Boolean = false,
+    @SerializedName("terrestrial_regions") val terrestrialRegions: List<String>? = null,
 ) {
     // ★追加: どのバックエンドでも変わらない全国共通の識別子
     val uniqueId: String get() =

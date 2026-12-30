@@ -120,10 +120,10 @@ internal fun MobileCatalogue(
                 modifier = Modifier.weight(1f).fillMaxWidth(),
                 verticalAlignment = Alignment.Top,
             ) { pageIndex ->
-                val pageStations = remember(grouped, pinnedStations, pageIndex, hasPinnedTab, showAllTypes, types, searchQuery) {
-                    stationsFor(pageIndex)
+                val mergedStations = remember(grouped, pinnedStations, pageIndex, hasPinnedTab, showAllTypes, types, searchQuery) {
+                    buildMergedLiveChannels(stationsFor(pageIndex))
                 }
-                if (pageStations.isEmpty()) {
+                if (mergedStations.isEmpty()) {
                     if (!loading) MobileMessage(
                         if (failed) R.string.components_server_offline else R.string.home_ui_13,
                         R.string.appstrings_button_retry,
@@ -137,13 +137,26 @@ internal fun MobileCatalogue(
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        items(pageStations, key = { it.id }) { channel ->
+                        items(mergedStations, key = { it.key }) { merged ->
+                            val channel = merged.representative
+                            val pinnedAny = merged.channels.any { it.id in pinnedIds }
                             LiveChannelCard(
                                 channel = channel,
                                 logoUrl = logos.logoUrlFor(channel),
                                 showNext = true,
-                                isPinned = channel.id in pinnedIds,
-                                onTogglePin = { channels.togglePinnedChannel(channel.id) },
+                                isPinned = pinnedAny,
+                                displayJikkyoForce = merged.jikkyoForce,
+                                displayViewerCount = merged.viewerCount,
+                                alternateChannels = merged.alternateChannels,
+                                logoUrlFor = { logos.logoUrlFor(it) },
+                                onAlternateClick = onLive,
+                                onTogglePin = {
+                                    if (pinnedAny) {
+                                        merged.channels.filter { it.id in pinnedIds }.forEach { channels.togglePinnedChannel(it.id) }
+                                    } else {
+                                        channels.togglePinnedChannel(channel.id)
+                                    }
+                                },
                                 onClick = { onLive(channel) },
                             )
                         }
@@ -171,13 +184,27 @@ internal fun MobileCatalogue(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             if (live) {
-                items(stations, key = { it.id }) { channel ->
+                val mergedStations = buildMergedLiveChannels(stations)
+                items(mergedStations, key = { it.key }) { merged ->
+                    val channel = merged.representative
+                    val pinnedAny = merged.channels.any { it.id in pinnedIds }
                     LiveChannelCard(
                         channel = channel,
                         logoUrl = logos.logoUrlFor(channel),
                         showNext = true,
-                        isPinned = channel.id in pinnedIds,
-                        onTogglePin = { channels.togglePinnedChannel(channel.id) },
+                        isPinned = pinnedAny,
+                        displayJikkyoForce = merged.jikkyoForce,
+                        displayViewerCount = merged.viewerCount,
+                        alternateChannels = merged.alternateChannels,
+                        logoUrlFor = { logos.logoUrlFor(it) },
+                        onAlternateClick = onLive,
+                        onTogglePin = {
+                            if (pinnedAny) {
+                                merged.channels.filter { it.id in pinnedIds }.forEach { channels.togglePinnedChannel(it.id) }
+                            } else {
+                                channels.togglePinnedChannel(channel.id)
+                            }
+                        },
                         onClick = { onLive(channel) },
                     )
                 }
