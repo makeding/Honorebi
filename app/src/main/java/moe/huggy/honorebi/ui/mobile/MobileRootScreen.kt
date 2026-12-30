@@ -247,11 +247,13 @@ private fun MobileContent(
         excludeCurrentNHKContent(root, settings.nhkExclusionRepository, onSendIdleState = {})
     }
     fun playLive(channel: Channel) {
-        if (playback.livePlayback?.channel?.id == channel.id) playback.exitMiniPlayer()
+        val activeLive = playback.session.renderPlaybackTarget as? PlaybackTarget.Live
+        if (activeLive?.channel?.id == channel.id) playback.exitMiniPlayer()
         else playback.enterLive(channel)
     }
     fun playRecording(program: RecordedProgram) {
-        if (playback.recordedPlayback?.program?.id == program.id) {
+        val activeRecorded = playback.session.renderPlaybackTarget as? PlaybackTarget.Recorded
+        if (activeRecorded?.program?.id == program.id) {
             playback.exitMiniPlayer()
             return
         }

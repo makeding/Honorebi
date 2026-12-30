@@ -426,7 +426,7 @@ class SettingsViewModel @Inject constructor(
     val playerDrmEnabled: StateFlow<Boolean> = settingsRepository.playerDrmEnabled.stateIn(
         viewModelScope,
         SharingStarted.WhileSubscribed(5000),
-        true
+        false
     )
     private val tifSupported = MutableStateFlow(true)
     val tifIntegrationEnabled: StateFlow<Boolean> = settingsRepository.tifIntegrationEnabled.stateIn(

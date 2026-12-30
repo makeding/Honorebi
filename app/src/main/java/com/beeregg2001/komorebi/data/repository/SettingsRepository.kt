@@ -869,7 +869,7 @@ class SettingsRepository @Inject constructor(
     val debugMenuEnabled: Flow<Boolean> = context.dataStore.data.map { it[DEBUG_MENU_ENABLED] ?: false }
     val playerDrmEnabled: Flow<Boolean> = context.dataStore.data.map { prefs ->
         val debugEnabled = prefs[DEBUG_MENU_ENABLED] ?: false
-        if (!debugEnabled) true else (prefs[PLAYER_DRM_ENABLED] ?: false)
+        if (!debugEnabled) false else (prefs[PLAYER_DRM_ENABLED] ?: false)
     }
 
     val notificationOngoingCollapsed: Flow<Boolean> =
