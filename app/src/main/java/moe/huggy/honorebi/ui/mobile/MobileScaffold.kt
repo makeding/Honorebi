@@ -116,7 +116,8 @@ internal fun MobileScaffold(
     val tabs = buildList {
         if (capabilities.live) add(MobileDestination.HOME)
         if (capabilities.live) add(MobileDestination.LIVE)
-        if (capabilities.guide) add(MobileDestination.GUIDE)
+        if (capabilities.extras) add(MobileDestination.ON_AIR)
+        else if (capabilities.guide) add(MobileDestination.GUIDE)
         if (capabilities.recordings) add(MobileDestination.RECORDINGS)
         add(MobileDestination.LIBRARY)
     }
@@ -124,8 +125,8 @@ internal fun MobileScaffold(
     var selected by rememberSaveable { mutableStateOf(initial) }
     var parent by rememberSaveable { mutableStateOf(initial) }
     val auxiliary = listOfNotNull(
+        MobileDestination.GUIDE.takeIf { capabilities.guide && capabilities.extras },
         MobileDestination.OFFLINE,
-        MobileDestination.ON_AIR.takeIf { capabilities.extras },
         MobileDestination.RESERVATIONS.takeIf { capabilities.reservations },
         MobileDestination.REMOTE.takeIf { capabilities.honomi },
         MobileDestination.SETTINGS,

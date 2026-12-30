@@ -61,6 +61,8 @@ internal class MobilePlayerMode(
     val expand: () -> Unit,
     val close: () -> Unit,
     val onDragProgress: (Float?) -> Unit = {},
+    val onMiniDrag: (Float, Float) -> Unit = { _, _ -> },
+    val onMiniDragEnd: () -> Unit = {},
 )
 
 internal val LocalMobilePlayer = compositionLocalOf<MobilePlayerMode?> { null }
@@ -210,7 +212,10 @@ internal fun MobilePlayerControls(
                             visible = !visible
                         }
                     },
-                    onDoubleTap = if (mode.mini) null else { point -> skipNow(point.x >= size.width / 2) },
+                    onDoubleTap = { point ->
+                        if (currentMode.mini) currentMode.expand()
+                        else skipNow(point.x >= size.width / 2)
+                    },
                     onPress = {
                         val setter = currentChangeSpeed
                         val base = currentSpeed
@@ -259,6 +264,10 @@ internal fun MobilePlayerControls(
                         velocity.resetTracking()
                     },
                     onDrag = { change, dragAmount ->
+                        if (currentMode.mini) {
+                            currentMode.onMiniDrag(dragAmount.x, dragAmount.y)
+                            return@detectDragGestures
+                        }
                         totalX += dragAmount.x
                         totalY += dragAmount.y
                         velocity.addPosition(change.uptimeMillis, change.position)
@@ -323,6 +332,10 @@ internal fun MobilePlayerControls(
                         }
                     },
                     onDragCancel = {
+                        if (currentMode.mini) {
+                            currentMode.onMiniDragEnd()
+                            return@detectDragGestures
+                        }
                         if (gestureKind == 1) {
                             scrubPreviewMs = null
                             scrubDeltaSec = 0
@@ -333,6 +346,10 @@ internal fun MobilePlayerControls(
                         gestureKind = 0
                     },
                     onDragEnd = {
+                        if (currentMode.mini) {
+                            currentMode.onMiniDragEnd()
+                            return@detectDragGestures
+                        }
                         when (gestureKind) {
                             1 -> {
                                 scrubPreviewMs?.let { currentSeek?.invoke(it) }

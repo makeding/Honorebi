@@ -78,6 +78,10 @@ internal fun MobilePlaybackLayout(
     val scope = rememberCoroutineScope()
     val miniProgress = remember { Animatable(if (mini) 1f else 0f) }
     var dragging by remember { mutableStateOf(false) }
+    // Free-floating PiP-like position for the in-app miniplayer (snaps to left/right edges).
+    val miniPosX = remember { Animatable(0f) }
+    val miniPosY = remember { Animatable(0f) }
+    var miniPositioned by remember { mutableStateOf(false) }
     LaunchedEffect(mini, osPip, dragging) {
         if (osPip) {
             dragging = false
@@ -139,12 +143,28 @@ internal fun MobilePlaybackLayout(
             else -> topInset
         }
 
-        // Miniplayer geometry
+        // Miniplayer geometry (supports free dragging anywhere inside safe bounds like an in-app PiP window)
         val miniWidth = if (audio) bodyWidth else minOf((bodyWidth - 24.dp).coerceAtLeast(0.dp), (bodyWidth * .55f).coerceIn(192.dp, 244.dp))
         val miniHeight = if (audio) 76.dp else miniWidth * 9 / 16
         val miniBottomMargin = if (audio) (if (maxWidth < 600.dp) 80.dp else 0.dp) else (if (maxWidth < 600.dp) 92.dp else 12.dp)
-        val miniX = if (audio) leftInset else (maxWidth - rightInset - miniWidth - 12.dp).coerceAtLeast(leftInset)
-        val miniY = (maxHeight - bottomInset - miniHeight - miniBottomMargin).coerceAtLeast(topInset)
+        val minMiniX = with(density) { (leftInset + 12.dp).toPx() }
+        val maxMiniX = with(density) { (maxWidth - rightInset - miniWidth - 12.dp).coerceAtLeast(leftInset + 12.dp).toPx() }
+        val minMiniY = with(density) { (topInset + 12.dp).toPx() }
+        val maxMiniY = with(density) { (maxHeight - bottomInset - miniHeight - miniBottomMargin).coerceAtLeast(topInset + 12.dp).toPx() }
+        val defaultMiniX = if (audio) with(density) { leftInset.toPx() } else maxMiniX
+        val defaultMiniY = maxMiniY
+        LaunchedEffect(defaultMiniX, defaultMiniY, minMiniX, maxMiniX, minMiniY, maxMiniY, audio) {
+            if (!miniPositioned || audio) {
+                miniPosX.snapTo(defaultMiniX)
+                miniPosY.snapTo(defaultMiniY)
+                miniPositioned = true
+            } else {
+                miniPosX.snapTo(miniPosX.value.coerceIn(minMiniX, maxMiniX))
+                miniPosY.snapTo(miniPosY.value.coerceIn(minMiniY, maxMiniY))
+            }
+        }
+        val miniX = with(density) { miniPosX.value.toDp() }
+        val miniY = with(density) { miniPosY.value.toDp() }
 
         // Interpolated geometry between normal and miniplayer
         val width = lerp(normalWidth, miniWidth, progress)
@@ -170,6 +190,26 @@ internal fun MobilePlaybackLayout(
                 } else {
                     dragging = true
                     scope.launch { miniProgress.snapTo(fraction.coerceIn(0f, 1f)) }
+                }
+            },
+            onMiniDrag = { dx, dy ->
+                if (!audio) {
+                    scope.launch {
+                        miniPosX.snapTo((miniPosX.value + dx).coerceIn(minMiniX - 24f, maxMiniX + 24f))
+                        miniPosY.snapTo((miniPosY.value + dy).coerceIn(minMiniY, maxMiniY))
+                    }
+                }
+            },
+            onMiniDragEnd = {
+                if (!audio) {
+                    val midX = (minMiniX + maxMiniX) / 2f
+                    val targetX = if (miniPosX.value < midX) minMiniX else maxMiniX
+                    scope.launch {
+                        miniPosX.animateTo(
+                            targetX,
+                            spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium),
+                        )
+                    }
                 }
             },
         )
