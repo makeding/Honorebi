@@ -115,6 +115,8 @@ internal fun MobilePlaybackLayout(
     val scope = rememberCoroutineScope()
     val miniProgress = remember { Animatable(if (mini) 1f else 0f) }
     var dragging by remember { mutableStateOf(false) }
+    var pullDragX by remember { mutableFloatStateOf(0f) }
+    var pullDragY by remember { mutableFloatStateOf(0f) }
     // Free-floating PiP-like position for the in-app miniplayer (snaps to left/right edges).
     val miniPosX = remember { Animatable(0f) }
     val miniPosY = remember { Animatable(0f) }
@@ -248,8 +250,16 @@ internal fun MobilePlaybackLayout(
         )
         val width = (lerp(normalWidth, miniWidth, progress) - drawerWidth * drawerProgress).coerceAtLeast(0.dp)
         val height = lerp(normalHeight, miniHeight, progress)
-        val offsetX = lerp(normalX, miniX, progress)
-        val offsetY = lerp(normalY, miniY, progress)
+        val gestureOffsetX = with(density) {
+            (normalX.toPx() + (normalWidth.toPx() - width.toPx()) / 2f + pullDragX)
+                .coerceIn(minMiniX - 36f, maxMiniX + 36f).toDp()
+        }
+        val gestureOffsetY = with(density) {
+            (normalY.toPx() + pullDragY.coerceAtLeast(0f))
+                .coerceIn(normalY.toPx(), maxMiniY + 36f).toDp()
+        }
+        val offsetX = if (dragging && !mini && !audio) gestureOffsetX else lerp(normalX, miniX, progress)
+        val offsetY = if (dragging && !mini && !audio) gestureOffsetY else lerp(normalY, miniY, progress)
         val cornerRadius = lerp(0.dp, 12.dp, progress)
         val elevation = lerp(0.dp, 8.dp, progress)
 
@@ -266,12 +276,38 @@ internal fun MobilePlaybackLayout(
             minimize = { playback.enterMiniPlayer() },
             expand = playback::exitMiniPlayer,
             close = { playback.leavePlayback() },
-            onDragProgress = { fraction ->
+            onDragProgress = { fraction, dx, dy ->
                 if (fraction == null) {
                     dragging = false
+                    pullDragX = 0f
+                    pullDragY = 0f
                 } else {
                     dragging = true
+                    pullDragX = dx
+                    pullDragY = dy
                     scope.launch { miniProgress.snapTo(fraction.coerceIn(0f, 1f)) }
+                }
+            },
+            onPullDownMinimize = { vx, vy ->
+                if (!audio) {
+                    val releaseX = with(density) { gestureOffsetX.toPx() }
+                    val releaseY = with(density) { gestureOffsetY.toPx() }
+                    val decay = exponentialDecay<Float>(frictionMultiplier = 2.2f)
+                    val projectedX = decay.calculateTargetValue(releaseX, vx)
+                    val projectedY = decay.calculateTargetValue(releaseY, vy)
+                    val midX = (minMiniX + maxMiniX) / 2f
+                    val targetX = if (projectedX < midX) minMiniX else maxMiniX
+                    val targetY = projectedY.coerceIn(minMiniY, maxMiniY)
+                    val pipSpring = spring<Float>(dampingRatio = 0.78f, stiffness = Spring.StiffnessMediumLow)
+                    miniPositioned = true
+                    scope.launch {
+                        miniPosX.snapTo(releaseX)
+                        miniPosX.animateTo(targetX, animationSpec = pipSpring, initialVelocity = vx)
+                    }
+                    scope.launch {
+                        miniPosY.snapTo(releaseY)
+                        miniPosY.animateTo(targetY, animationSpec = pipSpring, initialVelocity = vy)
+                    }
                 }
             },
             onMiniDrag = { dx, dy ->

@@ -1160,7 +1160,7 @@ fun LivePlayerScreen(
             }
             val currentSubLang = activeSubtitleLanguages.firstOrNull { it.id == currentSubtitleLanguageId } ?: activeSubtitleLanguages.firstOrNull()
             val showHdrOption = isHdrToSdrToneMappingSupported && isHlgContent
-            val isMobileSignalVisible = !isPiPMode && ps.isSignalInfoVisible && ps.playerError == null
+            val isMobileSignalVisible = !isPiPMode && !mobile.mini && !mobile.osPip && ps.isSignalInfoVisible && ps.playerError == null
             LiveSignalInfoPollingEffect(
                 liveSession = liveSession,
                 isSignalInfoOverlayVisible = isMobileSignalVisible,

@@ -94,7 +94,8 @@ internal class MobilePlayerMode(
     val minimize: () -> Unit,
     val expand: () -> Unit,
     val close: () -> Unit,
-    val onDragProgress: (Float?) -> Unit = {},
+    val onDragProgress: (Float?, Float, Float) -> Unit = { _, _, _ -> },
+    val onPullDownMinimize: (Float, Float) -> Unit = { _, _ -> },
     val onMiniDrag: (Float, Float) -> Unit = { _, _ -> },
     val onMiniDragEnd: (Float, Float) -> Unit = { _, _ -> },
 )
@@ -409,7 +410,7 @@ internal fun MobilePlayerControls(
                                 } else {
                                     (totalY / dragSpanPx).coerceIn(0f, 1f)
                                 }
-                                currentMode.onDragProgress(fraction)
+                                currentMode.onDragProgress(fraction, totalX, totalY)
                             }
                             3 -> {
                                 val next = (startBrightness - totalY / (size.height.coerceAtLeast(1) * 0.75f)).coerceIn(0.05f, 1f)
@@ -442,7 +443,7 @@ internal fun MobilePlayerControls(
                             scrubDeltaSec = 0
                             dragging = false
                         }
-                        if (gestureKind == 2) currentMode.onDragProgress(null)
+                        if (gestureKind == 2) currentMode.onDragProgress(null, 0f, 0f)
                         if (gestureKind == 3 || gestureKind == 4) hudKind = null
                         gestureKind = 0
                     },
@@ -460,17 +461,21 @@ internal fun MobilePlayerControls(
                                 dragging = false
                             }
                             2 -> {
-                                val speedY = velocity.calculateVelocity().y
+                                val v = velocity.calculateVelocity()
+                                val speedY = v.y
                                 val threshold = if (currentMode.mini) 40.dp else 84.dp
                                 val flick = abs(totalY) >= 24.dp.toPx() && abs(speedY) >= 380.dp.toPx() && speedY * totalY > 0
                                 if (abs(totalY) >= threshold.toPx() || flick) {
                                     when {
                                         currentMode.mini && totalY < 0 -> currentMode.expand()
                                         currentMode.mini -> currentMode.close()
-                                        totalY > 0 -> currentMode.minimize()
+                                        totalY > 0 -> {
+                                            currentMode.onPullDownMinimize(v.x, v.y)
+                                            currentMode.minimize()
+                                        }
                                     }
                                 }
-                                currentMode.onDragProgress(null)
+                                currentMode.onDragProgress(null, 0f, 0f)
                             }
                             3, 4 -> hudKind = null
                         }
