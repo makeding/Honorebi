@@ -414,10 +414,19 @@ internal fun MobileWatchPanel(
                                     )
                                 }
                                 if (download != null && !recorded.isRecordingInProgress()) {
+                                    val offlineState = offlineStatus(LocalOfflineItems.current, recorded.id)
+                                    val label = when (offlineState) {
+                                        moe.huggy.honorebi.data.offline.OfflineDownloadState.WAITING -> R.string.mobile_offline_waiting
+                                        moe.huggy.honorebi.data.offline.OfflineDownloadState.DOWNLOADING -> R.string.mobile_offline_downloading
+                                        moe.huggy.honorebi.data.offline.OfflineDownloadState.FINALIZING -> R.string.mobile_offline_finalizing
+                                        moe.huggy.honorebi.data.offline.OfflineDownloadState.PAUSED_METERED -> R.string.mobile_offline_paused
+                                        moe.huggy.honorebi.data.offline.OfflineDownloadState.COMPLETED -> R.string.mobile_offline_completed
+                                        else -> R.string.mobile_offline_download
+                                    }
                                     FilledTonalButton(onClick = { download(recorded) }) {
-                                        Icon(Icons.Outlined.Download, contentDescription = null, modifier = Modifier.size(16.dp))
+                                        Icon(if (offlineState == moe.huggy.honorebi.data.offline.OfflineDownloadState.COMPLETED) Icons.Outlined.Check else Icons.Outlined.Download, contentDescription = null, modifier = Modifier.size(16.dp))
                                         Spacer(Modifier.width(6.dp))
-                                        Text(stringResource(R.string.mobile_offline_download), fontSize = 12.5.sp)
+                                        Text(stringResource(label), fontSize = 12.5.sp)
                                     }
                                 }
                             }

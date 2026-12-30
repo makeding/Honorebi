@@ -273,6 +273,11 @@ internal fun MobileRecordings(
                                         maxLines = 1,
                                     )
                                 }
+                                if (download != null && !show.isRecordingInProgress()) {
+                                    IconButton(onClick = { download(show) }, modifier = Modifier.size(36.dp)) {
+                                        Icon(Icons.Outlined.Download, stringResource(R.string.mobile_offline_download))
+                                    }
+                                }
                                 IconButton(
                                     onClick = {
                                         vm.toggleMylist(show) { result ->

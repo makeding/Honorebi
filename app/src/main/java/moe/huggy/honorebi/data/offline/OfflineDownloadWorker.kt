@@ -5,8 +5,6 @@ import android.app.NotificationManager
 import android.content.Context
 import android.content.pm.ServiceInfo
 import android.net.ConnectivityManager
-import android.net.Network
-import android.net.NetworkCapabilities
 import android.os.Build
 import com.beeregg2001.komorebi.data.api.OfflineBackendTarget
 import androidx.core.app.NotificationCompat
@@ -25,9 +23,7 @@ import okhttp3.Call
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.HttpUrl.Companion.toHttpUrl
-import java.io.FilterInputStream
 import java.io.IOException
-import java.io.InputStream
 import java.util.concurrent.TimeUnit
 
 @HiltWorker
@@ -50,12 +46,12 @@ class OfflineDownloadWorker @AssistedInject constructor(
         val cancellation = coroutineContext[Job]!!.invokeOnCompletion(onCancelling = true, invokeImmediately = true) { cause ->
             if (cause != null) call?.cancel()
         }
-        val callback = object : ConnectivityManager.NetworkCallback() {
-            override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) {
-                if (!policy.canTransfer(store.allowMetered, item.meteredApproved)) call?.cancel()
-            }
-            override fun onLost(network: Network) { if (!policy.canTransfer(store.allowMetered, item.meteredApproved)) call?.cancel() }
-        }
+        val callback = OfflineNetworkCallback(deniedState = { capabilities ->
+            val permitted = if (capabilities == null) policy.canTransfer(store.allowMetered, item.meteredApproved)
+                else policy.canTransfer(capabilities, store.allowMetered, item.meteredApproved)
+            if (permitted) null else if (capabilities != null || policy.requiresApproval())
+                OfflineDownloadState.PAUSED_METERED else OfflineDownloadState.WAITING
+        }, cancelRequest = { call?.cancel() })
         var complete = false
         try {
             if (item.state != OfflineDownloadState.WAITING || !files.directory(item.generation).isDirectory) {
@@ -65,7 +61,7 @@ class OfflineDownloadWorker @AssistedInject constructor(
                 check(restarted?.generation == item.generation && restarted.state == OfflineDownloadState.WAITING)
             }
             if (!policy.canTransfer(store.allowMetered, item.meteredApproved)) {
-                store.update(id) { if (it.generation == item.generation && it.state in OfflineDownloadManager.activeStates) it.copy(state = if (policy.isMetered()) OfflineDownloadState.PAUSED_METERED else OfflineDownloadState.WAITING) else it }
+                store.update(id) { if (it.generation == item.generation && it.state in OfflineDownloadManager.activeStates) it.copy(state = if (policy.requiresApproval()) OfflineDownloadState.PAUSED_METERED else OfflineDownloadState.WAITING) else it }
                 return@withContext Result.retry()
             }
             setForeground(foreground(item.title))
@@ -77,20 +73,26 @@ class OfflineDownloadWorker @AssistedInject constructor(
                 .tag(OfflineBackendTarget::class.java, OfflineBackendTarget(item.server, item.profile)).build()
             call = http.newBuilder().readTimeout(0, TimeUnit.SECONDS).build().newCall(request)
             coroutineContext.ensureActive()
-            if (!policy.canTransfer(store.allowMetered, item.meteredApproved)) throw IOException("network policy changed")
+            if (callback.interruption != null || !policy.canTransfer(store.allowMetered, item.meteredApproved)) throw IOException("network policy changed")
             call!!.execute().use { response ->
                 check(response.isSuccessful) { "HTTP ${response.code}" }
                 val source = response.body!!.byteStream()
                 var count = 0L
                 var saved = 0L
-                val stream = object : FilterInputStream(source) {
-                    override fun read(): Int { checkNetwork(); val value = super.read(); if (value >= 0) progress(1); return value }
-                    override fun read(b: ByteArray, off: Int, len: Int): Int { checkNetwork(); val n = `in`.read(b, off, len); if (n > 0) progress(n); return n }
-                    private fun checkNetwork() { if (isStopped || !policy.canTransfer(store.allowMetered, item.meteredApproved)) throw IOException("download interrupted") }
-                    private fun progress(n: Int) { count += n; if (count - saved >= 1024 * 1024) { saved = count; store.update(id) { if (it.generation == item.generation && it.state == OfflineDownloadState.DOWNLOADING) it.copy(bytes = count) else it } } }
-                }
+                val stream = OfflineTransferInputStream(source, checkNetwork = {
+                    if (isStopped || callback.interruption != null || !policy.canTransfer(store.allowMetered, item.meteredApproved)) throw IOException("download interrupted")
+                }, onBytesRead = { n ->
+                    count += n
+                    if (count - saved >= 1024 * 1024) {
+                        saved = count
+                        store.update(id) { if (it.generation == item.generation && it.state == OfflineDownloadState.DOWNLOADING) it.copy(bytes = count) else it }
+                    }
+                })
                 val result = OfflineStreamReader.read(stream, files.directory(item.generation), OfflineStreamReader.Identity(item.videoId, item.fileHash, item.quality))
-                check(!isStopped && policy.canTransfer(store.allowMetered, item.meteredApproved))
+                check(!isStopped && callback.interruption == null && policy.canTransfer(store.allowMetered, item.meteredApproved))
+                saveThumbnail(item, files, policy)
+                coroutineContext.ensureActive()
+                check(!isStopped)
                 val current = store.update(id) { if (it.state == OfflineDownloadState.DOWNLOADING && it.generation == item.generation) it.copy(state = OfflineDownloadState.FINALIZING) else it }
                 check(current?.state == OfflineDownloadState.FINALIZING && current.generation == item.generation)
                 val old = store.complete(id, result.sizeBytes)
@@ -102,11 +104,12 @@ class OfflineDownloadWorker @AssistedInject constructor(
             store.update(id) { if (it.generation == item.generation && it.state in OfflineDownloadManager.activeStates) it.copy(state = OfflineDownloadState.WAITING, bytes = 0) else it }
             throw e
         } catch (e: Exception) {
-            val interrupted = !policy.canTransfer(store.allowMetered, item.meteredApproved)
+            val callbackReason = callback.interruption
+            val interrupted = callbackReason != null || !policy.canTransfer(store.allowMetered, item.meteredApproved)
             val updated = store.update(id) {
                 if (it.generation != item.generation || it.state !in OfflineDownloadManager.activeStates) it
                 else if (isStopped) it.copy(state = OfflineDownloadState.WAITING, bytes = 0, error = "")
-                else if (interrupted) it.copy(state = if (policy.isMetered()) OfflineDownloadState.PAUSED_METERED else OfflineDownloadState.WAITING, error = "")
+                else if (interrupted) it.copy(state = callbackReason ?: if (policy.requiresApproval()) OfflineDownloadState.PAUSED_METERED else OfflineDownloadState.WAITING, error = "")
                 else it.copy(state = OfflineDownloadState.FAILED, error = e.message.orEmpty())
             }
             if (interrupted && updated?.generation == item.generation && updated.state in setOf(OfflineDownloadState.WAITING, OfflineDownloadState.PAUSED_METERED)) Result.retry() else Result.failure()
@@ -115,6 +118,33 @@ class OfflineDownloadWorker @AssistedInject constructor(
             if (!complete) files.delete(item.generation)
             call = null
             cancellation.dispose()
+        }
+    }
+
+    private fun saveThumbnail(item: OfflineDownload, files: OfflineGenerationStore, policy: OfflineNetworkPolicy) {
+        if (!policy.canTransfer(store.allowMetered, item.meteredApproved)) return
+        val thumbnail = files.directory(item.generation).resolve("thumbnail.webp")
+        var saved = false
+        try {
+            val url = item.server.toHttpUrl().newBuilder().addPathSegments("api/videos")
+                .addPathSegment(item.videoId.toString()).addPathSegment("thumbnail").build()
+            val request = Request.Builder().url(url)
+                .tag(OfflineBackendTarget::class.java, OfflineBackendTarget(item.server, item.profile)).build()
+            call = http.newBuilder().callTimeout(10, TimeUnit.SECONDS).build().newCall(request)
+            if (!policy.canTransfer(store.allowMetered, item.meteredApproved)) return
+            call!!.execute().use { response ->
+                if (response.isSuccessful) {
+                    val source = OfflineTransferInputStream(response.body.byteStream(), checkNetwork = {
+                        if (isStopped || !policy.canTransfer(store.allowMetered, item.meteredApproved)) throw IOException("download interrupted")
+                    }, onBytesRead = {})
+                    thumbnail.outputStream().use { source.copyTo(it) }
+                    saved = true
+                }
+            }
+        } catch (_: IOException) {
+            // Artwork is optional; the completed media remains usable without it.
+        } finally {
+            if (!saved) thumbnail.delete()
         }
     }
 

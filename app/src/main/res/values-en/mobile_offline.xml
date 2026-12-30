@@ -1,9 +1,9 @@
 <resources>
     <string name="mobile_offline_download">Download offline</string>
-    <string name="mobile_offline_allow_metered">Download on metered networks without asking</string>
+    <string name="mobile_offline_allow_metered">Download on mobile or metered networks without asking</string>
     <string name="mobile_offline_play">Play</string>
     <string name="mobile_offline_continue">Continue</string>
     <string name="mobile_offline_empty">No offline videos</string><string name="mobile_offline_retry_hint">Check your connection and try again</string><string name="mobile_offline_estimated">Estimated size: about %1$d MB</string>
-    <string name="mobile_offline_metered_title">Download on metered network</string><string name="mobile_offline_metered_message">Mobile data charges may apply. Continue?</string>
-    <string name="mobile_offline_waiting">Waiting</string><string name="mobile_offline_downloading">Downloading</string><string name="mobile_offline_finalizing">Finalizing</string><string name="mobile_offline_completed">Saved</string><string name="mobile_offline_failed">Failed</string><string name="mobile_offline_cancelled">Cancelled</string><string name="mobile_offline_paused">Paused on metered network</string>
+    <string name="mobile_offline_metered_title">Download on mobile or metered network</string><string name="mobile_offline_metered_message">Data charges may apply. Continue?</string>
+    <string name="mobile_offline_waiting">Waiting</string><string name="mobile_offline_downloading">Downloading</string><string name="mobile_offline_finalizing">Finalizing</string><string name="mobile_offline_completed">Saved</string><string name="mobile_offline_failed">Failed</string><string name="mobile_offline_cancelled">Cancelled</string><string name="mobile_offline_paused">Paused on mobile or metered network</string>
 </resources>

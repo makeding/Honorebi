@@ -11,6 +11,10 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 
 @Singleton
 class OfflineDownloadManager @Inject constructor(
@@ -19,6 +23,14 @@ class OfflineDownloadManager @Inject constructor(
 ) {
     private val files = OfflineGenerationStore(context)
     private val work = WorkManager.getInstance(context)
+
+    init {
+        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+            synchronized(this@OfflineDownloadManager) {
+                files.removeUnreferenced(store.items.value.mapTo(mutableSetOf()) { it.generation })
+            }
+        }
+    }
 
     @Synchronized fun enqueue(server: String, profile: String, videoId: Int, fileHash: String, quality: String, title: String, programJson: String, meteredApproved: Boolean = false): String {
         check(canEnqueue(store.items.value, server, profile, videoId))

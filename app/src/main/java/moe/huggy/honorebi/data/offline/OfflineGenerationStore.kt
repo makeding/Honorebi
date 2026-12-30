@@ -25,4 +25,18 @@ class OfflineGenerationStore(context: Context) {
         val directory = directory(id)
         check(!directory.exists() || directory.deleteRecursively() || !directory.exists())
     }
+
+    fun removeUnreferenced(referenced: Set<String>) {
+        if (!root.exists()) return
+        val generations = checkNotNull(root.listFiles())
+        for (entry in generations) {
+            if (entry.isDirectory && GENERATION_NAME.matches(entry.name) && entry.name !in referenced) {
+                delete(entry.name)
+            }
+        }
+    }
+
+    private companion object {
+        val GENERATION_NAME = Regex("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
+    }
 }

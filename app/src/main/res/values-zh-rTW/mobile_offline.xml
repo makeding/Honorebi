@@ -1,9 +1,9 @@
 <resources>
     <string name="mobile_offline_download">離線下載</string>
-    <string name="mobile_offline_allow_metered">使用計費網路下載時不再詢問</string>
+    <string name="mobile_offline_allow_metered">使用行動或計費網路下載時不再詢問</string>
     <string name="mobile_offline_play">播放</string>
     <string name="mobile_offline_continue">繼續</string>
     <string name="mobile_offline_empty">沒有離線影片</string><string name="mobile_offline_retry_hint">請檢查網路後重試</string><string name="mobile_offline_estimated">預計大小：約 %1$d MB</string>
-    <string name="mobile_offline_metered_title">使用計費網路下載</string><string name="mobile_offline_metered_message">可能產生行動數據費用，是否繼續？</string>
-    <string name="mobile_offline_waiting">等待中</string><string name="mobile_offline_downloading">下載中</string><string name="mobile_offline_finalizing">正在完成</string><string name="mobile_offline_completed">已儲存</string><string name="mobile_offline_failed">失敗</string><string name="mobile_offline_cancelled">已取消</string><string name="mobile_offline_paused">計費網路下已暫停</string>
+    <string name="mobile_offline_metered_title">使用行動或計費網路下載</string><string name="mobile_offline_metered_message">可能產生數據費用，是否繼續？</string>
+    <string name="mobile_offline_waiting">等待中</string><string name="mobile_offline_downloading">下載中</string><string name="mobile_offline_finalizing">正在完成</string><string name="mobile_offline_completed">已儲存</string><string name="mobile_offline_failed">失敗</string><string name="mobile_offline_cancelled">已取消</string><string name="mobile_offline_paused">行動或計費網路下已暫停</string>
 </resources>

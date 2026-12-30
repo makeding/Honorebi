@@ -275,6 +275,7 @@ private fun MobileContent(
         LocalOfflineDownload provides if (capabilities.honomi) ({ program: RecordedProgram -> downloadProgram = program }) else null,
         LocalOfflineMeteredSetting provides (allowMetered to manager::setAllowMetered),
         LocalOfflineActiveCount provides visibleDownloads.count { it.state in OfflineDownloadManager.activeStates },
+        LocalOfflineItems provides visibleDownloads.filter { it.server == server.trimEnd('/') },
     ) {
     Box(Modifier.fillMaxSize()) {
         if (!isInOsPip && (!playback.isPlaybackActive || playback.isMiniPlayerMode || revealCatalogue)) {
@@ -286,7 +287,7 @@ private fun MobileContent(
                         page == MobileDestination.OFFLINE -> MobileOfflineList(
                             visibleDownloads, ::playOffline,
                             onDelete = { manager.delete(it.id) }, onCancel = { manager.cancel(it.id) },
-                            onContinue = { if (policy.isMetered() && !allowMetered) resumeDownload = it else manager.resume(it.id) },
+                            onContinue = { if (policy.requiresApproval() && !allowMetered) resumeDownload = it else manager.resume(it.id) },
                             allowMetered = allowMetered, onAllowMetered = manager::setAllowMetered,
                         )
                         page == MobileDestination.SETTINGS -> MobileSettings(settings, profile, network) { select(MobileDestination.HOME) }
@@ -423,7 +424,7 @@ private fun MobileContent(
         )
     }
     downloadProgram?.let { program ->
-        MobileOfflineDownloadDialog(program, policy.isMetered(), allowMetered,
+        MobileOfflineDownloadDialog(program, policy.requiresApproval(), allowMetered,
             onDismiss = { downloadProgram = null },
             onStart = { quality, approved ->
                 offline.start(server, profile.id, program, quality, approved)

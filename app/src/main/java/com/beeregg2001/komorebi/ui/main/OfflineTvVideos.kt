@@ -6,7 +6,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
+import coil.compose.AsyncImage
 import androidx.tv.material3.Button
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
@@ -36,7 +39,13 @@ internal fun OfflineTvVideos(items: List<Pair<OfflineDownload, RecordedProgram>>
                     Button(onClick = {
                         val playlist = OfflineGenerationStore(context).directory(item.generation).resolve("playlist.m3u8")
                         onPlay(LocalRecording(Uri.fromFile(playlist), item.title, isOfflineHls = true, offlineProgram = program))
-                    }, modifier = Modifier.fillMaxWidth()) { Text(item.title) }
+                    }, modifier = Modifier.fillMaxWidth()) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            val thumbnail = OfflineGenerationStore(context).directory(item.generation).resolve("thumbnail.webp")
+                            if (thumbnail.isFile) AsyncImage(thumbnail, null, Modifier.size(112.dp, 63.dp), contentScale = ContentScale.Crop)
+                            Text(item.title)
+                        }
+                    }
                 }
             }
         }

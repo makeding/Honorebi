@@ -8,16 +8,26 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
+import coil.compose.AsyncImage
 import com.beeregg2001.komorebi.R
 import com.beeregg2001.komorebi.data.model.RecordedProgram
 import moe.huggy.honorebi.data.offline.OfflineDownload
 import moe.huggy.honorebi.data.offline.OfflineDownloadState
+import moe.huggy.honorebi.data.offline.OfflineDownloadManager
+import moe.huggy.honorebi.data.offline.OfflineGenerationStore
 
 /** The root supplies the download action only when the backend supports offline saving. */
 internal val LocalOfflineDownload = staticCompositionLocalOf<((RecordedProgram) -> Unit)?> { null }
 internal val LocalOfflineMeteredSetting = staticCompositionLocalOf<Pair<Boolean, (Boolean) -> Unit>?> { null }
+internal val LocalOfflineItems = staticCompositionLocalOf<List<OfflineDownload>> { emptyList() }
+
+internal fun offlineStatus(items: List<OfflineDownload>, videoId: Int): OfflineDownloadState? =
+    items.firstOrNull { it.videoId == videoId && it.state in OfflineDownloadManager.pendingStates }?.state
+        ?: items.firstOrNull { it.videoId == videoId && it.state == OfflineDownloadState.COMPLETED }?.state
 
 @Composable
 internal fun MobileOfflineDownloadDialog(
@@ -27,6 +37,8 @@ internal fun MobileOfflineDownloadDialog(
     onDismiss: () -> Unit,
     onStart: (quality: String, meteredApproved: Boolean) -> Unit,
 ) {
+    val currentState = offlineStatus(LocalOfflineItems.current, program.id)
+    val pending = currentState != null && currentState in OfflineDownloadManager.pendingStates
     var quality by remember(program.id) { mutableStateOf("720p") }
     var hevc by remember(program.id) { mutableStateOf(true) }
     var fps24 by remember(program.id) { mutableStateOf(true) }
@@ -48,6 +60,16 @@ internal fun MobileOfflineDownloadDialog(
             text = {
                 Column {
                     Text(program.title)
+                    if (currentState != null) {
+                        val statusLabel = when (currentState) {
+                            OfflineDownloadState.WAITING -> R.string.mobile_offline_waiting
+                            OfflineDownloadState.DOWNLOADING -> R.string.mobile_offline_downloading
+                            OfflineDownloadState.FINALIZING -> R.string.mobile_offline_finalizing
+                            OfflineDownloadState.PAUSED_METERED -> R.string.mobile_offline_paused
+                            else -> R.string.mobile_offline_completed
+                        }
+                        Text(stringResource(statusLabel), color = MaterialTheme.colorScheme.primary)
+                    }
                     var expanded by remember { mutableStateOf(false) }
                     Box {
                         TextButton(onClick = { expanded = true }) { Text(quality) }
@@ -75,7 +97,7 @@ internal fun MobileOfflineDownloadDialog(
                     Row { Checkbox(fps24, { fps24 = it }, enabled = quality != "copy" && quality != "1080p-60fps"); Text("24fps") }
                 }
             },
-            confirmButton = { TextButton(onClick = { if (isMetered && !allowMetered) confirmMetered = true else start(false) }) { Text(stringResource(R.string.mobile_offline_download)) } },
+            confirmButton = { TextButton(enabled = !pending, onClick = { if (isMetered && !allowMetered) confirmMetered = true else start(false) }) { Text(stringResource(R.string.mobile_offline_download)) } },
             dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(android.R.string.cancel)) } })
     }
 }
@@ -90,6 +112,7 @@ internal fun MobileOfflineList(
     allowMetered: Boolean,
     onAllowMetered: (Boolean) -> Unit,
 ) {
+    val context = LocalContext.current
     LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -101,7 +124,13 @@ internal fun MobileOfflineList(
         items(downloads, key = { it.id }) { item ->
             Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainer) {
                 Column(Modifier.fillMaxWidth().padding(12.dp)) {
-                    Text(item.title, style = MaterialTheme.typography.titleSmall)
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        val thumbnail = OfflineGenerationStore(context).directory(item.generation).resolve("thumbnail.webp")
+                        if (thumbnail.isFile) {
+                            AsyncImage(thumbnail, null, Modifier.size(112.dp, 63.dp), contentScale = ContentScale.Crop)
+                        }
+                        Text(item.title, style = MaterialTheme.typography.titleSmall)
+                    }
                     val stateLabel = stringResource(when (item.state) {
                         OfflineDownloadState.WAITING -> R.string.mobile_offline_waiting
                         OfflineDownloadState.DOWNLOADING -> R.string.mobile_offline_downloading
