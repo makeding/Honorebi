@@ -371,7 +371,7 @@ internal fun MobilePlaybackLayout(
             if (active != null) {
                 val nowMs = Instant.now().toEpochMilli()
                 return@remember grouped.entries.mapNotNull { (groupName, stations) ->
-                    val list = stations.take(24)
+                    val list = stations
                     if (list.isEmpty()) null
                     else MobileQuickChannelGroup(
                         name = groupName,

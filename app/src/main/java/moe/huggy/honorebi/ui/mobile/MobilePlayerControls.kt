@@ -208,6 +208,7 @@ internal fun MobilePlayerControls(
         }
     }
     var radialSelectedIndex by remember(player, mode.fullScreen) { mutableIntStateOf(-1) }
+    var radialAimedChannel by remember(player, mode.fullScreen) { mutableStateOf<MobileQuickChannel?>(null) }
     val menuOpen = mode.settingsHost.isOpen
     val currentScreenLocked by rememberUpdatedState(screenLocked)
     LaunchedEffect(mode.fullScreen, mode.mini) {
@@ -999,11 +1000,9 @@ internal fun MobilePlayerControls(
                             }
                             val activeRadialGroup = mode.quickChannelGroups.firstOrNull { it.name == radialGroupName }
                                 ?: mode.quickChannelGroups.firstOrNull()
-                            val activeRadialChannels = activeRadialGroup?.channels.orEmpty()
                             if (radialOpen) {
-                                val aimed = activeRadialChannels.getOrNull(radialSelectedIndex)
                                 RadialChannelPreviewCard(
-                                    channel = aimed,
+                                    channel = radialAimedChannel,
                                     activeGroupName = activeRadialGroup?.name.orEmpty(),
                                     isEpisodeMode = activeRadialGroup?.isEpisodeGroup == true,
                                     modifier = Modifier
@@ -1023,6 +1022,7 @@ internal fun MobilePlayerControls(
                                             radialGroupName = currentActiveGroup
                                         } else {
                                             radialSelectedIndex = -1
+                                            radialAimedChannel = null
                                         }
                                     },
                                     onGroupChange = { newGroup ->
@@ -1030,20 +1030,23 @@ internal fun MobilePlayerControls(
                                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                             radialGroupName = newGroup
                                             radialSelectedIndex = -1
+                                            radialAimedChannel = null
                                         }
                                     },
-                                    onSelectedIndexChange = { idx ->
-                                        if (idx != radialSelectedIndex) {
+                                    onSelectedIndexChange = { idx, aimed ->
+                                        if (idx != radialSelectedIndex || aimed?.id != radialAimedChannel?.id) {
                                             if (idx >= 0) {
                                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                             }
                                             radialSelectedIndex = idx
+                                            radialAimedChannel = aimed
                                         }
                                     },
                                     onConfirm = { ch ->
                                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                         radialOpen = false
                                         radialSelectedIndex = -1
+                                        radialAimedChannel = null
                                         visible = false
                                         ch.onSelect()
                                     },
@@ -1123,9 +1126,9 @@ private fun buildRadialGroupSlots(count: Int, maxYDp: Float): List<RadialSlot> {
 private fun buildRadialChannelSlots(count: Int, hasGroupRing: Boolean, maxYDp: Float, maxRadiusDp: Float): List<RadialSlot> {
     if (count <= 0) return emptyList()
     // Automatically allocate as many concentric rings as needed while keeping every tile strictly inside vertical safe bounds.
-    val firstRadius = if (hasGroupRing) 154f else 108f
-    val ringStep = 66f
-    val tilePitchDp = 50f
+    val firstRadius = if (hasGroupRing) 144f else 102f
+    val ringStep = 56f
+    val tilePitchDp = 38f
     val slots = mutableListOf<RadialSlot>()
     var remaining = count
     var idx = 0
@@ -1133,14 +1136,14 @@ private fun buildRadialChannelSlots(count: Int, hasGroupRing: Boolean, maxYDp: F
     while (remaining > 0) {
         val radius = firstRadius + ring * ringStep
         if (ring > 0 && radius > maxRadiusDp) break
-        val maxHalfRad = if (maxYDp >= radius * 0.94f) {
-            66.0 * PI / 180.0
+        val maxHalfRad = if (maxYDp >= radius * 0.96f) {
+            72.0 * PI / 180.0
         } else {
-            asin((maxYDp / radius).coerceIn(0.18f, 0.94f).toDouble())
+            asin((maxYDp / radius).coerceIn(0.18f, 0.96f).toDouble())
         }
         val maxHalfDeg = (maxHalfRad * 180.0 / PI).toFloat()
         val arcLen = (radius * (maxHalfRad * 2.0)).toFloat()
-        val ringCap = (arcLen / tilePitchDp).toInt().coerceIn(2, 8)
+        val ringCap = (arcLen / tilePitchDp).toInt().coerceIn(2, 12)
         val take = minOf(remaining, ringCap)
         val idealSpread = (take - 1) * (tilePitchDp / radius * (180.0 / PI)).toFloat()
         val spread = if (take == 1) 0f else minOf(maxHalfDeg * 2f, idealSpread)
@@ -1276,28 +1279,44 @@ private fun RadialChannelTrigger(
     selectedIndex: Int,
     onOpenChange: (Boolean) -> Unit,
     onGroupChange: (String) -> Unit,
-    onSelectedIndexChange: (Int) -> Unit,
+    onSelectedIndexChange: (Int, MobileQuickChannel?) -> Unit,
     onConfirm: (MobileQuickChannel) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val hasGroupRing = groups.size > 1
     val activeGroup = groups.firstOrNull { it.name == activeGroupName } ?: groups.firstOrNull()
-    val channels = activeGroup?.channels.orEmpty()
+    val allChannels = activeGroup?.channels.orEmpty()
     val config = androidx.compose.ui.platform.LocalConfiguration.current
-    // Keep every ring tile strictly inside the landscape screen height (leaving room for top/bottom margins).
-    val maxYDp = (config.screenHeightDp / 2f - 46f).coerceAtLeast(110f)
-    val maxRadiusDp = (config.screenWidthDp * 0.56f).coerceIn(220f, 420f)
-    val groupSlots = remember(groups.size, hasGroupRing, maxYDp) {
-        if (hasGroupRing) buildRadialGroupSlots(groups.size, maxYDp) else emptyList()
+    // Use the full vertical height inside top/bottom margins (~22dp) so 35-40+ channels fit comfortably per page.
+    val maxYDp = (config.screenHeightDp / 2f - 22f).coerceAtLeast(130f)
+    val maxRadiusDp = (config.screenWidthDp * 0.64f).coerceIn(240f, 520f)
+    val maxPageCapacity = remember(hasGroupRing, maxYDp, maxRadiusDp) {
+        buildRadialChannelSlots(64, hasGroupRing, maxYDp, maxRadiusDp).size.coerceAtLeast(1)
     }
-    val channelSlots = remember(channels.size, hasGroupRing, maxYDp, maxRadiusDp) {
-        buildRadialChannelSlots(channels.size, hasGroupRing, maxYDp, maxRadiusDp)
+    var pageIndex by remember(activeGroup?.name, isOpen) { mutableIntStateOf(0) }
+    val pageCount = ((allChannels.size + maxPageCapacity - 1) / maxPageCapacity).coerceAtLeast(1)
+    val safePage = pageIndex.coerceIn(0, pageCount - 1)
+    val channels = remember(allChannels, safePage, maxPageCapacity) {
+        val from = safePage * maxPageCapacity
+        val to = (from + maxPageCapacity).coerceAtMost(allChannels.size)
+        if (from < to) allChannels.subList(from, to) else emptyList()
+    }
+    // Include a page-turn pill on the inner ring when a broadcast wave (e.g. CS) exceeds one fan page.
+    val hasPagerPill = pageCount > 1
+    val innerPillCount = (if (hasGroupRing) groups.size else 0) + (if (hasPagerPill) 1 else 0)
+    val groupSlots = remember(innerPillCount, maxYDp) {
+        if (innerPillCount > 0) buildRadialGroupSlots(innerPillCount, maxYDp) else emptyList()
+    }
+    val channelSlots = remember(channels.size, innerPillCount > 0, maxYDp, maxRadiusDp) {
+        buildRadialChannelSlots(channels.size, innerPillCount > 0, maxYDp, maxRadiusDp)
     }
     val latestGroups by rememberUpdatedState(groups)
     val latestChannels by rememberUpdatedState(channels)
     val latestGroupSlots by rememberUpdatedState(groupSlots)
     val latestChannelSlots by rememberUpdatedState(channelSlots)
-    val latestHasGroupRing by rememberUpdatedState(hasGroupRing)
+    val latestHasInnerRing by rememberUpdatedState(innerPillCount > 0)
+    val latestHasPagerPill by rememberUpdatedState(hasPagerPill)
+    val latestPageCount by rememberUpdatedState(pageCount)
     val latestOnOpenChange by rememberUpdatedState(onOpenChange)
     val latestOnGroupChange by rememberUpdatedState(onGroupChange)
     val latestOnSelectedChange by rememberUpdatedState(onSelectedIndexChange)
@@ -1314,17 +1333,28 @@ private fun RadialChannelTrigger(
         ?: 124.dp
     val accent = MaterialTheme.colorScheme.primary
     val onAccent = if (accent.luminance() > 0.55f) Color(0xFF141414) else Color.White
-    // Short dwell-time guard (140ms) for the inner broadcast-wave ring so fast pass-through swipes don't misfire,
-    // while intentional hovering anywhere in the inner band switches reliably.
+    // Short dwell-time guard (140ms) for the inner ring (broadcast wave & page switch) so fast pass-through swipes don't misfire.
     var pendingHoverGroup by remember { mutableStateOf<String?>(null) }
+    var pendingPageTurn by remember { mutableStateOf(false) }
     LaunchedEffect(isOpen) {
-        if (!isOpen) pendingHoverGroup = null
+        if (!isOpen) {
+            pendingHoverGroup = null
+            pendingPageTurn = false
+        }
     }
     LaunchedEffect(pendingHoverGroup, isOpen) {
         val target = pendingHoverGroup
         if (isOpen && target != null && target != activeGroup?.name) {
             delay(140L)
             latestOnGroupChange(target)
+        }
+    }
+    LaunchedEffect(pendingPageTurn, isOpen) {
+        if (isOpen && pendingPageTurn && latestPageCount > 1) {
+            delay(180L)
+            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            pageIndex = (pageIndex + 1) % latestPageCount
+            pendingPageTurn = false
         }
     }
 
@@ -1379,27 +1409,32 @@ private fun RadialChannelTrigger(
                 }
             }
 
-            // Innermost ring: sparse broadcast wave pills (GR / BS / CS / BS4K / IPTV)
+            // Innermost ring: sparse broadcast wave pills (GR / BS / CS / BS4K / IPTV) + page pill when >1 page
             groupSlots.forEach { slot ->
-                val grp = groups[slot.index]
+                val isPagerSlot = hasPagerPill && slot.index == innerPillCount - 1
+                val grp = if (!isPagerSlot && hasGroupRing) groups.getOrNull(slot.index) else null
                 val rad = slot.angleDeg * (PI / 180.0)
                 val rPx = with(density) { (slot.radiusDp * expandProgress).toPx() }
                 val ox = (cos(rad) * rPx).roundToInt()
                 val oy = (sin(rad) * rPx).roundToInt()
-                val isCurrentGroup = grp.name == activeGroup?.name
-                val isHoveringGroup = grp.name == pendingHoverGroup && !isCurrentGroup
+                val isCurrentGroup = grp != null && grp.name == activeGroup?.name
+                val isHovering = (grp != null && grp.name == pendingHoverGroup && !isCurrentGroup) ||
+                    (isPagerSlot && pendingPageTurn)
+                val pillLabel = if (isPagerSlot) "${safePage + 1}/$pageCount ↻" else grp?.name.orEmpty()
                 Surface(
                     shape = RoundedCornerShape(14.dp),
                     color = when {
                         isCurrentGroup -> accent
-                        isHoveringGroup -> Color(0xEB2A303D)
+                        isHovering -> Color(0xEB2A303D)
+                        isPagerSlot -> Color(0xE6262C38)
                         else -> Color(0xD91A1D24)
                     },
                     border = BorderStroke(
-                        width = if (isCurrentGroup || isHoveringGroup) 1.5.dp else 1.dp,
+                        width = if (isCurrentGroup || isHovering) 1.5.dp else 1.dp,
                         color = when {
                             isCurrentGroup -> Color.White
-                            isHoveringGroup -> accent
+                            isHovering -> accent
+                            isPagerSlot -> accent.copy(alpha = 0.6f)
                             else -> Color.White.copy(alpha = 0.30f)
                         },
                     ),
@@ -1413,10 +1448,10 @@ private fun RadialChannelTrigger(
                         },
                 ) {
                     Text(
-                        text = grp.name,
+                        text = pillLabel,
                         color = if (isCurrentGroup) onAccent else Color.White,
                         fontSize = 11.sp,
-                        fontWeight = if (isCurrentGroup) FontWeight.Bold else FontWeight.Medium,
+                        fontWeight = if (isCurrentGroup || isPagerSlot) FontWeight.Bold else FontWeight.Medium,
                         maxLines = 1,
                         modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
                     )
@@ -1437,8 +1472,8 @@ private fun RadialChannelTrigger(
                     label = "fanBubbleScale",
                 )
                 val tileShape = RoundedCornerShape(6.dp)
-                val tileWidth = if (ch.isEpisode) 56.dp else 52.dp
-                val tileHeight = if (ch.isEpisode) 32.dp else 30.dp
+                val tileWidth = if (ch.isEpisode) 54.dp else 48.dp
+                val tileHeight = if (ch.isEpisode) 30.dp else 28.dp
                 Box(
                     modifier = Modifier
                         .offset { IntOffset(ox, oy) }
@@ -1533,6 +1568,7 @@ private fun RadialChannelTrigger(
                                 if (!change.pressed) {
                                     change.consume()
                                     pendingHoverGroup = null
+                                    pendingPageTurn = false
                                     val list = latestChannels
                                     if (currentSel in list.indices) {
                                         latestOnConfirm(list[currentSel])
@@ -1547,14 +1583,15 @@ private fun RadialChannelTrigger(
                                 val dist = sqrt(dx * dx + dy * dy)
                                 if (dist < cancelRadiusPx || dx > 20f) {
                                     pendingHoverGroup = null
+                                    pendingPageTurn = false
                                     if (currentSel != -1) {
                                         currentSel = -1
-                                        latestOnSelectedChange(-1)
+                                        latestOnSelectedChange(-1, null)
                                     }
-                                } else if (latestHasGroupRing && dist <= groupOuterBoundaryPx) {
-                                    // Inner ring: snap cleanly to the nearest wave pill in the inner band; 140ms dwell prevents pass-through misfires.
+                                } else if (latestHasInnerRing && dist <= groupOuterBoundaryPx) {
+                                    // Inner ring: snap cleanly to nearest wave pill or pager pill; dwell debounce prevents pass-through misfires.
                                     val gSlots = latestGroupSlots
-                                    var bestGroupIdx = -1
+                                    var bestSlotIdx = -1
                                     var bestDist = Float.MAX_VALUE
                                     for (slot in gSlots) {
                                         val rad = slot.angleDeg * (PI / 180.0)
@@ -1564,20 +1601,28 @@ private fun RadialChannelTrigger(
                                         val d = sqrt((dx - sx) * (dx - sx) + (dy - sy) * (dy - sy))
                                         if (d < bestDist) {
                                             bestDist = d
-                                            bestGroupIdx = slot.index
+                                            bestSlotIdx = slot.index
                                         }
                                     }
-                                    pendingHoverGroup = if (bestGroupIdx in latestGroups.indices && bestDist <= 64.dp.toPx()) {
-                                        latestGroups[bestGroupIdx].name
+                                    val isPagerHit = latestHasPagerPill && bestSlotIdx == gSlots.lastIndex && bestDist <= 64.dp.toPx()
+                                    if (isPagerHit) {
+                                        pendingHoverGroup = null
+                                        pendingPageTurn = true
                                     } else {
-                                        null
+                                        pendingPageTurn = false
+                                        pendingHoverGroup = if (bestSlotIdx in latestGroups.indices && bestDist <= 64.dp.toPx()) {
+                                            latestGroups[bestSlotIdx].name
+                                        } else {
+                                            null
+                                        }
                                     }
                                     if (currentSel != -1) {
                                         currentSel = -1
-                                        latestOnSelectedChange(-1)
+                                        latestOnSelectedChange(-1, null)
                                     }
                                 } else {
                                     pendingHoverGroup = null
+                                    pendingPageTurn = false
                                     // Outer ring(s): select nearest channel tile
                                     val cSlots = latestChannelSlots
                                     var bestIdx = -1
@@ -1596,7 +1641,7 @@ private fun RadialChannelTrigger(
                                     val nextSel = if (bestDist <= snapMaxPx) bestIdx else -1
                                     if (nextSel != currentSel) {
                                         currentSel = nextSel
-                                        latestOnSelectedChange(nextSel)
+                                        latestOnSelectedChange(nextSel, latestChannels.getOrNull(nextSel))
                                     }
                                 }
                             }
