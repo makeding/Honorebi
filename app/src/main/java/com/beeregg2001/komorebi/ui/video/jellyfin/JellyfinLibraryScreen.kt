@@ -156,6 +156,7 @@ fun JellyfinLibraryScreen(
     var lastLaunchedFromMusicHero by remember { mutableStateOf(false) }
     var pendingBackFocusId by remember { mutableStateOf<String?>(null) }
     var pendingBackMusicCategory by remember { mutableStateOf<JellyfinMusicCategory?>(null) }
+    val lastFocusedTrackByContainer = remember { mutableStateMapOf<String, String>() }
 
     val backButtonRequester = remember { FocusRequester() }
     val activeFilterRequester = remember { FocusRequester() }
@@ -291,13 +292,15 @@ fun JellyfinLibraryScreen(
             selectedAlbum != null -> {
                 if (!isAlbumLoading) {
                     entryFocusPending = false
-                    val targetId = if (isReturningFromPlayer) lastPlayedItemId else null
+                    val albumId = selectedAlbum!!.id
+                    val targetId = (if (isReturningFromPlayer) lastPlayedItemId else null)
+                        ?: lastFocusedTrackByContainer[albumId]
                     val targetIdx = targetId?.let { id -> albumTracks.indexOfFirst { it.id == id } } ?: -1
                     if (targetIdx >= 0) {
                         albumTrackListState.scrollToItem(maxOf(0, targetIdx - 1))
                         withFrameNanos { }
                         albumTrackRequesters[targetId]?.safeRequestFocusWithRetry("JellyfinAlbumTrackReturn")
-                        onReturnFocusConsumed()
+                        if (isReturningFromPlayer) onReturnFocusConsumed()
                     } else if (albumTracks.isNotEmpty()) {
                         withFrameNanos { }
                         albumPlayRequester.safeRequestFocusWithRetry("JellyfinAlbumPlay")
@@ -348,13 +351,15 @@ fun JellyfinLibraryScreen(
             selectedPlaylist != null -> {
                 if (!isPlaylistLoading) {
                     entryFocusPending = false
-                    val targetId = if (isReturningFromPlayer) lastPlayedItemId else null
+                    val playlistId = selectedPlaylist!!.id
+                    val targetId = (if (isReturningFromPlayer) lastPlayedItemId else null)
+                        ?: lastFocusedTrackByContainer[playlistId]
                     val targetIdx = targetId?.let { id -> playlistTracks.indexOfFirst { it.id == id } } ?: -1
                     if (targetIdx >= 0) {
                         playlistTrackListState.scrollToItem(maxOf(0, targetIdx - 1))
                         withFrameNanos { }
                         playlistTrackRequesters[targetId]?.safeRequestFocusWithRetry("JellyfinPlaylistTrackReturn")
-                        onReturnFocusConsumed()
+                        if (isReturningFromPlayer) onReturnFocusConsumed()
                     } else if (playlistTracks.isNotEmpty()) {
                         withFrameNanos { }
                         playlistPlayRequester.safeRequestFocusWithRetry("JellyfinPlaylistPlay")
@@ -869,7 +874,10 @@ fun JellyfinLibraryScreen(
                             viewModel.clearDeepLinkEntry()
                             viewModel.openArtistByName(name)
                         },
-                        onTrackFocus = { focusedItem = it },
+                        onTrackFocus = { track ->
+                            focusedItem = track
+                            (selectedAlbum ?: selectedPlaylist)?.id?.let { lastFocusedTrackByContainer[it] = track.id }
+                        },
                         onRetry = { viewModel.refresh() },
                         modifier = Modifier.weight(1f),
                     )
@@ -918,7 +926,10 @@ fun JellyfinLibraryScreen(
                             onPlayAudioQueue(tracks, startIndex, shuffle, "LIBRARY_PLAYLIST")
                         },
                         onToggleFavorite = viewModel::toggleFavorite,
-                        onTrackFocus = { focusedItem = it },
+                        onTrackFocus = { track ->
+                            focusedItem = track
+                            (selectedAlbum ?: selectedPlaylist)?.id?.let { lastFocusedTrackByContainer[it] = track.id }
+                        },
                         onRetry = { viewModel.refresh() },
                         modifier = Modifier.weight(1f),
                     )

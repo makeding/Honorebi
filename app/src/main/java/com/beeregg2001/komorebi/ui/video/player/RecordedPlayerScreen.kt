@@ -1699,7 +1699,13 @@ internal fun RecordedPlayerScreen(
         if (!isPiPMode) {
             if (mobile != null) {
                 val failed = sourceRequest as? PlaybackSourceRequest.Failed
-                mobile.watch.RecordingFeed(allComments, quickMenuSeriesPrograms, getEffectivePositionMs, performSeek)
+                mobile.watch.RecordingFeed(
+                    comments = allComments,
+                    episodes = quickMenuSeriesPrograms,
+                    currentPosition = getEffectivePositionMs,
+                    performSeek = performSeek,
+                    relatedPrograms = quickMenuRecentPrograms,
+                )
                 val mobileSubtitleOptions = subtitleLanguages.map { lang ->
                     moe.huggy.honorebi.ui.mobile.MobileSettingsOption(
                         id = "sub_${lang.id}",

@@ -58,6 +58,8 @@ import com.beeregg2001.komorebi.data.model.Channel
 import com.beeregg2001.komorebi.data.model.RecordedProgram
 import com.beeregg2001.komorebi.media.session.PlaybackTarget
 import com.beeregg2001.komorebi.ui.live.LiveProgramTimeline
+import com.beeregg2001.komorebi.ui.components.isPlayableForBrowse
+import com.beeregg2001.komorebi.ui.video.player.formatBroadcastTime
 import com.beeregg2001.komorebi.viewmodel.ChannelViewModel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -313,6 +315,49 @@ internal fun MobilePlaybackLayout(
 
         val videoHeight = minOf(height, width * 9 / 16)
         val fontSize = (videoHeight * .065f).coerceIn(7.dp, 26.dp)
+        val fullscreenSeriesOptions = remember(target, watch.series, playback.returnState.lastPlayedJellyfinItemId, timeFormat) {
+            when (target) {
+                is PlaybackTarget.Recorded -> {
+                    val rec = target.program
+                    val list = if (watch.series.any { it.id == rec.id }) watch.series else listOf(rec) + watch.series
+                    if (list.size > 1) {
+                        list.map { ep ->
+                            MobileSettingsOption(
+                                id = "rec_${ep.id}",
+                                label = ep.title,
+                                subtitle = listOfNotNull(
+                                    ep.channel?.name?.takeIf { it.isNotBlank() },
+                                    formatBroadcastTime(ep.startTime, ep.endTime, timeFormat),
+                                ).joinToString(" · ").ifBlank { null },
+                                selected = ep.id == rec.id,
+                                onSelect = { if (ep.id != rec.id && ep.isPlayableForBrowse()) onRecording(ep) },
+                            )
+                        }
+                    } else emptyList()
+                }
+                is PlaybackTarget.Jellyfin -> {
+                    val currentId = playback.returnState.lastPlayedJellyfinItemId ?: target.item.id
+                    if (target.episodes.size > 1) {
+                        target.episodes.map { ep ->
+                            MobileSettingsOption(
+                                id = "jf_${ep.id}",
+                                label = ep.indexNumber?.let { "#$it ${ep.name}" } ?: ep.name,
+                                subtitle = (ep.durationMs / 60_000L).takeIf { it > 0 }?.let { "${it}分" },
+                                selected = ep.id == currentId,
+                                onSelect = { if (ep.id != currentId) playback.enterJellyfin(ep, target.episodes) },
+                            )
+                        }
+                    } else emptyList()
+                }
+                else -> emptyList()
+            }
+        }
+        SideEffect {
+            val existing = settingsHost.config
+            if (existing != null && existing.seriesOptions != fullscreenSeriesOptions) {
+                settingsHost.config = existing.copy(seriesOptions = fullscreenSeriesOptions)
+            }
+        }
         val mode = MobilePlayerMode(
             commentBasePx = with(density) { fontSize.toPx() },
             cast = cast, watch = watch, timeline = timeline,
@@ -509,7 +554,6 @@ internal fun MobilePlaybackLayout(
                 .shadow(elevation, shape, clip = false)
                 .clip(shape)
                 .background(Color.Black)
-                .then(if (full && !audio && !osPip) Modifier.displayCutoutPadding() else Modifier)
                 .onGloballyPositioned { coords ->
                     if (!osPip && !audio) {
                         val b = coords.boundsInWindow()
@@ -652,7 +696,7 @@ internal fun MobilePlaybackLayout(
                         Color(0xFF14161A)
                     }
                     MobilePlayerSettingsPanel(
-                        config = cfg,
+                        config = cfg.copy(seriesOptions = fullscreenSeriesOptions),
                         isOverlayDark = true,
                         onClose = { settingsHost.close() },
                         subPage = settingsHost.subPage,

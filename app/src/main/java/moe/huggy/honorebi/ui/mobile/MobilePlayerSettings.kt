@@ -28,7 +28,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.contentDescription
@@ -67,6 +69,7 @@ internal enum class MobileSettingsSubPage {
     SUBTITLES,
     LCROP,
     DATA_BROADCASTING,
+    SERIES,
     CHAPTERS,
 }
 
@@ -129,6 +132,7 @@ internal data class MobilePlayerSettingsConfig(
     val onChasePlayback: (() -> Unit)? = null,
     val chapters: List<ChapterInfo> = emptyList(),
     val onSelectChapter: ((Long) -> Unit)? = null,
+    val seriesOptions: List<MobileSettingsOption> = emptyList(),
     val onNextEpisode: (() -> Unit)? = null,
 )
 
@@ -182,6 +186,7 @@ internal fun MobilePlayerSettingsPanel(
         MobileSettingsSubPage.SUBTITLES -> stringResource(R.string.player_subtitle_language)
         MobileSettingsSubPage.LCROP -> stringResource(R.string.player_crop)
         MobileSettingsSubPage.DATA_BROADCASTING -> stringResource(R.string.live_menu_data_broadcast)
+        MobileSettingsSubPage.SERIES -> stringResource(R.string.home_series)
         MobileSettingsSubPage.CHAPTERS -> stringResource(R.string.mobile_chapters)
     }
 
@@ -410,6 +415,19 @@ internal fun MobilePlayerSettingsPanel(
                             )
                         }
 
+                        // Series / Episode quick switcher (fullscreen)
+                        if (isOverlayDark && config.seriesOptions.isNotEmpty()) {
+                            SettingsNavRow(
+                                icon = Icons.Default.VideoLibrary,
+                                title = stringResource(R.string.home_series),
+                                value = config.seriesOptions.size.toString(),
+                                textPrimary = textPrimary,
+                                textSecondary = textSecondary,
+                                accent = accent,
+                                onClick = { onSubPageChange(MobileSettingsSubPage.SERIES) },
+                            )
+                        }
+
                         // Chapters (SMB / chaptered media)
                         if (config.chapters.isNotEmpty() && config.onSelectChapter != null) {
                             SettingsNavRow(
@@ -582,6 +600,24 @@ internal fun MobilePlayerSettingsPanel(
                         )
                     }
 
+                    MobileSettingsSubPage.SERIES -> {
+                        config.seriesOptions.forEach { option ->
+                            OptionSelectRow(
+                                label = option.label,
+                                subtitle = option.subtitle,
+                                selected = option.selected,
+                                textPrimary = textPrimary,
+                                textSecondary = textSecondary,
+                                accent = accent,
+                                activeBg = tileActiveBg,
+                                onClick = {
+                                    option.onSelect()
+                                    onClose()
+                                },
+                            )
+                        }
+                    }
+
                     MobileSettingsSubPage.CHAPTERS -> {
                         config.chapters.forEach { chapter ->
                             OptionSelectRow(
@@ -679,11 +715,13 @@ private fun buildQuickTiles(
         )
     }
     if (config.onCapture != null) {
+        val haptic = LocalHapticFeedback.current
         list += QuickTileItem(
             icon = Icons.Default.CameraAlt,
             label = stringResource(R.string.player_capture),
             active = false,
             onClick = {
+                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                 config.onCapture.invoke()
             },
         )
@@ -1197,6 +1235,12 @@ private fun DataBroadcastingSubPage(
     accent: Color,
     onKey: (String) -> Unit,
 ) {
+    val haptic = LocalHapticFeedback.current
+    var showNumpad by remember { mutableStateOf(false) }
+    val sendKey: (String) -> Unit = { key ->
+        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        onKey(key)
+    }
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -1233,7 +1277,7 @@ private fun DataBroadcastingSubPage(
                 }
             }
             Surface(
-                onClick = { onKey("data") },
+                onClick = { sendKey("data") },
                 enabled = available,
                 shape = RoundedCornerShape(10.dp),
                 color = if (active) accent else tileInactiveBg,
@@ -1268,7 +1312,7 @@ private fun DataBroadcastingSubPage(
             colorKeys.forEach { (wireKey, labelRes, color) ->
                 val isYellow = wireKey == "yellow"
                 Surface(
-                    onClick = { onKey(wireKey) },
+                    onClick = { sendKey(wireKey) },
                     enabled = available,
                     shape = RoundedCornerShape(10.dp),
                     color = color.copy(alpha = if (available) 0.90f else 0.35f),
@@ -1296,7 +1340,7 @@ private fun DataBroadcastingSubPage(
             ) {
                 // Up
                 Surface(
-                    onClick = { onKey("up") },
+                    onClick = { sendKey("up") },
                     enabled = available,
                     shape = RoundedCornerShape(12.dp),
                     color = tileInactiveBg,
@@ -1312,7 +1356,7 @@ private fun DataBroadcastingSubPage(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Surface(
-                        onClick = { onKey("left") },
+                        onClick = { sendKey("left") },
                         enabled = available,
                         shape = RoundedCornerShape(12.dp),
                         color = tileInactiveBg,
@@ -1323,7 +1367,7 @@ private fun DataBroadcastingSubPage(
                         }
                     }
                     Surface(
-                        onClick = { onKey("enter") },
+                        onClick = { sendKey("enter") },
                         enabled = available,
                         shape = RoundedCornerShape(12.dp),
                         color = accent.copy(alpha = 0.24f),
@@ -1340,7 +1384,7 @@ private fun DataBroadcastingSubPage(
                         }
                     }
                     Surface(
-                        onClick = { onKey("right") },
+                        onClick = { sendKey("right") },
                         enabled = available,
                         shape = RoundedCornerShape(12.dp),
                         color = tileInactiveBg,
@@ -1353,7 +1397,7 @@ private fun DataBroadcastingSubPage(
                 }
                 // Down
                 Surface(
-                    onClick = { onKey("down") },
+                    onClick = { sendKey("down") },
                     enabled = available,
                     shape = RoundedCornerShape(12.dp),
                     color = tileInactiveBg,
@@ -1367,7 +1411,7 @@ private fun DataBroadcastingSubPage(
         }
         val backButton = @Composable {
             OutlinedButton(
-                onClick = { onKey("back") },
+                onClick = { sendKey("back") },
                 enabled = available,
                 shape = RoundedCornerShape(10.dp),
                 modifier = if (isCompact) Modifier.fillMaxWidth().height(42.dp) else Modifier.height(44.dp),
@@ -1400,6 +1444,60 @@ private fun DataBroadcastingSubPage(
             ) {
                 dpad()
                 backButton()
+            }
+        }
+
+        // Collapsible numeric keypad (0-9) for interactive quiz/voting BML pages
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(8.dp))
+                .clickable { showNumpad = !showNumpad }
+                .padding(vertical = 6.dp, horizontal = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text(
+                text = "数字キー (0–9)",
+                color = textSecondary,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Medium,
+            )
+            Icon(
+                if (showNumpad) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                contentDescription = null,
+                tint = textSecondary,
+                modifier = Modifier.size(18.dp),
+            )
+        }
+        if (showNumpad) {
+            val rows = listOf(
+                listOf("1", "2", "3", "4"),
+                listOf("5", "6", "7", "8"),
+                listOf("9", "0"),
+            )
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                rows.forEach { digits ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        digits.forEach { d ->
+                            Surface(
+                                onClick = { sendKey(d) },
+                                enabled = available,
+                                shape = RoundedCornerShape(8.dp),
+                                color = tileInactiveBg,
+                                modifier = Modifier.weight(1f).height(38.dp),
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Text(d, color = textPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                                }
+                            }
+                        }
+                        repeat(4 - digits.size) { Spacer(Modifier.weight(1f)) }
+                    }
+                }
             }
         }
     }

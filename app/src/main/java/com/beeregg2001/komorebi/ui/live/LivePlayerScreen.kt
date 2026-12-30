@@ -1073,6 +1073,7 @@ fun LivePlayerScreen(
 
                 if (isHeavyUiReady) {
                     PlayerShellSubtitleLayer(
+                        modifier = if (mobile != null) Modifier.mobileBroadcastViewport() else Modifier,
                         mode = PlayerSubtitleMode.Arib(
                             caption = mainCaptionCue.value,
                             superimpose = mainSuperimposeCue.value,

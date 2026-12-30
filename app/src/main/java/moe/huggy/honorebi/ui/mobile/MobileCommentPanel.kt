@@ -87,6 +87,8 @@ internal class MobileWatchState {
         private set
     var series by mutableStateOf<List<RecordedProgram>>(emptyList())
         private set
+    var related by mutableStateOf<List<RecordedProgram>>(emptyList())
+        private set
     var position: () -> Long = { 0L }
         private set
     var seek: ((Long) -> Unit)? = null
@@ -125,12 +127,16 @@ internal class MobileWatchState {
 
     @Composable
     fun RecordingFeed(
-        comments: List<ArchivedComment>, episodes: List<RecordedProgram>,
-        currentPosition: () -> Long, performSeek: (Long) -> Unit,
+        comments: List<ArchivedComment>,
+        episodes: List<RecordedProgram>,
+        currentPosition: () -> Long,
+        performSeek: (Long) -> Unit,
+        relatedPrograms: List<RecordedProgram> = emptyList(),
     ) {
         SideEffect {
             archive = comments
             series = episodes
+            related = relatedPrograms
             position = currentPosition
             seek = performSeek
             postComment = null

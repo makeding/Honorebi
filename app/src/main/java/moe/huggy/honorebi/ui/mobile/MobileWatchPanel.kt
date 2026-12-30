@@ -9,6 +9,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -55,6 +56,8 @@ import com.beeregg2001.komorebi.ui.video.player.formatBroadcastTime
 import com.beeregg2001.komorebi.viewmodel.ChannelViewModel
 import com.beeregg2001.komorebi.viewmodel.RecordViewModel
 import com.beeregg2001.komorebi.viewmodel.ReserveViewModel
+import java.time.Instant
+import java.time.OffsetDateTime
 import moe.huggy.honorebi.ui.player.PlayerPresentationState
 
 internal class MobilePanelState {
@@ -138,7 +141,12 @@ internal fun MobileWatchPanel(
                     ) { gIdx ->
                         val gKey = groups.getOrNull(gIdx)
                         val groupStations = grouped[gKey].orEmpty()
-                        LazyColumn(Modifier.fillMaxSize()) {
+                        val groupListState = rememberLazyListState()
+                        LaunchedEffect(gKey, channel?.id) {
+                            val activeIdx = groupStations.indexOfFirst { it.id == channel?.id }
+                            if (activeIdx > 1) groupListState.scrollToItem((activeIdx - 1).coerceAtLeast(0))
+                        }
+                        LazyColumn(state = groupListState, modifier = Modifier.fillMaxSize()) {
                             items(groupStations, key = { it.id }) { station ->
                                 WatchChannelRow(
                                     station = station,
@@ -151,8 +159,13 @@ internal fun MobileWatchPanel(
                         }
                     }
                 } else {
+                    val singleStations = grouped[group].orEmpty()
+                    LaunchedEffect(group, channel?.id) {
+                        val activeIdx = singleStations.indexOfFirst { it.id == channel?.id }
+                        if (activeIdx > 1) panel.channels.scrollToItem((activeIdx - 1).coerceAtLeast(0))
+                    }
                     LazyColumn(state = panel.channels) {
-                        items(grouped[group].orEmpty(), key = { it.id }) { station ->
+                        items(singleStations, key = { it.id }) { station ->
                             WatchChannelRow(
                                 station = station,
                                 logoUrl = logos.logoUrlFor(station),
@@ -164,71 +177,94 @@ internal fun MobileWatchPanel(
                     }
                 }
             }
-            R.string.home_series -> LazyColumn(state = panel.series) {
+            R.string.home_series -> {
                 if (recorded != null) {
-                    items(watch.series, key = { it.id }) { episode ->
-                        val active = episode.id == recorded.id
-                        val thumbUrl = episode.directThumbnailUrl ?: episode.apiThumbnailUrl
-                        val durationMin = (episode.recordedVideo.duration / 60.0).toInt()
-                        ListItem(
-                            leadingContent = thumbUrl?.let { url ->
-                                @Composable {
-                                    Box(
-                                        Modifier
-                                            .size(96.dp, 54.dp)
-                                            .clip(RoundedCornerShape(6.dp))
-                                            .background(MaterialTheme.colorScheme.surfaceVariant),
-                                    ) {
-                                        AsyncImage(
-                                            model = episode.recordedThumbnailModel(url),
-                                            contentDescription = null,
-                                            modifier = Modifier.fillMaxSize(),
-                                            contentScale = ContentScale.Crop,
-                                        )
-                                        if (durationMin > 0) {
-                                            Box(
-                                                Modifier
-                                                    .align(Alignment.BottomEnd)
-                                                    .padding(4.dp)
-                                                    .clip(RoundedCornerShape(3.dp))
-                                                    .background(Color.Black.copy(alpha = 0.72f))
-                                                    .padding(horizontal = 4.dp, vertical = 1.dp),
-                                            ) {
-                                                Text(
-                                                    "${durationMin}分",
-                                                    fontSize = 10.sp,
-                                                    color = Color.White,
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-                            },
-                            headlineContent = {
-                                DecoratedProgramText(
-                                    episode.subtitle?.takeIf { it.isNotBlank() } ?: episode.title,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis,
-                                    fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
+                    var relaxedMode by remember(recorded.id) { mutableStateOf(false) }
+                    var includeOtherChannels by remember(recorded.id) { mutableStateOf(true) }
+                    val baseList = remember(recorded.id, watch.series, watch.related, relaxedMode) {
+                        val merged = if (relaxedMode) {
+                            (watch.series + watch.related).distinctBy { it.id }
+                        } else {
+                            val sid = recorded.seriesId
+                            val strict = if (sid != null) {
+                                watch.series.filter { it.seriesId == sid || it.id == recorded.id }
+                            } else {
+                                watch.series
+                            }
+                            strict.ifEmpty { watch.series }
+                        }
+                        if (merged.any { it.id == recorded.id }) merged else listOf(recorded) + merged
+                    }
+                    val filteredSeries = remember(baseList, recorded.channel?.id, includeOtherChannels) {
+                        val chId = recorded.channel?.id
+                        if (includeOtherChannels || chId == null) baseList
+                        else baseList.filter { it.channel?.id == chId || it.id == recorded.id }
+                    }
+                    Column(Modifier.fillMaxSize()) {
+                        // Filter bar aligned with HonomiTV Web Watch/Panel/Series.vue
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            FilterChip(
+                                selected = !relaxedMode,
+                                onClick = { relaxedMode = false },
+                                label = { Text("同シリーズ", fontSize = 12.sp) },
+                            )
+                            FilterChip(
+                                selected = relaxedMode,
+                                onClick = { relaxedMode = true },
+                                label = { Text("関連番組", fontSize = 12.sp) },
+                            )
+                            Spacer(Modifier.weight(1f))
+                            FilterChip(
+                                selected = includeOtherChannels,
+                                onClick = { includeOtherChannels = !includeOtherChannels },
+                                label = { Text("他CH含む", fontSize = 12.sp) },
+                            )
+                        }
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.22f))
+                        LazyColumn(state = panel.series, modifier = Modifier.weight(1f).fillMaxWidth()) {
+                            items(filteredSeries, key = { it.id }) { episode ->
+                                WatchSeriesRow(
+                                    episode = episode,
+                                    active = episode.id == recorded.id,
+                                    timeFormat = timeFormat,
+                                    onClick = { onRecording(episode) },
                                 )
-                            },
-                            supportingContent = {
-                                val meta = listOfNotNull(
-                                    episode.channel?.name?.takeIf { it.isNotBlank() },
-                                    formatBroadcastTime(episode.startTime, episode.endTime, timeFormat),
-                                ).joinToString(" · ")
-                                if (meta.isNotEmpty()) Text(meta, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            },
-                            colors = ListItemDefaults.colors(containerColor = if (active) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface),
-                            modifier = Modifier.clickable(enabled = !active && episode.isPlayableForBrowse()) { onRecording(episode) },
-                        )
+                                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.22f))
+                            }
+                        }
                     }
                 } else if (jellyfin != null) {
-                    items(jellyfin.episodes) { episode ->
-                        ListItem(headlineContent = { Text(episode.name) },
-                            modifier = Modifier.clickable(enabled = episode.id != current?.id) {
-                                playback.enterJellyfin(episode, jellyfin.episodes)
-                            })
+                    LazyColumn(state = panel.series, modifier = Modifier.fillMaxSize()) {
+                        items(jellyfin.episodes, key = { it.id }) { episode ->
+                            val active = episode.id == current?.id
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .background(if (active) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface)
+                                    .clickable(enabled = !active) {
+                                        playback.enterJellyfin(episode, jellyfin.episodes)
+                                    }
+                                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = episode.name,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.22f))
+                        }
                     }
                 }
             }
@@ -528,55 +564,170 @@ private fun WatchChannelRow(
     } else {
         MaterialTheme.colorScheme.surface
     }
+    val progress = remember(present?.startTime, present?.endTime) {
+        if (present == null) null
+        else runCatching {
+            val start = OffsetDateTime.parse(present.startTime).toInstant().toEpochMilli()
+            val end = OffsetDateTime.parse(present.endTime).toInstant().toEpochMilli()
+            val span = (end - start).coerceAtLeast(1L)
+            ((Instant.now().toEpochMilli() - start).toFloat() / span.toFloat()).coerceIn(0f, 1f)
+        }.getOrNull()
+    }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(containerColor)
+            .clickable(enabled = !active, onClick = onClick),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            ChannelLogoBox(
+                logoUrl = logoUrl,
+                isIptv = station.type.equals("IPTV", ignoreCase = true),
+                fallbackText = station.channelNumber,
+                width = 56.dp,
+                height = 32.dp,
+                cornerRadius = 4.dp,
+            )
+            Spacer(Modifier.width(14.dp))
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(3.dp),
+            ) {
+                Text(
+                    text = station.name,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                DecoratedProgramText(
+                    text = present?.let { decorateLiveProgramTitle(it.title, it, station.hasPaidProgram) }
+                        ?: stringResource(R.string.appstrings_program_info_none),
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    preserveTrailingBadges = true,
+                )
+                val range = present?.let { mobileProgramTimeRange(it.startTime, it.endTime) }.orEmpty()
+                val next = station.programFollowing?.let { stringResource(R.string.home_ui_14) + " · " + it.title }
+                val line = listOfNotNull(range.takeIf { it.isNotEmpty() }, next).joinToString("  ")
+                if (line.isNotEmpty()) {
+                    DecoratedProgramText(
+                        text = line,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        preserveTrailingBadges = true,
+                    )
+                }
+            }
+        }
+        if (progress != null) {
+            LinearProgressIndicator(
+                progress = { progress },
+                modifier = Modifier.fillMaxWidth().height(2.dp),
+                color = MaterialTheme.colorScheme.primary.copy(alpha = if (active) 0.9f else 0.55f),
+                trackColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.18f),
+                drawStopIndicator = {},
+            )
+        }
+    }
+}
+
+@Composable
+private fun WatchSeriesRow(
+    episode: RecordedProgram,
+    active: Boolean,
+    timeFormat: String,
+    onClick: () -> Unit,
+) {
+    val thumbUrl = episode.directThumbnailUrl ?: episode.apiThumbnailUrl
+    val durationMin = (episode.recordedVideo.duration / 60.0).toInt()
+    val containerColor = if (active) {
+        MaterialTheme.colorScheme.secondaryContainer
+    } else {
+        MaterialTheme.colorScheme.surface
+    }
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .background(containerColor)
-            .clickable(enabled = !active, onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .clickable(enabled = !active && episode.isPlayableForBrowse(), onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        ChannelLogoBox(
-            logoUrl = logoUrl,
-            isIptv = station.type.equals("IPTV", ignoreCase = true),
-            fallbackText = station.channelNumber,
-            width = 56.dp,
-            height = 32.dp,
-            cornerRadius = 4.dp,
-        )
-        Spacer(Modifier.width(14.dp))
+        if (thumbUrl != null) {
+            Box(
+                Modifier
+                    .size(96.dp, 54.dp)
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(MaterialTheme.colorScheme.surfaceVariant),
+            ) {
+                AsyncImage(
+                    model = episode.recordedThumbnailModel(thumbUrl),
+                    contentDescription = null,
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Crop,
+                )
+                if (episode.isRecordingInProgress()) {
+                    Box(
+                        Modifier
+                            .align(Alignment.TopStart)
+                            .padding(4.dp)
+                            .clip(RoundedCornerShape(3.dp))
+                            .background(Color(0xFFD32F2F))
+                            .padding(horizontal = 4.dp, vertical = 1.dp),
+                    ) {
+                        Text("録画中", fontSize = 9.5.sp, color = Color.White, fontWeight = FontWeight.Bold)
+                    }
+                }
+                if (durationMin > 0) {
+                    Box(
+                        Modifier
+                            .align(Alignment.BottomEnd)
+                            .padding(4.dp)
+                            .clip(RoundedCornerShape(3.dp))
+                            .background(Color.Black.copy(alpha = 0.72f))
+                            .padding(horizontal = 4.dp, vertical = 1.dp),
+                    ) {
+                        Text("${durationMin}分", fontSize = 10.sp, color = Color.White)
+                    }
+                }
+            }
+            Spacer(Modifier.width(12.dp))
+        }
         Column(
             modifier = Modifier.weight(1f),
             verticalArrangement = Arrangement.spacedBy(3.dp),
         ) {
-            Text(
-                text = station.name,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
             DecoratedProgramText(
-                text = present?.let { decorateLiveProgramTitle(it.title, it, station.hasPaidProgram) }
-                    ?: stringResource(R.string.appstrings_program_info_none),
+                text = episode.title,
                 style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.Medium,
+                fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 preserveTrailingBadges = true,
             )
-            val range = present?.let { mobileProgramTimeRange(it.startTime, it.endTime) }.orEmpty()
-            val next = station.programFollowing?.let { stringResource(R.string.home_ui_14) + " · " + it.title }
-            val line = listOfNotNull(range.takeIf { it.isNotEmpty() }, next).joinToString("  ")
-            if (line.isNotEmpty()) {
-                DecoratedProgramText(
-                    text = line,
+            val meta = listOfNotNull(
+                episode.channel?.name?.takeIf { it.isNotBlank() },
+                formatBroadcastTime(episode.startTime, episode.endTime, timeFormat),
+            ).joinToString(" · ")
+            if (meta.isNotEmpty()) {
+                Text(
+                    text = meta,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    preserveTrailingBadges = true,
                 )
             }
         }

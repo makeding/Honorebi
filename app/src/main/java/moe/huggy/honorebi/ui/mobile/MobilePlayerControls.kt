@@ -1,6 +1,7 @@
 package moe.huggy.honorebi.ui.mobile
 
 import android.content.Context
+import android.content.pm.ActivityInfo
 import android.media.AudioManager
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
@@ -46,11 +47,13 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -234,6 +237,20 @@ internal fun MobilePlayerControls(
     var hudFraction by remember { mutableFloatStateOf(0f) }
     val context = LocalContext.current
     val activity = LocalActivity.current
+    val haptic = LocalHapticFeedback.current
+    DisposableEffect(screenLocked, mode.fullScreen, activity) {
+        if (screenLocked && mode.fullScreen && activity != null) {
+            val prev = activity.requestedOrientation
+            activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LOCKED
+            onDispose {
+                if (activity.requestedOrientation == ActivityInfo.SCREEN_ORIENTATION_LOCKED) {
+                    activity.requestedOrientation = prev
+                }
+            }
+        } else {
+            onDispose {}
+        }
+    }
     val density = LocalDensity.current
     val layoutDirection = LocalLayoutDirection.current
     val audioManager = remember(context) { context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager }
@@ -762,20 +779,31 @@ internal fun MobilePlayerControls(
                 ) {
                     Surface(
                         onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                             screenLocked = false
                             visible = true
                             interaction++
                         },
-                        shape = RoundedCornerShape(28.dp),
-                        color = Color.Black.copy(alpha = 0.72f),
-                        modifier = Modifier.size(56.dp),
+                        shape = RoundedCornerShape(26.dp),
+                        color = Color.Black.copy(alpha = 0.76f),
+                        modifier = Modifier.height(52.dp),
                     ) {
-                        Box(contentAlignment = Alignment.Center) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 16.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
                             Icon(
                                 Icons.Default.Lock,
                                 contentDescription = "Unlock",
                                 tint = Color.White,
-                                modifier = Modifier.size(26.dp),
+                                modifier = Modifier.size(22.dp),
+                            )
+                            Text(
+                                text = "ロック中",
+                                color = Color.White,
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.SemiBold,
                             )
                         }
                     }
@@ -833,6 +861,19 @@ internal fun MobilePlayerControls(
                             preserveTrailingBadges = true,
                         )
                         if (mode.fullScreen) {
+                            if (mode.settingsHost.config?.seriesOptions?.isNotEmpty() == true) {
+                                Control(
+                                    Icons.Default.VideoLibrary,
+                                    R.string.home_series,
+                                    {
+                                        mode.settingsHost.subPage = MobileSettingsSubPage.SERIES
+                                        mode.settingsHost.isOpen = true
+                                        visible = false
+                                    },
+                                    iconSize = barIconSize,
+                                    buttonSize = barButtonSize,
+                                )
+                            }
                             if (toggleComments != null) Control(Icons.Default.ChatBubble, R.string.player_comments, {
                                 toggleComments(); interaction++
                             }, active = comments, iconSize = barIconSize, buttonSize = barButtonSize)
@@ -888,6 +929,7 @@ internal fun MobilePlayerControls(
                                 Icons.Default.LockOpen,
                                 R.string.player_settings,
                                 {
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                     mode.settingsHost.close()
                                     screenLocked = true
                                     visible = true
