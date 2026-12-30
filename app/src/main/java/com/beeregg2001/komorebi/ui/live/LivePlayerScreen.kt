@@ -1207,8 +1207,6 @@ fun LivePlayerScreen(
                 toggleSubtitles = toggleLiveSubtitle,
                 comments = isCommentEnabled,
                 toggleComments = { isCommentEnabled = !isCommentEnabled },
-                previous = previousChannel?.let { station -> { onChannelSelect(station) } },
-                next = nextChannel?.let { station -> { onChannelSelect(station) } },
                 settings = moe.huggy.honorebi.ui.mobile.MobilePlayerSettingsConfig(
                     commentOpacity = mobileOpacity,
                     subtitleOptions = mobileSubtitleOptions,

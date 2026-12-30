@@ -97,6 +97,7 @@ internal fun MobilePlaybackLayout(
     val audio = target is PlaybackTarget.JellyfinAudio
     val mini = playback.isMiniPlayerMode && !osPip
     val logos by channels.channelLogoUrls.collectAsStateWithLifecycle()
+    val pinnedIds by channels.pinnedChannelIds.collectAsStateWithLifecycle()
     val channelIdForLogo = channel?.id ?: program?.channel?.id
     val channelIsIptv = (channel?.type ?: program?.channel?.type).equals("IPTV", ignoreCase = true)
     var resolvedLogoUrl by remember(channelIdForLogo) {
@@ -366,40 +367,47 @@ internal fun MobilePlaybackLayout(
                 settingsHost.config = existing.copy(seriesOptions = fullscreenSeriesOptions)
             }
         }
-        val quickChannelGroups = remember(target, channel?.id, grouped, logos, watch.series, playback.returnState.lastPlayedJellyfinItemId, timeFormat) {
+        val quickChannelGroups = remember(target, channel?.id, grouped, logos, pinnedIds, watch.series, playback.returnState.lastPlayedJellyfinItemId, timeFormat) {
             val active = channel
             if (active != null) {
                 val nowMs = Instant.now().toEpochMilli()
-                return@remember grouped.entries.mapNotNull { (groupName, stations) ->
-                    val list = stations
-                    if (list.isEmpty()) null
-                    else MobileQuickChannelGroup(
-                        name = groupName,
-                        channels = list.map { station ->
-                            val present = station.programPresent
-                            val progress = present?.let { p ->
-                                runCatching {
-                                    val start = OffsetDateTime.parse(p.startTime).toInstant().toEpochMilli()
-                                    val end = OffsetDateTime.parse(p.endTime).toInstant().toEpochMilli()
-                                    val span = (end - start).coerceAtLeast(1L)
-                                    ((nowMs - start).toFloat() / span.toFloat()).coerceIn(0f, 1f)
-                                }.getOrNull()
-                            }
-                            MobileQuickChannel(
-                                id = station.id,
-                                name = station.name,
-                                channelNumber = station.channelNumber,
-                                logoUrl = logos.logoUrlFor(station),
-                                isIptv = station.type.equals("IPTV", ignoreCase = true),
-                                isCurrent = station.id == active.id,
-                                programTitle = present?.title.orEmpty(),
-                                timeRange = present?.let { mobileProgramTimeRange(it.startTime, it.endTime) }.orEmpty(),
-                                progress = progress,
-                                nextProgramTitle = station.programFollowing?.title.orEmpty(),
-                                onSelect = { if (station.id != active.id) playback.enterLive(station) },
-                            )
-                        },
+                fun toQuickChannel(station: Channel): MobileQuickChannel {
+                    val present = station.programPresent
+                    val progress = present?.let { p ->
+                        runCatching {
+                            val start = OffsetDateTime.parse(p.startTime).toInstant().toEpochMilli()
+                            val end = OffsetDateTime.parse(p.endTime).toInstant().toEpochMilli()
+                            val span = (end - start).coerceAtLeast(1L)
+                            ((nowMs - start).toFloat() / span.toFloat()).coerceIn(0f, 1f)
+                        }.getOrNull()
+                    }
+                    return MobileQuickChannel(
+                        id = station.id,
+                        name = station.name,
+                        channelNumber = station.channelNumber,
+                        logoUrl = logos.logoUrlFor(station),
+                        isIptv = station.type.equals("IPTV", ignoreCase = true),
+                        isCurrent = station.id == active.id,
+                        programTitle = present?.title.orEmpty(),
+                        timeRange = present?.let { mobileProgramTimeRange(it.startTime, it.endTime) }.orEmpty(),
+                        progress = progress,
+                        nextProgramTitle = station.programFollowing?.title.orEmpty(),
+                        onSelect = { if (station.id != active.id) playback.enterLive(station) },
                     )
+                }
+                return@remember buildList {
+                    if (pinnedIds.isNotEmpty()) {
+                        val byId = stations.associateBy { it.id }
+                        val pinnedStations = pinnedIds.mapNotNull { byId[it] }
+                        if (pinnedStations.isNotEmpty()) {
+                            add(MobileQuickChannelGroup(name = "ピン留め", channels = pinnedStations.map(::toQuickChannel)))
+                        }
+                    }
+                    grouped.entries.forEach { (groupName, list) ->
+                        if (list.isNotEmpty()) {
+                            add(MobileQuickChannelGroup(name = groupName, channels = list.map(::toQuickChannel)))
+                        }
+                    }
                 }
             }
             when (target) {
@@ -471,8 +479,9 @@ internal fun MobilePlaybackLayout(
                 else -> emptyList()
             }
         }
-        val activeQuickChannelGroup = remember(channel?.id, channel?.type, grouped) {
+        val activeQuickChannelGroup = remember(channel?.id, channel?.type, grouped, pinnedIds) {
             val active = channel ?: return@remember ""
+            if (active.id in pinnedIds) return@remember "ピン留め"
             grouped.entries.firstOrNull { (_, list) -> list.any { it.id == active.id } }?.key
                 ?: grouped.keys.firstOrNull { it.equals(active.type, ignoreCase = true) }
                 ?: grouped.keys.firstOrNull().orEmpty()
