@@ -298,14 +298,6 @@ internal fun MobileScaffold(
                                 Icon(Icons.Outlined.CalendarMonth, stringResource(R.string.home_tab_epg))
                             }
                         }
-                        searchAction?.let { action ->
-                            IconButton(onClick = action.onOpen) {
-                                Icon(
-                                    Icons.Outlined.Search,
-                                    stringResource(R.string.mobile_search),
-                                )
-                            }
-                        }
                         if (selected != MobileDestination.OFFLINE && offlineActiveCount > 0) {
                             IconButton(onClick = { open(MobileDestination.OFFLINE) }) {
                                 BadgedBox(badge = { Badge { Text(offlineActiveCount.toString()) } }) {
@@ -320,6 +312,14 @@ internal fun MobileScaffold(
                                     Icons.Outlined.Cast,
                                     stringResource(if (directDisplayOnly) R.string.output_start else R.string.mobile_remote),
                                     tint = if (openDisplay != null) MaterialTheme.colorScheme.primary else LocalContentColor.current,
+                                )
+                            }
+                        }
+                        searchAction?.let { action ->
+                            IconButton(onClick = action.onOpen) {
+                                Icon(
+                                    Icons.Outlined.Search,
+                                    stringResource(R.string.mobile_search),
                                 )
                             }
                         }

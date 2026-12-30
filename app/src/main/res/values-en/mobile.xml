@@ -106,4 +106,5 @@
     <string name="mobile_comment_not_connected">Not connected to comment server</string>
     <string name="mobile_output_dont_ask_again">Don\'t ask again (auto-launch TV)</string>
     <string name="mobile_output_auto_launch_setting">Auto-launch TV output on external display</string>
+    <string name="mobile_recording_ends_at">Ends at %1$s</string>
 </resources>

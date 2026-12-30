@@ -106,4 +106,5 @@
     <string name="mobile_comment_not_connected">尚未連線至實況伺服器</string>
     <string name="mobile_output_dont_ask_again">下次不再提示，直接輸出至電視</string>
     <string name="mobile_output_auto_launch_setting">連接外接顯示器時自動輸出至電視</string>
+    <string name="mobile_recording_ends_at">預計 %1$s 結束</string>
 </resources>

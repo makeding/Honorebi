@@ -75,6 +75,20 @@ private fun MobileSmb(settings: SettingsViewModel, profile: UserProfile, playbac
     val sort by vm.sortType.collectAsStateWithLifecycle()
     var editing by remember { mutableStateOf<SmbServer?>(null) }
     var manage by rememberSaveable { mutableStateOf(false) }
+    var searchOpen by rememberSaveable { mutableStateOf(false) }
+    if (servers.isNotEmpty()) {
+        RegisterMobileSearch(
+            active = searchOpen || search.isNotEmpty(),
+            query = query,
+            onQueryChange = vm::updateSearchQuery,
+            onSubmit = vm::searchFiles,
+            onOpen = { searchOpen = true },
+            onClose = {
+                searchOpen = false
+                vm.clearSearch()
+            },
+        )
+    }
     LaunchedEffect(servers) { if (servers.isNotEmpty()) vm.initSmb() }
     fun up() {
         if (search.isNotEmpty()) vm.clearSearch() else vm.navigateUp()
@@ -92,7 +106,6 @@ private fun MobileSmb(settings: SettingsViewModel, profile: UserProfile, playbac
     } else {
         val roots = (drives + pinned).distinctBy { it.path }
         ChoiceStrip(roots.map { it.name }, roots.indexOfFirst { it.path == path }) { vm.loadDirectory(roots[it].path) }
-        MobileSearch(query, vm::updateSearchQuery, vm::searchFiles, vm::clearSearch)
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f)) {
                 ChoiceStrip(listOf(R.string.jellyfin_sort_name, R.string.mobile_date, R.string.mobile_size).map { stringResource(it) }, sort.ordinal) {

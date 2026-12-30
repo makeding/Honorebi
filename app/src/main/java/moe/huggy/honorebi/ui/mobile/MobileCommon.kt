@@ -154,12 +154,15 @@ internal fun rememberSyncedPagerState(
     val safeSelected = selectedPage.coerceIn(0, safeCount - 1)
     val pagerState = rememberPagerState(initialPage = safeSelected) { safeCount }
     val latestOnPageSelected by rememberUpdatedState(onPageSelected)
+    var lastReportedPage by remember { mutableIntStateOf(safeSelected) }
     LaunchedEffect(pagerState.settledPage, safeCount) {
         val page = pagerState.settledPage.coerceIn(0, safeCount - 1)
+        lastReportedPage = page
         latestOnPageSelected(page)
     }
     LaunchedEffect(safeSelected, safeCount) {
-        if (safeSelected != pagerState.currentPage && !pagerState.isScrollInProgress) {
+        if (safeSelected != lastReportedPage && safeSelected != pagerState.currentPage && !pagerState.isScrollInProgress) {
+            lastReportedPage = safeSelected
             pagerState.animateScrollToPage(safeSelected)
         }
     }

@@ -136,10 +136,9 @@ internal fun MobileOnAirScreen(
                 }
             }
         }
-        when (val status = state.listStatus) {
-            is OnAirLoadState.Error -> MobileError(status.message, vm::retryList)
-            OnAirLoadState.Loading -> LinearProgressIndicator(Modifier.fillMaxWidth())
-            else -> Unit
+        val listError = state.listStatus as? OnAirLoadState.Error
+        if (listError != null) {
+            MobileError(listError.message, vm::retryList)
         }
         if (!isLoading && state.listStatus !is OnAirLoadState.Error && state.series.isEmpty()) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {

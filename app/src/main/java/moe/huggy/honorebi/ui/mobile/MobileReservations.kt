@@ -150,7 +150,14 @@ internal fun MobileReservations(
                                     maxLines = 2,
                                     overflow = TextOverflow.Ellipsis,
                                 )
-                                val timeStr = item.program.startTime.takeIf { it.isNotBlank() }?.let(::mobileTime).orEmpty()
+                                val startStr = item.program.startTime.takeIf { it.isNotBlank() }?.let(::mobileTime).orEmpty()
+                                val endClock = item.program.endTime.takeIf { it.isNotBlank() }?.let {
+                                    mobileProgramTimeRange(it, it).substringBefore(" -").takeIf { c -> c.isNotBlank() }
+                                }
+                                val timeStr = when {
+                                    startStr.isNotEmpty() && !endClock.isNullOrBlank() -> "$startStr - $endClock"
+                                    else -> startStr
+                                }
                                 if (timeStr.isNotEmpty()) {
                                     Text(timeStr, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
@@ -176,9 +183,15 @@ internal fun MobileReservations(
                                                 )
                                             }
                                         }
-                                        if (item.comment.isNotBlank()) {
+                                        val statusNote = listOfNotNull(
+                                            if (item.isRecordingInProgress && !endClock.isNullOrBlank()) {
+                                                stringResource(R.string.mobile_recording_ends_at, endClock)
+                                            } else null,
+                                            item.comment.takeIf { it.isNotBlank() },
+                                        ).joinToString(" · ")
+                                        if (statusNote.isNotEmpty()) {
                                             Text(
-                                                item.comment,
+                                                statusNote,
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                                 maxLines = 1,

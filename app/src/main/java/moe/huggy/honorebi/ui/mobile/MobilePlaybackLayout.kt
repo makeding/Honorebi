@@ -17,8 +17,11 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -346,7 +349,6 @@ internal fun MobilePlaybackLayout(
             onMiniDrag = { dx, dy ->
                 if (!audio) {
                     miniDragging = true
-                    miniStashedSide = 0
                     scope.launch {
                         miniPosX.snapTo((miniPosX.value + dx).coerceIn(-miniWidthPx * 0.7f, screenWidthPx - miniWidthPx * 0.3f))
                         miniPosY.snapTo((miniPosY.value + dy).coerceIn(minMiniY - 36f, screenHeightPx - miniHeightPx * 0.35f))
@@ -506,11 +508,8 @@ internal fun MobilePlaybackLayout(
                 val isLeft = miniStashedSide < 0
                 Box(
                     modifier = Modifier
-                        .align(if (isLeft) Alignment.CenterEnd else Alignment.CenterStart)
-                        .width(28.dp)
-                        .fillMaxHeight()
+                        .fillMaxSize()
                         .zIndex(25f)
-                        .background(Color.Black.copy(alpha = 0.65f))
                         .pointerInput(miniStashedSide) {
                             detectTapGestures {
                                 val targetX = if (isLeft) minMiniX else maxMiniX
@@ -522,15 +521,49 @@ internal fun MobilePlaybackLayout(
                                     )
                                 }
                             }
+                        }
+                        .pointerInput(miniStashedSide) {
+                            val tracker = VelocityTracker()
+                            var accX = 0f
+                            var accY = 0f
+                            detectDragGestures(
+                                onDragStart = {
+                                    tracker.resetTracking()
+                                    accX = 0f
+                                    accY = 0f
+                                },
+                                onDrag = { change, dragAmount ->
+                                    change.consume()
+                                    accX += dragAmount.x
+                                    accY += dragAmount.y
+                                    tracker.addPosition(change.uptimeMillis, Offset(accX, accY))
+                                    mode.onMiniDrag(dragAmount.x, dragAmount.y)
+                                },
+                                onDragCancel = { mode.onMiniDragEnd(0f, 0f) },
+                                onDragEnd = {
+                                    val v = tracker.calculateVelocity()
+                                    mode.onMiniDragEnd(v.x, v.y)
+                                },
+                            )
                         },
-                    contentAlignment = Alignment.Center,
                 ) {
-                    Icon(
-                        if (isLeft) Icons.Default.ChevronRight else Icons.Default.ChevronLeft,
-                        contentDescription = null,
-                        tint = Color.White,
-                        modifier = Modifier.size(20.dp),
-                    )
+                    if (!miniDragging) {
+                        Box(
+                            modifier = Modifier
+                                .align(if (isLeft) Alignment.CenterEnd else Alignment.CenterStart)
+                                .width(28.dp)
+                                .fillMaxHeight()
+                                .background(Color.Black.copy(alpha = 0.65f)),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                if (isLeft) Icons.Default.ChevronRight else Icons.Default.ChevronLeft,
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
+                    }
                 }
             }
             if (drawerOpen) {

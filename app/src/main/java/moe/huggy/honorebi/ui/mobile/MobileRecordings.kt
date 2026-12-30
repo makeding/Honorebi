@@ -80,7 +80,10 @@ internal fun MobileRecordings(
         if (search.isNotEmpty()) vm.clearSearch()
         searchOpen = false
         category = c
-        vm.updateCategory(if (c == RecordCategory.UNWATCHED || c == RecordCategory.TIME) RecordCategory.ALL else c)
+        val backendCategory = if (c == RecordCategory.UNWATCHED || c == RecordCategory.TIME) RecordCategory.ALL else c
+        if (vm.selectedCategory.value != backendCategory) {
+            vm.updateCategory(backendCategory)
+        }
     }
     fun clearSearch() {
         vm.clearSearch()

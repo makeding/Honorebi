@@ -44,9 +44,22 @@ internal fun MobileCaptures(vm: RecordViewModel) {
     val failure by vm.capturesError.collectAsStateWithLifecycle()
     var selected by remember { mutableStateOf<Int?>(null) }
     var query by rememberSaveable { mutableStateOf(vm.captureSearchQuery.value) }
+    var searchOpen by rememberSaveable { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     fun report(t: Throwable?) { error = t?.let { userFacingFailure(it, "CAPTURES").message } }
-    MobileSearch(query, { query = it }, vm::setCaptureSearchQuery) { query = ""; vm.resetCaptureFilters() }
+    RegisterMobileRefresh(enabled = !busy) { vm.loadCaptures() }
+    RegisterMobileSearch(
+        active = searchOpen || query.isNotEmpty(),
+        query = query,
+        onQueryChange = { query = it },
+        onSubmit = vm::setCaptureSearchQuery,
+        onOpen = { searchOpen = true },
+        onClose = {
+            searchOpen = false
+            query = ""
+            vm.resetCaptureFilters()
+        },
+    )
     ChoiceStrip(listOf(stringResource(R.string.mobile_all)) + albums.map { it.title }, albums.indexOfFirst { it.id == album } + 1) {
         vm.selectCaptureProgram(albums.getOrNull(it - 1)?.id)
     }
@@ -56,7 +69,6 @@ internal fun MobileCaptures(vm: RecordViewModel) {
         }
         Box(Modifier.weight(1f)) { ChoiceStrip(tags.map { it.name }, tags.indexOfFirst { it.id == tag }) { vm.selectCaptureTag(tags[it].id) } }
     }
-    if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
     failure?.let { MobileError(it.message) { vm.loadCaptures() } }
     LazyVerticalGrid(
         columns = GridCells.Adaptive(150.dp),
