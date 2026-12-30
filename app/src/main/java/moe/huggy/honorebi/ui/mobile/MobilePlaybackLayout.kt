@@ -65,6 +65,8 @@ import com.beeregg2001.komorebi.viewmodel.ChannelViewModel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import moe.huggy.honorebi.ui.player.PlayerPresentationState
+import java.time.Instant
+import java.time.OffsetDateTime
 import kotlin.math.roundToInt
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -364,42 +366,51 @@ internal fun MobilePlaybackLayout(
                 settingsHost.config = existing.copy(seriesOptions = fullscreenSeriesOptions)
             }
         }
-        val quickChannels = remember(channel?.id, grouped, logos) {
-            val active = channel ?: return@remember emptyList<MobileQuickChannel>()
-            val groupList = grouped.values.firstOrNull { list -> list.any { it.id == active.id } }
-                ?: grouped.values.firstOrNull().orEmpty()
-            val others = groupList.filter { it.id != active.id }
-            if (others.isEmpty()) return@remember emptyList<MobileQuickChannel>()
-            val activeIdx = groupList.indexOfFirst { it.id == active.id }.coerceAtLeast(0)
-            // Pick up to 6 nearest channels around the current channel in broadcast order.
-            val picked = if (others.size <= 6) {
-                others
-            } else {
-                val n = groupList.size
-                val result = mutableListOf<Channel>()
-                for (delta in listOf(-3, -2, -1, 1, 2, 3)) {
-                    val c = groupList[(activeIdx + delta + n) % n]
-                    if (c.id != active.id && result.none { it.id == c.id }) result += c
-                }
-                result
-            }
-            picked.map { station ->
-                MobileQuickChannel(
-                    id = station.id,
-                    name = station.name,
-                    channelNumber = station.channelNumber,
-                    logoUrl = logos.logoUrlFor(station),
-                    isIptv = station.type.equals("IPTV", ignoreCase = true),
-                    programTitle = station.programPresent?.title.orEmpty(),
-                    onSelect = { playback.enterLive(station) },
+        val quickChannelGroups = remember(channel?.id, grouped, logos) {
+            val active = channel ?: return@remember emptyList<MobileQuickChannelGroup>()
+            val nowMs = Instant.now().toEpochMilli()
+            grouped.entries.mapNotNull { (groupName, stations) ->
+                val list = stations.filter { it.id != active.id }.take(14)
+                if (list.isEmpty()) null
+                else MobileQuickChannelGroup(
+                    name = groupName,
+                    channels = list.map { station ->
+                        val present = station.programPresent
+                        val progress = present?.let { p ->
+                            runCatching {
+                                val start = OffsetDateTime.parse(p.startTime).toInstant().toEpochMilli()
+                                val end = OffsetDateTime.parse(p.endTime).toInstant().toEpochMilli()
+                                val span = (end - start).coerceAtLeast(1L)
+                                ((nowMs - start).toFloat() / span.toFloat()).coerceIn(0f, 1f)
+                            }.getOrNull()
+                        }
+                        MobileQuickChannel(
+                            id = station.id,
+                            name = station.name,
+                            channelNumber = station.channelNumber,
+                            logoUrl = logos.logoUrlFor(station),
+                            isIptv = station.type.equals("IPTV", ignoreCase = true),
+                            programTitle = present?.title.orEmpty(),
+                            timeRange = present?.let { mobileProgramTimeRange(it.startTime, it.endTime) }.orEmpty(),
+                            progress = progress,
+                            nextProgramTitle = station.programFollowing?.title.orEmpty(),
+                            onSelect = { playback.enterLive(station) },
+                        )
+                    },
                 )
             }
+        }
+        val activeQuickChannelGroup = remember(channel?.id, grouped) {
+            val active = channel ?: return@remember ""
+            grouped.entries.firstOrNull { (_, list) -> list.any { it.id == active.id } }?.key
+                ?: grouped.keys.firstOrNull().orEmpty()
         }
         val mode = MobilePlayerMode(
             commentBasePx = with(density) { fontSize.toPx() },
             cast = cast, watch = watch, timeline = timeline,
             settingsHost = settingsHost,
-            quickChannels = quickChannels,
+            quickChannelGroups = quickChannelGroups,
+            activeQuickChannelGroup = activeQuickChannelGroup,
             fullScreen = full, mini = mini, osPip = osPip,
             channelLogoUrl = resolvedLogoUrl,
             channelIsIptv = channelIsIptv,

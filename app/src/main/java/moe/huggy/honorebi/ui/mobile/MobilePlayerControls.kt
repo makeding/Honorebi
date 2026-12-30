@@ -100,7 +100,15 @@ internal data class MobileQuickChannel(
     val logoUrl: String,
     val isIptv: Boolean,
     val programTitle: String,
+    val timeRange: String = "",
+    val progress: Float? = null,
+    val nextProgramTitle: String = "",
     val onSelect: () -> Unit,
+)
+
+internal data class MobileQuickChannelGroup(
+    val name: String,
+    val channels: List<MobileQuickChannel>,
 )
 
 /** The playback scene owns transport; the mobile host owns presentation and panels. */
@@ -108,7 +116,8 @@ internal class MobilePlayerMode(
     val watch: MobileWatchState,
     val timeline: LiveProgramTimeline?,
     val settingsHost: MobileSettingsHostState,
-    val quickChannels: List<MobileQuickChannel> = emptyList(),
+    val quickChannelGroups: List<MobileQuickChannelGroup> = emptyList(),
+    val activeQuickChannelGroup: String = "",
     val fullScreen: Boolean,
     val mini: Boolean,
     val osPip: Boolean,
@@ -182,6 +191,9 @@ internal fun MobilePlayerControls(
     var visible by remember(player, mode.mini, mode.fullScreen) { mutableStateOf(!mode.mini) }
     var screenLocked by remember(player) { mutableStateOf(false) }
     var radialOpen by remember(player, mode.fullScreen) { mutableStateOf(false) }
+    var radialGroupName by remember(player, mode.fullScreen, mode.activeQuickChannelGroup) {
+        mutableStateOf(mode.activeQuickChannelGroup)
+    }
     var radialSelectedIndex by remember(player, mode.fullScreen) { mutableIntStateOf(-1) }
     val menuOpen = mode.settingsHost.isOpen
     val currentScreenLocked by rememberUpdatedState(screenLocked)
@@ -947,34 +959,64 @@ internal fun MobilePlayerControls(
                     }
                     Box(Modifier.weight(1f).fillMaxWidth()) {
                         Row(
-                            Modifier.align(Alignment.Center).padding(horizontal = 12.dp),
+                            Modifier
+                                .align(Alignment.Center)
+                                .padding(horizontal = 12.dp)
+                                .graphicsLayer { alpha = if (radialOpen) 0f else 1f },
                             horizontalArrangement = Arrangement.spacedBy(if (mode.fullScreen) 32.dp else 20.dp, Alignment.CenterHorizontally),
                             verticalAlignment = Alignment.CenterVertically,
                             content = transport,
                         )
                         if (mode.fullScreen) {
-                            Control(
-                                Icons.Default.LockOpen,
-                                R.string.player_settings,
-                                {
-                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                    mode.settingsHost.close()
-                                    screenLocked = true
-                                    visible = true
-                                    interaction++
-                                },
-                                iconSize = barIconSize,
-                                buttonSize = barButtonSize,
-                                modifier = Modifier.align(Alignment.CenterStart).padding(start = 4.dp),
-                            )
-                            if (mode.quickChannels.isNotEmpty()) {
+                            if (!radialOpen) {
+                                Control(
+                                    Icons.Default.LockOpen,
+                                    R.string.player_settings,
+                                    {
+                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        mode.settingsHost.close()
+                                        screenLocked = true
+                                        visible = true
+                                        interaction++
+                                    },
+                                    iconSize = barIconSize,
+                                    buttonSize = barButtonSize,
+                                    modifier = Modifier.align(Alignment.CenterStart).padding(start = 4.dp),
+                                )
+                            }
+                            val activeRadialGroup = mode.quickChannelGroups.firstOrNull { it.name == radialGroupName }
+                                ?: mode.quickChannelGroups.firstOrNull()
+                            val activeRadialChannels = activeRadialGroup?.channels.orEmpty()
+                            if (radialOpen) {
+                                val aimed = activeRadialChannels.getOrNull(radialSelectedIndex)
+                                RadialChannelPreviewCard(
+                                    channel = aimed,
+                                    activeGroupName = activeRadialGroup?.name.orEmpty(),
+                                    modifier = Modifier
+                                        .align(Alignment.CenterStart)
+                                        .padding(start = 12.dp),
+                                )
+                            }
+                            if (mode.quickChannelGroups.isNotEmpty()) {
                                 RadialChannelTrigger(
-                                    channels = mode.quickChannels,
+                                    groups = mode.quickChannelGroups,
+                                    activeGroupName = activeRadialGroup?.name.orEmpty(),
                                     isOpen = radialOpen,
                                     selectedIndex = radialSelectedIndex,
                                     onOpenChange = { open ->
                                         radialOpen = open
-                                        if (!open) radialSelectedIndex = -1
+                                        if (open) {
+                                            radialGroupName = mode.activeQuickChannelGroup
+                                        } else {
+                                            radialSelectedIndex = -1
+                                        }
+                                    },
+                                    onGroupChange = { newGroup ->
+                                        if (newGroup != radialGroupName) {
+                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            radialGroupName = newGroup
+                                            radialSelectedIndex = -1
+                                        }
                                     },
                                     onSelectedIndexChange = { idx ->
                                         if (idx != radialSelectedIndex) {
@@ -1046,18 +1088,190 @@ internal fun MobilePlayerControls(
     }
 }
 
+private data class RadialSlot(
+    val index: Int,
+    val radiusDp: Dp,
+    val angleDeg: Float,
+)
+
+private fun buildRadialGroupSlots(count: Int): List<RadialSlot> {
+    if (count <= 0) return emptyList()
+    // Sparse innermost arc for broadcast wave groups (GR / BS / CS / BS4K / IPTV).
+    val spread = minOf(138f, (count - 1) * 32f)
+    return List(count) { i ->
+        val angle = if (count == 1) 180f else 180f - spread / 2f + spread * (i.toFloat() / (count - 1))
+        RadialSlot(index = i, radiusDp = 88.dp, angleDeg = angle)
+    }
+}
+
+private fun buildRadialChannelSlots(count: Int, hasGroupRing: Boolean): List<RadialSlot> {
+    if (count <= 0) return emptyList()
+    // Outer 1-2 concentric arcs for channels of the selected broadcast wave.
+    val ringCapacities = when {
+        count <= 6 -> listOf(count)
+        else -> listOf(6, (count - 6).coerceAtMost(8))
+    }
+    val ringRadii = if (hasGroupRing) {
+        when (ringCapacities.size) {
+            1 -> listOf(166.dp)
+            else -> listOf(162.dp, 234.dp)
+        }
+    } else {
+        when (ringCapacities.size) {
+            1 -> listOf(124.dp)
+            else -> listOf(112.dp, 188.dp)
+        }
+    }
+    val ringSpreads = when (ringCapacities.size) {
+        1 -> listOf(minOf(144f, (count - 1) * 26f))
+        else -> listOf(136f, 154f)
+    }
+    val slots = mutableListOf<RadialSlot>()
+    var idx = 0
+    ringCapacities.forEachIndexed { ring, cap ->
+        if (cap <= 0) return@forEachIndexed
+        val radius = ringRadii[ring]
+        val spread = if (cap == 1) 0f else ringSpreads[ring]
+        for (i in 0 until cap) {
+            val angle = if (cap == 1) 180f else 180f - spread / 2f + spread * (i.toFloat() / (cap - 1))
+            slots += RadialSlot(index = idx++, radiusDp = radius, angleDeg = angle)
+        }
+    }
+    return slots
+}
+
+@Composable
+private fun RadialChannelPreviewCard(
+    channel: MobileQuickChannel?,
+    activeGroupName: String = "",
+    modifier: Modifier = Modifier,
+) {
+    val accent = MaterialTheme.colorScheme.primary
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = Color.Black.copy(alpha = 0.84f),
+        border = BorderStroke(1.dp, if (channel != null) accent.copy(alpha = 0.7f) else Color.White.copy(alpha = 0.2f)),
+        shadowElevation = 8.dp,
+        modifier = modifier.widthIn(min = 210.dp, max = 290.dp),
+    ) {
+        if (channel == null) {
+            Column(
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(3.dp),
+            ) {
+                if (activeGroupName.isNotBlank()) {
+                    Text(
+                        text = activeGroupName,
+                        color = accent,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+                Text(
+                    text = "内周で放送波・外周でチャンネル選択",
+                    color = Color.White.copy(alpha = 0.8f),
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+        } else {
+            Column(
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    ChannelLogoBox(
+                        logoUrl = channel.logoUrl,
+                        isIptv = channel.isIptv,
+                        fallbackText = channel.channelNumber.ifBlank { channel.name.take(3) },
+                        width = 44.dp,
+                        height = 25.dp,
+                        cornerRadius = 4.dp,
+                    )
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            text = channel.name,
+                            color = accent,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        if (channel.timeRange.isNotBlank()) {
+                            Text(
+                                text = channel.timeRange,
+                                color = Color.White.copy(alpha = 0.7f),
+                                style = MaterialTheme.typography.labelSmall,
+                                maxLines = 1,
+                            )
+                        }
+                    }
+                }
+                if (channel.programTitle.isNotBlank()) {
+                    DecoratedProgramText(
+                        text = channel.programTitle,
+                        color = Color.White,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        preserveTrailingBadges = true,
+                    )
+                }
+                if (channel.progress != null) {
+                    LinearProgressIndicator(
+                        progress = { channel.progress },
+                        modifier = Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(2.dp)),
+                        color = accent,
+                        trackColor = Color.White.copy(alpha = 0.22f),
+                        drawStopIndicator = {},
+                    )
+                }
+                if (channel.nextProgramTitle.isNotBlank()) {
+                    DecoratedProgramText(
+                        text = "${stringResource(R.string.home_ui_14)} · ${channel.nextProgramTitle}",
+                        color = Color.White.copy(alpha = 0.68f),
+                        style = MaterialTheme.typography.labelSmall,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        preserveTrailingBadges = true,
+                    )
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun RadialChannelTrigger(
-    channels: List<MobileQuickChannel>,
+    groups: List<MobileQuickChannelGroup>,
+    activeGroupName: String,
     isOpen: Boolean,
     selectedIndex: Int,
     onOpenChange: (Boolean) -> Unit,
+    onGroupChange: (String) -> Unit,
     onSelectedIndexChange: (Int) -> Unit,
     onConfirm: (MobileQuickChannel) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val hasGroupRing = groups.size > 1
+    val activeGroup = groups.firstOrNull { it.name == activeGroupName } ?: groups.firstOrNull()
+    val channels = activeGroup?.channels.orEmpty()
+    val groupSlots = remember(groups.size, hasGroupRing) {
+        if (hasGroupRing) buildRadialGroupSlots(groups.size) else emptyList()
+    }
+    val channelSlots = remember(channels.size, hasGroupRing) {
+        buildRadialChannelSlots(channels.size, hasGroupRing)
+    }
+    val latestGroups by rememberUpdatedState(groups)
     val latestChannels by rememberUpdatedState(channels)
+    val latestGroupSlots by rememberUpdatedState(groupSlots)
+    val latestChannelSlots by rememberUpdatedState(channelSlots)
+    val latestHasGroupRing by rememberUpdatedState(hasGroupRing)
     val latestOnOpenChange by rememberUpdatedState(onOpenChange)
+    val latestOnGroupChange by rememberUpdatedState(onGroupChange)
     val latestOnSelectedChange by rememberUpdatedState(onSelectedIndexChange)
     val latestOnConfirm by rememberUpdatedState(onConfirm)
     val haptic = LocalHapticFeedback.current
@@ -1067,63 +1281,113 @@ private fun RadialChannelTrigger(
         animationSpec = spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMedium),
         label = "radialChannelFan",
     )
-    val count = channels.size.coerceAtLeast(1)
-    val spreadDeg = minOf(148f, (count - 1) * 28f)
-    val radiusDp = 142.dp
+    val maxRadiusDp = channelSlots.maxOfOrNull { it.radiusDp }
+        ?: groupSlots.maxOfOrNull { it.radiusDp }
+        ?: 124.dp
     val accent = MaterialTheme.colorScheme.primary
 
     Box(
         modifier = modifier.size(54.dp),
         contentAlignment = Alignment.Center,
     ) {
-        // Fan overlay rendered outward to the left of the Honorebi trigger hub
-        if (expandProgress > 0.01f && channels.isNotEmpty()) {
-            val radiusPx = with(density) { (radiusDp * expandProgress).toPx() }
+        // Multi-ring concentric fan: inner ring = broadcast waves, outer 1-2 rings = channels of hovered wave
+        if (expandProgress > 0.01f && (channelSlots.isNotEmpty() || groupSlots.isNotEmpty())) {
+            val outerPx = with(density) { (maxRadiusDp * expandProgress).toPx() }
             Canvas(
                 modifier = Modifier
-                    .size(radiusDp * 2 + 120.dp)
+                    .size(maxRadiusDp * 2 + 120.dp)
                     .graphicsLayer { alpha = expandProgress },
             ) {
                 val cx = size.width / 2f
                 val cy = size.height / 2f
+                val padPx = 36.dp.toPx()
                 drawArc(
-                    color = Color.Black.copy(alpha = 0.52f),
-                    startAngle = 180f - spreadDeg / 2f - 14f,
-                    sweepAngle = spreadDeg + 28f,
+                    color = Color.Black.copy(alpha = 0.56f),
+                    startAngle = 92f,
+                    sweepAngle = 176f,
                     useCenter = true,
-                    topLeft = Offset(cx - radiusPx - 36.dp.toPx(), cy - radiusPx - 36.dp.toPx()),
-                    size = Size((radiusPx + 36.dp.toPx()) * 2f, (radiusPx + 36.dp.toPx()) * 2f),
+                    topLeft = Offset(cx - outerPx - padPx, cy - outerPx - padPx),
+                    size = Size((outerPx + padPx) * 2f, (outerPx + padPx) * 2f),
                 )
-                if (selectedIndex in channels.indices) {
-                    val angleDeg = if (count == 1) 180f
-                    else 180f - spreadDeg / 2f + spreadDeg * (selectedIndex.toFloat() / (count - 1))
-                    val rad = angleDeg * (PI / 180.0)
-                    val tx = cx + (cos(rad) * radiusPx).toFloat()
-                    val ty = cy + (sin(rad) * radiusPx).toFloat()
+                val allRingRadii = (groupSlots.map { it.radiusDp } + channelSlots.map { it.radiusDp }).distinct()
+                allRingRadii.forEach { rDp ->
+                    val rPx = rDp.toPx() * expandProgress
+                    drawArc(
+                        color = Color.White.copy(alpha = 0.11f),
+                        startAngle = 98f,
+                        sweepAngle = 164f,
+                        useCenter = false,
+                        topLeft = Offset(cx - rPx, cy - rPx),
+                        size = Size(rPx * 2f, rPx * 2f),
+                        style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.dp.toPx()),
+                    )
+                }
+                val aimedSlot = channelSlots.getOrNull(selectedIndex)
+                if (aimedSlot != null) {
+                    val rad = aimedSlot.angleDeg * (PI / 180.0)
+                    val rPx = aimedSlot.radiusDp.toPx() * expandProgress
+                    val tx = cx + (cos(rad) * rPx).toFloat()
+                    val ty = cy + (sin(rad) * rPx).toFloat()
                     drawLine(
-                        color = accent.copy(alpha = 0.85f),
+                        color = accent.copy(alpha = 0.9f),
                         start = Offset(cx, cy),
                         end = Offset(tx, ty),
-                        strokeWidth = 3.dp.toPx(),
+                        strokeWidth = 2.5.dp.toPx(),
                     )
                 }
             }
 
-            channels.forEachIndexed { index, ch ->
-                val angleDeg = if (count == 1) 180f
-                else 180f - spreadDeg / 2f + spreadDeg * (index.toFloat() / (count - 1))
-                val rad = angleDeg * (PI / 180.0)
-                val ox = (cos(rad) * radiusPx).roundToInt()
-                val oy = (sin(rad) * radiusPx).roundToInt()
-                val active = index == selectedIndex
+            // Innermost ring: sparse broadcast wave pills (GR / BS / CS / BS4K / IPTV)
+            groupSlots.forEach { slot ->
+                val grp = groups[slot.index]
+                val rad = slot.angleDeg * (PI / 180.0)
+                val rPx = with(density) { (slot.radiusDp * expandProgress).toPx() }
+                val ox = (cos(rad) * rPx).roundToInt()
+                val oy = (sin(rad) * rPx).roundToInt()
+                val isCurrentGroup = grp.name == activeGroup?.name
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = if (isCurrentGroup) accent else Color(0xD91A1D24),
+                    border = BorderStroke(
+                        width = if (isCurrentGroup) 1.5.dp else 1.dp,
+                        color = if (isCurrentGroup) Color.White else Color.White.copy(alpha = 0.30f),
+                    ),
+                    shadowElevation = if (isCurrentGroup) 6.dp else 2.dp,
+                    modifier = Modifier
+                        .offset { IntOffset(ox, oy) }
+                        .graphicsLayer {
+                            alpha = expandProgress
+                            scaleX = expandProgress
+                            scaleY = expandProgress
+                        },
+                ) {
+                    Text(
+                        text = grp.name,
+                        color = Color.White,
+                        fontSize = 11.sp,
+                        fontWeight = if (isCurrentGroup) FontWeight.Bold else FontWeight.Medium,
+                        maxLines = 1,
+                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+                    )
+                }
+            }
+
+            // Outer 1-2 rings: channels of the currently selected broadcast wave
+            channelSlots.forEach { slot ->
+                val ch = channels[slot.index]
+                val rad = slot.angleDeg * (PI / 180.0)
+                val rPx = with(density) { (slot.radiusDp * expandProgress).toPx() }
+                val ox = (cos(rad) * rPx).roundToInt()
+                val oy = (sin(rad) * rPx).roundToInt()
+                val active = slot.index == selectedIndex
                 val bubbleScale by animateFloatAsState(
-                    targetValue = if (active) 1.22f else 1f,
+                    targetValue = if (active) 1.20f else 1f,
                     animationSpec = spring(dampingRatio = 0.7f, stiffness = Spring.StiffnessMedium),
                     label = "fanBubbleScale",
                 )
                 Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = if (active) Color(0xEE1C212B) else Color(0xCC121419),
+                    shape = RoundedCornerShape(9.dp),
+                    color = if (active) Color(0xF01C212B) else Color(0xD6121419),
                     border = BorderStroke(
                         width = if (active) 2.dp else 1.dp,
                         color = if (active) accent else Color.White.copy(alpha = 0.28f),
@@ -1137,53 +1401,26 @@ private fun RadialChannelTrigger(
                             scaleY = bubbleScale * expandProgress
                         },
                 ) {
-                    Box(
-                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 5.dp),
-                        contentAlignment = Alignment.Center,
+                    Column(
+                        modifier = Modifier.padding(horizontal = 5.dp, vertical = 4.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(3.dp),
                     ) {
                         ChannelLogoBox(
                             logoUrl = ch.logoUrl,
                             isIptv = ch.isIptv,
                             fallbackText = ch.channelNumber.ifBlank { ch.name.take(3) },
-                            width = 50.dp,
-                            height = 28.dp,
+                            width = 48.dp,
+                            height = 26.dp,
                             cornerRadius = 4.dp,
                         )
-                    }
-                }
-            }
-
-            val aimed = channels.getOrNull(selectedIndex)
-            if (aimed != null) {
-                Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = Color.Black.copy(alpha = 0.84f),
-                    border = BorderStroke(1.dp, accent.copy(alpha = 0.6f)),
-                    modifier = Modifier
-                        .offset(x = -(radiusDp + 76.dp))
-                        .widthIn(min = 120.dp, max = 210.dp)
-                        .graphicsLayer { alpha = expandProgress },
-                ) {
-                    Column(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                        verticalArrangement = Arrangement.spacedBy(2.dp),
-                    ) {
-                        Text(
-                            text = aimed.name,
-                            color = accent,
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        if (aimed.programTitle.isNotBlank()) {
-                            DecoratedProgramText(
-                                text = aimed.programTitle,
-                                color = Color.White,
-                                style = MaterialTheme.typography.bodySmall,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
-                                preserveTrailingBadges = true,
+                        if (ch.progress != null) {
+                            LinearProgressIndicator(
+                                progress = { ch.progress },
+                                modifier = Modifier.width(48.dp).height(2.5.dp).clip(RoundedCornerShape(1.5.dp)),
+                                color = if (active) accent else accent.copy(alpha = 0.75f),
+                                trackColor = Color.White.copy(alpha = 0.22f),
+                                drawStopIndicator = {},
                             )
                         }
                     }
@@ -1191,7 +1428,7 @@ private fun RadialChannelTrigger(
             }
         }
 
-        // Trigger hub with Honorebi outline icon (press & hold -> slide -> release to switch)
+        // Trigger hub with Honorebi outline icon (press & hold -> inner ring wave -> outer ring channel -> release)
         Surface(
             shape = RoundedCornerShape(27.dp),
             color = if (isOpen) accent.copy(alpha = 0.35f) else Color.Black.copy(alpha = 0.45f),
@@ -1199,7 +1436,9 @@ private fun RadialChannelTrigger(
             modifier = Modifier
                 .size(54.dp)
                 .pointerInput(Unit) {
-                    val cancelRadiusPx = 38.dp.toPx()
+                    val cancelRadiusPx = 36.dp.toPx()
+                    val groupOuterBoundaryPx = 126.dp.toPx()
+                    val snapMaxPx = 56.dp.toPx()
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = true)
                         down.consume()
@@ -1226,29 +1465,55 @@ private fun RadialChannelTrigger(
                                 val dx = change.position.x - cx
                                 val dy = change.position.y - cy
                                 val dist = sqrt(dx * dx + dy * dy)
-                                val list = latestChannels
-                                val nextSel = if (dist < cancelRadiusPx || dx > 20f || list.isEmpty()) {
-                                    -1
-                                } else {
-                                    val rawDeg = (atan2(dy.toDouble(), dx.toDouble()) * 180.0 / PI).toFloat()
-                                    val normDeg = if (rawDeg < 0f) rawDeg + 360f else rawDeg
-                                    val c = list.size
-                                    val sp = minOf(148f, (c - 1) * 28f)
-                                    var bestIdx = -1
-                                    var bestDiff = Float.MAX_VALUE
-                                    for (i in 0 until c) {
-                                        val slotDeg = if (c == 1) 180f else 180f - sp / 2f + sp * (i.toFloat() / (c - 1))
-                                        val diff = abs(normDeg - slotDeg)
-                                        if (diff < bestDiff) {
-                                            bestDiff = diff
-                                            bestIdx = i
+                                if (dist < cancelRadiusPx || dx > 20f) {
+                                    if (currentSel != -1) {
+                                        currentSel = -1
+                                        latestOnSelectedChange(-1)
+                                    }
+                                } else if (latestHasGroupRing && dist <= groupOuterBoundaryPx) {
+                                    // Inner ring: hover a broadcast wave pill to dynamically load its channels in outer rings
+                                    val gSlots = latestGroupSlots
+                                    var bestGroupIdx = -1
+                                    var bestDist = Float.MAX_VALUE
+                                    for (slot in gSlots) {
+                                        val rad = slot.angleDeg * (PI / 180.0)
+                                        val rPx = slot.radiusDp.toPx()
+                                        val sx = (cos(rad) * rPx).toFloat()
+                                        val sy = (sin(rad) * rPx).toFloat()
+                                        val d = sqrt((dx - sx) * (dx - sx) + (dy - sy) * (dy - sy))
+                                        if (d < bestDist) {
+                                            bestDist = d
+                                            bestGroupIdx = slot.index
                                         }
                                     }
-                                    if (bestDiff <= 28f) bestIdx else -1
-                                }
-                                if (nextSel != currentSel) {
-                                    currentSel = nextSel
-                                    latestOnSelectedChange(nextSel)
+                                    if (bestGroupIdx in latestGroups.indices && bestDist <= 48.dp.toPx()) {
+                                        latestOnGroupChange(latestGroups[bestGroupIdx].name)
+                                    }
+                                    if (currentSel != -1) {
+                                        currentSel = -1
+                                        latestOnSelectedChange(-1)
+                                    }
+                                } else {
+                                    // Outer ring(s): select nearest channel tile
+                                    val cSlots = latestChannelSlots
+                                    var bestIdx = -1
+                                    var bestDist = Float.MAX_VALUE
+                                    for (slot in cSlots) {
+                                        val rad = slot.angleDeg * (PI / 180.0)
+                                        val rPx = slot.radiusDp.toPx()
+                                        val sx = (cos(rad) * rPx).toFloat()
+                                        val sy = (sin(rad) * rPx).toFloat()
+                                        val d = sqrt((dx - sx) * (dx - sx) + (dy - sy) * (dy - sy))
+                                        if (d < bestDist) {
+                                            bestDist = d
+                                            bestIdx = slot.index
+                                        }
+                                    }
+                                    val nextSel = if (bestDist <= snapMaxPx) bestIdx else -1
+                                    if (nextSel != currentSel) {
+                                        currentSel = nextSel
+                                        latestOnSelectedChange(nextSel)
+                                    }
                                 }
                             }
                         } catch (_: Throwable) {
