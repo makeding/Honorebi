@@ -404,8 +404,8 @@ private fun LazyListScope.programmeDetails(
     }
     if (description.isNotBlank()) {
         item {
-            Text(
-                description,
+            LinkedText(
+                text = description,
                 fontSize = 13.sp,
                 lineHeight = 21.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -446,9 +446,9 @@ private fun LazyListScope.programmeDetails(
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
-                Text(
-                    body,
-                    Modifier.padding(top = 6.dp),
+                LinkedText(
+                    text = body,
+                    modifier = Modifier.padding(top = 6.dp),
                     fontSize = 13.sp,
                     lineHeight = 21.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,

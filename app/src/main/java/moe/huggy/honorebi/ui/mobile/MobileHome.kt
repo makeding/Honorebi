@@ -223,10 +223,10 @@ internal fun MobileHome(
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
                     Text(pickupTime(program), color = MaterialTheme.colorScheme.primary)
-                    Text(program.description)
+                    LinkedText(program.description)
                     program.detail?.forEach { (heading, description) ->
                         Text(heading, Modifier.padding(top = 12.dp), style = MaterialTheme.typography.titleSmall)
-                        Text(description)
+                        LinkedText(description)
                     }
                 }
             },

@@ -28,6 +28,7 @@ internal const val WAKE_DISCONNECT_GRACE_MS = 5_000L
 enum class NetworkTransport {
     WIFI,
     ETHERNET,
+    CELLULAR,
     OTHER,
     DISCONNECTED
 }
@@ -80,6 +81,7 @@ internal fun networkSnapshot(
     transport = when {
         hasWifi -> NetworkTransport.WIFI
         hasEthernet -> NetworkTransport.ETHERNET
+        hasCellular -> NetworkTransport.CELLULAR
         else -> NetworkTransport.OTHER
     },
     isDefault = isDefault,
@@ -109,6 +111,7 @@ internal fun resolveNetworkConnectionStatus(
             val physical = routable.filterNot { it.isVpn }
             physical.firstOrNull { it.transport == NetworkTransport.ETHERNET }?.transport
                 ?: physical.firstOrNull { it.transport == NetworkTransport.WIFI }?.transport
+                ?: physical.firstOrNull { it.transport == NetworkTransport.CELLULAR }?.transport
                 ?: defaultNetwork.transport
         } else {
             defaultNetwork.transport

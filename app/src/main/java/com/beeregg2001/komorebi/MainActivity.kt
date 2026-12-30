@@ -336,6 +336,12 @@ class MainActivity : AppCompatActivity() {
         if (osPipEligible) updatePictureInPictureParams()
     }
 
+    internal fun enterPipIfEligible(): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || !hasPipFeature) return false
+        if (!osPipEligible || isInOsPip || isInPictureInPictureMode) return false
+        return runCatching { enterPictureInPictureMode(buildPictureInPictureParams()) }.getOrDefault(false)
+    }
+
     private fun setPipState(eligible: Boolean, autoEnter: Boolean, playing: Boolean, canSeek: Boolean) {
         osPipEligible = eligible
         osPipAutoEnter = autoEnter

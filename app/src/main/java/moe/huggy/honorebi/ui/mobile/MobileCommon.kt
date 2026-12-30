@@ -1,6 +1,9 @@
 package moe.huggy.honorebi.ui.mobile
 
+import android.content.Intent
+import android.net.Uri
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -22,14 +25,24 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
+import com.beeregg2001.komorebi.MainActivity
 import com.beeregg2001.komorebi.R
 import com.beeregg2001.komorebi.data.model.*
 import com.beeregg2001.komorebi.viewmodel.*
@@ -262,3 +275,60 @@ internal fun mobileProgramProgress(startIso: String, endIso: String): Float = ru
     if (totalMs <= 0L) 0f
     else (Duration.between(start, java.time.Instant.now()).toMillis().toFloat() / totalMs.toFloat()).coerceIn(0f, 1f)
 }.getOrDefault(0f)
+
+private val URL_REGEX = Regex("""https?://[^\s<>()「」『』【】、。]+""")
+
+/**
+ * Renders text with clickable auto-linkified `http://` and `https://` URLs matching HonomiTV Web's `Utils.URLtoLink`.
+ * Clicking a URL while playing video enters OS PiP automatically (if eligible) before opening the browser.
+ */
+@Composable
+internal fun LinkedText(
+    text: String,
+    modifier: Modifier = Modifier,
+    color: Color = MaterialTheme.colorScheme.onSurfaceVariant,
+    fontSize: TextUnit = 13.sp,
+    lineHeight: TextUnit = 21.sp,
+) {
+    val context = LocalContext.current
+    val activity = LocalActivity.current as? MainActivity
+    val linkColor = MaterialTheme.colorScheme.primary
+    val annotated = remember(text, linkColor, activity, context) {
+        buildAnnotatedString {
+            var cursor = 0
+            URL_REGEX.findAll(text).forEach { match ->
+                val range = match.range
+                if (range.first > cursor) append(text.substring(cursor, range.first))
+                val url = match.value
+                withLink(
+                    LinkAnnotation.Url(
+                        url = url,
+                        styles = TextLinkStyles(
+                            style = SpanStyle(color = linkColor, textDecoration = TextDecoration.Underline)
+                        ),
+                        linkInteractionListener = {
+                            activity?.enterPipIfEligible()
+                            runCatching {
+                                val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
+                                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                }
+                                context.startActivity(intent)
+                            }
+                        },
+                    )
+                ) {
+                    append(url)
+                }
+                cursor = range.last + 1
+            }
+            if (cursor < text.length) append(text.substring(cursor))
+        }
+    }
+    Text(
+        text = annotated,
+        modifier = modifier,
+        color = color,
+        fontSize = fontSize,
+        lineHeight = lineHeight,
+    )
+}

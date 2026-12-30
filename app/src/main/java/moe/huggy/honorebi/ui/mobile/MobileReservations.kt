@@ -280,11 +280,11 @@ internal fun ProgrammeDialog(
                     TextButton(onClick = { page = 2 }) { Text(stringResource(R.string.mobile_rules)) }
                 }
                 if (program.description.isNotBlank()) {
-                    Text(program.description, fontSize = 13.sp, lineHeight = 20.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    LinkedText(program.description, fontSize = 13.sp, lineHeight = 20.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 program.detail?.forEach { (title, text) ->
                     Text(title, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 6.dp))
-                    Text(text, fontSize = 13.sp, lineHeight = 20.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    LinkedText(text, fontSize = 13.sp, lineHeight = 20.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }

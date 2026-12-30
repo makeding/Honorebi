@@ -232,7 +232,7 @@ private fun MobileContent(
                 MobileScaffold(capabilities) { page, select ->
                     val logos by channels.channelLogoUrls.collectAsStateWithLifecycle()
                     when {
-                        page == MobileDestination.SETTINGS -> MobileSettings(settings, profile) { select(MobileDestination.HOME) }
+                        page == MobileDestination.SETTINGS -> MobileSettings(settings, profile, network) { select(MobileDestination.HOME) }
                         page == MobileDestination.LIBRARY -> MobileLibrary(capabilities, settings, profile, playback)
                         page == MobileDestination.REMOTE -> MobileRemote(stations = onAir.values.flatten(), openLocal = receive)
                         page == MobileDestination.GUIDE && capabilities.guide -> MobileGuide(
@@ -290,8 +290,13 @@ private fun MobileContent(
                 effectivePipIsPlaying = playing, systemPlaybackCanSeek = canSeek,
                 onOsPipStateChanged = onPipState,
             )
-            val liveQuality by settings.liveQuality.collectAsStateWithLifecycle()
-            val videoQuality by settings.videoQuality.collectAsStateWithLifecycle()
+            val liveQualityWifi by settings.liveQuality.collectAsStateWithLifecycle()
+            val videoQualityWifi by settings.videoQuality.collectAsStateWithLifecycle()
+            val liveQualityCellular by settings.liveQualityCellular.collectAsStateWithLifecycle()
+            val videoQualityCellular by settings.videoQualityCellular.collectAsStateWithLifecycle()
+            val isCellular = network.transport == NetworkTransport.CELLULAR
+            val liveQuality = if (isCellular) liveQualityCellular else liveQualityWifi
+            val videoQuality = if (isCellular) videoQualityCellular else videoQualityWifi
             val timeFormat by settings.timeFormat.collectAsStateWithLifecycle()
             val remote: RemoteControlViewModel = hiltViewModel()
             RootSystemMediaSessionHost(

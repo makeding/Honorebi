@@ -292,6 +292,16 @@ class SettingsViewModel @Inject constructor(
         SharingStarted.WhileSubscribed(5000),
         "1080p-60fps"
     )
+    val liveQualityCellular: StateFlow<String> = settingsRepository.liveQualityCellular.stateIn(
+        viewModelScope,
+        SharingStarted.WhileSubscribed(5000),
+        "540p"
+    )
+    val videoQualityCellular: StateFlow<String> = settingsRepository.videoQualityCellular.stateIn(
+        viewModelScope,
+        SharingStarted.WhileSubscribed(5000),
+        "540p"
+    )
     val liveSubtitleDefault: StateFlow<String> = settingsRepository.liveSubtitleDefault.stateIn(
         viewModelScope,
         SharingStarted.WhileSubscribed(5000),
@@ -872,6 +882,34 @@ class SettingsViewModel @Inject constructor(
 
     fun updateSmbTitleMode(modeKey: String) = viewModelScope.launch(Dispatchers.IO) {
         actions.setSmbTitleMode(modeKey)
+    }
+
+    fun updateLiveQuality(value: String) = viewModelScope.launch(Dispatchers.IO) {
+        settingsRepository.saveString(SettingsRepository.LIVE_QUALITY, value)
+    }
+
+    fun updateVideoQuality(value: String) = viewModelScope.launch(Dispatchers.IO) {
+        settingsRepository.saveString(SettingsRepository.VIDEO_QUALITY, value)
+    }
+
+    fun updateLiveQualityCellular(value: String) = viewModelScope.launch(Dispatchers.IO) {
+        settingsRepository.saveString(SettingsRepository.LIVE_QUALITY_CELLULAR, value)
+    }
+
+    fun updateVideoQualityCellular(value: String) = viewModelScope.launch(Dispatchers.IO) {
+        settingsRepository.saveString(SettingsRepository.VIDEO_QUALITY_CELLULAR, value)
+    }
+
+    fun updateLiveSubtitleDefault(value: String) = viewModelScope.launch(Dispatchers.IO) {
+        settingsRepository.saveString(SettingsRepository.LIVE_SUBTITLE_DEFAULT, value)
+    }
+
+    fun updateVideoSubtitleDefault(value: String) = viewModelScope.launch(Dispatchers.IO) {
+        settingsRepository.saveString(SettingsRepository.VIDEO_SUBTITLE_DEFAULT, value)
+    }
+
+    fun updateCommentDefaultDisplay(value: String) = viewModelScope.launch(Dispatchers.IO) {
+        settingsRepository.saveString(SettingsRepository.COMMENT_DEFAULT_DISPLAY, value)
     }
 
     private suspend fun connectionConfigurationChanged(

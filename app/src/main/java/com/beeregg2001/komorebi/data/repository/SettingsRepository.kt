@@ -280,6 +280,8 @@ class SettingsRepository @Inject constructor(
         val COMMENT_WORD_COUNTER = stringPreferencesKey("comment_word_counter")
         val LIVE_QUALITY = stringPreferencesKey("live_quality")
         val VIDEO_QUALITY = stringPreferencesKey("video_quality")
+        val LIVE_QUALITY_CELLULAR = stringPreferencesKey("live_quality_cellular")
+        val VIDEO_QUALITY_CELLULAR = stringPreferencesKey("video_quality_cellular")
         val LIVE_SUBTITLE_DEFAULT = stringPreferencesKey("live_subtitle_default")
         val VIDEO_SUBTITLE_DEFAULT = stringPreferencesKey("video_subtitle_default")
         val SUBTITLE_FONT = stringPreferencesKey("subtitle_font")
@@ -522,6 +524,10 @@ class SettingsRepository @Inject constructor(
     val liveQuality: Flow<String> = context.dataStore.data.map { it[LIVE_QUALITY] ?: "1080p-60fps" }
     val videoQuality: Flow<String> =
         context.dataStore.data.map { it[VIDEO_QUALITY] ?: "1080p-60fps" }
+    val liveQualityCellular: Flow<String> =
+        context.dataStore.data.map { it[LIVE_QUALITY_CELLULAR] ?: "540p" }
+    val videoQualityCellular: Flow<String> =
+        context.dataStore.data.map { it[VIDEO_QUALITY_CELLULAR] ?: "540p" }
     val liveSubtitleDefault: Flow<String> =
         context.dataStore.data.map { it[LIVE_SUBTITLE_DEFAULT] ?: "ON" }
     val videoSubtitleDefault: Flow<String> =

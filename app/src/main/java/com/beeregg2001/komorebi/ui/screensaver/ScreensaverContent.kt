@@ -194,6 +194,7 @@ internal fun ScreensaverNetworkIcon(transport: NetworkTransport, modifier: Modif
     val (icon, description) = when (transport) {
         NetworkTransport.WIFI -> Icons.Default.Wifi to "Wi-Fi"
         NetworkTransport.ETHERNET -> Icons.Default.SettingsEthernet to stringResource(R.string.screensaver_wired_lan)
+        NetworkTransport.CELLULAR -> Icons.Default.NetworkCheck to "Mobile"
         NetworkTransport.OTHER -> Icons.Default.NetworkCheck to stringResource(R.string.screensaver_network_connected)
         NetworkTransport.DISCONNECTED -> Icons.Default.WifiOff to stringResource(R.string.screensaver_network_disconnected)
     }

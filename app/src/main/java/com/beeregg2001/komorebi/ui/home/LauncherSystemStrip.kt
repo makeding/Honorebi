@@ -202,6 +202,7 @@ internal fun NetworkStatusButton(
         hasServerFailure -> Icons.Default.CloudOff to stringResource(R.string.home_network_server_error)
         status.transport == NetworkTransport.WIFI -> Icons.Default.Wifi to stringResource(R.string.home_network_wifi)
         status.transport == NetworkTransport.ETHERNET -> Icons.Default.SettingsEthernet to stringResource(R.string.home_network_ethernet)
+        status.transport == NetworkTransport.CELLULAR -> Icons.Default.Wifi to stringResource(R.string.home_network_settings)
         status.transport == NetworkTransport.OTHER -> Icons.Default.Wifi to stringResource(R.string.home_network_settings)
         else -> Icons.Default.WifiOff to stringResource(R.string.home_network_offline)
     }
