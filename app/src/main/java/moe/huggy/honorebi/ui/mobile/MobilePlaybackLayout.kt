@@ -235,6 +235,7 @@ internal fun MobilePlaybackLayout(
                 .shadow(elevation, shape, clip = false)
                 .clip(shape)
                 .background(Color.Black)
+                .then(if (full && !audio && !osPip) Modifier.displayCutoutPadding() else Modifier)
                 .onGloballyPositioned { coords ->
                     if (!osPip && !audio) {
                         val b = coords.boundsInWindow()

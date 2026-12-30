@@ -1,10 +1,13 @@
 package moe.huggy.honorebi.ui.mobile
 
+import android.content.Context
+import android.media.AudioManager
+import androidx.activity.compose.LocalActivity
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -20,9 +23,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
@@ -40,6 +45,7 @@ import kotlinx.coroutines.launch
 import java.time.Instant
 import java.util.Locale
 import kotlin.math.abs
+import kotlin.math.roundToInt
 
 /** The playback scene owns transport; the mobile host owns presentation and panels. */
 internal class MobilePlayerMode(
@@ -138,7 +144,18 @@ internal fun MobilePlayerControls(
     val currentMode by rememberUpdatedState(mode)
     val currentSpeed by rememberUpdatedState(speed)
     val currentChangeSpeed by rememberUpdatedState(changeSpeed)
+    val currentPosition by rememberUpdatedState(position)
+    val currentSeek by rememberUpdatedState(seek)
+    val currentDurationMs by rememberUpdatedState(durationMs)
+    val currentSkipSeconds by rememberUpdatedState(skipSeconds)
     var holdFastForward by remember(player, mode.mini) { mutableStateOf(false) }
+    var scrubPreviewMs by remember(player, mode.watch) { mutableStateOf<Long?>(null) }
+    var scrubDeltaSec by remember(player, mode.watch) { mutableIntStateOf(0) }
+    var hudKind by remember { mutableStateOf<String?>(null) } // "brightness" or "volume"
+    var hudFraction by remember { mutableFloatStateOf(0f) }
+    val context = LocalContext.current
+    val activity = LocalActivity.current
+    val audioManager = remember(context) { context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager }
     LaunchedEffect(visible, playing, buffering, dragging, menu, interaction, mode.mini, mode.fullScreen) {
         if (visible && playing && !buffering && !dragging && !menu) {
             delay(3000)
@@ -183,7 +200,16 @@ internal fun MobilePlayerControls(
         Box(Modifier.matchParentSize()
             .pointerInput(player, mode.mini, mode.fullScreen, canSeek) {
                 detectTapGestures(
-                    onTap = { visible = !visible },
+                    onTap = { point ->
+                        val activeSkip = currentSkipSeconds
+                        val rightSide = point.x >= size.width / 2
+                        // Standard mobile player pattern: single tap on the same side during the skip window keeps accumulating.
+                        if (!mode.mini && canSeek && activeSkip != 0 && ((activeSkip > 0 && rightSide) || (activeSkip < 0 && !rightSide))) {
+                            skipNow(rightSide)
+                        } else {
+                            visible = !visible
+                        }
+                    },
                     onDoubleTap = if (mode.mini) null else { point -> skipNow(point.x >= size.width / 2) },
                     onPress = {
                         val setter = currentChangeSpeed
@@ -192,8 +218,10 @@ internal fun MobilePlayerControls(
                             coroutineScope {
                                 val boostJob = launch {
                                     delay(380L)
-                                    holdFastForward = true
-                                    setter(2.0f)
+                                    if (scrubPreviewMs == null && hudKind == null) {
+                                        holdFastForward = true
+                                        setter(2.0f)
+                                    }
                                 }
                                 try {
                                     tryAwaitRelease()
@@ -211,36 +239,123 @@ internal fun MobilePlayerControls(
                     },
                 )
             }
-            .pointerInput(mode.mini, mode.fullScreen) {
-                if (mode.fullScreen) return@pointerInput
+            .pointerInput(mode.mini, mode.fullScreen, canSeek) {
                 val velocity = VelocityTracker()
-                var distance = 0f
+                var totalX = 0f
+                var totalY = 0f
+                var startX = 0f
+                // 0 = undecided, 1 = horizontal seek, 2 = vertical minimize/mini, 3 = brightness, 4 = volume
+                var gestureKind = 0
+                var seekOriginMs = 0L
+                var startBrightness = 0.5f
+                var startVolume = 0f
                 val dragSpanPx = 260.dp.toPx()
-                detectVerticalDragGestures(
-                    onDragStart = { distance = 0f; velocity.resetTracking() },
-                    onVerticalDrag = { change, delta ->
-                        distance += delta
-                        velocity.addPosition(change.uptimeMillis, change.position)
-                        val fraction = if (currentMode.mini) {
-                            (1f + distance / dragSpanPx).coerceIn(0f, 1f)
-                        } else {
-                            (distance / dragSpanPx).coerceIn(0f, 1f)
-                        }
-                        currentMode.onDragProgress(fraction)
+                detectDragGestures(
+                    onDragStart = { offset ->
+                        totalX = 0f
+                        totalY = 0f
+                        startX = offset.x
+                        gestureKind = 0
+                        velocity.resetTracking()
                     },
-                    onDragCancel = { currentMode.onDragProgress(null) },
-                    onDragEnd = {
-                        val speed = velocity.calculateVelocity().y
-                        val threshold = if (mode.mini) 40.dp else 84.dp
-                        val flick = abs(distance) >= 24.dp.toPx() && abs(speed) >= 380.dp.toPx() && speed * distance > 0
-                        if (abs(distance) >= threshold.toPx() || flick) {
-                            when {
-                                mode.mini && distance < 0 -> currentMode.expand()
-                                mode.mini -> currentMode.close()
-                                distance > 0 -> currentMode.minimize()
+                    onDrag = { change, dragAmount ->
+                        totalX += dragAmount.x
+                        totalY += dragAmount.y
+                        velocity.addPosition(change.uptimeMillis, change.position)
+                        if (gestureKind == 0 && (abs(totalX) > 10f || abs(totalY) > 10f)) {
+                            gestureKind = when {
+                                !currentMode.mini && canSeek && abs(totalX) > abs(totalY) * 1.15f -> {
+                                    seekOriginMs = currentPosition()
+                                    dragging = true
+                                    1
+                                }
+                                currentMode.fullScreen && abs(totalY) >= abs(totalX) -> {
+                                    if (startX < size.width / 2f) {
+                                        val w = activity?.window
+                                        val cur = w?.attributes?.screenBrightness ?: -1f
+                                        startBrightness = if (cur in 0f..1f) cur else 0.5f
+                                        3
+                                    } else {
+                                        val maxVol = audioManager?.getStreamMaxVolume(AudioManager.STREAM_MUSIC)?.coerceAtLeast(1) ?: 15
+                                        val curVol = audioManager?.getStreamVolume(AudioManager.STREAM_MUSIC) ?: 0
+                                        startVolume = curVol.toFloat() / maxVol.toFloat()
+                                        4
+                                    }
+                                }
+                                else -> 2
                             }
                         }
-                        currentMode.onDragProgress(null)
+                        when (gestureKind) {
+                            1 -> {
+                                val spanMs = minOf(90_000L, currentDurationMs.coerceAtLeast(10_000L))
+                                val deltaMs = ((totalX / size.width.coerceAtLeast(1)) * spanMs).toLong()
+                                val target = (seekOriginMs + deltaMs).coerceIn(0L, currentDurationMs)
+                                scrubPreviewMs = target
+                                scrubDeltaSec = ((target - seekOriginMs) / 1000L).toInt()
+                            }
+                            2 -> {
+                                val fraction = if (currentMode.mini) {
+                                    (1f + totalY / dragSpanPx).coerceIn(0f, 1f)
+                                } else {
+                                    (totalY / dragSpanPx).coerceIn(0f, 1f)
+                                }
+                                currentMode.onDragProgress(fraction)
+                            }
+                            3 -> {
+                                val next = (startBrightness - totalY / (size.height.coerceAtLeast(1) * 0.75f)).coerceIn(0.05f, 1f)
+                                activity?.window?.let { w ->
+                                    val lp = w.attributes
+                                    lp.screenBrightness = next
+                                    w.attributes = lp
+                                }
+                                hudKind = "brightness"
+                                hudFraction = next
+                            }
+                            4 -> {
+                                val next = (startVolume - totalY / (size.height.coerceAtLeast(1) * 0.75f)).coerceIn(0f, 1f)
+                                audioManager?.let { am ->
+                                    val maxVol = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
+                                    am.setStreamVolume(AudioManager.STREAM_MUSIC, (next * maxVol).roundToInt().coerceIn(0, maxVol), 0)
+                                }
+                                hudKind = "volume"
+                                hudFraction = next
+                            }
+                        }
+                    },
+                    onDragCancel = {
+                        if (gestureKind == 1) {
+                            scrubPreviewMs = null
+                            scrubDeltaSec = 0
+                            dragging = false
+                        }
+                        if (gestureKind == 2) currentMode.onDragProgress(null)
+                        if (gestureKind == 3 || gestureKind == 4) hudKind = null
+                        gestureKind = 0
+                    },
+                    onDragEnd = {
+                        when (gestureKind) {
+                            1 -> {
+                                scrubPreviewMs?.let { currentSeek?.invoke(it) }
+                                scrubPreviewMs = null
+                                scrubDeltaSec = 0
+                                dragging = false
+                            }
+                            2 -> {
+                                val speedY = velocity.calculateVelocity().y
+                                val threshold = if (currentMode.mini) 40.dp else 84.dp
+                                val flick = abs(totalY) >= 24.dp.toPx() && abs(speedY) >= 380.dp.toPx() && speedY * totalY > 0
+                                if (abs(totalY) >= threshold.toPx() || flick) {
+                                    when {
+                                        currentMode.mini && totalY < 0 -> currentMode.expand()
+                                        currentMode.mini -> currentMode.close()
+                                        totalY > 0 -> currentMode.minimize()
+                                    }
+                                }
+                                currentMode.onDragProgress(null)
+                            }
+                            3, 4 -> hudKind = null
+                        }
+                        gestureKind = 0
                     },
                 )
             })
@@ -255,9 +370,66 @@ internal fun MobilePlayerControls(
                 style = MaterialTheme.typography.labelMedium,
             )
         }
+        scrubPreviewMs?.let { previewMs ->
+            val sign = if (scrubDeltaSec >= 0) "+" else ""
+            Column(
+                Modifier.align(Alignment.Center)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(Color.Black.copy(alpha = .76f))
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(
+                    "${clock(previewMs)} / ${clock(durationMs)}",
+                    color = Color.White,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                )
+                Text(
+                    "${sign}${scrubDeltaSec}s",
+                    color = MaterialTheme.colorScheme.primary,
+                    style = MaterialTheme.typography.labelMedium,
+                )
+            }
+        }
+        hudKind?.let { kind ->
+            val isBright = kind == "brightness"
+            Row(
+                Modifier.align(Alignment.Center)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(Color.Black.copy(alpha = .76f))
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Icon(
+                    when {
+                        isBright -> Icons.Default.BrightnessHigh
+                        hudFraction <= 0.01f -> Icons.Default.VolumeOff
+                        else -> Icons.Default.VolumeUp
+                    },
+                    contentDescription = null,
+                    tint = Color.White,
+                )
+                LinearProgressIndicator(
+                    progress = { hudFraction },
+                    modifier = Modifier.width(100.dp).height(4.dp).clip(RoundedCornerShape(2.dp)),
+                    color = MaterialTheme.colorScheme.primary,
+                    trackColor = Color.White.copy(alpha = 0.25f),
+                )
+                Text("${(hudFraction * 100).roundToInt()}%", color = Color.White, style = MaterialTheme.typography.labelMedium)
+            }
+        }
+        if (skipSeconds != 0) {
+            SkipNotice(
+                seconds = skipSeconds,
+                modifier = Modifier
+                    .align(if (skipSeconds > 0) Alignment.CenterEnd else Alignment.CenterStart)
+                    .padding(horizontal = 24.dp),
+            )
+        }
         if (!visible && failure == null && !(mode.mini && !playing)) {
             if (buffering) CircularProgressIndicator(Modifier.align(Alignment.Center).size(28.dp), color = Color.White)
-            if (skipSeconds != 0) SkipNotice(skipSeconds, Modifier.align(Alignment.Center))
             return@Box
         }
         Column(
@@ -324,7 +496,6 @@ internal fun MobilePlayerControls(
             }
             if (goLive != null) PlaybackProgress(mode.timeline, 0L, position)
         }
-        if (skipSeconds != 0) SkipNotice(skipSeconds, Modifier.align(Alignment.Center).offset(y = (-32).dp))
     }
     if (menu) ModalBottomSheet(onDismissRequest = { menu = false }) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)
@@ -358,14 +529,16 @@ internal fun MobilePlayerControls(
 
 @Composable
 private fun SkipNotice(seconds: Int, modifier: Modifier) {
+    val label = if (seconds > 0) "+${seconds}s »" else "« ${seconds}s"
     Text(
-        (if (seconds > 0) "+" else "") + seconds + " s",
+        label,
         modifier
-            .clip(RoundedCornerShape(16.dp))
-            .background(Color.Black.copy(alpha = .72f))
-            .padding(horizontal = 14.dp, vertical = 6.dp),
+            .clip(RoundedCornerShape(18.dp))
+            .background(Color.Black.copy(alpha = .74f))
+            .padding(horizontal = 16.dp, vertical = 8.dp),
         color = Color.White,
-        style = MaterialTheme.typography.labelLarge,
+        style = MaterialTheme.typography.titleSmall,
+        fontWeight = FontWeight.Bold,
     )
 }
 
