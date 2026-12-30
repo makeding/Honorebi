@@ -4,10 +4,11 @@ import android.view.SurfaceView
 import android.view.WindowManager
 import androidx.activity.compose.LocalActivity
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.foundation.layout.Box
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -30,8 +31,8 @@ fun PlayerSurface(
 ) {
     val context = LocalContext.current
     val repository = remember(context) { resolveSettingsRepository(context) }
-    val repoDrmEnabled by repository.playerDrmEnabled.collectAsStateWithLifecycle(initialValue = true)
-    val isDrmEnabled = drmEnabled ?: repoDrmEnabled
+    val repoDrmEnabled by repository.playerDrmEnabled.collectAsStateWithLifecycle(initialValue = null)
+    val isDrmEnabled = drmEnabled ?: repoDrmEnabled ?: return
 
     val systemSleepAllowed by com.beeregg2001.komorebi.ui.screensaver.ScreensaverInteractionTracker.systemSleepAllowed.collectAsStateWithLifecycle()
     val mobile = LocalMobilePlayer.current
@@ -48,29 +49,30 @@ fun PlayerSurface(
     // Keep the scene's focus target on a Compose layout. AndroidView's native
     // focus interop cannot focus a controller-free PlayerView on Android TV.
     Box(modifier = modifier, propagateMinConstraints = true) {
-        AndroidView(
-        factory = { ctx ->
-            PlayerView(ctx).apply {
-                this.player = player
-                useController = false
-                keepScreenOn = holdPlayerView
-                this.resizeMode = resizeMode
-                (videoSurfaceView as? SurfaceView)?.setSecure(isDrmEnabled)
-                onViewCreated(this)
-            }
-        },
-        update = { view ->
-            if (view.player !== player) view.player = player
-            if (view.resizeMode != resizeMode) view.resizeMode = resizeMode
-            view.keepScreenOn = holdPlayerView
-            (view.videoSurfaceView as? SurfaceView)?.setSecure(isDrmEnabled)
-            onViewUpdated(view)
-        },
-        onRelease = { view ->
-            view.player = null
-            view.keepScreenOn = false
-        },
-        modifier = Modifier.matchParentSize()
-        )
+        key(isDrmEnabled) {
+            AndroidView(
+                factory = { ctx ->
+                    PlayerView(ctx).apply {
+                        this.player = player
+                        useController = false
+                        keepScreenOn = holdPlayerView
+                        this.resizeMode = resizeMode
+                        (videoSurfaceView as? SurfaceView)?.setSecure(isDrmEnabled)
+                        onViewCreated(this)
+                    }
+                },
+                update = { view ->
+                    if (view.player !== player) view.player = player
+                    if (view.resizeMode != resizeMode) view.resizeMode = resizeMode
+                    view.keepScreenOn = holdPlayerView
+                    onViewUpdated(view)
+                },
+                onRelease = { view ->
+                    view.player = null
+                    view.keepScreenOn = false
+                },
+                modifier = Modifier.matchParentSize()
+            )
+        }
     }
 }

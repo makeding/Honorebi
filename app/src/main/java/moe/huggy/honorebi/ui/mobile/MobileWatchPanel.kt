@@ -110,6 +110,7 @@ internal fun MobileWatchPanel(
     Column(modifier) {
         HorizontalPager(
             state = pagerState,
+            userScrollEnabled = false,
             modifier = Modifier.weight(1f).fillMaxWidth(),
             verticalAlignment = Alignment.Top,
         ) { page ->
@@ -119,42 +120,90 @@ internal fun MobileWatchPanel(
                 val groups = grouped.keys.toList()
                 val group = panel.group?.takeIf { it in grouped }
                     ?: groups.find { key -> grouped[key].orEmpty().any { it.id == channel?.id } }
-                if (groups.size > 1) WebTabStrip(groups, groups.indexOf(group)) { index ->
-                    panel.group = groups[index]
-                    panel.channels.requestScrollToItem(0)
-                }
-                LazyColumn(state = panel.channels) {
-                    items(grouped[group].orEmpty(), key = { it.id }) { station ->
-                        val logo = logos.logoUrlFor(station)
-                        val active = station.id == channel?.id
-                        val present = station.programPresent
-                        ListItem(
-                            modifier = Modifier.clickable(enabled = !active) { playback.enterLive(station) },
-                            leadingContent = {
-                                ChannelLogoBox(
-                                    logoUrl = logo,
-                                    isIptv = station.type.equals("IPTV", ignoreCase = true),
-                                    fallbackText = station.channelNumber,
-                                    width = 54.dp,
-                                    height = 31.dp,
-                                    cornerRadius = 4.dp,
+                    ?: groups.firstOrNull()
+                val groupIndex = groups.indexOf(group).coerceAtLeast(0)
+                if (groups.size > 1) {
+                    val groupPager = rememberSyncedPagerState(groups.size, groupIndex) { idx ->
+                        groups.getOrNull(idx)?.let { panel.group = it }
+                    }
+                    WebTabStrip(groups, groupPager.currentPage) { index ->
+                        groups.getOrNull(index)?.let { panel.group = it }
+                    }
+                    HorizontalPager(
+                        state = groupPager,
+                        modifier = Modifier.weight(1f).fillMaxWidth(),
+                        verticalAlignment = Alignment.Top,
+                    ) { gIdx ->
+                        val gKey = groups.getOrNull(gIdx)
+                        LazyColumn(Modifier.fillMaxSize()) {
+                            items(grouped[gKey].orEmpty(), key = { it.id }) { station ->
+                                val logo = logos.logoUrlFor(station)
+                                val active = station.id == channel?.id
+                                val present = station.programPresent
+                                ListItem(
+                                    modifier = Modifier.clickable(enabled = !active) { playback.enterLive(station) },
+                                    leadingContent = {
+                                        ChannelLogoBox(
+                                            logoUrl = logo,
+                                            isIptv = station.type.equals("IPTV", ignoreCase = true),
+                                            fallbackText = station.channelNumber,
+                                            width = 54.dp,
+                                            height = 31.dp,
+                                            cornerRadius = 4.dp,
+                                        )
+                                    },
+                                    overlineContent = { Text(station.name) },
+                                    headlineContent = {
+                                        DecoratedProgramText(
+                                            present?.let { decorateLiveProgramTitle(it.title, it, station.hasPaidProgram) }
+                                                ?: stringResource(R.string.appstrings_program_info_none)
+                                        )
+                                    },
+                                    supportingContent = {
+                                        val range = present?.let { mobileProgramTimeRange(it.startTime, it.endTime) }.orEmpty()
+                                        val next = station.programFollowing?.let { stringResource(R.string.home_ui_14) + " · " + it.title }
+                                        val line = listOfNotNull(range.takeIf { it.isNotEmpty() }, next).joinToString("  ")
+                                        if (line.isNotEmpty()) Text(line)
+                                    },
+                                    colors = ListItemDefaults.colors(containerColor = if (active) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface),
                                 )
-                            },
-                            overlineContent = { Text(station.name) },
-                            headlineContent = {
-                                DecoratedProgramText(
-                                    present?.let { decorateLiveProgramTitle(it.title, it, station.hasPaidProgram) }
-                                        ?: stringResource(R.string.appstrings_program_info_none)
-                                )
-                            },
-                            supportingContent = {
-                                val range = present?.let { mobileProgramTimeRange(it.startTime, it.endTime) }.orEmpty()
-                                val next = station.programFollowing?.let { stringResource(R.string.home_ui_14) + " · " + it.title }
-                                val line = listOfNotNull(range.takeIf { it.isNotEmpty() }, next).joinToString("  ")
-                                if (line.isNotEmpty()) Text(line)
-                            },
-                            colors = ListItemDefaults.colors(containerColor = if (active) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface),
-                        )
+                            }
+                        }
+                    }
+                } else {
+                    LazyColumn(state = panel.channels) {
+                        items(grouped[group].orEmpty(), key = { it.id }) { station ->
+                            val logo = logos.logoUrlFor(station)
+                            val active = station.id == channel?.id
+                            val present = station.programPresent
+                            ListItem(
+                                modifier = Modifier.clickable(enabled = !active) { playback.enterLive(station) },
+                                leadingContent = {
+                                    ChannelLogoBox(
+                                        logoUrl = logo,
+                                        isIptv = station.type.equals("IPTV", ignoreCase = true),
+                                        fallbackText = station.channelNumber,
+                                        width = 54.dp,
+                                        height = 31.dp,
+                                        cornerRadius = 4.dp,
+                                    )
+                                },
+                                overlineContent = { Text(station.name) },
+                                headlineContent = {
+                                    DecoratedProgramText(
+                                        present?.let { decorateLiveProgramTitle(it.title, it, station.hasPaidProgram) }
+                                            ?: stringResource(R.string.appstrings_program_info_none)
+                                    )
+                                },
+                                supportingContent = {
+                                    val range = present?.let { mobileProgramTimeRange(it.startTime, it.endTime) }.orEmpty()
+                                    val next = station.programFollowing?.let { stringResource(R.string.home_ui_14) + " · " + it.title }
+                                    val line = listOfNotNull(range.takeIf { it.isNotEmpty() }, next).joinToString("  ")
+                                    if (line.isNotEmpty()) Text(line)
+                                },
+                                colors = ListItemDefaults.colors(containerColor = if (active) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface),
+                            )
+                        }
                     }
                 }
             }
