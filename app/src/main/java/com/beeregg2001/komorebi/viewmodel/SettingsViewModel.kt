@@ -132,6 +132,19 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
+    suspend fun checkForUpdatesAutomatically(): Boolean =
+        appUpdater.checkForUpdates(settingsRepository.receiveBetaUpdates.first())
+
+    fun startUpdateDownload(apkUrl: String) {
+        viewModelScope.launch {
+            appUpdater.downloadAndInstallUpdate(apkUrl)
+        }
+    }
+
+    fun dismissUpdate() {
+        appUpdater.resetState()
+    }
+
     fun setNHKExclusionMode(mode: com.beeregg2001.komorebi.data.model.NHKExclusionMode) {
         viewModelScope.launch { nhkExclusionRepository.setMode(mode) }
     }

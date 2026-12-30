@@ -18,6 +18,7 @@ import androidx.compose.material.icons.outlined.Cast
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.PersonOutline
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Search
@@ -151,6 +152,7 @@ internal enum class MobileDestination(@StringRes val title: Int, val icon: Image
     REMOTE(R.string.mobile_remote, Icons.Outlined.Cast),
     MY_PAGE(R.string.mobile_my_page, Icons.Outlined.PersonOutline),
     SETTINGS(R.string.appstrings_settings_title, Icons.Outlined.Settings),
+    ABOUT(R.string.appstrings_settings_category_app_info, Icons.Outlined.Info),
 }
 
 @Composable

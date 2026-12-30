@@ -28,6 +28,7 @@ import com.beeregg2001.komorebi.data.ConnectionSource
 import com.beeregg2001.komorebi.data.profile.UserProfile
 import com.beeregg2001.komorebi.ui.main.NetworkConnectionStatus
 import com.beeregg2001.komorebi.ui.main.NetworkTransport
+import com.beeregg2001.komorebi.util.UpdateState
 import com.beeregg2001.komorebi.viewmodel.SettingsViewModel
 import moe.huggy.honorebi.data.BackendCapabilities
 import moe.huggy.honorebi.ui.display.LocalOpenExternalDisplay
@@ -45,6 +46,7 @@ internal fun MobileMyPage(
     val openDisplay = LocalOpenExternalDisplay.current
     val offlineActiveCount = LocalOfflineActiveCount.current
     val backend by settings.backendType.collectAsStateWithLifecycle()
+    val updateState by settings.updateState.collectAsStateWithLifecycle()
     val backendLabel = when {
         backend == ConnectionSource.EPGSTATION.backend -> ConnectionSource.EPGSTATION.label
         capabilities.honomi -> "HonomiTV"
@@ -208,8 +210,10 @@ internal fun MobileMyPage(
 
             Spacer(Modifier.height(6.dp))
 
-            // Version row (mirrors MyPage.vue .settings-navigation__button--version)
+            // Version / About row (mirrors MyPage.vue .settings-navigation__button--version)
+            val hasUpdate = updateState is UpdateState.UpdateAvailable
             Surface(
+                onClick = { select(MobileDestination.ABOUT) },
                 shape = RoundedCornerShape(8.dp),
                 color = MaterialTheme.colorScheme.surfaceContainer,
                 modifier = Modifier.fillMaxWidth(),
@@ -223,14 +227,33 @@ internal fun MobileMyPage(
                         Icons.Outlined.Info,
                         contentDescription = null,
                         modifier = Modifier.size(24.dp),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        tint = if (hasUpdate) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    Text(
-                        "version ${BuildConfig.VERSION_NAME}",
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            stringResource(R.string.appstrings_settings_category_app_info),
+                            style = MaterialTheme.typography.bodyLarge,
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            if (hasUpdate) {
+                                "v${BuildConfig.VERSION_NAME} · ${stringResource(R.string.setting_text_a0388a116647)}"
+                            } else {
+                                "version ${BuildConfig.VERSION_NAME}"
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (hasUpdate) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    Icon(
+                        Icons.Outlined.ChevronRight,
+                        contentDescription = null,
+                        modifier = Modifier.size(20.dp),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
                     )
                 }
             }

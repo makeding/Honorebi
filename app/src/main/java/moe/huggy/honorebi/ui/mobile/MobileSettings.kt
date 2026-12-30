@@ -13,6 +13,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CellTower
 import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.SettingsEthernet
 import androidx.compose.material.icons.outlined.Wifi
 import androidx.compose.material.icons.outlined.WifiOff
@@ -28,6 +29,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.core.os.LocaleListCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.beeregg2001.komorebi.BuildConfig
 import com.beeregg2001.komorebi.R
 import com.beeregg2001.komorebi.data.BackgroundPlaybackMode
 import com.beeregg2001.komorebi.data.ConnectionSource
@@ -48,6 +50,7 @@ internal fun MobileSettings(
     settings: SettingsViewModel,
     profile: UserProfile,
     network: NetworkConnectionStatus,
+    onOpenAbout: () -> Unit,
     onSaved: () -> Unit,
 ) {
     val theme = KomorebiTheme.theme
@@ -224,6 +227,13 @@ internal fun MobileSettings(
                     languages,
                 ) { AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(it)) }
             }
+            HorizontalDivider(Modifier.padding(vertical = 4.dp))
+            ListItem(
+                headlineContent = { Text(stringResource(R.string.appstrings_settings_category_app_info)) },
+                supportingContent = { Text("Version ${BuildConfig.VERSION_NAME}") },
+                trailingContent = { Icon(Icons.Outlined.ChevronRight, null) },
+                modifier = Modifier.clickable(onClick = onOpenAbout),
+            )
         }
     }
     editing?.takeIf { profile.isOwner }?.let { source ->

@@ -47,6 +47,7 @@ import com.beeregg2001.komorebi.ui.main.*
 import com.beeregg2001.komorebi.ui.theme.AppTheme
 import com.beeregg2001.komorebi.ui.theme.KomorebiTheme
 import com.beeregg2001.komorebi.viewmodel.*
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
@@ -130,6 +131,7 @@ internal fun MobileRootScreen(
                 },
             )
         }
+    MobileUpdateHost(settings = settings, isInOsPip = isInOsPip)
     }
 }
 
@@ -188,7 +190,42 @@ private fun MobileContent(
     val revision by settings.dataRefreshRevision.collectAsStateWithLifecycle()
     val wake = rememberAppWakeState(channels::setAppAwake)
     var physicalRecovery by remember { mutableStateOf(false) }
-    val network by rememberNetworkConnectionStatus(wake.isAwake, wake.generation) { physicalRecovery = true }
+    var physicalRecoveryGeneration by remember { mutableIntStateOf(0) }
+    val network by rememberNetworkConnectionStatus(wake.isAwake, wake.generation) {
+        physicalRecovery = true
+        physicalRecoveryGeneration += 1
+    }
+    var completedUpdateWakeGeneration by remember { mutableStateOf<Int?>(null) }
+    var sawOfflineForUpdateWakeGeneration by remember { mutableStateOf<Int?>(null) }
+    var lastHandledUpdateRecoveryGeneration by remember { mutableIntStateOf(physicalRecoveryGeneration) }
+    LaunchedEffect(wake.isAwake, wake.generation, network.isAvailable, physicalRecoveryGeneration) {
+        val generation = wake.generation
+        if (!network.isAvailable) {
+            sawOfflineForUpdateWakeGeneration = generation
+            lastHandledUpdateRecoveryGeneration = physicalRecoveryGeneration
+            return@LaunchedEffect
+        }
+        if (!wake.isAwake || completedUpdateWakeGeneration == generation) {
+            lastHandledUpdateRecoveryGeneration = physicalRecoveryGeneration
+            return@LaunchedEffect
+        }
+        val isPhysicalRecovery = physicalRecoveryGeneration != lastHandledUpdateRecoveryGeneration
+        lastHandledUpdateRecoveryGeneration = physicalRecoveryGeneration
+        val isNetworkRecovery = sawOfflineForUpdateWakeGeneration == generation || isPhysicalRecovery
+        val succeeded = runAutomaticUpdateCheckWithRetry(
+            wakeGeneration = generation,
+            isNetworkRecovery = isNetworkRecovery,
+            waitForStartupGate = {},
+            delayMillis = { delay(it) },
+            performCheck = { settings.checkForUpdatesAutomatically() },
+        )
+        if (succeeded) {
+            completedUpdateWakeGeneration = generation
+            if (sawOfflineForUpdateWakeGeneration == generation) {
+                sawOfflineForUpdateWakeGeneration = null
+            }
+        }
+    }
     var previousTransport by remember { mutableStateOf(network.transport) }
     val reconnect = remember { NetworkReconnectGate() }
     val available = capabilities.live
@@ -344,7 +381,14 @@ private fun MobileContent(
                             offlineSavedCount = visibleDownloads.size,
                             select = select,
                         )
-                        page == MobileDestination.SETTINGS -> MobileSettings(settings, profile, network) { select(MobileDestination.LIVE) }
+                        page == MobileDestination.SETTINGS -> MobileSettings(
+                            settings = settings,
+                            profile = profile,
+                            network = network,
+                            onOpenAbout = { select(MobileDestination.ABOUT) },
+                            onSaved = { select(MobileDestination.LIVE) },
+                        )
+                        page == MobileDestination.ABOUT -> MobileAbout(settings)
                         page == MobileDestination.LIBRARY -> MobileLibrary(capabilities, settings, profile, playback)
                         page == MobileDestination.REMOTE -> MobileRemote(stations = onAir.values.flatten(), openLocal = receive)
                         page == MobileDestination.GUIDE && capabilities.guide -> MobileGuide(
@@ -537,5 +581,6 @@ private fun MobileContent(
             }) { Text(stringResource(R.string.appstrings_settings_title)) } },
             dismissButton = { TextButton(onClick = { notificationDenied = false }) { Text(stringResource(android.R.string.cancel)) } })
     }
+    MobileUpdateHost(settings = settings, isInOsPip = isInOsPip)
     }
 }
