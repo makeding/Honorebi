@@ -64,6 +64,7 @@ import kotlinx.coroutines.launch
 import moe.huggy.honorebi.ui.player.PlayerPresentationState
 import kotlin.math.roundToInt
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun MobilePlaybackLayout(
     playback: PlayerPresentationState,

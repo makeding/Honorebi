@@ -2,6 +2,7 @@ package moe.huggy.honorebi.ui.mobile
 
 import android.content.Context
 import android.media.AudioManager
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
@@ -154,7 +155,15 @@ internal fun MobilePlayerControls(
         }
     }
     var visible by remember(player, mode.mini, mode.fullScreen) { mutableStateOf(!mode.mini) }
+    var screenLocked by remember(player) { mutableStateOf(false) }
     val menuOpen = mode.settingsHost.isOpen
+    val currentScreenLocked by rememberUpdatedState(screenLocked)
+    LaunchedEffect(mode.fullScreen, mode.mini) {
+        if (!mode.fullScreen || mode.mini) screenLocked = false
+    }
+    BackHandler(enabled = screenLocked && mode.fullScreen && !mode.mini) {
+        visible = true
+    }
     val effectiveSettings = settings.copy(
         subtitles = subtitles,
         toggleSubtitles = settings.toggleSubtitles ?: toggleSubtitles,
@@ -301,6 +310,10 @@ internal fun MobilePlayerControls(
             .pointerInput(player, mode.mini, mode.fullScreen, canSeek) {
                 detectTapGestures(
                     onTap = { point ->
+                        if (currentScreenLocked) {
+                            visible = !visible
+                            return@detectTapGestures
+                        }
                         val activeSkip = currentSkipSeconds
                         val rightSide = point.x >= size.width / 2
                         // Standard mobile player pattern: single tap on the same side during the skip window keeps accumulating.
@@ -311,6 +324,10 @@ internal fun MobilePlayerControls(
                         }
                     },
                     onDoubleTap = { point ->
+                        if (currentScreenLocked) {
+                            visible = true
+                            return@detectTapGestures
+                        }
                         if (currentMode.mini) {
                             currentMode.expand()
                         } else {
@@ -323,6 +340,10 @@ internal fun MobilePlayerControls(
                         }
                     },
                     onPress = { offset ->
+                        if (currentScreenLocked) {
+                            tryAwaitRelease()
+                            return@detectTapGestures
+                        }
                         val inEdge = !currentMode.mini && (
                             offset.x < currentEdgeLeft ||
                                 offset.x > size.width - currentEdgeRight ||
@@ -372,12 +393,12 @@ internal fun MobilePlayerControls(
                         totalX = 0f
                         totalY = 0f
                         startX = offset.x
-                        val inSystemEdge = !currentMode.mini && (
+                        val inSystemEdge = currentScreenLocked || (!currentMode.mini && (
                             offset.x < currentEdgeLeft ||
                                 offset.x > size.width - currentEdgeRight ||
                                 offset.y < currentEdgeTop ||
                                 offset.y > size.height - currentEdgeBottom
-                            )
+                            ))
                         gestureKind = if (inSystemEdge) -1 else 0
                         velocity.resetTracking()
                     },
@@ -731,6 +752,34 @@ internal fun MobilePlayerControls(
                         PlaybackProgress(mode.timeline, durationMs, position)
                     }
                 }
+            } else if (screenLocked && mode.fullScreen) {
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .windowInsetsPadding(WindowInsets.navigationBarsIgnoringVisibility.union(WindowInsets.displayCutout))
+                        .padding(start = 20.dp),
+                    contentAlignment = Alignment.CenterStart,
+                ) {
+                    Surface(
+                        onClick = {
+                            screenLocked = false
+                            visible = true
+                            interaction++
+                        },
+                        shape = RoundedCornerShape(28.dp),
+                        color = Color.Black.copy(alpha = 0.72f),
+                        modifier = Modifier.size(56.dp),
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                Icons.Default.Lock,
+                                contentDescription = "Unlock",
+                                tint = Color.White,
+                                modifier = Modifier.size(26.dp),
+                            )
+                        }
+                    }
+                }
             } else {
                 val barIconSize = if (mode.fullScreen) 28.dp else 20.dp
                 val barCcIconSize = if (mode.fullScreen) 30.dp else 22.dp
@@ -833,6 +882,20 @@ internal fun MobilePlayerControls(
                                 toggleSubtitles(); interaction++
                             }, active = subtitles, iconSize = barCcIconSize, buttonSize = barButtonSize)
                             Control(Icons.Default.Settings, R.string.player_settings, ::openSettings, iconSize = barIconSize, buttonSize = barButtonSize)
+                        }
+                        if (mode.fullScreen) {
+                            Control(
+                                Icons.Default.LockOpen,
+                                R.string.player_settings,
+                                {
+                                    mode.settingsHost.close()
+                                    screenLocked = true
+                                    visible = true
+                                    interaction++
+                                },
+                                iconSize = barIconSize,
+                                buttonSize = barButtonSize,
+                            )
                         }
                         Control(
                             if (mode.fullScreen) Icons.Default.FullscreenExit else Icons.Default.Fullscreen,
