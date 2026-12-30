@@ -24,9 +24,12 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -56,12 +59,14 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
@@ -80,14 +85,30 @@ import java.time.Instant
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.atan2
+import kotlin.math.cos
 import kotlin.math.roundToInt
+import kotlin.math.sin
+import kotlin.math.sqrt
+
+internal data class MobileQuickChannel(
+    val id: String,
+    val name: String,
+    val channelNumber: String,
+    val logoUrl: String,
+    val isIptv: Boolean,
+    val programTitle: String,
+    val onSelect: () -> Unit,
+)
 
 /** The playback scene owns transport; the mobile host owns presentation and panels. */
 internal class MobilePlayerMode(
     val watch: MobileWatchState,
     val timeline: LiveProgramTimeline?,
     val settingsHost: MobileSettingsHostState,
+    val quickChannels: List<MobileQuickChannel> = emptyList(),
     val fullScreen: Boolean,
     val mini: Boolean,
     val osPip: Boolean,
@@ -160,10 +181,16 @@ internal fun MobilePlayerControls(
     }
     var visible by remember(player, mode.mini, mode.fullScreen) { mutableStateOf(!mode.mini) }
     var screenLocked by remember(player) { mutableStateOf(false) }
+    var radialOpen by remember(player, mode.fullScreen) { mutableStateOf(false) }
+    var radialSelectedIndex by remember(player, mode.fullScreen) { mutableIntStateOf(-1) }
     val menuOpen = mode.settingsHost.isOpen
     val currentScreenLocked by rememberUpdatedState(screenLocked)
     LaunchedEffect(mode.fullScreen, mode.mini) {
-        if (!mode.fullScreen || mode.mini) screenLocked = false
+        if (!mode.fullScreen || mode.mini) {
+            screenLocked = false
+            radialOpen = false
+            radialSelectedIndex = -1
+        }
     }
     BackHandler(enabled = screenLocked && mode.fullScreen && !mode.mini) {
         visible = true
@@ -275,8 +302,8 @@ internal fun MobilePlayerControls(
     val currentEdgeRight by rememberUpdatedState(edgeRightPx)
     val currentEdgeTop by rememberUpdatedState(edgeTopPx)
     val currentEdgeBottom by rememberUpdatedState(edgeBottomPx)
-    LaunchedEffect(visible, playing, buffering, dragging, menuOpen, interaction, mode.mini, mode.fullScreen) {
-        if (visible && playing && !buffering && !dragging && !menuOpen) {
+    LaunchedEffect(visible, playing, buffering, dragging, menuOpen, radialOpen, interaction, mode.mini, mode.fullScreen) {
+        if (visible && playing && !buffering && !dragging && !menuOpen && !radialOpen) {
             delay(3000)
             visible = false
         }
@@ -288,10 +315,10 @@ internal fun MobilePlayerControls(
                 overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
             TextButton(onClick = retry) { Text(stringResource(R.string.player_retry), color = Color.White) }
         } else {
-            val centerIconSize = if (mode.fullScreen) 44.dp else 28.dp
-            val centerButtonSize = if (mode.fullScreen) 72.dp else 48.dp
-            val sideIconSize = if (mode.fullScreen) 38.dp else 28.dp
-            val sideButtonSize = if (mode.fullScreen) 60.dp else 48.dp
+            val centerIconSize = if (mode.fullScreen) 44.dp else 36.dp
+            val centerButtonSize = if (mode.fullScreen) 72.dp else 58.dp
+            val sideIconSize = if (mode.fullScreen) 38.dp else 32.dp
+            val sideButtonSize = if (mode.fullScreen) 60.dp else 52.dp
             if (!canSeek && previous != null) Control(
                 Icons.Default.SkipPrevious,
                 R.string.mobile_previous,
@@ -802,8 +829,8 @@ internal fun MobilePlayerControls(
                     Modifier
                         .fillMaxSize()
                         .windowInsetsPadding(WindowInsets.navigationBarsIgnoringVisibility.union(WindowInsets.displayCutout))
-                        .padding(end = 20.dp),
-                    contentAlignment = Alignment.CenterEnd,
+                        .padding(start = 20.dp),
+                    contentAlignment = Alignment.CenterStart,
                 ) {
                     Surface(
                         onClick = {
@@ -837,13 +864,23 @@ internal fun MobilePlayerControls(
                     }
                 }
             } else {
-                val barIconSize = if (mode.fullScreen) 28.dp else 20.dp
-                val barCcIconSize = if (mode.fullScreen) 30.dp else 22.dp
-                val barButtonSize = if (mode.fullScreen) 52.dp else 38.dp
+                val barIconSize = if (mode.fullScreen) 28.dp else 24.dp
+                val barCcIconSize = if (mode.fullScreen) 30.dp else 26.dp
+                val barButtonSize = if (mode.fullScreen) 52.dp else 44.dp
                 val fullSafeModifier = if (mode.fullScreen) {
-                    Modifier
-                        .windowInsetsPadding(WindowInsets.navigationBarsIgnoringVisibility.union(WindowInsets.displayCutout))
-                        .padding(horizontal = 14.dp, vertical = 6.dp)
+                    val safePad = WindowInsets.navigationBarsIgnoringVisibility
+                        .union(WindowInsets.displayCutout)
+                        .asPaddingValues()
+                    val symmetricHorizontal = maxOf(
+                        safePad.calculateLeftPadding(layoutDirection),
+                        safePad.calculateRightPadding(layoutDirection),
+                    ) + 14.dp
+                    Modifier.padding(
+                        start = symmetricHorizontal,
+                        end = symmetricHorizontal,
+                        top = safePad.calculateTopPadding() + 6.dp,
+                        bottom = safePad.calculateBottomPadding() + 6.dp,
+                    )
                 } else {
                     Modifier.displayCutoutPadding()
                 }
@@ -882,8 +919,8 @@ internal fun MobilePlayerControls(
                             title,
                             Modifier.weight(1f),
                             color = Color.White,
-                            fontSize = if (mode.fullScreen) 17.sp else 14.sp,
-                            fontWeight = if (mode.fullScreen) FontWeight.SemiBold else FontWeight.Normal,
+                            fontSize = if (mode.fullScreen) 17.sp else 15.sp,
+                            fontWeight = if (mode.fullScreen) FontWeight.SemiBold else FontWeight.Medium,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             preserveTrailingBadges = true,
@@ -928,8 +965,35 @@ internal fun MobilePlayerControls(
                                 },
                                 iconSize = barIconSize,
                                 buttonSize = barButtonSize,
-                                modifier = Modifier.align(Alignment.CenterEnd).padding(end = 4.dp),
+                                modifier = Modifier.align(Alignment.CenterStart).padding(start = 4.dp),
                             )
+                            if (mode.quickChannels.isNotEmpty()) {
+                                RadialChannelTrigger(
+                                    channels = mode.quickChannels,
+                                    isOpen = radialOpen,
+                                    selectedIndex = radialSelectedIndex,
+                                    onOpenChange = { open ->
+                                        radialOpen = open
+                                        if (!open) radialSelectedIndex = -1
+                                    },
+                                    onSelectedIndexChange = { idx ->
+                                        if (idx != radialSelectedIndex) {
+                                            if (idx >= 0) {
+                                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            }
+                                            radialSelectedIndex = idx
+                                        }
+                                    },
+                                    onConfirm = { ch ->
+                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        radialOpen = false
+                                        radialSelectedIndex = -1
+                                        visible = false
+                                        ch.onSelect()
+                                    },
+                                    modifier = Modifier.align(Alignment.CenterEnd).padding(end = 4.dp),
+                                )
+                            }
                         }
                     }
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -977,6 +1041,229 @@ internal fun MobilePlayerControls(
                         modifier = if (mode.fullScreen) Modifier.padding(horizontal = 4.dp) else Modifier,
                     )
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RadialChannelTrigger(
+    channels: List<MobileQuickChannel>,
+    isOpen: Boolean,
+    selectedIndex: Int,
+    onOpenChange: (Boolean) -> Unit,
+    onSelectedIndexChange: (Int) -> Unit,
+    onConfirm: (MobileQuickChannel) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val latestChannels by rememberUpdatedState(channels)
+    val latestOnOpenChange by rememberUpdatedState(onOpenChange)
+    val latestOnSelectedChange by rememberUpdatedState(onSelectedIndexChange)
+    val latestOnConfirm by rememberUpdatedState(onConfirm)
+    val haptic = LocalHapticFeedback.current
+    val density = LocalDensity.current
+    val expandProgress by animateFloatAsState(
+        targetValue = if (isOpen) 1f else 0f,
+        animationSpec = spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMedium),
+        label = "radialChannelFan",
+    )
+    val count = channels.size.coerceAtLeast(1)
+    val spreadDeg = minOf(148f, (count - 1) * 28f)
+    val radiusDp = 142.dp
+    val accent = MaterialTheme.colorScheme.primary
+
+    Box(
+        modifier = modifier.size(54.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        // Fan overlay rendered outward to the left of the Honorebi trigger hub
+        if (expandProgress > 0.01f && channels.isNotEmpty()) {
+            val radiusPx = with(density) { (radiusDp * expandProgress).toPx() }
+            Canvas(
+                modifier = Modifier
+                    .size(radiusDp * 2 + 120.dp)
+                    .graphicsLayer { alpha = expandProgress },
+            ) {
+                val cx = size.width / 2f
+                val cy = size.height / 2f
+                drawArc(
+                    color = Color.Black.copy(alpha = 0.52f),
+                    startAngle = 180f - spreadDeg / 2f - 14f,
+                    sweepAngle = spreadDeg + 28f,
+                    useCenter = true,
+                    topLeft = Offset(cx - radiusPx - 36.dp.toPx(), cy - radiusPx - 36.dp.toPx()),
+                    size = Size((radiusPx + 36.dp.toPx()) * 2f, (radiusPx + 36.dp.toPx()) * 2f),
+                )
+                if (selectedIndex in channels.indices) {
+                    val angleDeg = if (count == 1) 180f
+                    else 180f - spreadDeg / 2f + spreadDeg * (selectedIndex.toFloat() / (count - 1))
+                    val rad = angleDeg * (PI / 180.0)
+                    val tx = cx + (cos(rad) * radiusPx).toFloat()
+                    val ty = cy + (sin(rad) * radiusPx).toFloat()
+                    drawLine(
+                        color = accent.copy(alpha = 0.85f),
+                        start = Offset(cx, cy),
+                        end = Offset(tx, ty),
+                        strokeWidth = 3.dp.toPx(),
+                    )
+                }
+            }
+
+            channels.forEachIndexed { index, ch ->
+                val angleDeg = if (count == 1) 180f
+                else 180f - spreadDeg / 2f + spreadDeg * (index.toFloat() / (count - 1))
+                val rad = angleDeg * (PI / 180.0)
+                val ox = (cos(rad) * radiusPx).roundToInt()
+                val oy = (sin(rad) * radiusPx).roundToInt()
+                val active = index == selectedIndex
+                val bubbleScale by animateFloatAsState(
+                    targetValue = if (active) 1.22f else 1f,
+                    animationSpec = spring(dampingRatio = 0.7f, stiffness = Spring.StiffnessMedium),
+                    label = "fanBubbleScale",
+                )
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = if (active) Color(0xEE1C212B) else Color(0xCC121419),
+                    border = BorderStroke(
+                        width = if (active) 2.dp else 1.dp,
+                        color = if (active) accent else Color.White.copy(alpha = 0.28f),
+                    ),
+                    shadowElevation = if (active) 8.dp else 3.dp,
+                    modifier = Modifier
+                        .offset { IntOffset(ox, oy) }
+                        .graphicsLayer {
+                            alpha = expandProgress
+                            scaleX = bubbleScale * expandProgress
+                            scaleY = bubbleScale * expandProgress
+                        },
+                ) {
+                    Box(
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 5.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        ChannelLogoBox(
+                            logoUrl = ch.logoUrl,
+                            isIptv = ch.isIptv,
+                            fallbackText = ch.channelNumber.ifBlank { ch.name.take(3) },
+                            width = 50.dp,
+                            height = 28.dp,
+                            cornerRadius = 4.dp,
+                        )
+                    }
+                }
+            }
+
+            val aimed = channels.getOrNull(selectedIndex)
+            if (aimed != null) {
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = Color.Black.copy(alpha = 0.84f),
+                    border = BorderStroke(1.dp, accent.copy(alpha = 0.6f)),
+                    modifier = Modifier
+                        .offset(x = -(radiusDp + 76.dp))
+                        .widthIn(min = 120.dp, max = 210.dp)
+                        .graphicsLayer { alpha = expandProgress },
+                ) {
+                    Column(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        Text(
+                            text = aimed.name,
+                            color = accent,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        if (aimed.programTitle.isNotBlank()) {
+                            DecoratedProgramText(
+                                text = aimed.programTitle,
+                                color = Color.White,
+                                style = MaterialTheme.typography.bodySmall,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                                preserveTrailingBadges = true,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // Trigger hub with Honorebi outline icon (press & hold -> slide -> release to switch)
+        Surface(
+            shape = RoundedCornerShape(27.dp),
+            color = if (isOpen) accent.copy(alpha = 0.35f) else Color.Black.copy(alpha = 0.45f),
+            border = BorderStroke(1.2.dp, if (isOpen) accent else Color.White.copy(alpha = 0.35f)),
+            modifier = Modifier
+                .size(54.dp)
+                .pointerInput(Unit) {
+                    val cancelRadiusPx = 38.dp.toPx()
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = true)
+                        down.consume()
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        latestOnOpenChange(true)
+                        var currentSel = -1
+                        val cx = size.width / 2f
+                        val cy = size.height / 2f
+                        try {
+                            while (true) {
+                                val event = awaitPointerEvent()
+                                val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                                if (!change.pressed) {
+                                    change.consume()
+                                    val list = latestChannels
+                                    if (currentSel in list.indices) {
+                                        latestOnConfirm(list[currentSel])
+                                    } else {
+                                        latestOnOpenChange(false)
+                                    }
+                                    break
+                                }
+                                change.consume()
+                                val dx = change.position.x - cx
+                                val dy = change.position.y - cy
+                                val dist = sqrt(dx * dx + dy * dy)
+                                val list = latestChannels
+                                val nextSel = if (dist < cancelRadiusPx || dx > 20f || list.isEmpty()) {
+                                    -1
+                                } else {
+                                    val rawDeg = (atan2(dy.toDouble(), dx.toDouble()) * 180.0 / PI).toFloat()
+                                    val normDeg = if (rawDeg < 0f) rawDeg + 360f else rawDeg
+                                    val c = list.size
+                                    val sp = minOf(148f, (c - 1) * 28f)
+                                    var bestIdx = -1
+                                    var bestDiff = Float.MAX_VALUE
+                                    for (i in 0 until c) {
+                                        val slotDeg = if (c == 1) 180f else 180f - sp / 2f + sp * (i.toFloat() / (c - 1))
+                                        val diff = abs(normDeg - slotDeg)
+                                        if (diff < bestDiff) {
+                                            bestDiff = diff
+                                            bestIdx = i
+                                        }
+                                    }
+                                    if (bestDiff <= 28f) bestIdx else -1
+                                }
+                                if (nextSel != currentSel) {
+                                    currentSel = nextSel
+                                    latestOnSelectedChange(nextSel)
+                                }
+                            }
+                        } catch (_: Throwable) {
+                            latestOnOpenChange(false)
+                        }
+                    }
+                },
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_honorebi_outline),
+                    contentDescription = stringResource(R.string.video_info_channel),
+                    tint = Color.White,
+                    modifier = Modifier.size(30.dp),
+                )
             }
         }
     }

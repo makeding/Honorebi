@@ -59,6 +59,7 @@ import com.beeregg2001.komorebi.data.model.RecordedProgram
 import com.beeregg2001.komorebi.media.session.PlaybackTarget
 import com.beeregg2001.komorebi.ui.live.LiveProgramTimeline
 import com.beeregg2001.komorebi.ui.components.isPlayableForBrowse
+import com.beeregg2001.komorebi.ui.live.logoUrlFor
 import com.beeregg2001.komorebi.ui.video.player.formatBroadcastTime
 import com.beeregg2001.komorebi.viewmodel.ChannelViewModel
 import kotlinx.coroutines.delay
@@ -363,10 +364,42 @@ internal fun MobilePlaybackLayout(
                 settingsHost.config = existing.copy(seriesOptions = fullscreenSeriesOptions)
             }
         }
+        val quickChannels = remember(channel?.id, grouped, logos) {
+            val active = channel ?: return@remember emptyList<MobileQuickChannel>()
+            val groupList = grouped.values.firstOrNull { list -> list.any { it.id == active.id } }
+                ?: grouped.values.firstOrNull().orEmpty()
+            val others = groupList.filter { it.id != active.id }
+            if (others.isEmpty()) return@remember emptyList<MobileQuickChannel>()
+            val activeIdx = groupList.indexOfFirst { it.id == active.id }.coerceAtLeast(0)
+            // Pick up to 6 nearest channels around the current channel in broadcast order.
+            val picked = if (others.size <= 6) {
+                others
+            } else {
+                val n = groupList.size
+                val result = mutableListOf<Channel>()
+                for (delta in listOf(-3, -2, -1, 1, 2, 3)) {
+                    val c = groupList[(activeIdx + delta + n) % n]
+                    if (c.id != active.id && result.none { it.id == c.id }) result += c
+                }
+                result
+            }
+            picked.map { station ->
+                MobileQuickChannel(
+                    id = station.id,
+                    name = station.name,
+                    channelNumber = station.channelNumber,
+                    logoUrl = logos.logoUrlFor(station),
+                    isIptv = station.type.equals("IPTV", ignoreCase = true),
+                    programTitle = station.programPresent?.title.orEmpty(),
+                    onSelect = { playback.enterLive(station) },
+                )
+            }
+        }
         val mode = MobilePlayerMode(
             commentBasePx = with(density) { fontSize.toPx() },
             cast = cast, watch = watch, timeline = timeline,
             settingsHost = settingsHost,
+            quickChannels = quickChannels,
             fullScreen = full, mini = mini, osPip = osPip,
             channelLogoUrl = resolvedLogoUrl,
             channelIsIptv = channelIsIptv,
