@@ -102,7 +102,7 @@ internal fun MobileRecordings(
             val target = categories[page]
             if (target != category) select(target)
         }
-        ChoiceStrip(heading, pagerState.currentPage) {
+        WebTabStrip(heading, pagerState.currentPage) {
             select(categories[it])
         }
         HorizontalPager(
@@ -126,8 +126,9 @@ internal fun MobileRecordings(
             }, ::clearSearch)
         }
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 2.dp),
             verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Box(Modifier.weight(1f)) {
                 if (title != null) {
@@ -139,13 +140,38 @@ internal fun MobileRecordings(
                     )
                 }
             }
-            IconButton(onClick = { vm.setSort(RecordSortType.DATE, if (order == RecordSortOrder.ASC) RecordSortOrder.DESC else RecordSortOrder.ASC) }) {
-                Icon(if (order == RecordSortOrder.ASC) Icons.Outlined.ArrowUpward else Icons.Outlined.ArrowDownward,
-                    stringResource(if (order == RecordSortOrder.ASC) R.string.jellyfin_sort_ascending else R.string.jellyfin_sort_descending))
+            Surface(
+                onClick = { vm.setSort(RecordSortType.DATE, if (order == RecordSortOrder.ASC) RecordSortOrder.DESC else RecordSortOrder.ASC) },
+                shape = RoundedCornerShape(6.dp),
+                color = MaterialTheme.colorScheme.surfaceContainer,
+            ) {
+                Row(
+                    Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Icon(
+                        if (order == RecordSortOrder.ASC) Icons.Outlined.ArrowUpward else Icons.Outlined.ArrowDownward,
+                        contentDescription = stringResource(if (order == RecordSortOrder.ASC) R.string.jellyfin_sort_ascending else R.string.jellyfin_sort_descending),
+                        modifier = Modifier.size(15.dp),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Text(
+                        stringResource(if (order == RecordSortOrder.ASC) R.string.jellyfin_sort_ascending else R.string.jellyfin_sort_descending),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
-            IconButton(onClick = { vm.updateListView(!list) }) {
-                Icon(if (list) Icons.Outlined.GridView else Icons.AutoMirrored.Outlined.List,
-                    stringResource(if (list) R.string.mobile_grid else R.string.mobile_list))
+            IconButton(
+                onClick = { vm.updateListView(!list) },
+                modifier = Modifier.size(34.dp),
+            ) {
+                Icon(
+                    if (list) Icons.Outlined.GridView else Icons.AutoMirrored.Outlined.List,
+                    stringResource(if (list) R.string.mobile_grid else R.string.mobile_list),
+                    modifier = Modifier.size(19.dp),
+                )
             }
         }
         when (category) {
@@ -171,9 +197,8 @@ internal fun MobileRecordings(
                                 val id = item.seriesId
                                 if (id != null) vm.openSeriesRecordings(id, item.displayTitle) else vm.searchRecordings(item.searchKeyword)
                             },
-                            shape = RoundedCornerShape(10.dp),
+                            shape = RoundedCornerShape(8.dp),
                             color = MaterialTheme.colorScheme.surfaceContainer,
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
                         ) {
                             Row(
                                 Modifier.fillMaxWidth().padding(10.dp),
@@ -249,9 +274,8 @@ internal fun MobileRecordings(
                         Surface(
                             onClick = { if (playable) play(show) },
                             enabled = playable,
-                            shape = RoundedCornerShape(10.dp),
+                            shape = RoundedCornerShape(8.dp),
                             color = MaterialTheme.colorScheme.surfaceContainer,
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
                         ) {
                             Row(
                                 Modifier.fillMaxWidth().padding(10.dp),
@@ -418,16 +442,15 @@ internal fun MobileRecordings(
                         Surface(
                             onClick = { if (playable) play(program) },
                             enabled = playable,
-                            shape = RoundedCornerShape(10.dp),
+                            shape = RoundedCornerShape(8.dp),
                             color = MaterialTheme.colorScheme.surfaceContainer,
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
                         ) {
                             Row(
                                 Modifier.fillMaxWidth().padding(10.dp),
                                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                ThumbnailBox(Modifier.size(120.dp, 68.dp), RoundedCornerShape(6.dp))
+                                ThumbnailBox(Modifier.size(124.dp, 70.dp), RoundedCornerShape(6.dp))
                                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                     DecoratedProgramText(
                                         text = program.title,

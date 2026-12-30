@@ -23,6 +23,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.outlined.*
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -77,6 +81,66 @@ internal fun ChoiceStrip(options: List<String>, selected: Int, onSelect: (Int) -
         itemsIndexed(options) { index, title ->
             FilterChip(selected == index, { onSelect(index) }, label = { Text(title, maxLines = 1) })
         }
+    }
+}
+
+/**
+ * HonomiTV Web-style horizontal underlined tab strip (mirrors `.channels-tab` in TV/Home.vue).
+ */
+@Composable
+internal fun WebTabStrip(options: List<String>, selected: Int, onSelect: (Int) -> Unit) {
+    if (options.isEmpty()) return
+    val listState = rememberLazyListState()
+    LaunchedEffect(selected, options.size) {
+        if (selected in options.indices) listState.animateScrollToItem(selected)
+    }
+    Column(Modifier.fillMaxWidth()) {
+        LazyRow(
+            state = listState,
+            modifier = Modifier.fillMaxWidth().height(42.dp),
+            contentPadding = PaddingValues(horizontal = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            itemsIndexed(options) { index, title ->
+                val isSelected = selected == index
+                val interaction = remember { MutableInteractionSource() }
+                Box(
+                    modifier = Modifier
+                        .fillMaxHeight()
+                        .defaultMinSize(minWidth = 56.dp)
+                        .semantics { this.selected = isSelected }
+                        .clickable(
+                            interactionSource = interaction,
+                            indication = ripple(bounded = true),
+                            role = Role.Tab,
+                            onClick = { onSelect(index) },
+                        )
+                        .padding(horizontal = 12.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                        color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        softWrap = false,
+                    )
+                    if (isSelected) {
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .fillMaxWidth()
+                                .height(3.dp)
+                                .clip(RoundedCornerShape(topStart = 2.dp, topEnd = 2.dp))
+                                .background(MaterialTheme.colorScheme.primary),
+                        )
+                    }
+                }
+            }
+        }
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f))
     }
 }
 
@@ -190,73 +254,93 @@ internal fun LiveChannelCard(
     val timeRange = remember(present?.startTime, present?.endTime) {
         if (present != null) mobileProgramTimeRange(present.startTime, present.endTime) else ""
     }
+    val nextTimeRange = remember(following?.startTime, following?.endTime) {
+        if (following != null) mobileProgramTimeRange(following.startTime, following.endTime) else ""
+    }
+    // Mirrors HonomiTV TV/Home.vue `.channel` card
     Surface(
         onClick = onClick,
         modifier = modifier,
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(10.dp),
         color = MaterialTheme.colorScheme.surfaceContainer,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
     ) {
         Column(Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
+            Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     ChannelLogoBox(
                         logoUrl = logoUrl,
                         isIptv = channel.type.equals("IPTV", ignoreCase = true),
                         fallbackText = channel.channelNumber,
+                        width = 44.dp,
+                        height = 25.dp,
+                        cornerRadius = 4.dp,
                     )
-                    Column(Modifier.weight(1f).padding(horizontal = 8.dp)) {
+                    Column(Modifier.weight(1f).padding(start = 10.dp, end = 6.dp)) {
                         Text(
                             channel.name,
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.SemiBold,
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
                             channel.jikkyoForce?.let { force ->
-                                Text(
-                                    "勢い $force",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = jikkyoForceColor(force, MaterialTheme.colorScheme.onSurfaceVariant),
-                                    fontWeight = if (force >= 200) FontWeight.SemiBold else FontWeight.Normal,
-                                    maxLines = 1,
-                                )
+                                val forceColor = jikkyoForceColor(force, MaterialTheme.colorScheme.onSurfaceVariant)
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Icon(
+                                        Icons.Outlined.LocalFireDepartment,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(13.dp),
+                                        tint = forceColor,
+                                    )
+                                    Text(
+                                        "$force",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = forceColor,
+                                        fontWeight = if (force >= 200) FontWeight.Bold else FontWeight.Medium,
+                                        maxLines = 1,
+                                    )
+                                }
                             }
                             channel.viewerCount?.let { viewers ->
-                                Text(
-                                    "視聴 $viewers",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
-                                )
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Icon(
+                                        Icons.Outlined.Visibility,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(13.dp),
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                    Text(
+                                        "$viewers",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                    )
+                                }
                             }
                         }
                     }
                     if (onTogglePin != null) {
-                        IconButton(onClick = onTogglePin, modifier = Modifier.size(32.dp)) {
+                        IconButton(onClick = onTogglePin, modifier = Modifier.size(34.dp)) {
                             Icon(
                                 if (isPinned) Icons.Filled.PushPin else Icons.Outlined.PushPin,
                                 contentDescription = null,
-                                tint = if (isPinned) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(18.dp),
+                                tint = if (isPinned) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                                modifier = Modifier.size(19.dp),
                             )
                         }
                     }
-                    Icon(
-                        Icons.Default.PlayArrow,
-                        stringResource(R.string.video_play),
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(20.dp),
-                    )
                 }
                 DecoratedProgramText(
                     text = present?.let { decorateLiveProgramTitle(it.title, it, channel.hasPaidProgram) }
                         ?: stringResource(R.string.appstrings_program_info_none),
                     modifier = Modifier.padding(top = 8.dp),
                     style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Medium,
-                    minLines = 2,
+                    fontWeight = FontWeight.SemiBold,
+                    minLines = if (showNext) 1 else 2,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -264,7 +348,7 @@ internal fun LiveChannelCard(
                     Text(
                         timeRange,
                         modifier = Modifier.padding(top = 2.dp),
-                        style = MaterialTheme.typography.bodySmall,
+                        style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                     )
@@ -274,26 +358,58 @@ internal fun LiveChannelCard(
                         present.description,
                         modifier = Modifier.padding(top = 4.dp),
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f),
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
                 if (showNext && following != null) {
-                    DecoratedProgramText(
-                        text = "NEXT: ${decorateLiveProgramTitle(following.title, following, channel.hasPaidProgram)}",
-                        modifier = Modifier.padding(top = 4.dp),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    ) {
+                        Surface(
+                            shape = RoundedCornerShape(3.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant,
+                        ) {
+                            Text(
+                                "NEXT",
+                                fontSize = 9.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp),
+                            )
+                        }
+                        Icon(
+                            Icons.Default.PlayArrow,
+                            contentDescription = null,
+                            modifier = Modifier.size(13.dp),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        DecoratedProgramText(
+                            text = decorateLiveProgramTitle(following.title, following, channel.hasPaidProgram),
+                            modifier = Modifier.weight(1f),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        if (nextTimeRange.isNotEmpty()) {
+                            Text(
+                                nextTimeRange.substringBefore(" -"),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
+                                maxLines = 1,
+                            )
+                        }
+                    }
                 }
             }
             LinearProgressIndicator(
                 progress = { progress },
-                modifier = Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(bottomStart = 12.dp, bottomEnd = 12.dp)),
-                trackColor = MaterialTheme.colorScheme.surfaceVariant,
+                modifier = Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(bottomStart = 10.dp, bottomEnd = 10.dp)),
+                trackColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
             )
         }
     }

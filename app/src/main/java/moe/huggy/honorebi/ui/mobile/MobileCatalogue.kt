@@ -114,7 +114,7 @@ internal fun MobileCatalogue(
         }
         if (live && filterOptions.size > 1) {
             val pagerState = rememberSyncedPagerState(filterOptions.size, clampedIndex) { selectedTypeIndex = it }
-            ChoiceStrip(filterOptions, pagerState.currentPage) { selectedTypeIndex = it }
+            WebTabStrip(filterOptions, pagerState.currentPage) { selectedTypeIndex = it }
             HorizontalPager(
                 state = pagerState,
                 modifier = Modifier.weight(1f).fillMaxWidth(),

@@ -42,7 +42,7 @@ internal fun MobileLibrary(caps: BackendCapabilities, settings: SettingsViewMode
     Column(Modifier.fillMaxSize()) {
         if (caps.jellyfin) {
             val pagerState = rememberSyncedPagerState(2, if (jellyfin) 0 else 1) { jellyfin = it == 0 }
-            ChoiceStrip(listOf("Jellyfin", "SMB"), pagerState.currentPage) { jellyfin = it == 0 }
+            WebTabStrip(listOf("Jellyfin", "SMB"), pagerState.currentPage) { jellyfin = it == 0 }
             HorizontalPager(
                 state = pagerState,
                 modifier = Modifier.weight(1f).fillMaxWidth(),

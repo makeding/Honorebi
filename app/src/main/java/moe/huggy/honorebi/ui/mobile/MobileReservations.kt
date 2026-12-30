@@ -70,7 +70,7 @@ internal fun MobileReservations(
     )
     Column(Modifier.fillMaxSize()) {
         val pagerState = rememberSyncedPagerState(labels.size, tab) { tab = it }
-        ChoiceStrip(labels, pagerState.currentPage) { tab = it }
+        WebTabStrip(labels, pagerState.currentPage) { tab = it }
         if (pending || busy || rankLoading) LinearProgressIndicator(Modifier.fillMaxWidth())
         HorizontalPager(
             state = pagerState,
@@ -97,9 +97,8 @@ internal fun MobileReservations(
                     val isConflict = item.recordingAvailability in listOf("Partial", "Partially", "None", "Unavailable")
                     Surface(
                         onClick = { vm.refreshReserveItem(item.id) { current -> editing = current ?: item } },
-                        shape = RoundedCornerShape(10.dp),
+                        shape = RoundedCornerShape(8.dp),
                         color = MaterialTheme.colorScheme.surfaceContainer,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
                     ) {
                         Row(
                             Modifier.fillMaxWidth().padding(12.dp),
@@ -184,9 +183,8 @@ internal fun MobileReservations(
                 1 -> items(rules, key = { it.id }) { entry ->
                     Surface(
                         onClick = { rule = entry },
-                        shape = RoundedCornerShape(10.dp),
+                        shape = RoundedCornerShape(8.dp),
                         color = MaterialTheme.colorScheme.surfaceContainer,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
                     ) {
                         Row(
                             Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
