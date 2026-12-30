@@ -173,6 +173,10 @@ internal fun MobilePlaybackLayout(
         }
         if (mini || osPip) {
             settingsHost.close()
+            if (osPip && !audio) {
+                // Returning from OS PiP in portrait should restore normal portrait layout instead of portrait fullscreen.
+                tallExpanded = false
+            }
             activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
         }
     }
