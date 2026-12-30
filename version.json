@@ -1,22 +1,22 @@
 {
-  "versionCode": 70,
-  "versionName": "1.4.2-huggy",
-  "releaseNotes": "Honorebi 1.4.2。プロフィール選択画面表示中に更新ダイアログが背面で開いてフォーカスを取得できない不具合を修正し、ホーム／タブ切替のレンダリング待機間隔（デバウンス）を 400ms に調整しました。",
-  "apkUrl": "https://github.com/makeding/Honorebi/releases/download/v1.4.2-huggy/app-universal-release.apk",
+  "versionCode": 73,
+  "versionName": "2.0.0-huggy",
+  "releaseNotes": "あけましておめでとうございます！新年特別版（先行公開）のため十分なテストができていない箇所もありますが、不具合を見つけたらぜひお知らせください。Honorebi 2.0.0 \"Satogaeri\" では、スマホ・タブレット単体で視聴できるモバイルモード（全画面の放射状チャンネル／シリーズ切替、画面ロック、モバイル専用データ放送リモコン、アプリ内 OTA 更新対応）、ケーブル 1 本で実家や旅先のテレビへ映してスマホをリモコン化できる外付けディスプレイモード、録画のオフライン保存＆ローカル再生、EPGStation 連携、BS4K/BS8K 非対応端末での自動トランスコード切替に対応しました。",
+  "apkUrl": "https://github.com/makeding/Honorebi/releases/download/v2.0.0-huggy/app-universal-release.apk",
   "apkUrls": {
-    "arm64-v8a": "https://github.com/makeding/Honorebi/releases/download/v1.4.2-huggy/app-arm64-v8a-release.apk",
-    "armeabi-v7a": "https://github.com/makeding/Honorebi/releases/download/v1.4.2-huggy/app-armeabi-v7a-release.apk",
-    "x86_64": "https://github.com/makeding/Honorebi/releases/download/v1.4.2-huggy/app-x86_64-release.apk"
+    "arm64-v8a": "https://github.com/makeding/Honorebi/releases/download/v2.0.0-huggy/app-arm64-v8a-release.apk",
+    "armeabi-v7a": "https://github.com/makeding/Honorebi/releases/download/v2.0.0-huggy/app-armeabi-v7a-release.apk",
+    "x86_64": "https://github.com/makeding/Honorebi/releases/download/v2.0.0-huggy/app-x86_64-release.apk"
   },
   "beta": {
-    "versionCode": 72,
-    "versionName": "2.0.0-beta2-huggy",
-    "releaseNotes": "Honorebi 2.0.0 beta2 \"Satogaeri\"。モバイル版の全画面プレイヤー操作（放射状チャンネル／シリーズ切替、画面ロック、ジェスチャー・セーフエリア調整、専用データ放送リモコン）とアプリ情報・OTA 更新画面を追加し、BS4K/BS8K デコード非対応端末での自動トランスコード切替にも対応しました。",
-    "apkUrl": "https://github.com/makeding/Honorebi/releases/download/v2.0.0-beta2-huggy/app-universal-release.apk",
+    "versionCode": 73,
+    "versionName": "2.0.0-huggy",
+    "releaseNotes": "あけましておめでとうございます！新年特別版（先行公開）のため十分なテストができていない箇所もありますが、不具合を見つけたらぜひお知らせください。Honorebi 2.0.0 \"Satogaeri\" 正式版です。モバイルモード（全画面放射状チャンネル／シリーズ切替、画面ロック、専用データ放送リモコン、OTA 更新）、外付けディスプレイモード、オフライン保存＆ローカル再生、EPGStation 連携、BS4K/BS8K 自動トランスコード切替に対応しました。",
+    "apkUrl": "https://github.com/makeding/Honorebi/releases/download/v2.0.0-huggy/app-universal-release.apk",
     "apkUrls": {
-      "arm64-v8a": "https://github.com/makeding/Honorebi/releases/download/v2.0.0-beta2-huggy/app-arm64-v8a-release.apk",
-      "armeabi-v7a": "https://github.com/makeding/Honorebi/releases/download/v2.0.0-beta2-huggy/app-armeabi-v7a-release.apk",
-      "x86_64": "https://github.com/makeding/Honorebi/releases/download/v2.0.0-beta2-huggy/app-x86_64-release.apk"
+      "arm64-v8a": "https://github.com/makeding/Honorebi/releases/download/v2.0.0-huggy/app-arm64-v8a-release.apk",
+      "armeabi-v7a": "https://github.com/makeding/Honorebi/releases/download/v2.0.0-huggy/app-armeabi-v7a-release.apk",
+      "x86_64": "https://github.com/makeding/Honorebi/releases/download/v2.0.0-huggy/app-x86_64-release.apk"
     }
   }
 }
