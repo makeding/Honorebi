@@ -74,61 +74,71 @@ class AppUpdater @Inject constructor(
     val updateState: StateFlow<UpdateState> = _updateState.asStateFlow()
 
     // ★ 修正: 引数に receiveBetaUpdates フラグを追加し、デフォルトは false (Stable) とする
-    suspend fun checkForUpdates(receiveBetaUpdates: Boolean = false, userInitiated: Boolean = false) = withContext(Dispatchers.IO) {
-        if (!checkMutex.tryLock()) return@withContext
+    suspend fun checkForUpdates(receiveBetaUpdates: Boolean = false, userInitiated: Boolean = false): Boolean = withContext(Dispatchers.IO) {
+        if (!checkMutex.tryLock()) return@withContext true
         try {
-            if (isInstallPending()) return@withContext
+            if (isInstallPending()) return@withContext true
             val previousState = _updateState.value
             if (!userInitiated && previousState is UpdateState.Error && previousState.installationFailure) {
-                return@withContext
+                return@withContext true
             }
             if (!userInitiated && isAutoCheckInCooldown(receiveBetaUpdates)) {
-                return@withContext
+                return@withContext true
             }
             if (userInitiated && previousState is UpdateState.Error) clearFailedInstall()
             installPreferences.edit().remove("error").remove("result").apply()
             _updateState.value = UpdateState.Checking
             val request = Request.Builder().url(versionJsonUrl).build()
-            val response = client.newCall(request).execute()
+            client.newCall(request).execute().use { response ->
+                if (response.isSuccessful) {
+                    val jsonString = response.body?.string()
+                    if (jsonString == null) {
+                        _updateState.value = UpdateState.Error(context.getString(R.string.updater_check_failed))
+                        return@withContext false
+                    }
+                    val rootJson = JSONObject(jsonString)
 
-            if (response.isSuccessful) {
-                val jsonString = response.body?.string() ?: return@withContext
-                val rootJson = JSONObject(jsonString)
+                    // ★ 修正: ベータ版の受信が有効で、かつJSON内に "beta" オブジェクトが定義されていればそちらをパースする
+                    val targetJson = if (receiveBetaUpdates && rootJson.has("beta")) {
+                        rootJson.getJSONObject("beta")
+                    } else {
+                        rootJson
+                    }
 
-                // ★ 修正: ベータ版の受信が有効で、かつJSON内に "beta" オブジェクトが定義されていればそちらをパースする
-                val targetJson = if (receiveBetaUpdates && rootJson.has("beta")) {
-                    rootJson.getJSONObject("beta")
+                    val latestVersionCode = targetJson.getInt("versionCode")
+                    val latestVersionName = targetJson.getString("versionName")
+                    val releaseNotes = targetJson.getString("releaseNotes")
+                    val abiUrls = targetJson.optJSONObject("apkUrls")
+                    val apkUrl = UpdateApkSelector.select(
+                        supportedAbis = Build.SUPPORTED_ABIS.toList(),
+                        abiUrls = abiUrls?.let { urls ->
+                            urls.keys().asSequence().associateWith { urls.optString(it) }
+                        }.orEmpty(),
+                        universalUrl = targetJson.getString("apkUrl")
+                    )
+
+                    val currentVersionCode = getCurrentVersionCode()
+
+                    if (latestVersionCode > currentVersionCode) {
+                        _updateState.value =
+                            UpdateState.UpdateAvailable(latestVersionName, releaseNotes, apkUrl, userInitiated)
+                    } else {
+                        _updateState.value = UpdateState.UpToDate
+                    }
+                    recordSuccessfulCheck(receiveBetaUpdates)
+                    true
                 } else {
-                    rootJson
+                    _updateState.value = UpdateState.Error(context.getString(R.string.updater_check_failed))
+                    false
                 }
-
-                val latestVersionCode = targetJson.getInt("versionCode")
-                val latestVersionName = targetJson.getString("versionName")
-                val releaseNotes = targetJson.getString("releaseNotes")
-                val abiUrls = targetJson.optJSONObject("apkUrls")
-                val apkUrl = UpdateApkSelector.select(
-                    supportedAbis = Build.SUPPORTED_ABIS.toList(),
-                    abiUrls = abiUrls?.let { urls ->
-                        urls.keys().asSequence().associateWith { urls.optString(it) }
-                    }.orEmpty(),
-                    universalUrl = targetJson.getString("apkUrl")
-                )
-
-                val currentVersionCode = getCurrentVersionCode()
-
-                if (latestVersionCode > currentVersionCode) {
-                    _updateState.value =
-                        UpdateState.UpdateAvailable(latestVersionName, releaseNotes, apkUrl, userInitiated)
-                } else {
-                    _updateState.value = UpdateState.UpToDate
-                }
-                recordSuccessfulCheck(receiveBetaUpdates)
-            } else {
-                _updateState.value = UpdateState.Error(context.getString(R.string.updater_check_failed))
             }
+        } catch (e: CancellationException) {
+            _updateState.compareAndSet(UpdateState.Checking, UpdateState.Idle)
+            throw e
         } catch (e: Exception) {
             Log.e("AppUpdater", "Update check failed", e)
             _updateState.value = UpdateState.Error(context.getString(R.string.updater_network_error))
+            false
         } finally {
             checkMutex.unlock()
         }

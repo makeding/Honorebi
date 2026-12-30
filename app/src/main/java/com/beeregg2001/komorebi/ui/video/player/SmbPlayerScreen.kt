@@ -919,6 +919,19 @@ private fun SmbPlayerContent(
             ) {
                 if (server != null && durationMs > 0L) value = chaptersVm.loadChaptersForSmbItem(item, server, durationMs / 1000.0)
             }
+            val (audioOptions, currentAudioLabel) = moe.huggy.honorebi.ui.mobile.rememberMobileAudioTrackOptions(player)
+            val subtitleOptions = allSmbSubtitleTracks.map { track ->
+                moe.huggy.honorebi.ui.mobile.MobileSettingsOption(
+                    id = "smb_sub_${track.id}",
+                    label = track.label,
+                    selected = state.isSubtitleEnabled && selectedSmbSubtitleId == track.id,
+                    onSelect = {
+                        selectedSmbSubtitleId = track.id
+                        state.isSubtitleEnabled = true
+                        settingsViewModel.updateSmbSubtitleEnabled(true)
+                    },
+                )
+            }
             moe.huggy.honorebi.ui.mobile.MobilePlayerControls(
                 mode = mobile, player = player, title = displayMetadata.title,
                 buffering = buffering || sourceRequest is PlaybackSourceRequest.Pending,
@@ -933,30 +946,29 @@ private fun SmbPlayerContent(
                     player.prepare()
                     player.playWhenReady = true
                 },
+                speed = state.currentSpeed,
+                changeSpeed = { speed ->
+                    state.currentSpeed = speed
+                    player.setPlaybackSpeed(speed)
+                    settingsViewModel.updateVideoPlaybackSpeed(speed)
+                },
                 subtitles = state.isSubtitleEnabled, toggleSubtitles = {
                     state.isSubtitleEnabled = !state.isSubtitleEnabled
                     settingsViewModel.updateSmbSubtitleEnabled(state.isSubtitleEnabled)
                 },
                 durationMs = durationMs, position = { currentPositionMs(player, positionMs) },
                 seek = { player.seekTo(smbSeekTarget(it, durationMs)) },
-                more = { close ->
-                    moe.huggy.honorebi.ui.mobile.MobileMediaTools(
-                        player, state.currentSpeed, { speed ->
-                            state.currentSpeed = speed
-                            player.setPlaybackSpeed(speed)
-                            settingsViewModel.updateVideoPlaybackSpeed(speed)
-                        },
-                        allSmbSubtitleTracks.map { it.label },
-                        close = close,
-                        onSubtitle = { index ->
-                            selectedSmbSubtitleId = allSmbSubtitleTracks[index].id
-                            state.isSubtitleEnabled = true
-                            settingsViewModel.updateSmbSubtitleEnabled(true)
-                        },
-                        chapters = mobileChapters,
-                        next = nextEpisodeItem?.let { playNextEpisodeNow },
-                    )
-                },
+                settings = moe.huggy.honorebi.ui.mobile.MobilePlayerSettingsConfig(
+                    audioOptions = audioOptions,
+                    currentAudioLabel = currentAudioLabel,
+                    subtitleOptions = subtitleOptions,
+                    currentSubtitleLabel = subtitleOptions.firstOrNull { it.selected }?.label,
+                    crop = state.crop,
+                    onPiP = onPiPRequested,
+                    chapters = mobileChapters,
+                    onSelectChapter = { player.seekTo(smbSeekTarget(it, durationMs)) },
+                    onNextEpisode = nextEpisodeItem?.let { playNextEpisodeNow },
+                ),
             )
             return@Box
         }

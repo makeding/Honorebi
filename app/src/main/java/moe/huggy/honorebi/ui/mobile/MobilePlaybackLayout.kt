@@ -4,20 +4,32 @@ import android.content.pm.ActivityInfo
 import android.graphics.Rect
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalView
@@ -26,6 +38,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
+import androidx.compose.ui.zIndex
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -83,7 +96,17 @@ internal fun MobilePlaybackLayout(
         MobileWatchState()
     }
     val panel = remember(target::class) { MobilePanelState() }
+    val settingsHost = remember { MobileSettingsHostState() }
     val timeline = remember(channel?.programPresent) { LiveProgramTimeline.from(channel?.programPresent) }
+    LaunchedEffect(
+        channel?.id,
+        program?.id,
+        playback.smbPlayback?.item?.path,
+        playback.jellyfinPlayback?.item?.id,
+        (target as? PlaybackTarget.LocalFile)?.recording,
+    ) {
+        settingsHost.close()
+    }
     // PiP also resizes the Activity. Keep explicit choices in the two app layouts independent.
     var wideExpanded by remember { mutableStateOf(true) }
     var tallExpanded by remember { mutableStateOf(false) }
@@ -123,6 +146,7 @@ internal fun MobilePlaybackLayout(
     }
     LaunchedEffect(mini, osPip) {
         if (mini || osPip) {
+            settingsHost.close()
             activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
         }
     }
@@ -221,6 +245,7 @@ internal fun MobilePlaybackLayout(
         val mode = MobilePlayerMode(
             commentBasePx = with(density) { fontSize.toPx() },
             cast = cast, watch = watch, timeline = timeline,
+            settingsHost = settingsHost,
             fullScreen = full, mini = mini, osPip = osPip,
             channelLogoUrl = resolvedLogoUrl,
             channelIsIptv = channelIsIptv,
@@ -316,10 +341,27 @@ internal fun MobilePlaybackLayout(
                     start = if (split) normalWidth else 0.dp,
                     top = if (split) 0.dp else normalHeight,
                 )
-            MobileWatchPanel(
-                panelModifier, panel, watch, target, channel, grouped, logos, channels, timeFormat,
-                canReserve, playback, onRecording,
-            )
+            Box(panelModifier) {
+                MobileWatchPanel(
+                    Modifier.fillMaxSize(), panel, watch, target, channel, grouped, logos, channels, timeFormat,
+                    canReserve, playback, onRecording,
+                )
+                AnimatedVisibility(
+                    visible = settingsHost.isOpen && settingsHost.config != null,
+                    enter = fadeIn(tween(150)) + slideInVertically(tween(180)) { it / 8 },
+                    exit = fadeOut(tween(140)) + slideOutVertically(tween(160)) { it / 8 },
+                    modifier = Modifier.fillMaxSize(),
+                ) {
+                    settingsHost.config?.let { cfg ->
+                        MobilePlayerSettingsPanel(
+                            config = cfg,
+                            isOverlayDark = false,
+                            onClose = { settingsHost.close() },
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
+                }
+            }
         }
         // Always one composition site for the media host, even during rotation and PiP.
         val shape = RoundedCornerShape(cornerRadius)
@@ -347,6 +389,61 @@ internal fun MobilePlaybackLayout(
                 .then(if (full && !audio) Modifier else Modifier.consumeWindowInsets(inset))
         ) {
             CompositionLocalProvider(LocalMobilePlayer provides mode) { player() }
+            if (full && !mini && !osPip) {
+                val showDrawer = settingsHost.isOpen && settingsHost.config != null
+                AnimatedVisibility(
+                    visible = showDrawer,
+                    enter = fadeIn(tween(160)),
+                    exit = fadeOut(tween(160)),
+                    modifier = Modifier.fillMaxSize().zIndex(20f),
+                ) {
+                    Box(
+                        Modifier
+                            .fillMaxSize()
+                            .background(Color.Black.copy(alpha = 0.28f))
+                            .pointerInput(Unit) {
+                                detectTapGestures { settingsHost.close() }
+                            }
+                    )
+                }
+                AnimatedVisibility(
+                    visible = showDrawer,
+                    enter = slideInHorizontally(tween(200)) { it } + fadeIn(tween(150)),
+                    exit = slideOutHorizontally(tween(180)) { it } + fadeOut(tween(140)),
+                    modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight().zIndex(21f),
+                ) {
+                    settingsHost.config?.let { cfg ->
+                        val drawerWidth = minOf(this@BoxWithConstraints.maxWidth * 0.44f, 340.dp).coerceAtLeast(280.dp)
+                        Box(
+                            Modifier
+                                .width(drawerWidth)
+                                .fillMaxHeight()
+                                .pointerInput(Unit) {
+                                    var dragX = 0f
+                                    detectHorizontalDragGestures(
+                                        onDragStart = { dragX = 0f },
+                                        onHorizontalDrag = { _, dragAmount -> dragX += dragAmount },
+                                        onDragEnd = { if (dragX > 56.dp.toPx()) settingsHost.close() },
+                                    )
+                                }
+                        ) {
+                            MobilePlayerSettingsPanel(
+                                config = cfg,
+                                isOverlayDark = true,
+                                onClose = { settingsHost.close() },
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                            Box(
+                                Modifier
+                                    .align(Alignment.CenterStart)
+                                    .fillMaxHeight()
+                                    .width(1.dp)
+                                    .background(Color.White.copy(alpha = 0.12f))
+                            )
+                        }
+                    }
+                }
+            }
         }
     }
     if (channel != null) {

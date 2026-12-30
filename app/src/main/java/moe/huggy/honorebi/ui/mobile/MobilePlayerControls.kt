@@ -82,6 +82,7 @@ import kotlin.math.roundToInt
 internal class MobilePlayerMode(
     val watch: MobileWatchState,
     val timeline: LiveProgramTimeline?,
+    val settingsHost: MobileSettingsHostState,
     val fullScreen: Boolean,
     val mini: Boolean,
     val osPip: Boolean,
@@ -125,7 +126,7 @@ internal fun MobilePlayerControls(
     toggleAudio: (() -> Unit)? = null,
     speed: Float? = null,
     changeSpeed: ((Float) -> Unit)? = null,
-    more: (@Composable (() -> Unit) -> Unit)? = null,
+    settings: MobilePlayerSettingsConfig = MobilePlayerSettingsConfig(),
     previous: (() -> Unit)? = null,
     next: (() -> Unit)? = null,
     durationMs: Long = 0L,
@@ -152,7 +153,40 @@ internal fun MobilePlayerControls(
         }
     }
     var visible by remember(player, mode.mini, mode.fullScreen) { mutableStateOf(!mode.mini) }
-    var menu by remember(mode.mini) { mutableStateOf(false) }
+    val menuOpen = mode.settingsHost.isOpen
+    val effectiveSettings = settings.copy(
+        subtitles = subtitles,
+        toggleSubtitles = settings.toggleSubtitles ?: toggleSubtitles,
+        comments = comments,
+        toggleComments = settings.toggleComments ?: toggleComments,
+        audio = settings.audio ?: audio,
+        toggleAudio = settings.toggleAudio ?: toggleAudio,
+        speed = settings.speed ?: speed,
+        changeSpeed = settings.changeSpeed ?: changeSpeed,
+        qualities = settings.qualities.ifEmpty { qualities },
+        quality = settings.quality ?: quality,
+        selectQuality = settings.selectQuality ?: selectQuality,
+    )
+    SideEffect {
+        mode.settingsHost.config = effectiveSettings
+    }
+    DisposableEffect(mode.settingsHost) {
+        onDispose {
+            if (mode.settingsHost.config === effectiveSettings) {
+                mode.settingsHost.config = null
+            }
+        }
+    }
+    fun openSettings() {
+        if (mode.mini) {
+            mode.expand()
+            mode.settingsHost.isOpen = true
+        } else {
+            val next = !mode.settingsHost.isOpen
+            mode.settingsHost.isOpen = next
+            if (next && mode.fullScreen) visible = false
+        }
+    }
     var dragging by remember(player) { mutableStateOf(false) }
     var interaction by remember { mutableIntStateOf(0) }
     val canSeek = seek != null && durationMs > 0L
@@ -203,8 +237,8 @@ internal fun MobilePlayerControls(
     val currentEdgeRight by rememberUpdatedState(edgeRightPx)
     val currentEdgeTop by rememberUpdatedState(edgeTopPx)
     val currentEdgeBottom by rememberUpdatedState(edgeBottomPx)
-    LaunchedEffect(visible, playing, buffering, dragging, menu, interaction, mode.mini, mode.fullScreen) {
-        if (visible && playing && !buffering && !dragging && !menu) {
+    LaunchedEffect(visible, playing, buffering, dragging, menuOpen, interaction, mode.mini, mode.fullScreen) {
+        if (visible && playing && !buffering && !dragging && !menuOpen) {
             delay(3000)
             visible = false
         }
@@ -554,7 +588,7 @@ internal fun MobilePlayerControls(
                     Control(
                         Icons.Outlined.Settings,
                         R.string.player_settings,
-                        { menu = true },
+                        ::openSettings,
                         iconSize = 20.dp,
                         buttonSize = 36.dp,
                         modifier = Modifier.align(Alignment.TopStart).padding(4.dp),
@@ -667,7 +701,7 @@ internal fun MobilePlayerControls(
                             Control(Icons.Default.ClosedCaption, R.string.player_subtitles, {
                                 toggleSubtitles(); interaction++
                             }, active = subtitles, iconSize = 22.dp)
-                            Control(Icons.Default.Settings, R.string.player_settings, { menu = true })
+                            Control(Icons.Default.Settings, R.string.player_settings, ::openSettings)
                             FullscreenClockText(Modifier.padding(horizontal = 6.dp))
                         }
                         mode.cast?.let { send -> Control(Icons.Default.Cast, R.string.mobile_send, { send(position()) }) }
@@ -702,7 +736,7 @@ internal fun MobilePlayerControls(
                             Control(Icons.Default.ClosedCaption, R.string.player_subtitles, {
                                 toggleSubtitles(); interaction++
                             }, active = subtitles, iconSize = 22.dp)
-                            Control(Icons.Default.Settings, R.string.player_settings, { menu = true })
+                            Control(Icons.Default.Settings, R.string.player_settings, ::openSettings)
                         }
                         Control(
                             if (mode.fullScreen) Icons.Default.FullscreenExit else Icons.Default.Fullscreen,
@@ -712,50 +746,6 @@ internal fun MobilePlayerControls(
                     }
                     if (goLive != null) PlaybackProgress(mode.timeline, 0L, position)
                 }
-            }
-        }
-    }
-    if (menu) {
-        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-        val scrollState = rememberScrollState()
-        val sortedSpeeds = remember { PLAYBACK_SPEEDS.sorted() }
-        val sheetScrollConnection = rememberBottomSheetScrollConnection { scrollState.value == 0 }
-        ModalBottomSheet(
-            onDismissRequest = { menu = false },
-            sheetState = sheetState,
-        ) {
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .nestedScroll(sheetScrollConnection)
-                    .verticalScroll(scrollState)
-                    .padding(horizontal = 20.dp)
-                    .padding(bottom = 20.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                Text(stringResource(R.string.player_settings), style = MaterialTheme.typography.titleLarge)
-                ToggleRow(stringResource(R.string.player_subtitles), subtitles) { toggleSubtitles() }
-                if (toggleComments != null) ToggleRow(stringResource(R.string.player_comments), comments) { toggleComments() }
-                if (audio != null && toggleAudio != null) {
-                    Row(Modifier.fillMaxWidth().clickable(onClick = toggleAudio).heightIn(min = 48.dp),
-                        verticalAlignment = Alignment.CenterVertically) {
-                        Text(stringResource(R.string.mobile_audio), Modifier.weight(1f))
-                        Text(stringResource(if (audio == AudioMode.MAIN) R.string.live_menu_main_audio else R.string.live_menu_secondary_audio),
-                            color = MaterialTheme.colorScheme.primary)
-                    }
-                }
-                if (speed != null && changeSpeed != null) MobileSpeedOptions(speed, changeSpeed, sortedSpeeds)
-                if (selectQuality != null && qualities.isNotEmpty()) {
-                    Text(stringResource(R.string.live_menu_quality), style = MaterialTheme.typography.titleMedium)
-                    qualities.forEach { option ->
-                        Row(Modifier.fillMaxWidth().clickable { menu = false; selectQuality(option) }.heightIn(min = 48.dp),
-                            verticalAlignment = Alignment.CenterVertically) {
-                            Text(option.label, Modifier.weight(1f))
-                            if (quality?.value == option.value) Icon(Icons.Default.Check, null, tint = MaterialTheme.colorScheme.primary)
-                        }
-                    }
-                }
-                more?.invoke { menu = false }
             }
         }
     }

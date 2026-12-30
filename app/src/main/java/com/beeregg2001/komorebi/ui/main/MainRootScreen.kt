@@ -21,6 +21,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -272,10 +273,14 @@ fun MainRootScreen(
     }
 
     var pendingPhysicalNetworkRecovery by remember { mutableStateOf(false) }
+    var physicalRecoveryGeneration by remember { mutableIntStateOf(0) }
     val networkConnectionStatus by rememberNetworkConnectionStatus(
         awake = appWakeState.isAwake,
         wakeGeneration = appWakeState.generation,
-        onPhysicalNetworkRestored = { pendingPhysicalNetworkRecovery = true },
+        onPhysicalNetworkRestored = {
+            pendingPhysicalNetworkRecovery = true
+            physicalRecoveryGeneration++
+        },
     )
     val isNetworkAvailable = networkConnectionStatus.isAvailable
     val watchHistory by homeViewModel.watchHistory.collectAsStateWithLifecycle()
@@ -473,6 +478,7 @@ fun MainRootScreen(
         isEpgReady = isEpgReady,
         isNetworkAvailable = isNetworkAvailable,
         physicalRecoveryPending = pendingPhysicalNetworkRecovery,
+        physicalRecoveryGeneration = physicalRecoveryGeneration,
         onPhysicalRecoveryConsumed = { pendingPhysicalNetworkRecovery = false },
         hideAppsTab = hideAppsTab,
         shouldAutoShowUpgradeTour = shouldAutoShowUpgradeTour,

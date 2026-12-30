@@ -6,6 +6,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -93,6 +94,7 @@ internal fun MainRootStartupEffects(
     isEpgReady: Boolean,
     isNetworkAvailable: Boolean,
     physicalRecoveryPending: Boolean,
+    physicalRecoveryGeneration: Int,
     onPhysicalRecoveryConsumed: () -> Unit,
     hideAppsTab: Boolean,
     shouldAutoShowUpgradeTour: Boolean,
@@ -409,19 +411,48 @@ internal fun MainRootStartupEffects(
         }
     }
 
-    val latestStartupUpdateGate by rememberUpdatedState(startupUpdateGateReady)
-    var lastUpdateWakeGeneration by remember { mutableStateOf<Int?>(null) }
+    var lastNhkExpiryWakeGeneration by remember { mutableStateOf<Int?>(null) }
     LaunchedEffect(appWakeState.isAwake, appWakeState.generation) {
-        if (appWakeState.isAwake && lastUpdateWakeGeneration != appWakeState.generation) {
+        if (appWakeState.isAwake && lastNhkExpiryWakeGeneration != appWakeState.generation) {
+            lastNhkExpiryWakeGeneration = appWakeState.generation
             settingsViewModel.nhkExclusionRepository.refreshExpiry()
-            if (appWakeState.generation > 0) {
-                lastUpdateWakeGeneration = appWakeState.generation
-                homeViewModel.checkForUpdatesAutomatically()
-            } else {
-                snapshotFlow { latestStartupUpdateGate }.first { it }
-                delay(5_000)
-                lastUpdateWakeGeneration = appWakeState.generation
-                homeViewModel.checkForUpdatesAutomatically()
+        }
+    }
+
+    val latestStartupUpdateGate by rememberUpdatedState(startupUpdateGateReady)
+    var completedUpdateWakeGeneration by remember { mutableStateOf<Int?>(null) }
+    var sawOfflineForUpdateWakeGeneration by remember { mutableStateOf<Int?>(null) }
+    var lastHandledPhysicalRecoveryGeneration by remember { mutableIntStateOf(physicalRecoveryGeneration) }
+    LaunchedEffect(
+        appWakeState.isAwake,
+        appWakeState.generation,
+        isNetworkAvailable,
+        physicalRecoveryGeneration,
+    ) {
+        val generation = appWakeState.generation
+        if (!isNetworkAvailable) {
+            sawOfflineForUpdateWakeGeneration = generation
+            lastHandledPhysicalRecoveryGeneration = physicalRecoveryGeneration
+            return@LaunchedEffect
+        }
+        if (!appWakeState.isAwake || completedUpdateWakeGeneration == generation) {
+            lastHandledPhysicalRecoveryGeneration = physicalRecoveryGeneration
+            return@LaunchedEffect
+        }
+        val isPhysicalRecovery = physicalRecoveryGeneration != lastHandledPhysicalRecoveryGeneration
+        lastHandledPhysicalRecoveryGeneration = physicalRecoveryGeneration
+        val isNetworkRecovery = sawOfflineForUpdateWakeGeneration == generation || isPhysicalRecovery
+        val succeeded = runAutomaticUpdateCheckWithRetry(
+            wakeGeneration = generation,
+            isNetworkRecovery = isNetworkRecovery,
+            waitForStartupGate = { snapshotFlow { latestStartupUpdateGate }.first { it } },
+            delayMillis = { delay(it) },
+            performCheck = { homeViewModel.checkForUpdatesAutomatically() },
+        )
+        if (succeeded) {
+            completedUpdateWakeGeneration = generation
+            if (sawOfflineForUpdateWakeGeneration == generation) {
+                sawOfflineForUpdateWakeGeneration = null
             }
         }
     }

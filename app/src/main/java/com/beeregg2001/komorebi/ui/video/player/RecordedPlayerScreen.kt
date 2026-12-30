@@ -1697,6 +1697,18 @@ internal fun RecordedPlayerScreen(
             if (mobile != null) {
                 val failed = sourceRequest as? PlaybackSourceRequest.Failed
                 mobile.watch.RecordingFeed(allComments, quickMenuSeriesPrograms, getEffectivePositionMs, performSeek)
+                val mobileSubtitleOptions = subtitleLanguages.map { lang ->
+                    moe.huggy.honorebi.ui.mobile.MobileSettingsOption(
+                        id = "sub_${lang.id}",
+                        label = stringResource(com.beeregg2001.komorebi.R.string.video_subtitle_language, lang.id, lang.displayName),
+                        selected = lang.id == currentSubtitleLanguageId,
+                        onSelect = {
+                            currentSubtitleLanguageId = lang.id
+                            vs.isSubtitleEnabled = true
+                        },
+                    )
+                }
+                val currentSubLang = subtitleLanguages.firstOrNull { it.id == currentSubtitleLanguageId } ?: subtitleLanguages.firstOrNull()
                 moe.huggy.honorebi.ui.mobile.MobilePlayerControls(
                     mode = mobile,
                     player = exoPlayer,
@@ -1725,6 +1737,37 @@ internal fun RecordedPlayerScreen(
                     position = getEffectivePositionMs,
                     durationMs = totalDurationForControls,
                     seek = performSeek,
+                    settings = moe.huggy.honorebi.ui.mobile.MobilePlayerSettingsConfig(
+                        subtitleOptions = mobileSubtitleOptions,
+                        currentSubtitleLabel = currentSubLang?.displayName,
+                        crop = vs.crop,
+                        cmSkipMode = cmSkipMode,
+                        onCmSkipToggle = toggleCmSkipMode,
+                        hdrModeLabel = if (showHdrRenderMode) {
+                            stringResource(
+                                if (hdrRenderMode == com.beeregg2001.komorebi.media.playback.HdrToneMapping.RENDER_MODE_SDR) com.beeregg2001.komorebi.R.string.video_sdr_conversion
+                                else com.beeregg2001.komorebi.R.string.video_hlg_unchanged
+                            )
+                        } else null,
+                        hdrActive = showHdrRenderMode && hdrRenderMode == com.beeregg2001.komorebi.media.playback.HdrToneMapping.RENDER_MODE_SDR,
+                        onHdrToggle = if (showHdrRenderMode) toggleHdrRenderMode else null,
+                        onCapture = triggerRecordedCapture,
+                        onPiP = onPiPRequested,
+                        sleepTimerLabel = sleepTimerState.formatLabel(context),
+                        onSleepTimer = sleepTimerManager?.let { manager ->
+                            {
+                                val next = manager.cyclePreset()
+                                val label = next.formatLabel(context)
+                                onShowToast(
+                                    if (label != null) context.getString(com.beeregg2001.komorebi.R.string.player_sleep_timer_set_toast, label)
+                                    else context.getString(com.beeregg2001.komorebi.R.string.player_sleep_timer_cancelled_toast)
+                                )
+                            }
+                        },
+                        dataBroadcastingAvailable = isDataBroadcastingAvailable,
+                        dataBroadcastingActive = isDataBroadcastingActive,
+                        onDataBroadcastingToggle = if (isDataBroadcastingAvailable) openDataBroadcasting else null,
+                    ),
                 )
                 return@controls
             }

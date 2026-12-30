@@ -51,7 +51,7 @@ class AppUpdaterAutomaticCheckTest {
         MockWebServer().use { server ->
             val updater = AppUpdater(context, server.url("/version.json").toString())
             server.enqueue(MockResponse().setResponseCode(503))
-            updater.checkForUpdates(receiveBetaUpdates = false)
+            assertFalse(updater.checkForUpdates(receiveBetaUpdates = false))
             val firstFailure = updater.updateState.value as UpdateState.Error
             assertFalse(firstFailure.installationFailure)
 
@@ -63,7 +63,7 @@ class AppUpdaterAutomaticCheckTest {
                   "apkUrl": "https://example.test/app-universal-release.apk"
                 }
             """.trimIndent()))
-            updater.checkForUpdates(receiveBetaUpdates = false)
+            assertTrue(updater.checkForUpdates(receiveBetaUpdates = false))
 
             assertEquals(
                 UpdateState.UpdateAvailable(
@@ -84,7 +84,7 @@ class AppUpdaterAutomaticCheckTest {
             val original = updater.updateState.value as UpdateState.Error
             assertTrue(original.installationFailure)
 
-            updater.checkForUpdates(receiveBetaUpdates = false)
+            assertTrue(updater.checkForUpdates(receiveBetaUpdates = false))
 
             assertEquals(original, updater.updateState.value)
             assertEquals(0, server.requestCount)
@@ -102,7 +102,7 @@ class AppUpdaterAutomaticCheckTest {
             assertEquals(1, server.requestCount)
 
             currentTimeMs += AppUpdater.AUTO_CHECK_INTERVAL_MS - 1L
-            updater.checkForUpdates(receiveBetaUpdates = false)
+            assertTrue(updater.checkForUpdates(receiveBetaUpdates = false))
             assertEquals(1, server.requestCount)
 
             currentTimeMs += 1L

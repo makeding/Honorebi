@@ -857,36 +857,46 @@ private fun JellyfinPlayerContent(
         }
 
         if (mobile != null) {
+            val (audioOptions, currentAudioLabel) = moe.huggy.honorebi.ui.mobile.rememberMobileAudioTrackOptions(player)
+            val subtitleOptions = textGroups.mapIndexed { index, group ->
+                val format = group.mediaTrackGroup.getFormat(0)
+                val label = format.label ?: format.language ?: (index + 1).toString()
+                moe.huggy.honorebi.ui.mobile.MobileSettingsOption(
+                    id = "jf_sub_$index",
+                    label = label,
+                    selected = state.isSubtitleEnabled && group.isSelected,
+                    onSelect = {
+                        subtitleCues = emptyList()
+                        state.isSubtitleEnabled = true
+                        player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+                            .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
+                            .setOverrideForType(TrackSelectionOverride(group.mediaTrackGroup, 0)).build()
+                    },
+                )
+            }
             moe.huggy.honorebi.ui.mobile.MobilePlayerControls(
                 mode = mobile, player = player, title = displayTitle, buffering = isResolving || isBuffering,
                 failure = activeError, retry = {
                     playerError = null
                     jellyfinPlayerViewModel.resolvePlayback(item, positionMs)
                 },
+                speed = state.currentSpeed,
+                changeSpeed = { speed ->
+                    state.currentSpeed = speed
+                    player.setPlaybackSpeed(speed)
+                    settingsViewModel.updateVideoPlaybackSpeed(speed)
+                },
                 subtitles = state.isSubtitleEnabled, toggleSubtitles = toggleSubtitleTrack,
                 durationMs = durationMs, position = { currentPositionMs(player, positionMs) },
                 seek = { player.seekTo(it) },
-                more = { close ->
-                    moe.huggy.honorebi.ui.mobile.MobileMediaTools(
-                        player, state.currentSpeed, { speed ->
-                            state.currentSpeed = speed
-                            player.setPlaybackSpeed(speed)
-                            settingsViewModel.updateVideoPlaybackSpeed(speed)
-                        },
-                        textGroups.mapIndexed { index, group ->
-                            val format = group.mediaTrackGroup.getFormat(0)
-                            format.label ?: format.language ?: (index + 1).toString()
-                        },
-                        close = close,
-                        onSubtitle = { index ->
-                            subtitleCues = emptyList()
-                            state.isSubtitleEnabled = true
-                            player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
-                                .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
-                                .setOverrideForType(TrackSelectionOverride(textGroups[index].mediaTrackGroup, 0)).build()
-                        },
-                    )
-                },
+                settings = moe.huggy.honorebi.ui.mobile.MobilePlayerSettingsConfig(
+                    audioOptions = audioOptions,
+                    currentAudioLabel = currentAudioLabel,
+                    subtitleOptions = subtitleOptions,
+                    currentSubtitleLabel = subtitleOptions.firstOrNull { it.selected }?.label,
+                    crop = state.crop,
+                    onPiP = onPiPRequested,
+                ),
             )
             return@Box
         }

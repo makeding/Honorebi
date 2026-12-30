@@ -1095,6 +1095,85 @@ fun LivePlayerScreen(
                 channelId = currentChannelItem.id,
                 onPostComment = liveSession::postLiveComment,
             )
+            val edcbDirectLabel = uiContext.getString(R.string.live_menu_edcb_direct)
+            val edcbTranscodeLabel = uiContext.getString(R.string.live_menu_edcb_transcode)
+            val activeSourceLabel = when {
+                isTifChannel -> "TIF"
+                ps.currentStreamSource == StreamSource.EDCB && ps.isEdcbDirect -> edcbDirectLabel
+                ps.currentStreamSource == StreamSource.EDCB && !ps.isEdcbDirect -> edcbTranscodeLabel
+                ps.currentStreamSource == StreamSource.EPGSTATION -> "EPGStation"
+                ps.currentStreamSource == StreamSource.MIRAKURUN -> "Mirakurun"
+                else -> "KonomiTV"
+            }
+            val mobileSourceOptions = buildList {
+                if (hasTifSource) {
+                    add(moe.huggy.honorebi.ui.mobile.MobileSettingsOption("tif", "TIF", selected = isTifChannel) {
+                        isTifChannel = true
+                    })
+                }
+                if (availableSources.contains(StreamSource.KONOMITV)) {
+                    add(moe.huggy.honorebi.ui.mobile.MobileSettingsOption("konomitv", "KonomiTV", selected = !isTifChannel && ps.currentStreamSource == StreamSource.KONOMITV) {
+                        isTifChannel = false
+                        ps.currentStreamSource = StreamSource.KONOMITV
+                        ps.isEdcbDirect = false
+                    })
+                }
+                if (availableSources.contains(StreamSource.EDCB)) {
+                    if (mainBackendType == "EDCB") {
+                        add(moe.huggy.honorebi.ui.mobile.MobileSettingsOption("edcb_transcode", edcbTranscodeLabel, selected = !isTifChannel && ps.currentStreamSource == StreamSource.EDCB && !ps.isEdcbDirect) {
+                            isTifChannel = false
+                            ps.currentStreamSource = StreamSource.EDCB
+                            ps.isEdcbDirect = false
+                        })
+                    }
+                    add(moe.huggy.honorebi.ui.mobile.MobileSettingsOption("edcb_direct", edcbDirectLabel, selected = !isTifChannel && ps.currentStreamSource == StreamSource.EDCB && ps.isEdcbDirect) {
+                        isTifChannel = false
+                        ps.currentStreamSource = StreamSource.EDCB
+                        ps.isEdcbDirect = true
+                    })
+                }
+                if (availableSources.contains(StreamSource.EPGSTATION)) {
+                    add(moe.huggy.honorebi.ui.mobile.MobileSettingsOption("epgstation", "EPGStation", selected = !isTifChannel && ps.currentStreamSource == StreamSource.EPGSTATION) {
+                        isTifChannel = false
+                        ps.currentStreamSource = StreamSource.EPGSTATION
+                        ps.isEdcbDirect = false
+                    })
+                }
+                if (availableSources.contains(StreamSource.MIRAKURUN)) {
+                    add(moe.huggy.honorebi.ui.mobile.MobileSettingsOption("mirakurun", "Mirakurun", selected = !isTifChannel && ps.currentStreamSource == StreamSource.MIRAKURUN) {
+                        isTifChannel = false
+                        ps.currentStreamSource = StreamSource.MIRAKURUN
+                        ps.isEdcbDirect = false
+                    })
+                }
+            }
+            val mobileSubtitleOptions = activeSubtitleLanguages.map { lang ->
+                moe.huggy.honorebi.ui.mobile.MobileSettingsOption(
+                    id = "sub_${lang.id}",
+                    label = uiContext.getString(R.string.live_menu_subtitle_language_value, lang.id, lang.displayName),
+                    selected = lang.id == currentSubtitleLanguageId,
+                    onSelect = {
+                        liveSession.setSubtitleLanguage(lang.id)
+                        subtitleEnabledState.value = true
+                    },
+                )
+            }
+            val currentSubLang = activeSubtitleLanguages.firstOrNull { it.id == currentSubtitleLanguageId } ?: activeSubtitleLanguages.firstOrNull()
+            val showHdrOption = isHdrToSdrToneMappingSupported && isHlgContent
+            val isMobileSignalVisible = !isPiPMode && ps.isSignalInfoVisible && ps.playerError == null
+            LiveSignalInfoPollingEffect(
+                liveSession = liveSession,
+                isSignalInfoOverlayVisible = isMobileSignalVisible,
+            )
+            androidx.compose.animation.AnimatedVisibility(
+                visible = isMobileSignalVisible,
+                enter = fadeIn(),
+                exit = fadeOut(),
+                modifier = Modifier.zIndex(7f),
+            ) {
+                val signalInfo by liveSession.mainSignalInfo.collectAsStateWithLifecycle()
+                SignalInfoOverlay(signalInfo)
+            }
             moe.huggy.honorebi.ui.mobile.MobilePlayerControls(
                 mode = mobile,
                 player = mainPlayer,
@@ -1124,6 +1203,101 @@ fun LivePlayerScreen(
                 toggleComments = { isCommentEnabled = !isCommentEnabled },
                 previous = previousChannel?.let { station -> { onChannelSelect(station) } },
                 next = nextChannel?.let { station -> { onChannelSelect(station) } },
+                settings = moe.huggy.honorebi.ui.mobile.MobilePlayerSettingsConfig(
+                    subtitleOptions = mobileSubtitleOptions,
+                    currentSubtitleLabel = currentSubLang?.displayName,
+                    sourceOptions = mobileSourceOptions,
+                    currentSourceLabel = activeSourceLabel,
+                    crop = ps.crop,
+                    hdrModeLabel = if (showHdrOption) {
+                        uiContext.getString(if (hdrRenderMode == "SDR_TONE_MAP") R.string.live_menu_sdr_conversion else R.string.live_menu_hlg_original)
+                    } else null,
+                    hdrActive = showHdrOption && hdrRenderMode == "SDR_TONE_MAP",
+                    onHdrToggle = if (showHdrOption) ({
+                        val nextMode = if (hdrRenderMode == "SDR_TONE_MAP") "ORIGINAL" else "SDR_TONE_MAP"
+                        liveSession.setHdrRenderMode(nextMode)
+                        onShowToast(
+                            if (nextMode == "SDR_TONE_MAP") uiContext.getString(R.string.live_screen_hdr_checking)
+                            else uiContext.getString(R.string.live_screen_hdr_hlg)
+                        )
+                    }) else null,
+                    onCapture = triggerLiveCapture,
+                    onPiP = onPiPRequested,
+                    sleepTimerLabel = sleepTimerState.formatLabel(uiContext),
+                    onSleepTimer = sleepTimerManager?.let { manager ->
+                        {
+                            val next = manager.cyclePreset()
+                            val label = next.formatLabel(uiContext)
+                            onShowToast(
+                                if (label != null) uiContext.getString(R.string.player_sleep_timer_set_toast, label)
+                                else uiContext.getString(R.string.player_sleep_timer_cancelled_toast)
+                            )
+                        }
+                    },
+                    signalInfoVisible = ps.isSignalInfoVisible,
+                    onSignalInfoToggle = { ps.isSignalInfoVisible = !ps.isSignalInfoVisible },
+                    dataBroadcastingAvailable = isDataBroadcastingSupported,
+                    dataBroadcastingActive = isDataBroadcastingActive,
+                    onDataBroadcastingToggle = if (isDataBroadcastingSupported) ({ openLocalDataBroadcasting() }) else null,
+                    isRecording = isRecording,
+                    isRecordSubmitting = isRecordActionSubmitting || isRecordActionPending,
+                    onRecordToggle = {
+                        if (!isRecordActionPending && !reserveViewModel.isSingleReservationSubmitting.value) {
+                            chasePlaybackMessage = null
+                            if (isRecording && activeReserve == null) {
+                                onShowToast(uiContext.getString(R.string.live_screen_recording_external))
+                            } else {
+                                val presentProgramId = currentChannelItem.programPresent?.id
+                                if (!isRecording && presentProgramId == null) {
+                                    onShowToast(uiContext.getString(R.string.live_screen_program_unavailable))
+                                } else {
+                                    val requestGeneration = ++recordActionGeneration
+                                    val requestedChannelId = currentChannelItem.id
+                                    isRecordActionPending = true
+                                    fun handleResult(result: SingleReservationResult) {
+                                        if (requestGeneration != recordActionGeneration || requestedChannelId != latestCurrentChannelId) return
+                                        isRecordActionPending = false
+                                        val msg = when (result) {
+                                            SingleReservationResult.Success ->
+                                                if (isRecording) uiContext.getString(R.string.live_screen_reservation_cancelled)
+                                                else uiContext.getString(R.string.live_screen_reservation_added)
+                                            is SingleReservationResult.Failure -> "${result.failure.message} [${result.failure.code}]"
+                                            SingleReservationResult.AlreadySubmitting -> uiContext.getString(R.string.live_screen_reservation_processing)
+                                        }
+                                        onShowToast(msg)
+                                    }
+                                    if (isRecording) reserveViewModel.deleteReservation(activeReserve!!.id, ::handleResult)
+                                    else reserveViewModel.addReserve(presentProgramId!!, ::handleResult)
+                                }
+                            }
+                        }
+                    },
+                    canChasePlayback = currentRecordingProgram != null && !isChasePlaybackResolving,
+                    isChaseResolving = isChasePlaybackResolving,
+                    onChasePlayback = {
+                        if (!isChasePlaybackResolving) {
+                            val request = chasePlaybackFence.begin(currentChannelItem.id)
+                            isChasePlaybackResolving = true
+                            chaseLookupJob = scope.launch {
+                                try {
+                                    val result = currentRecordingProgram?.let(ChaseRecordingLookupResult::Found)
+                                        ?: recordViewModel.fetchCurrentRecordingForChannel(currentChannelItem)
+                                    if (!chasePlaybackFence.isCurrent(request, latestCurrentChannelId)) return@launch
+                                    when (result) {
+                                        is ChaseRecordingLookupResult.Found -> onChasePlaybackSelect(result.program)
+                                        ChaseRecordingLookupResult.Unavailable -> onShowToast(uiContext.getString(R.string.live_screen_recording_unavailable))
+                                        is ChaseRecordingLookupResult.Failure -> onShowToast("${result.failure.message} [${result.failure.code}]")
+                                    }
+                                } finally {
+                                    if (chasePlaybackFence.isCurrent(request, latestCurrentChannelId)) {
+                                        isChasePlaybackResolving = false
+                                        chaseLookupJob = null
+                                    }
+                                }
+                            }
+                        }
+                    },
+                ),
             )
             return@Box
         }
