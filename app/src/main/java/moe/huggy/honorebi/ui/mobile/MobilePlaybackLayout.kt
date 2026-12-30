@@ -158,6 +158,9 @@ internal fun MobilePlaybackLayout(
         }
     }
     LaunchedEffect(mini, osPip) {
+        if (osPip && playback.isMiniPlayerMode) {
+            playback.exitMiniPlayer()
+        }
         if (!mini || osPip) {
             miniDragging = false
             miniStashedSide = 0

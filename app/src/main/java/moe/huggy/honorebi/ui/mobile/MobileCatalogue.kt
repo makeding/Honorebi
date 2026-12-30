@@ -108,7 +108,6 @@ internal fun MobileCatalogue(
         LaunchedEffect(channels) { channels.fetchRecentRecordings() }
     }
     Column(Modifier.fillMaxSize()) {
-        if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
         if (live && searchOpen) {
             MobileSearch(searchQuery, { searchQuery = it }, {}, { searchQuery = "" })
         }

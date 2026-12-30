@@ -181,7 +181,7 @@ internal fun MobileRecordings(
                 val failure by vm.seriesError.collectAsStateWithLifecycle()
                 val ip by settings.konomiIp.collectAsStateWithLifecycle()
                 val port by settings.konomiPort.collectAsStateWithLifecycle()
-                if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+                RegisterMobileRefresh(enabled = !busy, onClick = vm::retrySeries)
                 failure?.let { MobileError(it, vm::retrySeries) }
                 LazyColumn(
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
@@ -259,7 +259,7 @@ internal fun MobileRecordings(
                 val busy by vm.isMylistLoading.collectAsStateWithLifecycle()
                 val ip by settings.konomiIp.collectAsStateWithLifecycle()
                 val port by settings.konomiPort.collectAsStateWithLifecycle()
-                if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+                RegisterMobileRefresh(enabled = !busy, onClick = vm::loadMylistPrograms)
                 failure?.let { MobileError(it.message, vm::loadMylistPrograms) }
                 LazyColumn(
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
@@ -374,7 +374,10 @@ internal fun MobileRecordings(
         val ip by settings.konomiIp.collectAsStateWithLifecycle()
         val port by settings.konomiPort.collectAsStateWithLifecycle()
         val refresh = programs.loadState.refresh
-        if (refresh is LoadState.Loading) LinearProgressIndicator(Modifier.fillMaxWidth())
+        RegisterMobileRefresh(enabled = refresh !is LoadState.Loading) {
+            vm.refreshIndexesAfterRecovery()
+            programs.refresh()
+        }
         if (refresh is LoadState.Error) MobileError(userFacingFailure(refresh.error, "RECORDINGS").message, programs::retry)
         if (refresh is LoadState.NotLoading && programs.itemCount == 0) Text(stringResource(R.string.mobile_empty), Modifier.padding(16.dp))
         key(category, search, channelId, genre, weekday, order) {

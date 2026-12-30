@@ -54,7 +54,7 @@ fun DanmakuOverlay(
     val latestOnViewReleased by rememberUpdatedState(onViewReleased)
     val viewBindings = remember { IdentityHashMap<View, Pair<DanmakuController, DanmakuViewLifecycle>>() }
 
-    key(sessionKey, useSoftwareRendering, engineMode, mobile?.commentBasePx?.toInt()) {
+    key(sessionKey, useSoftwareRendering, engineMode) {
         AndroidView(
             modifier = if (mobile != null) modifier.mobileBroadcastViewport() else modifier,
             factory = { context ->

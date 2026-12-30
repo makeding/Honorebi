@@ -87,7 +87,6 @@ internal fun MobileReservations(
     Column(Modifier.fillMaxSize()) {
         val pagerState = rememberSyncedPagerState(labels.size, tab) { tab = it }
         WebTabStrip(labels, pagerState.currentPage) { tab = it }
-        if (pending || busy || rankLoading) LinearProgressIndicator(Modifier.fillMaxWidth())
         HorizontalPager(
             state = pagerState,
             modifier = Modifier.weight(1f).fillMaxWidth(),

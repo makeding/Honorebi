@@ -16,13 +16,13 @@ import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.PersonOutline
-import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Tv
 import androidx.compose.material.icons.outlined.VideoLibrary
 import androidx.compose.material3.*
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
@@ -211,11 +211,6 @@ internal fun MobileScaffold(
                             )
                         }
                     }
-                    topBarActions.refresh?.let { action ->
-                        IconButton(onClick = action.onClick, enabled = action.enabled) {
-                            Icon(Icons.Outlined.Refresh, stringResource(R.string.appstrings_button_retry))
-                        }
-                    }
                     if (selected != MobileDestination.OFFLINE && offlineActiveCount > 0) {
                         IconButton(onClick = { open(MobileDestination.OFFLINE) }) {
                             BadgedBox(badge = { Badge { Text(offlineActiveCount.toString()) } }) {
@@ -238,10 +233,26 @@ internal fun MobileScaffold(
                         }
                     }
                 }
-                Box(Modifier.weight(1f).fillMaxWidth()) {
-                    CompositionLocalProvider(LocalMobileTopBarActions provides topBarActions) {
-                        pages.SaveableStateProvider(selected.name) {
-                            content(selected, ::open)
+                val refreshAction = topBarActions.refresh
+                if (refreshAction != null) {
+                    @OptIn(ExperimentalMaterial3Api::class)
+                    PullToRefreshBox(
+                        isRefreshing = !refreshAction.enabled,
+                        onRefresh = refreshAction.onClick,
+                        modifier = Modifier.weight(1f).fillMaxWidth(),
+                    ) {
+                        CompositionLocalProvider(LocalMobileTopBarActions provides topBarActions) {
+                            pages.SaveableStateProvider(selected.name) {
+                                content(selected, ::open)
+                            }
+                        }
+                    }
+                } else {
+                    Box(Modifier.weight(1f).fillMaxWidth()) {
+                        CompositionLocalProvider(LocalMobileTopBarActions provides topBarActions) {
+                            pages.SaveableStateProvider(selected.name) {
+                                content(selected, ::open)
+                            }
                         }
                     }
                 }
