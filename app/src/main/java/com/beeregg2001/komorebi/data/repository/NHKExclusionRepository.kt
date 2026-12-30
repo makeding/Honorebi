@@ -107,6 +107,9 @@ class NHKExclusionRepository @Inject constructor(
 
     fun isExcludedChannelId(id: String): Boolean = state.value.isActive && id in excludedChannelIds
 
+    fun isExcludedService(networkId: Int, serviceId: Int): Boolean =
+        matches(null, null, null, networkId.toLong(), serviceId.toLong())
+
     fun isExcluded(channel: Channel): Boolean = matches(
         channel.name, channel.id, channel.displayChannelId, channel.networkId, channel.serviceId,
     )

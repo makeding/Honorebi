@@ -7,6 +7,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -14,6 +15,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
@@ -32,7 +34,9 @@ import com.beeregg2001.komorebi.data.model.StreamQuality
 import com.beeregg2001.komorebi.ui.components.DecoratedProgramText
 import com.beeregg2001.komorebi.ui.live.LiveProgramTimeline
 import com.beeregg2001.komorebi.ui.video.player.PLAYBACK_SPEEDS
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import java.time.Instant
 import java.util.Locale
 import kotlin.math.abs
@@ -132,6 +136,9 @@ internal fun MobilePlayerControls(
     }
     val skipNow by rememberUpdatedState<(Boolean) -> Unit>(::skip)
     val currentMode by rememberUpdatedState(mode)
+    val currentSpeed by rememberUpdatedState(speed)
+    val currentChangeSpeed by rememberUpdatedState(changeSpeed)
+    var holdFastForward by remember(player, mode.mini) { mutableStateOf(false) }
     LaunchedEffect(visible, playing, buffering, dragging, menu, interaction, mode.mini, mode.fullScreen) {
         if (visible && playing && !buffering && !dragging && !menu) {
             delay(3000)
@@ -174,10 +181,34 @@ internal fun MobilePlayerControls(
     Box(Modifier.fillMaxSize().zIndex(8f)) {
         // A sibling behind the controls: drags starting on buttons or the slider are never swipes.
         Box(Modifier.matchParentSize()
-            .pointerInput(player, mode.mini, mode.fullScreen) {
+            .pointerInput(player, mode.mini, mode.fullScreen, canSeek) {
                 detectTapGestures(
                     onTap = { visible = !visible },
                     onDoubleTap = if (mode.mini) null else { point -> skipNow(point.x >= size.width / 2) },
+                    onPress = {
+                        val setter = currentChangeSpeed
+                        val base = currentSpeed
+                        if (!mode.mini && canSeek && setter != null && base != null) {
+                            coroutineScope {
+                                val boostJob = launch {
+                                    delay(380L)
+                                    holdFastForward = true
+                                    setter(2.0f)
+                                }
+                                try {
+                                    tryAwaitRelease()
+                                } finally {
+                                    boostJob.cancel()
+                                    if (holdFastForward) {
+                                        holdFastForward = false
+                                        setter(base)
+                                    }
+                                }
+                            }
+                        } else {
+                            tryAwaitRelease()
+                        }
+                    },
                 )
             }
             .pointerInput(mode.mini, mode.fullScreen) {
@@ -213,6 +244,17 @@ internal fun MobilePlayerControls(
                     },
                 )
             })
+        if (holdFastForward) {
+            Text(
+                "2.0x ▶▶",
+                Modifier.align(Alignment.TopCenter).padding(top = 14.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(Color.Black.copy(alpha = .72f))
+                    .padding(horizontal = 12.dp, vertical = 5.dp),
+                color = Color.White,
+                style = MaterialTheme.typography.labelMedium,
+            )
+        }
         if (!visible && failure == null && !(mode.mini && !playing)) {
             if (buffering) CircularProgressIndicator(Modifier.align(Alignment.Center).size(28.dp), color = Color.White)
             if (skipSeconds != 0) SkipNotice(skipSeconds, Modifier.align(Alignment.Center))
@@ -266,10 +308,10 @@ internal fun MobilePlayerControls(
                     liveButton()
                     Text(quality?.label.orEmpty(), Modifier.weight(1f), color = Color.White,
                         style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    if (toggleComments != null) Control(Icons.Default.ChatBubbleOutline, R.string.player_comments, {
-                        toggleComments(); interaction++
-                    }, selected = comments)
                 }
+                if (toggleComments != null) Control(Icons.Default.ChatBubbleOutline, R.string.player_comments, {
+                    toggleComments(); interaction++
+                }, selected = comments)
                 Control(Icons.Default.ClosedCaption, R.string.player_subtitles, {
                     toggleSubtitles(); interaction++
                 }, selected = subtitles)
@@ -316,8 +358,15 @@ internal fun MobilePlayerControls(
 
 @Composable
 private fun SkipNotice(seconds: Int, modifier: Modifier) {
-    Text((if (seconds > 0) "+" else "") + seconds + " s", modifier.background(Color.Black.copy(alpha = .7f))
-        .padding(horizontal = 10.dp, vertical = 4.dp), color = Color.White, style = MaterialTheme.typography.labelLarge)
+    Text(
+        (if (seconds > 0) "+" else "") + seconds + " s",
+        modifier
+            .clip(RoundedCornerShape(16.dp))
+            .background(Color.Black.copy(alpha = .72f))
+            .padding(horizontal = 14.dp, vertical = 6.dp),
+        color = Color.White,
+        style = MaterialTheme.typography.labelLarge,
+    )
 }
 
 @Composable

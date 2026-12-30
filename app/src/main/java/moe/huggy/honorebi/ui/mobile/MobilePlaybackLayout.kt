@@ -65,7 +65,8 @@ internal fun MobilePlaybackLayout(
     val audio = target is PlaybackTarget.JellyfinAudio
     val mini = playback.isMiniPlayerMode && !osPip
     val logos by channels.channelLogoUrls.collectAsStateWithLifecycle()
-    val watch = remember(channel?.id, program?.id, playback.smbPlayback?.item?.path, playback.jellyfinPlayback?.item?.id) {
+    val watch = remember(channel?.id, program?.id, playback.smbPlayback?.item?.path, playback.jellyfinPlayback?.item?.id,
+        (target as? PlaybackTarget.LocalFile)?.recording) {
         MobileWatchState()
     }
     val panel = remember(target::class) { MobilePanelState() }

@@ -250,7 +250,8 @@ fun MainRootBackground(
                                 isPlaying = true,
                             )
                             is PlaybackTarget.LocalFile -> InternalNowPlayingState(
-                                title = target.recording.name,
+                                title = target.recording.program.collectAsStateWithLifecycle().value?.title
+                                    ?.takeIf { it.isNotBlank() } ?: target.recording.name,
                                 subtitle = "MMT/TLV",
                                 badgeLabel = stringResource(R.string.components_playing),
                                 isPlaying = true,

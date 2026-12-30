@@ -8,6 +8,9 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -35,6 +38,7 @@ import com.beeregg2001.komorebi.ui.components.recordedThumbnailModel
 import com.beeregg2001.komorebi.ui.live.logoUrlFor
 import com.beeregg2001.komorebi.ui.video.player.formatBroadcastTime
 import com.beeregg2001.komorebi.viewmodel.ChannelViewModel
+import com.beeregg2001.komorebi.viewmodel.RecordViewModel
 import com.beeregg2001.komorebi.viewmodel.ReserveViewModel
 import moe.huggy.honorebi.ui.player.PlayerPresentationState
 
@@ -283,17 +287,26 @@ internal fun MobileWatchPanel(
                                         )
                                     }
                                 }
-                                val statusParts = buildList {
-                                    channel.jikkyoForce?.let { add("勢い: $it コメ/分") }
-                                    channel.viewerCount?.let { add("視聴数: $it") }
-                                }
-                                if (statusParts.isNotEmpty()) {
-                                    Text(
-                                        statusParts.joinToString("   "),
-                                        Modifier.padding(top = 6.dp),
-                                        fontSize = 12.5.sp,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
+                                Row(
+                                    Modifier.padding(top = 6.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    channel.jikkyoForce?.let { force ->
+                                        Text(
+                                            "勢い: $force コメ/分",
+                                            fontSize = 12.5.sp,
+                                            fontWeight = if (force >= 200) FontWeight.SemiBold else FontWeight.Normal,
+                                            color = jikkyoForceColor(force, MaterialTheme.colorScheme.onSurfaceVariant),
+                                        )
+                                    }
+                                    channel.viewerCount?.let { viewers ->
+                                        Text(
+                                            "視聴数: $viewers",
+                                            fontSize = 12.5.sp,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
                                 }
                                 if (canReserve && now.source != "Jellyfin" && (channel.capabilities.recording || now.source == "Broadcast")) {
                                     Box(Modifier.padding(top = 8.dp)) { WatchReservation(now) }
@@ -355,6 +368,49 @@ internal fun MobileWatchPanel(
                         timeText = null,
                         description = recorded.description,
                         genres = recorded.genres?.map { "${it.major} / ${it.middle}" }.orEmpty(),
+                        middleContent = {
+                            val records: RecordViewModel = hiltViewModel()
+                            val mylistEntries by records.mylistEntries.collectAsStateWithLifecycle()
+                            val inMylist = mylistEntries.any { it.id == recorded.id && it.type == "RecordedProgram" }
+                            Column(
+                                Modifier.padding(top = 6.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                val recStart = recorded.recordedVideo.recordingStartTime
+                                val recEnd = recorded.recordedVideo.recordingEndTime
+                                if (!recStart.isNullOrBlank() && !recEnd.isNullOrBlank()) {
+                                    val recPeriod = formatBroadcastTime(recStart, recEnd, timeFormat)
+                                    if (!recPeriod.isNullOrBlank()) {
+                                        val partialNote = if (recorded.isPartiallyRecorded) " (一部のみ録画)" else ""
+                                        Text(
+                                            "録画期間$partialNote: $recPeriod",
+                                            fontSize = 12.sp,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                }
+                                Text(
+                                    "コメント数: ${if (watch.archive.isNotEmpty()) watch.archive.size else "--"}",
+                                    fontSize = 12.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                FilledTonalButton(
+                                    onClick = { records.toggleMylist(recorded) {} },
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                                ) {
+                                    Icon(
+                                        if (inMylist) Icons.Outlined.Check else Icons.Outlined.Add,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(
+                                        if (inMylist) "マイリストに追加済み" else "マイリストに追加",
+                                        fontSize = 12.5.sp,
+                                    )
+                                }
+                            }
+                        },
                         details = recorded.detail,
                     )
                 } else if (current != null) {

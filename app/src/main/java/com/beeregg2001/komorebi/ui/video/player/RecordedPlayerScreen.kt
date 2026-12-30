@@ -840,7 +840,7 @@ internal fun RecordedPlayerScreen(
 
     RecordedRawMmtsSeekEffects(
         exoPlayer = exoPlayer,
-        programId = currentProgram.id,
+        sourceIdentity = currentProgram.id,
         activeRawMmtsSeekPositionMs = activeRawMmtsSeekPositionMs,
         rawMmtsSeekScheduler = rawMmtsSeekScheduler,
         vs = vs,

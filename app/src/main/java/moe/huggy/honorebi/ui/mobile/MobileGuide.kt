@@ -44,7 +44,7 @@ import kotlinx.coroutines.launch
 
 @Composable
 internal fun MobileGuide(
-    stations: List<Channel>, logos: Map<String, String>, canReserve: Boolean,
+    stations: List<Channel>, logos: Map<String, String>, pinnedIds: List<String>, canReserve: Boolean,
     play: (Channel) -> Unit, chase: (RecordedProgram) -> Unit,
     epg: EpgViewModel = hiltViewModel(), reservations: ReserveViewModel = hiltViewModel(),
 ) {
@@ -80,11 +80,35 @@ internal fun MobileGuide(
                 EpgUiState.Loading -> LinearProgressIndicator(Modifier.fillMaxWidth())
                 is EpgUiState.Error -> MobileError(ui.message) { epg.refreshEpgData() }
                 is EpgUiState.Success -> {
+                    val pinnedRows = remember(ui.data, pinnedIds) {
+                        if (pinnedIds.isEmpty()) emptyList()
+                        else {
+                            val byId = ui.data.associateBy { it.channel.id }
+                            pinnedIds.mapNotNull { byId[it] }
+                        }
+                    }
+                    val hasPinned = pinnedRows.isNotEmpty()
                     val types = ui.data.map { it.channel.type }.distinct()
-                    val index = types.indexOf(type).coerceAtLeast(0)
-                    val data = ui.data.filter { it.channel.type == types.getOrNull(index) }
+                    var showPinned by rememberSaveable { mutableStateOf(false) }
+                    val tabLabels = if (hasPinned) listOf("ピン留め") + types else types
+                    val selectedIndex = if (hasPinned && showPinned) 0 else {
+                        val baseIdx = types.indexOf(type).coerceAtLeast(0)
+                        if (hasPinned) baseIdx + 1 else baseIdx
+                    }
+                    val data = if (hasPinned && showPinned) pinnedRows
+                    else ui.data.filter { it.channel.type == types.getOrNull(types.indexOf(type).coerceAtLeast(0)) }
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.weight(1f)) { ChoiceStrip(types, index) { epg.updateBroadcastingType(types[it]) } }
+                        Box(Modifier.weight(1f)) {
+                            ChoiceStrip(tabLabels, selectedIndex) { idx ->
+                                if (hasPinned && idx == 0) {
+                                    showPinned = true
+                                } else {
+                                    showPinned = false
+                                    val typeIdx = if (hasPinned) idx - 1 else idx
+                                    types.getOrNull(typeIdx)?.let { epg.updateBroadcastingType(it) }
+                                }
+                            }
+                        }
                         TextButton(onClick = { day = 0; jump++ }) { Text(stringResource(R.string.mobile_now)) }
                         IconButton(onClick = { grid = !useGrid }) {
                             Icon(if (useGrid) Icons.AutoMirrored.Outlined.List else Icons.Outlined.GridView,

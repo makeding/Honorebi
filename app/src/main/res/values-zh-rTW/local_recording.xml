@@ -1,0 +1,4 @@
+<resources>
+    <string name="local_bs4k_open_error">無法開啟檔案，請選擇可讀取的 .tlv 或 .mmts 錄影。</string>
+    <string name="local_bs4k_play_error">無法播放這段錄影，請檢查讀取權限及 MMT/TLV 格式。</string>
+</resources>

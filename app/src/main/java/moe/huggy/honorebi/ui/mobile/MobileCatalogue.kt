@@ -36,6 +36,14 @@ internal fun MobileCatalogue(
 ) {
     val live = page == MobileDestination.LIVE
     val pinnedIds by channels.pinnedChannelIds.collectAsStateWithLifecycle()
+    var searchOpen by rememberSaveable { mutableStateOf(false) }
+    var searchQuery by rememberSaveable { mutableStateOf("") }
+    if (live) {
+        RegisterMobileSearch(active = searchOpen) {
+            searchOpen = !searchOpen
+            if (!searchOpen) searchQuery = ""
+        }
+    }
     val allStations = remember(grouped) { grouped.values.flatten().distinctBy { it.id } }
     val pinnedStations = remember(allStations, pinnedIds) {
         if (pinnedIds.isEmpty()) emptyList()
@@ -54,9 +62,9 @@ internal fun MobileCatalogue(
         addAll(types)
     }
     val clampedIndex = selectedTypeIndex.coerceIn(0, (filterOptions.size - 1).coerceAtLeast(0))
-    val stations = remember(grouped, pinnedStations, clampedIndex, hasPinnedTab, showAllTypes, types) {
+    val stations = remember(grouped, pinnedStations, clampedIndex, hasPinnedTab, showAllTypes, types, searchQuery) {
         val offset = if (hasPinnedTab) 1 else 0
-        when {
+        val base = when {
             hasPinnedTab && clampedIndex == 0 -> pinnedStations
             showAllTypes && clampedIndex == offset -> allStations
             else -> {
@@ -64,6 +72,13 @@ internal fun MobileCatalogue(
                 val key = types.getOrNull(typeIdx)
                 key?.let { grouped[it] }.orEmpty().distinctBy { it.id }
             }
+        }
+        val q = searchQuery.trim()
+        if (q.isEmpty()) base else base.filter { ch ->
+            ch.name.contains(q, ignoreCase = true) ||
+                ch.channelNumber.contains(q, ignoreCase = true) ||
+                ch.programPresent?.title?.contains(q, ignoreCase = true) == true ||
+                ch.programFollowing?.title?.contains(q, ignoreCase = true) == true
         }
     }
     val loading by (if (live) channels.isLoading else channels.isRecordingLoading).collectAsStateWithLifecycle()
@@ -90,6 +105,9 @@ internal fun MobileCatalogue(
     }
     Column(Modifier.fillMaxSize()) {
         if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
+        if (live && searchOpen) {
+            MobileSearch(searchQuery, { searchQuery = it }, {}, { searchQuery = "" })
+        }
         if (live && filterOptions.size > 1) {
             ChoiceStrip(filterOptions, clampedIndex) { selectedTypeIndex = it }
         }

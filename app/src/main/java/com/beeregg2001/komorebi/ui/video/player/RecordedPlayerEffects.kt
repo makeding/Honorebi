@@ -217,7 +217,7 @@ internal fun RecordedNetworkAndReadyEffects(
 @Composable
 internal fun RecordedRawMmtsSeekEffects(
     exoPlayer: ExoPlayer,
-    programId: Int,
+    sourceIdentity: Any,
     activeRawMmtsSeekPositionMs: Long?,
     rawMmtsSeekScheduler: RawMmtsSeekScheduler,
     vs: VideoPlayerState,
@@ -254,7 +254,7 @@ internal fun RecordedRawMmtsSeekEffects(
         )
     }
 
-    DisposableEffect(exoPlayer, programId) {
+    DisposableEffect(exoPlayer, sourceIdentity) {
         onDispose {
             rawMmtsSeekScheduler.cancelAndReset()
             latestOnDisposeCleanup()

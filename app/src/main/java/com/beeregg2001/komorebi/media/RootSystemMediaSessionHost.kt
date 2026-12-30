@@ -188,6 +188,7 @@ fun RootSystemMediaSessionHost(
         val isPlaying = state?.isPlaying ?: false
         val canSeek = !livePlaybackSwitching &&
             (liveContentType == "Recorded" ||
+                liveContentType == "LocalFile" ||
                 liveContentType == "Smb" ||
                 liveContentType == "JellyfinAudio") &&
             state?.canSeek == true
@@ -204,6 +205,10 @@ fun RootSystemMediaSessionHost(
         // 外部入力 (HDMI / Aux 等) は SystemMediaSession を持たず TifLivePlayerScreen 側が
         // contentType="Input" と input_signal を直接通知するため、5秒周期ポーリングで Idle 上書きしない。
         if (liveContentType == "Input") return
+        if (liveContentType == "LocalFile") {
+            remoteControlClient.sendState(contentType = "Idle")
+            return
+        }
         val sleepTimerState = sleepTimerManager?.state?.value
         remoteControlClient.sendState(
             contentType = if (state == null) "Idle" else liveContentType,

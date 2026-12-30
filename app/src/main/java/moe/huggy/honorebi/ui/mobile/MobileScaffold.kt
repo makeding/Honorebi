@@ -18,6 +18,7 @@ import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.outlined.LiveTv
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Tv
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.VideoLibrary
@@ -44,6 +45,8 @@ internal class MobileRefreshAction(
 internal class MobileTopBarActions {
     var refresh by mutableStateOf<MobileRefreshAction?>(null)
         private set
+    var search by mutableStateOf<MobileRefreshAction?>(null)
+        private set
 
     fun setRefresh(owner: Any, enabled: Boolean, onClick: () -> Unit) {
         refresh = MobileRefreshAction(owner, enabled, onClick)
@@ -51,6 +54,14 @@ internal class MobileTopBarActions {
 
     fun clearRefresh(owner: Any) {
         if (refresh?.owner === owner) refresh = null
+    }
+
+    fun setSearch(owner: Any, active: Boolean, onClick: () -> Unit) {
+        search = MobileRefreshAction(owner, active, onClick)
+    }
+
+    fun clearSearch(owner: Any) {
+        if (search?.owner === owner) search = null
     }
 }
 
@@ -66,6 +77,19 @@ internal fun RegisterMobileRefresh(enabled: Boolean, onClick: () -> Unit) {
     }
     DisposableEffect(actions, owner) {
         onDispose { actions.clearRefresh(owner) }
+    }
+}
+
+@Composable
+internal fun RegisterMobileSearch(active: Boolean, onToggle: () -> Unit) {
+    val actions = LocalMobileTopBarActions.current ?: return
+    val owner = remember { Any() }
+    val currentOnToggle by rememberUpdatedState(onToggle)
+    LaunchedEffect(actions, owner, active) {
+        actions.setSearch(owner, active) { currentOnToggle() }
+    }
+    DisposableEffect(actions, owner) {
+        onDispose { actions.clearSearch(owner) }
     }
 }
 
@@ -158,6 +182,15 @@ internal fun MobileScaffold(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
+                    topBarActions.search?.let { action ->
+                        IconButton(onClick = action.onClick) {
+                            Icon(
+                                Icons.Outlined.Search,
+                                stringResource(R.string.mobile_search),
+                                tint = if (action.enabled) MaterialTheme.colorScheme.primary else LocalContentColor.current,
+                            )
+                        }
+                    }
                     topBarActions.refresh?.let { action ->
                         IconButton(onClick = action.onClick, enabled = action.enabled) {
                             Icon(Icons.Outlined.Refresh, stringResource(R.string.appstrings_button_retry))

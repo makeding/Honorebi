@@ -125,6 +125,14 @@ internal fun ChannelLogoBox(
     }
 }
 
+internal fun jikkyoForceColor(force: Int?, defaultColor: Color): Color = when {
+    force == null -> defaultColor
+    force >= 500 -> Color(0xFFFF5252)
+    force >= 200 -> Color(0xFFFFA726)
+    force >= 100 -> Color(0xFFFFD54F)
+    else -> defaultColor
+}
+
 @Composable
 internal fun LiveChannelCard(
     channel: Channel,
@@ -166,18 +174,24 @@ internal fun LiveChannelCard(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
-                        val meta = buildList {
-                            channel.jikkyoForce?.let { add("勢い $it") }
-                            channel.viewerCount?.let { add("視聴 $it") }
-                        }.joinToString(" · ")
-                        if (meta.isNotEmpty()) {
-                            Text(
-                                meta,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            channel.jikkyoForce?.let { force ->
+                                Text(
+                                    "勢い $force",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = jikkyoForceColor(force, MaterialTheme.colorScheme.onSurfaceVariant),
+                                    fontWeight = if (force >= 200) FontWeight.SemiBold else FontWeight.Normal,
+                                    maxLines = 1,
+                                )
+                            }
+                            channel.viewerCount?.let { viewers ->
+                                Text(
+                                    "視聴 $viewers",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                )
+                            }
                         }
                     }
                     if (onTogglePin != null) {
@@ -214,6 +228,16 @@ internal fun LiveChannelCard(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
+                    )
+                }
+                if (showNext && present != null && present.description.isNotBlank()) {
+                    Text(
+                        present.description,
+                        modifier = Modifier.padding(top = 4.dp),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
                 if (showNext && following != null) {

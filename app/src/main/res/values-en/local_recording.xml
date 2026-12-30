@@ -1,0 +1,4 @@
+<resources>
+    <string name="local_bs4k_open_error">Cannot open this file. Select a readable .tlv or .mmts recording.</string>
+    <string name="local_bs4k_play_error">Cannot play this recording. Check file access and the MMT/TLV format.</string>
+</resources>

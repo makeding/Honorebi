@@ -235,12 +235,13 @@ private fun MobileContent(
             navigation.SaveableStateProvider("catalogue") {
                 MobileScaffold(capabilities) { page, select ->
                     val logos by channels.channelLogoUrls.collectAsStateWithLifecycle()
+                    val pinnedIds by channels.pinnedChannelIds.collectAsStateWithLifecycle()
                     when {
                         page == MobileDestination.SETTINGS -> MobileSettings(settings, profile, network) { select(MobileDestination.HOME) }
                         page == MobileDestination.LIBRARY -> MobileLibrary(capabilities, settings, profile, playback)
                         page == MobileDestination.REMOTE -> MobileRemote(stations = onAir.values.flatten(), openLocal = receive)
                         page == MobileDestination.GUIDE && capabilities.guide -> MobileGuide(
-                            onAir.values.flatten(), logos, capabilities.reservations,
+                            onAir.values.flatten(), logos, pinnedIds, capabilities.reservations,
                             ::playLive, { playback.enterRecorded(it, 0L) },
                         )
                         page == MobileDestination.RESERVATIONS && capabilities.reservations -> MobileReservations(
