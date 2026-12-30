@@ -2,39 +2,44 @@ package moe.huggy.honorebi.ui.mobile
 
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.CalendarMonth
-import androidx.compose.material.icons.outlined.Cast
-import androidx.compose.material.icons.outlined.Schedule
-import androidx.compose.material.icons.outlined.Folder
-import androidx.compose.material.icons.outlined.Download
-import androidx.compose.ui.Alignment
-import moe.huggy.honorebi.data.BackendCapabilities
-import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.outlined.AccountCircle
-import androidx.compose.material.icons.outlined.LiveTv
-import androidx.compose.material.icons.outlined.MoreVert
-import androidx.compose.material.icons.outlined.Refresh
-import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material.icons.outlined.Tv
-import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material.icons.outlined.VideoLibrary
 import androidx.compose.material.icons.outlined.CalendarToday
+import androidx.compose.material.icons.outlined.Cast
+import androidx.compose.material.icons.outlined.Download
+import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.PersonOutline
+import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.Tv
+import androidx.compose.material.icons.outlined.VideoLibrary
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.beeregg2001.komorebi.R
 import com.beeregg2001.komorebi.ui.components.HonorebiMark
+import moe.huggy.honorebi.data.BackendCapabilities
 import moe.huggy.honorebi.ui.display.LocalOpenExternalDisplay
 
 internal class MobileRefreshAction(
@@ -97,14 +102,15 @@ internal fun RegisterMobileSearch(active: Boolean, onToggle: () -> Unit) {
 
 internal enum class MobileDestination(@StringRes val title: Int, val icon: ImageVector) {
     HOME(R.string.home_tab_home, Icons.Outlined.Home),
-    LIVE(R.string.home_tab_live, Icons.Outlined.LiveTv),
+    LIVE(R.string.mobile_nav_tv, Icons.Outlined.Tv),
     GUIDE(R.string.home_tab_epg, Icons.Outlined.CalendarMonth),
-    RECORDINGS(R.string.onair_recordings, Icons.Outlined.VideoLibrary),
-    ON_AIR(R.string.home_tab_on_air, Icons.Outlined.CalendarToday),
+    RECORDINGS(R.string.mobile_nav_videos, Icons.Outlined.VideoLibrary),
+    ON_AIR(R.string.mobile_nav_on_air, Icons.Outlined.CalendarToday),
     LIBRARY(R.string.mobile_library, Icons.Outlined.Folder),
     OFFLINE(R.string.mobile_offline_download, Icons.Outlined.Download),
-    RESERVATIONS(R.string.mobile_schedule, Icons.Outlined.Schedule),
+    RESERVATIONS(R.string.mobile_nav_reservations, Icons.Outlined.Schedule),
     REMOTE(R.string.mobile_remote, Icons.Outlined.Cast),
+    MY_PAGE(R.string.mobile_my_page, Icons.Outlined.PersonOutline),
     SETTINGS(R.string.appstrings_settings_title, Icons.Outlined.Settings),
 }
 
@@ -113,24 +119,21 @@ internal fun MobileScaffold(
     capabilities: BackendCapabilities,
     content: @Composable (MobileDestination, (MobileDestination) -> Unit) -> Unit,
 ) {
+    // Mirrors HonomiTV BottomNavigation.vue: TV / Videos / Reservations / On-Air (or Guide) / MyPage
     val tabs = buildList {
-        if (capabilities.live) add(MobileDestination.HOME)
         if (capabilities.live) add(MobileDestination.LIVE)
+        if (capabilities.recordings) add(MobileDestination.RECORDINGS)
+        if (capabilities.reservations) add(MobileDestination.RESERVATIONS)
         if (capabilities.extras) add(MobileDestination.ON_AIR)
         else if (capabilities.guide) add(MobileDestination.GUIDE)
-        if (capabilities.recordings) add(MobileDestination.RECORDINGS)
-        add(MobileDestination.LIBRARY)
+        if (!capabilities.live && capabilities.library) add(MobileDestination.LIBRARY)
+        add(MobileDestination.MY_PAGE)
     }
-    val initial = if (capabilities.live || capabilities.library) tabs.first() else MobileDestination.SETTINGS
+    val initial = tabs.first()
     var selected by rememberSaveable { mutableStateOf(initial) }
     var parent by rememberSaveable { mutableStateOf(initial) }
-    val auxiliary = listOfNotNull(
-        MobileDestination.GUIDE.takeIf { capabilities.guide && capabilities.extras },
-        MobileDestination.OFFLINE,
-        MobileDestination.RESERVATIONS.takeIf { capabilities.reservations },
-        MobileDestination.REMOTE.takeIf { capabilities.honomi },
-        MobileDestination.SETTINGS,
-    )
+    val auxiliary = remember(tabs) { MobileDestination.entries.filter { it !in tabs } }
+    val isAuxiliary = selected in auxiliary
     LaunchedEffect(capabilities) {
         if (selected !in tabs && selected !in auxiliary) selected = initial
         if (parent !in tabs) parent = initial
@@ -139,13 +142,12 @@ internal fun MobileScaffold(
         if (selected in tabs) parent = selected
         selected = page
     }
-    fun back() { selected = if (selected in auxiliary && parent in tabs) parent else initial }
+    fun back() { selected = if (isAuxiliary && parent in tabs) parent else initial }
     val pages = rememberSaveableStateHolder()
     val topBarActions = remember { MobileTopBarActions() }
     val offlineActiveCount = LocalOfflineActiveCount.current
     val openDisplay = LocalOpenExternalDisplay.current
-    val switchProfile = LocalSwitchProfile.current
-    BackHandler(selected != initial || (selected in auxiliary && parent in tabs)) { back() }
+    BackHandler(selected != initial || (isAuxiliary && parent in tabs)) { back() }
     BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(
         WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
     )) {
@@ -158,8 +160,9 @@ internal fun MobileScaffold(
                     windowInsets = WindowInsets(0),
                 ) {
                     tabs.forEach { page ->
+                        val active = selected == page || (isAuxiliary && parent == page)
                         NavigationRailItem(
-                            selected = selected == page,
+                            selected = active,
                             onClick = { open(page) },
                             icon = { Icon(page.icon, contentDescription = null) },
                             label = { Text(stringResource(page.title), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
@@ -169,25 +172,37 @@ internal fun MobileScaffold(
                         NavigationRailItem(
                             selected = false, onClick = openDisplay,
                             icon = { Icon(Icons.Outlined.Tv, contentDescription = null) },
-                            label = { Text(stringResource(R.string.output_start)) },
+                            label = { Text(stringResource(R.string.output_start), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                         )
                     }
                 }
             }
             Column(Modifier.weight(1f).fillMaxHeight()) {
-                Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-                    if (selected in auxiliary && parent in tabs) IconButton(onClick = ::back) {
-                        Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.mobile_back))
+                // Mirrors HonomiTV SPHeaderBar.vue: clean logo + title + contextual actions, no cluttered overflow menu
+                Row(
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(end = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (isAuxiliary && parent in tabs) {
+                        IconButton(onClick = ::back) {
+                            Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.mobile_back))
+                        }
                     } else {
-                        HonorebiMark(Modifier.padding(start = 12.dp).size(28.dp))
+                        HonorebiMark(Modifier.padding(start = 14.dp).size(26.dp))
                     }
                     Text(
                         stringResource(selected.title),
-                        Modifier.weight(1f).padding(start = if (selected in auxiliary && parent in tabs) 4.dp else 8.dp),
+                        Modifier.weight(1f).padding(start = if (isAuxiliary && parent in tabs) 4.dp else 10.dp),
                         style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
+                    if (selected == MobileDestination.LIVE && capabilities.guide && MobileDestination.GUIDE !in tabs) {
+                        IconButton(onClick = { open(MobileDestination.GUIDE) }) {
+                            Icon(Icons.Outlined.CalendarMonth, stringResource(R.string.home_tab_epg))
+                        }
+                    }
                     topBarActions.search?.let { action ->
                         IconButton(onClick = action.onClick) {
                             Icon(
@@ -202,51 +217,25 @@ internal fun MobileScaffold(
                             Icon(Icons.Outlined.Refresh, stringResource(R.string.appstrings_button_retry))
                         }
                     }
-                    IconButton(onClick = { open(MobileDestination.OFFLINE) }) {
-                        BadgedBox(badge = { if (offlineActiveCount > 0) Badge { Text(offlineActiveCount.toString()) } }) {
-                            Icon(Icons.Outlined.Download, stringResource(R.string.mobile_offline_download))
+                    if (selected != MobileDestination.OFFLINE && offlineActiveCount > 0) {
+                        IconButton(onClick = { open(MobileDestination.OFFLINE) }) {
+                            BadgedBox(badge = { Badge { Text(offlineActiveCount.toString()) } }) {
+                                Icon(Icons.Outlined.Download, stringResource(R.string.mobile_offline_download))
+                            }
                         }
                     }
-                    if (rail) {
-                        if (switchProfile != null) IconButton(onClick = switchProfile) {
-                            Icon(Icons.Outlined.AccountCircle, stringResource(R.string.profile_settings_switch))
+                    if (capabilities.honomi && selected != MobileDestination.REMOTE) {
+                        IconButton(onClick = { open(MobileDestination.REMOTE) }) {
+                            Icon(Icons.Outlined.Cast, stringResource(R.string.mobile_remote))
                         }
-                        auxiliary.filterNot { it == selected || it == MobileDestination.OFFLINE }.forEach { page ->
-                            IconButton(onClick = { open(page) }) { Icon(page.icon, stringResource(page.title)) }
-                        }
-                    } else {
-                        val menuPages = auxiliary.filterNot { it == selected }
-                        val hasOverflow = menuPages.isNotEmpty() || switchProfile != null || openDisplay != null
-                        if (hasOverflow) {
-                            var menuOpen by remember { mutableStateOf(false) }
-                            Box {
-                                IconButton(onClick = { menuOpen = true }) {
-                                    Icon(Icons.Outlined.MoreVert, stringResource(R.string.appstrings_settings_title))
-                                }
-                                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                                    menuPages.forEach { page ->
-                                        DropdownMenuItem(
-                                            text = { Text(stringResource(page.title)) },
-                                            leadingIcon = { Icon(page.icon, null) },
-                                            onClick = { menuOpen = false; open(page) },
-                                        )
-                                    }
-                                    if (switchProfile != null) {
-                                        DropdownMenuItem(
-                                            text = { Text(stringResource(R.string.profile_settings_switch)) },
-                                            leadingIcon = { Icon(Icons.Outlined.AccountCircle, null) },
-                                            onClick = { menuOpen = false; switchProfile() },
-                                        )
-                                    }
-                                    if (openDisplay != null) {
-                                        DropdownMenuItem(
-                                            text = { Text(stringResource(R.string.output_start)) },
-                                            leadingIcon = { Icon(Icons.Outlined.Tv, null) },
-                                            onClick = { menuOpen = false; openDisplay() },
-                                        )
-                                    }
-                                }
-                            }
+                    }
+                    if (openDisplay != null && !rail) {
+                        IconButton(onClick = openDisplay) {
+                            Icon(
+                                Icons.Outlined.Tv,
+                                stringResource(R.string.output_start),
+                                tint = MaterialTheme.colorScheme.primary,
+                            )
                         }
                     }
                 }
@@ -258,15 +247,72 @@ internal fun MobileScaffold(
                     }
                 }
                 if (!rail) {
-                    NavigationBar(windowInsets = bottom) {
-                        tabs.forEach { page ->
-                            NavigationBarItem(
-                                selected = selected == page,
-                                onClick = { open(page) },
-                                icon = { Icon(page.icon, contentDescription = null) },
-                                label = { Text(stringResource(page.title), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
-                            )
-                        }
+                    WebStyleBottomNavigation(
+                        tabs = tabs,
+                        selected = if (isAuxiliary && parent in tabs) parent else selected,
+                        bottomInsets = bottom,
+                        onSelect = ::open,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun WebStyleBottomNavigation(
+    tabs: List<MobileDestination>,
+    selected: MobileDestination,
+    bottomInsets: WindowInsets,
+    onSelect: (MobileDestination) -> Unit,
+) {
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        tonalElevation = 2.dp,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(Modifier.fillMaxWidth().windowInsetsPadding(bottomInsets)) {
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f))
+            Row(
+                modifier = Modifier.fillMaxWidth().height(58.dp).padding(horizontal = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                tabs.forEach { page ->
+                    val active = page == selected
+                    val tint = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                    val label = stringResource(page.title)
+                    val interaction = remember { MutableInteractionSource() }
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .semantics { this.selected = active }
+                            .clickable(
+                                interactionSource = interaction,
+                                indication = ripple(bounded = false, radius = 32.dp),
+                                role = Role.Tab,
+                                onClick = { onSelect(page) },
+                            ),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
+                    ) {
+                        Icon(
+                            page.icon,
+                            contentDescription = null,
+                            modifier = Modifier.size(24.dp),
+                            tint = tint,
+                        )
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            label,
+                            fontSize = 10.5.sp,
+                            lineHeight = 12.sp,
+                            fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                            color = tint,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                     }
                 }
             }

@@ -91,4 +91,11 @@
     <string name="mobile_empty_comments">コメントはまだありません</string>
     <string name="mobile_follow_playback">再生位置に戻る</string>
     <string name="mobile_latest_comments">最新のコメントへ</string>
+    <string name="mobile_my_page">マイページ</string>
+    <string name="mobile_nav_tv">テレビをみる</string>
+    <string name="mobile_nav_videos">ビデオをみる</string>
+    <string name="mobile_nav_reservations">録画予約</string>
+    <string name="mobile_nav_on_air">放送中</string>
+    <string name="mobile_mypage_home_summary">視聴再開・おすすめ番組</string>
+    <string name="mobile_mypage_library_summary">Jellyfin・共有フォルダ</string>
 </resources>

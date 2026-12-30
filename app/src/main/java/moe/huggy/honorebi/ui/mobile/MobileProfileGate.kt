@@ -47,7 +47,7 @@ private val PROFILE_AVATAR_COLORS = listOf(
     Color(0xFF66BB6A),
 )
 
-private fun avatarColorFor(profile: UserProfile): Color =
+internal fun avatarColorFor(profile: UserProfile): Color =
     PROFILE_AVATAR_COLORS[abs(profile.id.hashCode()) % PROFILE_AVATAR_COLORS.size]
 
 @Composable

@@ -91,4 +91,11 @@
     <string name="mobile_empty_comments">No comments yet</string>
     <string name="mobile_follow_playback">Follow playback</string>
     <string name="mobile_latest_comments">Latest comments</string>
+    <string name="mobile_my_page">My Page</string>
+    <string name="mobile_nav_tv">TV</string>
+    <string name="mobile_nav_videos">Videos</string>
+    <string name="mobile_nav_reservations">Reservations</string>
+    <string name="mobile_nav_on_air">On Air</string>
+    <string name="mobile_mypage_home_summary">Continue watching &amp; picks</string>
+    <string name="mobile_mypage_library_summary">Jellyfin &amp; network shares</string>
 </resources>

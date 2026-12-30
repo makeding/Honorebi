@@ -319,7 +319,15 @@ private fun MobileContent(
                             onContinue = { if (policy.requiresApproval() && !allowMetered) resumeDownload = it else withDownloadNotification { manager.resume(it.id) } },
                             allowMetered = allowMetered, onAllowMetered = manager::setAllowMetered,
                         )
-                        page == MobileDestination.SETTINGS -> MobileSettings(settings, profile, network) { select(MobileDestination.HOME) }
+                        page == MobileDestination.MY_PAGE -> MobileMyPage(
+                            capabilities = capabilities,
+                            settings = settings,
+                            profile = profile,
+                            network = network,
+                            offlineSavedCount = visibleDownloads.size,
+                            select = select,
+                        )
+                        page == MobileDestination.SETTINGS -> MobileSettings(settings, profile, network) { select(MobileDestination.LIVE) }
                         page == MobileDestination.LIBRARY -> MobileLibrary(capabilities, settings, profile, playback)
                         page == MobileDestination.REMOTE -> MobileRemote(stations = onAir.values.flatten(), openLocal = receive)
                         page == MobileDestination.GUIDE && capabilities.guide -> MobileGuide(

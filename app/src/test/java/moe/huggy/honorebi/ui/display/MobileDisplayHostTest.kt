@@ -61,7 +61,7 @@ class MobileDisplayHostTest {
     fun androidSevenKeepsMobileUiEvenWithAnExternalDisplay() {
         val id = attachDisplay()
         showMobile()
-        compose.onNodeWithText("HOME").assertIsDisplayed()
+        compose.onNodeWithText("LIVE").assertIsDisplayed()
         action(R.string.output_start).assertDoesNotExist()
         compose.runOnIdle { ShadowDisplayManager.removeDisplay(id) }
     }
@@ -81,7 +81,7 @@ class MobileDisplayHostTest {
         compose.runOnIdle { session.begin(id, "Legacy HDMI") }
         compose.onNodeWithText("Legacy HDMI").assertIsDisplayed()
         compose.runOnIdle { ShadowDisplayManager.removeDisplay(id) }
-        compose.onNodeWithText("HOME").assertIsDisplayed()
+        compose.onNodeWithText("LIVE").assertIsDisplayed()
     }
 
     @Test fun hotplugAsksOnceAndRejectionKeepsManualNavigationAvailable() {
@@ -93,8 +93,7 @@ class MobileDisplayHostTest {
         val id = compose.runOnIdle { attachDisplay() }
         label(R.string.mobile_keep_touch_mode).performClick()
         label(R.string.mobile_keep_touch_mode).assertDoesNotExist()
-        action(R.string.appstrings_settings_title).performClick()
-        label(R.string.output_start).performClick()
+        action(R.string.output_start).performClick()
         label(R.string.output_failure_details).assertIsDisplayed()
         label(R.string.mobile_keep_touch_mode).performClick()
         compose.runOnIdle {
@@ -117,9 +116,8 @@ class MobileDisplayHostTest {
         }
         showMobile()
         label(R.string.mobile_keep_touch_mode).performClick()
-        action(R.string.appstrings_settings_title).performClick()
-        label(R.string.appstrings_settings_title).performClick()
-        val before = compose.onNodeWithText("SETTINGS").fetchSemanticsNode().boundsInRoot
+        label(R.string.mobile_my_page).performClick()
+        val before = compose.onNodeWithText("MY_PAGE").fetchSemanticsNode().boundsInRoot
         val layoutFlags = View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
         fun assertEdgeToEdge() {
             assertEquals(layoutFlags, window.decorView.systemUiVisibility and layoutFlags)
@@ -136,14 +134,14 @@ class MobileDisplayHostTest {
             session.begin(id, "Studio Display").attach(input) {}
         }
         compose.onNodeWithText("Studio Display").assertIsDisplayed()
-        compose.onNodeWithText("SETTINGS").assertDoesNotExist()
+        compose.onNodeWithText("MY_PAGE").assertDoesNotExist()
         compose.runOnIdle {
             assertEdgeToEdge()
             input.press(RemoteKey.RIGHT)
             ShadowDisplayManager.removeDisplay(id)
         }
-        compose.onNodeWithText("SETTINGS").assertIsDisplayed()
-        assertEquals(before, compose.onNodeWithText("SETTINGS").fetchSemanticsNode().boundsInRoot)
+        compose.onNodeWithText("MY_PAGE").assertIsDisplayed()
+        assertEquals(before, compose.onNodeWithText("MY_PAGE").fetchSemanticsNode().boundsInRoot)
         compose.runOnIdle {
             assertEdgeToEdge()
             assertNull(session.current)

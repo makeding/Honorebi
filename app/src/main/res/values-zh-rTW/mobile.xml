@@ -91,4 +91,11 @@
     <string name="mobile_empty_comments">暫無留言</string>
     <string name="mobile_follow_playback">跟隨播放進度</string>
     <string name="mobile_latest_comments">回到最新留言</string>
+    <string name="mobile_my_page">我的</string>
+    <string name="mobile_nav_tv">看電視</string>
+    <string name="mobile_nav_videos">看錄影</string>
+    <string name="mobile_nav_reservations">錄影預約</string>
+    <string name="mobile_nav_on_air">正在播出</string>
+    <string name="mobile_mypage_home_summary">繼續觀看與推薦節目</string>
+    <string name="mobile_mypage_library_summary">Jellyfin 與網路共享</string>
 </resources>
