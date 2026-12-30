@@ -5,7 +5,7 @@
     <string name="mobile_offline_hevc">HEVC (save data)</string>
     <string name="mobile_offline_hevc_savings" formatted="false">Reduces size by 50–70%</string>
     <string name="mobile_offline_24fps">24fps mode</string>
-    <string name="mobile_offline_saved_total">%1$d saved · %2$s total</string>
+    <string name="mobile_offline_saved_total">Saved: %1$d · Total: %2$s</string>
     <string name="mobile_offline_notification_title">Allow notifications</string>
     <string name="mobile_offline_notification_denied">Download notifications are hidden. Enable notifications in settings.</string>
     <string name="mobile_offline_pause">Pause</string>
@@ -13,10 +13,8 @@
     <string name="mobile_offline_progress">About %1$d%% · about %2$d min left</string>
     <string name="mobile_offline_download">Download offline</string>
     <string name="mobile_offline_allow_metered">Download on mobile or metered networks without asking</string>
-    <string name="mobile_offline_play">Play</string>
     <string name="mobile_offline_continue">Continue</string>
     <string name="mobile_offline_empty">No offline videos</string>
-    <string name="mobile_offline_retry_hint">Check your connection and try again</string>
     <string name="mobile_offline_estimated">Estimated size: about %1$d MB</string>
     <string name="mobile_offline_metered_title">Download on mobile or metered network</string>
     <string name="mobile_offline_metered_message">Data charges may apply. Continue?</string>

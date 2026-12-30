@@ -13,10 +13,8 @@
     <string name="mobile_offline_progress">約 %1$d%% · 残り約 %2$d 分</string>
     <string name="mobile_offline_download">オフライン保存</string>
     <string name="mobile_offline_allow_metered">モバイル・従量制通信でも確認せず保存する</string>
-    <string name="mobile_offline_play">再生</string>
     <string name="mobile_offline_continue">続行</string>
     <string name="mobile_offline_empty">保存済みの動画はありません</string>
-    <string name="mobile_offline_retry_hint">接続を確認して再試行してください</string>
     <string name="mobile_offline_estimated">推定サイズ: 約 %1$d MB</string>
     <string name="mobile_offline_metered_title">モバイル・従量制通信で保存</string>
     <string name="mobile_offline_metered_message">モバイルデータ通信などの料金が発生する場合があります。続行しますか？</string>

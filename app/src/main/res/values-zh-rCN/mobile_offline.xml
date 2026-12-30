@@ -13,10 +13,8 @@
     <string name="mobile_offline_progress">约 %1$d%% · 剩余约 %2$d 分钟</string>
     <string name="mobile_offline_download">离线下载</string>
     <string name="mobile_offline_allow_metered">使用移动或计费网络下载时不再询问</string>
-    <string name="mobile_offline_play">播放</string>
     <string name="mobile_offline_continue">继续</string>
     <string name="mobile_offline_empty">没有离线视频</string>
-    <string name="mobile_offline_retry_hint">请检查网络后重试</string>
     <string name="mobile_offline_estimated">预计大小：约 %1$d MB</string>
     <string name="mobile_offline_metered_title">使用移动或计费网络下载</string>
     <string name="mobile_offline_metered_message">可能产生数据费用，是否继续？</string>
