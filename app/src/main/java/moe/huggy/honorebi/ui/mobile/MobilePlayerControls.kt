@@ -104,6 +104,7 @@ internal data class MobileQuickChannel(
     val logoUrl: String,
     val isIptv: Boolean,
     val isEpisode: Boolean = false,
+    val isCurrent: Boolean = false,
     val programTitle: String,
     val timeRange: String = "",
     val progress: Float? = null,
@@ -1447,8 +1448,11 @@ private fun RadialChannelTrigger(
                         .clip(tileShape)
                         .background(Color(0xD6121419))
                         .then(
-                            if (active) Modifier.border(2.dp, accent, tileShape)
-                            else Modifier,
+                            when {
+                                active -> Modifier.border(2.dp, accent, tileShape)
+                                ch.isCurrent -> Modifier.border(1.5.dp, Color.White.copy(alpha = 0.7f), tileShape)
+                                else -> Modifier
+                            },
                         ),
                 ) {
                     if (ch.isEpisode) {

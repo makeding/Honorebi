@@ -371,7 +371,7 @@ internal fun MobilePlaybackLayout(
             if (active != null) {
                 val nowMs = Instant.now().toEpochMilli()
                 return@remember grouped.entries.mapNotNull { (groupName, stations) ->
-                    val list = stations.filter { it.id != active.id }.take(24)
+                    val list = stations.take(24)
                     if (list.isEmpty()) null
                     else MobileQuickChannelGroup(
                         name = groupName,
@@ -391,11 +391,12 @@ internal fun MobilePlaybackLayout(
                                 channelNumber = station.channelNumber,
                                 logoUrl = logos.logoUrlFor(station),
                                 isIptv = station.type.equals("IPTV", ignoreCase = true),
+                                isCurrent = station.id == active.id,
                                 programTitle = present?.title.orEmpty(),
                                 timeRange = present?.let { mobileProgramTimeRange(it.startTime, it.endTime) }.orEmpty(),
                                 progress = progress,
                                 nextProgramTitle = station.programFollowing?.title.orEmpty(),
-                                onSelect = { playback.enterLive(station) },
+                                onSelect = { if (station.id != active.id) playback.enterLive(station) },
                             )
                         },
                     )
@@ -404,13 +405,13 @@ internal fun MobilePlaybackLayout(
             when (target) {
                 is PlaybackTarget.Recorded -> {
                     val rec = target.program
-                    val others = watch.series.filter { it.id != rec.id && it.isPlayableForBrowse() }.take(14)
-                    if (others.isEmpty()) emptyList()
+                    val all = watch.series.filter { it.isPlayableForBrowse() || it.id == rec.id }.take(14)
+                    if (all.size <= 1) emptyList()
                     else listOf(
                         MobileQuickChannelGroup(
                             name = "",
                             isEpisodeGroup = true,
-                            channels = others.mapIndexed { idx, ep ->
+                            channels = all.mapIndexed { idx, ep ->
                                 val durMin = (ep.recordedVideo.duration / 60.0).toInt()
                                 val meta = listOfNotNull(
                                     ep.channel?.name?.takeIf { it.isNotBlank() },
@@ -423,9 +424,10 @@ internal fun MobilePlaybackLayout(
                                     logoUrl = (ep.directThumbnailUrl ?: ep.apiThumbnailUrl).orEmpty(),
                                     isIptv = false,
                                     isEpisode = true,
+                                    isCurrent = ep.id == rec.id,
                                     programTitle = ep.title,
                                     timeRange = if (durMin > 0) "${durMin}分" else "",
-                                    onSelect = { onRecording(ep) },
+                                    onSelect = { if (ep.id != rec.id) onRecording(ep) },
                                 )
                             },
                         ),
@@ -435,18 +437,18 @@ internal fun MobilePlaybackLayout(
                     val currentId = playback.returnState.lastPlayedJellyfinItemId ?: target.item.id
                     val all = target.episodes
                     val curIdx = all.indexOfFirst { it.id == currentId }.coerceAtLeast(0)
-                    val others = if (all.size <= 15) {
-                        all.filter { it.id != currentId }
+                    val window = if (all.size <= 14) {
+                        all
                     } else {
-                        val start = (curIdx - 7).coerceIn(0, (all.size - 15).coerceAtLeast(0))
-                        all.subList(start, (start + 15).coerceAtMost(all.size)).filter { it.id != currentId }
-                    }.take(14)
-                    if (others.isEmpty()) emptyList()
+                        val start = (curIdx - 7).coerceIn(0, (all.size - 14).coerceAtLeast(0))
+                        all.subList(start, (start + 14).coerceAtMost(all.size))
+                    }
+                    if (window.size <= 1) emptyList()
                     else listOf(
                         MobileQuickChannelGroup(
                             name = "",
                             isEpisodeGroup = true,
-                            channels = others.mapIndexed { idx, ep ->
+                            channels = window.mapIndexed { idx, ep ->
                                 val durMin = (ep.durationMs / 60_000L).toInt()
                                 val label = ep.indexNumber?.let { "#$it" } ?: "#${idx + 1}"
                                 MobileQuickChannel(
@@ -456,10 +458,11 @@ internal fun MobilePlaybackLayout(
                                     logoUrl = "",
                                     isIptv = false,
                                     isEpisode = true,
+                                    isCurrent = ep.id == currentId,
                                     programTitle = ep.name,
                                     timeRange = if (durMin > 0) "${durMin}分" else "",
                                     progress = ep.progressFraction?.takeIf { it > 0f },
-                                    onSelect = { playback.enterJellyfin(ep, target.episodes) },
+                                    onSelect = { if (ep.id != currentId) playback.enterJellyfin(ep, target.episodes) },
                                 )
                             },
                         ),
