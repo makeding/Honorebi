@@ -35,6 +35,7 @@ import com.beeregg2001.komorebi.common.UrlBuilder
 import com.beeregg2001.komorebi.common.ProgramTimeFormatter
 import com.beeregg2001.komorebi.common.maskSpoilerTitle
 import com.beeregg2001.komorebi.data.model.RecordedProgram
+import com.beeregg2001.komorebi.ui.components.DecoratedProgramText
 import com.beeregg2001.komorebi.ui.components.recordedThumbnailCacheKey
 import com.beeregg2001.komorebi.ui.components.recordedThumbnailModel
 import com.beeregg2001.komorebi.ui.theme.KomorebiTheme
@@ -156,7 +157,7 @@ fun RecordDetailPanel(
                 )
             }
 
-            Text(
+            DecoratedProgramText(
                 text = maskSpoilerTitle(androidx.compose.ui.platform.LocalContext.current, 
                     program.title,
                     enabled = LocalSpoilerBlurEnabled.current,

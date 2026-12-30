@@ -43,6 +43,7 @@ import androidx.paging.filter
 import androidx.paging.compose.collectAsLazyPagingItems
 import com.beeregg2001.komorebi.common.UrlBuilder
 import com.beeregg2001.komorebi.common.userFacingFailure
+import com.beeregg2001.komorebi.ui.components.DecoratedProgramText
 import com.beeregg2001.komorebi.ui.components.isPlayableForBrowse
 import com.beeregg2001.komorebi.ui.components.recordedThumbnailModel
 import com.beeregg2001.komorebi.ui.video.components.label
@@ -156,7 +157,7 @@ internal fun MobileRecordings(
                     items(mylist, key = { it.id }) { show ->
                         val playable = show.isPlayableForBrowse()
                         ListItem(
-                            headlineContent = { Text(show.title, maxLines = 2, overflow = TextOverflow.Ellipsis) },
+                            headlineContent = { DecoratedProgramText(show.title, maxLines = 2, overflow = TextOverflow.Ellipsis) },
                             supportingContent = {
                                 val meta = listOfNotNull(
                                     show.channel?.name?.takeIf { it.isNotBlank() },
@@ -279,8 +280,8 @@ internal fun MobileRecordings(
                             ) {
                                 ThumbnailBox(Modifier.size(120.dp, 68.dp), RoundedCornerShape(6.dp))
                                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                    Text(
-                                        program.title,
+                                    DecoratedProgramText(
+                                        text = program.title,
                                         style = MaterialTheme.typography.titleSmall,
                                         fontWeight = FontWeight.SemiBold,
                                         maxLines = 2,
@@ -347,8 +348,8 @@ internal fun MobileRecordings(
                                 }
                             }
                         }
-                        Text(
-                            program.title,
+                        DecoratedProgramText(
+                            text = program.title,
                             modifier = Modifier.padding(top = 6.dp),
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.Medium,

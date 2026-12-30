@@ -124,6 +124,45 @@
                 <data android:scheme="komorebi" android:host="recording" />
                 <data android:scheme="komorebi" android:host="live" />
             </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" />
+                <data android:scheme="file" />
+                <data android:mimeType="application/x-arib-mmts" />
+                <data android:mimeType="application/x-arib-tlv" />
+                <data android:mimeType="video/x-mmts" />
+                <data android:mimeType="video/x-tlv" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" android:host="*" />
+                <data android:scheme="file" android:host="*" />
+                <data android:mimeType="*/*" />
+                <data android:pathPattern=".*\\.tlv" android:pathSuffix=".tlv" />
+                <data android:pathPattern=".*\\..*\\.tlv" />
+                <data android:pathPattern=".*\\.mmts" android:pathSuffix=".mmts" />
+                <data android:pathPattern=".*\\..*\\.mmts" />
+                <data android:pathPattern=".*\\.TLV" android:pathSuffix=".TLV" />
+                <data android:pathPattern=".*\\..*\\.TLV" />
+                <data android:pathPattern=".*\\.MMTS" android:pathSuffix=".MMTS" />
+                <data android:pathPattern=".*\\..*\\.MMTS" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" android:host="*" />
+                <data android:scheme="file" android:host="*" />
+                <data android:pathPattern=".*\\.tlv" android:pathSuffix=".tlv" />
+                <data android:pathPattern=".*\\..*\\.tlv" />
+                <data android:pathPattern=".*\\.mmts" android:pathSuffix=".mmts" />
+                <data android:pathPattern=".*\\..*\\.mmts" />
+                <data android:pathPattern=".*\\.TLV" android:pathSuffix=".TLV" />
+                <data android:pathPattern=".*\\..*\\.TLV" />
+                <data android:pathPattern=".*\\.MMTS" android:pathSuffix=".MMTS" />
+                <data android:pathPattern=".*\\..*\\.MMTS" />
+            </intent-filter>
         </activity>
 
         <activity

@@ -29,6 +29,7 @@ import coil.compose.AsyncImage
 import com.beeregg2001.komorebi.R
 import com.beeregg2001.komorebi.data.model.AudioMode
 import com.beeregg2001.komorebi.data.model.StreamQuality
+import com.beeregg2001.komorebi.ui.components.DecoratedProgramText
 import com.beeregg2001.komorebi.ui.live.LiveProgramTimeline
 import com.beeregg2001.komorebi.ui.video.player.PLAYBACK_SPEEDS
 import kotlinx.coroutines.delay
@@ -247,7 +248,7 @@ internal fun MobilePlayerControls(
                     cornerRadius = 3.dp,
                     modifier = Modifier.padding(end = 8.dp),
                 )
-                Text(title, Modifier.weight(1f), color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                DecoratedProgramText(title, Modifier.weight(1f), color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 mode.cast?.let { send -> Control(Icons.Default.Cast, R.string.mobile_send, { send(position()) }) }
                 Control(Icons.Default.Close, R.string.components_close, mode.close)
             }

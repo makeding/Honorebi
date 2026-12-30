@@ -32,6 +32,7 @@ import com.beeregg2001.komorebi.common.LocalSpoilerBlurEnabled
 import com.beeregg2001.komorebi.common.ProgramTimeFormatter
 import com.beeregg2001.komorebi.common.maskSpoilerTitle
 import com.beeregg2001.komorebi.data.model.RecordedProgram
+import com.beeregg2001.komorebi.ui.components.DecoratedProgramText
 import com.beeregg2001.komorebi.ui.components.isPlayableForBrowse
 import com.beeregg2001.komorebi.ui.components.isRecordingInProgress
 import com.beeregg2001.komorebi.ui.components.recordedThumbnailCacheKey
@@ -235,7 +236,7 @@ fun RecordListItem(
                     .padding(vertical = 1.dp, horizontal = 4.dp),
                 verticalArrangement = Arrangement.Center
             ) {
-                Text(
+                DecoratedProgramText(
                     text = maskSpoilerTitle(androidx.compose.ui.platform.LocalContext.current, 
                         program.title,
                         enabled = LocalSpoilerBlurEnabled.current,

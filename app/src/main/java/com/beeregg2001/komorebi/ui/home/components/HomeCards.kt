@@ -46,6 +46,7 @@ import com.beeregg2001.komorebi.common.ProgramTimeFormatter
 import com.beeregg2001.komorebi.common.maskSpoilerTitle
 import com.beeregg2001.komorebi.data.model.*
 import com.beeregg2001.komorebi.data.util.toDeviceTime
+import com.beeregg2001.komorebi.ui.components.DecoratedProgramText
 import com.beeregg2001.komorebi.ui.components.PaidProgramBadge
 import com.beeregg2001.komorebi.ui.components.rememberChannelLogoImageLoader
 import com.beeregg2001.komorebi.ui.components.rememberChannelLogoUrl
@@ -286,7 +287,7 @@ fun HotChannelCard(
                         PaidProgramBadge(compact = true)
                     }
                 }
-                Text(
+                DecoratedProgramText(
                     text = decorateLiveProgramTitle(
                         uiState.programTitle,
                         uiState.channel.programPresent,

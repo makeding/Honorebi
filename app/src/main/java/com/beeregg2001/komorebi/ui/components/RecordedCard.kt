@@ -238,7 +238,7 @@ fun RecordedCard(
                     .background(colors.surface.copy(alpha = 0.85f))
                     .padding(horizontal = 8.dp, vertical = 4.dp)
             ) {
-                Text(
+                DecoratedProgramText(
                     text = maskSpoilerTitle(androidx.compose.ui.platform.LocalContext.current, 
                         program.title,
                         enabled = LocalSpoilerBlurEnabled.current,

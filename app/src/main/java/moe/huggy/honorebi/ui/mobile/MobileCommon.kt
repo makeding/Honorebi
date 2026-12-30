@@ -45,6 +45,7 @@ import coil.compose.AsyncImage
 import com.beeregg2001.komorebi.MainActivity
 import com.beeregg2001.komorebi.R
 import com.beeregg2001.komorebi.data.model.*
+import com.beeregg2001.komorebi.ui.components.DecoratedProgramText
 import com.beeregg2001.komorebi.viewmodel.*
 import java.time.Duration
 import java.time.OffsetDateTime
@@ -183,8 +184,8 @@ internal fun LiveChannelCard(
                         modifier = Modifier.size(20.dp),
                     )
                 }
-                Text(
-                    present?.let { decorateLiveProgramTitle(it.title, it, channel.hasPaidProgram) }
+                DecoratedProgramText(
+                    text = present?.let { decorateLiveProgramTitle(it.title, it, channel.hasPaidProgram) }
                         ?: stringResource(R.string.appstrings_program_info_none),
                     modifier = Modifier.padding(top = 8.dp),
                     style = MaterialTheme.typography.titleSmall,
@@ -203,8 +204,8 @@ internal fun LiveChannelCard(
                     )
                 }
                 if (showNext && following != null) {
-                    Text(
-                        "NEXT: ${decorateLiveProgramTitle(following.title, following, channel.hasPaidProgram)}",
+                    DecoratedProgramText(
+                        text = "NEXT: ${decorateLiveProgramTitle(following.title, following, channel.hasPaidProgram)}",
                         modifier = Modifier.padding(top = 4.dp),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,

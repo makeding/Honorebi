@@ -36,6 +36,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.zIndex
 import com.beeregg2001.komorebi.data.util.deviceTvDayStart
+import com.beeregg2001.komorebi.ui.components.DecoratedProgramText
 import java.time.OffsetDateTime
 import java.time.format.DateTimeFormatter
 import java.time.Duration
@@ -126,7 +127,7 @@ private fun GuideRow(program: EpgProgram, station: String?, reserved: Boolean, o
     ListItem(
         modifier = Modifier.clickable(onClick = open),
         overlineContent = { Text(listOfNotNull(station, mobileTime(program.start_time)).joinToString(" · ")) },
-        headlineContent = { Text(program.title, maxLines = 2, overflow = TextOverflow.Ellipsis) },
+        headlineContent = { DecoratedProgramText(program.title, maxLines = 2, overflow = TextOverflow.Ellipsis) },
         supportingContent = { Text(program.description, maxLines = 2, overflow = TextOverflow.Ellipsis) },
         leadingContent = program.gguideImageUrl?.let { url ->
             @Composable {
@@ -176,7 +177,7 @@ private fun GuideGrid(
                             color = if (p.id in reserved) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainer,
                             border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
                         ) {
-                            Text(mobileTime(p.start_time).substringAfter(' ') + "  " + p.title, Modifier.padding(4.dp),
+                            DecoratedProgramText(mobileTime(p.start_time).substringAfter(' ') + "  " + p.title, Modifier.padding(4.dp),
                                 style = MaterialTheme.typography.bodySmall, overflow = TextOverflow.Ellipsis)
                         }
                     }

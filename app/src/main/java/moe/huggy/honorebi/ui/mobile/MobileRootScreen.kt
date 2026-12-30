@@ -34,6 +34,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.collectLatest
 import moe.huggy.honorebi.viewmodel.PlaybackOpenResolver
 import moe.huggy.honorebi.viewmodel.PlaybackOpenResult
+import moe.huggy.honorebi.viewmodel.resolveFile
 import moe.huggy.honorebi.ui.display.MobileDisplayHost
 
 @Composable
@@ -117,7 +118,7 @@ private fun MobileContent(
     val root = rememberMainRootState()
     val playback = root.playbackState
     val remoteOpens = remember { MutableSharedFlow<PlaybackOpenRequest>(extraBufferCapacity = 1) }
-    var sendTarget by remember { mutableStateOf<PlaybackOpenRequest?>(null) }
+    var sendTarget by remember { mutableStateOf<PlaybackOpenRequest.Castable?>(null) }
     val receive: (PlaybackOpenRequest) -> Unit = {
         sendTarget = null
         remoteOpens.tryEmit(it)
@@ -193,15 +194,19 @@ private fun MobileContent(
             playback.exitMiniPlayer()
         }
     }
-    if (available) {
-        val recordings: RecordViewModel = hiltViewModel()
-        LaunchedEffect(deepLinkRequests, recordings) {
-            val resolver = PlaybackOpenResolver(channels, recordings, settings.nhkExclusionRepository)
+    val recordings: RecordViewModel? = if (available) hiltViewModel() else null
+    LaunchedEffect(deepLinkRequests, recordings) {
+            val resolver = recordings?.let { PlaybackOpenResolver(channels, it, settings.nhkExclusionRepository) }
             merge(deepLinkRequests, remoteOpens).collectLatest { request ->
+                if (request is PlaybackOpenRequest.Castable && resolver == null) return@collectLatest
                 val token = playback.session.beginPlaybackOpenIntent()
-                val result = resolver.resolve(request)
+                val result = when (request) {
+                    is PlaybackOpenRequest.LocalFile -> request.resolveFile(context)
+                    is PlaybackOpenRequest.Castable -> requireNotNull(resolver).resolve(request)
+                }
                 if (!playback.session.completePlaybackOpenIntent(token)) return@collectLatest
                 when (result) {
+                    is PlaybackOpenResult.LocalFile -> playback.enterLocalFile(result.recording)
                     is PlaybackOpenResult.Live -> if (!result.channel.id.startsWith("tif:")) playLive(result.channel)
                     is PlaybackOpenResult.Recording -> {
                         if (!playback.session.beginRecordedSwitch(result.program, result.positionMs, PlaybackSwitchReason.RemoteOpen)) {
@@ -214,7 +219,6 @@ private fun MobileContent(
                     PlaybackOpenResult.Excluded -> Unit
                 }
             }
-        }
     }
     LaunchedEffect(root.toastTick) {
         if (!isInOsPip) root.toastMessage?.let { Toast.makeText(context, it, Toast.LENGTH_SHORT).show() }
@@ -277,6 +281,7 @@ private fun MobileContent(
                 is PlaybackTarget.Jellyfin -> "Jellyfin"
                 is PlaybackTarget.JellyfinAudio -> "JellyfinAudio"
                 is PlaybackTarget.Smb -> "Smb"
+                is PlaybackTarget.LocalFile -> "LocalFile"
                 PlaybackTarget.None -> "Idle"
             }
             val audio = playback.jellyfinAudioPlayback != null

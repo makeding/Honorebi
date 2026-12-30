@@ -10,6 +10,8 @@ import com.beeregg2001.komorebi.data.model.Channel
 import com.beeregg2001.komorebi.data.model.RecordedProgram
 import com.beeregg2001.komorebi.data.repository.NHKExclusionRepository
 import com.beeregg2001.komorebi.navigation.PlaybackOpenRequest
+import moe.huggy.honorebi.media.local.LocalRecording
+import moe.huggy.honorebi.media.local.resolveLocalRecording
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
@@ -26,9 +28,14 @@ internal sealed interface PlaybackOpenResult {
     sealed interface Ready : PlaybackOpenResult
     data class Live(val channel: Channel) : Ready
     data class Recording(val program: RecordedProgram, val positionMs: Long) : Ready
+    data class LocalFile(val recording: LocalRecording) : Ready
     data class Failed(val code: String) : PlaybackOpenResult
     data object Excluded : PlaybackOpenResult
 }
+
+internal suspend fun PlaybackOpenRequest.LocalFile.resolveFile(context: android.content.Context): PlaybackOpenResult =
+    resolveLocalRecording(context, uri, mimeType)?.let { PlaybackOpenResult.LocalFile(it) }
+        ?: PlaybackOpenResult.Failed("LOCAL_FILE_UNAVAILABLE")
 
 /** Resolves an external request without navigating or taking ownership of the playback session. */
 @RequiresApi(Build.VERSION_CODES.O)
@@ -37,7 +44,7 @@ internal class PlaybackOpenResolver(
     private val recordings: RecordViewModel,
     private val exclusions: NHKExclusionRepository,
 ) {
-    suspend fun resolve(request: PlaybackOpenRequest): PlaybackOpenResult {
+    suspend fun resolve(request: PlaybackOpenRequest.Castable): PlaybackOpenResult {
         val loaded = withTimeoutOrNull(10_000) { exclusions.state.first { it.isLoaded } }
         if (loaded == null) {
             Log.w(REMOTE_PLAYBACK_TAG, "Timed out waiting for NHK exclusion state before opening $request")

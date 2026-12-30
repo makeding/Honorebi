@@ -31,6 +31,7 @@ import com.beeregg2001.komorebi.data.remote.HonomiRemoteCommand
 import com.beeregg2001.komorebi.data.remote.JellyfinRemoteCommand
 import com.beeregg2001.komorebi.data.repository.NHKExclusionRepository
 import com.beeregg2001.komorebi.navigation.PlaybackOpenRequest
+import moe.huggy.honorebi.viewmodel.resolveFile
 import com.beeregg2001.komorebi.navigation.PlaybackOpenSource
 import com.beeregg2001.komorebi.media.session.PlaybackSwitchReason
 import com.beeregg2001.komorebi.media.session.PlaybackTarget
@@ -117,6 +118,7 @@ private data class PendingRemoteMessage(
 )
 
 internal fun playbackOpenFailureMessage(request: PlaybackOpenRequest): Int = when (request) {
+    is PlaybackOpenRequest.LocalFile -> R.string.local_bs4k_open_error
     is PlaybackOpenRequest.Live -> when (request.source) {
         PlaybackOpenSource.Remote -> R.string.components_remote_channel_error
         PlaybackOpenSource.DeepLink -> R.string.components_channel_error
@@ -232,7 +234,11 @@ internal fun MainRootRemotePlaybackEffects(
         if (dismissOverlays) state.playbackState.dismissPlayerOverlaysForRemoteControl()
         val intent = state.playbackState.session.beginPlaybackOpenIntent()
         scope.launch {
-            when (val result = resolver.resolve(request)) {
+            val result = when (request) {
+                is PlaybackOpenRequest.LocalFile -> request.resolveFile(context)
+                is PlaybackOpenRequest.Castable -> resolver.resolve(request)
+            }
+            when (result) {
                 PlaybackOpenResult.Excluded -> state.playbackState.session.failPlaybackOpenIntent(intent)
                 is PlaybackOpenResult.Failed -> {
                     if (state.playbackState.session.failPlaybackOpenIntent(intent)) {
@@ -244,6 +250,7 @@ internal fun MainRootRemotePlaybackEffects(
                     state.bringRemotePlaybackToFront()
                     currentOnRemotePlaybackOpened(request.source == PlaybackOpenSource.Remote)
                     when (result) {
+                        is PlaybackOpenResult.LocalFile -> state.playbackState.enterLocalFile(result.recording)
                         is PlaybackOpenResult.Live -> {
                             state.playbackState.enterLive(result.channel)
                             homeViewModel.saveLastChannel(result.channel)

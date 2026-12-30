@@ -45,6 +45,13 @@ class PlayerPresentationState(
         exitMiniPlayer()
     }
 
+    fun enterLocalFile(recording: moe.huggy.honorebi.media.local.LocalRecording) {
+        dismissPlayerOverlaysForRemoteControl()
+        session.enterLocalFile(recording)
+        showPlayerControls = true
+        exitMiniPlayer()
+    }
+
     fun enterSmb(item: SmbItem, initialPositionMs: Long = 0L, saveHistory: Boolean = true) {
         session.enterSmb(item, initialPositionMs, saveHistory)
         showPlayerControls = true
@@ -117,7 +124,8 @@ class PlayerPresentationState(
                 isPlayerSceneSearchOpen = false
                 showPlayerControls = false
             }
-            showPlayerControls && (recordedPlayback != null || smbPlayback != null || jellyfinPlayback != null) ->
+            showPlayerControls && (recordedPlayback != null || smbPlayback != null ||
+                playbackTarget is PlaybackTarget.LocalFile || jellyfinPlayback != null) ->
                 showPlayerControls = false
             else -> leavePlayback()
         }

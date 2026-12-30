@@ -31,6 +31,7 @@ import com.beeregg2001.komorebi.data.model.Channel
 import com.beeregg2001.komorebi.data.model.EpgProgram
 import com.beeregg2001.komorebi.data.model.KonomiHistoryProgram
 import com.beeregg2001.komorebi.data.model.RecordedProgram
+import com.beeregg2001.komorebi.ui.components.DecoratedProgramText
 import com.beeregg2001.komorebi.ui.components.isPlayableForBrowse
 import com.beeregg2001.komorebi.ui.components.recordedThumbnailModel
 import com.beeregg2001.komorebi.ui.live.logoUrlFor
@@ -140,7 +141,7 @@ internal fun MobileHome(
                             }
                         }
                     }
-                    Text(program.title, Modifier.padding(top = 6.dp), style = MaterialTheme.typography.titleSmall,
+                    DecoratedProgramText(program.title, Modifier.padding(top = 6.dp), style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     Row(Modifier.padding(top = 3.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                         if (ch != null) {
@@ -201,7 +202,7 @@ internal fun MobileHome(
                 ListItem(
                     modifier = Modifier.clickable { detail = program },
                     overlineContent = { Text(name + "  ·  " + pickupTime(program)) },
-                    headlineContent = { Text(program.title) },
+                    headlineContent = { DecoratedProgramText(program.title, maxLines = 2, overflow = TextOverflow.Ellipsis) },
                     supportingContent = { Text(program.description, maxLines = 2, overflow = TextOverflow.Ellipsis) },
                     leadingContent = program.gguideImageUrl?.let { url ->
                         @Composable {

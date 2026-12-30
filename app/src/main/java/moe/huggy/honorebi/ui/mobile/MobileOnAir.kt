@@ -34,6 +34,7 @@ import com.beeregg2001.komorebi.R
 import com.beeregg2001.komorebi.common.UrlBuilder
 import com.beeregg2001.komorebi.data.model.Channel
 import com.beeregg2001.komorebi.data.model.RecordedProgram
+import com.beeregg2001.komorebi.ui.components.DecoratedProgramText
 import com.beeregg2001.komorebi.ui.components.isPlayableForBrowse
 import com.beeregg2001.komorebi.ui.components.recordedThumbnailModel
 import com.beeregg2001.komorebi.viewmodel.OnAirLoadState
@@ -250,7 +251,7 @@ internal fun MobileOnAirScreen(
                                         }
                                     },
                                     headlineContent = {
-                                        Text(
+                                        DecoratedProgramText(
                                             episode.subtitle?.takeIf { it.isNotBlank() } ?: episode.title,
                                             maxLines = 2,
                                             overflow = TextOverflow.Ellipsis,

@@ -44,6 +44,7 @@ sealed interface PlaybackTarget {
     data object None : PlaybackTarget
     data class Live(val channel: Channel) : PlaybackTarget
     data class Recorded(val program: RecordedProgram) : PlaybackTarget
+    class LocalFile(val recording: moe.huggy.honorebi.media.local.LocalRecording) : PlaybackTarget
     data class Smb(val item: SmbItem, val saveHistory: Boolean = true) : PlaybackTarget
     data class Jellyfin(
         val item: JellyfinVodItem,
@@ -170,6 +171,11 @@ class PlaybackSessionState : PlaybackSelection {
         returnState.lastSelectedProgramId = program.id.toString()
         returnState.lastSelectedChannelId = null
         returnState.lastPlayedRecordingId = program.id
+    }
+
+    fun enterLocalFile(recording: moe.huggy.honorebi.media.local.LocalRecording) {
+        invalidatePlaybackOpenIntents()
+        startPlayback(PlaybackTarget.LocalFile(recording), 0L)
     }
 
     fun enterSmb(item: SmbItem, initialPositionMs: Long = 0L, saveHistory: Boolean = true) {

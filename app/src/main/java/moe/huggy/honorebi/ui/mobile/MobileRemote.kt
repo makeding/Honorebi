@@ -37,7 +37,7 @@ import moe.huggy.honorebi.viewmodel.TvControlViewModel
 
 @Composable
 internal fun MobileRemote(
-    sending: PlaybackOpenRequest? = null,
+    sending: PlaybackOpenRequest.Castable? = null,
     stations: List<Channel>,
     openLocal: (PlaybackOpenRequest) -> Unit,
     vm: TvControlViewModel = hiltViewModel(),

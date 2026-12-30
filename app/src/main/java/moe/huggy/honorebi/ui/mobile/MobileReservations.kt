@@ -33,6 +33,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.sp
 import com.beeregg2001.komorebi.common.UserFacingFailure
+import com.beeregg2001.komorebi.ui.components.DecoratedProgramText
 import java.time.OffsetDateTime
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
@@ -113,7 +114,7 @@ internal fun MobileReservations(
                                         overflow = TextOverflow.Ellipsis,
                                     )
                                 }
-                                Text(
+                                DecoratedProgramText(
                                     item.program.title,
                                     style = MaterialTheme.typography.titleSmall,
                                     fontWeight = FontWeight.SemiBold,
@@ -180,7 +181,7 @@ internal fun MobileReservations(
                 }
                 else -> items(ranked) { program ->
                     ListItem(
-                        headlineContent = { Text(program.title) },
+                        headlineContent = { DecoratedProgramText(program.title, maxLines = 2, overflow = TextOverflow.Ellipsis) },
                         overlineContent = { Text(mobileTime(program.start_time)) },
                         modifier = Modifier.clickable { selected = program },
                     )

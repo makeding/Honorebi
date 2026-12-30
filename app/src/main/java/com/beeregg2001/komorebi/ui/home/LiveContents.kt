@@ -59,6 +59,7 @@ import com.beeregg2001.komorebi.data.model.Channel
 import com.beeregg2001.komorebi.data.model.LiveRowState
 import com.beeregg2001.komorebi.data.model.UiChannelState
 import com.beeregg2001.komorebi.data.model.decorateLiveProgramTitle
+import com.beeregg2001.komorebi.ui.components.DecoratedProgramText
 import com.beeregg2001.komorebi.data.util.toDeviceTime
 import com.beeregg2001.komorebi.ui.components.PaidProgramBadge
 import com.beeregg2001.komorebi.ui.components.ProvidePlatformBringIntoViewSpec
@@ -934,7 +935,7 @@ private fun WideLiveChannelCard(
                 }
             }
 
-            Text(
+            DecoratedProgramText(
                 text = if (uiState.hasProgram && uiState.programTitle.isNotBlank()) {
                     decorateLiveProgramTitle(
                         uiState.programTitle,

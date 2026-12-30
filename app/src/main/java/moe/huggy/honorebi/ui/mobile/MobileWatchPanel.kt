@@ -29,6 +29,7 @@ import com.beeregg2001.komorebi.data.model.Program
 import com.beeregg2001.komorebi.data.model.RecordedProgram
 import com.beeregg2001.komorebi.data.model.decorateLiveProgramTitle
 import com.beeregg2001.komorebi.media.session.PlaybackTarget
+import com.beeregg2001.komorebi.ui.components.DecoratedProgramText
 import com.beeregg2001.komorebi.ui.components.isPlayableForBrowse
 import com.beeregg2001.komorebi.ui.components.recordedThumbnailModel
 import com.beeregg2001.komorebi.ui.live.logoUrlFor
@@ -118,7 +119,7 @@ internal fun MobileWatchPanel(
                             },
                             overlineContent = { Text(station.name) },
                             headlineContent = {
-                                Text(
+                                DecoratedProgramText(
                                     present?.let { decorateLiveProgramTitle(it.title, it, station.hasPaidProgram) }
                                         ?: stringResource(R.string.appstrings_program_info_none)
                                 )
@@ -175,7 +176,7 @@ internal fun MobileWatchPanel(
                                 }
                             },
                             headlineContent = {
-                                Text(
+                                DecoratedProgramText(
                                     episode.subtitle?.takeIf { it.isNotBlank() } ?: episode.title,
                                     maxLines = 2,
                                     overflow = TextOverflow.Ellipsis,
@@ -271,7 +272,7 @@ internal fun MobileWatchPanel(
                                                 )
                                             }
                                         }
-                                        Text(
+                                        DecoratedProgramText(
                                             decorateLiveProgramTitle(following.title, following, channel.hasPaidProgram),
                                             Modifier.padding(top = 3.dp),
                                             fontSize = 13.5.sp,
@@ -377,7 +378,7 @@ private fun LazyListScope.programmeDetails(
     middleContent: (@Composable () -> Unit)? = null,
 ) {
     item {
-        Text(
+        DecoratedProgramText(
             title,
             fontSize = 19.sp,
             fontWeight = FontWeight.Bold,

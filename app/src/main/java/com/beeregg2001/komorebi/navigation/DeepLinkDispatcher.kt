@@ -13,7 +13,12 @@ class DeepLinkDispatcher @Inject constructor() {
     val requests: Flow<PlaybackOpenRequest> = channel.receiveAsFlow()
 
     fun dispatch(intent: Intent?): Boolean {
-        val request = KomorebiDeepLink.parse(intent) ?: return false
+        val uri = intent?.data
+        val request = if (intent?.action == Intent.ACTION_VIEW && uri != null &&
+            (uri.scheme == "content" || uri.scheme == "file")
+        ) {
+            PlaybackOpenRequest.LocalFile(uri, intent.type)
+        } else KomorebiDeepLink.parse(intent) ?: return false
         return channel.trySend(request).isSuccess
     }
 }
