@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -62,24 +63,27 @@ internal fun MobileCatalogue(
         addAll(types)
     }
     val clampedIndex = selectedTypeIndex.coerceIn(0, (filterOptions.size - 1).coerceAtLeast(0))
-    val stations = remember(grouped, pinnedStations, clampedIndex, hasPinnedTab, showAllTypes, types, searchQuery) {
+    fun stationsFor(index: Int): List<Channel> {
         val offset = if (hasPinnedTab) 1 else 0
         val base = when {
-            hasPinnedTab && clampedIndex == 0 -> pinnedStations
-            showAllTypes && clampedIndex == offset -> allStations
+            hasPinnedTab && index == 0 -> pinnedStations
+            showAllTypes && index == offset -> allStations
             else -> {
-                val typeIdx = clampedIndex - offset - (if (showAllTypes) 1 else 0)
+                val typeIdx = index - offset - (if (showAllTypes) 1 else 0)
                 val key = types.getOrNull(typeIdx)
                 key?.let { grouped[it] }.orEmpty().distinctBy { it.id }
             }
         }
         val q = searchQuery.trim()
-        if (q.isEmpty()) base else base.filter { ch ->
+        return if (q.isEmpty()) base else base.filter { ch ->
             ch.name.contains(q, ignoreCase = true) ||
                 ch.channelNumber.contains(q, ignoreCase = true) ||
                 ch.programPresent?.title?.contains(q, ignoreCase = true) == true ||
                 ch.programFollowing?.title?.contains(q, ignoreCase = true) == true
         }
+    }
+    val stations = remember(grouped, pinnedStations, clampedIndex, hasPinnedTab, showAllTypes, types, searchQuery) {
+        stationsFor(clampedIndex)
     }
     val loading by (if (live) channels.isLoading else channels.isRecordingLoading).collectAsStateWithLifecycle()
     val failed by channels.connectionError.collectAsStateWithLifecycle()
@@ -109,7 +113,44 @@ internal fun MobileCatalogue(
             MobileSearch(searchQuery, { searchQuery = it }, {}, { searchQuery = "" })
         }
         if (live && filterOptions.size > 1) {
-            ChoiceStrip(filterOptions, clampedIndex) { selectedTypeIndex = it }
+            val pagerState = rememberSyncedPagerState(filterOptions.size, clampedIndex) { selectedTypeIndex = it }
+            ChoiceStrip(filterOptions, pagerState.currentPage) { selectedTypeIndex = it }
+            HorizontalPager(
+                state = pagerState,
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+                verticalAlignment = Alignment.Top,
+            ) { pageIndex ->
+                val pageStations = remember(grouped, pinnedStations, pageIndex, hasPinnedTab, showAllTypes, types, searchQuery) {
+                    stationsFor(pageIndex)
+                }
+                if (pageStations.isEmpty()) {
+                    if (!loading) MobileMessage(
+                        if (failed) R.string.components_server_offline else R.string.home_ui_13,
+                        R.string.appstrings_button_retry,
+                        ::refresh,
+                    )
+                } else {
+                    LazyVerticalGrid(
+                        columns = GridCells.Adaptive(320.dp),
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        items(pageStations, key = { it.id }) { channel ->
+                            LiveChannelCard(
+                                channel = channel,
+                                logoUrl = logos.logoUrlFor(channel),
+                                showNext = true,
+                                isPinned = channel.id in pinnedIds,
+                                onTogglePin = { channels.togglePinnedChannel(channel.id) },
+                                onClick = { onLive(channel) },
+                            )
+                        }
+                    }
+                }
+            }
+            return@Column
         }
         if (if (live) stations.isEmpty() else recent.isEmpty()) {
             if (!loading) MobileMessage(

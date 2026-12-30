@@ -9,7 +9,12 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.pager.PagerState
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -59,12 +64,42 @@ import java.time.format.DateTimeFormatter
 
 @Composable
 internal fun ChoiceStrip(options: List<String>, selected: Int, onSelect: (Int) -> Unit) {
-    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        options.forEachIndexed { index, title ->
+    val listState = rememberLazyListState()
+    LaunchedEffect(selected, options.size) {
+        if (selected in options.indices) listState.animateScrollToItem(selected)
+    }
+    LazyRow(
+        state = listState,
+        modifier = Modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        itemsIndexed(options) { index, title ->
             FilterChip(selected == index, { onSelect(index) }, label = { Text(title, maxLines = 1) })
         }
     }
+}
+
+@Composable
+internal fun rememberSyncedPagerState(
+    pageCount: Int,
+    selectedPage: Int,
+    onPageSelected: (Int) -> Unit,
+): PagerState {
+    val safeCount = pageCount.coerceAtLeast(1)
+    val safeSelected = selectedPage.coerceIn(0, safeCount - 1)
+    val pagerState = rememberPagerState(initialPage = safeSelected) { safeCount }
+    val latestOnPageSelected by rememberUpdatedState(onPageSelected)
+    LaunchedEffect(pagerState.settledPage, safeCount) {
+        val page = pagerState.settledPage.coerceIn(0, safeCount - 1)
+        latestOnPageSelected(page)
+    }
+    LaunchedEffect(safeSelected, safeCount) {
+        if (safeSelected != pagerState.currentPage && !pagerState.isScrollInProgress) {
+            pagerState.animateScrollToPage(safeSelected)
+        }
+    }
+    return pagerState
 }
 
 @Composable

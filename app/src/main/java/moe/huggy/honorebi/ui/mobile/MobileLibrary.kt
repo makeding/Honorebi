@@ -11,6 +11,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
+import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -39,9 +40,22 @@ import moe.huggy.honorebi.data.BackendCapabilities
 internal fun MobileLibrary(caps: BackendCapabilities, settings: SettingsViewModel, profile: UserProfile, playback: PlayerPresentationState) {
     var jellyfin by rememberSaveable { mutableStateOf(caps.jellyfin) }
     Column(Modifier.fillMaxSize()) {
-        if (caps.jellyfin) ChoiceStrip(listOf("Jellyfin", "SMB"), if (jellyfin) 0 else 1) { jellyfin = it == 0 }
-        if (jellyfin && caps.jellyfin) MobileJellyfin(playback)
-        else MobileSmb(settings, profile, playback)
+        if (caps.jellyfin) {
+            val pagerState = rememberSyncedPagerState(2, if (jellyfin) 0 else 1) { jellyfin = it == 0 }
+            ChoiceStrip(listOf("Jellyfin", "SMB"), pagerState.currentPage) { jellyfin = it == 0 }
+            HorizontalPager(
+                state = pagerState,
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+                verticalAlignment = Alignment.Top,
+            ) { page ->
+                Column(Modifier.fillMaxSize()) {
+                    if (page == 0) MobileJellyfin(playback)
+                    else MobileSmb(settings, profile, playback)
+                }
+            }
+        } else {
+            MobileSmb(settings, profile, playback)
+        }
     }
 }
 
