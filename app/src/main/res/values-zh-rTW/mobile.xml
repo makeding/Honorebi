@@ -98,4 +98,10 @@
     <string name="mobile_nav_on_air">正在播出</string>
     <string name="mobile_mypage_home_summary">繼續觀看與推薦節目</string>
     <string name="mobile_mypage_library_summary">Jellyfin 與網路共享</string>
+    <string name="mobile_comment_placeholder">傳送彈幕...</string>
+    <string name="mobile_comment_send">傳送</string>
+    <string name="mobile_comment_style">彈幕樣式</string>
+    <string name="mobile_comment_send_failed">彈幕傳送失敗</string>
+    <string name="mobile_comment_not_allowed">目前不允許傳送彈幕</string>
+    <string name="mobile_comment_not_connected">尚未連線至實況伺服器</string>
 </resources>

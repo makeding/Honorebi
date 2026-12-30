@@ -1089,7 +1089,12 @@ fun LivePlayerScreen(
         }
 
         if (mobile != null) {
-            mobile.watch.LiveFeed(liveSession.liveComments, mainSessionToken, currentChannelItem.id)
+            mobile.watch.LiveFeed(
+                comments = liveSession.liveComments,
+                token = mainSessionToken,
+                channelId = currentChannelItem.id,
+                onPostComment = liveSession::postLiveComment,
+            )
             moe.huggy.honorebi.ui.mobile.MobilePlayerControls(
                 mode = mobile,
                 player = mainPlayer,

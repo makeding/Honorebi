@@ -33,6 +33,9 @@ class JikkyoClient(
     private var reconnectJob: Job? = null
     private var historySocket: WebSocket? = null
     @Volatile
+    private var vposBaseTimestampMs: Long = System.currentTimeMillis()
+    private var pendingPostResult: CompletableDeferred<Result<Unit>>? = null
+    @Volatile
     private var generation = 0L
     private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
 
@@ -92,12 +95,57 @@ class JikkyoClient(
             watchSocket = null
             commentSocket = null
             historySocket = null
+            pendingPostResult?.complete(Result.failure(IllegalStateException("Disconnected")))
+            pendingPostResult = null
             ownedSockets
         }
 
         // close (1000) ではなく cancel() で即座に強制切断（終了時のモタつき防止）
         // ※これによって内部的に SocketException が発生しますが、onFailure で握りつぶします
         sockets.forEach(WebSocket::cancel)
+    }
+
+    /**
+     * ニコニコ実況 / NX-Jikkyo の視聴セッション WebSocket へコメントを投稿します。
+     */
+    suspend fun postComment(
+        text: String,
+        color: String = "white",
+        position: String = "naka",
+        size: String = "medium",
+    ): Result<Unit> {
+        val trimmed = text.trim()
+        if (trimmed.isEmpty()) return Result.failure(IllegalArgumentException("EMPTY"))
+        val deferred = CompletableDeferred<Result<Unit>>()
+        val socket = synchronized(lock) {
+            if (stopped || watchSocket == null) return Result.failure(IllegalStateException("NOT_CONNECTED"))
+            pendingPostResult?.complete(Result.failure(CancellationException("SUPERSEDED")))
+            pendingPostResult = deferred
+            watchSocket
+        } ?: return Result.failure(IllegalStateException("NOT_CONNECTED"))
+
+        val vpos = ((System.currentTimeMillis() - vposBaseTimestampMs) / 10L).coerceAtLeast(0L)
+        val payload = JSONObject().apply {
+            put("type", "postComment")
+            put("data", JSONObject().apply {
+                put("text", trimmed)
+                put("color", color)
+                put("position", position)
+                put("size", size)
+                put("vpos", vpos)
+                put("isAnonymous", true)
+            })
+        }.toString()
+
+        if (!socket.send(payload)) {
+            synchronized(lock) { if (pendingPostResult === deferred) pendingPostResult = null }
+            return Result.failure(IllegalStateException("SEND_FAILED"))
+        }
+
+        return withTimeoutOrNull(8_000L) { deferred.await() } ?: run {
+            synchronized(lock) { if (pendingPostResult === deferred) pendingPostResult = null }
+            Result.failure(IllegalStateException("TIMEOUT"))
+        }
     }
 
     private fun connect(chase: ChaseConfig? = null) {
@@ -148,6 +196,28 @@ class JikkyoClient(
                     return
                 }
 
+                // コメント投稿結果
+                if (type == "postCommentResult") {
+                    synchronized(lock) {
+                        pendingPostResult?.complete(Result.success(Unit))
+                        pendingPostResult = null
+                    }
+                    return
+                }
+
+                if (type == "error") {
+                    val code = json.optJSONObject("data")?.optString("code").orEmpty().ifBlank { "ERROR" }
+                    val hadPending = synchronized(lock) {
+                        val pending = pendingPostResult
+                        if (pending != null) {
+                            pending.complete(Result.failure(IllegalStateException(code)))
+                            pendingPostResult = null
+                            true
+                        } else false
+                    }
+                    if (hadPending) return
+                }
+
                 // "room" イベントから threadId と yourPostKey を取得
                 if (type == "room") {
                     val data = json.getJSONObject("data")
@@ -155,6 +225,10 @@ class JikkyoClient(
                     val yourPostKey = data.getString("yourPostKey")
                     val messageServer = data.getJSONObject("messageServer")
                     val commentUri = messageServer.getString("uri")
+                    data.optString("vposBaseTime").takeIf { it.isNotBlank() }?.let { iso ->
+                        runCatching { java.time.OffsetDateTime.parse(iso).toInstant().toEpochMilli() }
+                            .onSuccess { vposBaseTimestampMs = it }
+                    }
 
                     Log.i("JikkyoClient", "Room info received. [thread=$threadId]")
 

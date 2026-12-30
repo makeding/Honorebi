@@ -10,11 +10,21 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ChatBubble
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.CellTower
+import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Download
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.VideoLibrary
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -97,11 +107,6 @@ internal fun MobileWatchPanel(
     val selected = panel.selected.coerceAtMost(tabs.lastIndex)
     val pagerState = rememberSyncedPagerState(tabs.size, selected) { panel.selected = it }
     Column(modifier) {
-        if (tabs.size > 1) PrimaryTabRow(selectedTabIndex = pagerState.currentPage.coerceAtMost(tabs.lastIndex)) {
-            tabs.forEachIndexed { index, label ->
-                Tab(pagerState.currentPage == index, onClick = { panel.selected = index }, text = { Text(stringResource(label)) })
-            }
-        }
         HorizontalPager(
             state = pagerState,
             modifier = Modifier.weight(1f).fillMaxWidth(),
@@ -113,7 +118,7 @@ internal fun MobileWatchPanel(
                 val groups = grouped.keys.toList()
                 val group = panel.group?.takeIf { it in grouped }
                     ?: groups.find { key -> grouped[key].orEmpty().any { it.id == channel?.id } }
-                if (groups.size > 1) ChoiceStrip(groups, groups.indexOf(group)) { index ->
+                if (groups.size > 1) WebTabStrip(groups, groups.indexOf(group)) { index ->
                     panel.group = groups[index]
                     panel.channels.requestScrollToItem(0)
                 }
@@ -482,6 +487,82 @@ internal fun MobileWatchPanel(
                 }
             }
         }
+            }
+        }
+        if (tabs.size > 1) {
+            WatchPanelBottomNavigation(
+                tabs = tabs,
+                selectedIndex = pagerState.currentPage.coerceAtMost(tabs.lastIndex),
+                onSelect = { panel.selected = it },
+            )
+        }
+    }
+}
+
+/**
+ * Mirrors HonomiTV Web `Watch/Panel.vue` `.watch-panel__navigation` bottom icon+label bar.
+ */
+@Composable
+private fun WatchPanelBottomNavigation(
+    tabs: List<Int>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit,
+) {
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        tonalElevation = 2.dp,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(Modifier.fillMaxWidth()) {
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f))
+            Row(
+                modifier = Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                tabs.forEachIndexed { index, labelRes ->
+                    val active = index == selectedIndex
+                    val tint = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                    val icon = when (labelRes) {
+                        R.string.mobile_program_info -> if (active) Icons.Filled.Info else Icons.Outlined.Info
+                        R.string.video_info_channel -> Icons.Outlined.CellTower
+                        R.string.home_series -> Icons.Outlined.VideoLibrary
+                        R.string.guide_comments -> if (active) Icons.Filled.ChatBubble else Icons.Outlined.ChatBubbleOutline
+                        else -> Icons.Outlined.Info
+                    }
+                    val interaction = remember { MutableInteractionSource() }
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .semantics { this.selected = active }
+                            .clickable(
+                                interactionSource = interaction,
+                                indication = ripple(bounded = false, radius = 32.dp),
+                                role = Role.Tab,
+                                onClick = { onSelect(index) },
+                            ),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
+                    ) {
+                        Icon(
+                            icon,
+                            contentDescription = null,
+                            modifier = Modifier.size(23.dp),
+                            tint = tint,
+                        )
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            stringResource(labelRes),
+                            fontSize = 10.5.sp,
+                            lineHeight = 12.sp,
+                            fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                            color = tint,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
             }
         }
     }

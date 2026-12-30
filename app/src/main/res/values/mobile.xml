@@ -98,4 +98,10 @@
     <string name="mobile_nav_on_air">放送中</string>
     <string name="mobile_mypage_home_summary">視聴再開・おすすめ番組</string>
     <string name="mobile_mypage_library_summary">Jellyfin・共有フォルダ</string>
+    <string name="mobile_comment_placeholder">コメントを送信...</string>
+    <string name="mobile_comment_send">送信</string>
+    <string name="mobile_comment_style">コメント設定</string>
+    <string name="mobile_comment_send_failed">コメントの送信に失敗しました</string>
+    <string name="mobile_comment_not_allowed">コメントの投稿が許可されていません</string>
+    <string name="mobile_comment_not_connected">実況サーバーに未接続です</string>
 </resources>

@@ -32,7 +32,8 @@ data class LiveComment(
     val color: String,
     val position: String,
     val size: String,
-    val sessionToken: LiveChannelSessionToken
+    val sessionToken: LiveChannelSessionToken,
+    val myPost: Boolean = false,
 )
 
 /**
@@ -152,6 +153,38 @@ class LiveJikkyoManager @Inject constructor(
             processedCommentIds.clear()
         }
         clientToStop?.stop()
+    }
+
+    suspend fun postComment(
+        text: String,
+        color: String = "white",
+        position: String = "naka",
+        size: String = "medium",
+    ): Result<Unit> {
+        val (client, token) = synchronized(sessionLock) { jikkyoClient to currentToken }
+        if (client == null || token == null) {
+            return Result.failure(IllegalStateException("NOT_CONNECTED"))
+        }
+        val result = client.postComment(text = text, color = color, position = position, size = size)
+        if (result.isSuccess) {
+            val hexColor = getCommentColor(color) ?: "#FFEAEA"
+            val mappedPos = getCommentPosition(position) ?: "right"
+            val mappedSize = getCommentSize(size) ?: "medium"
+            val trimmed = text.trim()
+            if (trimmed.isNotEmpty()) {
+                _liveComments.tryEmit(
+                    LiveComment(
+                        text = trimmed,
+                        color = hexColor,
+                        position = mappedPos,
+                        size = mappedSize,
+                        sessionToken = token,
+                        myPost = true,
+                    )
+                )
+            }
+        }
+        return result
     }
 
     private suspend fun getJikkyoWatchSessionUrl(channel: Channel, source: StreamSource?): String? {

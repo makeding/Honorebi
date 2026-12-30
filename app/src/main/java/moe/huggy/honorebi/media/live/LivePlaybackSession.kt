@@ -124,6 +124,13 @@ class LivePlaybackSession internal constructor(
 
     val liveComments: SharedFlow<LiveComment> = liveJikkyoManager.liveComments
 
+    suspend fun postLiveComment(
+        text: String,
+        color: String = "white",
+        position: String = "naka",
+        size: String = "medium",
+    ): Result<Unit> = liveJikkyoManager.postComment(text = text, color = color, position = position, size = size)
+
     private val _mainBackendType = MutableStateFlow("KONOMITV")
     val mainBackendType: StateFlow<String> = _mainBackendType.asStateFlow()
 

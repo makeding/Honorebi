@@ -98,4 +98,10 @@
     <string name="mobile_nav_on_air">On Air</string>
     <string name="mobile_mypage_home_summary">Continue watching &amp; picks</string>
     <string name="mobile_mypage_library_summary">Jellyfin &amp; network shares</string>
+    <string name="mobile_comment_placeholder">Post a comment...</string>
+    <string name="mobile_comment_send">Send</string>
+    <string name="mobile_comment_style">Comment style</string>
+    <string name="mobile_comment_send_failed">Failed to post comment</string>
+    <string name="mobile_comment_not_allowed">Comment posting is not allowed</string>
+    <string name="mobile_comment_not_connected">Not connected to comment server</string>
 </resources>

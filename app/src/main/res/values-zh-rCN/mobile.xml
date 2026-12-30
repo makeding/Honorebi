@@ -98,4 +98,10 @@
     <string name="mobile_nav_on_air">正在播出</string>
     <string name="mobile_mypage_home_summary">继续观看与推荐节目</string>
     <string name="mobile_mypage_library_summary">Jellyfin 与网络共享</string>
+    <string name="mobile_comment_placeholder">发送弹幕...</string>
+    <string name="mobile_comment_send">发送</string>
+    <string name="mobile_comment_style">弹幕样式</string>
+    <string name="mobile_comment_send_failed">弹幕发送失败</string>
+    <string name="mobile_comment_not_allowed">当前不允许发送弹幕</string>
+    <string name="mobile_comment_not_connected">尚未连接到实况服务器</string>
 </resources>
