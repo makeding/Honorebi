@@ -21,6 +21,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
@@ -28,7 +29,9 @@ import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -86,6 +89,8 @@ internal fun JellyfinSeriesDetailContent(
     retryRequester: FocusRequester,
     firstSeasonRequester: FocusRequester,
     firstEpisodeRequester: FocusRequester,
+    contentEntryRequester: FocusRequester,
+    rememberedEpisodeId: String?,
     episodeRequesters: MutableMap<String, FocusRequester>,
     episodeListState: LazyListState,
     onSelectSeason: (String?) -> Unit,
@@ -153,16 +158,44 @@ internal fun JellyfinSeriesDetailContent(
         ).joinToString(" · ")
     }
 
-    Column(modifier = modifier.fillMaxWidth()) {
-        // Compact Series Hero Banner
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = ContentVisualInset)
-                .height(172.dp)
-                .clip(RoundedCornerShape(14.dp))
-                .background(colors.surface.copy(alpha = 0.85f)),
-        ) {
+    val seasonListState = rememberLazyListState()
+    val seasonRequesters = remember { mutableStateMapOf<String, FocusRequester>() }
+    val activeSeasonRequester = selectedSeasonId
+        ?.takeIf { id -> seasons.any { it.id == id } }
+        ?.let { seasonRequesters.getOrPut(it) { FocusRequester() } }
+        ?: firstSeasonRequester
+    LaunchedEffect(selectedSeasonId, seasons) {
+        val idx = seasons.indexOfFirst { it.id == selectedSeasonId }
+        if (idx >= 0) seasonListState.scrollToItem(idx)
+    }
+
+    val visibleKeys = episodeListState.layoutInfo.visibleItemsInfo.mapNotNull { it.key as? String }.toSet()
+    val entryEpisodeId = rememberedEpisodeId?.takeIf { it in visibleKeys }
+        ?: episodes.firstOrNull { it.id in visibleKeys }?.id
+
+    LazyColumn(
+        state = episodeListState,
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        contentPadding = PaddingValues(
+            start = ContentVisualInset,
+            top = 4.dp,
+            end = ContentVisualInset,
+            bottom = 24.dp,
+        ),
+        modifier = modifier
+            .fillMaxSize()
+            .graphicsLayer { clip = false },
+    ) {
+        // Scrollable Series Hero Banner (+ single-season section label when there is no season row)
+        item(key = "series_hero") {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(172.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(colors.surface.copy(alpha = 0.85f)),
+                ) {
             if (backdropRequest != null) {
                 AsyncImage(
                     model = backdropRequest,
@@ -263,11 +296,12 @@ internal fun JellyfinSeriesDetailContent(
                                 modifier = Modifier
                                     .height(36.dp)
                                     .focusRequester(heroPlayRequester)
+                                    .then(if (entryEpisodeId == null) Modifier.focusRequester(contentEntryRequester) else Modifier)
                                     .focusProperties {
                                         up = backButtonRequester
                                         left = leftNavFocusRequester
                                         down = when {
-                                            seasons.size > 1 -> firstSeasonRequester
+                                            seasons.size > 1 -> activeSeasonRequester
                                             episodes.isNotEmpty() -> firstEpisodeRequester
                                             else -> FocusRequester.Default
                                         }
@@ -306,99 +340,113 @@ internal fun JellyfinSeriesDetailContent(
                     }
                 }
             }
+            }
+                if (seasons.size <= 1 && (seasons.isNotEmpty() || episodes.isNotEmpty())) {
+                    Spacer(Modifier.height(10.dp))
+                    val episodeLabel = stringResource(R.string.video_episodes)
+                    val countLabel = stringResource(R.string.video_episode_total, episodes.size)
+                    val sectionTitle = buildString {
+                        if (seasons.isNotEmpty()) append(seasons.first().name) else append(episodeLabel)
+                        if (episodes.isNotEmpty()) append(" · ").append(countLabel)
+                    }
+                    Text(
+                        text = sectionTitle,
+                        style = MaterialTheme.typography.labelMedium.tnum.copy(fontWeight = FontWeight.SemiBold),
+                        color = colors.textSecondary,
+                        modifier = Modifier.padding(horizontal = 2.dp, vertical = 2.dp),
+                    )
+                }
+            }
         }
 
-        Spacer(Modifier.height(10.dp))
-
-        // Season switcher (only show pills when multiple seasons exist; otherwise a subtle header row)
+        // Season switcher (only show pills when multiple seasons exist)
         if (seasons.size > 1) {
-            LazyRow(
-                contentPadding = PaddingValues(horizontal = ContentVisualInset, vertical = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(44.dp)
-                    .graphicsLayer { clip = false },
-            ) {
-                itemsIndexed(seasons, key = { _, it -> it.id }) { index, season ->
-                    val isSelected = season.id == selectedSeasonId
-                    val req = if (index == 0) firstSeasonRequester else remember(season.id) { FocusRequester() }
-                    Surface(
-                        onClick = { onSelectSeason(season.id) },
-                        modifier = Modifier
-                            .height(34.dp)
-                            .focusRequester(req)
-                            .focusProperties {
-                                if (index == 0) left = leftNavFocusRequester
-                                up = if (primaryActionEpisode != null) heroPlayRequester else backButtonRequester
-                                down = if (episodes.isNotEmpty()) firstEpisodeRequester else FocusRequester.Default
-                            },
-                        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(17.dp)),
-                        colors = ClickableSurfaceDefaults.colors(
-                            containerColor = if (isSelected) colors.accent.copy(alpha = 0.25f) else colors.surface.copy(alpha = 0.6f),
-                            contentColor = if (isSelected) colors.accent else colors.textPrimary,
-                            focusedContainerColor = colors.textPrimary,
-                            focusedContentColor = if (colors.isDark) Color.Black else Color.White,
-                        ),
-                        border = ClickableSurfaceDefaults.border(
-                            border = Border(BorderStroke(1.dp, if (isSelected) colors.accent else colors.borderSubtle)),
-                            focusedBorder = Border(BorderStroke(2.dp, colors.accent)),
-                        ),
-                        scale = ClickableSurfaceDefaults.scale(focusedScale = TvCardFocusScaleListRow),
-                    ) {
-                        Box(
+            item(key = "season_switcher") {
+                val seasonDownRequester = rememberedEpisodeId
+                    ?.takeIf { it in visibleKeys }
+                    ?.let { episodeRequesters[it] }
+                    ?: if (episodes.isNotEmpty()) firstEpisodeRequester else FocusRequester.Default
+                LazyRow(
+                    state = seasonListState,
+                    contentPadding = PaddingValues(vertical = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(44.dp)
+                        .graphicsLayer { clip = false },
+                ) {
+                    itemsIndexed(seasons, key = { _, it -> it.id }) { index, season ->
+                        val isSelected = season.id == selectedSeasonId
+                        val seasonReq = seasonRequesters.getOrPut(season.id) { FocusRequester() }
+                        Surface(
+                            onClick = { onSelectSeason(season.id) },
                             modifier = Modifier
-                                .fillMaxHeight()
-                                .padding(horizontal = 14.dp),
-                            contentAlignment = Alignment.Center,
+                                .height(34.dp)
+                                .focusRequester(seasonReq)
+                                .then(if (index == 0) Modifier.focusRequester(firstSeasonRequester) else Modifier)
+                                .focusProperties {
+                                    if (index == 0) left = leftNavFocusRequester
+                                    if (primaryActionEpisode == null) up = backButtonRequester
+                                    down = seasonDownRequester
+                                },
+                            shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(17.dp)),
+                            colors = ClickableSurfaceDefaults.colors(
+                                containerColor = if (isSelected) colors.accent.copy(alpha = 0.25f) else colors.surface.copy(alpha = 0.6f),
+                                contentColor = if (isSelected) colors.accent else colors.textPrimary,
+                                focusedContainerColor = colors.textPrimary,
+                                focusedContentColor = if (colors.isDark) Color.Black else Color.White,
+                            ),
+                            border = ClickableSurfaceDefaults.border(
+                                border = Border(BorderStroke(1.dp, if (isSelected) colors.accent else colors.borderSubtle)),
+                                focusedBorder = Border(BorderStroke(2.dp, colors.accent)),
+                            ),
+                            scale = ClickableSurfaceDefaults.scale(focusedScale = TvCardFocusScaleListRow),
                         ) {
-                            Text(
-                                text = season.name,
-                                style = MaterialTheme.typography.labelMedium.copy(
-                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                    platformStyle = PlatformTextStyle(includeFontPadding = false),
-                                    lineHeightStyle = PillLineHeightStyle,
-                                ),
-                                maxLines = 1,
-                            )
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxHeight()
+                                    .padding(horizontal = 14.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = season.name,
+                                    style = MaterialTheme.typography.labelMedium.copy(
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                        platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                        lineHeightStyle = PillLineHeightStyle,
+                                    ),
+                                    maxLines = 1,
+                                )
+                            }
                         }
                     }
                 }
             }
-            Spacer(Modifier.height(6.dp))
-        } else if (seasons.isNotEmpty() || episodes.isNotEmpty()) {
-            val episodeLabel = stringResource(R.string.video_episodes)
-            val countLabel = stringResource(R.string.video_episode_total, episodes.size)
-            val sectionTitle = buildString {
-                if (seasons.isNotEmpty()) append(seasons.first().name) else append(episodeLabel)
-                if (episodes.isNotEmpty()) append(" · ").append(countLabel)
-            }
-            Text(
-                text = sectionTitle,
-                style = MaterialTheme.typography.labelMedium.tnum.copy(fontWeight = FontWeight.SemiBold),
-                color = colors.textSecondary,
-                modifier = Modifier.padding(horizontal = ContentVisualInset + 2.dp, vertical = 2.dp),
-            )
-            Spacer(Modifier.height(4.dp))
         }
 
-        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-            when {
-                isLoading && episodes.isEmpty() -> {
-                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        when {
+            isLoading && episodes.isEmpty() -> {
+                item(key = "episodes_loading") {
+                    Box(Modifier.fillMaxWidth().height(220.dp), contentAlignment = Alignment.Center) {
                         CircularProgressIndicator(color = colors.accent)
                     }
                 }
-                errorMessage != null && episodes.isEmpty() -> {
-                    JellyfinErrorState(
-                        message = errorMessage,
-                        retryRequester = retryRequester,
-                        onRetry = onRetry,
-                    )
+            }
+            errorMessage != null && episodes.isEmpty() -> {
+                item(key = "episodes_error") {
+                    Box(Modifier.fillMaxWidth().height(220.dp), contentAlignment = Alignment.Center) {
+                        JellyfinErrorState(
+                            message = errorMessage,
+                            retryRequester = retryRequester,
+                            onRetry = onRetry,
+                        )
+                    }
                 }
-                episodes.isEmpty() -> {
-                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            }
+            episodes.isEmpty() -> {
+                item(key = "episodes_empty") {
+                    Box(Modifier.fillMaxWidth().height(220.dp), contentAlignment = Alignment.Center) {
                         Text(
                             text = stringResource(R.string.video_library_dc49740d6d73),
                             style = MaterialTheme.typography.titleMedium,
@@ -406,21 +454,9 @@ internal fun JellyfinSeriesDetailContent(
                         )
                     }
                 }
-                else -> {
-                    LazyColumn(
-                        state = episodeListState,
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                        contentPadding = PaddingValues(
-                            start = ContentVisualInset,
-                            top = 4.dp,
-                            end = ContentVisualInset,
-                            bottom = 24.dp,
-                        ),
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .graphicsLayer { clip = false },
-                    ) {
-                        itemsIndexed(episodes, key = { _, it -> it.id }) { index, ep ->
+            }
+            else -> {
+                itemsIndexed(episodes, key = { _, it -> it.id }) { index, ep ->
                             val epRequester = episodeRequesters.getOrPut(ep.id) { FocusRequester() }
                             var isEpFocused by remember { mutableStateOf(false) }
                             val candidateThumbUrls = remember(
@@ -462,13 +498,13 @@ internal fun JellyfinSeriesDetailContent(
                                     .height(92.dp)
                                     .focusRequester(epRequester)
                                     .then(if (index == 0) Modifier.focusRequester(firstEpisodeRequester) else Modifier)
+                                    .then(if (ep.id == entryEpisodeId) Modifier.focusRequester(contentEntryRequester) else Modifier)
                                     .focusProperties {
                                         left = leftNavFocusRequester
                                         if (index == 0) {
-                                            up = when {
-                                                seasons.size > 1 -> firstSeasonRequester
-                                                primaryActionEpisode != null -> heroPlayRequester
-                                                else -> backButtonRequester
+                                            when {
+                                                seasons.size > 1 -> up = activeSeasonRequester
+                                                primaryActionEpisode == null -> up = backButtonRequester
                                             }
                                         }
                                     }
@@ -608,5 +644,3 @@ internal fun JellyfinSeriesDetailContent(
                 }
             }
         }
-    }
-}

@@ -95,6 +95,7 @@ internal fun JellyfinTopBar(
     backButtonRequester: FocusRequester,
     activeFilterRequester: FocusRequester,
     contentFirstItemRequester: FocusRequester,
+    attachContentFirstItemToBack: Boolean = true,
     leftNavFocusRequester: FocusRequester,
     topBarFocusRequester: FocusRequester,
     searchOpenRequester: FocusRequester,
@@ -160,7 +161,7 @@ internal fun JellyfinTopBar(
                     modifier = Modifier
                         .size(TopBarControlHeight)
                         .focusRequester(backButtonRequester)
-                        .focusRequester(contentFirstItemRequester)
+                        .then(if (attachContentFirstItemToBack) Modifier.focusRequester(contentFirstItemRequester) else Modifier)
                         .focusProperties {
                             left = leftNavFocusRequester
                             up = topBarFocusRequester

@@ -369,21 +369,30 @@ fun JellyfinLibraryScreen(
             selectedSeries != null -> {
                 if (!isSeriesLoading) {
                     entryFocusPending = false
+                    val seriesId = selectedSeries!!.id
                     val returnTargetId = if (isReturningFromPlayer) lastPlayedItemId else null
+                    val rememberedId = viewModel.getLastFocusedEpisodeId(seriesId, selectedSeasonId)
                     val targetEp = returnTargetId?.let { id -> episodes.firstOrNull { it.id == id } }
+                        ?: rememberedId?.let { id -> episodes.firstOrNull { it.id == id } }
                         ?: episodes.firstOrNull { !it.played && (it.progressFraction ?: 0f) > 0f }
                         ?: episodes.firstOrNull { !it.played }
                         ?: episodes.firstOrNull()
                     if (targetEp != null) {
+                        if (returnTargetId == targetEp.id) {
+                            viewModel.recordFocusedSeriesEpisode(seriesId, selectedSeasonId, targetEp.id)
+                        }
+                        val headerItemCount = if (seasons.size > 1) 2 else 1
                         val idx = episodes.indexOf(targetEp).coerceAtLeast(0)
-                        episodeListState.scrollToItem(maxOf(0, idx - 1))
+                        val scrollIndex = if (idx == 0) 0 else (headerItemCount + idx - 1).coerceAtLeast(0)
+                        episodeListState.scrollToItem(scrollIndex)
                         withFrameNanos { }
                         (episodeRequesters[targetEp.id] ?: firstEpisodeRequester)
                             .safeRequestFocusWithRetry("JellyfinEpTarget")
                         if (isReturningFromPlayer) onReturnFocusConsumed()
                     } else {
+                        episodeListState.scrollToItem(0)
                         withFrameNanos { }
-                        (if (seasons.isNotEmpty()) firstSeasonRequester else backButtonRequester)
+                        (if (seasons.size > 1) firstSeasonRequester else backButtonRequester)
                             .safeRequestFocusWithRetry("JellyfinSeriesFallback")
                         if (isReturningFromPlayer) onReturnFocusConsumed()
                     }
@@ -699,7 +708,17 @@ fun JellyfinLibraryScreen(
         selectedArtist != null -> artistPlayRequester
         selectedPlaylist != null -> playlistPlayRequester
         selectedSeries != null -> when {
-            episodes.isNotEmpty() -> seriesHeroPlayRequester
+            episodes.isNotEmpty() -> {
+                if (episodeListState.firstVisibleItemIndex == 0) {
+                    seriesHeroPlayRequester
+                } else {
+                    val visibleKeys = episodeListState.layoutInfo.visibleItemsInfo.mapNotNull { it.key as? String }.toSet()
+                    val rememberedId = viewModel.getLastFocusedEpisodeId(selectedSeries!!.id, selectedSeasonId)
+                    val targetId = rememberedId?.takeIf { it in visibleKeys }
+                        ?: episodes.firstOrNull { it.id in visibleKeys }?.id
+                    targetId?.let { episodeRequesters[it] } ?: firstEpisodeRequester
+                }
+            }
             seasons.size > 1 -> firstSeasonRequester
             seriesErrorMessage != null -> retryRequester
             else -> FocusRequester.Default
@@ -766,6 +785,7 @@ fun JellyfinLibraryScreen(
                 backButtonRequester = backButtonRequester,
                 activeFilterRequester = activeFilterRequester,
                 contentFirstItemRequester = contentFirstItemRequester,
+                attachContentFirstItemToBack = selectedSeries == null || episodes.isEmpty(),
                 leftNavFocusRequester = leftNavFocusRequester,
                 topBarFocusRequester = topBarFocusRequester,
                 searchOpenRequester = searchOpenRequester,
@@ -919,11 +939,19 @@ fun JellyfinLibraryScreen(
                         retryRequester = retryRequester,
                         firstSeasonRequester = firstSeasonRequester,
                         firstEpisodeRequester = firstEpisodeRequester,
+                        contentEntryRequester = contentFirstItemRequester,
+                        rememberedEpisodeId = viewModel.getLastFocusedEpisodeId(selectedSeries!!.id, selectedSeasonId),
                         episodeRequesters = episodeRequesters,
                         episodeListState = episodeListState,
                         onSelectSeason = viewModel::selectSeason,
-                        onEpisodeClick = { episode -> onPlayItem(episode, episodes) },
-                        onEpisodeFocus = { focusedItem = it },
+                        onEpisodeClick = { episode ->
+                            viewModel.recordFocusedSeriesEpisode(selectedSeries!!.id, selectedSeasonId, episode.id)
+                            onPlayItem(episode, episodes)
+                        },
+                        onEpisodeFocus = { episode ->
+                            focusedItem = episode
+                            viewModel.recordFocusedSeriesEpisode(selectedSeries!!.id, selectedSeasonId, episode.id)
+                        },
                         onRetry = { viewModel.refresh() },
                         modifier = Modifier.weight(1f),
                     )

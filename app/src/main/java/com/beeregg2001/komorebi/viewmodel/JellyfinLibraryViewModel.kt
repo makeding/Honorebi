@@ -1,5 +1,6 @@
 package com.beeregg2001.komorebi.viewmodel
 
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.beeregg2001.komorebi.data.SettingsRepository
@@ -324,6 +325,12 @@ class JellyfinLibraryViewModel @Inject constructor(
     val sortOrder: StateFlow<JellyfinVodSortOrder> = _sortOrder.asStateFlow()
 
     // Series / Season / Episode drill-down state
+    private val seriesMemoryPrefs by lazy {
+        context.getSharedPreferences("jellyfin_series_memory", Context.MODE_PRIVATE)
+    }
+    private val lastSelectedSeasonBySeries = mutableMapOf<String, String?>()
+    private val lastFocusedEpisodeBySeriesSeason = mutableMapOf<Pair<String, String?>, String>()
+
     private val _selectedSeries = MutableStateFlow<JellyfinVodItem?>(null)
     val selectedSeries: StateFlow<JellyfinVodItem?> = _selectedSeries.asStateFlow()
 
@@ -711,6 +718,54 @@ class JellyfinLibraryViewModel @Inject constructor(
         }
     }
 
+    private fun seriesMemoryScope(config: JellyfinServerConfig = _serverConfig.value): String =
+        "${config.normalizedUrl}|${config.userId}"
+
+    private fun readRememberedSeasonId(seriesId: String, config: JellyfinServerConfig): String? {
+        if (lastSelectedSeasonBySeries.containsKey(seriesId)) {
+            return lastSelectedSeasonBySeries[seriesId]
+        }
+        val key = "${seriesMemoryScope(config)}|$seriesId.season"
+        return seriesMemoryPrefs.getString(key, null)?.also {
+            lastSelectedSeasonBySeries[seriesId] = it
+        }
+    }
+
+    private fun writeRememberedSeasonId(seriesId: String, seasonId: String?, config: JellyfinServerConfig = _serverConfig.value) {
+        lastSelectedSeasonBySeries[seriesId] = seasonId
+        val key = "${seriesMemoryScope(config)}|$seriesId.season"
+        seriesMemoryPrefs.edit().apply {
+            if (seasonId == null) remove(key) else putString(key, seasonId)
+        }.apply()
+    }
+
+    fun getLastFocusedEpisodeId(seriesId: String, seasonId: String?): String? {
+        val pair = seriesId to seasonId
+        lastFocusedEpisodeBySeriesSeason[pair]?.let { return it }
+        val key = "${seriesMemoryScope()}|$seriesId|${seasonId.orEmpty()}.episode"
+        return seriesMemoryPrefs.getString(key, null)?.also {
+            lastFocusedEpisodeBySeriesSeason[pair] = it
+        }
+    }
+
+    fun recordFocusedSeriesEpisode(seriesId: String, seasonId: String?, episodeId: String) {
+        val pair = seriesId to seasonId
+        if (lastFocusedEpisodeBySeriesSeason[pair] == episodeId &&
+            lastSelectedSeasonBySeries[seriesId] == seasonId
+        ) {
+            return
+        }
+        lastFocusedEpisodeBySeriesSeason[pair] = episodeId
+        lastSelectedSeasonBySeries[seriesId] = seasonId
+        val scope = seriesMemoryScope()
+        seriesMemoryPrefs.edit()
+            .putString("$scope|$seriesId|${seasonId.orEmpty()}.episode", episodeId)
+            .apply {
+                if (seasonId != null) putString("$scope|$seriesId.season", seasonId)
+            }
+            .apply()
+    }
+
     fun openSeries(series: JellyfinVodItem) {
         _selectedSeries.value = series
         _seasons.value = emptyList()
@@ -730,9 +785,12 @@ class JellyfinLibraryViewModel @Inject constructor(
             val seasonsResult = jellyfinRepository.getSeasons(config, series.id)
             val seasonsList = seasonsResult.getOrElse { emptyList() }
             _seasons.value = seasonsList
-            val initialSeasonId = seasonsList
-                .firstOrNull { !it.played && (it.unplayedItemCount ?: 1) > 0 }
-                ?.id
+            val rememberedSeasonId = readRememberedSeasonId(series.id, config)
+                ?.takeIf { savedId -> seasonsList.any { it.id == savedId } }
+            val initialSeasonId = rememberedSeasonId
+                ?: seasonsList
+                    .firstOrNull { !it.played && (it.unplayedItemCount ?: 1) > 0 }
+                    ?.id
                 ?: seasonsList.firstOrNull()?.id
             _selectedSeasonId.value = initialSeasonId
 
@@ -752,6 +810,7 @@ class JellyfinLibraryViewModel @Inject constructor(
         val series = _selectedSeries.value ?: return
         if (_selectedSeasonId.value == seasonId && _episodes.value.isNotEmpty()) return
         _selectedSeasonId.value = seasonId
+        writeRememberedSeasonId(series.id, seasonId)
         _seriesErrorMessage.value = null
 
         seriesJob?.cancel()
