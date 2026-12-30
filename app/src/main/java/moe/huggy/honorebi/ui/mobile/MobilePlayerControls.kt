@@ -1113,10 +1113,10 @@ private data class RadialSlot(
 
 private fun buildRadialGroupSlots(count: Int, maxYDp: Float): List<RadialSlot> {
     if (count <= 0) return emptyList()
-    // Sparse innermost arc for broadcast wave groups (GR / BS / CS / BS4K / IPTV), clamped to vertical bounds.
-    val radius = 86f
-    val maxHalfDeg = if (maxYDp >= radius) 68f else (asin((maxYDp / radius).coerceIn(0.2f, 0.96f)) * 180.0 / PI).toFloat()
-    val spread = minOf(maxHalfDeg * 2f, (count - 1) * 30f)
+    // Generous innermost arc for broadcast wave groups so adjacent pills (e.g. SKY / BS4K / IPTV) have clear separation.
+    val radius = 96f
+    val maxHalfDeg = if (maxYDp >= radius * 0.98f) 78f else (asin((maxYDp / radius).coerceIn(0.2f, 0.98f)) * 180.0 / PI).toFloat()
+    val spread = minOf(maxHalfDeg * 2f, (count - 1) * 32f)
     return List(count) { i ->
         val angle = if (count == 1) 180f else 180f - spread / 2f + spread * (i.toFloat() / (count - 1))
         RadialSlot(index = i, radiusDp = radius.dp, angleDeg = angle)
@@ -1125,17 +1125,20 @@ private fun buildRadialGroupSlots(count: Int, maxYDp: Float): List<RadialSlot> {
 
 private fun buildRadialChannelSlots(count: Int, hasGroupRing: Boolean, maxYDp: Float, maxRadiusDp: Float): List<RadialSlot> {
     if (count <= 0) return emptyList()
-    // Automatically allocate as many concentric rings as needed while keeping every tile strictly inside vertical safe bounds.
-    val firstRadius = if (hasGroupRing) 144f else 102f
-    val ringStep = 56f
+    // Automatically allocate rings with comfortable breathing room:
+    // - <= 5 items: 1 spacious ring
+    // - 6..14 items: split evenly across 2 spacious rings instead of cramming all into ring 1
+    // - > 14 items: pack across 3+ rings within screen bounds
+    val firstRadius = if (hasGroupRing) 160f else 106f
+    val ringStep = 58f
     val tilePitchDp = 38f
-    val slots = mutableListOf<RadialSlot>()
-    var remaining = count
-    var idx = 0
-    var ring = 0
-    while (remaining > 0) {
-        val radius = firstRadius + ring * ringStep
-        if (ring > 0 && radius > maxRadiusDp) break
+
+    data class RingSpec(val radius: Float, val maxHalfDeg: Float, val cap: Int)
+    val availableRings = mutableListOf<RingSpec>()
+    var rIdx = 0
+    while (true) {
+        val radius = firstRadius + rIdx * ringStep
+        if (rIdx > 0 && radius > maxRadiusDp) break
         val maxHalfRad = if (maxYDp >= radius * 0.96f) {
             72.0 * PI / 180.0
         } else {
@@ -1143,16 +1146,43 @@ private fun buildRadialChannelSlots(count: Int, hasGroupRing: Boolean, maxYDp: F
         }
         val maxHalfDeg = (maxHalfRad * 180.0 / PI).toFloat()
         val arcLen = (radius * (maxHalfRad * 2.0)).toFloat()
-        val ringCap = (arcLen / tilePitchDp).toInt().coerceIn(2, 12)
-        val take = minOf(remaining, ringCap)
-        val idealSpread = (take - 1) * (tilePitchDp / radius * (180.0 / PI)).toFloat()
-        val spread = if (take == 1) 0f else minOf(maxHalfDeg * 2f, idealSpread)
+        val cap = (arcLen / tilePitchDp).toInt().coerceIn(2, 12)
+        availableRings += RingSpec(radius, maxHalfDeg, cap)
+        rIdx++
+    }
+    if (availableRings.isEmpty()) return emptyList()
+
+    val ringCounts: List<Int> = when {
+        count <= 5 || availableRings.size == 1 -> listOf(minOf(count, availableRings[0].cap))
+        count <= 14 && availableRings.size >= 2 -> {
+            val first = minOf(count / 2, availableRings[0].cap)
+            val second = minOf(count - first, availableRings[1].cap)
+            listOf(first, second)
+        }
+        else -> {
+            val counts = mutableListOf<Int>()
+            var rem = count
+            for (spec in availableRings) {
+                if (rem <= 0) break
+                val take = minOf(rem, spec.cap)
+                counts += take
+                rem -= take
+            }
+            counts
+        }
+    }
+
+    val slots = mutableListOf<RadialSlot>()
+    var idx = 0
+    ringCounts.forEachIndexed { ring, take ->
+        val spec = availableRings[ring]
+        val comfortablePitch = if (count <= 14) 56f else tilePitchDp
+        val idealSpread = (take - 1) * (comfortablePitch / spec.radius * (180.0 / PI)).toFloat()
+        val spread = if (take == 1) 0f else minOf(spec.maxHalfDeg * 2f, idealSpread)
         for (i in 0 until take) {
             val angle = if (take == 1) 180f else 180f - spread / 2f + spread * (i.toFloat() / (take - 1))
-            slots += RadialSlot(index = idx++, radiusDp = radius.dp, angleDeg = angle)
+            slots += RadialSlot(index = idx++, radiusDp = spec.radius.dp, angleDeg = angle)
         }
-        remaining -= take
-        ring++
     }
     return slots
 }
@@ -1420,7 +1450,11 @@ private fun RadialChannelTrigger(
                 val isCurrentGroup = grp != null && grp.name == activeGroup?.name
                 val isHovering = (grp != null && grp.name == pendingHoverGroup && !isCurrentGroup) ||
                     (isPagerSlot && pendingPageTurn)
-                val pillLabel = if (isPagerSlot) "${safePage + 1}/$pageCount ↻" else grp?.name.orEmpty()
+                val pillLabel = when {
+                    isPagerSlot -> "${safePage + 1}/$pageCount ↻"
+                    grp?.name == "ピン留め" -> "ピン"
+                    else -> grp?.name.orEmpty()
+                }
                 Surface(
                     shape = RoundedCornerShape(14.dp),
                     color = when {
@@ -1550,8 +1584,8 @@ private fun RadialChannelTrigger(
             modifier = Modifier
                 .size(54.dp)
                 .pointerInput(Unit) {
-                    val cancelRadiusPx = 36.dp.toPx()
-                    val groupOuterBoundaryPx = 126.dp.toPx()
+                    val cancelRadiusPx = 42.dp.toPx()
+                    val groupOuterBoundaryPx = 128.dp.toPx()
                     val snapMaxPx = 56.dp.toPx()
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = true)
