@@ -33,9 +33,22 @@ class OfflineDownloadManager @Inject constructor(
     }
 
     @Synchronized fun enqueue(server: String, profile: String, videoId: Int, fileHash: String, quality: String, title: String, programJson: String, meteredApproved: Boolean = false): String {
-        check(canEnqueue(store.items.value, server, profile, videoId))
+        val normalizedServer = server.trimEnd('/')
+        check(canEnqueue(store.items.value, normalizedServer, profile, videoId))
+        // Clean up any stale failed/cancelled entries for the same video so the list never accumulates dead cards.
+        store.items.value
+            .filter {
+                it.server == normalizedServer &&
+                    it.profile == profile &&
+                    it.videoId == videoId &&
+                    it.state in setOf(OfflineDownloadState.FAILED, OfflineDownloadState.CANCELLED)
+            }
+            .forEach { stale ->
+                store.remove(stale.id)
+                files.delete(stale.generation)
+            }
         val (generation, _) = files.create()
-        val item = OfflineDownload(UUID.randomUUID().toString(), server.trimEnd('/'), profile, videoId, fileHash, quality, title, generation, OfflineDownloadState.WAITING, meteredApproved = meteredApproved, programJson = programJson)
+        val item = OfflineDownload(UUID.randomUUID().toString(), normalizedServer, profile, videoId, fileHash, quality, title, generation, OfflineDownloadState.WAITING, meteredApproved = meteredApproved, programJson = programJson)
         store.put(item)
         schedule(item.id)
         return item.id
@@ -51,8 +64,10 @@ class OfflineDownloadManager @Inject constructor(
     }
 
     @Synchronized fun cancel(id: String) {
-        store.update(id) { it.copy(state = OfflineDownloadState.CANCELLED) }
+        val existing = store.items.value.firstOrNull { it.id == id }
         work.cancelUniqueWork(workName(id))
+        store.remove(id)
+        if (existing != null) files.delete(existing.generation)
     }
 
     @Synchronized fun delete(id: String) {
