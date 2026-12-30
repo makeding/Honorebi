@@ -471,6 +471,8 @@ internal fun MobilePlayerControls(
                                         else -> -1
                                     }
                                 }
+                                // Fullscreen never triggers pull-down minimize (e.g. horizontal drags on live streams where canSeek == false).
+                                currentMode.fullScreen -> -1
                                 else -> 2
                             }
                         }
