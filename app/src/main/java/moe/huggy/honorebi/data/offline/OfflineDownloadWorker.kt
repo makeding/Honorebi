@@ -2,7 +2,9 @@ package moe.huggy.honorebi.data.offline
 
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.app.PendingIntent
 import android.content.Context
+import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.net.ConnectivityManager
 import android.os.Build
@@ -65,10 +67,14 @@ class OfflineDownloadWorker @AssistedInject constructor(
                 check(restarted?.generation == item.generation && restarted.state == OfflineDownloadState.WAITING)
             }
             if (!policy.canTransfer(store.allowMetered, item.meteredApproved)) {
-                store.update(id) { if (it.generation == item.generation && it.state in OfflineDownloadManager.activeStates) it.copy(state = if (policy.requiresApproval()) OfflineDownloadState.PAUSED_METERED else OfflineDownloadState.WAITING) else it }
+                val paused = store.update(id) { if (it.generation == item.generation && it.state in OfflineDownloadManager.activeStates) it.copy(state = if (policy.requiresApproval()) OfflineDownloadState.PAUSED_METERED else OfflineDownloadState.WAITING) else it }
+                if (paused?.state == OfflineDownloadState.PAUSED_METERED) {
+                    OfflineDownloadNotifications.notifyStatus(context, paused)
+                }
                 return@withContext Result.retry()
             }
-            setForeground(foreground(item.title))
+            OfflineDownloadNotifications.dismissStatus(context, id)
+            setForeground(foreground(id, item.title))
             connectivity.registerDefaultNetworkCallback(callback)
             val started = store.update(id) { if (it.state == OfflineDownloadState.WAITING && it.generation == item.generation) it.copy(state = OfflineDownloadState.DOWNLOADING) else it }
             check(started?.state == OfflineDownloadState.DOWNLOADING && started.generation == item.generation)
@@ -106,7 +112,8 @@ class OfflineDownloadWorker @AssistedInject constructor(
                     val eta = if (mediaMs > initialMediaMs && totalMs > mediaMs) ((totalMs - mediaMs).toDouble() * elapsed / (mediaMs - initialMediaMs) / 1000).toLong() else 0
                     store.update(id) { if (it.generation == item.generation && it.state == OfflineDownloadState.DOWNLOADING) it.copy(progressMs = mediaMs, etaSeconds = eta) else it }
                     val percent = if (totalMs > 0) (mediaMs * 100 / totalMs).toInt().coerceIn(0, 99) else 0
-                    val progressNotification = foreground(item.title, percent)
+                    val etaMin = if (eta > 0L) (eta / 60).coerceAtLeast(1L) else null
+                    val progressNotification = foreground(id, item.title, percent, etaMin)
                     context.getSystemService(NotificationManager::class.java)
                         .notify(progressNotification.notificationId, progressNotification.notification)
                 }
@@ -115,6 +122,9 @@ class OfflineDownloadWorker @AssistedInject constructor(
                 check(current?.state == OfflineDownloadState.FINALIZING && current.generation == item.generation)
                 val old = store.complete(id, result.sizeBytes)
                 old.forEach { files.delete(it.generation) }
+                store.items.value.firstOrNull { it.id == id }?.let { completedItem ->
+                    OfflineDownloadNotifications.notifyStatus(context, completedItem)
+                }
             }
             Result.success()
         } catch (e: CancellationException) {
@@ -128,6 +138,9 @@ class OfflineDownloadWorker @AssistedInject constructor(
                 else if (isStopped) it.copy(state = OfflineDownloadState.WAITING, bytes = 0, error = "")
                 else if (interrupted) it.copy(state = callbackReason ?: if (policy.requiresApproval()) OfflineDownloadState.PAUSED_METERED else OfflineDownloadState.WAITING, error = "")
                 else it.copy(state = OfflineDownloadState.FAILED, error = e.message.orEmpty())
+            }
+            if (updated?.generation == item.generation && updated.state in setOf(OfflineDownloadState.PAUSED_METERED, OfflineDownloadState.FAILED)) {
+                OfflineDownloadNotifications.notifyStatus(context, updated)
             }
             if (interrupted && updated?.generation == item.generation && updated.state in setOf(OfflineDownloadState.WAITING, OfflineDownloadState.PAUSED_METERED)) Result.retry() else Result.failure()
         } finally {
@@ -167,13 +180,15 @@ class OfflineDownloadWorker @AssistedInject constructor(
         }
     }
 
-    private fun foreground(title: String, progress: Int? = null): ForegroundInfo {
-        val manager = context.getSystemService(NotificationManager::class.java)
-        if (Build.VERSION.SDK_INT >= 26) manager.createNotificationChannel(NotificationChannel("offline_download", "Offline downloads", NotificationManager.IMPORTANCE_LOW))
-        val notification = NotificationCompat.Builder(context, "offline_download")
-            .setSmallIcon(android.R.drawable.stat_sys_download)
-            .setContentTitle(title).setContentText(if (progress == null) context.getString(com.beeregg2001.komorebi.R.string.mobile_offline_downloading) else "$progress%")
-            .setProgress(100, progress ?: 0, progress == null).setOnlyAlertOnce(true).setOngoing(true).build()
-        return if (Build.VERSION.SDK_INT >= 29) ForegroundInfo(id.hashCode(), notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC) else ForegroundInfo(id.hashCode(), notification)
+    private fun foreground(downloadId: String, title: String, progress: Int? = null, etaMinutes: Long? = null): ForegroundInfo {
+        val notification = OfflineDownloadNotifications.buildProgressNotification(
+            context = context,
+            downloadId = downloadId,
+            title = title,
+            percent = progress,
+            etaMinutes = etaMinutes,
+        )
+        val notificationId = OfflineDownloadNotifications.progressNotificationId(downloadId)
+        return if (Build.VERSION.SDK_INT >= 29) ForegroundInfo(notificationId, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC) else ForegroundInfo(notificationId, notification)
     }
 }

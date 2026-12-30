@@ -68,6 +68,7 @@ import moe.huggy.honorebi.ui.display.MobileDisplayHost
 @Composable
 internal fun MobileRootScreen(
     deepLinkRequests: Flow<PlaybackOpenRequest>,
+    openOfflineDownloadsTick: Int = 0,
     isInOsPip: Boolean,
     dismissPip: Flow<Unit>,
     onPipState: (Boolean, Boolean, Boolean, Boolean) -> Unit,
@@ -105,7 +106,7 @@ internal fun MobileRootScreen(
                 else -> MobileDisplayHost(promptBlocked = showTvPrompt || isInOsPip) {
                     MobileProfileGate(hiltViewModel()) { profile ->
                         MobileContent(
-                            settings, profile, deepLinkRequests,
+                            settings, profile, deepLinkRequests, openOfflineDownloadsTick,
                             isInOsPip, dismissPip, onPipState, onPipActions,
                         )
                     }
@@ -137,6 +138,7 @@ private fun MobileContent(
     settings: SettingsViewModel,
     profile: UserProfile,
     deepLinkRequests: Flow<PlaybackOpenRequest>,
+    openOfflineDownloadsTick: Int,
     isInOsPip: Boolean,
     dismissPip: Flow<Unit>,
     onPipState: (Boolean, Boolean, Boolean, Boolean) -> Unit,
@@ -182,16 +184,6 @@ private fun MobileContent(
     val visibleDownloads = remember(downloads, profile.id, exclusionState) {
         downloads.filter { it.profile == profile.id && exclusionState.isLoaded &&
             !settings.nhkExclusionRepository.isExcluded(offline.program(it.programJson)) }
-    }
-    fun playOffline(item: OfflineDownload) {
-        scope.launch {
-            settings.nhkExclusionRepository.state.first { it.isLoaded }
-            val program = offline.program(item.programJson)
-            val playlist = OfflineGenerationStore(context).directory(item.generation).resolve("playlist.m3u8")
-            if (item.profile == profile.id && !settings.nhkExclusionRepository.isExcluded(program) && playlist.isFile) {
-                playback.enterLocalFile(LocalRecording(Uri.fromFile(playlist), item.title, isOfflineHls = true, offlineProgram = program))
-            } else if (!playlist.isFile) offline.showError(context.getString(R.string.local_bs4k_open_error))
-        }
     }
     val revision by settings.dataRefreshRevision.collectAsStateWithLifecycle()
     val wake = rememberAppWakeState(channels::setAppAwake)
@@ -264,6 +256,24 @@ private fun MobileContent(
             playback.exitMiniPlayer()
         }
     }
+    fun playOffline(item: OfflineDownload) {
+        scope.launch {
+            settings.nhkExclusionRepository.state.first { it.isLoaded }
+            val program = offline.program(item.programJson)
+            if (item.profile != profile.id || settings.nhkExclusionRepository.isExcluded(program)) return@launch
+            val playlist = OfflineGenerationStore(context).directory(item.generation).resolve("playlist.m3u8")
+            if (item.state == moe.huggy.honorebi.data.offline.OfflineDownloadState.COMPLETED) {
+                if (playlist.isFile) {
+                    playback.enterLocalFile(LocalRecording(Uri.fromFile(playlist), item.title, isOfflineHls = true, offlineProgram = program))
+                } else {
+                    offline.showError(context.getString(R.string.local_bs4k_open_error))
+                }
+            } else {
+                // Watch online while downloading/paused in the background.
+                playRecording(program)
+            }
+        }
+    }
     val recordings: RecordViewModel? = if (available) hiltViewModel() else null
     val currentRecordings by rememberUpdatedState(recordings)
     LaunchedEffect(deepLinkRequests, remoteOpens) {
@@ -302,6 +312,11 @@ private fun MobileContent(
     LaunchedEffect(playback.isPlaybackActive) {
         if (!playback.isPlaybackActive) revealCatalogue = false
     }
+    LaunchedEffect(openOfflineDownloadsTick) {
+        if (openOfflineDownloadsTick > 0 && playback.isPlaybackActive && !playback.isMiniPlayerMode) {
+            playback.enterMiniPlayer()
+        }
+    }
     CompositionLocalProvider(
         LocalOfflineDownload provides if (capabilities.honomi) ({ program: RecordedProgram -> downloadProgram = program }) else null,
         LocalOfflineMeteredSetting provides (allowMetered to manager::setAllowMetered),
@@ -311,7 +326,7 @@ private fun MobileContent(
     Box(Modifier.fillMaxSize()) {
         if (!isInOsPip && (!playback.isPlaybackActive || playback.isMiniPlayerMode || revealCatalogue)) {
             navigation.SaveableStateProvider("catalogue") {
-                MobileScaffold(capabilities) { page, select ->
+                MobileScaffold(capabilities, openOfflineTick = openOfflineDownloadsTick) { page, select ->
                     val logos by channels.channelLogoUrls.collectAsStateWithLifecycle()
                     val pinnedIds by channels.pinnedChannelIds.collectAsStateWithLifecycle()
                     when {

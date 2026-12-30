@@ -101,6 +101,10 @@
             android:name=".util.UpdateInstallReceiver"
             android:exported="false" />
 
+        <receiver
+            android:name="moe.huggy.honorebi.data.offline.OfflineDownloadActionReceiver"
+            android:exported="false" />
+
         <activity
             android:name=".MainActivity"
             android:exported="true"

@@ -156,6 +156,7 @@ internal enum class MobileDestination(@StringRes val title: Int, val icon: Image
 @Composable
 internal fun MobileScaffold(
     capabilities: BackendCapabilities,
+    openOfflineTick: Int = 0,
     content: @Composable (MobileDestination, (MobileDestination) -> Unit) -> Unit,
 ) {
     // Mirrors HonomiTV BottomNavigation.vue: TV / Videos / Reservations / On-Air (or Guide) / MyPage
@@ -180,6 +181,9 @@ internal fun MobileScaffold(
     fun open(page: MobileDestination) {
         if (selected in tabs) parent = selected
         selected = page
+    }
+    LaunchedEffect(openOfflineTick) {
+        if (openOfflineTick > 0) open(MobileDestination.OFFLINE)
     }
     fun back() { selected = if (isAuxiliary && parent in tabs) parent else initial }
     val pages = rememberSaveableStateHolder()

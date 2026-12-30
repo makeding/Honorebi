@@ -314,9 +314,10 @@ internal fun MobileOfflineList(
                     OfflineDownloadState.PAUSED -> R.string.mobile_offline_paused_manual
                 }
             )
+            val canOpen = item.state != OfflineDownloadState.CANCELLED
             Surface(
-                onClick = { if (isCompleted) onPlay(item) },
-                enabled = isCompleted,
+                onClick = { if (canOpen) onPlay(item) },
+                enabled = canOpen,
                 shape = RoundedCornerShape(10.dp),
                 color = MaterialTheme.colorScheme.surfaceContainer,
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),

@@ -74,6 +74,7 @@ class MainActivity : AppCompatActivity() {
     private val homeIntentVersionState = mutableIntStateOf(0)
     private var homeIntentVersion by homeIntentVersionState
     private var settingsIntentVersion by mutableIntStateOf(0)
+    private var openOfflineDownloadsTick by mutableIntStateOf(0)
     var cecHomeAction: (() -> Unit)? = null
     var cecSettingsAction: (() -> Unit)? = null
     var cecKeyAction: ((KeyEvent) -> Boolean)? = null
@@ -190,6 +191,9 @@ class MainActivity : AppCompatActivity() {
         }
 
         val launchedFromDeepLink = savedInstanceState == null && deepLinkDispatcher.dispatch(intent)
+        if (savedInstanceState == null && intent?.action == ACTION_OPEN_OFFLINE_DOWNLOADS) {
+            openOfflineDownloadsTick++
+        }
 
         val pipFilter = IntentFilter().apply {
             addAction(ACTION_PIP_PLAY_PAUSE)
@@ -217,6 +221,7 @@ class MainActivity : AppCompatActivity() {
             if (!useTvUi) {
                 MobileRootScreen(
                     deepLinkRequests = deepLinkDispatcher.requests,
+                    openOfflineDownloadsTick = openOfflineDownloadsTick,
                     isInOsPip = isInOsPip,
                     dismissPip = osPipDismissEvents,
                     onPipState = ::setPipState,
@@ -491,6 +496,8 @@ class MainActivity : AppCompatActivity() {
             if (shouldSuppressStandbyHomeIntent("onNewIntent.HOME")) return
             val cecAction = cecHomeAction
             if (cecAction != null) cecAction() else homeIntentVersion++
+        } else if (intent.action == ACTION_OPEN_OFFLINE_DOWNLOADS) {
+            openOfflineDownloadsTick++
         } else {
             deepLinkDispatcher.dispatch(intent)
         }
@@ -498,6 +505,7 @@ class MainActivity : AppCompatActivity() {
 
     companion object {
         private const val TAG = "MainActivity"
+        const val ACTION_OPEN_OFFLINE_DOWNLOADS = "moe.huggy.honorebi.action.OPEN_OFFLINE_DOWNLOADS"
         private const val WAKE_HOME_INTENT_GRACE_MS = 3_000L
         private const val ACTION_PIP_PLAY_PAUSE = "com.beeregg2001.komorebi.action.PIP_PLAY_PAUSE"
         private const val ACTION_PIP_REWIND = "com.beeregg2001.komorebi.action.PIP_REWIND"

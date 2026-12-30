@@ -57,18 +57,23 @@ class OfflineDownloadManager @Inject constructor(
     @Synchronized fun resume(id: String, meteredApproved: Boolean = false) {
         val item = store.items.value.first { it.id == id }
         check(item.state in setOf(OfflineDownloadState.FAILED, OfflineDownloadState.CANCELLED, OfflineDownloadState.PAUSED_METERED, OfflineDownloadState.PAUSED))
+        OfflineDownloadNotifications.dismissStatus(context, id)
         store.put(item.copy(state = OfflineDownloadState.WAITING, error = "", meteredApproved = meteredApproved, etaSeconds = -1))
         schedule(id)
     }
 
     @Synchronized fun pause(id: String) {
-        store.update(id) { if (it.state in activeStates) it.copy(state = OfflineDownloadState.PAUSED, etaSeconds = -1) else it }
+        val updated = store.update(id) { if (it.state in activeStates) it.copy(state = OfflineDownloadState.PAUSED, etaSeconds = -1) else it }
         work.cancelUniqueWork(workName(id))
+        if (updated?.state == OfflineDownloadState.PAUSED) {
+            OfflineDownloadNotifications.notifyStatus(context, updated)
+        }
     }
 
     @Synchronized fun cancel(id: String) {
         val existing = store.items.value.firstOrNull { it.id == id }
         work.cancelUniqueWork(workName(id))
+        OfflineDownloadNotifications.dismissAll(context, id)
         store.remove(id)
         if (existing != null) files.delete(existing.generation)
     }
@@ -76,6 +81,7 @@ class OfflineDownloadManager @Inject constructor(
     @Synchronized fun delete(id: String) {
         val item = store.items.value.first { it.id == id }
         check(item.state !in pendingStates)
+        OfflineDownloadNotifications.dismissAll(context, id)
         store.remove(id)
         files.delete(item.generation)
     }
