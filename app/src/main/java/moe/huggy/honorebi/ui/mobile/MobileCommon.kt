@@ -24,7 +24,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -38,6 +41,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -267,6 +271,30 @@ internal fun MobileError(message: String, retry: () -> Unit) {
         trailingContent = { TextButton(onClick = retry) { Text(stringResource(R.string.home_retry)) } },
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
     )
+}
+
+@Composable
+internal fun rememberBottomSheetScrollConnection(isAtTop: () -> Boolean): NestedScrollConnection {
+    val currentIsAtTop by rememberUpdatedState(isAtTop)
+    return remember {
+        object : NestedScrollConnection {
+            override fun onPostScroll(
+                consumed: Offset,
+                available: Offset,
+                source: NestedScrollSource,
+            ): Offset = when {
+                available.y < 0f || source != NestedScrollSource.UserInput -> available.copy(x = 0f)
+                consumed.y != 0f || !currentIsAtTop() -> available.copy(x = 0f)
+                else -> Offset.Zero
+            }
+
+            override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity = when {
+                available.y < 0f -> available.copy(x = 0f)
+                available.y > 0f && (consumed.y != 0f || !currentIsAtTop()) -> available.copy(x = 0f)
+                else -> Velocity.Zero
+            }
+        }
+    }
 }
 
 @Composable

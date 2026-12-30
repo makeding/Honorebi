@@ -8,6 +8,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -22,6 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
@@ -203,7 +205,15 @@ internal fun MobileOnAirScreen(
     // Expanded episode list sheet matching Web SeriesEpisodeList
     if (expanded != null) {
         val selectedSeries = state.series.firstOrNull { it.id == expanded.seriesId }
-        ModalBottomSheet(onDismissRequest = { vm.collapseSeries() }) {
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        val listState = rememberLazyListState()
+        val sheetScrollConnection = rememberBottomSheetScrollConnection {
+            listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0
+        }
+        ModalBottomSheet(
+            onDismissRequest = { vm.collapseSeries() },
+            sheetState = sheetState,
+        ) {
             Column(Modifier.fillMaxWidth().padding(bottom = 20.dp)) {
                 if (selectedSeries != null) {
                     DecoratedProgramText(
@@ -226,7 +236,10 @@ internal fun MobileOnAirScreen(
                         modifier = Modifier.padding(16.dp),
                     )
                 }
-                LazyColumn(Modifier.heightIn(max = 420.dp)) {
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier.heightIn(max = 420.dp).nestedScroll(sheetScrollConnection),
+                ) {
                     items(expanded.programs, key = { it.id }) { episode ->
                         val playable = episode.isPlayableForBrowse()
                         val epUrl = episode.directThumbnailUrl ?: episode.apiThumbnailUrl

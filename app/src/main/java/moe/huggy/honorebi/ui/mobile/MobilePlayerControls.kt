@@ -44,8 +44,6 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
-import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
@@ -57,7 +55,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
@@ -646,25 +643,7 @@ internal fun MobilePlayerControls(
         val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
         val scrollState = rememberScrollState()
         val sortedSpeeds = remember { PLAYBACK_SPEEDS.sorted() }
-        val sheetScrollConnection = remember(scrollState) {
-            object : NestedScrollConnection {
-                override fun onPostScroll(
-                    consumed: Offset,
-                    available: Offset,
-                    source: NestedScrollSource,
-                ): Offset = when {
-                    available.y < 0f || source != NestedScrollSource.UserInput -> available.copy(x = 0f)
-                    consumed.y != 0f || scrollState.value > 0 -> available.copy(x = 0f)
-                    else -> Offset.Zero
-                }
-
-                override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity = when {
-                    available.y < 0f -> available.copy(x = 0f)
-                    available.y > 0f && (consumed.y != 0f || scrollState.value > 0) -> available.copy(x = 0f)
-                    else -> Velocity.Zero
-                }
-            }
-        }
+        val sheetScrollConnection = rememberBottomSheetScrollConnection { scrollState.value == 0 }
         ModalBottomSheet(
             onDismissRequest = { menu = false },
             sheetState = sheetState,
