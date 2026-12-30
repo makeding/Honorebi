@@ -1313,12 +1313,13 @@ private fun RadialChannelTrigger(
         ?: 124.dp
     val accent = MaterialTheme.colorScheme.primary
     val onAccent = if (accent.luminance() > 0.55f) Color(0xFF141414) else Color.White
-    // Dwell-time guard for the inner broadcast-wave ring so swiping straight out to channels doesn't misfire.
+    // Short dwell-time guard (140ms) for the inner broadcast-wave ring so fast pass-through swipes don't misfire,
+    // while intentional hovering anywhere in the inner band switches reliably.
     var pendingHoverGroup by remember(isOpen) { mutableStateOf<String?>(null) }
     LaunchedEffect(pendingHoverGroup, isOpen) {
         val target = pendingHoverGroup
         if (isOpen && target != null && target != activeGroup?.name) {
-            delay(220L)
+            delay(140L)
             latestOnGroupChange(target)
         }
     }
@@ -1544,7 +1545,7 @@ private fun RadialChannelTrigger(
                                         latestOnSelectedChange(-1)
                                     }
                                 } else if (latestHasGroupRing && dist <= groupOuterBoundaryPx) {
-                                    // Inner ring: require a short dwell (220ms) before switching broadcast wave so fast pass-through swipes don't misfire.
+                                    // Inner ring: snap cleanly to the nearest wave pill in the inner band; 140ms dwell prevents pass-through misfires.
                                     val gSlots = latestGroupSlots
                                     var bestGroupIdx = -1
                                     var bestDist = Float.MAX_VALUE
@@ -1559,7 +1560,7 @@ private fun RadialChannelTrigger(
                                             bestGroupIdx = slot.index
                                         }
                                     }
-                                    pendingHoverGroup = if (bestGroupIdx in latestGroups.indices && bestDist <= 34.dp.toPx()) {
+                                    pendingHoverGroup = if (bestGroupIdx in latestGroups.indices && bestDist <= 64.dp.toPx()) {
                                         latestGroups[bestGroupIdx].name
                                     } else {
                                         null
