@@ -58,6 +58,7 @@ KonomiTV 系バックエンドとの相性、録画・追いかけ再生、字�
 * **依存・ビルド整備**: パッチ済み Media3 (`1.11.1-komorebi7`) と `scripts/build-media3-local.sh`（作業ディレクトリ上限 4GiB）、自前フォークの `libaribcaption` サブモジュール、上流 EDCB 修正の cherry-pick（本 fork では追加検証なし）を取り込んでいます。
 
 ## ⚠️ 初回セットアップとバックエンド環境について
+* **EPGStation v2 単独での利用**: 「接続」→「EPGStation」でサーバーのアドレスとポート（標準は 8888）を設定します。複数の接続先がある場合は「メインシステム」で EPGStation を選びます。ライブ視聴には EPGStation 側で TS の m2ts 配信設定が必要です。
 * **初回セットアップ**: 初回起動時に、画面の案内に従って接続先（HonomiTV / KonomiTV、EDCB、EPGStation、Jellyfin、および必要に応じた Mirakurun）を設定します。
 * **KonomiTV を利用する場合**: この fork は [makeding/HonomiTV](https://github.com/makeding/HonomiTV) fork との併用を前提にしています。録画再生や追いかけ再生など、一部の挙動はこの HonomiTV fork 側の API / ストリーミング実装に合わせています。
 * **EDCB を利用する場合**: 録画番組への「直接アクセス」や「トランスコード視聴」を利用するためには、連携スクリプトの配置が必要です。各リリースに添付されている `Komorebi Configurator`（Windows用）または `setup.sh`（Linux用）を実行し、最新の `resolver.lua` を設定してください。

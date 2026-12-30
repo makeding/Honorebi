@@ -648,7 +648,7 @@ internal class LiveSlotCoordinator(
                         _player.value = handle.exoPlayer
                         bindRuntimeState(handle)
                         attachRuntimeListeners(handle, resolvedRequest.source, token, run)
-                        if (resolvedRequest.source == StreamSource.MIRAKURUN || resolvedRequest.source == StreamSource.EDCB) {
+                        if (resolvedRequest.source != StreamSource.KONOMITV) {
                             _sseStatus.value = "ONAir"
                             _sseDetail.value = ""
                         } else if (!channel.supportsLiveStreamSession() && resolvedRequest.config is BackendConfig.KonomiTv) {

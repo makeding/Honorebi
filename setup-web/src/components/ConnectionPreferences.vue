@@ -44,7 +44,7 @@ const { snapshot, controlsLocked, mainPrompt, mainSystem, configuredSources, can
       優先するシステム
       <select v-model="snapshot.preferredSource" :disabled="controlsLocked">
         <option
-          v-for="source in snapshot.sources"
+          v-for="source in snapshot.sources.filter(s => s.id !== 'EPGSTATION')"
           :key="source.id"
           :value="source.id === 'MIRAKURUN_ONLY' ? 'MIRAKURUN' : source.id"
         >

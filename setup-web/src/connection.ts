@@ -1,4 +1,4 @@
-export const sourceIds = ["KONOMITV", "EDCB", "MIRAKURUN_ONLY"] as const;
+export const sourceIds = ["KONOMITV", "EDCB", "EPGSTATION", "MIRAKURUN_ONLY"] as const;
 export type SourceId = (typeof sourceIds)[number];
 export type MainSystem = SourceId | "TIF";
 export const preferredSourceIds = ["KONOMITV", "EDCB", "MIRAKURUN"] as const;
@@ -86,11 +86,13 @@ type ConnectionResponse = Omit<
 export const defaults: Record<SourceId, Omit<ConnectionSource, "label">> = {
   KONOMITV: { id: "KONOMITV", host: "", port: "7000" },
   EDCB: { id: "EDCB", host: "", port: "4510", httpPort: "5510" },
+  EPGSTATION: { id: "EPGSTATION", host: "", port: "8888" },
   MIRAKURUN_ONLY: { id: "MIRAKURUN_ONLY", host: "", port: "40772" },
 };
 export const labels: Record<SourceId, string> = {
   KONOMITV: "KonomiTV",
   EDCB: "EDCB",
+  EPGSTATION: "EPGStation",
   MIRAKURUN_ONLY: "Mirakurun",
 };
 export function setupTokenFromHash(hash: string): string {

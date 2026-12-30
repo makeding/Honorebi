@@ -251,6 +251,7 @@ fun LiveTopSubMenuUI(
                 isTifSource -> "TIF"
                 currentStreamSource == StreamSource.EDCB && isEdcbDirect -> "EDCB (TCP)"
                 currentStreamSource == StreamSource.EDCB && !isEdcbDirect -> stringResource(R.string.live_menu_edcb_transcode)
+                currentStreamSource == StreamSource.EPGSTATION -> "EPGStation"
                 currentStreamSource == StreamSource.MIRAKURUN -> "Mirakurun"
                 else -> "KonomiTV"
             }
@@ -259,6 +260,7 @@ fun LiveTopSubMenuUI(
                 isTifSource -> "TIF"
                 currentStreamSource == StreamSource.EDCB && isEdcbDirect -> stringResource(R.string.live_menu_edcb_direct)
                 currentStreamSource == StreamSource.EDCB && !isEdcbDirect -> stringResource(R.string.live_menu_edcb_transcode)
+                currentStreamSource == StreamSource.EPGSTATION -> "EPGStation"
                 currentStreamSource == StreamSource.MIRAKURUN -> "Mirakurun"
                 else -> "KonomiTV"
             }
@@ -715,6 +717,11 @@ fun LiveTopSubMenuUI(
                             }
                             sourceOptions.add(stringResource(R.string.live_menu_edcb_direct) to {
                                 onSourceSelect(StreamSource.EDCB, true)
+                            })
+                        }
+                        if (availableSources.contains(StreamSource.EPGSTATION)) {
+                            sourceOptions.add("EPGStation" to {
+                                onSourceSelect(StreamSource.EPGSTATION, false)
                             })
                         }
                         if (availableSources.contains(StreamSource.MIRAKURUN)) {

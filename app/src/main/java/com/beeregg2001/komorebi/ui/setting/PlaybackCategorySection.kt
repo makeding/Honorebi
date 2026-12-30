@@ -44,6 +44,9 @@ internal fun ColumnScope.PlaybackCategorySection(
     val smbSubtitleSizeR = remember { FocusRequester() }
 
     val autoKaraokeMode by viewModel.autoKaraokeMode.collectAsStateWithLifecycle(initialValue = JellyfinAudioAutoKaraokeMode.OFF)
+    val videoQualities = if (prefs.backendType == "EPGSTATION") {
+        listOf(StreamQuality(context.getString(R.string.player_quality_direct), "direct", isRawTs = true))
+    } else availableQualities
     PlaybackSettingsContent(
         autoKaraokeMode,
         { mode -> scope.launch { viewModel.actions.setAutoKaraokeMode(mode) } },
@@ -59,6 +62,7 @@ internal fun ColumnScope.PlaybackCategorySection(
         preferOriginalMpegTs,
         prefs.labAllowMirakurunDual,
         availableQualities,
+        videoQualities,
         focusRequesters.itemRequesters(SettingsCategory.PLAYBACK)[0],
         focusRequesters.itemRequesters(SettingsCategory.PLAYBACK)[1],
         focusRequesters.itemRequesters(SettingsCategory.PLAYBACK)[2],
@@ -84,8 +88,8 @@ internal fun ColumnScope.PlaybackCategorySection(
         {
             controller.activeDialog = SettingDialogState.Selection(
                 context.getString(R.string.appstrings_dialog_quality_title),
-                availableQualities.map { it.label to it.value },
-                if (availableQualities.any { it.value == prefs.videoQuality }) prefs.videoQuality else availableQualities.firstOrNull()?.value
+                videoQualities.map { it.label to it.value },
+                if (videoQualities.any { it.value == prefs.videoQuality }) prefs.videoQuality else videoQualities.firstOrNull()?.value
                     ?: "",
             ) {
                 scope.launch { viewModel.actions.setVideoQuality(it) }

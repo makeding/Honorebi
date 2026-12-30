@@ -50,7 +50,7 @@ internal fun effectiveLiveQualities(
 ): List<StreamQuality> =
     if (channel.supportsLiveStreamSession()) {
         listOf(StreamQuality("Direct", "direct"))
-    } else if (channel.type.equals("BS4K", ignoreCase = true)) {
+    } else if (source != StreamSource.EPGSTATION && channel.type.equals("BS4K", ignoreCase = true)) {
         currentRawMmtsQualities.ifEmpty { StreamQuality.rawMmtsQualities(channel) } +
             if (source == StreamSource.KONOMITV) availableQualities.filter { quality ->
                 StreamQuality.DEFAULT_QUALITIES.any { it.value == quality.value }
@@ -65,7 +65,7 @@ internal fun liveSlotQuality(
     source: StreamSource = StreamSource.KONOMITV,
 ): StreamQuality {
     val qualities = effectiveLiveQualities(availableQualities, channel, source = source)
-    if (channel.type.equals("BS4K", ignoreCase = true)) return qualities.first()
+    if (source != StreamSource.EPGSTATION && channel.type.equals("BS4K", ignoreCase = true)) return qualities.first()
     return qualities.firstOrNull { it.value == broadcastPreference }
         ?: qualities.firstOrNull()
         ?: StreamQuality.DEFAULT_QUALITIES.first()

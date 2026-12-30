@@ -41,7 +41,7 @@ data class EpgStationChannel(
     val halfWidthName: String = "",
     val hasLogoData: Boolean = false,
     val channelType: String = "GR",
-    val channel: String = "",
+    val channel: String? = null,
     val remoteControlKeyId: Int? = null,
 )
 
@@ -100,9 +100,9 @@ data class EpgStationRecordedItem(
     val isRecording: Boolean = false,
     val isEncoding: Boolean = false,
     val isProtected: Boolean = false,
-    val thumbnails: List<Int> = emptyList(),
-    val videoFiles: List<EpgStationVideoFile> = emptyList(),
-    val dropLog: EpgStationDropLog? = null,
+    val thumbnails: List<Int>? = null,
+    val videoFiles: List<EpgStationVideoFile>? = null,
+    @SerializedName("dropLogFile") val dropLog: EpgStationDropLog? = null,
 )
 
 data class EpgStationVideoFile(
@@ -152,12 +152,13 @@ data class EpgStationReserveItem(
     val parentDirectoryName: String? = null,
     val directory: String? = null,
     val recordedFormat: String? = null,
-    val encodeMode1: Int? = null,
+    val encodeMode1: String? = null,
 )
 
 data class EpgStationAddReserveRequest(
     val programId: Long? = null,
     val allowEndLack: Boolean = true,
+    val removeDataBroadcast: Boolean = false,
     val option: EpgStationReserveOption? = null,
     val saveOption: EpgStationReserveSaveOption? = null,
     val encodeOption: EpgStationReserveEncodeOption? = null,
@@ -165,6 +166,7 @@ data class EpgStationAddReserveRequest(
 
 data class EpgStationUpdateReserveRequest(
     val allowEndLack: Boolean = true,
+    val removeDataBroadcast: Boolean = false,
     val option: EpgStationReserveOption? = null,
     val saveOption: EpgStationReserveSaveOption? = null,
     val encodeOption: EpgStationReserveEncodeOption? = null,
@@ -182,7 +184,7 @@ data class EpgStationReserveSaveOption(
 )
 
 data class EpgStationReserveEncodeOption(
-    val mode1: Int? = null,
+    val mode1: String? = null,
     val isDeleteOriginalAfterEncode: Boolean = false,
 )
 
@@ -284,7 +286,7 @@ data class EpgStationRecordedStreamConfig(
 )
 
 data class EpgStationRecordedTsConfig(
-    val hls: List<EpgStationStreamModeItem>? = null,
+    val hls: List<String>? = null,
 )
 
 data class EpgStationStreamModeItem(
@@ -352,7 +354,7 @@ object EpgStationDataMapper {
     }
 
     fun resolveChannelNumber(channel: EpgStationChannel): String =
-        channel.channel.ifBlank {
+        channel.channel.orEmpty().ifBlank {
             channel.remoteControlKeyId?.toString() ?: channel.serviceId.toString()
         }
 
@@ -383,7 +385,7 @@ object EpgStationDataMapper {
                 programPresent = present?.toDomainProgram(),
                 programFollowing = following?.toDomainProgram(),
                 remocon_Id = ch.remoteControlKeyId,
-                capabilities = ChannelCapabilities(liveStream = true),
+                capabilities = ChannelCapabilities(liveStream = true, recording = true),
             )
         }
         return ChannelApiResponse(
@@ -391,7 +393,8 @@ object EpgStationDataMapper {
             bs = mapped.filter { it.type == "BS" }.ifEmpty { null },
             cs = mapped.filter { it.type == "CS" }.ifEmpty { null },
             sky = mapped.filter { it.type == "SKY" }.ifEmpty { null },
-            others = mapped.filter { it.type !in setOf("GR", "BS", "CS", "SKY") }.ifEmpty { null },
+            bs4k = mapped.filter { it.type == "BS4K" }.ifEmpty { null },
+            others = mapped.filter { it.type !in setOf("GR", "BS", "CS", "SKY", "BS4K") }.ifEmpty { null },
         )
     }
 
@@ -482,8 +485,8 @@ object EpgStationDataMapper {
                 channelNumber = resolveChannelNumber(it),
             )
         }
-        val primaryFile = videoFiles.firstOrNull { it.type.equals("encoded", ignoreCase = true) }
-            ?: videoFiles.firstOrNull()
+        val primaryFile = videoFiles?.firstOrNull { it.type.equals("encoded", ignoreCase = true) }
+            ?: videoFiles?.firstOrNull()
         val container = when {
             primaryFile?.filename?.endsWith(".mp4", ignoreCase = true) == true -> "MP4"
             primaryFile?.filename?.endsWith(".webm", ignoreCase = true) == true -> "WebM"
@@ -501,7 +504,7 @@ object EpgStationDataMapper {
             videoCodec = videoType ?: "mpeg2",
             audioCodec = "AAC",
         )
-        val thumbUrl = thumbnails.firstOrNull()?.let { thumbId ->
+        val thumbUrl = thumbnails?.firstOrNull()?.let { thumbId ->
             if (baseUrl.isNotBlank()) "${baseUrl.trimEnd('/')}/api/thumbnails/$thumbId" else null
         }
         return RecordedProgram(

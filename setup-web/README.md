@@ -13,9 +13,11 @@ The development server proxies `/api` to `http://127.0.0.1:8081`. Production bui
 
 ## API
 
-Every API request includes `X-Setup-Token` from the fragment. Query-string tokens are not accepted. `GET /api/connections` receives the connection snapshot. `POST /api/connections` sends all three source records, `mainSystem`, live-source priority, EDCB playback method, header profiles and SMB settings. Source labels and secret-presence flags are read-only; existing secrets are never returned. Omitted secrets preserve their saved values and explicit empty strings clear them. The returned snapshot replaces the form after the save completes.
+Every API request includes `X-Setup-Token` from the fragment. Query-string tokens are not accepted. `GET /api/connections` receives the connection snapshot. `POST /api/connections` sends all four source records (`KONOMITV`, `EDCB`, `EPGSTATION`, `MIRAKURUN_ONLY`), `mainSystem`, live-source priority, EDCB playback method, header profiles and SMB settings. Source labels and secret-presence flags are read-only; existing secrets are never returned. Omitted secrets preserve their saved values and explicit empty strings clear them. The returned snapshot replaces the form after the save completes.
 
-The connection setup opens with a category menu. KonomiTV, EDCB, Mirakurun, Jellyfin, header profiles, the main system, live priority, and SMB each have their own page. Navigating between pages preserves unsaved edits; saving writes the complete settings snapshot. `?source=KONOMITV`, `?source=EDCB`, `?source=MIRAKURUN_ONLY`, `?source=JELLYFIN`, or `?source=HEADERS` opens that page directly.
+The connection setup opens with a category menu. KonomiTV, EDCB, EPGStation, Mirakurun, Jellyfin, header profiles, the main system, live priority, and SMB each have their own page. Navigating between pages preserves unsaved edits; saving writes the complete settings snapshot. `?source=KONOMITV`, `?source=EDCB`, `?source=EPGSTATION`, `?source=MIRAKURUN_ONLY`, `?source=JELLYFIN`, or `?source=HEADERS` opens that page directly.
+
+EPGStation v2 can be the sole main system (default HTTP port `8888`). Live playback follows the main system unless an external source is selected.
 
 Unsaved edits use origin-scoped `sessionStorage` drafts. Restoration merges changed fields into freshly fetched settings; successful saves clear the draft. Account/device tokens and setup secrets never enter drafts.
 

@@ -74,10 +74,13 @@ internal fun MobileSettings(
     val themes = AppTheme.entries.filterNot { it in listOf(
         AppTheme.KOMOREBI_DAY, AppTheme.KOMOREBI_NIGHT, AppTheme.KYLE_DAY, AppTheme.KYLE_NIGHT,
     ) }
-    val qualityList = remember(availableQualities) {
-        availableQualities.ifEmpty { StreamQuality.DEFAULT_QUALITIES }
-    }
+    val isEpgStation = backend == ConnectionSource.EPGSTATION.backend
+    val qualityList = if (isEpgStation) availableQualities else availableQualities.ifEmpty { StreamQuality.DEFAULT_QUALITIES }
     val qualityOptions = remember(qualityList) { qualityList.map { it.value to it.label } }
+    val videoOptions = if (isEpgStation) listOf("direct" to stringResource(R.string.player_quality_direct)) else qualityOptions
+    fun qualityLabel(options: List<Pair<String, String>>, value: String): String =
+        options.firstOrNull { it.first == value }?.second
+            ?: if (isEpgStation) options.firstOrNull()?.second.orEmpty() else value
     var qualityTab by rememberSaveable { mutableIntStateOf(if (network.transport == NetworkTransport.CELLULAR) 1 else 0) }
     val (netIcon, netLabel) = when {
         !network.isAvailable -> Icons.Outlined.WifiOff to "オフライン"
@@ -122,7 +125,11 @@ internal fun MobileSettings(
                     headlineContent = { Text(stringResource(R.string.appstrings_settings_category_connection)) },
                     supportingContent = {
                         val ready by settings.isSettingsInitialized.collectAsStateWithLifecycle()
-                        Text(if (ready) backend else stringResource(R.string.appstrings_settings_value_unset))
+                        Text(when {
+                            !ready -> stringResource(R.string.appstrings_settings_value_unset)
+                            isEpgStation -> ConnectionSource.EPGSTATION.label
+                            else -> backend
+                        })
                     },
                     modifier = Modifier.clickable { editing = backend },
                 )
@@ -137,27 +144,27 @@ internal fun MobileSettings(
                 if (qualityTab == 0) {
                     OptionMenu(
                         "ライブのデフォルト画質 (Wi-Fi)",
-                        qualityOptions.firstOrNull { it.first == liveQualityWifi }?.second ?: liveQualityWifi,
+                        qualityLabel(qualityOptions, liveQualityWifi),
                         qualityOptions,
                         settings::updateLiveQuality,
                     )
                     OptionMenu(
                         "録画のデフォルト画質 (Wi-Fi)",
-                        qualityOptions.firstOrNull { it.first == videoQualityWifi }?.second ?: videoQualityWifi,
-                        qualityOptions,
+                        qualityLabel(videoOptions, videoQualityWifi),
+                        videoOptions,
                         settings::updateVideoQuality,
                     )
                 } else {
                     OptionMenu(
                         "ライブのデフォルト画質 (モバイル回線)",
-                        qualityOptions.firstOrNull { it.first == liveQualityCellular }?.second ?: liveQualityCellular,
+                        qualityLabel(qualityOptions, liveQualityCellular),
                         qualityOptions,
                         settings::updateLiveQualityCellular,
                     )
                     OptionMenu(
                         "録画のデフォルト画質 (モバイル回線)",
-                        qualityOptions.firstOrNull { it.first == videoQualityCellular }?.second ?: videoQualityCellular,
-                        qualityOptions,
+                        qualityLabel(videoOptions, videoQualityCellular),
+                        videoOptions,
                         settings::updateVideoQualityCellular,
                     )
                 }

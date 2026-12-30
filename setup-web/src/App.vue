@@ -170,7 +170,7 @@ const preferenceItems = computed(() => [
           </div>
         </div>
         <template v-else>
-          <SourceCards v-if="page === 'KONOMITV' || page === 'EDCB' || page === 'MIRAKURUN_ONLY'" :vm="vm" :source-id="page" />
+          <SourceCards v-if="page === 'KONOMITV' || page === 'EDCB' || page === 'EPGSTATION' || page === 'MIRAKURUN_ONLY'" :vm="vm" :source-id="page" />
           <JellyfinCard v-else-if="page === 'JELLYFIN'" :vm="vm" />
           <SmbSettings v-else-if="page === 'smb'" :vm="vm" />
           <ProfilesSettings v-else-if="page === 'profiles'" :vm="vm" />

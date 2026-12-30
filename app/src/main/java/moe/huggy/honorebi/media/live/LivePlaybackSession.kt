@@ -486,7 +486,7 @@ class LivePlaybackSession internal constructor(
         if (backendStr == "EDCB") {
             if (prefStr == "EDCB") return true
             if (prefStr == "KONOMITV") return false
-        } else if (backendStr == "KONOMITV" || backendStr == "MIRAKURUN_ONLY") {
+        } else if (backendStr == "KONOMITV" || backendStr == "MIRAKURUN_ONLY" || backendStr == "EPGSTATION") {
             if (prefStr == "EDCB") return true
         }
         return false
@@ -524,6 +524,7 @@ class LivePlaybackSession internal constructor(
         val prefStr = settingsRepository.preferredStreamSource.first()
 
         val mainSource = when (backendStr) {
+            "EPGSTATION" -> StreamSource.EPGSTATION
             "EDCB" -> StreamSource.EDCB
             "MIRAKURUN_ONLY", "MIRAKURUN" -> StreamSource.MIRAKURUN
             else -> StreamSource.KONOMITV

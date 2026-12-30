@@ -49,6 +49,7 @@
     <fields>;
 }
 -keep class com.beeregg2001.komorebi.data.api.jellyfin.** { *; }
+-keep class com.beeregg2001.komorebi.data.api.epgstation.** { *; }
 -keep class com.beeregg2001.komorebi.viewmodel.SmbServer {
     <init>(...);
     <fields>;

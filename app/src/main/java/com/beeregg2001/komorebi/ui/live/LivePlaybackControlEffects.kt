@@ -137,7 +137,7 @@ internal fun LivePlaybackControlEffects(
         currentChannelItem.id,
     ) {
         if (isQualitiesLoaded && effectiveAvailableQualities.isNotEmpty()) {
-            val isBs4k = currentChannelItem.type.equals("BS4K", ignoreCase = true)
+            val isBs4k = ps.currentStreamSource != StreamSource.EPGSTATION && currentChannelItem.type.equals("BS4K", ignoreCase = true)
             val matched = when {
                 isBs4k && !bs4kInitialQualityApplied -> effectiveAvailableQualities.firstOrNull { it.isRawMmts }
                 isBs4k -> effectiveAvailableQualities.firstOrNull { it.value == ps.currentQuality.value }

@@ -126,7 +126,7 @@ class LivePlaybackSourceResolver @Inject constructor(
                 throw error
             }
         }
-        val isBs4k = channel.type.equals("BS4K", ignoreCase = true)
+        val isBs4k = requestedSource != StreamSource.EPGSTATION && channel.type.equals("BS4K", ignoreCase = true)
         val quality = if (isBs4k) {
             if (!requestedQuality.isRawMmts && requestedSource == StreamSource.KONOMITV &&
                 StreamQuality.DEFAULT_QUALITIES.any { it.value == requestedQuality.value }) {
@@ -146,6 +146,7 @@ class LivePlaybackSourceResolver @Inject constructor(
         val isEdcbDirect = source == StreamSource.EDCB && requestedIsEdcbDirect
         val config = settingsRepository.getBackendConfig(source)
         val url = when (source) {
+            StreamSource.EPGSTATION -> liveProvider.getLiveStreamUrl(channel.id, quality.value, streamNumber)
             StreamSource.EDCB -> {
                 if (!isEdcbDirect) {
                     val hlsUrl = liveProvider.getLiveStreamUrl(channel.id, quality.value, streamNumber)
@@ -247,7 +248,8 @@ class LivePlaybackSourceResolver @Inject constructor(
                 ).createMediaSource(mediaItem)
             }
 
-            request.source == StreamSource.MIRAKURUN ||
+            request.source == StreamSource.EPGSTATION ||
+                request.source == StreamSource.MIRAKURUN ||
                 (request.source == StreamSource.EDCB && request.isEdcbDirect) -> {
                 val extractorsFactory = ExtractorsFactory {
                     arrayOf(
@@ -259,7 +261,10 @@ class LivePlaybackSourceResolver @Inject constructor(
                         )
                     )
                 }
-                ProgressiveMediaSource.Factory(factory, extractorsFactory).createMediaSource(mediaItem)
+                val dataSource = if (request.source == StreamSource.EPGSTATION) {
+                    playbackHttpDataSourceFactory(context)
+                } else factory
+                ProgressiveMediaSource.Factory(dataSource, extractorsFactory).createMediaSource(mediaItem)
             }
 
             request.source == StreamSource.EDCB -> {

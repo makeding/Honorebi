@@ -57,6 +57,7 @@ import javax.inject.Named
 import com.beeregg2001.komorebi.data.local.AppDatabase
 import com.beeregg2001.komorebi.data.sync.RecordSyncEngine
 import com.beeregg2001.komorebi.data.model.StreamQuality
+import com.beeregg2001.komorebi.data.model.StreamSource
 import com.beeregg2001.komorebi.data.model.CmSkipMode
 import com.beeregg2001.komorebi.data.repository.CacheManager
 import com.beeregg2001.komorebi.data.repository.WatchHistoryRepository
@@ -145,7 +146,7 @@ class SettingsViewModel @Inject constructor(
         accessOkHttpClient = accessOkHttpClient,
     )
 
-    private val _dynamicQualities = MutableStateFlow<List<StreamQuality>?>(null)
+    private val _dynamicQualities = MutableStateFlow<Pair<String, List<StreamQuality>>?>(null)
     private val _dataRefreshRevision = MutableStateFlow(0)
     val dataRefreshRevision: StateFlow<Int> = _dataRefreshRevision.asStateFlow()
     val honomiSession: StateFlow<HonomiSession?> by lazy { honomiAuthRepository.get().session }
@@ -168,7 +169,7 @@ class SettingsViewModel @Inject constructor(
             cachedJson = json,
             selectedLiveQuality = currentLive,
             selectedVideoQuality = currentVideo,
-            dynamicQualities = dynamicList,
+            dynamicQualities = dynamicList?.takeIf { it.first == backend }?.second,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), StreamQuality.DEFAULT_QUALITIES)
 
@@ -795,10 +796,12 @@ class SettingsViewModel @Inject constructor(
                 val preLive = settingsRepository.liveQuality.first()
                 val preVideo = settingsRepository.videoQuality.first()
 
-                if (backend == "EDCB") {
+                if (backend == "EPGSTATION") {
+                    _dynamicQualities.value = backend to playbackQualityCatalog.live(StreamSource.EPGSTATION, false)
+                } else if (backend == "EDCB") {
                     val fetched = playbackQualityCatalog.refreshEdcb()
                     if (fetched.isNotEmpty()) {
-                        _dynamicQualities.value = fetched
+                        _dynamicQualities.value = backend to fetched
 
                         val postLive = settingsRepository.liveQuality.first()
                         val postVideo = settingsRepository.videoQuality.first()
@@ -816,7 +819,7 @@ class SettingsViewModel @Inject constructor(
                             )
                         }
                     } else {
-                        _dynamicQualities.value = emptyList()
+                        _dynamicQualities.value = null
                     }
                 } else if (backend == "KONOMITV") {
                     settingsRepository.saveString(SettingsRepository.AVAILABLE_STREAM_QUALITIES, "")
@@ -842,7 +845,7 @@ class SettingsViewModel @Inject constructor(
                 }
             } catch (e: Exception) {
                 Log.e("SettingsViewModel", "Failed to sync stream qualities to cache", e)
-                _dynamicQualities.value = emptyList()
+                _dynamicQualities.value = null
             }
         }
     }
@@ -953,6 +956,8 @@ class SettingsViewModel @Inject constructor(
         } }
 
     fun updateBackendType(newType: String) = updateConnectionField(SettingsRepository.BACKEND_TYPE, newType)
+    fun updateEpgStationIp(ip: String) = updateConnectionField(SettingsRepository.EPGSTATION_IP, ip)
+    fun updateEpgStationPort(port: String) = updateConnectionField(SettingsRepository.EPGSTATION_PORT, port)
     fun updateEdcbIp(ip: String) = updateConnectionField(SettingsRepository.EDCB_IP, ip)
     fun updateEdcbPort(port: String) = updateConnectionField(SettingsRepository.EDCB_PORT, port)
     fun updateEdcbHttpPort(port: String) = updateConnectionField(SettingsRepository.EDCB_HTTP_PORT, port)

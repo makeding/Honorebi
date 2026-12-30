@@ -37,10 +37,11 @@ describe("connection form behavior", () => {
     snapshot.sources[0].host = "tv.local";
     expect(resolveMainSystem(snapshot.sources, snapshot.mainSystem)).toBe("TIF");
   });
-  it("always starts with all three source cards and expected ports", () => {
+  it("always starts with all four source cards and expected ports", () => {
     expect(blankSnapshot().sources.map(({ id, port }) => [id, port])).toEqual([
       ["KONOMITV", "7000"],
       ["EDCB", "4510"],
+      ["EPGSTATION", "8888"],
       ["MIRAKURUN_ONLY", "40772"],
     ]);
   });
@@ -68,7 +69,7 @@ describe("connection form behavior", () => {
       ],
       account: { userName: "huggy" },
     });
-    expect(snapshot.sources).toHaveLength(3);
+    expect(snapshot.sources).toHaveLength(4);
     expect(snapshot.preferredSource).toBe("EDCB");
     expect(snapshot.headerProfiles.profiles[0].headers[0].value).toBeNull();
     expect(snapshot.smbServers[0].password).toBeNull();

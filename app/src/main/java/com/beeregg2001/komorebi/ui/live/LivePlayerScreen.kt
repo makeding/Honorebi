@@ -353,7 +353,7 @@ fun LivePlayerScreen(
     val dualQualityKey = dualQuality?.let {
         if (it.isRawMmts) StreamQuality.RAW_MMTS_PRIMARY_VALUE else it.value
     }
-    val isB60Channel = currentChannelItem.type.equals("BS4K", ignoreCase = true)
+    val isB60Channel = ps.currentStreamSource != StreamSource.EPGSTATION && currentChannelItem.type.equals("BS4K", ignoreCase = true)
     val isB24Channel = !isB60Channel &&
         ps.currentStreamSource == StreamSource.KONOMITV &&
         konomiIp.isNotBlank() &&
@@ -1003,7 +1003,7 @@ fun LivePlayerScreen(
             )
 
             val isVideoVisible =
-                ps.currentStreamSource == StreamSource.MIRAKURUN || ps.currentStreamSource == StreamSource.EDCB || ps.sseStatus == "ONAir"
+                ps.currentStreamSource != StreamSource.KONOMITV || ps.sseStatus == "ONAir"
             if (!isTifChannel && !isVideoVisible) Box(
                 modifier = Modifier
                     .fillMaxSize()

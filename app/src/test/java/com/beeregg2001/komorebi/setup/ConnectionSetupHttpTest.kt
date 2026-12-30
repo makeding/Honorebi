@@ -108,6 +108,16 @@ class ConnectionSetupHttpTest {
                 return client.newCall(builder.build()).execute().use { it.code to it.body!!.string() }
             }
             val initial = repository.connectionSettings()
+            val epgOnly = initial.copy(sources = initial.sources.map {
+                it.copy(host = if (it.id == "EPGSTATION") "epg.local" else "")
+            }, mainSystem = "KONOMITV")
+            val epgResponse = request("/api/connections", epgOnly)
+            assertEquals(epgResponse.second, 200, epgResponse.first)
+            val epgSaved = gson.fromJson(epgResponse.second, ConnectionSettingsSnapshot::class.java)
+            assertEquals("EPGSTATION", epgSaved.mainSystem)
+            assertEquals(epgSaved, SettingsRepository(context).connectionSettings())
+            assertTrue(repository.isInitialized.first())
+            assertEquals("http://epg.local:8888", repository.getStreamSourceUrl(com.beeregg2001.komorebi.data.model.StreamSource.EPGSTATION))
             val one = initial.copy(sources = initial.sources.map {
                 it.copy(host = if (it.id == "EDCB") "192.168.1.20" else "")
             }, mainSystem = "KONOMITV")
@@ -205,7 +215,7 @@ class ConnectionSetupHttpTest {
 
     @Test fun placeholderAndUnconfiguredSelectionCannotOverrideAConfiguredSource() {
         val configured = ConnectionSourcePolicy.configured(ConnectionSourcePolicy.KONOMI_PLACEHOLDER, "7000",
-            "", "4510", "192.168.1.10", "40772")
+            "", "4510", "", "8888", "192.168.1.10", "40772")
         assertEquals(listOf(ConnectionSource.MIRAKURUN), configured)
         assertEquals("MIRAKURUN_ONLY", ConnectionSourcePolicy.resolve("KONOMITV", configured))
         assertEquals("KONOMITV", ConnectionSourcePolicy.resolve(null, emptyList()))

@@ -75,7 +75,7 @@ fun ConnectionSettingsContent(
     var navigating by remember { mutableStateOf(false) }
     val configured = ConnectionSourcePolicy.configured(
         prefs.konomiIp, prefs.konomiPort, prefs.edcbIp, prefs.edcbPort,
-        prefs.mirakurunIp, prefs.mirakurunPort,
+        prefs.epgStationIp, prefs.epgStationPort, prefs.mirakurunIp, prefs.mirakurunPort,
     )
     val selectable = configured + listOfNotNull(
         ConnectionSource.TIF.takeIf { tifIntegrationEnabled || prefs.backendType == ConnectionSource.TIF.backend }
@@ -257,18 +257,21 @@ fun ConnectionSettingsContent(
                 val (hostField, portField) = when (detail) {
                     ConnectionSource.KONOMITV -> ConnectionField.KONOMI_IP to ConnectionField.KONOMI_PORT
                     ConnectionSource.EDCB -> ConnectionField.EDCB_IP to ConnectionField.EDCB_TCP_PORT
+                    ConnectionSource.EPGSTATION -> ConnectionField.EPGSTATION_IP to ConnectionField.EPGSTATION_PORT
                     ConnectionSource.MIRAKURUN -> ConnectionField.MIRAKURUN_IP to ConnectionField.MIRAKURUN_PORT
                     ConnectionSource.TIF -> error("TV input has no network fields")
                 }
                 val host = when (detail) {
                     ConnectionSource.KONOMITV -> prefs.konomiIp.takeUnless { it == ConnectionSourcePolicy.KONOMI_PLACEHOLDER }.orEmpty()
                     ConnectionSource.EDCB -> prefs.edcbIp
+                    ConnectionSource.EPGSTATION -> prefs.epgStationIp
                     ConnectionSource.MIRAKURUN -> prefs.mirakurunIp
                     ConnectionSource.TIF -> error("TV input has no network address")
                 }
                 val port = when (detail) {
                     ConnectionSource.KONOMITV -> prefs.konomiPort
                     ConnectionSource.EDCB -> prefs.edcbPort
+                    ConnectionSource.EPGSTATION -> prefs.epgStationPort
                     ConnectionSource.MIRAKURUN -> prefs.mirakurunPort
                     ConnectionSource.TIF -> error("TV input has no network port")
                 }
@@ -279,7 +282,7 @@ fun ConnectionSettingsContent(
                 }
                 val portTitle = context.getString(if (detail == ConnectionSource.EDCB) R.string.setting_connection_tcp_label else R.string.setting_connection_port_label)
                 val portDown = when {
-                    detail == ConnectionSource.MIRAKURUN -> FocusRequester.Cancel
+                    detail == ConnectionSource.MIRAKURUN || detail == ConnectionSource.EPGSTATION -> FocusRequester.Cancel
                     isKonomiDetail && !honomiUseSharedServer -> headerFocus
                     else -> itemRs[4]
                 }
@@ -350,6 +353,10 @@ fun ConnectionSettingsContent(
                                 prefs.edcbIp,
                                 prefs.edcbPort,
                             )
+                            ConnectionSource.EPGSTATION -> ConnectionSourcePolicy.sourceEndpointLabel(
+                                prefs.epgStationIp,
+                                prefs.epgStationPort,
+                            )
                             ConnectionSource.MIRAKURUN -> ConnectionSourcePolicy.sourceEndpointLabel(
                                 prefs.mirakurunIp,
                                 prefs.mirakurunPort,
@@ -364,7 +371,7 @@ fun ConnectionSettingsContent(
                         when (entry) {
                             ConnectionSource.KONOMITV -> ImageVector.vectorResource(com.beeregg2001.komorebi.R.drawable.ic_konomitv_logo)
                             ConnectionSource.MIRAKURUN -> ImageVector.vectorResource(com.beeregg2001.komorebi.R.drawable.ic_mirakurun_logo)
-                            ConnectionSource.EDCB, ConnectionSource.TIF -> Icons.Default.Dns
+                            ConnectionSource.EDCB, ConnectionSource.EPGSTATION, ConnectionSource.TIF -> Icons.Default.Dns
                         },
                         itemRs[index],
                         itemRs[index + 2]) {
@@ -386,50 +393,50 @@ fun ConnectionSettingsContent(
                     prefs.jellyfinUrl.isNotBlank() -> context.getString(R.string.setting_text_8a85b6ca081a)
                     else -> context.getString(R.string.appstrings_settings_value_unset)
                 }
-                row(4, "Jellyfin", jellyfinStatus,
-                    ImageVector.vectorResource(com.beeregg2001.komorebi.R.drawable.ic_jellyfin_logo), itemRs[3], itemRs[5]) {
-                    origin = 4; jellyfinDetail = true; navigating = true
+                row(5, "Jellyfin", jellyfinStatus,
+                    ImageVector.vectorResource(com.beeregg2001.komorebi.R.drawable.ic_jellyfin_logo), itemRs[4], itemRs[6]) {
+                    origin = 5; jellyfinDetail = true; navigating = true
                 }
             }
             val selected = ConnectionSourcePolicy.resolve(prefs.backendType, selectable)
             SettingsSection(context.getString(R.string.setting_text_38c8f72777e6)) {
-                row(5, context.getString(R.string.setting_text_38c8f72777e6),
+                row(6, context.getString(R.string.setting_text_38c8f72777e6),
                     selectable.firstOrNull { it.backend == selected }?.label ?: context.getString(R.string.appstrings_settings_value_unset),
-                    Icons.Default.CheckCircle, itemRs[4],
-                    if (selected == ConnectionSource.TIF.backend) tifFirst else itemRs[6], enabled = canSelectMain) {
+                    Icons.Default.CheckCircle, itemRs[5],
+                    if (selected == ConnectionSource.TIF.backend) tifFirst else itemRs[7], enabled = canSelectMain) {
                     onRequireOwnerGuard { onSelectBackend(selectable) }
                 }
                 if (selected == ConnectionSource.TIF.backend) {
                     TifInputSettings(onRefresh = onRefreshTif, first = tifFirst, last = tifLast,
-                        before = itemRs[5], after = itemRs[6], sidebar = sidebarR)
+                        before = itemRs[6], after = itemRs[7], sidebar = sidebarR)
                 }
             }
             SettingsSection(context.getString(R.string.setting_text_a81ab40d8c33)) {
-                row(6, context.getString(R.string.setting_text_1968a5940b51), when (prefs.preferredSource) {
+                row(7, context.getString(R.string.setting_text_1968a5940b51), when (prefs.preferredSource) {
                     "MIRAKURUN" -> context.getString(R.string.setting_text_b51d54cba36b)
                     "EDCB" -> context.getString(R.string.setting_text_24f716711ca3)
                     else -> context.getString(R.string.setting_text_21d8a7da1640)
                 }, Icons.Default.PriorityHigh,
-                    if (selected == ConnectionSource.TIF.backend) tifLast else itemRs[5],
-                    itemRs[7]) {
+                    if (selected == ConnectionSource.TIF.backend) tifLast else itemRs[6],
+                    itemRs[8]) {
                     onRequireOwnerGuard(onSelectSrc)
                 }
             }
             SettingsSection(context.getString(R.string.setting_text_2b73b023dab2)) {
-                row(7, context.getString(R.string.setting_text_8b8e9508a75e),
+                row(8, context.getString(R.string.setting_text_8b8e9508a75e),
                     "",
-                    Icons.Default.QrCode, itemRs[6], itemRs[8]) {
+                    Icons.Default.QrCode, itemRs[7], itemRs[9]) {
                     onRequireOwnerGuard(onEditCloudflareAccess)
                 }
             }
             SettingsSection(context.getString(R.string.setting_text_81b9e6929d22)) {
                 row(
-                    8,
+                    9,
                     context.getString(R.string.setting_text_9333a38bb0cd),
                     if (prefs.trustLocalSelfSignedCerts) "ON" else "OFF",
                     Icons.Default.Security,
-                    itemRs[7],
-                    itemRs[9],
+                    itemRs[8],
+                    itemRs[10],
                 ) {
                     onRequireOwnerGuard {
                         onToggleTrustLocalSelfSignedCerts(!prefs.trustLocalSelfSignedCerts)
@@ -437,8 +444,8 @@ fun ConnectionSettingsContent(
                 }
             }
             SettingsSection(context.getString(R.string.setting_text_9bf4584fd8df)) {
-                row(9, context.getString(R.string.setting_text_97dd2e9353fa), "", Icons.Default.Add,
-                    itemRs[8], smbItemRs.firstOrNull() ?: FocusRequester.Cancel, action = onAddSmbServer)
+                row(10, context.getString(R.string.setting_text_97dd2e9353fa), "", Icons.Default.Add,
+                    itemRs[9], smbItemRs.firstOrNull() ?: FocusRequester.Cancel, action = onAddSmbServer)
                 if (prefs.smbServerList.isEmpty()) {
                     Text(stringResource(R.string.setting_text_0d27a6943c5b), modifier = Modifier.padding(16.dp),
                         style = MaterialTheme.typography.bodyMedium, color = colors.textSecondary.copy(0.6f))
@@ -452,7 +459,7 @@ fun ConnectionSettingsContent(
                     SettingItem(server.name, "${server.ip} · $shareBadge", Icons.Default.Storage,
                         modifier = Modifier.focusRequester(requester).focusProperties {
                             left = sidebarR
-                            up = if (index == 0) itemRs[9] else smbItemRs[index - 1]
+                            up = if (index == 0) itemRs[10] else smbItemRs[index - 1]
                             down = smbItemRs.getOrNull(index + 1) ?: FocusRequester.Cancel
                         }, onClick = {
                             onClick(requester)

@@ -412,6 +412,7 @@ fun PlaybackSettingsContent(
     preferOriginalMpegTs: String,
     mirakurunDual: String,
     availableQualities: List<StreamQuality>,
+    videoQualities: List<StreamQuality>,
     liveR: FocusRequester,
     videoR: FocusRequester,
     liveSubR: FocusRequester,
@@ -478,8 +479,8 @@ fun PlaybackSettingsContent(
                 onClick = { onClick(liveR); onL() })
             SettingItem(
                 context.getString(R.string.appstrings_settings_item_video_quality),
-                availableQualities.find { it.value == videoQ }?.label
-                    ?: availableQualities.firstOrNull()?.label ?: "Unknown",
+                videoQualities.find { it.value == videoQ }?.label
+                    ?: videoQualities.firstOrNull()?.label ?: "Unknown",
                 Icons.Default.VideoFile,
                 modifier = Modifier
                     .focusRequester(videoR)

@@ -94,6 +94,13 @@ class EpgStationRepository private constructor(
         return list.associateBy { it.id }
     }
 
+    suspend fun getLiveStreamQualities(): List<StreamQuality> {
+        val config = api.getConfig().also { cachedConfig = it }
+        return config.streamConfig?.live?.ts?.m2ts.orEmpty().mapIndexed { index, mode ->
+            StreamQuality(label = mode.name, value = index.toString())
+        }
+    }
+
     private suspend fun resolveLiveStreamMode(quality: String): Int {
         quality.toIntOrNull()?.let { return it.coerceAtLeast(0) }
         val config = cachedConfig ?: runCatching { api.getConfig() }
@@ -104,6 +111,9 @@ class EpgStationRepository private constructor(
         val matchedIndex = modes.indexOfFirst { it.name.equals(quality, ignoreCase = true) }
         return if (matchedIndex >= 0) matchedIndex else 0
     }
+
+    private fun scheduleTypes(selected: String? = null) =
+        listOf("GR", "BS", "CS", "SKY", "BS4K").associateWith { selected == null || it.equals(selected, ignoreCase = true) }
 
     private fun normalizeChannelId(channelId: String): String =
         channelId.removePrefix("epgstation_")
@@ -120,6 +130,7 @@ class EpgStationRepository private constructor(
                 api.getSchedules(
                     startAt = now,
                     endAt = now + LIVE_SCHEDULE_WINDOW_MS,
+                    types = scheduleTypes(),
                     isHalfWidth = false,
                 )
             }.onFailure { if (it is CancellationException) throw it }
@@ -238,9 +249,9 @@ class EpgStationRepository private constructor(
     ): String {
         val baseUrl = requireBaseUrl()
         val item = api.getRecordedProgram(videoId, isHalfWidth = false)
-        val primaryFile = item.videoFiles.firstOrNull { it.type.equals("encoded", ignoreCase = true) }
-            ?: item.videoFiles.firstOrNull()
-        val videoFileId = primaryFile?.id ?: videoId
+        val primaryFile = item.videoFiles?.firstOrNull { it.type.equals("encoded", ignoreCase = true) }
+            ?: item.videoFiles?.firstOrNull()
+        val videoFileId = primaryFile?.id ?: throw IOException("EPGStation に再生可能な録画ファイルがありません。")
         return "$baseUrl/api/videos/$videoFileId"
     }
 
@@ -388,7 +399,7 @@ class EpgStationRepository private constructor(
             startAt = startMs,
             endAt = endMs,
             isHalfWidth = false,
-            type = channelType,
+            types = scheduleTypes(channelType),
         )
         return toEpgChannelWrappers(schedules, channelType)
     }

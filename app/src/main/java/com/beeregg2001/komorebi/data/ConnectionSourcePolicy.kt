@@ -8,6 +8,7 @@ import com.beeregg2001.komorebi.data.network.HeaderProfileSettings
 enum class ConnectionSource(val backend: String, val label: String) {
     KONOMITV("KONOMITV", "KonomiTV"),
     EDCB("EDCB", "EDCB"),
+    EPGSTATION("EPGSTATION", "EPGStation"),
     MIRAKURUN("MIRAKURUN_ONLY", "Mirakurun"),
     TIF("TIF", "TV Input Framework"),
 }
@@ -17,12 +18,14 @@ object ConnectionSourcePolicy {
     const val KONOMI_PLACEHOLDER = "https://192-168-xxx-xxx.local.konomi.tv"
 
     fun configured(konomiIp: String, konomiPort: String, edcbIp: String, edcbPort: String,
+                   epgStationIp: String, epgStationPort: String,
                    mirakurunIp: String, mirakurunPort: String): List<ConnectionSource> {
         fun ready(host: String, port: String) = host.isNotBlank() &&
             host.trim() != KONOMI_PLACEHOLDER && port.trim().toIntOrNull() in 1..65535
         return buildList {
             if (ready(konomiIp, konomiPort)) add(ConnectionSource.KONOMITV)
             if (ready(edcbIp, edcbPort)) add(ConnectionSource.EDCB)
+            if (ready(epgStationIp, epgStationPort)) add(ConnectionSource.EPGSTATION)
             if (ready(mirakurunIp, mirakurunPort)) add(ConnectionSource.MIRAKURUN)
         }
     }
@@ -75,6 +78,7 @@ internal fun Preferences.configuredConnectionSources(): List<ConnectionSource> =
     ConnectionSourcePolicy.configured(
         this[SettingsRepository.KONOMI_IP].orEmpty(), this[SettingsRepository.KONOMI_PORT] ?: "7000",
         this[SettingsRepository.EDCB_IP].orEmpty(), this[SettingsRepository.EDCB_PORT] ?: "4510",
+        this[SettingsRepository.EPGSTATION_IP].orEmpty(), this[SettingsRepository.EPGSTATION_PORT] ?: "8888",
         this[SettingsRepository.MIRAKURUN_IP].orEmpty(), this[SettingsRepository.MIRAKURUN_PORT] ?: "40772",
     )
 
@@ -170,6 +174,8 @@ internal fun Preferences.connectionSettingsSnapshot(headerProfiles: HeaderProfil
             this[SettingsRepository.KONOMI_PORT] ?: "7000"),
         ConnectionSourceSettings("EDCB", "EDCB", this[SettingsRepository.EDCB_IP].orEmpty(),
             this[SettingsRepository.EDCB_PORT] ?: "4510", this[SettingsRepository.EDCB_HTTP_PORT] ?: "5510"),
+        ConnectionSourceSettings("EPGSTATION", "EPGStation", this[SettingsRepository.EPGSTATION_IP].orEmpty(),
+            this[SettingsRepository.EPGSTATION_PORT] ?: "8888"),
         ConnectionSourceSettings("MIRAKURUN_ONLY", "Mirakurun", this[SettingsRepository.MIRAKURUN_IP].orEmpty(),
             this[SettingsRepository.MIRAKURUN_PORT] ?: "40772"),
     ), mainSystem = resolvedBackendType(),

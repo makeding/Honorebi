@@ -8,6 +8,7 @@ import com.beeregg2001.komorebi.data.SettingsRepository
 import com.beeregg2001.komorebi.data.model.RecordedProgram
 import com.beeregg2001.komorebi.data.model.StreamQuality
 import com.beeregg2001.komorebi.data.model.StreamSource
+import com.beeregg2001.komorebi.data.repository.EpgStationRepository
 import com.beeregg2001.komorebi.data.repository.RecordProvider
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
@@ -26,12 +27,14 @@ class PlaybackQualityCatalog @Inject constructor(
     @ApplicationContext private val context: Context,
     private val settingsRepository: SettingsRepository,
     private val recordProvider: RecordProvider,
+    private val epgStation: dagger.Lazy<EpgStationRepository>,
     private val gson: Gson,
 ) {
     suspend fun live(source: StreamSource, isEdcbDirect: Boolean): List<StreamQuality> = when (source) {
         StreamSource.EDCB -> if (isEdcbDirect) directQuality() else edcbQualities(
             selectedQuality = settingsRepository.liveQuality.first(),
         )
+        StreamSource.EPGSTATION -> epgStation.get().getLiveStreamQualities()
         StreamSource.KONOMITV -> StreamQuality.DEFAULT_QUALITIES
         StreamSource.MIRAKURUN -> directQuality()
     }
@@ -75,6 +78,7 @@ class PlaybackQualityCatalog @Inject constructor(
         selectedVideoQuality: String,
         dynamicQualities: List<StreamQuality>?,
     ): List<StreamQuality> {
+        if (backend == "EPGSTATION") return dynamicQualities.orEmpty()
         if (backend != "EDCB") return StreamQuality.DEFAULT_QUALITIES
         return dynamicQualities?.takeIf { it.isNotEmpty() }
             ?: parse(cachedJson).takeIf { it.isNotEmpty() }

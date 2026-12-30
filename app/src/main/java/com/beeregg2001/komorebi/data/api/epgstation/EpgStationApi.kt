@@ -8,6 +8,7 @@ import retrofit2.http.POST
 import retrofit2.http.PUT
 import retrofit2.http.Path
 import retrofit2.http.Query
+import retrofit2.http.QueryMap
 
 /**
  * EPGStation v2 REST API client.
@@ -25,7 +26,7 @@ interface EpgStationApi {
         @Query("startAt") startAt: Long,
         @Query("endAt") endAt: Long,
         @Query("isHalfWidth") isHalfWidth: Boolean = false,
-        @Query("type") type: String? = null,
+        @QueryMap types: Map<String, Boolean>,
     ): List<EpgStationSchedule>
 
     @GET("api/schedules/broadcasting")
@@ -38,7 +39,7 @@ interface EpgStationApi {
         @Query("isHalfWidth") isHalfWidth: Boolean = false,
         @Query("offset") offset: Int = 0,
         @Query("limit") limit: Int = 30,
-        @Query("reverse") reverse: Boolean = false,
+        @Query("isReverse") reverse: Boolean = false,
         @Query("channelId") channelId: Long? = null,
         @Query("genre") genre: Int? = null,
         @Query("keyword") keyword: String? = null,

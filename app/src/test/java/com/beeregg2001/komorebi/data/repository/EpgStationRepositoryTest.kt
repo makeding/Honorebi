@@ -118,7 +118,7 @@ class EpgStationRepositoryTest {
         var lastAddedRule: EpgStationRuleAddRequest? = null
         var lastUpdatedRule: Pair<Int, EpgStationRuleAddRequest>? = null
         var lastDeletedRuleId: Int? = null
-        var lastScheduleType: String? = null
+        var lastScheduleTypes = emptyMap<String, Boolean>()
 
         override suspend fun getConfig(): EpgStationConfig = config
 
@@ -128,9 +128,9 @@ class EpgStationRepositoryTest {
             startAt: Long,
             endAt: Long,
             isHalfWidth: Boolean,
-            type: String?,
+            types: Map<String, Boolean>,
         ): List<EpgStationSchedule> {
-            lastScheduleType = type
+            lastScheduleTypes = types
             return schedules
         }
 
@@ -262,6 +262,7 @@ class EpgStationRepositoryTest {
         val api = FakeEpgStationApi()
         val repo = EpgStationRepository.createForTest(api, { "http://192.168.1.10:8888/" })
 
+        assertEquals(listOf("1080p" to "0", "720p" to "1"), repo.getLiveStreamQualities().map { it.label to it.value })
         assertEquals(
             "http://192.168.1.10:8888/api/streams/live/3273601024/m2ts?mode=1",
             repo.getLiveStreamUrl("3273601024", "720p"),
@@ -500,7 +501,7 @@ class EpgStationRepositoryTest {
         val repo = EpgStationRepository.createForTest(api, { "http://192.168.1.10:8888" })
 
         val grOnly = repo.getEpgPrograms(channelType = "GR")
-        assertEquals("GR", api.lastScheduleType)
+        assertEquals(mapOf("GR" to true, "BS" to false, "CS" to false, "SKY" to false, "BS4K" to false), api.lastScheduleTypes)
         assertEquals(1, grOnly.size)
         assertEquals("地上波番組", grOnly.first().programs.first().title)
 

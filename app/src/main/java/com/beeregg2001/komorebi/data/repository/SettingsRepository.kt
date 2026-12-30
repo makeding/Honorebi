@@ -70,7 +70,6 @@ internal fun Preferences.isPrimaryBackendConfigured(): Boolean {
     val backend = resolvedBackendType()
     return when (backend) {
         "TIF" -> true
-        "EPGSTATION" -> !this[SettingsRepository.EPGSTATION_IP].isNullOrBlank()
         else -> configuredConnectionSources().any { it.backend == backend }
     }
 }
@@ -482,7 +481,12 @@ class SettingsRepository @Inject constructor(
 
     // Read the profile and its projected endpoint from the same DataStore revision.
     internal val homeSource = context.dataStore.data.map {
-        HomeSource(it.activeProfileId(), it.resolvedBackendType(), it[KONOMI_IP], it[KONOMI_PORT])
+        val backend = it.resolvedBackendType()
+        if (backend == "EPGSTATION") {
+            HomeSource(it.activeProfileId(), backend, it[EPGSTATION_IP], it[EPGSTATION_PORT])
+        } else {
+            HomeSource(it.activeProfileId(), backend, it[KONOMI_IP], it[KONOMI_PORT])
+        }
     }.distinctUntilChanged()
     val lastSeenVersionCode: Flow<Int?> = context.dataStore.data.map { it[LAST_SEEN_VERSION_CODE] }
     suspend fun updateLastSeenVersionCode(versionCode: Int) {
@@ -910,7 +914,7 @@ class SettingsRepository @Inject constructor(
         lateinit var editedPrefs: Preferences
         val saved = context.dataStore.edit { settings ->
             settings[key] = value
-            if (key in setOf(BACKEND_TYPE, KONOMI_IP, KONOMI_PORT, EDCB_IP, EDCB_PORT, MIRAKURUN_IP, MIRAKURUN_PORT)) {
+            if (key in setOf(BACKEND_TYPE, KONOMI_IP, KONOMI_PORT, EDCB_IP, EDCB_PORT, EPGSTATION_IP, EPGSTATION_PORT, MIRAKURUN_IP, MIRAKURUN_PORT)) {
                 settings[BACKEND_TYPE] = settings.resolvedBackendType()
             }
             if (key.name in accountKeys) settings.syncAccount(KomorebiAccount(context))

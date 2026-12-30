@@ -151,7 +151,14 @@ class ConnectionSettingsContentTest {
         row("HTTP/HTTPSポート").assertExists()
         row("録画ファイルの再生方式").assertExists()
         compose.runOnIdle { back!!.onBackPressed() }
-        row("EDCB").assertIsFocused()
+        row("EDCB").assertIsFocused().performKeyInput { pressKey(Key.DirectionDown) }
+        row("EPGStation").assertIsFocused().performKeyInput { pressKey(Key.DirectionCenter) }
+        row("スマホで設定").assertIsFocused().performKeyInput { pressKey(Key.DirectionCenter) }
+        assertEquals(ConnectionSource.EPGSTATION, webSource)
+        row("8888").assertExists()
+        compose.runOnIdle { back!!.onBackPressed() }
+        row("EPGStation").assertIsFocused().performKeyInput { pressKey(Key.DirectionDown) }
+        row("Mirakurun").assertIsFocused()
         compose.onNodeWithText("192.168.1.20:4510").assertExists()
         runBlocking { repository.saveString(SettingsRepository.KONOMI_IP, "https://tv.example.org") }
         compose.waitUntil { row("メインシステム").fetchSemanticsNode().config.contains(androidx.compose.ui.semantics.SemanticsProperties.Disabled).not() }

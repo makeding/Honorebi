@@ -120,6 +120,8 @@ internal fun ColumnScope.ConnectionCategorySection(
             val displayTitle = when (field) {
                 ConnectionField.JELLYFIN_URL -> context.getString(R.string.setting_connection_jellyfin_url)
                 ConnectionField.KONOMI_IP -> context.getString(R.string.setting_connection_ip, "KonomiTV")
+                ConnectionField.EPGSTATION_IP -> context.getString(R.string.setting_connection_ip, "EPGStation")
+                ConnectionField.EPGSTATION_PORT -> context.getString(R.string.setting_connection_port, "EPGStation")
                 ConnectionField.EDCB_IP -> context.getString(R.string.setting_connection_ip, "EDCB")
                 ConnectionField.MIRAKURUN_IP -> context.getString(R.string.setting_connection_ip, "Mirakurun")
                 ConnectionField.KONOMI_PORT -> context.getString(R.string.setting_connection_port, "KonomiTV")
@@ -155,6 +157,8 @@ internal fun ColumnScope.ConnectionCategorySection(
                             viewModel.updateKonomiPort(input)
                         }
                     }
+                    ConnectionField.EPGSTATION_IP -> viewModel.updateEpgStationIp(input)
+                    ConnectionField.EPGSTATION_PORT -> viewModel.updateEpgStationPort(input)
                     ConnectionField.EDCB_IP -> viewModel.updateEdcbIp(input)
                     ConnectionField.EDCB_TCP_PORT -> viewModel.updateEdcbPort(input)
                     ConnectionField.MIRAKURUN_IP -> viewModel.updateMirakurunIp(input)

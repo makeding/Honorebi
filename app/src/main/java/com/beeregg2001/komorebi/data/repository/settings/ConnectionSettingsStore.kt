@@ -240,8 +240,9 @@ internal class ConnectionSettingsStore(
         }
         val k = normalized.getValue("KONOMITV")
         val e = normalized.getValue("EDCB")
+        val epg = normalized.getValue("EPGSTATION")
         val m = normalized.getValue("MIRAKURUN_ONLY")
-        val configured = ConnectionSourcePolicy.configured(k.host, k.port, e.host, e.port, m.host, m.port)
+        val configured = ConnectionSourcePolicy.configured(k.host, k.port, e.host, e.port, epg.host, epg.port, m.host, m.port)
         val jellyfin = snapshot.jellyfin
         val jellyfinRawUrl = jellyfin.url.trim()
         val jellyfinNormalizedUrl = ConnectionSourcePolicy.normalizeJellyfinUrl(jellyfinRawUrl)
@@ -351,6 +352,8 @@ internal class ConnectionSettingsStore(
             it[SettingsRepository.EDCB_IP] = e.host
             it[SettingsRepository.EDCB_PORT] = e.port
             it[SettingsRepository.EDCB_HTTP_PORT] = e.httpPort!!
+            it[SettingsRepository.EPGSTATION_IP] = epg.host
+            it[SettingsRepository.EPGSTATION_PORT] = epg.port
             it[SettingsRepository.MIRAKURUN_IP] = m.host
             it[SettingsRepository.MIRAKURUN_PORT] = m.port
             it[SettingsRepository.BACKEND_TYPE] = ConnectionSourcePolicy.resolve(snapshot.mainSystem, configured)
@@ -589,26 +592,8 @@ internal class ConnectionSettingsStore(
     }
 
     suspend fun getStreamSourceUrl(source: StreamSource): String {
-        val prefs = dataStore.data.first()
-        var ip = ""
-        var port = ""
-        when (source) {
-            StreamSource.KONOMITV -> {
-                ip = prefs[SettingsRepository.KONOMI_IP] ?: ""
-                port = prefs[SettingsRepository.KONOMI_PORT] ?: "7000"
-            }
-
-            StreamSource.MIRAKURUN -> {
-                ip = prefs[SettingsRepository.MIRAKURUN_IP] ?: ""
-                port = prefs[SettingsRepository.MIRAKURUN_PORT] ?: "40772"
-            }
-
-            StreamSource.EDCB -> {
-                ip = prefs[SettingsRepository.EDCB_IP] ?: ""
-                port = prefs[SettingsRepository.EDCB_PORT] ?: "4510"
-            }
-        }
-        return UrlBuilder.formatBaseUrl(ip, port, "http")
+        val config = getBackendConfig(source)
+        return UrlBuilder.formatBaseUrl(config.ip, config.port, "http")
     }
 
     suspend fun getEdcbFullUrl(): String {
@@ -623,6 +608,11 @@ internal class ConnectionSettingsStore(
     suspend fun getBackendConfig(source: StreamSource): BackendConfig {
         val prefs = dataStore.data.first()
         return when (source) {
+            StreamSource.EPGSTATION -> BackendConfig.EpgStation(
+                ip = prefs[SettingsRepository.EPGSTATION_IP].orEmpty(),
+                port = prefs[SettingsRepository.EPGSTATION_PORT] ?: "8888",
+            )
+
             StreamSource.KONOMITV -> BackendConfig.KonomiTv(
                 ip = prefs[SettingsRepository.KONOMI_IP] ?: "",
                 port = prefs[SettingsRepository.KONOMI_PORT] ?: "7000",
