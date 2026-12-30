@@ -33,6 +33,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -55,6 +56,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
@@ -218,6 +220,8 @@ internal fun MobilePlayerControls(
                 Icons.Default.SkipPrevious,
                 R.string.mobile_previous,
                 { skip(false) },
+                iconSize = 28.dp,
+                buttonSize = 48.dp,
             )
             if (buffering) Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator(Modifier.size(28.dp), color = Color.White)
@@ -225,11 +229,15 @@ internal fun MobilePlayerControls(
                 if (playing) Icons.Default.Pause else Icons.Default.PlayArrow,
                 if (playing) R.string.video_pause else R.string.video_play,
                 { toggle(); interaction++ },
+                iconSize = 28.dp,
+                buttonSize = 48.dp,
             )
             if (!canSeek && next != null) Control(
                 Icons.Default.SkipNext,
                 R.string.mobile_next,
                 { skip(true) },
+                iconSize = 28.dp,
+                buttonSize = 48.dp,
             )
         }
     }
@@ -541,25 +549,92 @@ internal fun MobilePlayerControls(
             exit = fadeOut(tween(200)),
             modifier = Modifier.fillMaxSize(),
         ) {
-            Column(
-                Modifier.fillMaxSize().background(Color.Black.copy(alpha = .46f)).displayCutoutPadding(),
-                verticalArrangement = Arrangement.SpaceBetween,
-            ) {
-                if (mode.mini) {
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Control(Icons.Default.OpenInFull, R.string.mobile_expand, mode.expand)
-                        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                            if (goLive != null) liveButton()
-                            else Text(title, color = Color.White, style = MaterialTheme.typography.labelSmall,
-                                maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (mode.mini) {
+                Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .46f))) {
+                    Control(
+                        Icons.Outlined.Settings,
+                        R.string.player_settings,
+                        { menu = true },
+                        iconSize = 20.dp,
+                        buttonSize = 36.dp,
+                        modifier = Modifier.align(Alignment.TopStart).padding(4.dp),
+                    )
+                    Control(
+                        Icons.Default.Close,
+                        R.string.components_close,
+                        mode.close,
+                        iconSize = 20.dp,
+                        buttonSize = 36.dp,
+                        modifier = Modifier.align(Alignment.TopEnd).padding(4.dp),
+                    )
+                    if (failure != null) {
+                        Row(
+                            Modifier.align(Alignment.Center).fillMaxWidth().padding(horizontal = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(failure, Modifier.weight(1f), color = Color.White, maxLines = 2,
+                                overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
+                            TextButton(onClick = retry) { Text(stringResource(R.string.player_retry), color = Color.White) }
                         }
-                        Control(Icons.Default.Close, R.string.components_close, mode.close)
+                    } else {
+                        Control(
+                            Icons.Default.Fullscreen,
+                            R.string.mobile_expand,
+                            mode.expand,
+                            iconSize = 26.dp,
+                            buttonSize = 40.dp,
+                            modifier = Modifier.align(Alignment.Center),
+                        )
+                        Row(
+                            Modifier
+                                .align(Alignment.BottomCenter)
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 4.dp),
+                            horizontalArrangement = Arrangement.SpaceEvenly,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            if (canSeek || previous != null) {
+                                Control(
+                                    if (canSeek) Icons.Default.FastRewind else Icons.Default.SkipPrevious,
+                                    if (canSeek) R.string.mobile_rewind else R.string.mobile_previous,
+                                    { skip(false) },
+                                    iconSize = 24.dp,
+                                    buttonSize = 38.dp,
+                                )
+                            }
+                            if (buffering) {
+                                Box(Modifier.size(38.dp), contentAlignment = Alignment.Center) {
+                                    CircularProgressIndicator(Modifier.size(20.dp), color = Color.White, strokeWidth = 2.dp)
+                                }
+                            } else {
+                                Control(
+                                    if (playing) Icons.Default.Pause else Icons.Default.PlayArrow,
+                                    if (playing) R.string.video_pause else R.string.video_play,
+                                    { toggle(); interaction++ },
+                                    iconSize = 26.dp,
+                                    buttonSize = 38.dp,
+                                )
+                            }
+                            if (canSeek || next != null) {
+                                Control(
+                                    if (canSeek) Icons.Default.FastForward else Icons.Default.SkipNext,
+                                    if (canSeek) R.string.mobile_forward else R.string.mobile_next,
+                                    { skip(true) },
+                                    iconSize = 24.dp,
+                                    buttonSize = 38.dp,
+                                )
+                            }
+                        }
                     }
-                    Row(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 4.dp),
-                        horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically,
-                        content = transport)
-                    PlaybackProgress(mode.timeline, durationMs, position)
-                } else {
+                    Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
+                        PlaybackProgress(mode.timeline, durationMs, position)
+                    }
+                }
+            } else {
+                Column(
+                    Modifier.fillMaxSize().background(Color.Black.copy(alpha = .46f)).displayCutoutPadding(),
+                    verticalArrangement = Arrangement.SpaceBetween,
+                ) {
                     Row(Modifier.fillMaxWidth().padding(horizontal = if (mode.fullScreen) 8.dp else 0.dp), verticalAlignment = Alignment.CenterVertically) {
                         val effectiveLogo = logo.ifBlank { mode.channelLogoUrl }
                         if (!mode.fullScreen) {
@@ -586,12 +661,12 @@ internal fun MobilePlayerControls(
                         }
                         DecoratedProgramText(title, Modifier.weight(1f), color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         if (mode.fullScreen) {
-                            if (toggleComments != null) Control(Icons.Default.ChatBubbleOutline, R.string.player_comments, {
+                            if (toggleComments != null) Control(Icons.Default.ChatBubble, R.string.player_comments, {
                                 toggleComments(); interaction++
-                            }, selected = comments)
+                            }, active = comments)
                             Control(Icons.Default.ClosedCaption, R.string.player_subtitles, {
                                 toggleSubtitles(); interaction++
-                            }, selected = subtitles)
+                            }, active = subtitles, iconSize = 22.dp)
                             Control(Icons.Default.Settings, R.string.player_settings, { menu = true })
                             FullscreenClockText(Modifier.padding(horizontal = 6.dp))
                         }
@@ -620,12 +695,13 @@ internal fun MobilePlayerControls(
                                 style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                         if (!mode.fullScreen) {
-                            if (toggleComments != null) Control(Icons.Default.ChatBubbleOutline, R.string.player_comments, {
+                            Spacer(Modifier.width(4.dp))
+                            if (toggleComments != null) Control(Icons.Default.ChatBubble, R.string.player_comments, {
                                 toggleComments(); interaction++
-                            }, selected = comments)
+                            }, active = comments)
                             Control(Icons.Default.ClosedCaption, R.string.player_subtitles, {
                                 toggleSubtitles(); interaction++
-                            }, selected = subtitles)
+                            }, active = subtitles, iconSize = 22.dp)
                             Control(Icons.Default.Settings, R.string.player_settings, { menu = true })
                         }
                         Control(
@@ -810,9 +886,22 @@ private fun PlaybackProgress(timeline: LiveProgramTimeline?, duration: Long, pos
 }
 
 @Composable
-private fun Control(icon: ImageVector, @StringRes label: Int, action: () -> Unit, selected: Boolean = false) {
-    IconButton(onClick = action) {
-        Icon(icon, stringResource(label), tint = if (selected) MaterialTheme.colorScheme.primary else Color.White)
+private fun Control(
+    icon: ImageVector,
+    @StringRes label: Int,
+    action: () -> Unit,
+    active: Boolean = true,
+    iconSize: Dp = 20.dp,
+    buttonSize: Dp = 38.dp,
+    modifier: Modifier = Modifier,
+) {
+    IconButton(onClick = action, modifier = modifier.size(buttonSize)) {
+        Icon(
+            icon,
+            stringResource(label),
+            modifier = Modifier.size(iconSize),
+            tint = if (active) Color.White else Color.White.copy(alpha = 0.42f),
+        )
     }
 }
 
