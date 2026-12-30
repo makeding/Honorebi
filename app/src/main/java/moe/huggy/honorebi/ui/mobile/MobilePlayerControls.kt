@@ -3,6 +3,7 @@ package moe.huggy.honorebi.ui.mobile
 import android.content.Context
 import android.content.pm.ActivityInfo
 import android.media.AudioManager
+import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.annotation.StringRes
@@ -402,8 +403,9 @@ internal fun MobilePlayerControls(
                 // -1 = ignored (system edge zone), 0 = undecided, 1 = horizontal seek, 2 = vertical minimize/mini, 3 = brightness, 4 = volume
                 var gestureKind = 0
                 var seekOriginMs = 0L
-                var startBrightness = 0.5f
-                var startVolume = 0f
+                var currentBrightness = 0.5f
+                var currentVolume = 0f
+                var lastAppliedVolumeStep = -1
                 val dragSpanPx = 260.dp.toPx()
                 detectDragGestures(
                     onDragStart = { offset ->
@@ -444,13 +446,25 @@ internal fun MobilePlayerControls(
                                         relX < 0.32f -> {
                                             val w = activity?.window
                                             val cur = w?.attributes?.screenBrightness ?: -1f
-                                            startBrightness = if (cur in 0f..1f) cur else 0.5f
+                                            currentBrightness = if (cur in 0f..1f) {
+                                                cur
+                                            } else {
+                                                val sys = runCatching {
+                                                    Settings.System.getInt(context.contentResolver, Settings.System.SCREEN_BRIGHTNESS)
+                                                }.getOrDefault(128)
+                                                (sys / 255f).coerceIn(0.02f, 1f)
+                                            }
+                                            hudKind = "brightness"
+                                            hudFraction = currentBrightness
                                             3
                                         }
                                         relX > 0.68f -> {
                                             val maxVol = audioManager?.getStreamMaxVolume(AudioManager.STREAM_MUSIC)?.coerceAtLeast(1) ?: 15
                                             val curVol = audioManager?.getStreamVolume(AudioManager.STREAM_MUSIC) ?: 0
-                                            startVolume = curVol.toFloat() / maxVol.toFloat()
+                                            currentVolume = curVol.toFloat() / maxVol.toFloat()
+                                            lastAppliedVolumeStep = curVol
+                                            hudKind = "volume"
+                                            hudFraction = currentVolume
                                             4
                                         }
                                         // Middle 36% dead zone: avoid accidental brightness/volume/minimize triggers in fullscreen.
@@ -477,23 +491,29 @@ internal fun MobilePlayerControls(
                                 currentMode.onDragProgress(fraction, totalX, totalY)
                             }
                             3 -> {
-                                val next = (startBrightness - totalY / (size.height.coerceAtLeast(1) * 0.75f)).coerceIn(0.05f, 1f)
+                                val span = (size.height.coerceAtLeast(1) * 0.75f)
+                                currentBrightness = (currentBrightness - dragAmount.y / span).coerceIn(0.02f, 1f)
                                 activity?.window?.let { w ->
                                     val lp = w.attributes
-                                    lp.screenBrightness = next
+                                    lp.screenBrightness = currentBrightness
                                     w.attributes = lp
                                 }
                                 hudKind = "brightness"
-                                hudFraction = next
+                                hudFraction = currentBrightness
                             }
                             4 -> {
-                                val next = (startVolume - totalY / (size.height.coerceAtLeast(1) * 0.75f)).coerceIn(0f, 1f)
+                                val span = (size.height.coerceAtLeast(1) * 0.75f)
+                                currentVolume = (currentVolume - dragAmount.y / span).coerceIn(0f, 1f)
                                 audioManager?.let { am ->
                                     val maxVol = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
-                                    am.setStreamVolume(AudioManager.STREAM_MUSIC, (next * maxVol).roundToInt().coerceIn(0, maxVol), 0)
+                                    val step = (currentVolume * maxVol).roundToInt().coerceIn(0, maxVol)
+                                    if (step != lastAppliedVolumeStep) {
+                                        lastAppliedVolumeStep = step
+                                        am.setStreamVolume(AudioManager.STREAM_MUSIC, step, 0)
+                                    }
                                 }
                                 hudKind = "volume"
-                                hudFraction = next
+                                hudFraction = currentVolume
                             }
                         }
                     },

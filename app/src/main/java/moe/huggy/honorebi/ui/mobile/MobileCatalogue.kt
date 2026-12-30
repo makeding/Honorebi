@@ -63,10 +63,8 @@ internal fun MobileCatalogue(
     val hasPinnedTab = live && pinnedStations.isNotEmpty()
     val types = remember(grouped) { grouped.keys.toList() }
     var selectedTypeIndex by rememberSaveable { mutableIntStateOf(0) }
-    val showAllTypes = types.size > 1
     val filterOptions = buildList {
         if (hasPinnedTab) add("ピン留め")
-        if (showAllTypes) add(stringResource(R.string.mobile_all))
         addAll(types)
     }
     val clampedIndex = selectedTypeIndex.coerceIn(0, (filterOptions.size - 1).coerceAtLeast(0))
@@ -74,10 +72,8 @@ internal fun MobileCatalogue(
         val offset = if (hasPinnedTab) 1 else 0
         val base = when {
             hasPinnedTab && index == 0 -> pinnedStations
-            showAllTypes && index == offset -> allStations
             else -> {
-                val typeIdx = index - offset - (if (showAllTypes) 1 else 0)
-                val key = types.getOrNull(typeIdx)
+                val key = types.getOrNull(index - offset)
                 key?.let { grouped[it] }.orEmpty().distinctBy { it.id }
             }
         }
@@ -89,7 +85,7 @@ internal fun MobileCatalogue(
                 ch.programFollowing?.title?.contains(q, ignoreCase = true) == true
         }
     }
-    val stations = remember(grouped, pinnedStations, clampedIndex, hasPinnedTab, showAllTypes, types, searchQuery) {
+    val stations = remember(grouped, pinnedStations, clampedIndex, hasPinnedTab, types, searchQuery) {
         stationsFor(clampedIndex)
     }
     val loading by (if (live) channels.isLoading else channels.isRecordingLoading).collectAsStateWithLifecycle()
@@ -123,7 +119,7 @@ internal fun MobileCatalogue(
                 modifier = Modifier.weight(1f).fillMaxWidth(),
                 verticalAlignment = Alignment.Top,
             ) { pageIndex ->
-                val mergedStations = remember(grouped, pinnedStations, pageIndex, hasPinnedTab, showAllTypes, types, searchQuery) {
+                val mergedStations = remember(grouped, pinnedStations, pageIndex, hasPinnedTab, types, searchQuery) {
                     buildMergedLiveChannels(stationsFor(pageIndex))
                 }
                 if (mergedStations.isEmpty()) {

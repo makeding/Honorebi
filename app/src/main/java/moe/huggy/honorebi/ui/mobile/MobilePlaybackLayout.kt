@@ -186,7 +186,8 @@ internal fun MobilePlaybackLayout(
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val isPhone = minOf(maxWidth, maxHeight) < 600.dp
         val landscapePhone = isPhone && maxWidth > maxHeight
-        val expanded = if (landscapePhone) wideExpanded else tallExpanded
+        // On a phone, landscape orientation is always fullscreen (portrait split cannot fit vertically).
+        val expanded = if (landscapePhone) true else tallExpanded
         fun setExpanded(value: Boolean) {
             if (isPhone && !audio && !osPip) {
                 if (value) {
@@ -195,7 +196,7 @@ internal fun MobilePlaybackLayout(
                     activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
                 } else {
                     tallExpanded = false
-                    wideExpanded = false
+                    wideExpanded = true
                     activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_USER_PORTRAIT
                     pendingPortraitRelease++
                 }
