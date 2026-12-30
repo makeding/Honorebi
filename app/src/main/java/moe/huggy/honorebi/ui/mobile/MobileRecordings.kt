@@ -28,11 +28,16 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.sp
 import androidx.paging.LoadState
 import androidx.paging.filter
 import androidx.paging.compose.collectAsLazyPagingItems
@@ -48,7 +53,7 @@ import java.time.ZoneId
 
 @Composable
 internal fun MobileRecordings(
-    caps: BackendCapabilities, settings: SettingsViewModel, play: (RecordedProgram) -> Unit,
+    caps: BackendCapabilities, settings: SettingsViewModel, logos: Map<String, String>, play: (RecordedProgram) -> Unit,
     vm: RecordViewModel = hiltViewModel(),
 ) {
     val selected by vm.selectedCategory.collectAsStateWithLifecycle()
@@ -175,7 +180,7 @@ internal fun MobileRecordings(
             LazyVerticalGrid(
                 columns = if (list) GridCells.Fixed(1) else GridCells.Adaptive(170.dp),
                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(if (list) 4.dp else 12.dp),
+                verticalArrangement = Arrangement.spacedBy(if (list) 8.dp else 12.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 items(programs.itemCount) { index ->
@@ -185,31 +190,42 @@ internal fun MobileRecordings(
                     val progress = if (program.playbackPosition > 0.0 && program.recordedVideo.duration > 0.0) {
                         (program.playbackPosition / program.recordedVideo.duration).toFloat().coerceIn(0f, 1f)
                     } else 0f
-                    val meta = listOfNotNull(
-                        program.channel?.name?.takeIf { it.isNotBlank() },
-                        mobileTime(program.startTime).takeIf { it.isNotBlank() },
-                    ).joinToString(" · ")
-                    if (list) ListItem(
-                        headlineContent = { Text(program.title, maxLines = 2, overflow = TextOverflow.Ellipsis) },
-                        supportingContent = { if (meta.isNotEmpty()) Text(meta, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                        leadingContent = {
-                            Surface(shape = RoundedCornerShape(6.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
-                                Box(Modifier.size(104.dp, 58.dp)) {
-                                    AsyncImage(image, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                                    if (progress > 0f) {
-                                        LinearProgressIndicator(
-                                            progress = { progress },
-                                            modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth().height(3.dp),
-                                        )
+                    val durationMin = (program.recordedVideo.duration / 60.0).toInt()
+                    val ch = program.channel
+                    @Composable
+                    fun ThumbnailBox(modifier: Modifier, corner: RoundedCornerShape) {
+                        Surface(shape = corner, color = MaterialTheme.colorScheme.surfaceVariant, modifier = modifier) {
+                            Box(Modifier.fillMaxSize()) {
+                                AsyncImage(image, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                                if (program.recordedVideo.status == "Recording") {
+                                    Surface(
+                                        shape = RoundedCornerShape(3.dp),
+                                        color = Color(0xFFD32F2F).copy(alpha = 0.9f),
+                                        modifier = Modifier.align(Alignment.TopStart).padding(4.dp),
+                                    ) {
+                                        Text("追いかけ再生", fontSize = 9.sp, color = Color.White,
+                                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp))
+                                    }
+                                } else if (program.isPartiallyRecorded) {
+                                    Surface(
+                                        shape = RoundedCornerShape(3.dp),
+                                        color = Color(0xFFE65100).copy(alpha = 0.9f),
+                                        modifier = Modifier.align(Alignment.TopStart).padding(4.dp),
+                                    ) {
+                                        Text("一部のみ録画", fontSize = 9.sp, color = Color.White,
+                                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp))
                                     }
                                 }
-                            }
-                        },
-                        modifier = Modifier.clickable { detail = program },
-                    ) else Column(Modifier.clickable { detail = program }) {
-                        Surface(shape = RoundedCornerShape(8.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
-                            Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f)) {
-                                AsyncImage(image, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                                if (durationMin > 0) {
+                                    Box(
+                                        Modifier.align(Alignment.BottomEnd).padding(4.dp)
+                                            .clip(RoundedCornerShape(3.dp))
+                                            .background(Color.Black.copy(alpha = 0.72f))
+                                            .padding(horizontal = 4.dp, vertical = 1.dp),
+                                    ) {
+                                        Text("${durationMin}分", fontSize = 9.5.sp, color = Color.White)
+                                    }
+                                }
                                 if (progress > 0f) {
                                     LinearProgressIndicator(
                                         progress = { progress },
@@ -218,6 +234,58 @@ internal fun MobileRecordings(
                                 }
                             }
                         }
+                    }
+                    if (list) {
+                        Surface(
+                            onClick = { detail = program },
+                            shape = RoundedCornerShape(10.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainer,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
+                        ) {
+                            Row(
+                                Modifier.fillMaxWidth().padding(10.dp),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                ThumbnailBox(Modifier.size(120.dp, 68.dp), RoundedCornerShape(6.dp))
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    Text(
+                                        program.title,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                        if (ch != null) {
+                                            ChannelLogoBox(
+                                                logoUrl = logos[ch.id].orEmpty(),
+                                                isIptv = ch.type.equals("IPTV", ignoreCase = true),
+                                                fallbackText = ch.channelNumber,
+                                                width = 28.dp,
+                                                height = 16.dp,
+                                                cornerRadius = 2.dp,
+                                            )
+                                            Text(
+                                                if (ch.type.equals("IPTV", ignoreCase = true)) ch.name else "Ch: ${ch.channelNumber} ${ch.name}",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
+                                        }
+                                    }
+                                    Text(
+                                        mobileTime(program.startTime),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                    )
+                                }
+                            }
+                        }
+                    } else Column(Modifier.clickable { detail = program }) {
+                        ThumbnailBox(Modifier.fillMaxWidth().aspectRatio(16f / 9f), RoundedCornerShape(8.dp))
                         Text(
                             program.title,
                             modifier = Modifier.padding(top = 6.dp),
@@ -226,14 +294,30 @@ internal fun MobileRecordings(
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                         )
-                        if (meta.isNotEmpty()) {
-                            Text(
-                                meta,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
+                        Row(Modifier.padding(top = 3.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                            if (ch != null) {
+                                ChannelLogoBox(
+                                    logoUrl = logos[ch.id].orEmpty(),
+                                    isIptv = ch.type.equals("IPTV", ignoreCase = true),
+                                    fallbackText = ch.channelNumber,
+                                    width = 24.dp,
+                                    height = 14.dp,
+                                    cornerRadius = 2.dp,
+                                )
+                            }
+                            val meta = listOfNotNull(
+                                ch?.name?.takeIf { it.isNotBlank() },
+                                mobileTime(program.startTime).takeIf { it.isNotBlank() },
+                            ).joinToString(" · ")
+                            if (meta.isNotEmpty()) {
+                                Text(
+                                    meta,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
                         }
                     }
                 }
@@ -250,21 +334,50 @@ internal fun MobileRecordings(
     detail?.let { program ->
         var failure by remember { mutableStateOf<String?>(null) }
         val bookmarks by vm.mylistEntries.collectAsStateWithLifecycle()
+        val ch = program.channel
         MobileDialog(program.title, { detail = null }) {
-            Text(mobileTime(program.startTime) + " · " + program.channel?.name.orEmpty())
-            Button(enabled = program.isPlayableForBrowse(), onClick = { detail = null; play(program) }) { Text(stringResource(R.string.video_play)) }
-            if (caps.extras) TextButton(onClick = {
-                vm.toggleMylist(program) { result ->
-                    failure = result.exceptionOrNull()?.let { userFacingFailure(it, "MYLIST").message }
-                    if (result.isSuccess && category == RecordCategory.MYLIST) vm.loadMylistPrograms()
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (ch != null) {
+                    ChannelLogoBox(
+                        logoUrl = logos[ch.id].orEmpty(),
+                        isIptv = ch.type.equals("IPTV", ignoreCase = true),
+                        fallbackText = ch.channelNumber,
+                        width = 44.dp,
+                        height = 36.dp,
+                        cornerRadius = 3.dp,
+                    )
                 }
-            }) {
-                Icon(if (bookmarks.any { it.id == program.id && it.type == "RecordedProgram" }) Icons.Outlined.Check else Icons.Outlined.Add, null)
-                Text(stringResource(R.string.video_category_mylist))
+                Column {
+                    ch?.let {
+                        Text(
+                            if (it.type.equals("IPTV", ignoreCase = true)) it.name else "Ch: ${it.channelNumber} ${it.name}",
+                            fontSize = 13.5.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Text(mobileTime(program.startTime), fontSize = 12.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Button(enabled = program.isPlayableForBrowse(), onClick = { detail = null; play(program) }) { Text(stringResource(R.string.video_play)) }
+                if (caps.extras) TextButton(onClick = {
+                    vm.toggleMylist(program) { result ->
+                        failure = result.exceptionOrNull()?.let { userFacingFailure(it, "MYLIST").message }
+                        if (result.isSuccess && category == RecordCategory.MYLIST) vm.loadMylistPrograms()
+                    }
+                }) {
+                    Icon(if (bookmarks.any { it.id == program.id && it.type == "RecordedProgram" }) Icons.Outlined.Check else Icons.Outlined.Add, null)
+                    Text(stringResource(R.string.video_category_mylist))
+                }
             }
             failure?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-            Text(program.description)
-            program.detail?.forEach { (label, value) -> Text(label, style = MaterialTheme.typography.titleSmall); Text(value) }
+            if (program.description.isNotBlank()) {
+                Text(program.description, fontSize = 13.sp, lineHeight = 20.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            program.detail?.forEach { (label, value) ->
+                Text(label, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 6.dp))
+                Text(value, fontSize = 13.sp, lineHeight = 20.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
     }
 }

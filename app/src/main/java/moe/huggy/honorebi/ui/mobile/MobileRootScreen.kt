@@ -167,6 +167,10 @@ private fun MobileContent(
         grouped.mapValues { (_, stations) -> stations.filterNot { it.id.startsWith("tif:") } }
             .filterValues { it.isNotEmpty() }
     }
+    LaunchedEffect(onAir) {
+        val allStations = onAir.values.flatten()
+        if (allStations.isNotEmpty()) channels.prefetchChannelLogoUrls(allStations)
+    }
     val recent by channels.recentRecordings.collectAsStateWithLifecycle()
     val history = home?.watchHistory?.collectAsStateWithLifecycle()?.value.orEmpty()
     val exclusions by settings.nhkExclusionState.collectAsStateWithLifecycle()
@@ -222,29 +226,27 @@ private fun MobileContent(
         if (!isInOsPip && (!playback.isPlaybackActive || playback.isMiniPlayerMode)) {
             navigation.SaveableStateProvider("catalogue") {
                 MobileScaffold(capabilities) { page, select ->
+                    val logos by channels.channelLogoUrls.collectAsStateWithLifecycle()
                     when {
                         page == MobileDestination.SETTINGS -> MobileSettings(settings, profile) { select(MobileDestination.HOME) }
                         page == MobileDestination.LIBRARY -> MobileLibrary(capabilities, settings, profile, playback)
                         page == MobileDestination.REMOTE -> MobileRemote(stations = onAir.values.flatten(), openLocal = receive)
                         page == MobileDestination.GUIDE && capabilities.guide -> MobileGuide(
-                            onAir.values.flatten(), capabilities.reservations,
+                            onAir.values.flatten(), logos, capabilities.reservations,
                             ::playLive, { playback.enterRecorded(it, 0L) },
                         )
                         page == MobileDestination.RESERVATIONS && capabilities.reservations -> MobileReservations(
-                            onAir.values.flatten(), capabilities.extras, ::playLive, { playback.enterRecorded(it, 0L) },
+                            onAir.values.flatten(), logos, capabilities.extras, ::playLive, { playback.enterRecorded(it, 0L) },
                         )
-                        page == MobileDestination.ON_AIR && capabilities.extras -> {
-                            val logos by channels.channelLogoUrls.collectAsStateWithLifecycle()
-                            MobileOnAirScreen(
-                                caps = capabilities,
-                                settings = settings,
-                                stations = onAir.values.flatten(),
-                                logos = logos,
-                                onProgram = ::playRecording,
-                            )
-                        }
+                        page == MobileDestination.ON_AIR && capabilities.extras -> MobileOnAirScreen(
+                            caps = capabilities,
+                            settings = settings,
+                            stations = onAir.values.flatten(),
+                            logos = logos,
+                            onProgram = ::playRecording,
+                        )
                         page == MobileDestination.RECORDINGS && capabilities.recordings -> MobileRecordings(
-                            capabilities, settings, ::playRecording,
+                            capabilities, settings, logos, ::playRecording,
                         )
                         !available -> MobileMessage(R.string.appstrings_setup_required_message, R.string.onair_open_connection_settings) {
                             select(MobileDestination.SETTINGS)

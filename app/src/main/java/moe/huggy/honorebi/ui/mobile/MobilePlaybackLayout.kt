@@ -121,7 +121,7 @@ internal fun MobilePlaybackLayout(
                 top = if (split) 0.dp else height,
             )
             MobileWatchPanel(
-                panelModifier, panel, watch, target, channel, grouped, logos, timeFormat,
+                panelModifier, panel, watch, target, channel, grouped, logos, channels, timeFormat,
                 canReserve, playback, onRecording,
             )
         }

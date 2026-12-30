@@ -9,6 +9,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.List
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -31,6 +32,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.zIndex
 import com.beeregg2001.komorebi.data.util.deviceTvDayStart
@@ -41,7 +43,7 @@ import kotlinx.coroutines.launch
 
 @Composable
 internal fun MobileGuide(
-    stations: List<Channel>, canReserve: Boolean,
+    stations: List<Channel>, logos: Map<String, String>, canReserve: Boolean,
     play: (Channel) -> Unit, chase: (RecordedProgram) -> Unit,
     epg: EpgViewModel = hiltViewModel(), reservations: ReserveViewModel = hiltViewModel(),
 ) {
@@ -84,7 +86,7 @@ internal fun MobileGuide(
                         Box(Modifier.weight(1f)) { ChoiceStrip(types, index) { epg.updateBroadcastingType(types[it]) } }
                         TextButton(onClick = { day = 0; jump++ }) { Text(stringResource(R.string.mobile_now)) }
                         IconButton(onClick = { grid = !useGrid }) {
-                            Icon(if (useGrid) Icons.Outlined.List else Icons.Outlined.GridView,
+                            Icon(if (useGrid) Icons.AutoMirrored.Outlined.List else Icons.Outlined.GridView,
                                 stringResource(if (useGrid) R.string.mobile_list else R.string.mobile_grid))
                         }
                     }
@@ -93,7 +95,7 @@ internal fun MobileGuide(
                     val open: (EpgChannelWrapper, EpgProgram) -> Unit = { ch, p -> detail = UiSearchResultItem(p, ch.channel, "") }
                     when {
                         data.isEmpty() -> MobileMessage(R.string.mobile_empty, R.string.home_retry) { epg.refreshEpgData() }
-                        useGrid -> GuideGrid(data, target, ids, jump, open)
+                        useGrid -> GuideGrid(data, logos, target, ids, jump, open)
                         else -> key(type) {
                             var station by rememberSaveable { mutableIntStateOf(0) }
                             val selected = station.coerceIn(data.indices)
@@ -115,7 +117,7 @@ internal fun MobileGuide(
         }
     }
     detail?.let { item ->
-        ProgrammeDialog(item.program, item.channel, stations, canReserve, reservations, play, chase) { detail = null }
+        ProgrammeDialog(item.program, item.channel, stations, logos, canReserve, reservations, play, chase) { detail = null }
     }
 }
 
@@ -141,7 +143,7 @@ private fun GuideRow(program: EpgProgram, station: String?, reserved: Boolean, o
 
 @Composable
 private fun GuideGrid(
-    rows: List<EpgChannelWrapper>, start: OffsetDateTime, reserved: Set<String>, jump: Int,
+    rows: List<EpgChannelWrapper>, logos: Map<String, String>, start: OffsetDateTime, reserved: Set<String>, jump: Int,
     open: (EpgChannelWrapper, EpgProgram) -> Unit,
 ) {
     val scroll = rememberScrollState()
@@ -180,9 +182,32 @@ private fun GuideGrid(
                     }
                     if (elapsed in 0L..1439L) HorizontalDivider(Modifier.offset(y = 48.dp + hour * (elapsed / 60f)),
                         thickness = 2.dp, color = MaterialTheme.colorScheme.primary)
-                    Text(row.channel.name, Modifier.offset { androidx.compose.ui.unit.IntOffset(0, scroll.value) }
-                        .zIndex(1f).fillMaxWidth().height(48.dp).background(MaterialTheme.colorScheme.surfaceVariant).padding(8.dp),
-                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Row(
+                        Modifier.offset { androidx.compose.ui.unit.IntOffset(0, scroll.value) }
+                            .zIndex(1f)
+                            .fillMaxWidth()
+                            .height(48.dp)
+                            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                            .padding(horizontal = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        ChannelLogoBox(
+                            logoUrl = logos[row.channel.id].orEmpty(),
+                            isIptv = row.channel.type.equals("IPTV", ignoreCase = true),
+                            fallbackText = row.channel.channel_number,
+                            width = 40.dp,
+                            height = 23.dp,
+                            cornerRadius = 3.dp,
+                        )
+                        Text(
+                            row.channel.name,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
             }
         }

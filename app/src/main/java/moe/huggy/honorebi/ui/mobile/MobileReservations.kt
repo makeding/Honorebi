@@ -23,10 +23,15 @@ import coil.compose.AsyncImage
 import com.beeregg2001.komorebi.R
 import com.beeregg2001.komorebi.data.model.*
 import com.beeregg2001.komorebi.viewmodel.*
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringArrayResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.sp
 import com.beeregg2001.komorebi.common.UserFacingFailure
 import java.time.OffsetDateTime
 import java.time.LocalTime
@@ -35,7 +40,7 @@ import kotlinx.coroutines.launch
 
 @Composable
 internal fun MobileReservations(
-    stations: List<Channel>, ranking: Boolean, play: (Channel) -> Unit,
+    stations: List<Channel>, logos: Map<String, String>, ranking: Boolean, play: (Channel) -> Unit,
     chase: (RecordedProgram) -> Unit, vm: ReserveViewModel = hiltViewModel(),
 ) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
@@ -71,21 +76,88 @@ internal fun MobileReservations(
                 vm.selectToruRankingFilter(filters[it])
             }
         }
-        LazyColumn {
+        LazyColumn(
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
             when (tab) {
                 0 -> items(items, key = { it.id }) { item ->
-                    ListItem(
-                        modifier = Modifier.clickable { vm.refreshReserveItem(item.id) { current -> editing = current ?: item } },
-                        overlineContent = { Text(item.channel.name + " · " + item.program.startTime.takeIf { it.isNotBlank() }?.let(::mobileTime).orEmpty()) },
-                        headlineContent = { Text(item.program.title) },
-                        supportingContent = {
-                            if (item.isRecordingInProgress) Text(stringResource(R.string.appstrings_status_recording), color = MaterialTheme.colorScheme.primary)
-                            if (item.recordingAvailability in listOf("Partial", "Partially", "None", "Unavailable")) {
-                                Text(stringResource(R.string.mobile_conflict), color = MaterialTheme.colorScheme.error)
+                    val isIptv = item.channel.type.equals("IPTV", ignoreCase = true)
+                    val isConflict = item.recordingAvailability in listOf("Partial", "Partially", "None", "Unavailable")
+                    Surface(
+                        onClick = { vm.refreshReserveItem(item.id) { current -> editing = current ?: item } },
+                        shape = RoundedCornerShape(10.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainer,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
+                    ) {
+                        Row(
+                            Modifier.fillMaxWidth().padding(12.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    ChannelLogoBox(
+                                        logoUrl = logos[item.channel.id].orEmpty(),
+                                        isIptv = isIptv,
+                                        fallbackText = item.channel.channelNumber,
+                                        width = 36.dp,
+                                        height = 20.dp,
+                                        cornerRadius = 3.dp,
+                                    )
+                                    Text(
+                                        if (isIptv) item.channel.name else "Ch: ${item.channel.channelNumber} ${item.channel.name}",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                                Text(
+                                    item.program.title,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                val timeStr = item.program.startTime.takeIf { it.isNotBlank() }?.let(::mobileTime).orEmpty()
+                                if (timeStr.isNotEmpty()) {
+                                    Text(timeStr, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                                if (item.isRecordingInProgress || isConflict || item.comment.isNotBlank()) {
+                                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        if (item.isRecordingInProgress) {
+                                            Surface(shape = RoundedCornerShape(4.dp), color = Color(0xFFD32F2F)) {
+                                                Text(
+                                                    stringResource(R.string.appstrings_status_recording),
+                                                    fontSize = 10.sp,
+                                                    color = Color.White,
+                                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                                )
+                                            }
+                                        }
+                                        if (isConflict) {
+                                            Surface(shape = RoundedCornerShape(4.dp), color = MaterialTheme.colorScheme.errorContainer) {
+                                                Text(
+                                                    stringResource(R.string.mobile_conflict),
+                                                    fontSize = 10.sp,
+                                                    color = MaterialTheme.colorScheme.onErrorContainer,
+                                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                                )
+                                            }
+                                        }
+                                        if (item.comment.isNotBlank()) {
+                                            Text(
+                                                item.comment,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
+                                        }
+                                    }
+                                }
                             }
-                            if (item.comment.isNotBlank()) Text(item.comment)
-                        },
-                        leadingContent = {
                             item.gguideImageUrl?.let { url ->
                                 Surface(shape = RoundedCornerShape(6.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
                                     AsyncImage(
@@ -95,8 +167,8 @@ internal fun MobileReservations(
                                     )
                                 }
                             }
-                        },
-                    )
+                        }
+                    }
                 }
                 1 -> items(rules, key = { it.id }) { entry ->
                     ListItem(
@@ -134,12 +206,12 @@ internal fun MobileReservations(
             }
         }
     }
-    selected?.let { p -> ProgrammeDialog(p, null, stations, true, vm, play, chase) { selected = null } }
+    selected?.let { p -> ProgrammeDialog(p, null, stations, logos, true, vm, play, chase) { selected = null } }
 }
 
 @Composable
 internal fun ProgrammeDialog(
-    program: EpgProgram, channel: EpgChannel?, stations: List<Channel>, canReserve: Boolean,
+    program: EpgProgram, channel: EpgChannel?, stations: List<Channel>, logos: Map<String, String>, canReserve: Boolean,
     reservations: ReserveViewModel, play: (Channel) -> Unit, chase: (RecordedProgram) -> Unit,
     close: () -> Unit,
 ) {
@@ -158,8 +230,33 @@ internal fun ProgrammeDialog(
             1 -> SingleEditor(program.id, item, reservations, close)
             2 -> RuleEditor(reservations, null, program, channel, close)
             else -> {
-                Text((station?.name ?: channel?.name.orEmpty()) + " · " + mobileTime(program.start_time))
-                (program.gguideImageUrl ?: item?.gguideImageUrl)?.let { AsyncImage(it, null, Modifier.fillMaxWidth().heightIn(max = 160.dp)) }
+                val logoId = station?.id ?: channel?.id ?: program.channel_id
+                val chNumber = station?.channelNumber ?: channel?.channel_number.orEmpty()
+                val chName = station?.name ?: channel?.name.orEmpty()
+                val isIptv = (station?.type ?: channel?.type).equals("IPTV", ignoreCase = true)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    ChannelLogoBox(
+                        logoUrl = logos[logoId].orEmpty(),
+                        isIptv = isIptv,
+                        fallbackText = chNumber,
+                        width = 44.dp,
+                        height = 36.dp,
+                        cornerRadius = 3.dp,
+                    )
+                    Column {
+                        if (chName.isNotBlank()) {
+                            Text(
+                                if (!isIptv && chNumber.isNotBlank()) "Ch: $chNumber $chName" else chName,
+                                fontSize = 13.5.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Text(mobileTime(program.start_time), fontSize = 12.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+                (program.gguideImageUrl ?: item?.gguideImageUrl)?.let {
+                    AsyncImage(it, null, Modifier.fillMaxWidth().heightIn(max = 160.dp).clip(RoundedCornerShape(8.dp)), contentScale = ContentScale.Crop)
+                }
                 if (live && station != null) {
                     Button(onClick = { close(); play(station) }) { Text(stringResource(R.string.video_play)) }
                     if (canReserve && item?.isRecordingInProgress == true) {
@@ -182,8 +279,13 @@ internal fun ProgrammeDialog(
                     OutlinedButton(onClick = { page = 1 }) { Text(stringResource(if (item == null) R.string.mobile_record else R.string.mobile_edit)) }
                     TextButton(onClick = { page = 2 }) { Text(stringResource(R.string.mobile_rules)) }
                 }
-                Text(program.description)
-                program.detail?.forEach { (title, text) -> Text(title, style = MaterialTheme.typography.titleSmall); Text(text) }
+                if (program.description.isNotBlank()) {
+                    Text(program.description, fontSize = 13.sp, lineHeight = 20.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                program.detail?.forEach { (title, text) ->
+                    Text(title, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 6.dp))
+                    Text(text, fontSize = 13.sp, lineHeight = 20.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
         }
     }

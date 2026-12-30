@@ -1,5 +1,6 @@
 package moe.huggy.honorebi.ui.mobile
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.layout.*
@@ -10,8 +11,11 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.beeregg2001.komorebi.R
 import com.beeregg2001.komorebi.data.model.ArchivedComment
 import com.beeregg2001.komorebi.data.model.RecordedProgram
@@ -95,16 +99,38 @@ internal fun MobileCommentPanel(watch: MobileWatchState, recorded: Boolean) = ke
                 items(count) { index ->
                     val comment = watch.archive[index]
                     val timeMs = (comment.time * 1000).toLong().coerceAtLeast(0)
-                    Row(Modifier.fillMaxWidth().clickable { watch.seek?.invoke(timeMs); follow = true }
-                        .padding(horizontal = 16.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text(clock(timeMs), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
-                        Text(comment.text, color = if (current == index) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
+                    val isCurrent = current == index
+                    Row(
+                        Modifier.fillMaxWidth()
+                            .background(if (isCurrent) MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.45f) else Color.Transparent)
+                            .clickable { watch.seek?.invoke(timeMs); follow = true }
+                            .padding(horizontal = 16.dp, vertical = 7.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.Top,
+                    ) {
+                        Text(
+                            clock(timeMs),
+                            fontSize = 11.5.sp,
+                            fontFamily = FontFamily.Monospace,
+                            color = if (isCurrent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Text(
+                            comment.text,
+                            fontSize = 13.sp,
+                            lineHeight = 19.sp,
+                            color = if (isCurrent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                        )
                     }
                 }
             } else {
                 val first = watch.firstLiveId
                 items(count, key = { first + it }) { index ->
-                    Text(watch.live[index], Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp))
+                    Text(
+                        watch.live[index],
+                        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+                        fontSize = 13.sp,
+                        lineHeight = 19.sp,
+                    )
                 }
             }
         }

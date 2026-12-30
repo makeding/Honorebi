@@ -1,17 +1,25 @@
 package moe.huggy.honorebi.ui.mobile
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
@@ -19,10 +27,13 @@ import com.beeregg2001.komorebi.R
 import com.beeregg2001.komorebi.data.model.Channel
 import com.beeregg2001.komorebi.data.model.Program
 import com.beeregg2001.komorebi.data.model.RecordedProgram
+import com.beeregg2001.komorebi.data.model.decorateLiveProgramTitle
 import com.beeregg2001.komorebi.media.session.PlaybackTarget
 import com.beeregg2001.komorebi.ui.components.isPlayableForBrowse
+import com.beeregg2001.komorebi.ui.components.recordedThumbnailModel
 import com.beeregg2001.komorebi.ui.live.logoUrlFor
 import com.beeregg2001.komorebi.ui.video.player.formatBroadcastTime
+import com.beeregg2001.komorebi.viewmodel.ChannelViewModel
 import com.beeregg2001.komorebi.viewmodel.ReserveViewModel
 import moe.huggy.honorebi.ui.player.PlayerPresentationState
 
@@ -33,7 +44,7 @@ internal class MobilePanelState {
     val series = LazyListState()
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 internal fun MobileWatchPanel(
     modifier: Modifier,
@@ -43,6 +54,7 @@ internal fun MobileWatchPanel(
     channel: Channel?,
     grouped: Map<String, List<Channel>>,
     logos: Map<String, String>,
+    channels: ChannelViewModel,
     timeFormat: String,
     canReserve: Boolean,
     playback: PlayerPresentationState,
@@ -52,6 +64,18 @@ internal fun MobileWatchPanel(
     val jellyfin = target as? PlaybackTarget.Jellyfin
     val current = jellyfin?.let { show ->
         show.episodes.find { it.id == playback.returnState.lastPlayedJellyfinItemId } ?: show.item
+    }
+    var recordedLogoUrl by remember(recorded?.channel?.id) {
+        mutableStateOf(recorded?.channel?.id?.let { logos[it] }.orEmpty())
+    }
+    LaunchedEffect(recorded?.channel?.id, logos) {
+        val id = recorded?.channel?.id ?: return@LaunchedEffect
+        val cached = logos[id]
+        if (!cached.isNullOrBlank()) {
+            recordedLogoUrl = cached
+        } else {
+            recordedLogoUrl = runCatching { channels.getChannelLogoUrl(id) }.getOrDefault("")
+        }
     }
     val tabs = buildList {
         add(R.string.mobile_program_info)
@@ -95,7 +119,7 @@ internal fun MobileWatchPanel(
                             overlineContent = { Text(station.name) },
                             headlineContent = {
                                 Text(
-                                    present?.let { com.beeregg2001.komorebi.data.model.decorateLiveProgramTitle(it.title, it, station.hasPaidProgram) }
+                                    present?.let { decorateLiveProgramTitle(it.title, it, station.hasPaidProgram) }
                                         ?: stringResource(R.string.appstrings_program_info_none)
                                 )
                             },
@@ -114,9 +138,57 @@ internal fun MobileWatchPanel(
                 if (recorded != null) {
                     items(watch.series, key = { it.id }) { episode ->
                         val active = episode.id == recorded.id
+                        val thumbUrl = episode.directThumbnailUrl ?: episode.apiThumbnailUrl
+                        val durationMin = (episode.recordedVideo.duration / 60.0).toInt()
                         ListItem(
-                            headlineContent = { Text(episode.subtitle?.takeIf { it.isNotBlank() } ?: episode.title) },
-                            supportingContent = { formatBroadcastTime(episode.startTime, episode.endTime, timeFormat)?.let { Text(it) } },
+                            leadingContent = thumbUrl?.let { url ->
+                                @Composable {
+                                    Box(
+                                        Modifier
+                                            .size(96.dp, 54.dp)
+                                            .clip(RoundedCornerShape(6.dp))
+                                            .background(MaterialTheme.colorScheme.surfaceVariant),
+                                    ) {
+                                        AsyncImage(
+                                            model = episode.recordedThumbnailModel(url),
+                                            contentDescription = null,
+                                            modifier = Modifier.fillMaxSize(),
+                                            contentScale = ContentScale.Crop,
+                                        )
+                                        if (durationMin > 0) {
+                                            Box(
+                                                Modifier
+                                                    .align(Alignment.BottomEnd)
+                                                    .padding(4.dp)
+                                                    .clip(RoundedCornerShape(3.dp))
+                                                    .background(Color.Black.copy(alpha = 0.72f))
+                                                    .padding(horizontal = 4.dp, vertical = 1.dp),
+                                            ) {
+                                                Text(
+                                                    "${durationMin}分",
+                                                    fontSize = 10.sp,
+                                                    color = Color.White,
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            },
+                            headlineContent = {
+                                Text(
+                                    episode.subtitle?.takeIf { it.isNotBlank() } ?: episode.title,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                    fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
+                                )
+                            },
+                            supportingContent = {
+                                val meta = listOfNotNull(
+                                    episode.channel?.name?.takeIf { it.isNotBlank() },
+                                    formatBroadcastTime(episode.startTime, episode.endTime, timeFormat),
+                                ).joinToString(" · ")
+                                if (meta.isNotEmpty()) Text(meta, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            },
                             colors = ListItemDefaults.colors(containerColor = if (active) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface),
                             modifier = Modifier.clickable(enabled = !active && episode.isPlayableForBrowse()) { onRecording(episode) },
                         )
@@ -132,58 +204,256 @@ internal fun MobileWatchPanel(
             }
             R.string.guide_comments -> MobileCommentPanel(watch, recorded != null)
             else -> LazyColumn(
-                state = watch.details, contentPadding = PaddingValues(16.dp),
+                state = watch.details,
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 if (channel != null) {
                     val now = channel.programPresent
-                    item { Text(channel.name, color = MaterialTheme.colorScheme.primary) }
-                    if (now != null) {
-                        programme(now.title, now.startTime, now.endTime, timeFormat, now.description, now.detail) {
-                            if (canReserve && now.source != "Jellyfin" && (channel.capabilities?.recording == true || now.source == "Broadcast")) {
-                                WatchReservation(now)
+                    val isIptv = channel.type.equals("IPTV", ignoreCase = true)
+                    item {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            ChannelLogoBox(
+                                logoUrl = logos.logoUrlFor(channel),
+                                isIptv = isIptv,
+                                fallbackText = channel.channelNumber,
+                                width = 48.dp,
+                                height = 28.dp,
+                                cornerRadius = 3.dp,
+                            )
+                            if (!isIptv && channel.channelNumber.isNotBlank()) {
+                                Text(
+                                    "Ch: ${channel.channelNumber}",
+                                    Modifier.padding(start = 10.dp),
+                                    fontSize = 13.5.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
                             }
-                        }
-                    } else item { Text(stringResource(R.string.appstrings_program_info_none)) }
-                    channel.programFollowing?.let { following ->
-                        item {
-                            HorizontalDivider()
-                            Text(stringResource(R.string.home_ui_14), Modifier.padding(top = 12.dp), color = MaterialTheme.colorScheme.primary)
-                            Text(following.title, style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                channel.name,
+                                Modifier.padding(start = if (!isIptv && channel.channelNumber.isNotBlank()) 6.dp else 10.dp),
+                                fontSize = 14.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
                         }
                     }
+                    if (now != null) {
+                        programmeDetails(
+                            title = decorateLiveProgramTitle(now.title, now, channel.hasPaidProgram),
+                            timeText = formatBroadcastTime(now.startTime, now.endTime, timeFormat),
+                            description = now.description,
+                            genres = now.genres?.map { "${it.major} / ${it.middle}" }.orEmpty(),
+                            details = now.detail,
+                            middleContent = {
+                                channel.programFollowing?.let { following ->
+                                    Column(Modifier.padding(top = 6.dp)) {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Surface(
+                                                shape = RoundedCornerShape(3.dp),
+                                                color = MaterialTheme.colorScheme.surfaceVariant,
+                                            ) {
+                                                Text(
+                                                    "NEXT",
+                                                    modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp),
+                                                    fontSize = 10.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                )
+                                            }
+                                            formatBroadcastTime(following.startTime, following.endTime, timeFormat)?.let { nextTime ->
+                                                Text(
+                                                    nextTime,
+                                                    Modifier.padding(start = 8.dp),
+                                                    fontSize = 12.sp,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                )
+                                            }
+                                        }
+                                        Text(
+                                            decorateLiveProgramTitle(following.title, following, channel.hasPaidProgram),
+                                            Modifier.padding(top = 3.dp),
+                                            fontSize = 13.5.sp,
+                                            fontWeight = FontWeight.Medium,
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                        )
+                                    }
+                                }
+                                val statusParts = buildList {
+                                    channel.jikkyoForce?.let { add("勢い: $it コメ/分") }
+                                    channel.viewerCount?.let { add("視聴数: $it") }
+                                }
+                                if (statusParts.isNotEmpty()) {
+                                    Text(
+                                        statusParts.joinToString("   "),
+                                        Modifier.padding(top = 6.dp),
+                                        fontSize = 12.5.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                                if (canReserve && now.source != "Jellyfin" && (channel.capabilities.recording || now.source == "Broadcast")) {
+                                    Box(Modifier.padding(top = 8.dp)) { WatchReservation(now) }
+                                }
+                            },
+                        )
+                    } else item { Text(stringResource(R.string.appstrings_program_info_none)) }
                 } else if (recorded != null) {
-                    recorded.channel?.let { item { Text(it.name, color = MaterialTheme.colorScheme.primary) } }
-                    programme(recorded.title, recorded.startTime, recorded.endTime, timeFormat, recorded.description, recorded.detail, recorded.subtitle)
+                    val recChannel = recorded.channel
+                    val isIptv = recChannel?.type.equals("IPTV", ignoreCase = true)
+                    val timeText = formatBroadcastTime(recorded.startTime, recorded.endTime, timeFormat)
+                    programmeDetails(
+                        title = recorded.title,
+                        subtitle = recorded.subtitle,
+                        headerAfterTitle = {
+                            Row(
+                                Modifier.padding(top = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                ChannelLogoBox(
+                                    logoUrl = recordedLogoUrl,
+                                    isIptv = isIptv,
+                                    fallbackText = recChannel?.channelNumber.orEmpty(),
+                                    width = 44.dp,
+                                    height = 36.dp,
+                                    cornerRadius = 3.dp,
+                                )
+                                Column(Modifier.padding(start = 12.dp).weight(1f)) {
+                                    if (recChannel != null) {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            if (!isIptv && recChannel.channelNumber.isNotBlank()) {
+                                                Text(
+                                                    "Ch: ${recChannel.channelNumber}",
+                                                    fontSize = 13.5.sp,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                )
+                                                Spacer(Modifier.width(5.dp))
+                                            }
+                                            Text(
+                                                recChannel.name,
+                                                fontSize = 14.sp,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
+                                        }
+                                    }
+                                    timeText?.let {
+                                        Text(
+                                            it,
+                                            Modifier.padding(top = 2.dp),
+                                            fontSize = 12.5.sp,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                }
+                            }
+                        },
+                        timeText = null,
+                        description = recorded.description,
+                        genres = recorded.genres?.map { "${it.major} / ${it.middle}" }.orEmpty(),
+                        details = recorded.detail,
+                    )
                 } else if (current != null) {
-                    item { Text(current.name, style = MaterialTheme.typography.titleLarge) }
-                    item { Text(current.overview) }
+                    item { Text(current.name, fontSize = 19.sp, fontWeight = FontWeight.Bold) }
+                    item { Text(current.overview, fontSize = 13.sp, lineHeight = 21.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 } else if (target is PlaybackTarget.Smb) {
-                    item { Text(target.item.name, style = MaterialTheme.typography.titleLarge) }
+                    item { Text(target.item.name, fontSize = 19.sp, fontWeight = FontWeight.Bold) }
                 }
             }
         }
     }
 }
 
-private fun LazyListScope.programme(
-    title: String, start: String, end: String, format: String, description: String,
-    details: Map<String, String>?, subtitle: String? = null,
-    actions: (@Composable () -> Unit)? = null,
+@OptIn(ExperimentalLayoutApi::class)
+private fun LazyListScope.programmeDetails(
+    title: String,
+    timeText: String?,
+    description: String,
+    genres: List<String>,
+    details: Map<String, String>?,
+    subtitle: String? = null,
+    headerAfterTitle: (@Composable () -> Unit)? = null,
+    middleContent: (@Composable () -> Unit)? = null,
 ) {
     item {
-        Text(title, style = MaterialTheme.typography.titleLarge)
-        subtitle?.takeIf { it.isNotBlank() }?.let { Text(it, style = MaterialTheme.typography.titleMedium) }
-        formatBroadcastTime(start, end, format)?.let {
-            Text(it, Modifier.padding(top = 4.dp), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(
+            title,
+            fontSize = 19.sp,
+            fontWeight = FontWeight.Bold,
+            lineHeight = 27.sp,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+        subtitle?.takeIf { it.isNotBlank() }?.let {
+            Text(
+                it,
+                Modifier.padding(top = 4.dp),
+                fontSize = 14.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        headerAfterTitle?.invoke()
+        timeText?.let {
+            Text(
+                it,
+                Modifier.padding(top = 6.dp),
+                fontSize = 12.5.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
-    if (actions != null) item { actions() }
-    if (description.isNotBlank()) item { Text(description) }
+    if (description.isNotBlank()) {
+        item {
+            Text(
+                description,
+                fontSize = 13.sp,
+                lineHeight = 21.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+    if (genres.isNotEmpty()) {
+        item {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                genres.forEach { genre ->
+                    Surface(
+                        shape = RoundedCornerShape(4.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant,
+                    ) {
+                        Text(
+                            genre,
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp),
+                            fontSize = 11.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+        }
+    }
+    if (middleContent != null) {
+        item { middleContent() }
+    }
     details?.forEach { (heading, body) ->
         item {
-            Text(heading, style = MaterialTheme.typography.titleSmall)
-            Text(body)
+            Column(Modifier.padding(top = 6.dp)) {
+                Text(
+                    heading,
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                    body,
+                    Modifier.padding(top = 6.dp),
+                    fontSize = 13.sp,
+                    lineHeight = 21.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
     }
 }

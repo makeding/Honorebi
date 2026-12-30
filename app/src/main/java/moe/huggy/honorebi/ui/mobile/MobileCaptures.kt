@@ -24,6 +24,10 @@ import com.beeregg2001.komorebi.R
 import com.beeregg2001.komorebi.data.model.*
 import com.beeregg2001.komorebi.viewmodel.*
 import androidx.compose.foundation.lazy.grid.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import com.beeregg2001.komorebi.common.userFacingFailure
 
 @Composable
@@ -54,9 +58,30 @@ internal fun MobileCaptures(vm: RecordViewModel) {
     }
     if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
     failure?.let { MobileError(it.message) { vm.loadCaptures() } }
-    LazyVerticalGrid(GridCells.Adaptive(150.dp)) {
+    LazyVerticalGrid(
+        columns = GridCells.Adaptive(150.dp),
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
         items(images, key = { it.id }) { image ->
-            CaptureImage(image, vm, Modifier.fillMaxWidth().aspectRatio(16f / 9f).padding(3.dp).clickable { selected = image.id })
+            Surface(
+                onClick = { selected = image.id },
+                shape = RoundedCornerShape(8.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant,
+            ) {
+                Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f)) {
+                    CaptureImage(image, vm, Modifier.fillMaxSize())
+                    if (image.isFavorite == true) {
+                        Icon(
+                            Icons.Outlined.Favorite,
+                            contentDescription = null,
+                            tint = Color(0xFFFF5252),
+                            modifier = Modifier.align(Alignment.TopEnd).padding(6.dp).size(16.dp),
+                        )
+                    }
+                }
+            }
         }
         if (cursor != null) item(span = { GridItemSpan(maxLineSpan) }) {
             TextButton(onClick = vm::loadMoreCaptures, enabled = !more) { Text(stringResource(R.string.mobile_more)) }
@@ -94,5 +119,5 @@ internal fun MobileCaptures(vm: RecordViewModel) {
 @Composable
 private fun CaptureImage(item: CaptureItem, vm: RecordViewModel, modifier: Modifier) {
     val url by produceState<String?>(null, item.id, item.fileHash) { value = vm.getCaptureImageUrl(item.id, item.fileHash) }
-    AsyncImage(url, item.captionText, modifier)
+    AsyncImage(url, item.captionText, modifier.clip(RoundedCornerShape(8.dp)), contentScale = ContentScale.Crop)
 }

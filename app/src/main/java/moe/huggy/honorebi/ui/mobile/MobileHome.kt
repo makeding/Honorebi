@@ -1,6 +1,7 @@
 package moe.huggy.honorebi.ui.mobile
 
 import androidx.annotation.StringRes
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -14,11 +15,13 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import com.beeregg2001.komorebi.R
@@ -94,10 +97,41 @@ internal fun MobileHome(
                 val image = program.directThumbnailUrl ?: program.apiThumbnailUrl ?:
                     UrlBuilder.getThumbnailUrl(backend, ip, port, program.id.toString())
                 val position = playbackResumePositionMs(program, history)
-                Column(Modifier.width(208.dp).clickable(enabled = program.isPlayableForBrowse()) { onRecording(program) }) {
+                val durationMin = (program.recordedVideo.duration / 60.0).toInt()
+                val ch = program.channel
+                Column(Modifier.width(216.dp).clickable(enabled = program.isPlayableForBrowse()) { onRecording(program) }) {
                     Surface(shape = RoundedCornerShape(10.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
                         Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f)) {
                             AsyncImage(program.recordedThumbnailModel(image), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                            if (program.recordedVideo.status == "Recording") {
+                                Surface(
+                                    shape = RoundedCornerShape(4.dp),
+                                    color = Color(0xFFD32F2F).copy(alpha = 0.9f),
+                                    modifier = Modifier.align(Alignment.TopStart).padding(6.dp),
+                                ) {
+                                    Text("追いかけ再生", fontSize = 10.sp, color = Color.White,
+                                        modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp))
+                                }
+                            } else if (program.isPartiallyRecorded) {
+                                Surface(
+                                    shape = RoundedCornerShape(4.dp),
+                                    color = Color(0xFFE65100).copy(alpha = 0.9f),
+                                    modifier = Modifier.align(Alignment.TopStart).padding(6.dp),
+                                ) {
+                                    Text("一部のみ録画", fontSize = 10.sp, color = Color.White,
+                                        modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp))
+                                }
+                            }
+                            if (durationMin > 0) {
+                                Box(
+                                    Modifier.align(Alignment.BottomEnd).padding(6.dp)
+                                        .clip(RoundedCornerShape(4.dp))
+                                        .background(Color.Black.copy(alpha = 0.72f))
+                                        .padding(horizontal = 5.dp, vertical = 1.dp),
+                                ) {
+                                    Text("${durationMin}分", fontSize = 10.sp, color = Color.White)
+                                }
+                            }
                             if (position > 0 && program.recordedVideo.duration > 0) {
                                 LinearProgressIndicator(
                                     progress = { (position / (program.recordedVideo.duration * 1000)).toFloat().coerceIn(0f, 1f) },
@@ -108,13 +142,25 @@ internal fun MobileHome(
                     }
                     Text(program.title, Modifier.padding(top = 6.dp), style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    val meta = listOfNotNull(
-                        program.channel?.name?.takeIf { it.isNotBlank() },
-                        mobileTime(program.startTime).takeIf { it.isNotBlank() },
-                    ).joinToString(" · ")
-                    if (meta.isNotEmpty()) {
-                        Text(meta, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Row(Modifier.padding(top = 3.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        if (ch != null) {
+                            ChannelLogoBox(
+                                logoUrl = logos[ch.id].orEmpty(),
+                                isIptv = ch.type.equals("IPTV", ignoreCase = true),
+                                fallbackText = ch.channelNumber,
+                                width = 26.dp,
+                                height = 15.dp,
+                                cornerRadius = 2.dp,
+                            )
+                        }
+                        val meta = listOfNotNull(
+                            ch?.name?.takeIf { it.isNotBlank() },
+                            mobileTime(program.startTime).takeIf { it.isNotBlank() },
+                        ).joinToString(" · ")
+                        if (meta.isNotEmpty()) {
+                            Text(meta, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
                     }
                 }
             }
