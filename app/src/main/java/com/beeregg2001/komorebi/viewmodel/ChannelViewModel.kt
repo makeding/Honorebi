@@ -8,6 +8,7 @@ import com.beeregg2001.komorebi.data.mapper.KonomiDataMapper
 import com.beeregg2001.komorebi.data.model.*
 import com.beeregg2001.komorebi.data.repository.AppContentStore
 import com.beeregg2001.komorebi.data.repository.ChannelLogoCache
+import com.beeregg2001.komorebi.data.repository.KonomiRepository
 import com.beeregg2001.komorebi.data.repository.WatchHistoryRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.*
@@ -20,8 +21,23 @@ class ChannelViewModel @Inject constructor(
     private val watchHistoryRepository: WatchHistoryRepository,
     private val channelLogoCache: ChannelLogoCache,
     private val appContentStore: AppContentStore,
+    private val konomiRepository: KonomiRepository,
     private val nhkExclusionRepository: com.beeregg2001.komorebi.data.repository.NHKExclusionRepository,
 ) : ViewModel() {
+
+    val pinnedChannelIds: StateFlow<List<String>> = konomiRepository.pinnedChannelIds
+
+    fun refreshPinnedChannels() {
+        viewModelScope.launch {
+            konomiRepository.refreshPinnedChannels()
+        }
+    }
+
+    fun togglePinnedChannel(channelId: String) {
+        viewModelScope.launch {
+            konomiRepository.togglePinnedChannel(channelId)
+        }
+    }
 
     val isLoading: StateFlow<Boolean> = appContentStore.isChannelsLoading
 

@@ -60,13 +60,19 @@ internal fun MobileHome(
     val sections by home.homeSectionVisibility.collectAsStateWithLifecycle()
     val picks by home.genrePickupPrograms.collectAsStateWithLifecycle()
     val logos by channels.channelLogoUrls.collectAsStateWithLifecycle()
+    val pinnedIds by channels.pinnedChannelIds.collectAsStateWithLifecycle()
     val loading by channels.isLoading.collectAsStateWithLifecycle()
     val failed by channels.connectionError.collectAsStateWithLifecycle()
     val backend by settings.backendType.collectAsStateWithLifecycle()
     val ip by settings.konomiIp.collectAsStateWithLifecycle()
     val port by settings.konomiPort.collectAsStateWithLifecycle()
-    val stations = remember(grouped) {
-        grouped.values.flatten().distinctBy { it.id }.sortedByDescending { it.viewerCount ?: 0 }.take(12)
+    val stations = remember(grouped, pinnedIds) {
+        val all = grouped.values.flatten().distinctBy { it.id }
+        val byId = all.associateBy { it.id }
+        val pinned = pinnedIds.mapNotNull { byId[it] }
+        val pinnedSet = pinned.mapTo(hashSetOf()) { it.id }
+        val rest = all.filterNot { it.id in pinnedSet }.sortedByDescending { it.viewerCount ?: 0 }
+        (pinned + rest).take(12)
     }
     val resume = remember(history, recent) {
         history.asSequence().filter { it.smbPath == null && it.program.id.toIntOrNull() != null }
@@ -84,9 +90,11 @@ internal fun MobileHome(
         home.refreshHomeDataIfStale()
         if (sections.showRecentRecordings) channels.fetchRecentRecordings()
     }
+    LaunchedEffect(channels) { channels.refreshPinnedChannels() }
     LaunchedEffect(stations.map { it.id }) { channels.prefetchChannelLogoUrls(stations) }
     fun refresh() {
         channels.fetchChannels()
+        channels.refreshPinnedChannels()
         if (allowRecordings && sections.showRecentRecordings) channels.fetchRecentRecordings()
         if (allowRecordings) home.refreshHomeData()
     }
@@ -187,6 +195,8 @@ internal fun MobileHome(
                         channel = station,
                         logoUrl = logos.logoUrlFor(station),
                         modifier = Modifier.width(268.dp),
+                        isPinned = station.id in pinnedIds,
+                        onTogglePin = { channels.togglePinnedChannel(station.id) },
                         onClick = { onLive(station) },
                     )
                 }

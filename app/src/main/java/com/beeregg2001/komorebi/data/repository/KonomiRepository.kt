@@ -57,11 +57,14 @@ class KonomiRepository @Inject constructor(
     private var activeProfileId: String = DEFAULT_PROFILE_ID
     private val _mylistEntries = MutableStateFlow<List<MylistEntry>>(emptyList())
     val mylistEntries: StateFlow<List<MylistEntry>> = _mylistEntries.asStateFlow()
+    private val _pinnedChannelIds = MutableStateFlow<List<String>>(emptyList())
+    val pinnedChannelIds: StateFlow<List<String>> = _pinnedChannelIds.asStateFlow()
 
     init {
         synchronized(mylistLock) {
             migrateLegacyMylistLocked()
             _mylistEntries.value = loadLocalMylistLocked(activeProfileId)
+            _pinnedChannelIds.value = loadLocalPinnedChannelsLocked(activeProfileId)
         }
     }
 
@@ -71,6 +74,7 @@ class KonomiRepository @Inject constructor(
             if (activeProfileId == target) return
             activeProfileId = target
             _mylistEntries.value = loadLocalMylistLocked(target)
+            _pinnedChannelIds.value = loadLocalPinnedChannelsLocked(target)
         }
         _currentUser.value = null
     }
@@ -78,14 +82,37 @@ class KonomiRepository @Inject constructor(
     fun clearProfileMylist(profileId: String) {
         val target = profileId.ifBlank { DEFAULT_PROFILE_ID }
         synchronized(mylistLock) {
-            mylistPrefs.edit().remove(mylistKey(target)).apply()
+            mylistPrefs.edit()
+                .remove(mylistKey(target))
+                .remove(pinnedChannelsKey(target))
+                .apply()
             if (activeProfileId == target) {
                 _mylistEntries.value = emptyList()
+                _pinnedChannelIds.value = emptyList()
             }
         }
     }
 
     private fun mylistKey(profileId: String): String = "$KEY_MYLIST_PREFIX$profileId"
+    private fun pinnedChannelsKey(profileId: String): String = "pinned_channel_ids_$profileId"
+
+    private fun loadLocalPinnedChannelsLocked(profileId: String): List<String> {
+        val raw = mylistPrefs.getString(pinnedChannelsKey(profileId), null) ?: return emptyList()
+        return runCatching {
+            val arr = JSONArray(raw)
+            buildList {
+                for (i in 0 until arr.length()) {
+                    arr.optString(i).takeIf { it.isNotBlank() }?.let(::add)
+                }
+            }
+        }.getOrDefault(emptyList())
+    }
+
+    private fun saveLocalPinnedChannelsLocked(ids: List<String>, profileId: String) {
+        val arr = JSONArray()
+        ids.forEach { arr.put(it) }
+        mylistPrefs.edit().putString(pinnedChannelsKey(profileId), arr.toString()).apply()
+    }
 
     private fun target(session: HonomiSession): HistorySyncBackendTarget =
         HistorySyncBackendTarget(
@@ -292,16 +319,88 @@ class KonomiRepository @Inject constructor(
         return try {
             val clientSettings = apiService.getClientSettings(target(session))
             val parsed = parseMylistFromClientSettings(clientSettings)
+            val parsedPins = parsePinnedChannelsFromClientSettings(clientSettings)
             synchronized(mylistLock) {
                 if (activeProfileId == profileId && sessionStore.isCurrent(session)) {
                     saveLocalMylistLocked(parsed, profileId)
                     _mylistEntries.value = parsed
+                    saveLocalPinnedChannelsLocked(parsedPins, profileId)
+                    _pinnedChannelIds.value = parsedPins
                 }
             }
             Result.success(parsed)
         } catch (e: Exception) {
             if (e is CancellationException) throw e
             Result.failure(e)
+        }
+    }
+
+    suspend fun refreshPinnedChannels(): Result<List<String>> {
+        val profileId = synchronized(mylistLock) { activeProfileId }
+        val session = sessionStore.current() ?: return Result.success(_pinnedChannelIds.value)
+        return try {
+            val clientSettings = apiService.getClientSettings(target(session))
+            val parsed = parsePinnedChannelsFromClientSettings(clientSettings)
+            synchronized(mylistLock) {
+                if (activeProfileId == profileId && sessionStore.isCurrent(session)) {
+                    saveLocalPinnedChannelsLocked(parsed, profileId)
+                    _pinnedChannelIds.value = parsed
+                }
+            }
+            Result.success(parsed)
+        } catch (e: Exception) {
+            if (e is CancellationException) throw e
+            Result.failure(e)
+        }
+    }
+
+    suspend fun togglePinnedChannel(channelId: String): Result<Boolean> {
+        val currentlyPinned = channelId in _pinnedChannelIds.value
+        val profileId = synchronized(mylistLock) {
+            val current = _pinnedChannelIds.value
+            val updatedLocal = if (currentlyPinned) current.filterNot { it == channelId } else current + channelId
+            _pinnedChannelIds.value = updatedLocal
+            saveLocalPinnedChannelsLocked(updatedLocal, activeProfileId)
+            activeProfileId
+        }
+        val session = sessionStore.current() ?: return Result.success(!currentlyPinned)
+        return try {
+            val t = target(session)
+            val clientSettings = apiService.getClientSettings(t)
+            val currentServer = parsePinnedChannelsFromClientSettings(clientSettings)
+            val nextList = if (currentlyPinned) currentServer.filterNot { it == channelId }
+            else currentServer.filterNot { it == channelId } + channelId
+            val jsonArray = JsonArray()
+            nextList.forEach { jsonArray.add(it) }
+            val serverSyncedAt = clientSettings.get("last_synced_at")?.asDouble ?: 0.0
+            val nextSyncedAt = maxOf(serverSyncedAt + 1.0, System.currentTimeMillis() / 1000.0)
+            clientSettings.add("pinned_channel_ids", jsonArray)
+            clientSettings.addProperty("last_synced_at", nextSyncedAt)
+            val response = apiService.updateClientSettings(clientSettings, t)
+            if (!response.isSuccessful) {
+                throw java.io.IOException("HTTP ${response.code()}")
+            }
+            synchronized(mylistLock) {
+                if (activeProfileId == profileId && sessionStore.isCurrent(session)) {
+                    saveLocalPinnedChannelsLocked(nextList, profileId)
+                    _pinnedChannelIds.value = nextList
+                }
+            }
+            Result.success(!currentlyPinned)
+        } catch (e: Exception) {
+            if (e is CancellationException) throw e
+            Result.failure(e)
+        }
+    }
+
+    private fun parsePinnedChannelsFromClientSettings(obj: JsonObject): List<String> {
+        val arr = obj.getAsJsonArray("pinned_channel_ids") ?: return emptyList()
+        return buildList {
+            for (elem in arr) {
+                if (elem.isJsonPrimitive) {
+                    elem.asString.takeIf { it.isNotBlank() }?.let(::add)
+                }
+            }
         }
     }
 

@@ -35,25 +35,47 @@ internal fun MobileCatalogue(
     onRecording: (RecordedProgram) -> Unit,
 ) {
     val live = page == MobileDestination.LIVE
+    val pinnedIds by channels.pinnedChannelIds.collectAsStateWithLifecycle()
+    val allStations = remember(grouped) { grouped.values.flatten().distinctBy { it.id } }
+    val pinnedStations = remember(allStations, pinnedIds) {
+        if (pinnedIds.isEmpty()) emptyList()
+        else {
+            val byId = allStations.associateBy { it.id }
+            pinnedIds.mapNotNull { byId[it] }
+        }
+    }
+    val hasPinnedTab = live && pinnedStations.isNotEmpty()
     val types = remember(grouped) { grouped.keys.toList() }
     var selectedTypeIndex by rememberSaveable { mutableIntStateOf(0) }
     val showAllTypes = types.size > 1
-    val filterOptions = if (showAllTypes) listOf(stringResource(R.string.mobile_all)) + types else types
+    val filterOptions = buildList {
+        if (hasPinnedTab) add("ピン留め")
+        if (showAllTypes) add(stringResource(R.string.mobile_all))
+        addAll(types)
+    }
     val clampedIndex = selectedTypeIndex.coerceIn(0, (filterOptions.size - 1).coerceAtLeast(0))
-    val stations = remember(grouped, clampedIndex, showAllTypes, types) {
-        val list = if (showAllTypes && clampedIndex == 0) {
-            grouped.values.flatten()
-        } else {
-            val key = types.getOrNull(if (showAllTypes) clampedIndex - 1 else clampedIndex)
-            key?.let { grouped[it] }.orEmpty()
+    val stations = remember(grouped, pinnedStations, clampedIndex, hasPinnedTab, showAllTypes, types) {
+        val offset = if (hasPinnedTab) 1 else 0
+        when {
+            hasPinnedTab && clampedIndex == 0 -> pinnedStations
+            showAllTypes && clampedIndex == offset -> allStations
+            else -> {
+                val typeIdx = clampedIndex - offset - (if (showAllTypes) 1 else 0)
+                val key = types.getOrNull(typeIdx)
+                key?.let { grouped[it] }.orEmpty().distinctBy { it.id }
+            }
         }
-        list.distinctBy { it.id }
     }
     val loading by (if (live) channels.isLoading else channels.isRecordingLoading).collectAsStateWithLifecycle()
     val failed by channels.connectionError.collectAsStateWithLifecycle()
     val logos by channels.channelLogoUrls.collectAsStateWithLifecycle()
     fun refresh() {
-        if (live) channels.fetchChannels() else channels.fetchRecentRecordings()
+        if (live) {
+            channels.fetchChannels()
+            channels.refreshPinnedChannels()
+        } else {
+            channels.fetchRecentRecordings()
+        }
     }
     RegisterMobileRefresh(enabled = !loading, onClick = ::refresh)
     if (live) {
@@ -61,13 +83,14 @@ internal fun MobileCatalogue(
             channels.startPolling()
             onDispose { channels.stopPolling() }
         }
+        LaunchedEffect(channels) { channels.refreshPinnedChannels() }
         LaunchedEffect(stations.map { it.id }) { channels.prefetchChannelLogoUrls(stations) }
     } else {
         LaunchedEffect(channels) { channels.fetchRecentRecordings() }
     }
     Column(Modifier.fillMaxSize()) {
         if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
-        if (live && showAllTypes) {
+        if (live && filterOptions.size > 1) {
             ChoiceStrip(filterOptions, clampedIndex) { selectedTypeIndex = it }
         }
         if (if (live) stations.isEmpty() else recent.isEmpty()) {
@@ -94,6 +117,8 @@ internal fun MobileCatalogue(
                         channel = channel,
                         logoUrl = logos.logoUrlFor(channel),
                         showNext = true,
+                        isPinned = channel.id in pinnedIds,
+                        onTogglePin = { channels.togglePinnedChannel(channel.id) },
                         onClick = { onLive(channel) },
                     )
                 }
