@@ -25,8 +25,11 @@ import com.beeregg2001.komorebi.R
 import com.beeregg2001.komorebi.data.model.*
 import com.beeregg2001.komorebi.viewmodel.*
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
@@ -115,17 +118,20 @@ internal fun MobileReservations(
                 0 -> items(items, key = { it.id }) { item ->
                     val isIptv = item.channel.type.equals("IPTV", ignoreCase = true)
                     val isConflict = item.recordingAvailability in listOf("Partial", "Partially", "None", "Unavailable")
+                    val cardBg = MaterialTheme.colorScheme.surfaceContainer
                     Surface(
                         onClick = { vm.refreshReserveItem(item.id) { current -> editing = current ?: item } },
                         shape = RoundedCornerShape(8.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainer,
+                        color = cardBg,
                     ) {
-                        Row(
-                            Modifier.fillMaxWidth().padding(12.dp),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Box(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
+                            item.gguideImageUrl?.let { url ->
+                                ImmersiveMediaCardBackdrop(url, cardBg)
+                            }
+                            Column(
+                                Modifier.fillMaxWidth().padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                     ChannelLogoBox(
                                         logoUrl = logos[item.channel.id].orEmpty(),
@@ -199,15 +205,6 @@ internal fun MobileReservations(
                                             )
                                         }
                                     }
-                                }
-                            }
-                            item.gguideImageUrl?.let { url ->
-                                Surface(shape = RoundedCornerShape(6.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
-                                    AsyncImage(
-                                        url, null,
-                                        Modifier.size(88.dp, 50.dp).clip(RoundedCornerShape(6.dp)),
-                                        contentScale = ContentScale.Crop,
-                                    )
                                 }
                             }
                         }
@@ -298,17 +295,20 @@ internal fun MobileReservations(
                     }
                 }
                 picksTabIndex -> items(picks) { (program, channelName) ->
+                    val cardBg = MaterialTheme.colorScheme.surfaceContainer
                     Surface(
                         onClick = { selected = program to channelName },
                         shape = RoundedCornerShape(8.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainer,
+                        color = cardBg,
                     ) {
-                        Row(
-                            Modifier.fillMaxWidth().padding(12.dp),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Box(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
+                            program.gguideImageUrl?.let { url ->
+                                ImmersiveMediaCardBackdrop(url, cardBg)
+                            }
+                            Column(
+                                Modifier.fillMaxWidth().padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(3.dp),
+                            ) {
                                 Text(
                                     listOfNotNull(channelName.takeIf { it.isNotBlank() }, mobileTime(program.start_time).takeIf { it.isNotBlank() }).joinToString(" · "),
                                     style = MaterialTheme.typography.labelSmall,
@@ -330,15 +330,6 @@ internal fun MobileReservations(
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         maxLines = 2,
                                         overflow = TextOverflow.Ellipsis,
-                                    )
-                                }
-                            }
-                            program.gguideImageUrl?.let { url ->
-                                Surface(shape = RoundedCornerShape(6.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
-                                    AsyncImage(
-                                        url, null,
-                                        Modifier.size(88.dp, 50.dp).clip(RoundedCornerShape(6.dp)),
-                                        contentScale = ContentScale.Crop,
                                     )
                                 }
                             }
@@ -377,6 +368,32 @@ internal fun MobileReservations(
     selected?.let { (p, chName) ->
         ProgrammeDialog(p, null, stations, logos, true, vm, play, chase, channelName = chName) { selected = null }
     }
+}
+
+@Composable
+private fun BoxScope.ImmersiveMediaCardBackdrop(imageUrl: String, surfaceColor: Color) {
+    AsyncImage(
+        model = imageUrl,
+        contentDescription = null,
+        contentScale = ContentScale.Crop,
+        modifier = Modifier
+            .align(Alignment.CenterEnd)
+            .fillMaxWidth(0.58f)
+            .fillMaxHeight()
+            .alpha(0.75f),
+    )
+    Box(
+        modifier = Modifier
+            .matchParentSize()
+            .background(
+                Brush.horizontalGradient(
+                    0.0f to surfaceColor,
+                    0.42f to surfaceColor,
+                    0.66f to surfaceColor.copy(alpha = 0.72f),
+                    1.0f to surfaceColor.copy(alpha = 0.18f),
+                )
+            ),
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

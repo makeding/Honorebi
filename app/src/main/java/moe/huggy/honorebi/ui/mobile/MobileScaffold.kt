@@ -25,7 +25,9 @@ import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Tv
 import androidx.compose.material.icons.outlined.VideoLibrary
 import androidx.compose.material3.*
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+import androidx.compose.material3.pulltorefresh.pullToRefresh
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
@@ -326,26 +328,31 @@ internal fun MobileScaffold(
                     }
                 }
                 val refreshAction = topBarActions.refresh
-                if (refreshAction != null) {
-                    @OptIn(ExperimentalMaterial3Api::class)
-                    PullToRefreshBox(
-                        isRefreshing = !refreshAction.enabled,
-                        onRefresh = refreshAction.onClick,
-                        modifier = Modifier.weight(1f).fillMaxWidth(),
-                    ) {
-                        CompositionLocalProvider(LocalMobileTopBarActions provides topBarActions) {
-                            pages.SaveableStateProvider(selected.name) {
-                                content(selected, ::open)
-                            }
+                @OptIn(ExperimentalMaterial3Api::class)
+                val pullState = rememberPullToRefreshState()
+                @OptIn(ExperimentalMaterial3Api::class)
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .pullToRefresh(
+                            isRefreshing = refreshAction != null && !refreshAction.enabled,
+                            state = pullState,
+                            enabled = refreshAction != null,
+                            onRefresh = { refreshAction?.onClick?.invoke() },
+                        ),
+                ) {
+                    CompositionLocalProvider(LocalMobileTopBarActions provides topBarActions) {
+                        pages.SaveableStateProvider(selected.name) {
+                            content(selected, ::open)
                         }
                     }
-                } else {
-                    Box(Modifier.weight(1f).fillMaxWidth()) {
-                        CompositionLocalProvider(LocalMobileTopBarActions provides topBarActions) {
-                            pages.SaveableStateProvider(selected.name) {
-                                content(selected, ::open)
-                            }
-                        }
+                    if (refreshAction != null) {
+                        PullToRefreshDefaults.Indicator(
+                            state = pullState,
+                            isRefreshing = !refreshAction.enabled,
+                            modifier = Modifier.align(Alignment.TopCenter),
+                        )
                     }
                 }
                 if (!rail) {
