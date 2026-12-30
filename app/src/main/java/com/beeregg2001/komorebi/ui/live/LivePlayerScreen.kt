@@ -192,6 +192,9 @@ fun LivePlayerScreen(
     val commentSpeed = commentSpeedStr.toFloatOrNull() ?: 1.0f
     val commentFontSizeScale = commentFontSizeStr.toFloatOrNull() ?: 1.0f
     val commentOpacity = commentOpacityStr.toFloatOrNull() ?: 1.0f
+    val mobileOpacity = if (mobile != null) remember(commentOpacity) {
+        moe.huggy.honorebi.ui.mobile.MobileCommentOpacity(commentOpacity, settingsViewModel::updateCommentOpacity)
+    } else null
     val commentMaxLines = commentMaxLinesStr.toIntOrNull() ?: 0
     val commentEngine = remember(commentEngineStr) { DanmakuEngineMode.fromId(commentEngineStr) }
 
@@ -1055,7 +1058,7 @@ fun LivePlayerScreen(
                         useSoftwareRendering = isEmulator,
                         engineMode = commentEngine,
                         speed = commentSpeed,
-                        opacity = commentOpacity,
+                        opacity = mobileOpacity?.value ?: commentOpacity,
                         maxLines = commentMaxLines,
                         sessionKey = mainSessionToken,
                         running = runLiveComments,
@@ -1206,6 +1209,7 @@ fun LivePlayerScreen(
                 previous = previousChannel?.let { station -> { onChannelSelect(station) } },
                 next = nextChannel?.let { station -> { onChannelSelect(station) } },
                 settings = moe.huggy.honorebi.ui.mobile.MobilePlayerSettingsConfig(
+                    commentOpacity = mobileOpacity,
                     subtitleOptions = mobileSubtitleOptions,
                     currentSubtitleLabel = currentSubLang?.displayName,
                     sourceOptions = mobileSourceOptions,

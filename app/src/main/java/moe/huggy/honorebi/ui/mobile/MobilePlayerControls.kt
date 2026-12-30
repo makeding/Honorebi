@@ -228,12 +228,16 @@ internal fun MobilePlayerControls(
     val density = LocalDensity.current
     val layoutDirection = LocalLayoutDirection.current
     val audioManager = remember(context) { context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager }
-    // Safe gesture inset margins matching Android's system navigation/notification edge zones.
-    val systemGestureInsets = WindowInsets.systemGestures.asPaddingValues()
-    val edgeLeftPx = with(density) { maxOf(systemGestureInsets.calculateLeftPadding(layoutDirection), 28.dp).toPx() }
-    val edgeRightPx = with(density) { maxOf(systemGestureInsets.calculateRightPadding(layoutDirection), 28.dp).toPx() }
-    val edgeTopPx = with(density) { maxOf(systemGestureInsets.calculateTopPadding(), 28.dp).toPx() }
-    val edgeBottomPx = with(density) { maxOf(systemGestureInsets.calculateBottomPadding(), 28.dp).toPx() }
+    // Safe gesture inset margins matching Android's system navigation/notification/cutout edge zones (even while hidden in immersive fullscreen).
+    val systemGestureInsets = WindowInsets.systemGestures
+        .union(WindowInsets.navigationBarsIgnoringVisibility)
+        .union(WindowInsets.statusBarsIgnoringVisibility)
+        .union(WindowInsets.displayCutout)
+        .asPaddingValues()
+    val edgeLeftPx = with(density) { maxOf(systemGestureInsets.calculateLeftPadding(layoutDirection), 32.dp).toPx() }
+    val edgeRightPx = with(density) { maxOf(systemGestureInsets.calculateRightPadding(layoutDirection), 32.dp).toPx() }
+    val edgeTopPx = with(density) { maxOf(systemGestureInsets.calculateTopPadding(), 32.dp).toPx() }
+    val edgeBottomPx = with(density) { maxOf(systemGestureInsets.calculateBottomPadding(), 32.dp).toPx() }
     val currentEdgeLeft by rememberUpdatedState(edgeLeftPx)
     val currentEdgeRight by rememberUpdatedState(edgeRightPx)
     val currentEdgeTop by rememberUpdatedState(edgeTopPx)
@@ -307,8 +311,16 @@ internal fun MobilePlayerControls(
                         }
                     },
                     onDoubleTap = { point ->
-                        if (currentMode.mini) currentMode.expand()
-                        else skipNow(point.x >= size.width / 2)
+                        if (currentMode.mini) {
+                            currentMode.expand()
+                        } else {
+                            val relX = point.x / size.width.coerceAtLeast(1)
+                            when {
+                                relX < 0.32f -> skipNow(false)
+                                relX > 0.68f -> skipNow(true)
+                                else -> { toggle(); interaction++ }
+                            }
+                        }
                     },
                     onPress = { offset ->
                         val inEdge = !currentMode.mini && (
@@ -389,16 +401,22 @@ internal fun MobilePlayerControls(
                                     1
                                 }
                                 currentMode.fullScreen && abs(totalY) >= abs(totalX) -> {
-                                    if (startX < size.width / 2f) {
-                                        val w = activity?.window
-                                        val cur = w?.attributes?.screenBrightness ?: -1f
-                                        startBrightness = if (cur in 0f..1f) cur else 0.5f
-                                        3
-                                    } else {
-                                        val maxVol = audioManager?.getStreamMaxVolume(AudioManager.STREAM_MUSIC)?.coerceAtLeast(1) ?: 15
-                                        val curVol = audioManager?.getStreamVolume(AudioManager.STREAM_MUSIC) ?: 0
-                                        startVolume = curVol.toFloat() / maxVol.toFloat()
-                                        4
+                                    val relX = startX / size.width.coerceAtLeast(1)
+                                    when {
+                                        relX < 0.32f -> {
+                                            val w = activity?.window
+                                            val cur = w?.attributes?.screenBrightness ?: -1f
+                                            startBrightness = if (cur in 0f..1f) cur else 0.5f
+                                            3
+                                        }
+                                        relX > 0.68f -> {
+                                            val maxVol = audioManager?.getStreamMaxVolume(AudioManager.STREAM_MUSIC)?.coerceAtLeast(1) ?: 15
+                                            val curVol = audioManager?.getStreamVolume(AudioManager.STREAM_MUSIC) ?: 0
+                                            startVolume = curVol.toFloat() / maxVol.toFloat()
+                                            4
+                                        }
+                                        // Middle 36% dead zone: avoid accidental brightness/volume/minimize triggers in fullscreen.
+                                        else -> -1
                                     }
                                 }
                                 else -> 2
@@ -495,7 +513,14 @@ internal fun MobilePlayerControls(
             visible = holdFastForward,
             enter = fadeIn(tween(140)) + slideInVertically(tween(160)) { -it / 2 },
             exit = fadeOut(tween(160)) + slideOutVertically(tween(160)) { -it / 2 },
-            modifier = Modifier.align(Alignment.TopCenter).padding(top = 14.dp),
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .then(
+                    if (mode.fullScreen) {
+                        Modifier.windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility.union(WindowInsets.displayCutout))
+                    } else Modifier,
+                )
+                .padding(top = 14.dp),
         ) {
             FastForwardPill()
         }
@@ -543,38 +568,63 @@ internal fun MobilePlayerControls(
                 )
             }
         }
+        val isBrightHud = hudKind == "brightness"
         AnimatedVisibility(
             visible = hudKind != null,
             enter = fadeIn(tween(120)) + scaleIn(tween(140), initialScale = 0.92f),
             exit = fadeOut(tween(160)) + scaleOut(tween(160), targetScale = 0.94f),
-            modifier = Modifier.align(Alignment.Center),
+            // Show on the opposite side of the active thumb so the vertical meter is never obscured.
+            modifier = Modifier
+                .align(if (isBrightHud) Alignment.CenterEnd else Alignment.CenterStart)
+                .windowInsetsPadding(WindowInsets.navigationBarsIgnoringVisibility.union(WindowInsets.displayCutout))
+                .padding(horizontal = 32.dp),
         ) {
-            val isBright = hudKind == "brightness"
             val smoothFraction by animateFloatAsState(hudFraction, spring(stiffness = Spring.StiffnessHigh), label = "hud")
-            Row(
+            val activeColor = MaterialTheme.colorScheme.primary
+            Column(
                 Modifier
-                    .clip(RoundedCornerShape(14.dp))
+                    .width(52.dp)
+                    .clip(RoundedCornerShape(26.dp))
                     .background(Color.Black.copy(alpha = .78f))
-                    .padding(horizontal = 16.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    .padding(vertical = 14.dp, horizontal = 8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
+                Text(
+                    "${(smoothFraction * 100).roundToInt()}%",
+                    color = Color.White,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                )
+                Canvas(Modifier.width(6.dp).height(112.dp)) {
+                    val r = size.width / 2f
+                    drawRoundRect(
+                        color = Color.White.copy(alpha = 0.25f),
+                        topLeft = Offset.Zero,
+                        size = size,
+                        cornerRadius = CornerRadius(r, r),
+                    )
+                    val fillH = (size.height * smoothFraction.coerceIn(0f, 1f))
+                    if (fillH > 0f) {
+                        drawRoundRect(
+                            color = activeColor,
+                            topLeft = Offset(0f, size.height - fillH),
+                            size = Size(size.width, fillH),
+                            cornerRadius = CornerRadius(r, r),
+                        )
+                    }
+                }
                 Icon(
                     when {
-                        isBright -> Icons.Default.BrightnessHigh
+                        isBrightHud -> Icons.Default.BrightnessHigh
                         smoothFraction <= 0.01f -> Icons.Default.VolumeOff
                         else -> Icons.Default.VolumeUp
                     },
                     contentDescription = null,
                     tint = Color.White,
+                    modifier = Modifier.size(22.dp),
                 )
-                LinearProgressIndicator(
-                    progress = { smoothFraction },
-                    modifier = Modifier.width(104.dp).height(4.dp).clip(RoundedCornerShape(2.dp)),
-                    color = MaterialTheme.colorScheme.primary,
-                    trackColor = Color.White.copy(alpha = 0.25f),
-                )
-                Text("${(smoothFraction * 100).roundToInt()}%", color = Color.White, style = MaterialTheme.typography.labelMedium)
             }
         }
         // Curved side glow + animated chevron wave for left/right consecutive skip gesture

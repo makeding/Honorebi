@@ -659,7 +659,11 @@ internal fun MobilePlaybackLayout(
                         modifier = Modifier
                             .fillMaxSize()
                             .background(drawerBg)
-                            .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.End + WindowInsetsSides.Vertical)),
+                            .windowInsetsPadding(
+                                WindowInsets.displayCutout
+                                    .union(WindowInsets.navigationBarsIgnoringVisibility)
+                                    .only(WindowInsetsSides.End + WindowInsetsSides.Vertical),
+                            ),
                     )
                     Box(
                         Modifier

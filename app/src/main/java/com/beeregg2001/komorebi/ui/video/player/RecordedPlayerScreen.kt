@@ -331,6 +331,9 @@ internal fun RecordedPlayerScreen(
     val commentSpeed = commentSpeedStr.toFloatOrNull() ?: 1.0f
     val commentFontSizeScale = commentFontSizeStr.toFloatOrNull() ?: 1.0f
     val commentOpacity = commentOpacityStr.toFloatOrNull() ?: 1.0f
+    val mobileOpacity = if (mobile != null) remember(commentOpacity) {
+        moe.huggy.honorebi.ui.mobile.MobileCommentOpacity(commentOpacity, settingsViewModel::updateCommentOpacity)
+    } else null
     val commentMaxLines = commentMaxLinesStr.toIntOrNull() ?: 0
     val commentEngine = remember(commentEngineStr) { DanmakuEngineMode.fromId(commentEngineStr) }
 
@@ -1587,7 +1590,7 @@ internal fun RecordedPlayerScreen(
                 commentPositionMs = getCurrentPositionMs,
                 commentSpeed = commentSpeed,
                 commentFontSizeScale = commentFontSizeScale,
-                commentOpacity = commentOpacity,
+                commentOpacity = mobileOpacity?.value ?: commentOpacity,
                 commentMaxLines = commentMaxLines,
                 commentEngine = commentEngine,
                 isCommentPlaybackActive = isActuallyPlaying,
@@ -1738,6 +1741,7 @@ internal fun RecordedPlayerScreen(
                     durationMs = totalDurationForControls,
                     seek = performSeek,
                     settings = moe.huggy.honorebi.ui.mobile.MobilePlayerSettingsConfig(
+                        commentOpacity = mobileOpacity,
                         subtitleOptions = mobileSubtitleOptions,
                         currentSubtitleLabel = currentSubLang?.displayName,
                         crop = vs.crop,

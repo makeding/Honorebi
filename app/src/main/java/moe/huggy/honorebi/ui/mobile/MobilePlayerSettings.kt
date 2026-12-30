@@ -31,6 +31,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -45,6 +47,7 @@ import com.beeregg2001.komorebi.ui.player.PlayerCropState
 import com.beeregg2001.komorebi.ui.player.PlayerZoomOrigin
 import com.beeregg2001.komorebi.ui.video.player.PLAYBACK_SPEEDS
 import com.beeregg2001.komorebi.ui.video.player.displayLabel
+import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
 internal data class MobileSettingsOption(
@@ -78,6 +81,10 @@ internal class MobileSettingsHostState {
     }
 }
 
+internal class MobileCommentOpacity(initial: Float, val save: (Float) -> Unit) {
+    var value by mutableFloatStateOf(initial.coerceIn(0f, 1f))
+}
+
 internal data class MobilePlayerSettingsConfig(
     val subtitles: Boolean = false,
     val toggleSubtitles: (() -> Unit)? = null,
@@ -85,6 +92,7 @@ internal data class MobilePlayerSettingsConfig(
     val currentSubtitleLabel: String? = null,
     val comments: Boolean = false,
     val toggleComments: (() -> Unit)? = null,
+    val commentOpacity: MobileCommentOpacity? = null,
     val audio: AudioMode? = null,
     val toggleAudio: (() -> Unit)? = null,
     val audioOptions: List<MobileSettingsOption> = emptyList(),
@@ -272,6 +280,10 @@ internal fun MobilePlayerSettingsPanel(
                                 color = dividerColor,
                                 modifier = Modifier.padding(vertical = 4.dp),
                             )
+                        }
+
+                        config.commentOpacity?.let { opacity ->
+                            CommentOpacitySlider(opacity, textPrimary, accent)
                         }
 
                         // Quality
@@ -590,6 +602,41 @@ internal fun MobilePlayerSettingsPanel(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun CommentOpacitySlider(opacity: MobileCommentOpacity, textPrimary: Color, accent: Color) {
+    val label = stringResource(R.string.appstrings_settings_input_comment_opacity)
+    var dragPercent by remember(opacity) { mutableStateOf<Int?>(null) }
+    val percent = dragPercent ?: (opacity.value * 100).roundToInt()
+    // Only the renderer is throttled; the thumb and percentage follow every touch.
+    LaunchedEffect(opacity) {
+        snapshotFlow { dragPercent }.collect { preview ->
+            if (preview != null) {
+                opacity.value = preview / 100f
+                delay(50)
+            }
+        }
+    }
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(label, Modifier.weight(1f), color = textPrimary, style = MaterialTheme.typography.bodyMedium)
+            Text("$percent%", color = accent, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium)
+        }
+        Slider(
+            value = percent.toFloat(),
+            onValueChange = { dragPercent = it.roundToInt() },
+            onValueChangeFinished = {
+                dragPercent?.let {
+                    opacity.value = it / 100f
+                    dragPercent = null
+                    opacity.save(opacity.value)
+                }
+            },
+            valueRange = 0f..100f,
+            modifier = Modifier.fillMaxWidth().semantics { contentDescription = label },
+        )
     }
 }
 

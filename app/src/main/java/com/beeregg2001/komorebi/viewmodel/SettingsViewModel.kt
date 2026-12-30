@@ -1,5 +1,6 @@
 package com.beeregg2001.komorebi.viewmodel
 
+import moe.huggy.honorebi.viewmodel.CommentParameter
 import moe.huggy.honorebi.viewmodel.SettingsActions
 import moe.huggy.honorebi.device.isTelevisionDevice
 import com.beeregg2001.komorebi.data.smb.SmbServer
@@ -911,6 +912,10 @@ class SettingsViewModel @Inject constructor(
 
     fun updateCommentDefaultDisplay(value: String) = viewModelScope.launch(Dispatchers.IO) {
         settingsRepository.saveString(SettingsRepository.COMMENT_DEFAULT_DISPLAY, value)
+    }
+
+    fun updateCommentOpacity(value: Float) {
+        viewModelScope.launch { actions.setCommentParameter(CommentParameter.OPACITY, value.toString()) }
     }
 
     private suspend fun connectionConfigurationChanged(
