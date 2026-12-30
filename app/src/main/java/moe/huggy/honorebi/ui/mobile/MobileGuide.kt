@@ -42,20 +42,22 @@ import java.time.OffsetDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
-private fun timetableGenreTint(genres: List<EpgGenre>?): Color {
+// REGZA-style timetable genre highlight & background colors matching HonomiTV Web (App.vue + SettingsStore.ts).
+private data class TimetableGenreStyle(val highlight: Color, val lightBg: Color)
+
+private fun timetableGenreStyle(genres: List<EpgGenre>?): TimetableGenreStyle {
     val major = genres?.firstOrNull()?.major.orEmpty()
     return when {
-        major.contains("ニュース") -> Color(0xFF42A5F5).copy(alpha = 0.16f)
-        major.contains("スポーツ") -> Color(0xFF66BB6A).copy(alpha = 0.16f)
-        major.contains("情報") -> Color(0xFF26C6DA).copy(alpha = 0.16f)
-        major.contains("ドラマ") -> Color(0xFFEC407A).copy(alpha = 0.16f)
-        major.contains("音楽") -> Color(0xFFAB47BC).copy(alpha = 0.16f)
-        major.contains("バラエティ") -> Color(0xFFFFA726).copy(alpha = 0.16f)
-        major.contains("映画") -> Color(0xFF26A69A).copy(alpha = 0.16f)
-        major.contains("アニメ") -> Color(0xFFFF7043).copy(alpha = 0.20f)
-        major.contains("ドキュメンタリー") -> Color(0xFF5C6BC0).copy(alpha = 0.16f)
-        major.contains("趣味") -> Color(0xFF9CCC65).copy(alpha = 0.14f)
-        else -> Color.Transparent
+        major.contains("ドキュメンタリー") -> TimetableGenreStyle(Color(0xFF4E7AC1), Color(0xFFEFF3FB)) // Blue
+        major.contains("スポーツ") -> TimetableGenreStyle(Color(0xFF03A9F4), Color(0xFFE1F5FE)) // Cyan
+        major.contains("ドラマ") -> TimetableGenreStyle(Color(0xFFF50094), Color(0xFFF6EAEF)) // Pink
+        major.contains("アニメ") -> TimetableGenreStyle(Color(0xFFFFEB3B), Color(0xFFFFFDE7)) // Yellow
+        major.contains("バラエティ") -> TimetableGenreStyle(Color(0xFF8BC34A), Color(0xFFF1F8E9)) // Lime
+        major.contains("音楽") -> TimetableGenreStyle(Color(0xFFFF9800), Color(0xFFFFF3E0)) // Orange
+        major.contains("映画") -> TimetableGenreStyle(Color(0xFFA3421F), Color(0xFFFFF2EB)) // Brown
+        major.contains("劇場") -> TimetableGenreStyle(Color(0xFFC59A2F), Color(0xFFFDF5E2)) // Ochre
+        major.contains("趣味") -> TimetableGenreStyle(Color(0xFF009688), Color(0xFFE0F2F1)) // Teal
+        else -> TimetableGenreStyle(Color(0xFFFFFFFF), Color(0xFFF8F8F8)) // White (ニュース/情報/福祉/その他)
     }
 }
 
@@ -331,8 +333,19 @@ private fun GuideGrid(
                             val cellHeight = hour * ((until - from) / 3600f)
                             val isReserved = p.id in reserved
                             val minuteLabel = startDt.atZoneSameInstant(zone).format(DateTimeFormatter.ofPattern("mm"))
-                            val genreTint = timetableGenreTint(p.genres)
-                            val baseColor = if (isReserved) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainer
+                            val genreStyle = timetableGenreStyle(p.genres)
+                            val isDark = com.beeregg2001.komorebi.ui.theme.KomorebiTheme.colors.isDark
+                            val cellBg = when {
+                                isReserved -> MaterialTheme.colorScheme.secondaryContainer
+                                isDark -> MaterialTheme.colorScheme.surfaceContainer
+                                else -> genreStyle.lightBg
+                            }
+                            val darkOverlay = if (!isReserved && isDark && genreStyle.highlight != Color.White) {
+                                genreStyle.highlight.copy(alpha = 0.14f)
+                            } else {
+                                Color.Transparent
+                            }
+                            val leftBarColor = if (isReserved) Color(0xFFEF5350) else genreStyle.highlight
                             Surface(
                                 onClick = { open(row, p) },
                                 modifier = Modifier
@@ -341,20 +354,20 @@ private fun GuideGrid(
                                     .fillMaxWidth()
                                     .padding(0.5.dp),
                                 shape = RoundedCornerShape(3.dp),
-                                color = baseColor,
+                                color = cellBg,
                                 border = BorderStroke(
                                     width = if (isReserved) 1.5.dp else 0.5.dp,
                                     color = if (isReserved) Color(0xFFEF5350) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
                                 ),
                             ) {
-                                Box(Modifier.fillMaxSize().background(genreTint)) {
-                                    if (isReserved) {
+                                Box(Modifier.fillMaxSize().background(darkOverlay)) {
+                                    if (isReserved || genreStyle.highlight != Color.White) {
                                         Box(
                                             Modifier.align(Alignment.CenterStart).fillMaxHeight().width(3.dp)
-                                                .background(Color(0xFFEF5350))
+                                                .background(leftBarColor)
                                         )
                                     }
-                                    Column(Modifier.padding(start = if (isReserved) 6.dp else 4.dp, end = 4.dp, top = 2.dp, bottom = 2.dp)) {
+                                    Column(Modifier.padding(start = 6.dp, end = 4.dp, top = 2.dp, bottom = 2.dp)) {
                                         Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                                             Text(
                                                 minuteLabel,

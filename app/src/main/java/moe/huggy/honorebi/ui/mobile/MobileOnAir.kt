@@ -15,6 +15,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ChevronLeft
 import androidx.compose.material.icons.outlined.ChevronRight
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -23,12 +24,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -42,10 +45,16 @@ import com.beeregg2001.komorebi.data.model.RecordedProgram
 import com.beeregg2001.komorebi.ui.components.DecoratedProgramText
 import com.beeregg2001.komorebi.ui.components.isPlayableForBrowse
 import com.beeregg2001.komorebi.ui.components.recordedThumbnailModel
+import com.beeregg2001.komorebi.ui.onair.OnAirWarningColor
+import com.beeregg2001.komorebi.ui.onair.OnAirWeekdayColors
+import com.beeregg2001.komorebi.ui.onair.isOnAirSeriesInAttentionWindow
 import com.beeregg2001.komorebi.viewmodel.OnAirLoadState
 import com.beeregg2001.komorebi.viewmodel.OnAirViewModel
 import com.beeregg2001.komorebi.viewmodel.SettingsViewModel
+import kotlinx.coroutines.delay
 import moe.huggy.honorebi.data.BackendCapabilities
+import java.time.ZoneId
+import java.time.ZonedDateTime
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -139,142 +148,190 @@ internal fun MobileOnAirScreen(
             return@Column
         }
 
-        // 7-column weekly grid matching HonomiTV Web Series/OnAir.vue (.on-air-week)
+        // 7-column weekly grid matching HonomiTV Web Series/OnAir.vue (.on-air-week):
+        // rows of 7 weekday cards, with the clicked series expanding inline below its row.
         val horizontalScroll = rememberScrollState()
         val verticalScroll = rememberScrollState()
-        Row(
-            Modifier
-                .fillMaxSize()
-                .horizontalScroll(horizontalScroll)
-                .verticalScroll(verticalScroll)
-                .padding(horizontal = 8.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            weekdays.forEachIndexed { dayIndex, dayLabel ->
-                val daySeries = seriesByWeekday.getOrElse(dayIndex) { emptyList() }
-                val dayColor = com.beeregg2001.komorebi.ui.onair.OnAirWeekdayColors[dayIndex % com.beeregg2001.komorebi.ui.onair.OnAirWeekdayColors.size]
-                Column(
-                    Modifier.width(164.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Surface(
-                        shape = RoundedCornerShape(8.dp),
-                        color = dayColor,
-                    ) {
-                        Row(
-                            Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 7.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                dayLabel,
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = Color.White,
-                                modifier = Modifier.weight(1f),
-                            )
-                            Text(
-                                stringResource(R.string.onair_item_count, daySeries.size),
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Medium,
-                                color = Color.White.copy(alpha = 0.95f),
-                                modifier = Modifier
-                                    .background(Color.Black.copy(alpha = 0.22f), RoundedCornerShape(4.dp))
-                                    .padding(horizontal = 6.dp, vertical = 2.dp),
-                            )
-                        }
-                    }
-                    daySeries.forEach { series ->
-                        OnAirWebStyleCard(
-                            series = series,
-                            isSelected = expanded?.seriesId == series.id,
-                            caps = caps,
-                            ip = ip,
-                            port = port,
-                            stationMap = stationMap,
-                            logos = logos,
-                            onClick = {
-                                if (expanded?.seriesId == series.id) vm.collapseSeries() else vm.expandSeries(series.id)
-                            },
-                        )
-                    }
-                }
+        val density = LocalDensity.current
+        val jst = remember { ZoneId.of("Asia/Tokyo") }
+        var nowJst by remember { mutableStateOf(ZonedDateTime.now(jst)) }
+        LaunchedEffect(Unit) {
+            while (true) {
+                delay(60_000L)
+                nowJst = ZonedDateTime.now(jst)
             }
         }
-    }
-
-    // Expanded episode list sheet matching Web SeriesEpisodeList
-    if (expanded != null) {
-        val selectedSeries = state.series.firstOrNull { it.id == expanded.seriesId }
-        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-        val listState = rememberLazyListState()
-        val sheetScrollConnection = rememberBottomSheetScrollConnection {
-            listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0
-        }
-        ModalBottomSheet(
-            onDismissRequest = { vm.collapseSeries() },
-            sheetState = sheetState,
-        ) {
-            Column(Modifier.fillMaxWidth().padding(bottom = 20.dp)) {
-                if (selectedSeries != null) {
-                    DecoratedProgramText(
-                        text = selectedSeries.title,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
-                    )
-                }
-                when (val status = expanded.programsStatus) {
-                    is OnAirLoadState.Error -> MobileError(status.message, vm::retryPrograms)
-                    OnAirLoadState.Loading -> LinearProgressIndicator(Modifier.fillMaxWidth())
-                    else -> Unit
-                }
-                if (expanded.programsStatus !is OnAirLoadState.Loading && expanded.programs.isEmpty()) {
-                    Text(
-                        stringResource(R.string.mobile_empty),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(16.dp),
-                    )
-                }
-                LazyColumn(
-                    state = listState,
-                    modifier = Modifier.heightIn(max = 420.dp).nestedScroll(sheetScrollConnection),
-                ) {
-                    items(expanded.programs, key = { it.id }) { episode ->
-                        val playable = episode.isPlayableForBrowse()
-                        val epUrl = episode.directThumbnailUrl ?: episode.apiThumbnailUrl
-                            ?: UrlBuilder.getThumbnailUrl(caps.backend, ip, port, episode.id.toString())
-                        ListItem(
-                            modifier = Modifier.clickable(enabled = playable) {
-                                vm.collapseSeries()
-                                onProgram(episode)
-                            },
-                            leadingContent = {
-                                Surface(shape = RoundedCornerShape(6.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
-                                    AsyncImage(
-                                        model = episode.recordedThumbnailModel(epUrl),
-                                        contentDescription = null,
-                                        modifier = Modifier.size(92.dp, 52.dp).clip(RoundedCornerShape(6.dp)),
-                                        contentScale = ContentScale.Crop,
-                                    )
-                                }
-                            },
-                            headlineContent = {
-                                DecoratedProgramText(
-                                    episode.subtitle?.takeIf { it.isNotBlank() } ?: episode.title,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis,
+        val currentSeason = state.selectedSeasonId == state.currentSeasonId
+        var rememberedDetailsHeight by remember { mutableStateOf(0.dp) }
+        val maxRows = remember(seriesByWeekday) { seriesByWeekday.maxOfOrNull { it.size } ?: 0 }
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            val panelWidth = (maxWidth - 16.dp).coerceIn(280.dp, 520.dp)
+            val defaultFooterHeight = if (maxWidth < 600.dp) maxHeight * 0.70f else (maxHeight * 0.52f).coerceIn(440.dp, 620.dp)
+            val footerHeight = maxOf(defaultFooterHeight, rememberedDetailsHeight)
+            Column(
+                Modifier
+                    .fillMaxSize()
+                    .verticalScroll(verticalScroll)
+                    .horizontalScroll(horizontalScroll)
+                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    weekdays.forEachIndexed { dayIndex, dayLabel ->
+                        val daySeries = seriesByWeekday.getOrElse(dayIndex) { emptyList() }
+                        val dayColor = OnAirWeekdayColors[dayIndex % OnAirWeekdayColors.size]
+                        Surface(
+                            modifier = Modifier.width(164.dp),
+                            shape = RoundedCornerShape(8.dp),
+                            color = dayColor,
+                        ) {
+                            Row(
+                                Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 7.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    dayLabel,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color.White,
+                                    modifier = Modifier.weight(1f),
                                 )
-                            },
-                            supportingContent = {
-                                Text(mobileTime(episode.startTime), style = MaterialTheme.typography.bodySmall)
-                            },
-                            trailingContent = {
-                                if (playable) Icon(Icons.Outlined.PlayArrow, null, tint = MaterialTheme.colorScheme.primary)
-                            },
-                        )
+                                Text(
+                                    stringResource(R.string.onair_item_count, daySeries.size),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Medium,
+                                    color = Color.White.copy(alpha = 0.95f),
+                                    modifier = Modifier
+                                        .background(Color.Black.copy(alpha = 0.22f), RoundedCornerShape(4.dp))
+                                        .padding(horizontal = 6.dp, vertical = 2.dp),
+                                )
+                            }
+                        }
                     }
                 }
+                for (rowIndex in 0 until maxRows) {
+                    val rowSeries = List(weekdays.size) { dayIndex ->
+                        seriesByWeekday.getOrElse(dayIndex) { emptyList() }.getOrNull(rowIndex)
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        rowSeries.forEach { series ->
+                            if (series != null) {
+                                Box(Modifier.width(164.dp)) {
+                                    OnAirWebStyleCard(
+                                        series = series,
+                                        isSelected = expanded?.seriesId == series.id,
+                                        isAttention = currentSeason && isOnAirSeriesInAttentionWindow(series, nowJst),
+                                        caps = caps,
+                                        ip = ip,
+                                        port = port,
+                                        stationMap = stationMap,
+                                        logos = logos,
+                                        onClick = {
+                                            if (expanded?.seriesId == series.id) vm.collapseSeries() else vm.expandSeries(series.id)
+                                        },
+                                    )
+                                }
+                            } else {
+                                Spacer(Modifier.width(164.dp))
+                            }
+                        }
+                    }
+                    val expandedInRow = expanded?.takeIf { exp -> rowSeries.any { it?.id == exp.seriesId } }
+                    if (expandedInRow != null) {
+                        val selectedSeries = rowSeries.firstOrNull { it?.id == expandedInRow.seriesId }
+                        Surface(
+                            modifier = Modifier
+                                .offset { IntOffset(horizontalScroll.value, 0) }
+                                .width(panelWidth)
+                                .heightIn(min = rememberedDetailsHeight.coerceAtLeast(320.dp))
+                                .onGloballyPositioned { coords ->
+                                    val measured = with(density) { coords.size.height.toDp() }
+                                    if (measured > rememberedDetailsHeight) rememberedDetailsHeight = measured
+                                },
+                            shape = RoundedCornerShape(10.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainer,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                        ) {
+                            Column(
+                                Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                Row(
+                                    Modifier.fillMaxWidth().padding(start = 14.dp, end = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    DecoratedProgramText(
+                                        text = selectedSeries?.title ?: expandedInRow.summary?.title.orEmpty(),
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    IconButton(onClick = vm::collapseSeries, modifier = Modifier.size(34.dp)) {
+                                        Icon(Icons.Outlined.Close, stringResource(R.string.components_close), Modifier.size(18.dp))
+                                    }
+                                }
+                                val desc = expandedInRow.summary?.description.orEmpty()
+                                if (desc.isNotBlank()) {
+                                    Text(
+                                        desc,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 3,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 2.dp),
+                                    )
+                                }
+                                when (val status = expandedInRow.programsStatus) {
+                                    is OnAirLoadState.Error -> MobileError(status.message, vm::retryPrograms)
+                                    OnAirLoadState.Loading -> LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 14.dp))
+                                    else -> Unit
+                                }
+                                if (expandedInRow.programsStatus !is OnAirLoadState.Loading && expandedInRow.programs.isEmpty()) {
+                                    Text(
+                                        stringResource(R.string.mobile_empty),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                                    )
+                                }
+                                expandedInRow.programs.forEach { episode ->
+                                    val playable = episode.isPlayableForBrowse()
+                                    val epUrl = episode.directThumbnailUrl ?: episode.apiThumbnailUrl
+                                        ?: UrlBuilder.getThumbnailUrl(caps.backend, ip, port, episode.id.toString())
+                                    ListItem(
+                                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                                        modifier = Modifier.clickable(enabled = playable) { onProgram(episode) },
+                                        leadingContent = {
+                                            Surface(shape = RoundedCornerShape(6.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
+                                                AsyncImage(
+                                                    model = episode.recordedThumbnailModel(epUrl),
+                                                    contentDescription = null,
+                                                    modifier = Modifier.size(92.dp, 52.dp).clip(RoundedCornerShape(6.dp)),
+                                                    contentScale = ContentScale.Crop,
+                                                )
+                                            }
+                                        },
+                                        headlineContent = {
+                                            DecoratedProgramText(
+                                                episode.subtitle?.takeIf { it.isNotBlank() } ?: episode.title,
+                                                maxLines = 2,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
+                                        },
+                                        supportingContent = {
+                                            Text(mobileTime(episode.startTime), style = MaterialTheme.typography.bodySmall)
+                                        },
+                                        trailingContent = {
+                                            if (playable) Icon(Icons.Outlined.PlayArrow, null, tint = MaterialTheme.colorScheme.primary)
+                                        },
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+                // Match Web .on-air-details-footer: preserve scroll extent when collapsing/switching panels.
+                Spacer(Modifier.height(footerHeight))
             }
         }
     }
@@ -284,6 +341,7 @@ internal fun MobileOnAirScreen(
 private fun OnAirWebStyleCard(
     series: OnAirSeries,
     isSelected: Boolean,
+    isAttention: Boolean,
     caps: BackendCapabilities,
     ip: String,
     port: String,
@@ -292,55 +350,74 @@ private fun OnAirWebStyleCard(
     onClick: () -> Unit,
 ) {
     val thumbUrls = remember(series.thumbnailRecordedProgramIds, caps.backend, ip, port) {
-        series.thumbnailRecordedProgramIds.take(4).map { id ->
+        series.thumbnailRecordedProgramIds.take(3).map { id ->
             UrlBuilder.getThumbnailUrl(caps.backend, ip, port, id.toString())
         }
     }
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(10.dp),
+        shape = RoundedCornerShape(8.dp),
         color = MaterialTheme.colorScheme.surfaceVariant,
         border = BorderStroke(
-            width = if (isSelected) 2.dp else 0.5.dp,
-            color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
+            width = if (isSelected || isAttention) 2.dp else 0.5.dp,
+            color = when {
+                isSelected -> MaterialTheme.colorScheme.primary
+                isAttention -> MaterialTheme.colorScheme.primary.copy(alpha = 0.78f)
+                else -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+            },
         ),
     ) {
-        Box(Modifier.fillMaxWidth().aspectRatio(16f / 11f)) {
+        Box(Modifier.fillMaxWidth().aspectRatio(16f / 10f)) {
+            // Layered stacked thumbnails matching Web .on-air-card__thumbnails (--1 / --2 / --3)
             when (thumbUrls.size) {
                 0 -> Unit
                 1 -> AsyncImage(thumbUrls[0], null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                2, 3 -> Row(Modifier.fillMaxSize()) {
-                    AsyncImage(thumbUrls[0], null, Modifier.weight(1f).fillMaxHeight(), contentScale = ContentScale.Crop)
-                    AsyncImage(thumbUrls[1], null, Modifier.weight(1f).fillMaxHeight(), contentScale = ContentScale.Crop)
-                }
-                else -> Column(Modifier.fillMaxSize()) {
-                    Row(Modifier.weight(1f).fillMaxWidth()) {
-                        AsyncImage(thumbUrls[0], null, Modifier.weight(1f).fillMaxHeight(), contentScale = ContentScale.Crop)
-                        AsyncImage(thumbUrls[1], null, Modifier.weight(1f).fillMaxHeight(), contentScale = ContentScale.Crop)
+                else -> {
+                    if (thumbUrls.size >= 3) {
+                        AsyncImage(
+                            thumbUrls[2], null,
+                            Modifier.fillMaxSize(0.94f).align(Alignment.TopStart).offset(x = (-4).dp).clip(RoundedCornerShape(7.dp)),
+                            contentScale = ContentScale.Crop,
+                        )
                     }
-                    Row(Modifier.weight(1f).fillMaxWidth()) {
-                        AsyncImage(thumbUrls[2], null, Modifier.weight(1f).fillMaxHeight(), contentScale = ContentScale.Crop)
-                        AsyncImage(thumbUrls[3], null, Modifier.weight(1f).fillMaxHeight(), contentScale = ContentScale.Crop)
-                    }
+                    AsyncImage(
+                        thumbUrls[1], null,
+                        Modifier.fillMaxSize(0.94f).align(Alignment.TopStart).offset(x = 3.dp, y = 3.dp).clip(RoundedCornerShape(7.dp)),
+                        contentScale = ContentScale.Crop,
+                    )
+                    AsyncImage(
+                        thumbUrls[0], null,
+                        Modifier.fillMaxSize(0.94f).align(Alignment.BottomEnd).clip(RoundedCornerShape(7.dp)),
+                        contentScale = ContentScale.Crop,
+                    )
                 }
             }
             Box(
                 Modifier.fillMaxSize().background(
-                    Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.18f), Color.Black.copy(alpha = 0.84f)))
+                    Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.08f), Color.Black.copy(alpha = 0.88f)))
                 )
             )
+            if (isAttention) {
+                Box(
+                    Modifier
+                        .align(Alignment.TopCenter)
+                        .fillMaxWidth()
+                        .height(3.dp)
+                        .background(MaterialTheme.colorScheme.primary)
+                )
+            }
             // Top-right broadcast time matching Web .on-air-card__time
             Surface(
                 shape = RoundedCornerShape(4.dp),
-                color = Color.Black.copy(alpha = 0.62f),
+                color = if (isAttention) MaterialTheme.colorScheme.primary.copy(alpha = 0.92f) else Color.Black.copy(alpha = 0.58f),
                 modifier = Modifier.align(Alignment.TopEnd).padding(6.dp),
             ) {
                 Text(
                     series.broadcastTime,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
                     color = Color.White,
-                    modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp),
+                    modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp),
                 )
             }
             // Bottom title + episode status + channel logos matching Web .on-air-card__body
@@ -359,19 +436,17 @@ private fun OnAirWebStyleCard(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
+                    val hasWarning = series.missingEpisodesCount > 0 || series.partiallyRecordedEpisodesCount > 0
                     val statusText = buildString {
-                        append(if (series.recordedEpisodesCount > 0) "${series.recordedEpisodesCount}話" else "話数なし")
-                        if (series.missingEpisodesCount > 0) append("・${series.missingEpisodesCount}未")
-                        if (series.partiallyRecordedEpisodesCount > 0) append("・${series.partiallyRecordedEpisodesCount}部")
+                        append(if (series.recordedEpisodesCount > 0) "${series.recordedEpisodesCount}話" else "話数情報なし")
+                        if (series.missingEpisodesCount > 0) append("・${series.missingEpisodesCount}話未録画")
+                        if (series.partiallyRecordedEpisodesCount > 0) append("・${series.partiallyRecordedEpisodesCount}話部分録画")
                     }
                     Text(
                         statusText,
                         fontSize = 9.5.sp,
-                        color = if (series.missingEpisodesCount > 0 || series.partiallyRecordedEpisodesCount > 0) {
-                            Color(0xFFFFB74D)
-                        } else {
-                            Color.White.copy(alpha = 0.86f)
-                        },
+                        fontWeight = if (hasWarning) FontWeight.Bold else FontWeight.Normal,
+                        color = if (hasWarning) OnAirWarningColor else Color.White.copy(alpha = 0.86f),
                         modifier = Modifier.weight(1f),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
