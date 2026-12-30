@@ -1316,7 +1316,10 @@ private fun RadialChannelTrigger(
     val onAccent = if (accent.luminance() > 0.55f) Color(0xFF141414) else Color.White
     // Short dwell-time guard (140ms) for the inner broadcast-wave ring so fast pass-through swipes don't misfire,
     // while intentional hovering anywhere in the inner band switches reliably.
-    var pendingHoverGroup by remember(isOpen) { mutableStateOf<String?>(null) }
+    var pendingHoverGroup by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(isOpen) {
+        if (!isOpen) pendingHoverGroup = null
+    }
     LaunchedEffect(pendingHoverGroup, isOpen) {
         val target = pendingHoverGroup
         if (isOpen && target != null && target != activeGroup?.name) {
