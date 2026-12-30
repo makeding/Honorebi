@@ -50,6 +50,8 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -189,7 +191,19 @@ internal fun MobilePlayerControls(
     var hudFraction by remember { mutableFloatStateOf(0f) }
     val context = LocalContext.current
     val activity = LocalActivity.current
+    val density = LocalDensity.current
+    val layoutDirection = LocalLayoutDirection.current
     val audioManager = remember(context) { context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager }
+    // Safe gesture inset margins matching Android's system navigation/notification edge zones.
+    val systemGestureInsets = WindowInsets.systemGestures.asPaddingValues()
+    val edgeLeftPx = with(density) { maxOf(systemGestureInsets.calculateLeftPadding(layoutDirection), 28.dp).toPx() }
+    val edgeRightPx = with(density) { maxOf(systemGestureInsets.calculateRightPadding(layoutDirection), 28.dp).toPx() }
+    val edgeTopPx = with(density) { maxOf(systemGestureInsets.calculateTopPadding(), 28.dp).toPx() }
+    val edgeBottomPx = with(density) { maxOf(systemGestureInsets.calculateBottomPadding(), 28.dp).toPx() }
+    val currentEdgeLeft by rememberUpdatedState(edgeLeftPx)
+    val currentEdgeRight by rememberUpdatedState(edgeRightPx)
+    val currentEdgeTop by rememberUpdatedState(edgeTopPx)
+    val currentEdgeBottom by rememberUpdatedState(edgeBottomPx)
     LaunchedEffect(visible, playing, buffering, dragging, menu, interaction, mode.mini, mode.fullScreen) {
         if (visible && playing && !buffering && !dragging && !menu) {
             delay(3000)
@@ -248,10 +262,16 @@ internal fun MobilePlayerControls(
                         if (currentMode.mini) currentMode.expand()
                         else skipNow(point.x >= size.width / 2)
                     },
-                    onPress = {
+                    onPress = { offset ->
+                        val inEdge = !currentMode.mini && (
+                            offset.x < currentEdgeLeft ||
+                                offset.x > size.width - currentEdgeRight ||
+                                offset.y < currentEdgeTop ||
+                                offset.y > size.height - currentEdgeBottom
+                            )
                         val setter = currentChangeSpeed
                         val base = currentSpeed
-                        if (!mode.mini && canSeek && setter != null && base != null) {
+                        if (!inEdge && !mode.mini && canSeek && setter != null && base != null) {
                             coroutineScope {
                                 val boostJob = launch {
                                     delay(380L)
@@ -281,7 +301,7 @@ internal fun MobilePlayerControls(
                 var totalX = 0f
                 var totalY = 0f
                 var startX = 0f
-                // 0 = undecided, 1 = horizontal seek, 2 = vertical minimize/mini, 3 = brightness, 4 = volume
+                // -1 = ignored (system edge zone), 0 = undecided, 1 = horizontal seek, 2 = vertical minimize/mini, 3 = brightness, 4 = volume
                 var gestureKind = 0
                 var seekOriginMs = 0L
                 var startBrightness = 0.5f
@@ -292,10 +312,17 @@ internal fun MobilePlayerControls(
                         totalX = 0f
                         totalY = 0f
                         startX = offset.x
-                        gestureKind = 0
+                        val inSystemEdge = !currentMode.mini && (
+                            offset.x < currentEdgeLeft ||
+                                offset.x > size.width - currentEdgeRight ||
+                                offset.y < currentEdgeTop ||
+                                offset.y > size.height - currentEdgeBottom
+                            )
+                        gestureKind = if (inSystemEdge) -1 else 0
                         velocity.resetTracking()
                     },
                     onDrag = { change, dragAmount ->
+                        if (gestureKind == -1) return@detectDragGestures
                         if (currentMode.mini) {
                             currentMode.onMiniDrag(dragAmount.x, dragAmount.y)
                             return@detectDragGestures
