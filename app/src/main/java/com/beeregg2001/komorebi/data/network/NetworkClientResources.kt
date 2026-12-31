@@ -14,4 +14,6 @@ internal fun purposeScopedHttpClient(
     .connectionPool(connectionPool)
     .apply(LocalNetworkTls::configure)
     .apply(configure)
+    .addInterceptor(moe.huggy.honorebi.data.honolink.HonoLinkRoute)
+    .addNetworkInterceptor(moe.huggy.honorebi.data.honolink.HonoLinkRoute.directConnection)
     .build()

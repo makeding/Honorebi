@@ -99,6 +99,8 @@ class SettingsViewModel @Inject constructor(
     @Named("access") private val accessOkHttpClient: OkHttpClient,
 ) : ViewModel() {
 
+    @Inject internal lateinit var honoLink: moe.huggy.honorebi.data.honolink.HonoLinkClient
+
     internal val actions = SettingsActions(settingsRepository)
     internal val cloudflareAccessConfiguration get() = settingsRepository.cloudflareAccessConfiguration
     internal val autoKaraokeMode get() = settingsRepository.jellyfinAudioAutoKaraokeMode

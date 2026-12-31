@@ -27,7 +27,8 @@ import javax.inject.Singleton
 import com.beeregg2001.komorebi.data.account.KomorebiAccount
 import com.beeregg2001.komorebi.data.profile.DEFAULT_OWNER_PROFILE_ID
 
-data class HonomiSession(val origin: String, val token: String, val userId: Int, val userName: String)
+@androidx.annotation.Keep
+data class HonomiSession(val origin: String, val token: String, val userId: Int, val userName: String, val honoLink: String? = null)
 
 @Singleton
 class HonomiSessionStore @Inject constructor(@ApplicationContext context: Context) {
@@ -227,6 +228,21 @@ class HonomiSessionStore @Inject constructor(@ApplicationContext context: Contex
             .remove(KEY_USER_NAME)
             .apply()
         null
+    }
+
+    internal fun sealBinding(token: String, binding: String): String {
+        val cipher = Cipher.getInstance(TRANSFORMATION)
+        cipher.init(Cipher.ENCRYPT_MODE, getOrCreateKey())
+        cipher.updateAAD(token.toByteArray())
+        return Base64.encodeToString(cipher.iv + cipher.doFinal(binding.toByteArray()), Base64.NO_WRAP)
+    }
+
+    internal fun openBinding(session: HonomiSession): String {
+        val bytes = Base64.decode(requireNotNull(session.honoLink), Base64.NO_WRAP)
+        val cipher = Cipher.getInstance(TRANSFORMATION)
+        cipher.init(Cipher.DECRYPT_MODE, getOrCreateKey(), GCMParameterSpec(128, bytes, 0, 12))
+        cipher.updateAAD(session.token.toByteArray())
+        return String(cipher.doFinal(bytes, 12, bytes.size - 12), Charsets.UTF_8)
     }
 
     private fun getOrCreateKey(): SecretKey {

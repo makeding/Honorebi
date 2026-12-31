@@ -86,6 +86,7 @@ internal fun BoxScope.SettingDialogsHost(
     }
 
     when (val state = controller.activeDialog) {
+        SettingDialogState.HonoLink -> moe.huggy.honorebi.ui.setting.HonoLinkDialog(viewModel, true, onCloseDialog)
         is SettingDialogState.HonomiLogout -> HonomiLogoutDialog(
             onConfirm = {
                 viewModel.logoutHonomi()

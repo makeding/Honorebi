@@ -5,6 +5,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.beeregg2001.komorebi.data.SettingsRepository
 import com.beeregg2001.komorebi.data.api.interceptor.CloudflareAccessInterceptor
 import com.beeregg2001.komorebi.di.NetworkModule
+import moe.huggy.honorebi.data.honolink.HonoLinkRoute
 import okhttp3.ConnectionPool
 import okhttp3.Interceptor
 import org.junit.Assert.assertEquals
@@ -34,9 +35,9 @@ class NetworkClientResourcesTest {
         assertSame(pool, api.connectionPool)
         assertSame(pool, image.connectionPool)
         assertNotSame(api.dispatcher, image.dispatcher)
-        assertEquals(listOf(apiPolicy), api.interceptors)
-        assertEquals(emptyList<Interceptor>(), image.interceptors)
-        assertEquals(listOf(imagePolicy), image.networkInterceptors)
+        assertEquals(listOf(apiPolicy, HonoLinkRoute), api.interceptors)
+        assertEquals(listOf(HonoLinkRoute), image.interceptors)
+        assertEquals(listOf(imagePolicy, HonoLinkRoute.directConnection), image.networkInterceptors)
         assertEquals(30_000, api.readTimeoutMillis)
     }
 
@@ -50,11 +51,10 @@ class NetworkClientResourcesTest {
         val access = NetworkModule.provideAccessOkHttpClient(settingsRepository, cloudflareAccess, pool)
         val image = NetworkModule.provideImageOkHttpClient(settingsRepository, cloudflareAccess, pool)
 
-        assertEquals(2, access.interceptors.size)
-        assertEquals(cloudflareAccess, access.interceptors.last())
-        assertEquals(listOf(cloudflareAccess), access.networkInterceptors)
-        assertEquals(1, image.interceptors.size)
-        assertEquals(listOf(cloudflareAccess), image.networkInterceptors)
+        assertEquals(listOf(cloudflareAccess, HonoLinkRoute), access.interceptors.drop(1))
+        assertEquals(listOf(cloudflareAccess, HonoLinkRoute.directConnection), access.networkInterceptors)
+        assertEquals(listOf(HonoLinkRoute), image.interceptors.drop(1))
+        assertEquals(listOf(cloudflareAccess, HonoLinkRoute.directConnection), image.networkInterceptors)
         assertSame(pool, access.connectionPool)
         assertSame(pool, image.connectionPool)
         assertNotSame(access.dispatcher, image.dispatcher)

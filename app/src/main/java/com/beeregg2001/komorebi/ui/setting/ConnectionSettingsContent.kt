@@ -34,6 +34,9 @@ fun ConnectionSettingsContent(
     prefs: SettingPreferences,
     honomiUserName: String?,
     onHonomiAccountClick: () -> Unit,
+    onHonoLink: () -> Unit,
+    honoLinkAvailable: Boolean,
+    honoLinkStatus: String = "",
     onAddSmbServer: () -> Unit,
     onSmbServerClick: (SmbServer) -> Unit,
     smbItemRs: List<FocusRequester>,
@@ -324,7 +327,11 @@ fun ConnectionSettingsContent(
                     val accountUp = if (!honomiUseSharedServer) headerFocus else itemRs[3]
                     row(4, if (honomiUserName == null) context.getString(R.string.setting_text_417181d1aebb) else context.getString(R.string.setting_text_33dedd9357ad),
                         honomiUserName ?: context.getString(R.string.setting_text_c9dfbb095c85), Icons.Default.AccountCircle,
-                        accountUp, FocusRequester.Cancel, action = onHonomiAccountClick)
+                        accountUp, if (honoLinkAvailable) itemRs[5] else FocusRequester.Cancel, action = onHonomiAccountClick)
+                    if (honoLinkAvailable) {
+                        row(5, "HonoLink", honoLinkStatus.ifBlank { stringResource(R.string.honolink_remote) }, Icons.Default.Link,
+                            itemRs[4], FocusRequester.Cancel, action = onHonoLink)
+                    }
                 }
             }
             if (detail == ConnectionSource.EDCB) {

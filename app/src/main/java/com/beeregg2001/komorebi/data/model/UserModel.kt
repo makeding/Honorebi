@@ -47,6 +47,7 @@ data class DeviceAuthCreateRequest(
 
 data class DeviceAuthTokenRequest(
     @com.google.gson.annotations.SerializedName("device_code") val deviceCode: String,
+    @com.google.gson.annotations.SerializedName("capabilities") val capabilities: List<String> = listOf("honolink"),
 )
 
 data class DeviceAuthRequest(

@@ -364,6 +364,8 @@ dependencies {
 
     // --- OkHttp ---
     implementation(libs.okhttp)
+    implementation("io.github.webrtc-sdk:android:150.7871.10")
+    implementation("org.bouncycastle:bcprov-jdk18on:1.85")
     implementation(libs.okhttp.sse)
 
     // --- Room (KSPへの移行を推奨) ---

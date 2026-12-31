@@ -1,0 +1,32 @@
+<resources>
+    <string name="honolink_upgrade">啟用 HonoLink</string>
+    <string name="honolink_upgrade_description">出門在外也能直接看家中的直播與錄影，無需設定路由器連接埠轉發。在家時仍會優先透過區域網路直連，連不上家中時才會自動透過 HonoLink 建立點對點連線（影片不經過中轉伺服器）。</string>
+    <string name="honolink_upgraded">已啟用 HonoLink！在家時仍會優先區域網路直連，外出時會自動切換為 HonoLink 連線。</string>
+    <string name="honolink_disabled">家中的 HonomiTV 尚未開啟 HonoLink。請管理員在網頁端的「設定 → アカウント → ログイン中の端末」中開啟後再試。</string>
+    <string name="honolink_lan_required">首次啟用 HonoLink 需要在家中的區域網路內完成，請先連上家中的 Wi-Fi 後再試。</string>
+    <string name="honolink_relogin">目前的登入資訊不支援 HonoLink，請重新登入 HonomiTV 後再啟用。</string>
+    <string name="honolink_remote">外出遠端觀看</string>
+    <string name="honolink_description">出門在外也能直接看家中的直播與錄影，無需設定路由器連接埠轉發。點選下方取得配對碼並於家中的 HonomiTV 確認後，兩端將建立點對點連線（影片不經過中轉伺服器）。</string>
+    <string name="honolink_resume">已與家中的 HonomiTV 完成配對。點選連線即可直接收看家中的直播與錄影（影片於兩端直傳，不經過中轉伺服器）。</string>
+    <string name="honolink_connecting">正在連線…</string>
+    <string name="honolink_pin">請在家中的 HonomiTV 網頁端開啟「設定 → アカウント → ログイン中の端末」，點選 HonoLink 並於 5 分鐘內輸入下方配對碼。</string>
+    <string name="honolink_check">請確認「%1$s」上顯示的驗證碼與下方完全一致，確認無誤後再點選允許。</string>
+    <string name="honolink_pending">等待另一台裝置確認…</string>
+    <string name="honolink_connected">已透過 HonoLink 與家中的 HonomiTV 建立直連，可以正常收看直播與錄影。</string>
+    <string name="honolink_identity">裝置身分驗證未通過，請確認配對的是同一台裝置並重試。</string>
+    <string name="honolink_offline">暫時聯絡不上家中的 HonomiTV，請確認家中伺服器在線且已開啟 HonoLink。</string>
+    <string name="honolink_failed">未能建立連線，目前的網路環境可能不支援直連，或配對碼已失效。請檢查網路後重試。</string>
+    <string name="honolink_connect">連線</string>
+    <string name="honolink_start">取得配對碼</string>
+    <string name="honolink_allow">允許</string>
+    <string name="honolink_disconnect">中斷連線</string>
+    <string name="honolink_status_connected">已連線</string>
+    <string name="honolink_status_paired">已配對</string>
+    <string name="honolink_status_ready">未連線</string>
+    <string name="honolink_pin_label">HonoLink 配對碼</string>
+    <string name="honolink_verify_label">驗證碼</string>
+    <string name="honolink_copy_pin">複製配對碼</string>
+    <string name="honolink_copied">已複製配對碼</string>
+    <string name="honolink_remaining">剩餘 %1$d:%2$02d</string>
+    <string name="honolink_disclaimer">HonoLink 是由 huggy 提供的免費服務，不保證服務可用性，且可能因網路環境不同而無法連線。服務可能在未事先通知的情況下變更、暫停或終止，huggy 不對使用本服務產生的任何問題或損失負責。</string>
+</resources>

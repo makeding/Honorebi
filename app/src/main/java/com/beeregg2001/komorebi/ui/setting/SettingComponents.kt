@@ -172,6 +172,7 @@ sealed class SettingDialogState {
     object ScreensaverWebSetup : SettingDialogState()
     object DeviceCapabilities : SettingDialogState()
     object HonomiLogin : SettingDialogState()
+    object HonoLink : SettingDialogState()
     object HonomiLogout : SettingDialogState()
     object DefaultHomeGuide : SettingDialogState()
     object NoSignalStylePreview : SettingDialogState()

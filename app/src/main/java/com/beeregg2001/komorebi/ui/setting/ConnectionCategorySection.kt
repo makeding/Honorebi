@@ -23,6 +23,7 @@ import com.beeregg2001.komorebi.viewmodel.ProfileUiState
 import com.beeregg2001.komorebi.viewmodel.ProfileViewModel
 import com.beeregg2001.komorebi.viewmodel.SettingsViewModel
 import kotlinx.coroutines.launch
+import moe.huggy.honorebi.data.honolink.LinkState
 
 @Composable
 internal fun ColumnScope.ConnectionCategorySection(
@@ -42,6 +43,14 @@ internal fun ColumnScope.ConnectionCategorySection(
     val context = LocalContext.current
     val showToast = LocalShowToast.current
     val focusRequesters = controller.focusRequesters
+    val honomiSession by viewModel.honomiSession.collectAsStateWithLifecycle()
+    val honoLinkState by viewModel.honoLink.state.collectAsStateWithLifecycle()
+    val honoLinkStatus = when {
+        honoLinkState == LinkState.Connected -> context.getString(R.string.honolink_status_connected)
+        honomiSession?.honoLink != null ->
+            context.getString(R.string.honolink_status_paired) + " · " + context.getString(R.string.honolink_remote)
+        else -> context.getString(R.string.honolink_remote)
+    }
     val cloudflareAccessConfig by viewModel.cloudflareAccessConfiguration.collectAsStateWithLifecycle()
     val availableHeaderProfiles = remember(cloudflareAccessConfig) {
         cloudflareAccessConfig.headerProfiles?.settings?.profiles.orEmpty()
@@ -101,6 +110,9 @@ internal fun ColumnScope.ConnectionCategorySection(
             }
         },
         honomiUserName = honomiUserName,
+        onHonoLink = { controller.activeDialog = SettingDialogState.HonoLink },
+        honoLinkAvailable = !activeProfile.isGuest,
+        honoLinkStatus = honoLinkStatus,
         onHonomiAccountClick = onHonomiAccountClick,
         onAddSmbServer = { controller.activeDialog = SettingDialogState.SmbSetup(null) },
         onSmbServerClick = { controller.activeDialog = SettingDialogState.SmbAction(it) },

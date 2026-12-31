@@ -1,0 +1,32 @@
+<resources>
+    <string name="honolink_upgrade">Enable HonoLink</string>
+    <string name="honolink_upgrade_description">Watch live TV and recordings from your home HonomiTV while away—no router port forwarding needed. Direct home network access is always preferred; HonoLink steps in automatically only when you\'re away, streaming video directly between your devices.</string>
+    <string name="honolink_upgraded">HonoLink is now enabled! Direct home network access remains preferred at home, and HonoLink will take over automatically when you\'re away.</string>
+    <string name="honolink_disabled">HonoLink is turned off on your home HonomiTV. Ask an administrator to enable it under Settings → Account → Signed-in devices.</string>
+    <string name="honolink_lan_required">Please connect to your home network first to enable HonoLink for the first time.</string>
+    <string name="honolink_relogin">Your current sign-in needs to be refreshed. Please sign in to HonomiTV again to enable HonoLink.</string>
+    <string name="honolink_remote">Watch away from home</string>
+    <string name="honolink_description">Watch live TV and recordings from your home HonomiTV while away—no router port forwarding needed. Generate a PIN below and approve it on your home HonomiTV to establish a direct peer-to-peer connection (video never passes through a relay server).</string>
+    <string name="honolink_resume">Paired with your home HonomiTV. Tap Connect to stream live TV and recordings directly between your devices.</string>
+    <string name="honolink_connecting">Connecting…</string>
+    <string name="honolink_pin">On your home HonomiTV, open Settings → Account → Signed-in devices, choose HonoLink, and enter this PIN within 5 minutes.</string>
+    <string name="honolink_check">Confirm that %1$s shows the exact same verification code below before allowing.</string>
+    <string name="honolink_pending">Waiting for approval on the other device…</string>
+    <string name="honolink_connected">Connected to your home HonomiTV via HonoLink. You can now watch live TV and recordings.</string>
+    <string name="honolink_identity">Device verification failed. Make sure you are pairing the right device and try again.</string>
+    <string name="honolink_offline">Your home HonomiTV appears offline. Check that the server is running and HonoLink is enabled.</string>
+    <string name="honolink_failed">Could not connect. Your network may block direct connections, or the PIN may have expired. Please try again.</string>
+    <string name="honolink_connect">Connect</string>
+    <string name="honolink_start">Get PIN</string>
+    <string name="honolink_allow">Allow</string>
+    <string name="honolink_disconnect">Disconnect</string>
+    <string name="honolink_status_connected">Connected</string>
+    <string name="honolink_status_paired">Paired</string>
+    <string name="honolink_status_ready">Not connected</string>
+    <string name="honolink_pin_label">HonoLink PIN</string>
+    <string name="honolink_verify_label">Verification code</string>
+    <string name="honolink_copy_pin">Copy PIN</string>
+    <string name="honolink_copied">PIN copied</string>
+    <string name="honolink_remaining">%1$d:%2$02d left</string>
+    <string name="honolink_disclaimer">HonoLink is a free service provided by huggy with no warranty of availability or connectivity, as connections may fail depending on your network environment. The service may be changed or discontinued without prior notice, and huggy assumes no liability for its use.</string>
+</resources>

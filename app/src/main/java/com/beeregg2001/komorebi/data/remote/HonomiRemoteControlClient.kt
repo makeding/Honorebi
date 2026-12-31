@@ -9,6 +9,7 @@ import android.graphics.BitmapFactory
 import android.media.AudioManager
 import android.os.Build
 import com.beeregg2001.komorebi.data.auth.honomiDeviceName
+import moe.huggy.honorebi.data.honolink.HonoLinkRoute
 import android.util.Base64
 import androidx.media3.common.util.Log
 import com.beeregg2001.komorebi.data.auth.HonomiAuthRepository
@@ -221,6 +222,7 @@ class HonomiRemoteControlClient @Inject constructor(
     private val settingsRepository: SettingsRepository,
     private val honomiAuthRepository: HonomiAuthRepository,
     private val profileRepository: ProfileRepository,
+    private val honoLink: dagger.Lazy<moe.huggy.honorebi.data.honolink.HonoLinkClient>,
 ) {
     private val webSocketClient = okHttpClient.newBuilder()
         .followRedirects(false)
@@ -568,12 +570,18 @@ class HonomiRemoteControlClient @Inject constructor(
             combine(
                 honomiAuthRepository.session,
                 profileRepository.isProfileGateLocked,
-            ) { session, isLocked ->
-                session to isLocked
+                HonoLinkRoute.active,
+            ) { session, isLocked, remote ->
+                Triple(session, isLocked, remote)
             }
                 .distinctUntilChanged()
-                .collectLatest { (session, isLocked) ->
+                .collectLatest { (session, isLocked, remote) ->
                     if (isLocked || session == null) return@collectLatest
+                    val viaLink = remote?.takeIf { it.session == session }
+                    if (viaLink == null && session.origin.endsWith(".honolink.invalid:7000")) {
+                        if (session.honoLink != null) honoLink.get().connectAutomatically(session)
+                        return@collectLatest
+                    }
                     while (currentCoroutineContext().isActive) {
                         try {
                             val deviceId = withContext(Dispatchers.IO) {
@@ -591,7 +599,7 @@ class HonomiRemoteControlClient @Inject constructor(
                                 .url(url)
                                 .header("Authorization", "Bearer ${session.token}")
                                 .build()
-                            val webSocket = webSocketClient.newWebSocket(request, object : WebSocketListener() {
+                            val listener = object : WebSocketListener() {
                                 override fun onOpen(webSocket: WebSocket, response: Response) {
                                     synchronized(stateLock) {
                                         activeWebSocket = webSocket
@@ -635,10 +643,14 @@ class HonomiRemoteControlClient @Inject constructor(
                                 }
 
                                 override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
+                                    if (viaLink == null && session.honoLink != null && response == null && HonoLinkRoute.unavailable(t)) {
+                                        scope.launch(Dispatchers.IO) { honoLink.get().connectAutomatically(session) }
+                                    }
                                     Log.w(TAG, "Remote control connection failed; reconnecting.", t)
                                     completed.complete(Unit)
                                 }
-                            })
+                            }
+                            val webSocket = viaLink?.socket(request, listener) ?: webSocketClient.newWebSocket(request, listener)
                             try {
                                 completed.await()
                             } finally {

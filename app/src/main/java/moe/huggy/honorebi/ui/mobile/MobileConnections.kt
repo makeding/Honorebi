@@ -43,6 +43,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import moe.huggy.honorebi.data.honolink.LinkState
 import java.util.UUID
 
 private val HEADER_PROFILE_BACKEND_OPTIONS = listOf(
@@ -987,11 +988,13 @@ internal fun MobileAccountRows(
     onConfigureServer: () -> Unit,
 ) {
     val honomi by settings.honomiSession.collectAsStateWithLifecycle()
+    val honoLinkState by settings.honoLink.state.collectAsStateWithLifecycle()
     val address by settings.konomiIp.collectAsStateWithLifecycle()
     val jellyfin by settings.jellyfinSettings.collectAsStateWithLifecycle()
     val hasHonomi = address.isNotBlank() && address != ConnectionSourcePolicy.KONOMI_PLACEHOLDER
     var pairing by remember { mutableStateOf(false) }
     var jellyfinOpen by remember { mutableStateOf(false) }
+    var showLink by remember { mutableStateOf(false) }
     var logout by remember { mutableStateOf(false) }
 
     MobileGroupedNavRow(
@@ -1010,6 +1013,22 @@ internal fun MobileAccountRows(
         },
     )
     MobileCardDivider()
+    if (!profile.isGuest) {
+        val honoLinkSupporting = when {
+            honoLinkState == LinkState.Connected -> stringResource(R.string.honolink_status_connected)
+            honomi?.honoLink != null ->
+                stringResource(R.string.honolink_status_paired) + " · " + stringResource(R.string.honolink_remote)
+            else -> stringResource(R.string.honolink_remote)
+        }
+        MobileGroupedNavRow(
+            icon = Icons.Outlined.Link,
+            label = "HonoLink",
+            supporting = honoLinkSupporting,
+            onClick = { showLink = true },
+        )
+        MobileCardDivider()
+        if (showLink) moe.huggy.honorebi.ui.setting.HonoLinkDialog(settings, false) { showLink = false }
+    }
     MobileGroupedNavRow(
         icon = Icons.Outlined.VideoLibrary,
         label = stringResource(R.string.profile_service_jellyfin),
