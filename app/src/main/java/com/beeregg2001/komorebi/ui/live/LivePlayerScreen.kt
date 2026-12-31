@@ -53,6 +53,7 @@ import com.beeregg2001.komorebi.viewmodel.*
 import com.beeregg2001.komorebi.common.safeRequestFocus
 import com.beeregg2001.komorebi.common.safeRequestFocusWithRetry
 import com.beeregg2001.komorebi.ui.focus.awaitNextFrame
+import com.beeregg2001.komorebi.data.jikkyo.isKouhakuSimulcast
 import com.beeregg2001.komorebi.data.model.AudioMode
 import com.beeregg2001.komorebi.data.model.Channel
 import com.beeregg2001.komorebi.data.model.RecordedProgram
@@ -704,6 +705,9 @@ fun LivePlayerScreen(
         onShowToast = onShowToast,
     )
 
+    LaunchedEffect(currentChannelItem.id, currentChannelItem.isKouhakuSimulcast) {
+        liveSession.updateJikkyoProgram(currentChannelItem)
+    }
     val runLiveComments = isCommentEnabled && isHeavyUiReady && ps.isPlayerPlaying &&
         !ps.isDualDisplayMode
     LiveDanmakuEffect(

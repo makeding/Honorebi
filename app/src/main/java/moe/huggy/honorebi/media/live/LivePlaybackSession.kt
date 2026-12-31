@@ -21,6 +21,7 @@ import com.beeregg2001.komorebi.R
 import com.beeregg2001.komorebi.common.UrlBuilder
 import com.beeregg2001.komorebi.data.SettingsRepository
 import com.beeregg2001.komorebi.data.model.BackendConfig
+import com.beeregg2001.komorebi.data.jikkyo.isKouhakuSimulcast
 import com.beeregg2001.komorebi.data.model.Channel
 import com.beeregg2001.komorebi.data.model.StreamQuality
 import com.beeregg2001.komorebi.data.model.StreamSource
@@ -123,6 +124,16 @@ class LivePlaybackSession internal constructor(
     val shouldCropLogo: StateFlow<Boolean> = _shouldCropLogo.asStateFlow()
 
     val liveComments: SharedFlow<LiveComment> = liveJikkyoManager.liveComments
+    private var jikkyoProgram: Pair<LiveChannelSessionToken, Boolean>? = null
+
+    // 同じ選局のまま紅白が始まったときと終わったときは、映像を維持して実況だけを切り替える。
+    fun updateJikkyoProgram(channel: Channel) {
+        val (token, wasKouhaku) = jikkyoProgram ?: return
+        if (channel.id != token.channelId || !channelSessions.isCurrent(token)) return
+        if (wasKouhaku == channel.isKouhakuSimulcast) return
+        jikkyoProgram = token to channel.isKouhakuSimulcast
+        liveJikkyoManager.startJikkyo(channel, mainCoordinator.currentSource, token, channelSessions::isCurrent)
+    }
 
     suspend fun postLiveComment(
         text: String,
@@ -188,7 +199,10 @@ class LivePlaybackSession internal constructor(
             onBeforeStop = {
                 historySessionCoordinator.save(mainCoordinator.currentSource, final = true)
             },
-            onAfterStop = { liveJikkyoManager.stopJikkyo() },
+            onAfterStop = {
+                jikkyoProgram = null
+                liveJikkyoManager.stopJikkyo()
+            },
             onChannelRequested = { channel, token, preserveExistingPlayback ->
                 if (!preserveExistingPlayback) {
                     dataBroadcastingStore.beginSession(channel.id)
@@ -207,6 +221,7 @@ class LivePlaybackSession internal constructor(
             },
             onPlaybackStarted = { channel, source, token ->
                 if (!channel.isJellyfin) {
+                    jikkyoProgram = token to channel.isKouhakuSimulcast
                     liveJikkyoManager.startJikkyo(channel, source, token, channelSessions::isCurrent)
                 }
             },

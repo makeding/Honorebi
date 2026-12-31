@@ -4,6 +4,7 @@ import android.content.Context
 import com.beeregg2001.komorebi.common.UrlBuilder
 import com.beeregg2001.komorebi.data.SettingsRepository
 import com.beeregg2001.komorebi.data.jikkyo.JikkyoClient
+import com.beeregg2001.komorebi.data.jikkyo.isKouhakuSimulcast
 import com.beeregg2001.komorebi.data.model.BackendConfig
 import com.beeregg2001.komorebi.data.model.Channel
 import com.beeregg2001.komorebi.data.model.StreamSource
@@ -122,7 +123,7 @@ class LiveJikkyoManager @Inject constructor(
 
                 val client = JikkyoClient(watchUrl)
                 val assigned = synchronized(sessionLock) {
-                    if (currentToken != token || !isCurrent(token)) false else {
+                    if (jikkyoStartJob !== coroutineContext[Job] || currentToken != token || !isCurrent(token)) false else {
                         jikkyoClient = client
                         true
                     }
@@ -188,6 +189,10 @@ class LiveJikkyoManager @Inject constructor(
     }
 
     private suspend fun getJikkyoWatchSessionUrl(channel: Channel, source: StreamSource?): String? {
+        // バックエンドの実況表にかかわらず、紅白のコメント送受信は総合の同じ部屋に集める。
+        if (channel.isKouhakuSimulcast) {
+            return "wss://nx-jikkyo.tsukumijima.net/api/v1/channels/jk1/ws/watch"
+        }
         if (source == StreamSource.KONOMITV) {
             val config = settingsRepository.getBackendConfig(source) as? BackendConfig.KonomiTv
             if (config == null) return null

@@ -69,6 +69,7 @@ import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import com.beeregg2001.komorebi.data.TifNoSignalAccentColor
 import com.beeregg2001.komorebi.data.TifNoSignalStyle
+import com.beeregg2001.komorebi.data.jikkyo.isKouhakuSimulcast
 import com.beeregg2001.komorebi.data.model.Channel
 import com.beeregg2001.komorebi.data.repository.tif.TifInput
 import com.beeregg2001.komorebi.ui.home.DigitalClock
@@ -381,7 +382,7 @@ fun TifLivePlayerScreen(
     var commentToken by remember { mutableStateOf<LiveChannelSessionToken?>(null) }
     val danmakuView = remember { mutableStateOf<DanmakuViewHandle?>(null) }
     val hasTunerChannel = channel.id.startsWith("tif:channel:")
-    DisposableEffect(channel.id, isStarted, hasTunerChannel) {
+    DisposableEffect(channel.id, isStarted, hasTunerChannel, channel.isKouhakuSimulcast) {
         if (isStarted && hasTunerChannel) commentToken = jikkyoViewModel.start(channel)
         onDispose {
             jikkyoViewModel.stop()

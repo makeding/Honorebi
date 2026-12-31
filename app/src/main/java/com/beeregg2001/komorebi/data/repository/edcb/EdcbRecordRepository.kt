@@ -635,7 +635,7 @@ class EdcbRecordRepository @Inject constructor(
                     return@withContext Result.failure(Exception(context.getString(R.string.edcb_record_invalid)))
                 }
 
-                val jikkyoId = liveRepository.getJikkyoId(info.onid, info.sid)
+                val jikkyoId = liveRepository.getJikkyoId(info.onid, info.sid, info.title)
                     ?: return@withContext Result.failure(Exception(context.getString(R.string.edcb_jikkyo_unsupported)))
 
                 val formatter = DateTimeFormatter.ofPattern("yyyy/MM/dd HH:mm:ss")

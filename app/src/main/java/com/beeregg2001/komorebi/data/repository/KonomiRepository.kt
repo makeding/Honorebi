@@ -10,6 +10,7 @@ import com.beeregg2001.komorebi.data.api.HistorySyncBackendTarget
 import com.beeregg2001.komorebi.data.api.KonomiApi
 import com.beeregg2001.komorebi.data.auth.HonomiSession
 import com.beeregg2001.komorebi.data.auth.HonomiSessionStore
+import com.beeregg2001.komorebi.data.jikkyo.isKouhakuSimulcast
 import com.beeregg2001.komorebi.data.local.AppDatabase
 import com.beeregg2001.komorebi.data.model.*
 import com.google.gson.JsonArray
@@ -667,7 +668,11 @@ class KonomiRepository @Inject constructor(
 
     override suspend fun getChaseJikkyoWatchSessionUrl(program: RecordedProgram): String? {
         val channel = program.channel ?: return null
-        val jikkyoId = getJikkyoId(channel.networkId, channel.serviceId) ?: return null
+        val jikkyoId = if (isKouhakuSimulcast(channel.networkId, channel.serviceId, program.title)) {
+            1
+        } else {
+            getJikkyoId(channel.networkId, channel.serviceId) ?: return null
+        }
         return "wss://nx-jikkyo.tsukumijima.net/api/v1/channels/jk$jikkyoId/ws/watch"
     }
 

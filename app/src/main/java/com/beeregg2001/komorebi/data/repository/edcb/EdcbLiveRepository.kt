@@ -6,6 +6,7 @@ import androidx.annotation.RequiresApi
 import android.os.Build
 import com.beeregg2001.komorebi.data.SettingsRepository
 import com.beeregg2001.komorebi.data.api.edcb.EdcbEventInfo
+import com.beeregg2001.komorebi.data.jikkyo.isKouhakuSimulcast
 import com.beeregg2001.komorebi.data.model.Channel
 import com.beeregg2001.komorebi.data.model.ChannelApiResponse
 import com.beeregg2001.komorebi.data.repository.LiveProvider
@@ -164,7 +165,8 @@ class EdcbLiveRepository @Inject constructor(
         }
     }
 
-    fun getJikkyoId(networkId: Int, serviceId: Int): String? {
+    fun getJikkyoId(networkId: Int, serviceId: Int, title: String?): String? {
+        if (isKouhakuSimulcast(networkId, serviceId, title)) return "jk1"
         val channels = getJikkyoChannels()
         for (i in 0 until channels.length()) {
             val jc = channels.optJSONObject(i) ?: continue
@@ -255,7 +257,7 @@ class EdcbLiveRepository @Inject constructor(
 
                 val isSub = cacheManager.isSubChannel(type, svc.sid, svc.tsid)
 
-                val jkId = getJikkyoId(svc.onid, svc.sid)
+                val jkId = getJikkyoId(svc.onid, svc.sid, presentEvent?.eventName)
                 val jikkyoForce = if (jkId != null) forceMap[jkId] ?: 0 else 0
 
                 val channel = Channel(
