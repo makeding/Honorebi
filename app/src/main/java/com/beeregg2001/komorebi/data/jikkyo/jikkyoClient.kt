@@ -286,6 +286,7 @@ class JikkyoClient(
             .build()
 
         val listener = object : WebSocketListener() {
+            private var initialCommentsReceived = false
             override fun onOpen(ws: WebSocket, resp: Response) {
                 val accepted = synchronized(lock) {
                     if (stopped || generation != connectionGeneration) false else {
@@ -297,7 +298,16 @@ class JikkyoClient(
                 if (!accepted) ws.cancel()
             }
 
-            override fun onMessage(ws: WebSocket, text: String) = deliver(connectionGeneration, text)
+            override fun onMessage(ws: WebSocket, text: String) {
+                if (chase == null) {
+                    val message = runCatching { JSONObject(text) }.getOrNull()
+                    if (message?.optJSONObject("ping")?.optString("content") == "rf:0") {
+                        initialCommentsReceived = true
+                    }
+                    if (initialCommentsReceived && message?.optJSONObject("chat")?.optInt("yourpost") == 1) return
+                }
+                deliver(connectionGeneration, text)
+            }
 
             override fun onFailure(ws: WebSocket, t: Throwable, resp: Response?) {
                 if (stopped || generation != connectionGeneration) return

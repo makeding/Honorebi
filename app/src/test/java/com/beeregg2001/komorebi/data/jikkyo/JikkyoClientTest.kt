@@ -17,6 +17,28 @@ import java.util.concurrent.TimeUnit
 @RunWith(RobolectricTestRunner::class)
 class JikkyoClientTest {
     @Test
+    fun liveOwnEchoIsFilteredAfterInitialHistory() {
+        val factory = FakeWebSocketFactory()
+        val received = mutableListOf<String>()
+        val client = JikkyoClient("wss://jikkyo.example.test/watch", factory)
+        client.start(received::add)
+        factory.awaitCount(1)
+        val watch = factory.entries.single()
+        watch.listener.onMessage(watch.socket, """{"type":"room","data":{"threadId":"thread","yourPostKey":"key","messageServer":{"uri":"wss://jikkyo.example.test/comments"}}}""")
+        factory.awaitCount(2)
+        val comments = factory.entries.last()
+        val own = """{"chat":{"content":"same","yourpost":1}}"""
+        val other = """{"chat":{"content":"same"}}"""
+        val boundary = """{"ping":{"content":"rf:0"}}"""
+        comments.listener.onMessage(comments.socket, own)
+        comments.listener.onMessage(comments.socket, boundary)
+        comments.listener.onMessage(comments.socket, own)
+        comments.listener.onMessage(comments.socket, other)
+        assertEquals(listOf(own, boundary, other), received)
+        client.stop()
+    }
+
+    @Test
     fun sessionsReuseThePurposeScopedClient() {
         val sharedClient = JikkyoNetworkResources.client
 
