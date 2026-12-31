@@ -1,7 +1,7 @@
 <resources>
     <string name="honolink_normal_pairing">Pair normally</string>
     <string name="honolink_via">Use HonoLink</string>
-    <string name="honolink_summary">HonoLink lets you watch live TV and recordings away from home.</string>
+    <string name="honolink_summary">HonoLink lets you watch live TV and recordings away from home. Connection speed may vary depending on your network.</string>
     <string name="honolink_upgrade">Enable HonoLink</string>
     <string name="honolink_upgrade_description">Watch live TV and recordings from your home HonomiTV while away—no router port forwarding needed. Direct home network access is always preferred; HonoLink steps in automatically only when you\'re away, streaming video directly between your devices.</string>
     <string name="honolink_upgraded">HonoLink is now enabled! Direct home network access remains preferred at home, and HonoLink will take over automatically when you\'re away.</string>
@@ -11,7 +11,7 @@
     <string name="honolink_remote">Watch away from home</string>
     <string name="honolink_description">Watch live TV and recordings from your home HonomiTV while away—no router port forwarding needed. Generate a PIN below and approve it on your home HonomiTV to establish a direct peer-to-peer connection (video never passes through a relay server).</string>
     <string name="honolink_resume">Paired with your home HonomiTV. Tap Connect to stream live TV and recordings directly between your devices.</string>
-    <string name="honolink_connecting">Connecting…</string>
+    <string name="honolink_connecting">Connecting… (may take a moment depending on your network)</string>
     <string name="honolink_pin">On your home HonomiTV, open Settings → Account → Signed-in devices, choose HonoLink, and enter this PIN within 5 minutes.</string>
     <string name="honolink_check">Confirm that %1$s shows the exact same verification code below before allowing.</string>
     <string name="honolink_pending">Waiting for approval on the other device…</string>
@@ -31,5 +31,5 @@
     <string name="honolink_copy_pin">Copy PIN</string>
     <string name="honolink_copied">PIN copied</string>
     <string name="honolink_remaining">%1$d:%2$02d left</string>
-    <string name="honolink_disclaimer">HonoLink is a free service provided by huggy with no warranty of availability or connectivity, as connections may fail depending on your network environment. The service may be changed or discontinued without prior notice, and huggy assumes no liability for its use.</string>
+    <string name="honolink_disclaimer">HonoLink is a free feature provided by huggy. Connection speed and availability depend on your network, and the service may change or pause without prior notice.</string>
 </resources>
