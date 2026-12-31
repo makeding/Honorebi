@@ -1,22 +1,22 @@
 {
-  "versionCode": 74,
-  "versionName": "2.0.1-huggy",
-  "releaseNotes": "Honorebi 2.0.1 \"Satogaeri\" では、BS4K・BS8K の番組連動データ放送に対応し、全画面で映像の横にリモコンを表示できるようにしました。紅白歌合戦の同時放送中は NHK 総合・BSP4K・BS8K の実況とお祭り通知をまとめます。モバイルの接続設定やオフライン保存した番組の再生も改善しました。",
-  "apkUrl": "https://github.com/makeding/Honorebi/releases/download/v2.0.1-huggy/app-universal-release.apk",
+  "versionCode": 75,
+  "versionName": "2.0.3-huggy",
+  "releaseNotes": "Honorebi 2.0.3 \"Satogaeri\" では、NHK BSP4K などの番組で、字幕が消えるはずの場面でも直前の字幕が画面に残る問題を修正しました。",
+  "apkUrl": "https://github.com/makeding/Honorebi/releases/download/v2.0.3-huggy/app-universal-release.apk",
   "apkUrls": {
-    "arm64-v8a": "https://github.com/makeding/Honorebi/releases/download/v2.0.1-huggy/app-arm64-v8a-release.apk",
-    "armeabi-v7a": "https://github.com/makeding/Honorebi/releases/download/v2.0.1-huggy/app-armeabi-v7a-release.apk",
-    "x86_64": "https://github.com/makeding/Honorebi/releases/download/v2.0.1-huggy/app-x86_64-release.apk"
+    "arm64-v8a": "https://github.com/makeding/Honorebi/releases/download/v2.0.3-huggy/app-arm64-v8a-release.apk",
+    "armeabi-v7a": "https://github.com/makeding/Honorebi/releases/download/v2.0.3-huggy/app-armeabi-v7a-release.apk",
+    "x86_64": "https://github.com/makeding/Honorebi/releases/download/v2.0.3-huggy/app-x86_64-release.apk"
   },
   "beta": {
-    "versionCode": 74,
-    "versionName": "2.0.1-huggy",
-    "releaseNotes": "Honorebi 2.0.1 \"Satogaeri\" では、BS4K・BS8K の番組連動データ放送に対応し、全画面で映像の横にリモコンを表示できるようにしました。紅白歌合戦の同時放送中は NHK 総合・BSP4K・BS8K の実況とお祭り通知をまとめます。モバイルの接続設定やオフライン保存した番組の再生も改善しました。",
-    "apkUrl": "https://github.com/makeding/Honorebi/releases/download/v2.0.1-huggy/app-universal-release.apk",
+    "versionCode": 75,
+    "versionName": "2.0.3-huggy",
+    "releaseNotes": "Honorebi 2.0.3 \"Satogaeri\" では、NHK BSP4K などの番組で、字幕が消えるはずの場面でも直前の字幕が画面に残る問題を修正しました。",
+    "apkUrl": "https://github.com/makeding/Honorebi/releases/download/v2.0.3-huggy/app-universal-release.apk",
     "apkUrls": {
-      "arm64-v8a": "https://github.com/makeding/Honorebi/releases/download/v2.0.1-huggy/app-arm64-v8a-release.apk",
-      "armeabi-v7a": "https://github.com/makeding/Honorebi/releases/download/v2.0.1-huggy/app-armeabi-v7a-release.apk",
-      "x86_64": "https://github.com/makeding/Honorebi/releases/download/v2.0.1-huggy/app-x86_64-release.apk"
+      "arm64-v8a": "https://github.com/makeding/Honorebi/releases/download/v2.0.3-huggy/app-arm64-v8a-release.apk",
+      "armeabi-v7a": "https://github.com/makeding/Honorebi/releases/download/v2.0.3-huggy/app-armeabi-v7a-release.apk",
+      "x86_64": "https://github.com/makeding/Honorebi/releases/download/v2.0.3-huggy/app-x86_64-release.apk"
     }
   }
 }
