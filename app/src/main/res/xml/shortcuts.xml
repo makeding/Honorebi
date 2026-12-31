@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="recordings"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_recordings"
+        android:shortcutShortLabel="@string/mobile_nav_videos"
+        android:shortcutLongLabel="@string/mobile_nav_videos">
+        <intent
+            android:action="moe.huggy.honorebi.action.OPEN_RECORDINGS"
+            android:targetPackage="com.beeregg2001.Honorebi"
+            android:targetClass="com.beeregg2001.komorebi.MainActivity" />
+    </shortcut>
+
+    <shortcut
+        android:shortcutId="on_air"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_on_air"
+        android:shortcutShortLabel="@string/mobile_nav_on_air"
+        android:shortcutLongLabel="@string/mobile_nav_on_air">
+        <intent
+            android:action="moe.huggy.honorebi.action.OPEN_ON_AIR"
+            android:targetPackage="com.beeregg2001.Honorebi"
+            android:targetClass="com.beeregg2001.komorebi.MainActivity" />
+    </shortcut>
+
+    <shortcut
+        android:shortcutId="guide"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_guide"
+        android:shortcutShortLabel="@string/home_tab_epg"
+        android:shortcutLongLabel="@string/home_tab_epg">
+        <intent
+            android:action="moe.huggy.honorebi.action.OPEN_GUIDE"
+            android:targetPackage="com.beeregg2001.Honorebi"
+            android:targetClass="com.beeregg2001.komorebi.MainActivity" />
+    </shortcut>
+
+    <shortcut
+        android:shortcutId="offline"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_offline"
+        android:shortcutShortLabel="@string/mobile_offline_download"
+        android:shortcutLongLabel="@string/mobile_offline_download">
+        <intent
+            android:action="moe.huggy.honorebi.action.OPEN_OFFLINE_DOWNLOADS"
+            android:targetPackage="com.beeregg2001.Honorebi"
+            android:targetClass="com.beeregg2001.komorebi.MainActivity" />
+    </shortcut>
+</shortcuts>

@@ -73,6 +73,7 @@ import moe.huggy.honorebi.data.honolink.LinkState
 internal fun MobileRootScreen(
     deepLinkRequests: Flow<PlaybackOpenRequest>,
     openOfflineDownloadsTick: Int = 0,
+    shortcutAction: Pair<Int, String>? = null,
     isInOsPip: Boolean,
     dismissPip: Flow<Unit>,
     onPipState: (Boolean, Boolean, Boolean, Boolean) -> Unit,
@@ -112,7 +113,7 @@ internal fun MobileRootScreen(
                     MobileProfileGate(hiltViewModel()) { profile ->
                         MobileContent(
                             settings, profile, ready.isSettingsInitialized, deepLinkRequests, openOfflineDownloadsTick,
-                            isInOsPip, dismissPip, onPipState, onPipActions,
+                            shortcutAction, isInOsPip, dismissPip, onPipState, onPipActions,
                         )
                     }
                 }
@@ -146,6 +147,7 @@ private fun MobileContent(
     isSettingsInitialized: Boolean,
     deepLinkRequests: Flow<PlaybackOpenRequest>,
     openOfflineDownloadsTick: Int,
+    shortcutAction: Pair<Int, String>?,
     isInOsPip: Boolean,
     dismissPip: Flow<Unit>,
     onPipState: (Boolean, Boolean, Boolean, Boolean) -> Unit,
@@ -395,6 +397,21 @@ private fun MobileContent(
         if (openOfflineDownloadsTick > 0 && playback.isPlaybackActive && !playback.isMiniPlayerMode) {
             playback.enterMiniPlayer()
         }
+    }
+    var handledShortcutTick by rememberSaveable { mutableIntStateOf(0) }
+    LaunchedEffect(shortcutAction, capabilities) {
+        val (tick, action) = shortcutAction ?: return@LaunchedEffect
+        if (tick <= handledShortcutTick) return@LaunchedEffect
+        val target = when (action) {
+            com.beeregg2001.komorebi.MainActivity.ACTION_OPEN_ON_AIR ->
+                MobileDestination.ON_AIR.takeIf { capabilities.extras } ?: MobileDestination.GUIDE.takeIf { capabilities.guide }
+            com.beeregg2001.komorebi.MainActivity.ACTION_OPEN_RECORDINGS -> MobileDestination.RECORDINGS.takeIf { capabilities.recordings }
+            com.beeregg2001.komorebi.MainActivity.ACTION_OPEN_GUIDE -> MobileDestination.GUIDE.takeIf { capabilities.guide }
+            else -> null
+        } ?: return@LaunchedEffect
+        handledShortcutTick = tick
+        if (playback.isPlaybackActive && !playback.isMiniPlayerMode) playback.enterMiniPlayer()
+        quickSearchNav = ((quickSearchNav?.first ?: 0) + 1) to target
     }
     CompositionLocalProvider(
         LocalOfflineDownload provides if (capabilities.honomi) ({ program: RecordedProgram -> downloadProgram = program }) else null,

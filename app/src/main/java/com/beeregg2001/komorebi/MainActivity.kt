@@ -75,6 +75,7 @@ class MainActivity : AppCompatActivity() {
     private var homeIntentVersion by homeIntentVersionState
     private var settingsIntentVersion by mutableIntStateOf(0)
     private var openOfflineDownloadsTick by mutableIntStateOf(0)
+    private var shortcutDestination by mutableStateOf<Pair<Int, String>?>(null)
     var cecHomeAction: (() -> Unit)? = null
     var cecSettingsAction: (() -> Unit)? = null
     var cecKeyAction: ((KeyEvent) -> Boolean)? = null
@@ -191,8 +192,8 @@ class MainActivity : AppCompatActivity() {
         }
 
         val launchedFromDeepLink = savedInstanceState == null && deepLinkDispatcher.dispatch(intent)
-        if (savedInstanceState == null && intent?.action == ACTION_OPEN_OFFLINE_DOWNLOADS) {
-            openOfflineDownloadsTick++
+        if (savedInstanceState == null) {
+            handleShortcutAction(intent?.action)
         }
 
         val pipFilter = IntentFilter().apply {
@@ -222,6 +223,7 @@ class MainActivity : AppCompatActivity() {
                 MobileRootScreen(
                     deepLinkRequests = deepLinkDispatcher.requests,
                     openOfflineDownloadsTick = openOfflineDownloadsTick,
+                    shortcutAction = shortcutDestination,
                     isInOsPip = isInOsPip,
                     dismissPip = osPipDismissEvents,
                     onPipState = ::setPipState,
@@ -496,15 +498,30 @@ class MainActivity : AppCompatActivity() {
             if (shouldSuppressStandbyHomeIntent("onNewIntent.HOME")) return
             val cecAction = cecHomeAction
             if (cecAction != null) cecAction() else homeIntentVersion++
-        } else if (intent.action == ACTION_OPEN_OFFLINE_DOWNLOADS) {
-            openOfflineDownloadsTick++
+        } else if (handleShortcutAction(intent.action)) {
+            Unit
         } else {
             deepLinkDispatcher.dispatch(intent)
         }
     }
 
+    private fun handleShortcutAction(action: String?): Boolean = when (action) {
+        ACTION_OPEN_OFFLINE_DOWNLOADS -> {
+            openOfflineDownloadsTick++
+            true
+        }
+        ACTION_OPEN_ON_AIR, ACTION_OPEN_RECORDINGS, ACTION_OPEN_GUIDE -> {
+            shortcutDestination = ((shortcutDestination?.first ?: 0) + 1) to action
+            true
+        }
+        else -> false
+    }
+
     companion object {
         private const val TAG = "MainActivity"
+        const val ACTION_OPEN_ON_AIR = "moe.huggy.honorebi.action.OPEN_ON_AIR"
+        const val ACTION_OPEN_RECORDINGS = "moe.huggy.honorebi.action.OPEN_RECORDINGS"
+        const val ACTION_OPEN_GUIDE = "moe.huggy.honorebi.action.OPEN_GUIDE"
         const val ACTION_OPEN_OFFLINE_DOWNLOADS = "moe.huggy.honorebi.action.OPEN_OFFLINE_DOWNLOADS"
         private const val WAKE_HOME_INTENT_GRACE_MS = 3_000L
         private const val ACTION_PIP_PLAY_PAUSE = "com.beeregg2001.komorebi.action.PIP_PLAY_PAUSE"
