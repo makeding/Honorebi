@@ -63,7 +63,7 @@ sealed interface SettingsDestination {
 
 internal object ConnectionItemIndex {
     const val WEB_SETUP = 0
-    const val COUNT = 11
+    const val COUNT = 12
 }
 
 internal object CommentItemIndex {

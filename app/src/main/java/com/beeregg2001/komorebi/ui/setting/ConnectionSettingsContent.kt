@@ -347,8 +347,10 @@ fun ConnectionSettingsContent(
             row(0, context.getString(R.string.setting_text_8b8e9508a75e), "", Icons.Default.QrCode, FocusRequester.Cancel, itemRs[1]) {
                 onRequireOwnerGuard { onWebSetup(null) }
             }
-            SettingsSection(context.getString(R.string.setting_text_e9f5741c1c36)) {
-                ConnectionSource.entries.filter { it != ConnectionSource.TIF }.forEachIndexed { index, entry ->
+            // Section 1: TV Servers + HonoLink
+            SettingsSection(context.getString(R.string.mobile_initial_setup_tv_backends)) {
+                val tvSources = ConnectionSource.entries.filter { it != ConnectionSource.TIF }
+                tvSources.forEachIndexed { index, entry ->
                     val sourceStatus = if (entry in configured) {
                         val endpoint = when (entry) {
                             ConnectionSource.KONOMITV -> ConnectionSourcePolicy.sourceEndpointLabel(
@@ -374,6 +376,8 @@ fun ConnectionSettingsContent(
                     } else {
                         context.getString(R.string.appstrings_settings_value_unset)
                     }
+                    val isLastTvSource = index == tvSources.lastIndex
+                    val downTarget = if (isLastTvSource && !honoLinkAvailable) itemRs[6] else itemRs[index + 2]
                     row(index + 1, entry.label, sourceStatus,
                         when (entry) {
                             ConnectionSource.KONOMITV -> ImageVector.vectorResource(com.beeregg2001.komorebi.R.drawable.ic_konomitv_logo)
@@ -381,10 +385,24 @@ fun ConnectionSettingsContent(
                             ConnectionSource.EDCB, ConnectionSource.EPGSTATION, ConnectionSource.TIF -> Icons.Default.Dns
                         },
                         itemRs[index],
-                        itemRs[index + 2]) {
+                        downTarget) {
                         origin = index + 1; source = entry; navigating = true
                     }
                 }
+                if (honoLinkAvailable) {
+                    row(
+                        5,
+                        "HonoLink",
+                        honoLinkStatus.ifBlank { stringResource(R.string.honolink_summary) },
+                        Icons.Default.Link,
+                        itemRs[4],
+                        itemRs[6],
+                        action = onHonoLink,
+                    )
+                }
+            }
+            // Section 2: Media Library (Jellyfin + SMB)
+            SettingsSection(context.getString(R.string.mobile_initial_setup_media_library)) {
                 val jellyfinConnected = prefs.jellyfinEnabled &&
                     prefs.jellyfinUrl.isNotBlank() &&
                     prefs.jellyfinAccessToken.isNotBlank()
@@ -400,61 +418,16 @@ fun ConnectionSettingsContent(
                     prefs.jellyfinUrl.isNotBlank() -> context.getString(R.string.setting_text_8a85b6ca081a)
                     else -> context.getString(R.string.appstrings_settings_value_unset)
                 }
-                row(5, "Jellyfin", jellyfinStatus,
-                    ImageVector.vectorResource(com.beeregg2001.komorebi.R.drawable.ic_jellyfin_logo), itemRs[4], itemRs[6]) {
-                    origin = 5; jellyfinDetail = true; navigating = true
+                row(6, "Jellyfin", jellyfinStatus,
+                    ImageVector.vectorResource(com.beeregg2001.komorebi.R.drawable.ic_jellyfin_logo),
+                    if (honoLinkAvailable) itemRs[5] else itemRs[4],
+                    itemRs[7]) {
+                    origin = 6; jellyfinDetail = true; navigating = true
                 }
-            }
-            val selected = ConnectionSourcePolicy.resolve(prefs.backendType, selectable)
-            SettingsSection(context.getString(R.string.setting_text_38c8f72777e6)) {
-                row(6, context.getString(R.string.setting_text_38c8f72777e6),
-                    selectable.firstOrNull { it.backend == selected }?.label ?: context.getString(R.string.appstrings_settings_value_unset),
-                    Icons.Default.CheckCircle, itemRs[5],
-                    if (selected == ConnectionSource.TIF.backend) tifFirst else itemRs[7], enabled = canSelectMain) {
-                    onRequireOwnerGuard { onSelectBackend(selectable) }
-                }
-                if (selected == ConnectionSource.TIF.backend) {
-                    TifInputSettings(onRefresh = onRefreshTif, first = tifFirst, last = tifLast,
-                        before = itemRs[6], after = itemRs[7], sidebar = sidebarR)
-                }
-            }
-            SettingsSection(context.getString(R.string.setting_text_a81ab40d8c33)) {
-                row(7, context.getString(R.string.setting_text_1968a5940b51), when (prefs.preferredSource) {
-                    "MIRAKURUN" -> context.getString(R.string.setting_text_b51d54cba36b)
-                    "EDCB" -> context.getString(R.string.setting_text_24f716711ca3)
-                    else -> context.getString(R.string.setting_text_21d8a7da1640)
-                }, Icons.Default.PriorityHigh,
-                    if (selected == ConnectionSource.TIF.backend) tifLast else itemRs[6],
-                    itemRs[8]) {
-                    onRequireOwnerGuard(onSelectSrc)
-                }
-            }
-            SettingsSection(context.getString(R.string.setting_text_2b73b023dab2)) {
-                row(8, context.getString(R.string.setting_text_8b8e9508a75e),
-                    "",
-                    Icons.Default.QrCode, itemRs[7], itemRs[9]) {
-                    onRequireOwnerGuard(onEditCloudflareAccess)
-                }
-            }
-            SettingsSection(context.getString(R.string.setting_text_81b9e6929d22)) {
-                row(
-                    9,
-                    context.getString(R.string.setting_text_9333a38bb0cd),
-                    if (prefs.trustLocalSelfSignedCerts) "ON" else "OFF",
-                    Icons.Default.Security,
-                    itemRs[8],
-                    itemRs[10],
-                ) {
-                    onRequireOwnerGuard {
-                        onToggleTrustLocalSelfSignedCerts(!prefs.trustLocalSelfSignedCerts)
-                    }
-                }
-            }
-            SettingsSection(context.getString(R.string.setting_text_9bf4584fd8df)) {
-                row(10, context.getString(R.string.setting_text_97dd2e9353fa), "", Icons.Default.Add,
-                    itemRs[9], smbItemRs.firstOrNull() ?: FocusRequester.Cancel, action = onAddSmbServer)
+                row(7, context.getString(R.string.setting_text_97dd2e9353fa), "", Icons.Default.Add,
+                    itemRs[6], smbItemRs.firstOrNull() ?: itemRs[8], action = onAddSmbServer)
                 if (prefs.smbServerList.isEmpty()) {
-                    Text(stringResource(R.string.setting_text_0d27a6943c5b), modifier = Modifier.padding(16.dp),
+                    Text(stringResource(R.string.setting_text_0d27a6943c5b), modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
                         style = MaterialTheme.typography.bodyMedium, color = colors.textSecondary.copy(0.6f))
                 }
                 prefs.smbServerList.forEachIndexed { index, server ->
@@ -466,8 +439,8 @@ fun ConnectionSettingsContent(
                     SettingItem(server.name, "${server.ip} · $shareBadge", Icons.Default.Storage,
                         modifier = Modifier.focusRequester(requester).focusProperties {
                             left = sidebarR
-                            up = if (index == 0) itemRs[10] else smbItemRs[index - 1]
-                            down = smbItemRs.getOrNull(index + 1) ?: FocusRequester.Cancel
+                            up = if (index == 0) itemRs[7] else smbItemRs[index - 1]
+                            down = smbItemRs.getOrNull(index + 1) ?: itemRs[8]
                         }, onClick = {
                             onClick(requester)
                             if (server.effectiveShared && !isOwnerOrElevated) {
@@ -476,6 +449,50 @@ fun ConnectionSettingsContent(
                                 onSmbServerClick(server)
                             }
                         })
+                }
+            }
+            // Section 3: Main System & Live Source
+            val selected = ConnectionSourcePolicy.resolve(prefs.backendType, selectable)
+            SettingsSection(context.getString(R.string.mobile_connection_advanced)) {
+                row(8, context.getString(R.string.setting_text_38c8f72777e6),
+                    selectable.firstOrNull { it.backend == selected }?.label ?: context.getString(R.string.appstrings_settings_value_unset),
+                    Icons.Default.CheckCircle,
+                    smbItemRs.lastOrNull() ?: itemRs[7],
+                    if (selected == ConnectionSource.TIF.backend) tifFirst else itemRs[9], enabled = canSelectMain) {
+                    onRequireOwnerGuard { onSelectBackend(selectable) }
+                }
+                if (selected == ConnectionSource.TIF.backend) {
+                    TifInputSettings(onRefresh = onRefreshTif, first = tifFirst, last = tifLast,
+                        before = itemRs[8], after = itemRs[9], sidebar = sidebarR)
+                }
+                row(9, context.getString(R.string.setting_text_1968a5940b51), when (prefs.preferredSource) {
+                    "MIRAKURUN" -> context.getString(R.string.setting_text_b51d54cba36b)
+                    "EDCB" -> context.getString(R.string.setting_text_24f716711ca3)
+                    else -> context.getString(R.string.setting_text_21d8a7da1640)
+                }, Icons.Default.PriorityHigh,
+                    if (selected == ConnectionSource.TIF.backend) tifLast else itemRs[8],
+                    itemRs[10]) {
+                    onRequireOwnerGuard(onSelectSrc)
+                }
+            }
+            // Section 4: Access & Security
+            SettingsSection(context.getString(R.string.mobile_initial_setup_access_security)) {
+                row(10, context.getString(R.string.mobile_header_profiles_title),
+                    context.getString(R.string.setting_text_8b8e9508a75e),
+                    Icons.Default.QrCode, itemRs[9], itemRs[11]) {
+                    onRequireOwnerGuard(onEditCloudflareAccess)
+                }
+                row(
+                    11,
+                    context.getString(R.string.setting_text_9333a38bb0cd),
+                    if (prefs.trustLocalSelfSignedCerts) "ON" else "OFF",
+                    Icons.Default.Security,
+                    itemRs[10],
+                    FocusRequester.Cancel,
+                ) {
+                    onRequireOwnerGuard {
+                        onToggleTrustLocalSelfSignedCerts(!prefs.trustLocalSelfSignedCerts)
+                    }
                 }
             }
         }

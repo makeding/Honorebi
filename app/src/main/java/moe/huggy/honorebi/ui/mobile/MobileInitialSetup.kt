@@ -311,7 +311,12 @@ internal fun MobileInitialSetupScreen(
                                 onClick = { if (honomi == null) showLink = true },
                             )
                         }
-                        MobileCardDivider()
+                    }
+                }
+
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    MobileSectionLabel(stringResource(R.string.honolink_remote))
+                    MobileGroupedCard {
                         val honoLinkDone = honoLinkState == LinkState.Connected || honomi?.honoLink != null
                         MobileGroupedNavRow(
                             icon = Icons.Outlined.Link,
@@ -525,10 +530,15 @@ internal fun MobileInitialSetupScreen(
             settings = settings,
             tv = false,
             dismiss = { showLink = false },
-            localSignIn = if (ConnectionSource.KONOMITV in configured) ({
+            localSignIn = {
                 showLink = false
-                pairingOpen = true
-            }) else null,
+                val source = current.sources.first { it.id == ConnectionSource.KONOMITV.backend }
+                if (ConnectionSource.KONOMITV in configured && !source.host.endsWith(".honolink.invalid")) {
+                    pairingOpen = true
+                } else {
+                    editingSource = source
+                }
+            },
         )
     }
 

@@ -186,16 +186,7 @@ internal fun MobileSettings(
                                 supporting = connectionSummary,
                                 onClick = onOpenConnections,
                             )
-                            MobileCardDivider()
-                            MobileGroupedNavRow(
-                                icon = Icons.Outlined.VpnKey,
-                                label = stringResource(R.string.mobile_header_profiles_title),
-                                supporting = headerSummary,
-                                onClick = onOpenHeaderProfiles,
-                            )
-                        }
-                        if (!profile.isGuest) {
-                            if (profile.isOwner) MobileCardDivider()
+                        } else {
                             MobileAccountRows(
                                 settings = settings,
                                 profile = profile,

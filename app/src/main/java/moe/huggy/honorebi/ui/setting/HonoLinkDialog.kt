@@ -167,7 +167,7 @@ internal fun HonoLinkDialogContent(
         HonoLinkMobileDialog(
             current = current,
             paired = paired,
-            localSignIn = requireNotNull(localSignIn),
+            localSignIn = localSignIn,
             description = description,
             code = code,
             remainingSeconds = remainingSeconds,
@@ -411,7 +411,7 @@ private fun HonoLinkTvDialog(
 private fun HonoLinkMobileDialog(
     current: LinkState,
     paired: Boolean,
-    localSignIn: () -> Unit,
+    localSignIn: (() -> Unit)?,
     description: String,
     code: String?,
     remainingSeconds: Int,
@@ -455,7 +455,7 @@ private fun HonoLinkMobileDialog(
                             stringResource(R.string.honolink_summary),
                             style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
                         )
-                        if (!paired) {
+                        if (!paired && localSignIn != null) {
                             OutlinedButton(onClick = localSignIn, modifier = Modifier.fillMaxWidth()) {
                                 androidx.compose.material3.Text(stringResource(R.string.honolink_normal_pairing))
                             }

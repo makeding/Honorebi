@@ -63,21 +63,29 @@ internal fun MobileConnectionSettingsScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val accessConfig by settings.cloudflareAccessConfiguration.collectAsStateWithLifecycle()
+    val honomi by settings.honomiSession.collectAsStateWithLifecycle()
+    val honoLinkState by settings.honoLink.state.collectAsStateWithLifecycle()
+    val jellyfin by settings.jellyfinSettings.collectAsStateWithLifecycle()
     var snapshot by remember { mutableStateOf<ConnectionSettingsSnapshot?>(null) }
     var editingSource by remember { mutableStateOf<ConnectionSourceSettings?>(null) }
+    var showLink by remember { mutableStateOf(false) }
+    var pairingOpen by remember { mutableStateOf(false) }
+    var logoutOpen by remember { mutableStateOf(false) }
+    var jellyfinOpen by remember { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
 
-    LaunchedEffect(settings) {
+    LaunchedEffect(settings, jellyfin, honomi) {
         snapshot = settings.loadConnectionSettings()
     }
 
-    fun persist(updated: ConnectionSettingsSnapshot, onSuccess: () -> Unit = {}) {
+    fun persist(transform: (ConnectionSettingsSnapshot) -> ConnectionSettingsSnapshot, onSuccess: () -> Unit = {}) {
         scope.launch {
             saving = true
             error = null
             try {
-                snapshot = settings.saveConnectionSettings(updated)
+                val latest = settings.loadConnectionSettings()
+                snapshot = settings.saveConnectionSettings(transform(latest))
                 Toast.makeText(context, context.getString(R.string.mobile_connection_saved), Toast.LENGTH_SHORT).show()
                 onSuccess()
             } catch (cancelled: CancellationException) {
@@ -166,51 +174,9 @@ internal fun MobileConnectionSettingsScreen(
                 }
             }
 
-            // Section 1: Main System
+            // Section 1: TV Servers + HonomiTV Account
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                MobileSectionLabel(stringResource(R.string.mobile_connection_main_system))
-                MobileGroupedCard {
-                    if (configured.isEmpty()) {
-                        Text(
-                            stringResource(R.string.mobile_connection_main_system_empty),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
-                        )
-                    } else {
-                        configured.forEachIndexed { index, source ->
-                            if (index > 0) MobileCardDivider()
-                            val selected = current.mainSystem == source.backend
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable(enabled = !saving && !selected) {
-                                        persist(current.copy(mainSystem = source.backend))
-                                    }
-                                    .heightIn(min = 50.dp)
-                                    .padding(horizontal = 12.dp, vertical = 6.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                RadioButton(
-                                    selected = selected,
-                                    enabled = !saving,
-                                    onClick = { if (!selected) persist(current.copy(mainSystem = source.backend)) },
-                                )
-                                Text(
-                                    source.label,
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-
-            // Section 2: Backend Servers
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                MobileSectionLabel(stringResource(R.string.mobile_connection_servers))
+                MobileSectionLabel(stringResource(R.string.mobile_initial_setup_tv_backends))
                 MobileGroupedCard {
                     current.sources.forEachIndexed { index, source ->
                         if (index > 0) MobileCardDivider()
@@ -286,13 +252,79 @@ internal fun MobileConnectionSettingsScreen(
                             )
                         }
                     }
+                    val hasKonomi = ConnectionSource.KONOMITV in configured
+                    if (hasKonomi) {
+                        MobileCardDivider()
+                        MobileGroupedNavRow(
+                            icon = Icons.Outlined.AccountCircle,
+                            label = stringResource(R.string.profile_service_honomitv),
+                            supporting = honomi?.userName ?: stringResource(R.string.setting_text_927fa2b923b8),
+                            iconHighlight = honomi != null,
+                            enabled = !saving,
+                            onClick = { if (honomi != null) logoutOpen = true else showLink = true },
+                        )
+                    }
                 }
             }
 
-            // Section 3: Live & Advanced
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                MobileSectionLabel(stringResource(R.string.honolink_remote))
+                MobileGroupedCard {
+                    val honoLinkSupporting = when {
+                        honoLinkState == LinkState.Connected -> stringResource(R.string.honolink_status_connected)
+                        honomi?.honoLink != null -> stringResource(R.string.honolink_status_paired)
+                        else -> stringResource(R.string.honolink_summary)
+                    }
+                    MobileGroupedNavRow(
+                        icon = Icons.Outlined.Link,
+                        label = "HonoLink",
+                        supporting = honoLinkSupporting,
+                        iconHighlight = honoLinkState == LinkState.Connected || honomi?.honoLink != null,
+                        enabled = !saving,
+                        onClick = { showLink = true },
+                    )
+                }
+            }
+
+            // Section 2: Media Library (Jellyfin)
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                MobileSectionLabel(stringResource(R.string.mobile_initial_setup_media_library))
+                MobileGroupedCard {
+                    MobileGroupedNavRow(
+                        icon = Icons.Outlined.VideoLibrary,
+                        label = stringResource(R.string.profile_service_jellyfin),
+                        supporting = if (jellyfin.isConfigured) {
+                            jellyfin.username + " · " + ConnectionSourcePolicy.jellyfinHostLabel(jellyfin.url)
+                        } else {
+                            stringResource(R.string.appstrings_settings_value_unset)
+                        },
+                        iconHighlight = jellyfin.isConfigured,
+                        enabled = !saving,
+                        onClick = { jellyfinOpen = true },
+                    )
+                }
+            }
+
+            // Section 3: Main System & Live Priority
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 MobileSectionLabel(stringResource(R.string.mobile_connection_advanced))
                 MobileGroupedCard {
+                    val mainOptions = configured.map { it.backend to it.label }
+                    val mainLabel = mainOptions.firstOrNull { it.first == current.mainSystem }?.second
+                        ?: stringResource(R.string.appstrings_settings_value_unset)
+                    MobileOptionRow(
+                        icon = Icons.Outlined.CheckCircle,
+                        title = stringResource(R.string.mobile_connection_main_system),
+                        current = mainLabel,
+                        options = mainOptions,
+                        enabled = !saving && configured.size > 1,
+                        onSelect = { selected ->
+                            if (selected != current.mainSystem) {
+                                persist({ it.copy(mainSystem = selected) })
+                            }
+                        },
+                    )
+                    MobileCardDivider()
                     MobileOptionRow(
                         icon = Icons.Outlined.Stream,
                         title = stringResource(R.string.mobile_connection_preferred_live),
@@ -301,11 +333,17 @@ internal fun MobileConnectionSettingsScreen(
                         enabled = !saving && configured.isNotEmpty(),
                         onSelect = { selected ->
                             if (selected != current.preferredSource) {
-                                persist(current.copy(preferredSource = selected))
+                                persist({ it.copy(preferredSource = selected) })
                             }
                         },
                     )
-                    MobileCardDivider()
+                }
+            }
+
+            // Section 4: Access & Security
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                MobileSectionLabel(stringResource(R.string.mobile_initial_setup_access_security))
+                MobileGroupedCard {
                     MobileGroupedNavRow(
                         icon = Icons.Outlined.VpnKey,
                         label = stringResource(R.string.mobile_header_profiles_title),
@@ -318,9 +356,17 @@ internal fun MobileConnectionSettingsScreen(
                         title = stringResource(R.string.mobile_connection_trust_self_signed),
                         supporting = stringResource(R.string.mobile_connection_trust_self_signed_desc),
                         checked = current.trustLocalSelfSignedCerts,
-                        enabled = !saving && (configured.isNotEmpty() || current.jellyfin.enabled),
+                        enabled = !saving,
                         onCheckedChange = { enabled ->
-                            persist(current.copy(trustLocalSelfSignedCerts = enabled))
+                            scope.launch {
+                                saving = true
+                                try {
+                                    settings.actions.setTrustLocalSelfSignedCerts(enabled)
+                                    snapshot = current.copy(trustLocalSelfSignedCerts = enabled)
+                                } finally {
+                                    saving = false
+                                }
+                            }
                         },
                     )
                 }
@@ -329,7 +375,7 @@ internal fun MobileConnectionSettingsScreen(
     }
 
     editingSource?.let { source ->
-        val canClear = configured.any { it.backend != source.id } || current.jellyfin.enabled
+        val canClear = configured.any { it.backend != source.id } || jellyfin.isConfigured
         ServerSourceEditDialog(
             source = source,
             edcbPlayMethod = current.edcbRecordPlayMethod,
@@ -337,29 +383,60 @@ internal fun MobileConnectionSettingsScreen(
             saving = saving,
             onDismiss = { if (!saving) editingSource = null },
             onSave = { updatedSource, updatedEdcbPlayMethod ->
-                val updatedSources = current.sources.map { if (it.id == updatedSource.id) updatedSource else it }
-                val nextConfigured = ConnectionSourcePolicy.configured(
-                    updatedSources.first { it.id == ConnectionSource.KONOMITV.backend }.host,
-                    updatedSources.first { it.id == ConnectionSource.KONOMITV.backend }.port,
-                    updatedSources.first { it.id == ConnectionSource.EDCB.backend }.host,
-                    updatedSources.first { it.id == ConnectionSource.EDCB.backend }.port,
-                    updatedSources.first { it.id == ConnectionSource.EPGSTATION.backend }.host,
-                    updatedSources.first { it.id == ConnectionSource.EPGSTATION.backend }.port,
-                    updatedSources.first { it.id == ConnectionSource.MIRAKURUN.backend }.host,
-                    updatedSources.first { it.id == ConnectionSource.MIRAKURUN.backend }.port,
-                )
-                val nextMain = when {
-                    updatedSource.host.isNotBlank() && nextConfigured.none { it.backend == current.mainSystem } -> updatedSource.id
-                    nextConfigured.any { it.backend == current.mainSystem } -> current.mainSystem
-                    nextConfigured.isNotEmpty() -> nextConfigured.first().backend
-                    else -> current.mainSystem
+                persist({ latest ->
+                    val updatedSources = latest.sources.map { if (it.id == updatedSource.id) updatedSource else it }
+                    val nextConfigured = ConnectionSourcePolicy.configured(
+                        updatedSources.first { it.id == ConnectionSource.KONOMITV.backend }.host,
+                        updatedSources.first { it.id == ConnectionSource.KONOMITV.backend }.port,
+                        updatedSources.first { it.id == ConnectionSource.EDCB.backend }.host,
+                        updatedSources.first { it.id == ConnectionSource.EDCB.backend }.port,
+                        updatedSources.first { it.id == ConnectionSource.EPGSTATION.backend }.host,
+                        updatedSources.first { it.id == ConnectionSource.EPGSTATION.backend }.port,
+                        updatedSources.first { it.id == ConnectionSource.MIRAKURUN.backend }.host,
+                        updatedSources.first { it.id == ConnectionSource.MIRAKURUN.backend }.port,
+                    )
+                    val nextMain = when {
+                        updatedSource.host.isNotBlank() && nextConfigured.none { it.backend == latest.mainSystem } -> updatedSource.id
+                        nextConfigured.any { it.backend == latest.mainSystem } -> latest.mainSystem
+                        nextConfigured.isNotEmpty() -> nextConfigured.first().backend
+                        else -> latest.mainSystem
+                    }
+                    latest.copy(
+                        sources = updatedSources,
+                        mainSystem = nextMain,
+                        edcbRecordPlayMethod = updatedEdcbPlayMethod,
+                    )
+                }) { editingSource = null }
+            },
+        )
+    }
+
+    if (showLink) {
+        val source = current.sources.first { it.id == ConnectionSource.KONOMITV.backend }
+        val hasLocalKonomi = ConnectionSource.KONOMITV in configured && !source.host.endsWith(".honolink.invalid")
+        moe.huggy.honorebi.ui.setting.HonoLinkDialog(
+            settings = settings,
+            tv = false,
+            dismiss = { showLink = false },
+            localSignIn = {
+                showLink = false
+                if (hasLocalKonomi) pairingOpen = true else editingSource = source
+            },
+        )
+    }
+    if (pairingOpen) HonomiPairing(settings) { pairingOpen = false }
+    if (jellyfinOpen) JellyfinSignIn(settings, canEditUrl = true) { jellyfinOpen = false }
+    if (logoutOpen) {
+        AlertDialog(
+            onDismissRequest = { logoutOpen = false },
+            title = { Text(stringResource(R.string.setting_text_e552b9aaf4c6)) },
+            confirmButton = {
+                TextButton(onClick = { settings.logoutHonomi(); logoutOpen = false }) {
+                    Text(stringResource(R.string.setting_text_33dedd9357ad))
                 }
-                val updatedSnapshot = current.copy(
-                    sources = updatedSources,
-                    mainSystem = nextMain,
-                    edcbRecordPlayMethod = updatedEdcbPlayMethod,
-                )
-                persist(updatedSnapshot) { editingSource = null }
+            },
+            dismissButton = {
+                TextButton(onClick = { logoutOpen = false }) { Text(stringResource(R.string.components_cancel)) }
             },
         )
     }
