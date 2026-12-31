@@ -226,6 +226,7 @@ internal fun ColumnScope.ConnectionCategorySection(
                 controller.activeDialog = SettingDialogState.JellyfinConnection
             }
         },
+        onJellyfinHonoLink = { controller.activeDialog = SettingDialogState.JellyfinHonoLink },
         onWebSetupJellyfin = {
             controller.activeDialog = SettingDialogState.ConnectionSetup("JELLYFIN")
         },

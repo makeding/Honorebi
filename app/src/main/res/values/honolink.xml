@@ -12,6 +12,13 @@
     <string name="honolink_description">外出先からでも自宅のライブや録画をそのまま視聴できます（ルーターのポート開放は不要です）。下のボタンで PIN を発行し、自宅の HonomiTV で許可すると端末同士が直接つながります（映像は中継サーバーを通りません）。</string>
     <string name="honolink_resume">自宅の HonomiTV と連携済みです。「接続」を押すと、自宅のライブや録画をそのまま視聴できます（映像は端末へ直接届きます）。</string>
     <string name="honolink_connecting">接続しています…（通信環境によっては少し時間がかかります）</string>
+    <string name="honolink_stage_signal">HonoLink シグナリングサーバーに接続しています…</string>
+    <string name="honolink_stage_handshake">自宅の HonomiTV とハンドシェイクしています…</string>
+    <string name="honolink_stage_ice">ハンドシェイク完了・P2P 接続（ICE）を確立しています…</string>
+    <string name="honolink_stage_channel">通信経路を確立しました・HonomiTV の応答を待っています…</string>
+    <string name="honolink_error_signal">HonoLink に接続できません（シグナリングサーバー不可達）。通信状況を確認して再試行してください。</string>
+    <string name="honolink_error_ice">機器のハンドシェイクは完了しましたが、P2P 接続（ICE）に失敗しました。サーバーはオンラインですが、現在のネットワークでは直接接続できない可能性があります。</string>
+    <string name="honolink_error_api">HonoLink 経路は確立しましたが、HonomiTV の応答に異常があります。</string>
     <string name="honolink_pin">自宅の HonomiTV で「設定 → アカウント → ログイン中の端末」を開き、HonoLink を選んで 5 分以内に下の PIN を入力してください。</string>
     <string name="honolink_check">「%1$s」に表示されている確認番号が下と一致していることを確認してから許可してください。</string>
     <string name="honolink_pending">もう一方の端末での許可を待っています…</string>
@@ -32,4 +39,9 @@
     <string name="honolink_copied">PIN をコピーしました</string>
     <string name="honolink_remaining">残り %1$d:%2$02d</string>
     <string name="honolink_disclaimer">HonoLink は huggy が無償で提供している機能です。通信環境によって接続の速度や可否が異なる場合があり、予告なく変更・一時停止・終了することがあります。あらかじめご了承ください。</string>
+    <string name="honolink_jellyfin_intro">Jellyfin のサーバーアドレスを入力せずに接続します。自宅の Jellyfin で HonoLink プラグインを開いてください。</string>
+    <string name="honolink_jellyfin_pin">Jellyfin の HonoLink プラグインで、この PIN を 5 分以内に入力してください。</string>
+    <string name="honolink_jellyfin_resume">ペアリング済みの Jellyfin に直接接続します。</string>
+    <string name="honolink_jellyfin_connected">Jellyfin に接続しました。</string>
+    <string name="honolink_jellyfin_offline">Jellyfin に接続できません。サーバーと HonoLink プラグインを確認してください。</string>
 </resources>

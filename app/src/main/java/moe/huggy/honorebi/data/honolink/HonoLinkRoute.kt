@@ -30,10 +30,12 @@ internal object HonoLinkRoute : Interceptor {
     val active = MutableStateFlow<DirectPeer?>(null)
     private var sessions: dagger.Lazy<HonomiSessionStore>? = null
     private lateinit var client: dagger.Lazy<HonoLinkClient>
+    private lateinit var jellyfin: dagger.Lazy<JellyfinHonoLink>
 
-    fun install(store: dagger.Lazy<HonomiSessionStore>, connector: dagger.Lazy<HonoLinkClient>) {
+    fun install(store: dagger.Lazy<HonomiSessionStore>, connector: dagger.Lazy<HonoLinkClient>, jellyfinConnector: dagger.Lazy<JellyfinHonoLink>) {
         sessions = store
         client = connector
+        jellyfin = jellyfinConnector
     }
 
     fun onWake() {
@@ -58,6 +60,10 @@ internal object HonoLinkRoute : Interceptor {
         val request = chain.request()
         val url = request.url
         val backend = request.tag(HeaderProfileBackend::class.java)?.id
+        if (url.host.endsWith(".jellyfin.honolink.invalid")) {
+            if (backend != null && backend != HeaderProfileBackends.JELLYFIN) throw IOException("Unexpected backend")
+            return jellyfin.get().request(chain)
+        }
         val remoteOnly = url.host.endsWith(".honolink.invalid")
         val origin = "${url.scheme}://${url.host}:${url.port}"
         val session = sessions?.get()?.sessionFlow?.value
@@ -153,7 +159,9 @@ private fun Request.metadata(): String {
         .put("path", url.encodedPath + (url.encodedQuery?.let { "?$it" } ?: "")).toString()
 }
 
-internal class DirectPeer(val session: HonomiSession, private val connection: PeerConnection) {
+internal class DirectPeer(val session: HonomiSession, connection: PeerConnection) : DirectTransport(connection)
+
+internal open class DirectTransport(private val connection: PeerConnection) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val channels = mutableSetOf<LinkChannel>()
     private var closed = false

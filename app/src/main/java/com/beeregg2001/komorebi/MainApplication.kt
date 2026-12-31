@@ -32,6 +32,7 @@ import javax.inject.Named
 @HiltAndroidApp
 class MainApplication : Application(), Configuration.Provider, ImageLoaderFactory {
 
+    @Inject lateinit var jellyfinHonoLink: dagger.Lazy<moe.huggy.honorebi.data.honolink.JellyfinHonoLink>
     @Inject lateinit var honoLinkClient: dagger.Lazy<moe.huggy.honorebi.data.honolink.HonoLinkClient>
     @Inject lateinit var honomiSessions: dagger.Lazy<com.beeregg2001.komorebi.data.auth.HonomiSessionStore>
 
@@ -111,7 +112,7 @@ class MainApplication : Application(), Configuration.Provider, ImageLoaderFactor
         super.onCreate()
         com.beeregg2001.komorebi.data.api.jellyfin.JellyfinAuthHeader.initialize(this)
         if (AppRestart.isRestartProcess(this)) return
-        moe.huggy.honorebi.data.honolink.HonoLinkRoute.install(honomiSessions, honoLinkClient)
+        moe.huggy.honorebi.data.honolink.HonoLinkRoute.install(honomiSessions, honoLinkClient, jellyfinHonoLink)
         val television = isTelevisionDevice()
         if (television) enableTelevisionComponents()
         if (!television) HonoLinkConnectionService.observe(this, honoLinkClient)

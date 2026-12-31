@@ -572,6 +572,8 @@ class Stage3ProfileScreenWiringTest {
                         prefs = prefs,
                         honomiUserName = null,
                         onHonomiAccountClick = { honomiAccountClicks++ },
+                        onHonoLink = {},
+                        honoLinkAvailable = false,
                         onAddSmbServer = {},
                         onSmbServerClick = { smbClicked = it },
                         smbItemRs = smbRs,

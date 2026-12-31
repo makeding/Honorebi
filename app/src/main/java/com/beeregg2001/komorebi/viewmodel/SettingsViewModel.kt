@@ -99,6 +99,7 @@ class SettingsViewModel @Inject constructor(
     @Named("access") private val accessOkHttpClient: OkHttpClient,
 ) : ViewModel() {
 
+    @Inject internal lateinit var jellyfinHonoLink: moe.huggy.honorebi.data.honolink.JellyfinHonoLink
     @Inject internal lateinit var honoLink: moe.huggy.honorebi.data.honolink.HonoLinkClient
 
     internal val actions = SettingsActions(settingsRepository)
@@ -1042,7 +1043,8 @@ class SettingsViewModel @Inject constructor(
     }
 
     fun disconnectJellyfin(keepUrl: Boolean = true) = viewModelScope.launch(Dispatchers.IO) {
-        settingsRepository.clearJellyfinCredentials(keepUrl = keepUrl)
+        val remote = jellyfinHonoLink.forget()
+        settingsRepository.clearJellyfinCredentials(keepUrl = keepUrl && !remote)
         _dataRefreshRevision.value++
     }
 

@@ -43,9 +43,11 @@ import javax.inject.Inject
 import javax.inject.Named
 import javax.inject.Singleton
 
+enum class LinkStage { SIGNAL, HANDSHAKE, ICE, CHANNEL }
+
 sealed interface LinkState {
     data object Idle : LinkState
-    data object Connecting : LinkState
+    data class Connecting(val stage: LinkStage = LinkStage.SIGNAL) : LinkState
     data class Pin(val value: String) : LinkState
     data class Verify(val server: String, val code: String) : LinkState
     data object Pending : LinkState
@@ -56,11 +58,11 @@ sealed interface LinkState {
 
 private const val ENCODING = Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP
 private fun ByteArray.encoded(): String = Base64.encodeToString(this, ENCODING)
-private fun String.decoded(): ByteArray = Base64.decode(this, ENCODING)
+internal fun String.decoded(): ByteArray = Base64.decode(this, ENCODING)
 private fun ByteArray.hex() = joinToString("") { "%02x".format(it.toInt() and 255) }
 private fun String.digest() = MessageDigest.getInstance("SHA-256").digest(toByteArray())
 
-private class Negotiation : PeerConnection.Observer {
+internal class Negotiation : PeerConnection.Observer {
     val gathered = CompletableDeferred<Unit>()
     val disconnected = CompletableDeferred<Unit>()
     val interrupted = MutableStateFlow(false)
@@ -95,7 +97,7 @@ private suspend fun sdp(action: (SdpObserver) -> Unit): SessionDescription? {
     return result.await()
 }
 
-private class Signal : WebSocketListener() {
+internal class Signal : WebSocketListener() {
     val opened = CompletableDeferred<Boolean>()
     val disconnected = CompletableDeferred<Unit>()
     val messages = Channel<JSONObject>(32)
@@ -142,6 +144,168 @@ private fun WebSocket.action(type: String, vararg args: Pair<String, Any>) {
     if (!send(message.toString())) throw IOException("disconnected")
 }
 
+// Both backends use the same authenticated transport. Only the direct login exchange differs.
+internal class LinkExchange(
+    private val application: String,
+    private val key: Ed25519PrivateKeyParameters,
+    private val binding: JSONObject?,
+    val signal: WebSocket,
+    val listener: Signal,
+    private val state: MutableStateFlow<LinkState>,
+    private val approval: Deferred<Unit>,
+) {
+    private val applet = "$application-honorebi"
+    val negotiation = Negotiation()
+    lateinit var id: String
+        private set
+    lateinit var serverKey: String
+        private set
+    private lateinit var peer: Ed25519PublicKeyParameters
+    private lateinit var cipher: HonoLinkCipher
+    lateinit var pc: PeerConnection
+        private set
+    lateinit var control: LinkChannel
+        private set
+    val publicKey = key.generatePublicKey().encoded.encoded()
+    private fun sign(text: String): String {
+        val bytes = text.toByteArray()
+        return Ed25519Signer().run {
+            init(true, key)
+            update(bytes, 0, bytes.size)
+            generateSignature().encoded()
+        }
+    }
+
+    suspend fun authenticate(invitation: JSONObject? = null) {
+        state.value = LinkState.Connecting(LinkStage.HANDSHAKE)
+        val challenge = listener.receive("challenge")
+        val proof = sign("HonoLink/v1/device\n$applet\nhonorebi\n$publicKey\n${challenge.getString("nonce")}")
+        signal.action("auth", "application_id" to "honorebi", "applet_id" to applet,
+            "public_key" to publicKey, "signature" to proof)
+        listener.receive("ready")
+        val match = if (invitation != null) {
+            signal.action("claim", "pin" to invitation.getString("pin"))
+            listener.receive("matched")
+        } else if (binding == null) {
+            signal.action("register")
+            state.value = LinkState.Pin(listener.receive("waiting").getString("pin"))
+            listener.receive("matched")
+        } else {
+            signal.action("discover", "session" to binding.getString("session"))
+            listener.receive("found")
+        }
+        id = match.getString("connection_id")
+        serverKey = match.getString("public_key")
+        if (invitation != null && serverKey != invitation.getString("public_key")) throw IOException("identity")
+        if (binding != null && serverKey != binding.getString("peer")) throw IOException("identity")
+        val peerBytes = serverKey.decoded()
+        if (peerBytes.size != 32 || peerBytes.encoded() != serverKey) throw IOException("identity")
+        peer = Ed25519PublicKeyParameters(peerBytes, 0)
+        cipher = withTimeout(30000) {
+            val exchange = HonoLinkHandshake(id, binding == null, publicKey, serverKey, key, peer, application)
+            signal.action("handshake", "connection_id" to id, "data" to exchange.commitment.encoded())
+            val response = listener.receive("handshake")
+            if (response.getString("connection_id") != id) throw IOException("identity")
+            val (reveal, channelKeys) = exchange.finish(response.getString("data").decoded())
+            signal.action("handshake", "connection_id" to id, "data" to reveal.encoded())
+            channelKeys
+        }
+    }
+
+    fun sendSignal(message: JSONObject) {
+        val ciphertext = cipher.seal(message.toString().toByteArray())
+        signal.action("signal", "connection_id" to id, "ciphertext" to ciphertext.encoded())
+    }
+    suspend fun receiveSignal(type: String): JSONObject {
+        val frame = listener.receive("signal")
+        if (frame.getString("connection_id") != id) throw IOException("identity")
+        val plain = cipher.open(frame.getString("ciphertext").decoded())
+        val message = JSONObject(plain.toString(Charsets.UTF_8))
+        if (message.getString("type") != type) throw IOException("identity")
+        return message
+    }
+
+    suspend fun establish(deviceName: String, factory: PeerConnectionFactory): String {
+        // 相手の鍵を初めて信頼する前に両画面で照合し、双方の許可後に ICE を開始する。
+        if (binding == null) {
+            sendSignal(JSONObject().put("type", "device").put("name", deviceName))
+            val server = receiveSignal("host").getString("name")
+            state.value = LinkState.Verify(server, cipher.verification)
+            select<Unit> {
+                listener.disconnected.onAwait { throw IOException("disconnected") }
+                approval.onAwait { }
+            }
+            state.value = LinkState.Pending
+            receiveSignal("approved")
+            sendSignal(JSONObject().put("type", "approved"))
+        }
+        state.value = LinkState.Connecting(LinkStage.ICE)
+        val prefix = "HonoLink/e2e/1/sdp\n${cipher.context.hex()}\n"
+        val ice = listOf("stun:stun.cloudflare.com:3478", "stun:stun.l.google.com:19302")
+            .map { PeerConnection.IceServer.builder(it).createIceServer() }
+        val rtc = factory.createPeerConnection(PeerConnection.RTCConfiguration(ice), negotiation)
+            ?: throw IOException("ice_failed")
+        pc = rtc
+        val channel = LinkChannel(rtc.createDataChannel("control", DataChannel.Init())) {
+            negotiation.disconnected.complete(Unit)
+        }
+        control = channel
+        val offer = try {
+            withTimeout(45000) {
+                val desc = requireNotNull(sdp { rtc.createOffer(it, MediaConstraints()) })
+                sdp { rtc.setLocalDescription(it, desc) }
+                select<Unit> {
+                    negotiation.gathered.onAwait { }
+                    negotiation.disconnected.onAwait { throw IOException("ice_failed") }
+                    listener.disconnected.onAwait { throw IOException("ice_failed") }
+                }
+                requireNotNull(rtc.localDescription).description
+            }
+        } catch (_: TimeoutCancellationException) {
+            throw IOException("ice_failed")
+        }
+        sendSignal(JSONObject().put("type", "offer").put("sdp", offer)
+            .put("signature", sign(prefix + "offer\n" + offer)))
+        val answer = try {
+            withTimeout(45000) {
+                val payload = receiveSignal("answer")
+                val text = payload.getString("sdp")
+                val bytes = (prefix + "answer\n" + text).toByteArray()
+                val valid = Ed25519Signer().run {
+                    init(false, peer)
+                    update(bytes, 0, bytes.size)
+                    verifySignature(payload.getString("signature").decoded())
+                }
+                if (!valid) throw IOException("identity")
+                sdp { rtc.setRemoteDescription(it, SessionDescription(SessionDescription.Type.ANSWER, text)) }
+                select<Unit> {
+                    channel.opened.onAwait { }
+                    negotiation.disconnected.onAwait { throw IOException("ice_failed") }
+                    listener.disconnected.onAwait { throw IOException("ice_failed") }
+                }
+                text
+            }
+        } catch (_: TimeoutCancellationException) {
+            throw IOException("ice_failed")
+        }
+        return prefix + offer + "\n" + answer
+    }
+
+    suspend fun confirm(): JSONObject {
+        signal.action("confirm", "connection_id" to id)
+        val bound = listener.receive("bound")
+        if (bound.getString("connection_id") != id) throw IOException("identity")
+        return JSONObject().put("key", key.encoded.encoded()).put("peer", serverKey)
+            .put("session", bound.getString("session"))
+    }
+
+    fun close() {
+        signal.cancel()
+        if (::control.isInitialized) control.close()
+        if (::pc.isInitialized) pc.dispose()
+    }
+}
+
 @Singleton
 class HonoLinkClient @Inject constructor(
     @ApplicationContext private val context: Context,
@@ -153,7 +317,7 @@ class HonoLinkClient @Inject constructor(
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val client by lazy { OkHttpClient.Builder().followRedirects(false).pingInterval(20, TimeUnit.SECONDS).build() }
-    private val factory by lazy {
+    internal val factory by lazy {
         PeerConnectionFactory.initialize(PeerConnectionFactory.InitializationOptions.builder(context).createInitializationOptions())
         PeerConnectionFactory.builder().createPeerConnectionFactory()
     }
@@ -214,7 +378,7 @@ class HonoLinkClient @Inject constructor(
         }
     }
 
-    private suspend fun openSignal(): Pair<WebSocket, Signal> {
+    internal suspend fun openSignal(): Pair<WebSocket, Signal> {
         for (host in listOf("hono.fleth.link", "honolink-api.huggy.moe")) {
             val listener = Signal()
             val socket = client.newWebSocket(Request.Builder().url("wss://$host/v1/pair").build(), listener)
@@ -226,7 +390,7 @@ class HonoLinkClient @Inject constructor(
                 if (!connected) socket.cancel()
             }
         }
-        throw IOException("disconnected")
+        throw IOException("signal_unreachable")
     }
 
     @Synchronized fun start(pair: Boolean, automatic: Boolean = false, upgrade: Boolean = false) {
@@ -234,7 +398,7 @@ class HonoLinkClient @Inject constructor(
         if (!automatic) pausedLogin = null
         val result = CompletableDeferred<DirectPeer?>()
         pending = if (pair) null else result
-        state.value = LinkState.Connecting
+        state.value = LinkState.Connecting(LinkStage.SIGNAL)
         approval = CompletableDeferred()
         val profile = sessions.currentProfileId()
         val initial = sessions.sessionFlow.value
@@ -248,78 +412,25 @@ class HonoLinkClient @Inject constructor(
                 val binding = if (pair) null else JSONObject(sessions.openBinding(requireNotNull(previous)))
                 val key = if (binding == null) Ed25519PrivateKeyParameters(SecureRandom())
                     else Ed25519PrivateKeyParameters(binding.getString("key").decoded(), 0)
-                val publicKey = key.generatePublicKey().encoded.encoded()
-                fun sign(text: String): String {
-                    val bytes = text.toByteArray()
-                    return Ed25519Signer().run {
-                        init(true, key)
-                        update(bytes, 0, bytes.size)
-                        generateSignature().encoded()
-                    }
-                }
                 // 問い合わせを許可したログインだけが公開サービスに接続する。
-                val invitation = if (upgrade) requestUpgrade(requireNotNull(previous), publicKey) else null
+                val invitation = if (upgrade) requestUpgrade(requireNotNull(previous), key.generatePublicKey().encoded.encoded()) else null
                 ensureActive()
                 val (signal, listener) = openSignal()
-                var pc: PeerConnection? = null
-                var control: LinkChannel? = null
+                val exchange = LinkExchange("honomitv", key, binding, signal, listener, state, approval)
                 var active: DirectPeer? = null
                 try {
-                    val negotiation = Negotiation()
+                    val negotiation = exchange.negotiation
                     val established = withTimeout(if (pair && !upgrade) 300000L else 60000L) {
-                        val challenge = listener.receive("challenge")
-                        val proof = sign("HonoLink/v1/device\nhonomitv-honorebi\nhonorebi\n$publicKey\n${challenge.getString("nonce")}")
-                        signal.action("auth", "application_id" to "honorebi", "applet_id" to "honomitv-honorebi",
-                            "public_key" to publicKey, "signature" to proof)
-                        listener.receive("ready")
-                        val match = if (invitation != null) {
-                            signal.action("claim", "pin" to invitation.getString("pin"))
-                            listener.receive("matched")
-                        } else if (binding == null) {
-                            signal.action("register")
-                            state.value = LinkState.Pin(listener.receive("waiting").getString("pin"))
-                            listener.receive("matched")
-                        } else {
-                            signal.action("discover", "session" to binding.getString("session"))
-                            listener.receive("found")
-                        }
-                        val id = match.getString("connection_id")
-                        val serverKey = match.getString("public_key")
-                        if (invitation != null && serverKey != invitation.getString("public_key")) throw IOException("identity")
-                        if (binding != null && serverKey != binding.getString("peer")) throw IOException("identity")
-                        val peerBytes = serverKey.decoded()
-                        if (peerBytes.size != 32 || peerBytes.encoded() != serverKey) throw IOException("identity")
-                        val peer = Ed25519PublicKeyParameters(peerBytes, 0)
-                        val cipher = withTimeout(30000) {
-                            val exchange = HonoLinkHandshake(id, binding == null, publicKey, serverKey, key, peer)
-                            signal.action("handshake", "connection_id" to id, "data" to exchange.commitment.encoded())
-                            val response = listener.receive("handshake")
-                            if (response.getString("connection_id") != id) throw IOException("identity")
-                            val (reveal, channelKeys) = exchange.finish(response.getString("data").decoded())
-                            signal.action("handshake", "connection_id" to id, "data" to reveal.encoded())
-                            channelKeys
-                        }
-
-                        fun sendSignal(message: JSONObject) {
-                            val ciphertext = cipher.seal(message.toString().toByteArray())
-                            signal.action("signal", "connection_id" to id, "ciphertext" to ciphertext.encoded())
-                        }
-                        suspend fun receiveSignal(type: String): JSONObject {
-                            val frame = listener.receive("signal")
-                            if (frame.getString("connection_id") != id) throw IOException("identity")
-                            val plain = cipher.open(frame.getString("ciphertext").decoded())
-                            val message = JSONObject(plain.toString(Charsets.UTF_8))
-                            if (message.getString("type") != type) throw IOException("identity")
-                            return message
-                        }
-
+                        exchange.authenticate(invitation)
+                        val serverKey = exchange.serverKey
+                        val id = exchange.id
                         if (invitation != null && previous != null) {
-                            sendSignal(JSONObject().put("type", "upgrade"))
-                            receiveSignal("accepted")
+                            exchange.sendSignal(JSONObject().put("type", "upgrade"))
+                            exchange.receiveSignal("accepted")
                             signal.action("confirm", "connection_id" to id)
                             val bound = listener.receive("bound")
                             if (bound.getString("connection_id") != id) throw IOException("identity")
-                            receiveSignal("enabled")
+                            exchange.receiveSignal("enabled")
                             val route = JSONObject().put("key", key.encoded.encoded()).put("peer", serverKey)
                                 .put("session", bound.getString("session"))
                             ensureActive()
@@ -329,66 +440,24 @@ class HonoLinkClient @Inject constructor(
                             return@withTimeout null
                         }
 
-                        // 相手の鍵を初めて信頼する前に両画面で照合し、双方の許可後に ICE を開始する。
                         val deviceName = context.honomiDeviceName()
-                        if (binding == null) {
-                            sendSignal(JSONObject().put("type", "device").put("name", deviceName))
-                            val server = receiveSignal("host").getString("name")
-                            state.value = LinkState.Verify(server, cipher.verification)
-                            select<Unit> {
-                                listener.disconnected.onAwait { throw IOException("disconnected") }
-                                approval.onAwait { }
-                            }
-                            state.value = LinkState.Pending
-                            receiveSignal("approved")
-                            sendSignal(JSONObject().put("type", "approved"))
+                        val transcript = exchange.establish(deviceName, factory)
+                        state.value = LinkState.Connecting(LinkStage.CHANNEL)
+                        val rtc = exchange.pc
+                        val channel = exchange.control
+                        if (!channel.send(JSONObject().put("type", "hello").put("device_name", deviceName)
+                            .put("capabilities", JSONArray().put("honolink")).toString())) {
+                            throw IOException("api_failed")
                         }
-                        val prefix = "HonoLink/e2e/1/sdp\n${cipher.context.hex()}\n"
-                        val ice = listOf("stun:stun.cloudflare.com:3478", "stun:stun.l.google.com:19302")
-                            .map { PeerConnection.IceServer.builder(it).createIceServer() }
-                        val rtc = factory.createPeerConnection(PeerConnection.RTCConfiguration(ice), negotiation)
-                            ?: throw IOException("webrtc")
-                        pc = rtc
-                        val channel = LinkChannel(rtc.createDataChannel("control", DataChannel.Init())) {
-                            negotiation.disconnected.complete(Unit)
-                        }
-                        control = channel
-                        val offer = withTimeout(45000) {
-                            val desc = requireNotNull(sdp { rtc.createOffer(it, MediaConstraints()) })
-                            sdp { rtc.setLocalDescription(it, desc) }
-                            select<Unit> {
-                                negotiation.gathered.onAwait { }
-                                negotiation.disconnected.onAwait { throw IOException("disconnected") }
-                                listener.disconnected.onAwait { throw IOException("disconnected") }
-                            }
-                            requireNotNull(rtc.localDescription).description
-                        }
-                        sendSignal(JSONObject().put("type", "offer").put("sdp", offer)
-                            .put("signature", sign(prefix + "offer\n" + offer)))
-                        val answer = withTimeout(45000) {
-                            val payload = receiveSignal("answer")
-                            val text = payload.getString("sdp")
-                            val bytes = (prefix + "answer\n" + text).toByteArray()
-                            val valid = Ed25519Signer().run {
-                                init(false, peer)
-                                update(bytes, 0, bytes.size)
-                                verifySignature(payload.getString("signature").decoded())
-                            }
-                            if (!valid) throw IOException("identity")
-                            sdp { rtc.setRemoteDescription(it, SessionDescription(SessionDescription.Type.ANSWER, text)) }
-                            select<Unit> {
-                                channel.opened.onAwait { }
-                                negotiation.disconnected.onAwait { throw IOException("disconnected") }
-                                listener.disconnected.onAwait { throw IOException("disconnected") }
-                            }
-                            text
-                        }
-                        val transcript = prefix + offer + "\n" + answer
-                        channel.send(JSONObject().put("type", "hello").put("device_name", deviceName)
-                            .put("capabilities", JSONArray().put("honolink")).toString())
                         suspend fun direct(type: String): JSONObject {
-                            val frame = JSONObject(channel.inbox.receive() as String)
-                            if (frame.getString("type") != type) throw IOException("disconnected")
+                            val frame = try {
+                                withTimeout(15000) { JSONObject(channel.inbox.receive() as String) }
+                            } catch (_: TimeoutCancellationException) {
+                                throw IOException("api_failed")
+                            } catch (_: IOException) {
+                                throw IOException("api_failed")
+                            }
+                            if (frame.getString("type") != type) throw IOException("api_failed")
                             return frame
                         }
                         val host = direct("host")
@@ -466,7 +535,6 @@ class HonoLinkClient @Inject constructor(
                     }
                     state.value = LinkState.Idle
                 } finally {
-                    signal.cancel()
                     active?.let {
                         // Drop the completed flight before observers see the peer go away.
                         synchronized(this@HonoLinkClient) {
@@ -478,25 +546,33 @@ class HonoLinkClient @Inject constructor(
                         }
                         it.close()
                     }
-                    control?.close()
-                    pc?.dispose()
+                    exchange.close()
                 }
             }
             try {
-                // Hold all callers on one flight; no HTTP request has been sent at this point.
-                val backoff = longArrayOf(1_000, 2_000, 4_000, 8_000, 15_000, 15_000)
+                // Retry policy is scoped per failure stage so ICE/offline failures surface promptly.
                 var retry = 0
                 while (true) {
                     try {
+                        state.value = LinkState.Connecting(LinkStage.SIGNAL)
                         connectOnce()
                         break
                     } catch (error: Exception) {
                         ensureActive()
-                        val transient = error is TimeoutCancellationException ||
-                            (error is IOException && error.message in setOf("offline", "disconnected", "Channel closed"))
-                        if (!automatic || result.isCompleted || !transient || retry == backoff.size ||
+                        val reason = when {
+                            error is TimeoutCancellationException -> "timeout"
+                            error is IOException -> error.message.orEmpty()
+                            else -> ""
+                        }
+                        val delays = when (reason) {
+                            "signal_unreachable", "disconnected" -> longArrayOf(1_000, 3_000)
+                            "offline" -> longArrayOf(2_000)
+                            "ice_failed" -> longArrayOf(2_000)
+                            else -> longArrayOf()
+                        }
+                        if (!automatic || result.isCompleted || retry >= delays.size ||
                             initial != sessions.sessionFlow.value || profiles.isProfileGateLocked.value) throw error
-                        delay(backoff[retry++])
+                        delay(delays[retry++])
                     }
                 }
             } catch (_: TimeoutCancellationException) {

@@ -58,7 +58,10 @@ import com.beeregg2001.komorebi.R
 import com.beeregg2001.komorebi.ui.components.HonorebiMark
 import kotlinx.coroutines.flow.StateFlow
 import moe.huggy.honorebi.data.BackendCapabilities
+import moe.huggy.honorebi.data.honolink.LinkState
 import moe.huggy.honorebi.ui.display.LocalOpenExternalDisplay
+import moe.huggy.honorebi.ui.setting.LocalHonoLinkState
+import moe.huggy.honorebi.ui.setting.honoLinkStageMessageRes
 
 internal class MobileRefreshAction(
     val owner: Any,
@@ -389,7 +392,21 @@ internal fun MobileScaffold(
                     }
                 }
                 val refreshAction = topBarActions.refresh
+                val linkState = LocalHonoLinkState.current
                 KeepScreenOnWhileLoading(connecting || refreshAction?.enabled == false)
+                if (linkState is LinkState.Connecting) {
+                    Column(Modifier.fillMaxWidth()) {
+                        LinearProgressIndicator(Modifier.fillMaxWidth())
+                        Text(
+                            text = stringResource(honoLinkStageMessageRes(linkState.stage)),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+                        )
+                    }
+                }
                 @OptIn(ExperimentalMaterial3Api::class)
                 val pullState = rememberPullToRefreshState()
                 @OptIn(ExperimentalMaterial3Api::class)

@@ -1225,6 +1225,11 @@ internal fun JellyfinSignIn(settings: SettingsViewModel, canEditUrl: Boolean, di
     var url by remember { mutableStateOf(saved.url) }
     var user by remember { mutableStateOf(saved.username) }
     var password by remember { mutableStateOf("") }
+    var remote by remember { mutableStateOf(false) }
+    if (remote) {
+        moe.huggy.honorebi.ui.setting.JellyfinHonoLinkDialog(settings, false, dismiss)
+        return
+    }
     var method by remember { mutableStateOf<SignInMethod?>(null) }
     var code by remember { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -1267,6 +1272,9 @@ internal fun JellyfinSignIn(settings: SettingsViewModel, canEditUrl: Boolean, di
                     LinearProgressIndicator(Modifier.fillMaxWidth())
                     code?.let { SelectionContainer { Text(stringResource(R.string.setting_jellyfin_quick_code, it)) } }
                 } else {
+                    if ((canEditUrl && !saved.isConfigured) || saved.url.endsWith(".jellyfin.honolink.invalid:8096")) {
+                        Button(onClick = { remote = true }) { Text("HonoLink · Quick Connect") }
+                    }
                     if (canEditUrl) MobileServerDiscovery("JELLYFIN") { url = it.address }
                     OutlinedTextField(
                         url, { url = it }, readOnly = !canEditUrl, singleLine = true,

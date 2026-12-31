@@ -12,6 +12,13 @@
     <string name="honolink_description">出門在外也能直接看家中的直播與錄影，無需設定路由器連接埠轉發。點選下方取得配對碼並於家中的 HonomiTV 確認後，兩端將建立點對點連線（影片不經過中轉伺服器）。</string>
     <string name="honolink_resume">已與家中的 HonomiTV 完成配對。點選連線即可直接收看家中的直播與錄影（影片於兩端直傳，不經過中轉伺服器）。</string>
     <string name="honolink_connecting">正在連線…（依網路環境不同，可能需要稍候片刻）</string>
+    <string name="honolink_stage_signal">正在連線至 HonoLink 信令服務…</string>
+    <string name="honolink_stage_handshake">正在與家中的 HonomiTV 進行裝置交握…</string>
+    <string name="honolink_stage_ice">已完成裝置交握，正在建立點對點連線（ICE）…</string>
+    <string name="honolink_stage_channel">DataChannel 已建立，正在等待 HonomiTV 回應…</string>
+    <string name="honolink_error_signal">HonoLink 無法連線（信令服務連線失敗），請檢查網路後重試。</string>
+    <string name="honolink_error_ice">已完成裝置交握，但 ICE 連線失敗（伺服器在線，目前的網路環境可能無法直接穿透）。</string>
+    <string name="honolink_error_api">DataChannel 已建立，但 HonomiTV 介面回應異常。</string>
     <string name="honolink_pin">請在家中的 HonomiTV 網頁端開啟「設定 → アカウント → ログイン中の端末」，點選 HonoLink 並於 5 分鐘內輸入下方配對碼。</string>
     <string name="honolink_check">請確認「%1$s」上顯示的驗證碼與下方完全一致，確認無誤後再點選允許。</string>
     <string name="honolink_pending">等待另一台裝置確認…</string>
@@ -32,4 +39,9 @@
     <string name="honolink_copied">已複製配對碼</string>
     <string name="honolink_remaining">剩餘 %1$d:%2$02d</string>
     <string name="honolink_disclaimer">HonoLink 由 huggy 免費提供，連線速度與可用性會隨網路環境變化，並可能在不事先通知的情況下調整或暫停，敬請見諒。</string>
+    <string name="honolink_jellyfin_intro">不需填寫伺服器位址。請在家中的 Jellyfin 開啟 HonoLink 外掛。</string>
+    <string name="honolink_jellyfin_pin">請在 5 分鐘內將此 PIN 輸入 Jellyfin 的 HonoLink 外掛。</string>
+    <string name="honolink_jellyfin_resume">直接連線至已配對的 Jellyfin 伺服器。</string>
+    <string name="honolink_jellyfin_connected">已連線至 Jellyfin。</string>
+    <string name="honolink_jellyfin_offline">Jellyfin 離線，請檢查伺服器與 HonoLink 外掛。</string>
 </resources>

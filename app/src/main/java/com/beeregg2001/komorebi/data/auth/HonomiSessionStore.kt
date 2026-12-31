@@ -237,11 +237,13 @@ class HonomiSessionStore @Inject constructor(@ApplicationContext context: Contex
         return Base64.encodeToString(cipher.iv + cipher.doFinal(binding.toByteArray()), Base64.NO_WRAP)
     }
 
-    internal fun openBinding(session: HonomiSession): String {
-        val bytes = Base64.decode(requireNotNull(session.honoLink), Base64.NO_WRAP)
+    internal fun openBinding(session: HonomiSession): String = openBinding(session.token, requireNotNull(session.honoLink))
+
+    internal fun openBinding(token: String, encrypted: String): String {
+        val bytes = Base64.decode(encrypted, Base64.NO_WRAP)
         val cipher = Cipher.getInstance(TRANSFORMATION)
         cipher.init(Cipher.DECRYPT_MODE, getOrCreateKey(), GCMParameterSpec(128, bytes, 0, 12))
-        cipher.updateAAD(session.token.toByteArray())
+        cipher.updateAAD(token.toByteArray())
         return String(cipher.doFinal(bytes, 12, bytes.size - 12), Charsets.UTF_8)
     }
 

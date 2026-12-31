@@ -41,6 +41,8 @@ import com.beeregg2001.komorebi.viewmodel.ChannelViewModel
 import com.beeregg2001.komorebi.viewmodel.HomeViewModel
 import com.beeregg2001.komorebi.viewmodel.ReserveViewModel
 import com.beeregg2001.komorebi.viewmodel.SettingsViewModel
+import moe.huggy.honorebi.ui.setting.LocalHonoLinkState
+import moe.huggy.honorebi.ui.setting.honoLinkFailureMessageRes
 import java.time.OffsetDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -67,6 +69,8 @@ internal fun MobileHome(
     val pinnedIds by channels.pinnedChannelIds.collectAsStateWithLifecycle()
     val loading by channels.isLoading.collectAsStateWithLifecycle()
     val failed by channels.connectionError.collectAsStateWithLifecycle()
+    val linkState = LocalHonoLinkState.current
+    val failureMessageRes = honoLinkFailureMessageRes(linkState, R.string.components_server_offline)
     val backend by settings.backendType.collectAsStateWithLifecycle()
     val ip by settings.konomiIp.collectAsStateWithLifecycle()
     val port by settings.konomiPort.collectAsStateWithLifecycle()
@@ -184,7 +188,7 @@ internal fun MobileHome(
         item {
             if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
             if (!online || failed) ListItem(
-                headlineContent = { Text(stringResource(if (!online) R.string.mobile_offline else R.string.components_server_offline)) },
+                headlineContent = { Text(stringResource(if (!online) R.string.mobile_offline else failureMessageRes)) },
                 trailingContent = { TextButton(onClick = ::refresh) { Text(stringResource(R.string.home_retry)) } },
             )
         }

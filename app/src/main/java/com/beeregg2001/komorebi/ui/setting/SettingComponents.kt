@@ -173,6 +173,7 @@ sealed class SettingDialogState {
     object DeviceCapabilities : SettingDialogState()
     object HonomiLogin : SettingDialogState()
     object HonoLink : SettingDialogState()
+    object JellyfinHonoLink : SettingDialogState()
     object HonomiLogout : SettingDialogState()
     object DefaultHomeGuide : SettingDialogState()
     object NoSignalStylePreview : SettingDialogState()

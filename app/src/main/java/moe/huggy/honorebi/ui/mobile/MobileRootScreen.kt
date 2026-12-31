@@ -427,6 +427,7 @@ private fun MobileContent(
         LocalOfflinePlaybackItems provides visibleDownloads.filter { it.state == moe.huggy.honorebi.data.offline.OfflineDownloadState.COMPLETED },
         LocalPlayOffline provides ::playOffline,
         LocalMobileQuickSearch provides quickSearchActions,
+        moe.huggy.honorebi.ui.setting.LocalHonoLinkState provides linkState,
     ) {
     Box(Modifier.fillMaxSize()) {
         val linkState by settings.honoLink.state.collectAsStateWithLifecycle()
@@ -441,7 +442,7 @@ private fun MobileContent(
             }
         }
         if (!isInOsPip && showInitialSetup) {
-            KeepScreenOnWhileLoading(linkState == LinkState.Connecting)
+            KeepScreenOnWhileLoading(linkState is LinkState.Connecting)
             MobileInitialSetupScreen(
                 settings = settings,
                 profile = profile,
@@ -455,7 +456,7 @@ private fun MobileContent(
                     navigateRequest = quickSearchNav,
                     showMusicBar = playback.isMiniPlayerMode && playback.jellyfinAudioPlayback != null,
                     canConnectLibrary = !profile.isGuest,
-                    connecting = linkState == LinkState.Connecting,
+                    connecting = linkState is LinkState.Connecting,
                 ) { page, select ->
                     val logos by channels.channelLogoUrls.collectAsStateWithLifecycle()
                     val pinnedIds by channels.pinnedChannelIds.collectAsStateWithLifecycle()

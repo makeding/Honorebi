@@ -12,6 +12,13 @@
     <string name="honolink_description">Watch live TV and recordings from your home HonomiTV while away—no router port forwarding needed. Generate a PIN below and approve it on your home HonomiTV to establish a direct peer-to-peer connection (video never passes through a relay server).</string>
     <string name="honolink_resume">Paired with your home HonomiTV. Tap Connect to stream live TV and recordings directly between your devices.</string>
     <string name="honolink_connecting">Connecting… (may take a moment depending on your network)</string>
+    <string name="honolink_stage_signal">Connecting to HonoLink signaling…</string>
+    <string name="honolink_stage_handshake">Handshaking with your home HonomiTV…</string>
+    <string name="honolink_stage_ice">Handshake complete · establishing peer connection (ICE)…</string>
+    <string name="honolink_stage_channel">Data channel open · waiting for HonomiTV…</string>
+    <string name="honolink_error_signal">HonoLink unreachable (signaling connection failed). Check your network and retry.</string>
+    <string name="honolink_error_ice">Device handshake succeeded, but peer connection (ICE) failed. Your server is online, but this network may block direct P2P traversal.</string>
+    <string name="honolink_error_api">HonoLink data channel is connected, but HonomiTV returned an application error.</string>
     <string name="honolink_pin">On your home HonomiTV, open Settings → Account → Signed-in devices, choose HonoLink, and enter this PIN within 5 minutes.</string>
     <string name="honolink_check">Confirm that %1$s shows the exact same verification code below before allowing.</string>
     <string name="honolink_pending">Waiting for approval on the other device…</string>
@@ -32,4 +39,9 @@
     <string name="honolink_copied">PIN copied</string>
     <string name="honolink_remaining">%1$d:%2$02d left</string>
     <string name="honolink_disclaimer">HonoLink is a free feature provided by huggy. Connection speed and availability depend on your network, and the service may change or pause without prior notice.</string>
+    <string name="honolink_jellyfin_intro">Connect without entering a server address. Open the HonoLink plugin on your Jellyfin server.</string>
+    <string name="honolink_jellyfin_pin">Enter this PIN in the Jellyfin HonoLink plugin within 5 minutes.</string>
+    <string name="honolink_jellyfin_resume">Connect directly to the paired Jellyfin server.</string>
+    <string name="honolink_jellyfin_connected">Connected to Jellyfin.</string>
+    <string name="honolink_jellyfin_offline">Jellyfin is offline. Check the server and its HonoLink plugin.</string>
 </resources>

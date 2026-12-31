@@ -26,6 +26,8 @@ import com.beeregg2001.komorebi.data.model.RecordedProgram
 import com.beeregg2001.komorebi.ui.components.isPlayableForBrowse
 import com.beeregg2001.komorebi.ui.live.logoUrlFor
 import com.beeregg2001.komorebi.viewmodel.ChannelViewModel
+import moe.huggy.honorebi.ui.setting.LocalHonoLinkState
+import moe.huggy.honorebi.ui.setting.honoLinkFailureMessageRes
 
 @Composable
 internal fun MobileCatalogue(
@@ -91,6 +93,8 @@ internal fun MobileCatalogue(
     }
     val loading by (if (live) channels.isLoading else channels.isRecordingLoading).collectAsStateWithLifecycle()
     val failed by channels.connectionError.collectAsStateWithLifecycle()
+    val linkState = LocalHonoLinkState.current
+    val failureMessageRes = honoLinkFailureMessageRes(linkState, R.string.components_server_offline)
     val logos by channels.channelLogoUrls.collectAsStateWithLifecycle()
     fun refresh() {
         if (live) {
@@ -125,7 +129,7 @@ internal fun MobileCatalogue(
                 }
                 if (mergedStations.isEmpty()) {
                     if (!loading) MobileMessage(
-                        if (failed) R.string.components_server_offline else R.string.home_ui_13,
+                        if (failed) failureMessageRes else R.string.home_ui_13,
                         R.string.appstrings_button_retry,
                         ::refresh,
                     )
@@ -168,7 +172,7 @@ internal fun MobileCatalogue(
         if (if (live) stations.isEmpty() else recent.isEmpty()) {
             if (!loading) MobileMessage(
                 when {
-                    failed -> R.string.components_server_offline
+                    failed -> failureMessageRes
                     live -> R.string.home_ui_13
                     else -> R.string.onair_no_recordings
                 },

@@ -24,9 +24,10 @@ internal class HonoLinkHandshake(
     connection: String, pairing: Boolean, tv: String, host: String,
     private val identity: Ed25519PrivateKeyParameters,
     private val peer: Ed25519PublicKeyParameters,
+    application: String,
 ) {
     private val mode = if (pairing) "pair" else "resume"
-    private val prefix = "HonoLink/e2e/1\nhonomitv-honorebi\nhonorebi\nhonomitv\n$mode\n$connection\n$tv\n$host\n".toByteArray()
+    private val prefix = "HonoLink/e2e/1\n$application-honorebi\nhonorebi\n$application\n$mode\n$connection\n$tv\n$host\n".toByteArray()
     private val ephemeral = X25519PrivateKeyParameters(SecureRandom())
     private val public = ephemeral.generatePublicKey().encoded
     val commitment = sha256(prefix + public)

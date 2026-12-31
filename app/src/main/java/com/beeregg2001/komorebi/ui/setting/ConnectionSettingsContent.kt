@@ -54,6 +54,7 @@ fun ConnectionSettingsContent(
     onClick: (FocusRequester) -> Unit,
     tifIntegrationEnabled: Boolean = true,
     onEditJellyfin: () -> Unit = {},
+    onJellyfinHonoLink: () -> Unit = {},
     onWebSetupJellyfin: () -> Unit = { onWebSetup(null) },
     onLogoutJellyfin: () -> Unit = {},
     onSearchServers: (Boolean) -> Unit = {},
@@ -198,9 +199,11 @@ fun ConnectionSettingsContent(
                     prefs.jellyfinUrl.isNotBlank() &&
                     prefs.jellyfinAccessToken.isNotBlank()
                 val accountUp = if (!jellyfinUseSharedServer) headerFocus else itemRs[2]
+                val showLink = honoLinkAvailable && (!jellyfinConnected || prefs.jellyfinUrl.endsWith(".jellyfin.honolink.invalid:8096"))
+                val next = if (showLink) itemRs[4] else FocusRequester.Cancel
                 if (jellyfinConnected) {
                     row(3, context.getString(R.string.setting_text_33dedd9357ad), prefs.jellyfinUsername.ifBlank { context.getString(R.string.setting_text_975e90dbbccd) }, Icons.Default.AccountCircle,
-                        accountUp, FocusRequester.Cancel, action = onLogoutJellyfin)
+                        accountUp, next, action = onLogoutJellyfin)
                 } else {
                     val loginSubtitle = if (prefs.jellyfinUsername.isNotBlank() && prefs.jellyfinAccessToken.isBlank()) {
                         context.getString(R.string.jellyfin_session_expired)
@@ -210,7 +213,14 @@ fun ConnectionSettingsContent(
                         context.getString(R.string.setting_text_f4eae20f544f)
                     }
                     row(3, context.getString(R.string.setting_text_417181d1aebb), loginSubtitle, Icons.Default.AccountCircle,
-                        accountUp, FocusRequester.Cancel, action = onEditJellyfin)
+                        accountUp, next, action = onEditJellyfin)
+                }
+                if (showLink) {
+                    row(4, "HonoLink · Quick Connect", stringResource(if (jellyfinConnected) R.string.honolink_status_paired else R.string.honolink_remote),
+                        Icons.Default.Link, itemRs[3], FocusRequester.Cancel) {
+                        if (jellyfinUseSharedServer && !jellyfinConnected) onRequireOwnerGuard(onJellyfinHonoLink)
+                        else onJellyfinHonoLink()
+                    }
                 }
             }
         } else if (detail != null) {

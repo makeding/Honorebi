@@ -112,7 +112,7 @@ class ConnectionSettingsContentTest {
                 val requesters = remember { List(ConnectionItemIndex.COUNT) { FocusRequester() } }
                 entryFocus = requesters.first()
                 Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
-                    ConnectionSettingsContent(preferences, "huggy", { accountClicks++ }, {}, {}, emptyList(), {},
+                    ConnectionSettingsContent(preferences, "huggy", { accountClicks++ }, {}, false, "", {}, {}, emptyList(), {},
                         { _, _ -> }, { webSource = it; webClicks++ }, { selected = it }, {}, {}, {}, requesters,
                         remember { FocusRequester() }, scroll, false, {})
                 }
@@ -198,7 +198,7 @@ class ConnectionSettingsContentTest {
                 val requesters = remember { List(ConnectionItemIndex.COUNT) { FocusRequester() } }
                 Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
                     ConnectionSettingsContent(
-                        preferences, "huggy", {}, {}, {}, emptyList(), {},
+                        preferences, "huggy", {}, {}, false, "", {}, {}, emptyList(), {},
                         { field, _ -> editedField = field }, {}, {}, {}, {}, {}, requesters,
                         remember { FocusRequester() }, scroll, false, {},
                         hasMultipleProfiles = hasMultipleProfiles,

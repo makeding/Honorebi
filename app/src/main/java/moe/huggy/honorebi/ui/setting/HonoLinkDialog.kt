@@ -55,8 +55,34 @@ import com.beeregg2001.komorebi.ui.theme.KomorebiTheme
 import com.beeregg2001.komorebi.ui.theme.tnum
 import com.beeregg2001.komorebi.viewmodel.SettingsViewModel
 import kotlinx.coroutines.delay
+import moe.huggy.honorebi.data.honolink.LinkStage
 import moe.huggy.honorebi.data.honolink.LinkState
 import moe.huggy.honorebi.ui.input.RemoteDialog
+
+internal val LocalHonoLinkState = staticCompositionLocalOf<LinkState> { LinkState.Idle }
+
+internal fun honoLinkStageMessageRes(stage: LinkStage): Int = when (stage) {
+    LinkStage.SIGNAL -> R.string.honolink_stage_signal
+    LinkStage.HANDSHAKE -> R.string.honolink_stage_handshake
+    LinkStage.ICE -> R.string.honolink_stage_ice
+    LinkStage.CHANNEL -> R.string.honolink_stage_channel
+}
+
+internal fun honoLinkFailureMessageRes(linkState: LinkState, fallback: Int, jellyfin: Boolean = false): Int = when (linkState) {
+    is LinkState.Failed -> when (linkState.reason) {
+        "signal_unreachable", "disconnected" -> R.string.honolink_error_signal
+        "offline" -> if (jellyfin) R.string.honolink_jellyfin_offline else R.string.honolink_offline
+        "ice_failed" -> R.string.honolink_error_ice
+        "api_failed" -> R.string.honolink_error_api
+        "HONOLINK_DISABLED" -> R.string.honolink_disabled
+        "HONOLINK_LAN_REQUIRED" -> R.string.honolink_lan_required
+        "HONOLINK_CAPABILITY_REQUIRED" -> R.string.honolink_relogin
+        "identity" -> R.string.honolink_identity
+        else -> fallback
+    }
+    LinkState.Connected -> R.string.honolink_error_api
+    else -> fallback
+}
 
 private const val HONOLINK_PIN_TTL_SECONDS = 300
 
@@ -76,6 +102,22 @@ internal fun HonoLinkDialog(settings: SettingsViewModel, tv: Boolean, dismiss: (
 }
 
 @Composable
+internal fun JellyfinHonoLinkDialog(settings: SettingsViewModel, tv: Boolean, dismiss: () -> Unit) {
+    val client = settings.jellyfinHonoLink
+    val state by client.state.collectAsStateWithLifecycle()
+    val login by settings.jellyfinSettings.collectAsStateWithLifecycle()
+    val paired = login.isConfigured && login.url.endsWith(".jellyfin.honolink.invalid:8096")
+    DisposableEffect(client) {
+        onDispose { if (client.state.value != LinkState.Connected) client.disconnect() }
+    }
+    HonoLinkDialogContent(
+        current = state, login = null, tv = tv, localSignIn = null, dismiss = dismiss,
+        start = { pair, _ -> client.start(pair) }, confirm = client::confirm, disconnect = client::disconnect,
+        jellyfinPaired = paired,
+    )
+}
+
+@Composable
 internal fun HonoLinkDialogContent(
     current: LinkState,
     login: HonomiSession?,
@@ -85,29 +127,26 @@ internal fun HonoLinkDialogContent(
     start: (pair: Boolean, upgrade: Boolean) -> Unit,
     confirm: () -> Unit,
     disconnect: () -> Unit,
+    jellyfinPaired: Boolean? = null,
 ) {
-    val paired = login?.honoLink != null
+    val jellyfin = jellyfinPaired != null
+    val paired = jellyfinPaired ?: (login?.honoLink != null)
     val localLogin = login?.origin?.let { !it.endsWith(".honolink.invalid:7000") } == true
     val description = when (current) {
         LinkState.Idle -> stringResource(when {
+            jellyfin && paired -> R.string.honolink_jellyfin_resume
+            jellyfin -> R.string.honolink_jellyfin_intro
             paired -> R.string.honolink_resume
             localLogin -> R.string.honolink_upgrade_description
             else -> R.string.honolink_description
         })
         LinkState.Enabled -> stringResource(R.string.honolink_upgraded)
-        LinkState.Connecting -> stringResource(R.string.honolink_connecting)
-        is LinkState.Pin -> stringResource(R.string.honolink_pin)
+        is LinkState.Connecting -> stringResource(honoLinkStageMessageRes(current.stage))
+        is LinkState.Pin -> stringResource(if (jellyfin) R.string.honolink_jellyfin_pin else R.string.honolink_pin)
         is LinkState.Verify -> stringResource(R.string.honolink_check, current.server)
         LinkState.Pending -> stringResource(R.string.honolink_pending)
-        LinkState.Connected -> stringResource(R.string.honolink_connected)
-        is LinkState.Failed -> stringResource(when (current.reason) {
-            "HONOLINK_DISABLED" -> R.string.honolink_disabled
-            "HONOLINK_LAN_REQUIRED" -> R.string.honolink_lan_required
-            "HONOLINK_CAPABILITY_REQUIRED" -> R.string.honolink_relogin
-            "identity" -> R.string.honolink_identity
-            "offline" -> R.string.honolink_offline
-            else -> R.string.honolink_failed
-        })
+        LinkState.Connected -> stringResource(if (jellyfin) R.string.honolink_jellyfin_connected else R.string.honolink_connected)
+        is LinkState.Failed -> stringResource(honoLinkFailureMessageRes(current, R.string.honolink_failed, jellyfin))
     }
     val code = when (current) {
         is LinkState.Pin -> current.value.chunked(4).joinToString(" ")
@@ -268,7 +307,7 @@ private fun HonoLinkTvDialog(
                 }
 
                 when (current) {
-                    LinkState.Connecting, LinkState.Pending -> {
+                    is LinkState.Connecting, LinkState.Pending -> {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -466,7 +505,7 @@ private fun HonoLinkMobileDialog(
                             ))
                         }
                     }
-                    LinkState.Connecting, LinkState.Pending -> {
+                    is LinkState.Connecting, LinkState.Pending -> {
                         LinearProgressIndicator(Modifier.fillMaxWidth())
                         androidx.compose.material3.Text(
                             text = description,
