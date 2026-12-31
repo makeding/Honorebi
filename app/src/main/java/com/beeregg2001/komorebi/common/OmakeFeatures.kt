@@ -3,6 +3,7 @@ import android.content.Context
 import com.beeregg2001.komorebi.R
 
 import androidx.compose.runtime.staticCompositionLocalOf
+import com.beeregg2001.komorebi.data.jikkyo.isKouhakuSimulcast
 import com.beeregg2001.komorebi.data.model.Channel
 import com.beeregg2001.komorebi.data.model.LiveRowState
 import com.beeregg2001.komorebi.data.model.RecordedProgram
@@ -14,10 +15,23 @@ val LocalLateNightWatchEnabled = staticCompositionLocalOf { false }
 val LocalSpoilerBlurEnabled = staticCompositionLocalOf { false }
 val LocalRandomGachaEnabled = staticCompositionLocalOf { true }
 
+// 紅白の同時放送中は各地域の NHK 総合と BSP4K・BS8K が同じ実況を共有する。
+// EPG の放送マークや番組の分割位置が異なるため、番組名の完全一致やイベント ID では比較しない。
+private val Channel.festivalKey: String
+    get() {
+        val isGeneral = (type.equals("GR", true) || type.equals("GR-Alt", true)) && name.contains("総合")
+        if (isKouhakuSimulcast || (isGeneral && programPresent?.title?.contains("紅白歌合戦") == true)) {
+            return "jk1:kouhaku"
+        }
+        return id
+    }
+
 data class JikkyoFestivalAlert(
     val channel: Channel,
     val force: Int,
 ) {
+    val cooldownKey: String get() = channel.festivalKey
+
     fun bannerText(context: Context): String =
         context.getString(R.string.omake_festival, channel.name, force)
 }
@@ -113,12 +127,15 @@ fun detectJikkyoFestival(
     threshold: Int = 500,
     cooldownMillis: Long = 10 * 60_000L,
 ): JikkyoFestivalAlert? {
-    val hottest = rows.asSequence()
-        .flatMap { it.channels.asSequence() }
-        .filter { !it.channel.is_subchannel && it.channel.id != currentChannelId }
+    val channels = rows.asSequence().flatMap { it.channels.asSequence() }
+    val currentKey = currentChannelId?.let { id ->
+        channels.firstOrNull { it.channel.id == id }?.channel?.festivalKey
+    }
+    val hottest = channels
+        .filter { !it.channel.is_subchannel && it.channel.festivalKey != currentKey }
         .filter { (it.jikkyoForce ?: 0) >= threshold }
         .filter { state ->
-            val last = alertedAtMillis[state.channel.id]
+            val last = alertedAtMillis[state.channel.festivalKey]
             last == null || (nowMillis - last) >= cooldownMillis
         }
         .maxByOrNull { it.jikkyoForce ?: 0 }

@@ -1351,7 +1351,7 @@ private fun JikkyoFestivalAlertEffect(
             nowMillis = nowMillis,
         )
         if (alert != null) {
-            alertedAt[alert.channel.id] = nowMillis
+            alertedAt[alert.cooldownKey] = nowMillis
             currentOnAlert(alert.bannerText(context))
         }
     }
