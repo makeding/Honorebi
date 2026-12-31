@@ -15,8 +15,8 @@ import okio.Source
 import okio.Timeout
 import okio.buffer
 import org.json.JSONObject
-import org.webrtc.DataChannel
-import org.webrtc.PeerConnection
+import livekit.org.webrtc.DataChannel
+import livekit.org.webrtc.PeerConnection
 import java.io.IOException
 import java.net.ConnectException
 import java.net.NoRouteToHostException

@@ -419,6 +419,7 @@ private fun MobileContent(
         if (playback.isPlaybackActive && !playback.isMiniPlayerMode) playback.enterMiniPlayer()
         quickSearchNav = ((quickSearchNav?.first ?: 0) + 1) to target
     }
+    val linkState by settings.honoLink.state.collectAsStateWithLifecycle()
     CompositionLocalProvider(
         LocalOfflineDownload provides if (capabilities.honomi) ({ program: RecordedProgram -> downloadProgram = program }) else null,
         LocalOfflineMeteredSetting provides (allowMetered to manager::setAllowMetered),
@@ -430,7 +431,6 @@ private fun MobileContent(
         moe.huggy.honorebi.ui.setting.LocalHonoLinkState provides linkState,
     ) {
     Box(Modifier.fillMaxSize()) {
-        val linkState by settings.honoLink.state.collectAsStateWithLifecycle()
         LaunchedEffect(linkState, wake.isAwake, isInOsPip) {
             if (Build.VERSION.SDK_INT >= 33 && wake.isAwake && !isInOsPip && linkState == LinkState.Connected &&
                 !notificationPrefs.getBoolean("requested", false)
