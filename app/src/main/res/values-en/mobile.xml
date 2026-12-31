@@ -66,8 +66,7 @@
     <string name="mobile_videos">Videos</string>
     <string name="mobile_queue">Queue</string>
     <string name="mobile_lyrics">Lyrics</string>
-    <string name="mobile_fullscreen_lyrics">Full-screen lyrics</string>
-    <string name="mobile_music_controls">Playback controls</string>
+    <string name="mobile_recent_music">Recently played</string>
     <string name="mobile_karaoke">Karaoke</string>
     <string name="mobile_audio">Audio</string>
     <string name="mobile_speed">Speed</string>

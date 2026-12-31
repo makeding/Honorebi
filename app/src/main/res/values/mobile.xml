@@ -66,8 +66,7 @@
     <string name="mobile_videos">映像</string>
     <string name="mobile_queue">再生キュー</string>
     <string name="mobile_lyrics">歌詞</string>
-    <string name="mobile_fullscreen_lyrics">全画面歌詞</string>
-    <string name="mobile_music_controls">再生コントロール</string>
+    <string name="mobile_recent_music">最近再生した曲</string>
     <string name="mobile_karaoke">カラオケ</string>
     <string name="mobile_audio">音声</string>
     <string name="mobile_speed">再生速度</string>

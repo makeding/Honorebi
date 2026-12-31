@@ -2,6 +2,11 @@ package moe.huggy.honorebi.ui.mobile
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -116,7 +121,7 @@ internal fun MobileJellyfin(
         }
     }
     val nested = current != null || activeQuery.isNotEmpty() || category != null
-    BackHandler(nested) { back() }
+    BackHandler(searchEnabled && nested) { back() }
     LaunchedEffect(vm) { vm.ensureLibraryLoaded() }
     LaunchedEffect(vm) { vm.toastMessage.collect { message = it } }
     fun open(item: JellyfinVodItem, index: Int) {
@@ -165,98 +170,169 @@ internal fun MobileJellyfin(
             },
         )
     }
-    if (nested) TextButton(onClick = ::back) {
-        Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.mobile_back))
-        Spacer(Modifier.width(4.dp))
-        Text(current?.name ?: stringResource(R.string.mobile_back), maxLines = 1, overflow = TextOverflow.Ellipsis)
+    fun resumeQueue() {
+        scope.launch {
+            try {
+                val restored = vm.restoredAudioQueue()
+                if (restored == null) {
+                    message = context.getString(R.string.mobile_empty)
+                } else {
+                    val (saved, loaded) = restored
+                    val byId = loaded.associateBy { it.id }
+                    playback.enterJellyfinAudio(
+                        tracks = saved.ids.map(byId::getValue), startIndex = saved.index,
+                        initialPositionMs = saved.positionMs, repeatMode = AudioRepeatMode.valueOf(saved.repeatMode),
+                        origin = JellyfinAudioOrigin.LIBRARY_RECENT, restoredShuffled = saved.shuffled,
+                        restoredOriginal = saved.originalIds.map(byId::getValue),
+                    )
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (e: Exception) {
+                message = context.getString(R.string.components_queue_error, e.message)
+            }
+        }
+    
     }
-    if (current == null) {
-        if (modes.size > 1) ChoiceStrip(modes.map {
-            stringResource(if (it == JellyfinLibraryMode.VIDEO) R.string.mobile_videos else R.string.mobile_music)
-        }, modes.indexOf(mode)) { vm.setMode(modes[it]) }
-        ChoiceStrip(filters.map {
-            when (it) {
-                is JellyfinLibraryFilter.View -> it.label
-                JellyfinLibraryFilter.Resume -> stringResource(R.string.mobile_resume)
-                else -> stringResource(R.string.mobile_all)
+    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (nested) {
+            IconButton(onClick = ::back) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.mobile_back)) }
+            Text(current?.name ?: activeQuery.ifBlank { category?.let { stringResource(it.label) }.orEmpty() },
+                Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        } else if (modes.size > 1) {
+            Row(Modifier.clip(RoundedCornerShape(24.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(3.dp)) {
+                modes.forEach { choice ->
+                    val active = mode == choice
+                    Text(
+                        stringResource(if (choice == JellyfinLibraryMode.VIDEO) R.string.mobile_videos else R.string.mobile_music),
+                        Modifier.clip(RoundedCornerShape(22.dp))
+                            .background(if (active) MaterialTheme.colorScheme.primary else Color.Transparent)
+                            .clickable { vm.setMode(choice) }.padding(horizontal = 16.dp, vertical = 9.dp),
+                        color = if (active) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.labelLarge,
+                    )
+                }
             }
-        }, filters.indexOfFirst { it.id == filter }) { vm.selectFilter(filters[it].id) }
-        if (music) {
-            ChoiceStrip(JellyfinMusicCategory.entries.map { stringResource(it.label) }, category?.ordinal ?: -1) {
-                vm.openMusicCategory(JellyfinMusicCategory.entries[it])
+        }
+        if (current == null) {
+            val labels = filters.map {
+                when (it) {
+                    is JellyfinLibraryFilter.View -> it.label
+                    JellyfinLibraryFilter.Resume -> stringResource(R.string.mobile_resume)
+                    else -> stringResource(R.string.mobile_all)
+                }
             }
-            if (hub) TextButton(onClick = {
-                scope.launch {
-                    try {
-                        val restored = vm.restoredAudioQueue()
-                        if (restored == null) {
-                            message = context.getString(R.string.mobile_empty)
-                        } else {
-                            val (saved, loaded) = restored
-                            val byId = loaded.associateBy { it.id }
-                            playback.enterJellyfinAudio(
-                                tracks = saved.ids.map(byId::getValue), startIndex = saved.index,
-                                initialPositionMs = saved.positionMs, repeatMode = AudioRepeatMode.valueOf(saved.repeatMode),
-                                origin = JellyfinAudioOrigin.LIBRARY_RECENT, restoredShuffled = saved.shuffled,
-                                restoredOriginal = saved.originalIds.map(byId::getValue),
-                            )
-                        }
-                    } catch (cancelled: CancellationException) {
-                        throw cancelled
-                    } catch (e: Exception) {
-                        message = context.getString(R.string.components_queue_error, e.message)
+            var choosing by remember { mutableStateOf(false) }
+            Box(if (nested) Modifier else Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
+                TextButton(onClick = { choosing = true }) {
+                    if (!nested) Text(labels.getOrNull(filters.indexOfFirst { it.id == filter }).orEmpty(),
+                        Modifier.weight(1f, fill = false), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Icon(if (nested) Icons.Outlined.FilterList else Icons.Outlined.ExpandMore, stringResource(R.string.mobile_library))
+                }
+                DropdownMenu(expanded = choosing, onDismissRequest = { choosing = false }) {
+                    filters.forEachIndexed { i, option ->
+                        DropdownMenuItem(text = { Text(labels[i]) }, trailingIcon = {
+                            if (option.id == filter) Icon(Icons.Outlined.Check, null)
+                        }, onClick = { choosing = false; vm.selectFilter(option.id) })
                     }
                 }
-            }) { Text(stringResource(R.string.mobile_resume_queue)) }
-        }
-        if (!hub) Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.weight(1f)) {
-                ChoiceStrip(JellyfinVodSortBy.entries.map { stringResource(it.label) }, sort.ordinal) {
-                    vm.setSort(JellyfinVodSortBy.entries[it], order)
+            }
+            if (hub) IconButton(onClick = ::resumeQueue) {
+                Icon(Icons.Outlined.Restore, stringResource(R.string.mobile_resume_queue))
+            } else if (filters.none { it.id == filter && it is JellyfinLibraryFilter.Resume }) {
+                var sorting by remember { mutableStateOf(false) }
+                Box {
+                    IconButton(onClick = { sorting = true }) { Icon(Icons.Outlined.Sort, stringResource(R.string.mobile_sort)) }
+                    DropdownMenu(expanded = sorting, onDismissRequest = { sorting = false }) {
+                        JellyfinVodSortBy.entries.forEach { by ->
+                            DropdownMenuItem(text = { Text(stringResource(by.label)) }, trailingIcon = {
+                                if (by == sort) Icon(Icons.Outlined.Check, null)
+                            }, onClick = { sorting = false; vm.setSort(by, order) })
+                        }
+                        HorizontalDivider()
+                        JellyfinVodSortOrder.entries.forEach { direction ->
+                            DropdownMenuItem(text = { Text(stringResource(direction.label)) }, trailingIcon = {
+                                if (order == direction) Icon(Icons.Outlined.Check, null)
+                            }, onClick = { sorting = false; vm.setSort(sort, direction) })
+                        }
+                    }
                 }
             }
-            IconButton(onClick = { vm.setSort(sort, if (order == JellyfinVodSortOrder.ASC) JellyfinVodSortOrder.DESC else JellyfinVodSortOrder.ASC) }) {
-                Icon(if (order == JellyfinVodSortOrder.ASC) Icons.Outlined.ArrowUpward else Icons.Outlined.ArrowDownward, stringResource(order.label))
-            }
         }
-    } else if (series != null && seasons.isNotEmpty()) {
+    }
+    if (series != null && seasons.isNotEmpty()) {
         ChoiceStrip(seasons.map { it.name }, seasons.indexOfFirst { it.id == season }) { vm.selectSeason(seasons[it].id) }
     }
     if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
     message?.let { Text(it, Modifier.clickable { message = null }.padding(12.dp)) }
     if (failure != null) MobileError(failure) { if (current != null) open(current, 0) else vm.refresh() }
-    if (!loading && displayed.isEmpty() && failure == null) Text(stringResource(R.string.mobile_empty), Modifier.padding(12.dp))
-    key(current?.id, filter, category, activeQuery) {
-        LazyColumn {
-            items(displayed.size) { index ->
-                val item = displayed[index]
-                ListItem(
-                    headlineContent = { Text(item.name) },
-                    supportingContent = { Text(item.seriesName ?: item.albumName ?: item.displayArtist) },
-                    leadingContent = {
-                        val image = remember(item.effectiveArtworkItemId, config) {
-                            ImageRequest.Builder(context).data(vm.getImageUrl(item.effectiveArtworkItemId))
-                                .addHeader(JellyfinAuthHeader.HEADER_NAME, JellyfinAuthHeader.build(config)).build()
-                        }
-                        Surface(shape = RoundedCornerShape(6.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
-                            AsyncImage(image, null, Modifier.size(56.dp, 72.dp).clip(RoundedCornerShape(6.dp)), contentScale = ContentScale.Crop)
-                        }
-                    },
-                    trailingContent = {
-                        Row {
-                            if (item.isAudio && playback.jellyfinAudioPlayback != null) IconButton(onClick = {
-                                playback.session.enqueueJellyfin(listOf(item), false)
-                            }) { Icon(Icons.Outlined.PlaylistAdd, stringResource(R.string.mobile_add_queue)) }
-                            IconButton(onClick = { vm.toggleFavorite(item) }) {
-                                Icon(if (item.isFavorite) Icons.Outlined.Favorite else Icons.Outlined.FavoriteBorder, stringResource(R.string.mobile_favorite))
-                            }
-                        }
-                    },
-                    modifier = Modifier.clickable { open(item, index) },
+    if (!hub && !loading && displayed.isEmpty() && failure == null) Text(stringResource(R.string.mobile_empty), Modifier.padding(12.dp))
+    val artwork: @Composable (JellyfinVodItem, Modifier) -> Unit = { item, modifier ->
+        val request = remember(item.effectiveArtworkItemId, config) {
+            ImageRequest.Builder(context).data(vm.getImageUrl(item.effectiveArtworkItemId))
+                .addHeader(JellyfinAuthHeader.HEADER_NAME, JellyfinAuthHeader.build(config)).build()
+        }
+        Box(modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh), contentAlignment = Alignment.Center) {
+            Icon(if (music) Icons.Outlined.MusicNote else Icons.Outlined.Movie, null, tint = MaterialTheme.colorScheme.outline)
+            AsyncImage(request, null, Modifier.matchParentSize(), contentScale = ContentScale.Crop)
+        }
+    }
+    val actions: @Composable (JellyfinVodItem) -> Unit = { item ->
+        var menu by remember(item.id) { mutableStateOf(false) }
+        Box {
+            IconButton(onClick = { menu = true }, modifier = Modifier.size(40.dp)) {
+                Icon(Icons.Outlined.MoreHoriz, stringResource(R.string.video_more))
+            }
+            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                DropdownMenuItem(text = { Text(stringResource(if (item.isFavorite) R.string.video_favorite_remove else R.string.video_favorite_add)) },
+                    leadingIcon = { Icon(if (item.isFavorite) Icons.Outlined.Favorite else Icons.Outlined.FavoriteBorder, null) },
+                    onClick = { menu = false; vm.toggleFavorite(item) })
+                if (item.isAudio && playback.jellyfinAudioPlayback != null) DropdownMenuItem(
+                    text = { Text(stringResource(R.string.mobile_add_queue)) },
+                    leadingIcon = { Icon(Icons.Outlined.PlaylistAdd, null) },
+                    onClick = { menu = false; playback.session.enqueueJellyfin(listOf(item), false) },
                 )
             }
-            if (current == null && !hub && data.size < total) item {
-                TextButton(enabled = !loading, onClick = vm::loadMore) { Text(stringResource(R.string.mobile_more)) }
+        }
+    }
+    key(current?.id, filter, category, activeQuery, mode, season) {
+        if (hub) {
+            JellyfinMusicHome(recent, albums, artists, lists, vm::openMusicCategory, ::open, artwork, actions)
+        } else {
+            val posters = !music && series == null && displayed.none { it.isEpisode }
+            val tiled = posters || category == JellyfinMusicCategory.ALBUMS || category == JellyfinMusicCategory.ARTISTS
+            val grid = tiled && current == null
+            LazyVerticalGrid(
+                columns = if (grid) GridCells.Adaptive(144.dp) else GridCells.Fixed(1),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp),
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                verticalArrangement = Arrangement.spacedBy(if (grid) 16.dp else 4.dp),
+            ) {
+                items(displayed.size) { index ->
+                    val item = displayed[index]
+                    if (grid) JellyfinTile(item, posters, { open(item, index) }, artwork, actions)
+                    else Row(
+                        Modifier.fillMaxWidth().clickable { open(item, index) }.padding(vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Box {
+                            artwork(item, Modifier.size(if (music) 56.dp else 108.dp, if (music) 56.dp else 64.dp).clip(RoundedCornerShape(8.dp)))
+                            if (!music) item.progressFraction?.let { fraction ->
+                                Box(Modifier.align(Alignment.BottomStart).width(108.dp * fraction).height(3.dp).background(MaterialTheme.colorScheme.primary))
+                            }
+                        }
+                        Column(Modifier.weight(1f)) {
+                            Text(item.name, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            val subtitle = item.seriesName ?: item.displayArtist.ifBlank { item.albumName.orEmpty() }
+                            if (subtitle.isNotBlank()) Text(subtitle, style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        actions(item)
+                    }
+                }
+                if (current == null && data.size < total) item(span = { GridItemSpan(maxLineSpan) }) {
+                    TextButton(enabled = !loading, onClick = vm::loadMore) { Text(stringResource(R.string.mobile_more)) }
+                }
             }
         }
     }
@@ -268,7 +344,7 @@ internal fun MobileJellyfin(
                 val currentId = active?.episodes?.find { it.id == playback.returnState.lastPlayedJellyfinItemId }?.id
                     ?: active?.item?.id
                 if (currentId == item.id) playback.exitMiniPlayer()
-                else playback.enterJellyfin(item, if (item.isEpisode) episodes else emptyList())
+                else playback.enterJellyfin(item, if (item.isEpisode && series != null) episodes else emptyList())
             }) { Text(stringResource(if (item.playbackPositionMs > 0) R.string.mobile_resume else R.string.video_play)) }
             if (item.playbackPositionMs > 0L) {
                 OutlinedButton(onClick = {

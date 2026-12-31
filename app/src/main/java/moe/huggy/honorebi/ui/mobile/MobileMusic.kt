@@ -2,6 +2,15 @@ package moe.huggy.honorebi.ui.mobile
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.filled.*
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -19,7 +28,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.beeregg2001.komorebi.R
@@ -50,6 +58,7 @@ internal fun MobileMusicLayout(playback: PlayerPresentationState, player: @Compo
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun MobileMusic(
     playback: PlayerPresentationState, queue: List<JellyfinVodItem>, index: Int, playing: Boolean,
@@ -67,10 +76,9 @@ internal fun MobileMusic(
     val image = remember(artwork, headers) {
         ImageRequest.Builder(context).data(artwork).apply { headers.forEach { (name, value) -> addHeader(name, value) } }.build()
     }
-    var tab by rememberSaveable { mutableStateOf<AudioSidePanelTab?>(null) }
-    val showQueue = resolveDefaultSidePanelTab(lyricsLoading, lyrics, tab) == AudioSidePanelTab.QUEUE
-    val queueState = rememberLazyListState()
-    val lyricState = rememberLazyListState()
+    val label = stringResource(if (playing) R.string.video_pause else R.string.video_play)
+    var showQueue by rememberSaveable { mutableStateOf(false) }
+    var saving by remember { mutableStateOf(false) }
     val mini = playback.isMiniPlayerMode
     BackHandler(!mini) { if (karaoke) toggleKaraoke() else playback.enterMiniPlayer() }
     if (mini) {
@@ -96,100 +104,121 @@ internal fun MobileMusic(
         }
         return
     }
-    if (karaoke) {
-        MobileFullscreenLyrics(
-            track, image, artwork, artistLogoUrl, serverConfig, lyrics, lyricsLoading, offset, changeOffset,
-            playing, position, duration, toggle, previous, next, seek, toggleVariant, toggleKaraoke,
-            onQueue = { tab = AudioSidePanelTab.QUEUE; toggleKaraoke() }, error = error, retry = retry,
-        )
-        return
-    }
-    var saving by remember { mutableStateOf(false) }
-    val active = findActiveLyricLineIndex(lyrics, adjustLyricPositionMs(position, offset))
-    LaunchedEffect(index, showQueue) {
-        if (showQueue) queueState.scrollToItem((index - 1).coerceAtLeast(0))
-    }
-    LaunchedEffect(active, showQueue, track.id) {
-        if (!showQueue && active >= 0) lyricState.animateScrollToItem((active - 1).coerceAtLeast(0))
-    }
-    Surface(Modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = { playback.enterMiniPlayer() }) { Icon(Icons.Outlined.KeyboardArrowDown, stringResource(R.string.mobile_minimize)) }
-                Column(Modifier.weight(1f)) {
-                    Text(track.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(track.displayArtist, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    Box(Modifier.fillMaxSize()) {
+        JellyfinAudioBackdrop(track.id, artwork, serverConfig)
+        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .32f)))
+        CompositionLocalProvider(LocalContentColor provides Color.White) {
+            Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = { playback.enterMiniPlayer() }) {
+                        Icon(Icons.Outlined.KeyboardArrowDown, stringResource(R.string.mobile_minimize), Modifier.size(30.dp))
+                    }
+                    Text(track.albumName?.takeIf { it.isNotBlank() } ?: stringResource(R.string.video_playing),
+                        Modifier.weight(1f), textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        style = MaterialTheme.typography.labelLarge, color = Color.White.copy(alpha = .8f))
+                    IconButton(onClick = { playback.leavePlayback() }) {
+                        Icon(Icons.Outlined.Close, stringResource(R.string.components_close))
+                    }
                 }
-                IconButton(onClick = toggleFavorite) { Icon(if (favorite) Icons.Outlined.Favorite else Icons.Outlined.FavoriteBorder, stringResource(R.string.mobile_favorite)) }
-                IconButton(onClick = { playback.leavePlayback() }) { Icon(Icons.Outlined.Close, stringResource(R.string.components_close)) }
+                if (error != null) Surface { MobileError(error, retry) }
+                BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+                    val wide = maxWidth > maxHeight
+                    val pane: @Composable () -> Unit = {
+                        if (karaoke) {
+                            MobileLyrics(track, lyrics, lyricsLoading, duration, position, offset, artistLogoUrl, serverConfig, seek)
+                        } else {
+                            Box(Modifier.fillMaxSize().padding(horizontal = 32.dp, vertical = 12.dp), contentAlignment = Alignment.Center) {
+                                MusicCover(image, Modifier.sizeIn(maxWidth = 460.dp, maxHeight = 460.dp)
+                                    .aspectRatio(1f).clip(RoundedCornerShape(16.dp))
+                                    .clickable(onClickLabel = stringResource(R.string.mobile_lyrics), onClick = toggleKaraoke))
+                            }
+                        }
+                    }
+                    val controls: @Composable () -> Unit = {
+                        Column(
+                            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 8.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(track.name, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold,
+                                        maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                    if (track.displayArtist.isNotBlank()) Text(track.displayArtist, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                        style = MaterialTheme.typography.bodyLarge, color = Color.White.copy(alpha = .72f))
+                                }
+                                IconButton(onClick = toggleFavorite) {
+                                    Icon(if (favorite) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
+                                        stringResource(R.string.mobile_favorite), Modifier.size(26.dp))
+                                }
+                            }
+                            MusicSeekBar(track.id, position, duration, seek)
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                                IconButton(onClick = toggleShuffle) {
+                                    Icon(Icons.Outlined.Shuffle, stringResource(R.string.mobile_shuffle), tint = Color.White.copy(alpha = if (shuffle) 1f else .55f))
+                                }
+                                IconButton(onClick = previous) { Icon(Icons.Filled.SkipPrevious, stringResource(R.string.mobile_prev_track), Modifier.size(34.dp)) }
+                                FilledIconButton(onClick = toggle, modifier = Modifier.size(66.dp),
+                                    colors = IconButtonDefaults.filledIconButtonColors(containerColor = Color.White, contentColor = Color.Black)) {
+                                    Icon(if (playing) Icons.Filled.Pause else Icons.Filled.PlayArrow, label, Modifier.size(36.dp))
+                                }
+                                IconButton(onClick = next) { Icon(Icons.Filled.SkipNext, stringResource(R.string.mobile_next_track), Modifier.size(34.dp)) }
+                                IconButton(onClick = cycleRepeat) {
+                                    Icon(if (repeat == "ONE") Icons.Outlined.RepeatOne else Icons.Outlined.Repeat,
+                                        stringResource(R.string.mobile_repeat), tint = Color.White.copy(alpha = if (repeat == "OFF") .55f else 1f))
+                                }
+                            }
+                            Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                                MusicAction(Icons.Outlined.Lyrics, stringResource(R.string.mobile_lyrics), karaoke, toggleKaraoke)
+                                if (karaoke) {
+                                    LyricTiming(lyrics, offset, changeOffset)
+                                    if (toggleVariant != null) IconButton(onClick = toggleVariant) {
+                                        Icon(Icons.Outlined.Mic, stringResource(R.string.mobile_instrumental))
+                                    }
+                                }
+                                MusicAction(Icons.Outlined.QueueMusic, stringResource(R.string.mobile_queue), false) { showQueue = true }
+                            }
+                        }
+                    }
+                    if (wide) Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.weight(1f).fillMaxHeight()) { pane() }
+                        Box(Modifier.weight(1f)) { controls() }
+                    } else Column(Modifier.fillMaxSize()) {
+                        Box(Modifier.weight(1f)) { pane() }
+                        controls()
+                    }
+                }
             }
-            if (error != null) MobileError(error, retry)
-            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-                val availableHeight = maxHeight
-                val wide = maxWidth > availableHeight
-                val controls: @Composable ColumnScope.() -> Unit = {
-                    if (wide) Spacer(Modifier.weight(1f))
-                    MusicCover(image, Modifier.align(Alignment.CenterHorizontally)
-                        .size(if (wide) (availableHeight - 124.dp).coerceIn(48.dp, 256.dp) else (availableHeight * .25f).coerceAtMost(200.dp))
-                        .clickable(onClick = toggleKaraoke))
-                    track.albumName?.takeIf { it.isNotBlank() }?.let {
-                        Text(it, Modifier.align(Alignment.CenterHorizontally).padding(top = 4.dp), maxLines = 1,
-                            overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
-                    }
-                    if (wide) Spacer(Modifier.weight(1f))
+        }
+    }
+    if (showQueue) {
+        ModalBottomSheet(onDismissRequest = { showQueue = false }) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(R.string.mobile_queue), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.video_tracks_count, queue.size), style = MaterialTheme.typography.bodySmall)
                 }
-                val list: @Composable ColumnScope.() -> Unit = {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.weight(1f)) {
-                            WebTabStrip(listOf(stringResource(R.string.mobile_queue), stringResource(R.string.mobile_lyrics)),
-                                if (showQueue) 0 else 1) { tab = if (it == 0) AudioSidePanelTab.QUEUE else AudioSidePanelTab.LYRICS }
+                IconButton(onClick = { saving = true }) { Icon(Icons.Outlined.PlaylistAdd, stringResource(R.string.mobile_save_queue)) }
+            }
+            val queueState = rememberLazyListState()
+            LaunchedEffect(index) { queueState.scrollToItem((index - 1).coerceAtLeast(0)) }
+            LazyColumn(Modifier.fillMaxWidth().weight(1f, fill = false), state = queueState, contentPadding = PaddingValues(vertical = 12.dp)) {
+                items(queue.size) { i ->
+                    val item = queue[i]
+                    val current = i == index
+                    Row(
+                        Modifier.fillMaxWidth().background(if (current) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)
+                            .clickable { select(i) }.padding(horizontal = 20.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        if (current) Icon(Icons.Outlined.GraphicEq, stringResource(R.string.video_playing), Modifier.width(32.dp))
+                        else Text((i + 1).toString(), Modifier.width(32.dp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Column(Modifier.weight(1f)) {
+                            Text(item.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(item.displayArtist, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
-                        IconButton(onClick = { saving = true }) { Icon(Icons.Outlined.PlaylistAdd, stringResource(R.string.mobile_save_queue)) }
-                        IconButton(onClick = toggleKaraoke) { Icon(Icons.Outlined.Fullscreen, stringResource(R.string.mobile_fullscreen_lyrics)) }
-                    }
-                    if (showQueue) {
-                        LazyColumn(Modifier.weight(1f), state = queueState) {
-                            items(queue.size) { i ->
-                                ListItem(
-                                    headlineContent = { Text(queue[i].name, maxLines = 2, overflow = TextOverflow.Ellipsis) },
-                                    supportingContent = { Text(queue[i].displayArtist, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                                    leadingContent = { Text((i + 1).toString()) },
-                                    colors = ListItemDefaults.colors(containerColor = if (i == index) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface),
-                                    modifier = Modifier.clickable { select(i) },
-                                )
-                            }
-                        }
-                    } else {
-                        LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = lyricState, contentPadding = PaddingValues(16.dp)) {
-                            if (lyricsLoading) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
-                            else if (lyrics.isEmpty()) item { Text(stringResource(R.string.video_control_b32dda861371)) }
-                            items(lyrics.size) { i ->
-                                val line = lyrics[i]
-                                RubyLyricText(line.text, line.ruby, 17.sp, 25.sp,
-                                    if (i == active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    Modifier.fillMaxWidth().clickable(enabled = line.startMs != null) {
-                                        line.startMs?.let { seek((it + offset).coerceAtLeast(0L)) }
-                                    }.padding(vertical = 8.dp))
-                            }
-                        }
+                        if (item.durationMs > 0) Text(formatPlayerDurationMillis(item.durationMs), style = MaterialTheme.typography.labelMedium)
                     }
                 }
-                val transport: @Composable () -> Unit = {
-                    MusicSeekBar(track.id, position, duration, seek)
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                        IconToggleButton(shuffle, { toggleShuffle() }) { Icon(Icons.Outlined.Shuffle, stringResource(R.string.mobile_shuffle)) }
-                        IconButton(onClick = previous) { Icon(Icons.Outlined.SkipPrevious, stringResource(R.string.mobile_prev_track)) }
-                        MusicPlayPause(playing, toggle)
-                        IconButton(onClick = next) { Icon(Icons.Outlined.SkipNext, stringResource(R.string.mobile_next_track)) }
-                        IconToggleButton(repeat != "OFF", { cycleRepeat() }) {
-                            Icon(if (repeat == "ONE") Icons.Outlined.RepeatOne else Icons.Outlined.Repeat, stringResource(R.string.mobile_repeat))
-                        }
-                    }
-                }
-                if (wide) Row(Modifier.fillMaxSize()) {
-                    Column(Modifier.weight(1f).fillMaxHeight()) { controls(); transport() }
-                    Column(Modifier.weight(1f).fillMaxHeight(), content = list)
-                } else Column(Modifier.fillMaxSize()) { controls(); list(); transport() }
             }
         }
     }
@@ -225,16 +254,36 @@ internal fun MusicPlayPause(playing: Boolean, toggle: () -> Unit) {
 }
 
 @Composable
-internal fun MusicSeekBar(id: String, position: Long, duration: Long, seek: (Long) -> Unit, onInteract: () -> Unit = {}) {
+private fun MusicAction(icon: ImageVector, label: String, selected: Boolean, click: () -> Unit) {
+    Row(
+        Modifier.clip(RoundedCornerShape(24.dp)).background(Color.White.copy(alpha = if (selected) .22f else .08f))
+            .clickable(onClick = click).heightIn(min = 44.dp).padding(horizontal = 14.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Icon(icon, null, Modifier.size(20.dp))
+        Text(label, style = MaterialTheme.typography.labelLarge)
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun MusicSeekBar(id: String, position: Long, duration: Long, seek: (Long) -> Unit) {
     var preview by remember(id) { mutableStateOf<Float?>(null) }
-    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(formatPlayerDurationMillis(preview?.let { (duration * it).toLong() } ?: position), style = MaterialTheme.typography.labelSmall)
+    val fraction = preview ?: (position.toFloat() / duration.coerceAtLeast(1L)).coerceIn(0f, 1f)
+    Column {
         Slider(
-            value = preview ?: (position.toFloat() / duration.coerceAtLeast(1L)).coerceIn(0f, 1f),
-            onValueChange = { preview = it; onInteract() }, enabled = duration > 0,
+            value = fraction, onValueChange = { preview = it }, enabled = duration > 0,
             onValueChangeFinished = { preview?.let { seek((duration * it).toLong()) }; preview = null },
-            modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
+            thumb = { Box(Modifier.size(if (preview == null) 10.dp else 16.dp).background(Color.White, CircleShape)) },
+            track = {
+                Box(Modifier.fillMaxWidth().height(4.dp).clip(CircleShape).background(Color.White.copy(alpha = .24f))) {
+                    Box(Modifier.fillMaxWidth(fraction).fillMaxHeight().background(Color.White))
+                }
+            },
         )
-        Text(formatPlayerDurationMillis(duration.coerceAtLeast(0L)), style = MaterialTheme.typography.labelSmall)
+        Row(Modifier.fillMaxWidth().offset(y = (-8).dp), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(formatPlayerDurationMillis(preview?.let { (duration * it).toLong() } ?: position), style = MaterialTheme.typography.labelMedium)
+            Text(formatPlayerDurationMillis(duration.coerceAtLeast(0L)), style = MaterialTheme.typography.labelMedium)
+        }
     }
 }
