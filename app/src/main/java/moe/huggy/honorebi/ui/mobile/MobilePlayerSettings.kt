@@ -163,6 +163,11 @@ internal fun MobilePlayerSettingsPanel(
         }
     }
 
+    if (isOverlayDark && subPage == MobileSettingsSubPage.DATA_BROADCASTING) {
+        FullscreenDataRemote(config, modifier, onClose, onSettings = { onSubPageChange(MobileSettingsSubPage.MAIN) })
+        return
+    }
+
     val isTransparentLCrop = isOverlayDark && subPage == MobileSettingsSubPage.LCROP
     val surfaceBg = if (isOverlayDark) Color.Transparent else MaterialTheme.colorScheme.surface
     val textPrimary = if (isOverlayDark) Color.White else MaterialTheme.colorScheme.onSurface
@@ -585,7 +590,6 @@ internal fun MobilePlayerSettingsPanel(
                         DataBroadcastingSubPage(
                             available = config.dataBroadcastingAvailable,
                             active = config.dataBroadcastingActive,
-                            isCompact = isOverlayDark,
                             tileInactiveBg = tileInactiveBg,
                             textPrimary = textPrimary,
                             textSecondary = textSecondary,
@@ -1220,6 +1224,102 @@ private fun LCropSubPage(
     }
 }
 
+private val dataColorKeys = listOf(
+    Triple("blue", R.string.player_key_blue, Color(0xFF348FF2)),
+    Triple("red", R.string.player_key_red, Color(0xFFEF5147)),
+    Triple("green", R.string.player_key_green, Color(0xFF4AB861)),
+    Triple("yellow", R.string.player_key_yellow, Color(0xFFFBC02D)),
+)
+
+/** Keep the remote in the space beside the picture. Numbers replace the D-pad in place. */
+@Composable
+private fun FullscreenDataRemote(
+    config: MobilePlayerSettingsConfig,
+    modifier: Modifier,
+    onClose: () -> Unit,
+    onSettings: () -> Unit,
+) {
+    var numbers by remember { mutableStateOf(false) }
+    val haptic = LocalHapticFeedback.current
+    fun send(key: String) {
+        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        if (config.onDataBroadcastingKey != null) config.onDataBroadcastingKey.invoke(key)
+        else if (key == "data") config.onDataBroadcastingToggle?.invoke()
+    }
+    BackHandler { if (numbers) numbers = false else onClose() }
+    val keyColor = Color.White.copy(alpha = 0.13f)
+    val dIcon = ImageVector.vectorResource(R.drawable.ic_data_broadcasting)
+    Box(modifier, contentAlignment = Alignment.Center) {
+        Column(
+            modifier = Modifier.widthIn(max = 184.dp).heightIn(max = 386.dp).fillMaxSize().padding(6.dp),
+            verticalArrangement = Arrangement.spacedBy(5.dp),
+        ) {
+            @Composable
+            fun RowScope.key(
+                label: String,
+                icon: ImageVector? = null,
+                background: Color = keyColor,
+                tint: Color = Color.White,
+                action: () -> Unit,
+            ) {
+                Box(
+                    modifier = Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(14.dp))
+                        .background(background).clickable(onClick = action),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (icon != null) Icon(icon, label, tint = tint, modifier = Modifier.size(25.dp))
+                    else Text(label, color = tint, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, maxLines = 1)
+                }
+            }
+            Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                key(stringResource(R.string.player_settings), Icons.Default.Settings, Color.Transparent, action = onSettings)
+                key(stringResource(R.string.live_menu_data_broadcast), dIcon,
+                    if (config.dataBroadcastingActive) Color.White else keyColor,
+                    if (config.dataBroadcastingActive) Color.Black else Color.White) { send("data") }
+                key(stringResource(R.string.components_close), Icons.Default.Close, Color.Transparent, action = onClose)
+            }
+            // Only the color mark is narrow; the entire column is a touch target.
+            Row(Modifier.fillMaxWidth().weight(1f)) {
+                dataColorKeys.forEach { (wireKey, label, color) ->
+                    Column(
+                        Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(8.dp)).clickable { send(wireKey) },
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterVertically),
+                    ) {
+                        Box(Modifier.fillMaxWidth(0.68f).height(6.dp).background(color, RoundedCornerShape(3.dp)))
+                        Text(stringResource(label), fontSize = 12.sp, color = Color.White, maxLines = 1)
+                    }
+                }
+            }
+            repeat(3) { row ->
+                Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    if (numbers) {
+                        repeat(3) { column ->
+                            val digit = (row * 3 + column + 1).toString()
+                            key(digit) { send(digit) }
+                        }
+                    } else if (row == 1) {
+                        key(stringResource(R.string.output_left), Icons.Default.KeyboardArrowLeft) { send("left") }
+                        key(stringResource(R.string.epg_confirm), background = Color.White.copy(alpha = 0.30f)) { send("enter") }
+                        key(stringResource(R.string.output_right), Icons.Default.KeyboardArrowRight) { send("right") }
+                    } else {
+                        Spacer(Modifier.weight(1f))
+                        if (row == 0) key(stringResource(R.string.output_up), Icons.Default.KeyboardArrowUp) { send("up") }
+                        else key(stringResource(R.string.output_down), Icons.Default.KeyboardArrowDown) { send("down") }
+                        Spacer(Modifier.weight(1f))
+                    }
+                }
+            }
+            Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                key(stringResource(R.string.player_back), Icons.AutoMirrored.Filled.ArrowBack) { send("back") }
+                if (numbers) key("0") { send("0") }
+                if (numbers) key(stringResource(R.string.output_dpad), Icons.Default.Add) { numbers = false }
+                else key("123") { numbers = true }
+            }
+        }
+    }
+}
+
 /**
  * Mobile-dedicated data broadcasting remote modelled after HonomiTV Web's RemoteDeviceDialog:
  * `d` toggle button, 4 color keys (青/赤/緑/黄), 3x3 D-pad (上/左/決定/右/下), and `戻る`.
@@ -1228,7 +1328,6 @@ private fun LCropSubPage(
 private fun DataBroadcastingSubPage(
     available: Boolean,
     active: Boolean,
-    isCompact: Boolean,
     tileInactiveBg: Color,
     textPrimary: Color,
     textSecondary: Color,
@@ -1290,7 +1389,7 @@ private fun DataBroadcastingSubPage(
                 ) {
                     Text(
                         text = stringResource(R.string.player_key_data),
-                        color = if (active) Color.White else accent,
+                        color = if (active) MaterialTheme.colorScheme.onPrimary else accent,
                         fontSize = 16.sp,
                         fontWeight = FontWeight.Bold,
                     )
@@ -1299,17 +1398,11 @@ private fun DataBroadcastingSubPage(
         }
 
         // 4 Color keys (Blue / Red / Green / Yellow)
-        val colorKeys = listOf(
-            Triple("blue", R.string.player_key_blue, Color(0xFF1E88E5)),
-            Triple("red", R.string.player_key_red, Color(0xFFD32F2F)),
-            Triple("green", R.string.player_key_green, Color(0xFF2E7D32)),
-            Triple("yellow", R.string.player_key_yellow, Color(0xFFFBC02D)),
-        )
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            colorKeys.forEach { (wireKey, labelRes, color) ->
+            dataColorKeys.forEach { (wireKey, labelRes, color) ->
                 val isYellow = wireKey == "yellow"
                 Surface(
                     onClick = { sendKey(wireKey) },
@@ -1331,7 +1424,7 @@ private fun DataBroadcastingSubPage(
         }
 
         // 3x3 D-pad + Back button
-        val dpadCellSize = if (isCompact) 46.dp else 52.dp
+        val dpadCellSize = 52.dp
         val dpadGap = 8.dp
         val dpad = @Composable {
             Column(
@@ -1414,7 +1507,7 @@ private fun DataBroadcastingSubPage(
                 onClick = { sendKey("back") },
                 enabled = available,
                 shape = RoundedCornerShape(10.dp),
-                modifier = if (isCompact) Modifier.fillMaxWidth().height(42.dp) else Modifier.height(44.dp),
+                modifier = Modifier.height(44.dp),
             ) {
                 Icon(
                     Icons.AutoMirrored.Filled.ArrowBack,
@@ -1423,28 +1516,17 @@ private fun DataBroadcastingSubPage(
                     modifier = Modifier.size(16.dp),
                 )
                 Spacer(Modifier.width(6.dp))
-                Text(stringResource(R.string.player_key_back), color = textPrimary, fontWeight = FontWeight.Medium)
+                Text(stringResource(R.string.player_back), color = textPrimary, fontWeight = FontWeight.Medium)
             }
         }
 
-        if (isCompact) {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                dpad()
-                backButton()
-            }
-        } else {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(20.dp, Alignment.CenterHorizontally),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                dpad()
-                backButton()
-            }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(20.dp, Alignment.CenterHorizontally),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            dpad()
+            backButton()
         }
 
         // Collapsible numeric keypad (0-9) for interactive quiz/voting BML pages

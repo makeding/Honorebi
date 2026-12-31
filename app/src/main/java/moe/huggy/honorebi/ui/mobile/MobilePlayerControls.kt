@@ -64,6 +64,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -1087,6 +1088,20 @@ internal fun MobilePlayerControls(
                         Control(Icons.Default.ClosedCaption, R.string.player_subtitles, {
                             toggleSubtitles(); interaction++
                         }, active = subtitles, iconSize = barCcIconSize, buttonSize = barButtonSize)
+                        if (mode.fullScreen && effectiveSettings.dataBroadcastingAvailable && effectiveSettings.onDataBroadcastingKey != null) {
+                            Control(
+                                ImageVector.vectorResource(R.drawable.ic_data_broadcasting),
+                                R.string.live_menu_data_broadcast,
+                                {
+                                    if (!effectiveSettings.dataBroadcastingActive) effectiveSettings.onDataBroadcastingKey.invoke("data")
+                                    mode.settingsHost.subPage = MobileSettingsSubPage.DATA_BROADCASTING
+                                    mode.settingsHost.isOpen = true
+                                    visible = false
+                                },
+                                iconSize = barIconSize,
+                                buttonSize = barButtonSize,
+                            )
+                        }
                         Control(Icons.Default.Settings, R.string.player_settings, ::openSettings, iconSize = barIconSize, buttonSize = barButtonSize)
                         Control(
                             if (mode.fullScreen) Icons.Default.FullscreenExit else Icons.Default.Fullscreen,

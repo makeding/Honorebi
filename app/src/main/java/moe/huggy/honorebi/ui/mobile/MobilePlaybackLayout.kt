@@ -291,7 +291,15 @@ internal fun MobilePlaybackLayout(
 
         // Interpolated geometry between normal and miniplayer
         val drawerOpen = full && !mini && !osPip && settingsHost.isOpen && settingsHost.config != null
-        val drawerWidth = minOf(maxWidth * 0.40f, 320.dp).coerceAtLeast(268.dp)
+        // データ放送のリモコンは 16:9 の映像の余白に収める。狭い画面ではキーの操作幅を確保する。
+        val remoteOpen = drawerOpen && settingsHost.subPage == MobileSettingsSubPage.DATA_BROADCASTING
+        val drawerWidth = if (remoteOpen) {
+            val endInset = WindowInsets.displayCutout.union(WindowInsets.navigationBarsIgnoringVisibility)
+                .asPaddingValues().calculateEndPadding(layoutDirection)
+            (maxWidth - maxHeight * 16 / 9).coerceIn(156.dp + endInset, 192.dp + endInset)
+        } else {
+            minOf(maxWidth * 0.40f, 320.dp).coerceAtLeast(268.dp)
+        }
         val drawerProgress by animateFloatAsState(
             targetValue = if (drawerOpen) 1f else 0f,
             animationSpec = spring(
@@ -763,8 +771,9 @@ internal fun MobilePlaybackLayout(
                     Modifier
                         .fillMaxSize()
                         .zIndex(20f)
-                        .pointerInput(Unit) {
-                            detectTapGestures { settingsHost.close() }
+                        .pointerInput(remoteOpen) {
+                            // リモコン操作中の映像タップはパネルを開いたまま受け止める。
+                            detectTapGestures { if (!remoteOpen) settingsHost.close() }
                         }
                 )
             }
@@ -812,7 +821,8 @@ internal fun MobilePlaybackLayout(
                         .graphicsLayer {
                             translationX = with(density) { (drawerWidth * (1f - drawerProgress)).toPx() }
                         }
-                        .pointerInput(Unit) {
+                        .pointerInput(remoteOpen) {
+                            if (remoteOpen) return@pointerInput
                             var dragX = 0f
                             detectHorizontalDragGestures(
                                 onDragStart = { dragX = 0f },
@@ -821,10 +831,10 @@ internal fun MobilePlaybackLayout(
                             )
                         }
                 ) {
-                    val drawerBg = if (settingsHost.subPage == MobileSettingsSubPage.LCROP) {
-                        Color(0xFF14161A).copy(alpha = 0.52f)
-                    } else {
-                        Color(0xFF14161A)
+                    val drawerBg = when (settingsHost.subPage) {
+                        MobileSettingsSubPage.DATA_BROADCASTING -> Color.Transparent
+                        MobileSettingsSubPage.LCROP -> Color(0xFF14161A).copy(alpha = 0.52f)
+                        else -> Color(0xFF14161A)
                     }
                     MobilePlayerSettingsPanel(
                         config = cfg.copy(seriesOptions = fullscreenSeriesOptions),
@@ -841,7 +851,7 @@ internal fun MobilePlaybackLayout(
                                     .only(WindowInsetsSides.End + WindowInsetsSides.Vertical),
                             ),
                     )
-                    Box(
+                    if (!remoteOpen) Box(
                         Modifier
                             .align(Alignment.CenterStart)
                             .fillMaxHeight()
