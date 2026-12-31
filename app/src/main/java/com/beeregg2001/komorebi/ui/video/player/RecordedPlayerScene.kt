@@ -108,6 +108,9 @@ internal fun BoxScope.RecordedMediaSurface(
     isPiPMode: Boolean,
     isSubOverlayOpen: Boolean,
 ) {
+    // 放送アプリと映像窓は、同じ 16:9 の内側を座標の基準とする。
+    val isMobile = moe.huggy.honorebi.ui.mobile.LocalMobilePlayer.current != null
+    val broadcastViewport = if (isMobile) Modifier.mobileBroadcastViewport() else Modifier
     if (isDataBroadcastingActive) {
         DataBroadcastingWebViewOverlay(
             store = dataBroadcastingStore,
@@ -126,6 +129,7 @@ internal fun BoxScope.RecordedMediaSurface(
             settings = dataBroadcastingSettings,
             modifier = Modifier
                 .fillMaxSize()
+                .then(broadcastViewport)
                 .zIndex(1f)
         )
     }
@@ -135,15 +139,18 @@ internal fun BoxScope.RecordedMediaSurface(
         when {
             isDataBroadcastingBlank -> Modifier
                 .fillMaxSize()
+                .then(broadcastViewport)
                 .zIndex(2f)
 
             plane == null -> Modifier
                 .fillMaxSize()
+                .then(broadcastViewport)
                 .b60MediaPlane(B60_INITIAL_MEDIA_PLANE)
                 .zIndex(2f)
 
             plane.visible && plane.width > 0f && plane.height > 0f -> Modifier
                 .fillMaxSize()
+                .then(broadcastViewport)
                 .b60MediaPlane(plane)
                 .zIndex(if (plane.isFullScreen) 0f else 2f)
 
@@ -175,9 +182,9 @@ internal fun BoxScope.RecordedMediaSurface(
         resizeMode = resizeMode,
         modifier = videoSurfaceModifier
             .then(
-                if (moe.huggy.honorebi.ui.mobile.LocalMobilePlayer.current != null &&
+                if (!isDataBroadcastingActive &&
                     resizeMode == androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FILL
-                ) Modifier.mobileBroadcastViewport() else Modifier
+                ) broadcastViewport else Modifier
             )
             .playerCropTransform(state.crop)
             .semantics {

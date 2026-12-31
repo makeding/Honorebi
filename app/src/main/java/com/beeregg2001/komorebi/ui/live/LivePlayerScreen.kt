@@ -922,6 +922,9 @@ fun LivePlayerScreen(
             )
         } else {
             val isDataBroadcastingLifecycleActive = isDeviceInteractive && !hasStoppedByLifecycle
+            // 横画面のリモコンを除いた領域で、放送画面を先に 16:9 に収めてから映像窓を配置する。
+            val useB60Viewport = mobile != null && isDataBroadcastingActive && isB60Channel
+            val broadcastViewport = if (useB60Viewport) Modifier.mobileBroadcastViewport() else Modifier
             if (isDataBroadcastingLifecycleActive && isDataBroadcastingActive && isB60Channel) {
                 DataBroadcastingWebViewOverlay(
                     store = liveSession.dataBroadcastingStore,
@@ -944,6 +947,7 @@ fun LivePlayerScreen(
                     settings = dataBroadcastingSettings,
                     modifier = Modifier
                         .fillMaxSize()
+                        .then(broadcastViewport)
                         .alpha(if (isDataBroadcastingBlank) 0f else 1f)
                         .zIndex(1f)
                 )
@@ -993,11 +997,12 @@ fun LivePlayerScreen(
                 if (isDataBroadcastingActive) {
                     val plane = dataBroadcastingMediaPlane
                     if (isDataBroadcastingBlank) {
-                        Modifier.fillMaxSize()
+                        Modifier.fillMaxSize().then(broadcastViewport)
                     } else if (plane == null) {
                         if (isB60Channel) {
                             Modifier
                                 .fillMaxSize()
+                                .then(broadcastViewport)
                                 .b60MediaPlane(B60_INITIAL_MEDIA_PLANE)
                                 .zIndex(2f)
                         } else {
@@ -1006,6 +1011,7 @@ fun LivePlayerScreen(
                     } else if (plane.visible && plane.width > 0f && plane.height > 0f) {
                         Modifier
                             .fillMaxSize()
+                            .then(broadcastViewport)
                             .b60MediaPlane(plane)
                             .zIndex(if (isB60Channel && plane.isFullScreen) 0f else 2f)
                     } else {
@@ -1049,7 +1055,7 @@ fun LivePlayerScreen(
                 resizeMode = mainResizeMode,
                 modifier = mainPlayerModifier
                     .then(
-                        if (mobile != null && mainResizeMode == AspectRatioFrameLayout.RESIZE_MODE_FILL)
+                        if (mobile != null && !useB60Viewport && mainResizeMode == AspectRatioFrameLayout.RESIZE_MODE_FILL)
                             Modifier.mobileBroadcastViewport() else Modifier
                     )
                     .playerCropTransform(ps.crop)
