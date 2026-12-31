@@ -166,4 +166,11 @@
     <string name="mobile_header_assign_none">不应用</string>
     <string name="mobile_header_saved">请求头设置已保存</string>
     <string name="mobile_header_delete_confirm">确定删除「%1$s」吗？关联的连接分配也将一并清除。</string>
+    <string name="mobile_initial_setup_subtitle">请先配置电视后端（KonomiTV、EDCB、EPGStation、Mirakurun）或 Jellyfin 服务器。</string>
+    <string name="mobile_initial_setup_tv_backends">电视后端</string>
+    <string name="mobile_initial_setup_media_library">媒体库</string>
+    <string name="mobile_initial_setup_access_security">访问与安全</string>
+    <string name="mobile_initial_setup_hint">请至少配置一个电视后端或 Jellyfin 后继续</string>
+    <string name="mobile_initial_setup_start">开始使用</string>
+    <string name="mobile_initial_setup_account_optional">登录（可选）</string>
 </resources>

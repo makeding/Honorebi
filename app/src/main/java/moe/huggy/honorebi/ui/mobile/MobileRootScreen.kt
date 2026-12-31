@@ -26,6 +26,7 @@ import com.beeregg2001.komorebi.data.model.RecordedProgram
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -108,7 +109,7 @@ internal fun MobileRootScreen(
                 else -> MobileDisplayHost(promptBlocked = showTvPrompt || isInOsPip) {
                     MobileProfileGate(hiltViewModel()) { profile ->
                         MobileContent(
-                            settings, profile, deepLinkRequests, openOfflineDownloadsTick,
+                            settings, profile, ready.isSettingsInitialized, deepLinkRequests, openOfflineDownloadsTick,
                             isInOsPip, dismissPip, onPipState, onPipActions,
                         )
                     }
@@ -140,6 +141,7 @@ internal fun MobileRootScreen(
 private fun MobileContent(
     settings: SettingsViewModel,
     profile: UserProfile,
+    isSettingsInitialized: Boolean,
     deepLinkRequests: Flow<PlaybackOpenRequest>,
     openOfflineDownloadsTick: Int,
     isInOsPip: Boolean,
@@ -361,6 +363,12 @@ private fun MobileContent(
 
     // Keep the player outside the responsive layout: resizing only remeasures its Surface.
     val navigation = rememberSaveableStateHolder()
+    var initialSetupActive by rememberSaveable { mutableStateOf(!isSettingsInitialized) }
+    LaunchedEffect(isSettingsInitialized) {
+        if (!isSettingsInitialized) initialSetupActive = true
+    }
+    val showInitialSetup = (!isSettingsInitialized || initialSetupActive) &&
+        profile.isOwner && !playback.isPlaybackActive
     var revealCatalogue by remember { mutableStateOf(false) }
     LaunchedEffect(playback.isPlaybackActive, playback.jellyfinAudioPlayback != null) {
         if (!playback.isPlaybackActive || playback.jellyfinAudioPlayback != null) revealCatalogue = false
@@ -379,7 +387,14 @@ private fun MobileContent(
         LocalPlayOffline provides ::playOffline,
     ) {
     Box(Modifier.fillMaxSize()) {
-        if (!isInOsPip && (!playback.isPlaybackActive || playback.isMiniPlayerMode || revealCatalogue)) {
+        if (!isInOsPip && showInitialSetup) {
+            MobileInitialSetupScreen(
+                settings = settings,
+                profile = profile,
+                canFinish = isSettingsInitialized,
+                onFinish = { initialSetupActive = false },
+            )
+        } else if (!isInOsPip && (!playback.isPlaybackActive || playback.isMiniPlayerMode || revealCatalogue)) {
             navigation.SaveableStateProvider("catalogue") {
                 MobileScaffold(
                     capabilities, openOfflineTick = openOfflineDownloadsTick,

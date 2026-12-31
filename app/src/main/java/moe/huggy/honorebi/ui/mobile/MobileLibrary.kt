@@ -61,7 +61,7 @@ internal fun MobileLibrary(caps: BackendCapabilities, settings: SettingsViewMode
                             ) {
                                 Text(stringResource(R.string.jellyfin_connection_not_configured))
                                 Button(onClick = { signIn = true }) {
-                                    Text(stringResource(R.string.mobile_connection_title))
+                                    Text(stringResource(R.string.setting_text_f92e5c91ca76))
                                 }
                             }
                             if (signIn) JellyfinSignIn(settings, profile.isOwner || !profile.jellyfinAccount.useSharedServer) {

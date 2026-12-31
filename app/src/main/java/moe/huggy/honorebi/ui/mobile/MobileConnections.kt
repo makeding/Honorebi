@@ -366,7 +366,7 @@ internal fun MobileConnectionSettingsScreen(
 }
 
 @Composable
-private fun ServerSourceEditDialog(
+internal fun ServerSourceEditDialog(
     source: ConnectionSourceSettings,
     edcbPlayMethod: String,
     canClear: Boolean,
@@ -1053,7 +1053,7 @@ internal fun MobileAccountRows(
 }
 
 @Composable
-private fun HonomiPairing(settings: SettingsViewModel, dismiss: () -> Unit) {
+internal fun HonomiPairing(settings: SettingsViewModel, dismiss: () -> Unit) {
     var request by remember { mutableStateOf<DeviceAuthRequest?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var attempt by remember { mutableIntStateOf(0) }

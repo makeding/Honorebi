@@ -166,4 +166,11 @@
     <string name="mobile_header_assign_none">適用しない</string>
     <string name="mobile_header_saved">ヘッダー設定を保存しました</string>
     <string name="mobile_header_delete_confirm">「%1$s」を削除しますか？接続先への割り当ても解除されます。</string>
+    <string name="mobile_initial_setup_subtitle">テレビ視聴サーバー（KonomiTV・EDCB・EPGStation・Mirakurun）または Jellyfin の接続先を設定してください。</string>
+    <string name="mobile_initial_setup_tv_backends">テレビサーバー</string>
+    <string name="mobile_initial_setup_media_library">メディアライブラリ</string>
+    <string name="mobile_initial_setup_access_security">アクセス・セキュリティ</string>
+    <string name="mobile_initial_setup_hint">少なくとも1つのサーバーまたは Jellyfin を設定すると開始できます</string>
+    <string name="mobile_initial_setup_start">はじめる</string>
+    <string name="mobile_initial_setup_account_optional">ログイン（任意）</string>
 </resources>

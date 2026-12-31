@@ -166,4 +166,11 @@
     <string name="mobile_header_assign_none">Do not apply</string>
     <string name="mobile_header_saved">Header profiles saved</string>
     <string name="mobile_header_delete_confirm">Delete \"%1$s\"? Any backend assignments will be cleared.</string>
+    <string name="mobile_initial_setup_subtitle">Configure a TV server (KonomiTV, EDCB, EPGStation, Mirakurun) or Jellyfin to get started.</string>
+    <string name="mobile_initial_setup_tv_backends">TV Servers</string>
+    <string name="mobile_initial_setup_media_library">Media Library</string>
+    <string name="mobile_initial_setup_access_security">Access &amp; Security</string>
+    <string name="mobile_initial_setup_hint">Configure at least one TV server or Jellyfin to continue</string>
+    <string name="mobile_initial_setup_start">Get started</string>
+    <string name="mobile_initial_setup_account_optional">Sign in (optional)</string>
 </resources>
