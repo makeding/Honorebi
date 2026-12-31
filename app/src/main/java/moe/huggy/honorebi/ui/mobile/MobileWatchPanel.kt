@@ -33,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -59,6 +60,7 @@ import com.beeregg2001.komorebi.viewmodel.ReserveViewModel
 import java.time.Instant
 import java.time.OffsetDateTime
 import moe.huggy.honorebi.ui.player.PlayerPresentationState
+import moe.huggy.honorebi.data.offline.OfflineGenerationStore
 
 internal class MobilePanelState {
     var selected by mutableIntStateOf(0)
@@ -87,6 +89,10 @@ internal fun MobileWatchPanel(
 ) {
     val recorded = (target as? PlaybackTarget.Recorded)?.program
     val local = (target as? PlaybackTarget.LocalFile)?.recording
+    val offlineItems = LocalOfflinePlaybackItems.current
+    val playOffline = LocalPlayOffline.current
+    val context = LocalContext.current
+    val currentOffline = offlineItems.firstOrNull { local?.uri?.path == OfflineGenerationStore(context).directory(it.generation).resolve("playlist.m3u8").path }
     val event = local?.program?.collectAsStateWithLifecycle()?.value
     val jellyfin = target as? PlaybackTarget.Jellyfin
     val current = jellyfin?.let { show ->
@@ -108,6 +114,7 @@ internal fun MobileWatchPanel(
         add(R.string.mobile_program_info)
         if (channel != null) add(R.string.video_info_channel)
         if (recorded != null || !jellyfin?.episodes.isNullOrEmpty()) add(R.string.home_series)
+        if (recorded != null || local?.offlineProgram != null) add(R.string.mobile_offline_completed)
         if (channel != null || recorded != null) add(R.string.guide_comments)
     }
     val selected = panel.selected.coerceAtMost(tabs.lastIndex)
@@ -121,6 +128,38 @@ internal fun MobileWatchPanel(
         ) { page ->
             Column(Modifier.fillMaxSize()) {
         when (tabs[page]) {
+            R.string.mobile_offline_completed -> {
+                if (offlineItems.isEmpty()) {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Text(stringResource(R.string.mobile_offline_empty), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                } else {
+                    LazyColumn(Modifier.fillMaxSize()) {
+                        items(offlineItems, key = { it.id }) { item ->
+                            val active = item.id == currentOffline?.id
+                            Row(
+                                Modifier.fillMaxWidth()
+                                    .background(if (active) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface)
+                                    .clickable(enabled = !active && playOffline != null) { playOffline?.invoke(item) }
+                                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                AsyncImage(
+                                    model = OfflineGenerationStore(context).directory(item.generation).resolve("thumbnail.webp"),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(96.dp, 54.dp).clip(RoundedCornerShape(6.dp)),
+                                    contentScale = ContentScale.Crop,
+                                )
+                                Column(Modifier.padding(start = 12.dp)) {
+                                    DecoratedProgramText(item.title, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                    Text(stringResource(R.string.mobile_offline_completed), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.22f))
+                        }
+                    }
+                }
+            }
             R.string.video_info_channel -> {
                 val groups = grouped.keys.toList()
                 val group = panel.group?.takeIf { it in grouped }
@@ -525,13 +564,13 @@ internal fun MobileWatchPanel(
                         subtitle = offline.subtitle,
                         headerAfterTitle = {
                             offline.channel?.let { station ->
-                                Text(
-                                    station.name,
-                                    Modifier.padding(top = 12.dp),
-                                    fontSize = 14.sp,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
+                                Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    val logo = currentOffline?.let { "${it.server}/api/channels/${station.displayChannelId}/logo" }.orEmpty()
+                                    ChannelLogoBox(logo, station.type.equals("IPTV", ignoreCase = true), station.channelNumber, 44.dp, 36.dp, 3.dp)
+                                    Text(station.name, Modifier.padding(start = 12.dp), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
                             }
+                            Text(stringResource(R.string.mobile_offline_completed), Modifier.padding(top = 8.dp), fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
                         },
                         timeText = formatBroadcastTime(offline.startTime, offline.endTime, timeFormat),
                         description = offline.description,
@@ -779,6 +818,7 @@ private fun WatchPanelBottomNavigation(
                         R.string.mobile_program_info -> if (active) Icons.Filled.Info else Icons.Outlined.Info
                         R.string.video_info_channel -> Icons.Outlined.CellTower
                         R.string.home_series -> Icons.Outlined.VideoLibrary
+                        R.string.mobile_offline_completed -> Icons.Outlined.Download
                         R.string.guide_comments -> if (active) Icons.Filled.ChatBubble else Icons.Outlined.ChatBubbleOutline
                         else -> Icons.Outlined.Info
                     }

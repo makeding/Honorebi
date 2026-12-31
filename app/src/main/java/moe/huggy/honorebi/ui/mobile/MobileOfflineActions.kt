@@ -36,6 +36,8 @@ import java.util.Locale
 internal val LocalOfflineDownload = staticCompositionLocalOf<((RecordedProgram) -> Unit)?> { null }
 internal val LocalOfflineMeteredSetting = staticCompositionLocalOf<Pair<Boolean, (Boolean) -> Unit>?> { null }
 internal val LocalOfflineItems = staticCompositionLocalOf<List<OfflineDownload>> { emptyList() }
+internal val LocalOfflinePlaybackItems = staticCompositionLocalOf<List<OfflineDownload>> { emptyList() }
+internal val LocalPlayOffline = staticCompositionLocalOf<((OfflineDownload) -> Unit)?> { null }
 
 internal fun offlineStatus(items: List<OfflineDownload>, videoId: Int): OfflineDownloadState? =
     items.firstOrNull { it.videoId == videoId && it.state in OfflineDownloadManager.pendingStates }?.state

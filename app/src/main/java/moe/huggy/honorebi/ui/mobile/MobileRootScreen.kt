@@ -359,6 +359,8 @@ private fun MobileContent(
         LocalOfflineMeteredSetting provides (allowMetered to manager::setAllowMetered),
         LocalOfflineActiveCount provides visibleDownloads.count { it.state in OfflineDownloadManager.activeStates },
         LocalOfflineItems provides visibleDownloads.filter { it.server == server.trimEnd('/') },
+        LocalOfflinePlaybackItems provides visibleDownloads.filter { it.state == moe.huggy.honorebi.data.offline.OfflineDownloadState.COMPLETED },
+        LocalPlayOffline provides ::playOffline,
     ) {
     Box(Modifier.fillMaxSize()) {
         if (!isInOsPip && (!playback.isPlaybackActive || playback.isMiniPlayerMode || revealCatalogue)) {
