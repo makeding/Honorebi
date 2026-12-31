@@ -161,6 +161,7 @@ class HonoLinkClient @Inject constructor(
     private var job: Job? = null
     private var pending: CompletableDeferred<DirectPeer?>? = null
     private var pausedLogin: String? = null
+    private var backgroundIdle = false
     private var approval = CompletableDeferred<Unit>()
 
     fun confirm() {
@@ -174,8 +175,21 @@ class HonoLinkClient @Inject constructor(
     }
 
     @Synchronized
+    internal fun setBackgroundIdle(idle: Boolean) {
+        if (backgroundIdle == idle) return
+        backgroundIdle = idle
+        if (!idle) {
+            HonoLinkRoute.onWake()
+        } else if (pending != null || state.value == LinkState.Connected) {
+            // An idle timeout is not a user disconnect. Preserve automatic resume.
+            job?.cancel()
+            state.value = LinkState.Idle
+        }
+    }
+
+    @Synchronized
     internal fun connectAutomatically(session: HonomiSession): Deferred<DirectPeer?>? {
-        if (session.honoLink == null || session.token == pausedLogin || profiles.isProfileGateLocked.value ||
+        if (backgroundIdle || session.honoLink == null || session.token == pausedLogin || profiles.isProfileGateLocked.value ||
             sessions.sessionFlow.value != session) return null
         HonoLinkRoute.active.value?.takeIf { it.session == session }?.let {
             return CompletableDeferred(it)
@@ -469,7 +483,6 @@ class HonoLinkClient @Inject constructor(
                 }
             }
             try {
-                // The host returns to discovery only after the old WebRTC connection closes.
                 // Hold all callers on one flight; no HTTP request has been sent at this point.
                 val backoff = longArrayOf(1_000, 2_000, 4_000, 8_000, 15_000, 15_000)
                 var retry = 0

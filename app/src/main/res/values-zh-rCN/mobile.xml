@@ -173,4 +173,6 @@
     <string name="mobile_initial_setup_hint">请至少配置一个电视后端或 Jellyfin 后继续</string>
     <string name="mobile_initial_setup_start">开始使用</string>
     <string name="mobile_initial_setup_account_optional">登录（可选）</string>
+    <string name="mobile_quick_search_recordings">搜录像</string>
+    <string name="mobile_quick_search_epg">搜节目表</string>
 </resources>

@@ -20,6 +20,8 @@ import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaStyleNotificationHelper
 import com.beeregg2001.komorebi.MainActivity
 import com.beeregg2001.komorebi.R
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 /**
  * Foreground service that keeps audio playback alive when the app moves to the
@@ -39,6 +41,7 @@ class BackgroundPlaybackService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_STOP -> {
+                playing.value = false
                 Log.i(TAG, "onStartCommand action=${intent.action}")
                 val needsForegroundContract = synchronized(stateLock) {
                     stateMachine.isAwaitingForegroundStart()
@@ -138,6 +141,7 @@ class BackgroundPlaybackService : Service() {
     override fun onDestroy() {
         synchronized(stateLock) {
             if (activeService === this) {
+                playing.value = false
                 activeService = null
                 stateMachine.onForegroundServiceDestroyed()
             }
@@ -338,6 +342,8 @@ class BackgroundPlaybackService : Service() {
 
         private val stateLock = Any()
         private val stateMachine = BackgroundPlaybackServiceStateMachine()
+        private val playing = MutableStateFlow(false)
+        internal val isPlayingInBackground = playing.asStateFlow()
         private var activeService: BackgroundPlaybackService? = null
 
         @Volatile
@@ -369,6 +375,7 @@ class BackgroundPlaybackService : Service() {
             hasNext: Boolean = false,
         ) {
             val appContext = context.applicationContext
+            playing.value = active && isPlaying
             val nextState = BackgroundPlaybackNotificationState(
                 title = title,
                 subtitle = subtitle,

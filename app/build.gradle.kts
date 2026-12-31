@@ -332,6 +332,7 @@ dependencies {
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)
+    implementation(libs.androidx.lifecycle.process)
     implementation(libs.androidx.appcompat)
 
     // 2. 各ライブラリの指定 (バージョンは BOM が管理するので書かない)

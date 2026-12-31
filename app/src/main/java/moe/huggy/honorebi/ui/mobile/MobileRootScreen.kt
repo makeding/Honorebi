@@ -338,6 +338,22 @@ private fun MobileContent(
         }
     }
     val recordings: RecordViewModel? = if (available) hiltViewModel() else null
+    val epg: EpgViewModel? = if (available && capabilities.guide) hiltViewModel() else null
+    var quickSearchNav by remember { mutableStateOf<Pair<Int, MobileDestination>?>(null) }
+    val quickSearchActions = remember(capabilities.recordings, capabilities.guide, recordings, epg) {
+        MobileQuickSearchActions(
+            searchRecordings = if (capabilities.recordings && recordings != null) ({ query ->
+                recordings.searchRecordings(query)
+                if (playback.isPlaybackActive && !playback.isMiniPlayerMode) playback.enterMiniPlayer()
+                quickSearchNav = ((quickSearchNav?.first ?: 0) + 1) to MobileDestination.RECORDINGS
+            }) else null,
+            searchGuide = if (capabilities.guide && epg != null) ({ query ->
+                epg.executeSearch(query)
+                if (playback.isPlaybackActive && !playback.isMiniPlayerMode) playback.enterMiniPlayer()
+                quickSearchNav = ((quickSearchNav?.first ?: 0) + 1) to MobileDestination.GUIDE
+            }) else null,
+        )
+    }
     val currentRecordings by rememberUpdatedState(recordings)
     LaunchedEffect(deepLinkRequests, remoteOpens) {
         merge(deepLinkRequests, remoteOpens).collectLatest { request ->
@@ -387,6 +403,7 @@ private fun MobileContent(
         LocalOfflineItems provides visibleDownloads.filter { it.server == server.trimEnd('/') },
         LocalOfflinePlaybackItems provides visibleDownloads.filter { it.state == moe.huggy.honorebi.data.offline.OfflineDownloadState.COMPLETED },
         LocalPlayOffline provides ::playOffline,
+        LocalMobileQuickSearch provides quickSearchActions,
     ) {
     Box(Modifier.fillMaxSize()) {
         val linkState by settings.honoLink.state.collectAsStateWithLifecycle()
@@ -402,6 +419,7 @@ private fun MobileContent(
             navigation.SaveableStateProvider("catalogue") {
                 MobileScaffold(
                     capabilities, openOfflineTick = openOfflineDownloadsTick,
+                    navigateRequest = quickSearchNav,
                     showMusicBar = playback.isMiniPlayerMode && playback.jellyfinAudioPlayback != null,
                     canConnectLibrary = !profile.isGuest,
                     connecting = linkState == LinkState.Connecting,

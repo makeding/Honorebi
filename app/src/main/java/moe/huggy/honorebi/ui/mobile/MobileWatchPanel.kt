@@ -17,6 +17,7 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.DisableSelection
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChatBubble
 import androidx.compose.material.icons.filled.Info
@@ -469,16 +470,17 @@ internal fun MobileWatchPanel(
                 }
             }
             R.string.guide_comments -> MobileCommentPanel(watch, recorded != null)
-            else -> LazyColumn(
-                state = watch.details,
-                contentPadding = PaddingValues(
-                    start = 16.dp,
-                    end = 16.dp,
-                    top = 14.dp,
-                    bottom = 14.dp + if (tabs.size <= 1) bottomInset else 0.dp,
-                ),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
+            else -> QuickSearchSelectionContainer {
+                LazyColumn(
+                    state = watch.details,
+                    contentPadding = PaddingValues(
+                        start = 16.dp,
+                        end = 16.dp,
+                        top = 14.dp,
+                        bottom = 14.dp + if (tabs.size <= 1) bottomInset else 0.dp,
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
                 if (channel != null) {
                     val now = channel.programPresent
                     val isIptv = channel.type.equals("IPTV", ignoreCase = true)
@@ -573,7 +575,9 @@ internal fun MobileWatchPanel(
                                     }
                                 }
                                 if (canReserve && now.source != "Jellyfin" && (channel.capabilities.recording || now.source == "Broadcast")) {
-                                    Box(Modifier.padding(top = 8.dp)) { WatchReservation(now) }
+                                    DisableSelection {
+                                        Box(Modifier.padding(top = 8.dp)) { WatchReservation(now) }
+                                    }
                                 }
                             },
                         )
@@ -659,11 +663,12 @@ internal fun MobileWatchPanel(
                                     fontSize = 12.sp,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
-                                FlowRow(
-                                    modifier = Modifier.padding(top = 6.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                                ) {
+                                DisableSelection {
+                                    FlowRow(
+                                        modifier = Modifier.padding(top = 6.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                                    ) {
                                     val actionShape = RoundedCornerShape(8.dp)
                                     val actionPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp)
                                     FilledTonalButton(
@@ -712,6 +717,7 @@ internal fun MobileWatchPanel(
                                             Spacer(Modifier.width(6.dp))
                                             Text(stringResource(label), fontSize = 12.5.sp, maxLines = 1)
                                         }
+                                    }
                                     }
                                 }
                             }
@@ -762,15 +768,17 @@ internal fun MobileWatchPanel(
                         details = null,
                         middleContent = watch.onNextJellyfinEpisode?.let { nextAction ->
                             {
-                                FilledTonalButton(
-                                    onClick = nextAction,
-                                    modifier = Modifier.padding(top = 6.dp).height(36.dp),
-                                    shape = RoundedCornerShape(8.dp),
-                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
-                                ) {
-                                    Icon(Icons.Outlined.SkipNext, contentDescription = null, modifier = Modifier.size(18.dp))
-                                    Spacer(Modifier.width(6.dp))
-                                    Text(stringResource(R.string.home_ui_14), fontSize = 12.5.sp)
+                                DisableSelection {
+                                    FilledTonalButton(
+                                        onClick = nextAction,
+                                        modifier = Modifier.padding(top = 6.dp).height(36.dp),
+                                        shape = RoundedCornerShape(8.dp),
+                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+                                    ) {
+                                        Icon(Icons.Outlined.SkipNext, contentDescription = null, modifier = Modifier.size(18.dp))
+                                        Spacer(Modifier.width(6.dp))
+                                        Text(stringResource(R.string.home_ui_14), fontSize = 12.5.sp)
+                                    }
                                 }
                             }
                         },
@@ -799,20 +807,23 @@ internal fun MobileWatchPanel(
                         details = null,
                         middleContent = watch.onNextSmbEpisode?.let { nextAction ->
                             {
-                                FilledTonalButton(
-                                    onClick = nextAction,
-                                    modifier = Modifier.padding(top = 6.dp).height(36.dp),
-                                    shape = RoundedCornerShape(8.dp),
-                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
-                                ) {
-                                    Icon(Icons.Outlined.SkipNext, contentDescription = null, modifier = Modifier.size(18.dp))
-                                    Spacer(Modifier.width(6.dp))
-                                    Text(stringResource(R.string.home_ui_14), fontSize = 12.5.sp)
+                                DisableSelection {
+                                    FilledTonalButton(
+                                        onClick = nextAction,
+                                        modifier = Modifier.padding(top = 6.dp).height(36.dp),
+                                        shape = RoundedCornerShape(8.dp),
+                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+                                    ) {
+                                        Icon(Icons.Outlined.SkipNext, contentDescription = null, modifier = Modifier.size(18.dp))
+                                        Spacer(Modifier.width(6.dp))
+                                        Text(stringResource(R.string.home_ui_14), fontSize = 12.5.sp)
+                                    }
                                 }
                             }
                         },
                     )
                 }
+            }
             }
         }
             }

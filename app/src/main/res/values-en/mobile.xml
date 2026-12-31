@@ -173,4 +173,6 @@
     <string name="mobile_initial_setup_hint">Configure at least one TV server or Jellyfin to continue</string>
     <string name="mobile_initial_setup_start">Get started</string>
     <string name="mobile_initial_setup_account_optional">Sign in (optional)</string>
+    <string name="mobile_quick_search_recordings">Search recordings</string>
+    <string name="mobile_quick_search_epg">Search guide</string>
 </resources>

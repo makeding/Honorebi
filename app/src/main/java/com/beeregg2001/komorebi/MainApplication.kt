@@ -2,6 +2,7 @@ package com.beeregg2001.komorebi
 
 import moe.huggy.honorebi.device.enableTelevisionComponents
 import moe.huggy.honorebi.device.isTelevisionDevice
+import moe.huggy.honorebi.service.HonoLinkConnectionService
 
 import android.app.ActivityManager
 import android.app.Application
@@ -113,6 +114,7 @@ class MainApplication : Application(), Configuration.Provider, ImageLoaderFactor
         moe.huggy.honorebi.data.honolink.HonoLinkRoute.install(honomiSessions, honoLinkClient)
         val television = isTelevisionDevice()
         if (television) enableTelevisionComponents()
+        if (!television) HonoLinkConnectionService.observe(this, honoLinkClient)
 
         appScope.launch {
             runCatching {

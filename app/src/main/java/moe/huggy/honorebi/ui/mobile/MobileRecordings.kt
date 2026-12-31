@@ -105,6 +105,7 @@ internal fun MobileRecordings(
         if (search.isNotBlank() || searchOpen) clearSearch() else select(RecordCategory.ALL)
     }
     LaunchedEffect(vm) { vm.triggerSmartSync() }
+    LaunchedEffect(search) { if (search.isNotEmpty() && category == RecordCategory.CAPTURES) category = RecordCategory.ALL }
     val recovery by vm.recoveryVersion.collectAsStateWithLifecycle()
     LaunchedEffect(recovery) { if (recovery > 0) vm.refreshIndexesAfterRecovery() }
     Column(Modifier.fillMaxSize()) {

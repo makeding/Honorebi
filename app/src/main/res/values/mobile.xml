@@ -173,4 +173,6 @@
     <string name="mobile_initial_setup_hint">少なくとも1つのサーバーまたは Jellyfin を設定すると開始できます</string>
     <string name="mobile_initial_setup_start">はじめる</string>
     <string name="mobile_initial_setup_account_optional">ログイン（任意）</string>
+    <string name="mobile_quick_search_recordings">録画を検索</string>
+    <string name="mobile_quick_search_epg">番組表を検索</string>
 </resources>

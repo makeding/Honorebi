@@ -197,6 +197,7 @@ internal enum class MobileDestination(@StringRes val title: Int, val icon: Image
 internal fun MobileScaffold(
     capabilities: BackendCapabilities,
     openOfflineTick: Int = 0,
+    navigateRequest: Pair<Int, MobileDestination>? = null,
     showMusicBar: Boolean,
     canConnectLibrary: Boolean,
     connecting: Boolean = false,
@@ -235,6 +236,9 @@ internal fun MobileScaffold(
     }
     LaunchedEffect(openOfflineTick) {
         if (openOfflineTick > 0) open(MobileDestination.OFFLINE)
+    }
+    LaunchedEffect(navigateRequest) {
+        navigateRequest?.second?.let(::open)
     }
     fun back() {
         stack = if (stack.size > 1) stack.dropLast(1) else listOf(initial)

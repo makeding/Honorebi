@@ -8,6 +8,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.text.selection.DisableSelection
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
@@ -445,7 +446,8 @@ internal fun ProgrammeDialog(
             when (page) {
                 1 -> SingleEditor(program.id, item, reservations, close)
                 2 -> RuleEditor(reservations, null, program, channel, close)
-                else -> {
+                else -> QuickSearchSelectionContainer(onBeforeAction = close) {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     val logoId = station?.id ?: channel?.id ?: program.channel_id
                     val chNumber = station?.channelNumber ?: channel?.channel_number.orEmpty()
                     val chName = station?.name ?: channel?.name ?: channelName.orEmpty()
@@ -492,6 +494,7 @@ internal fun ProgrammeDialog(
                         (channel?.capabilities?.recording == true || station?.capabilities?.recording == true ||
                             (channel == null && program.source == "Broadcast") || item != null)
                     if ((live && station != null) || reservable) {
+                        DisableSelection {
                         Row(
                             Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -532,6 +535,7 @@ internal fun ProgrammeDialog(
                         if (reservable && live && station != null) {
                             TextButton(onClick = { page = 2 }) { Text(stringResource(R.string.mobile_rules)) }
                         }
+                        }
                         chaseError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
                     }
                     if (program.description.isNotBlank()) {
@@ -542,6 +546,7 @@ internal fun ProgrammeDialog(
                             Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                             LinkedText(text, fontSize = 13.sp, lineHeight = 20.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
+                    }
                     }
                 }
             }
