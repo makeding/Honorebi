@@ -246,7 +246,13 @@ private fun MobileContent(
     }
     var previousTransport by remember { mutableStateOf(network.transport) }
     val reconnect = remember { NetworkReconnectGate() }
-    val available = capabilities.live
+    var initialSetupActive by rememberSaveable { mutableStateOf(!isSettingsInitialized) }
+    LaunchedEffect(isSettingsInitialized) {
+        if (!isSettingsInitialized) initialSetupActive = true
+    }
+    val showInitialSetup = (!isSettingsInitialized || initialSetupActive) &&
+        profile.isOwner && !playback.isPlaybackActive
+    val available = capabilities.live && !showInitialSetup
     val home: HomeViewModel? = if (available || playback.isPlaybackActive) hiltViewModel() else null
     LaunchedEffect(available, wake.isAwake, wake.generation, network, physicalRecovery) {
         channels.setNetworkAvailable(network.isAvailable)
@@ -363,12 +369,6 @@ private fun MobileContent(
 
     // Keep the player outside the responsive layout: resizing only remeasures its Surface.
     val navigation = rememberSaveableStateHolder()
-    var initialSetupActive by rememberSaveable { mutableStateOf(!isSettingsInitialized) }
-    LaunchedEffect(isSettingsInitialized) {
-        if (!isSettingsInitialized) initialSetupActive = true
-    }
-    val showInitialSetup = (!isSettingsInitialized || initialSetupActive) &&
-        profile.isOwner && !playback.isPlaybackActive
     var revealCatalogue by remember { mutableStateOf(false) }
     LaunchedEffect(playback.isPlaybackActive, playback.jellyfinAudioPlayback != null) {
         if (!playback.isPlaybackActive || playback.jellyfinAudioPlayback != null) revealCatalogue = false

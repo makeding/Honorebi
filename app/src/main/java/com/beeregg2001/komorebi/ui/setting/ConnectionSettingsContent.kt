@@ -265,7 +265,9 @@ fun ConnectionSettingsContent(
                     ConnectionSource.TIF -> error("TV input has no network fields")
                 }
                 val host = when (detail) {
-                    ConnectionSource.KONOMITV -> prefs.konomiIp.takeUnless { it == ConnectionSourcePolicy.KONOMI_PLACEHOLDER }.orEmpty()
+                    ConnectionSource.KONOMITV -> prefs.konomiIp.takeUnless {
+                        it == ConnectionSourcePolicy.KONOMI_PLACEHOLDER || it.endsWith(".honolink.invalid")
+                    }.orEmpty()
                     ConnectionSource.EDCB -> prefs.edcbIp
                     ConnectionSource.EPGSTATION -> prefs.epgStationIp
                     ConnectionSource.MIRAKURUN -> prefs.mirakurunIp
@@ -347,7 +349,7 @@ fun ConnectionSettingsContent(
             row(0, context.getString(R.string.setting_text_8b8e9508a75e), "", Icons.Default.QrCode, FocusRequester.Cancel, itemRs[1]) {
                 onRequireOwnerGuard { onWebSetup(null) }
             }
-            // Section 1: TV Servers + HonoLink
+            // Section 1: TV Servers
             SettingsSection(context.getString(R.string.mobile_initial_setup_tv_backends)) {
                 val tvSources = ConnectionSource.entries.filter { it != ConnectionSource.TIF }
                 tvSources.forEachIndexed { index, entry ->
@@ -377,7 +379,7 @@ fun ConnectionSettingsContent(
                         context.getString(R.string.appstrings_settings_value_unset)
                     }
                     val isLastTvSource = index == tvSources.lastIndex
-                    val downTarget = if (isLastTvSource && !honoLinkAvailable) itemRs[6] else itemRs[index + 2]
+                    val downTarget = if (isLastTvSource) itemRs[6] else itemRs[index + 2]
                     row(index + 1, entry.label, sourceStatus,
                         when (entry) {
                             ConnectionSource.KONOMITV -> ImageVector.vectorResource(com.beeregg2001.komorebi.R.drawable.ic_konomitv_logo)
@@ -388,17 +390,6 @@ fun ConnectionSettingsContent(
                         downTarget) {
                         origin = index + 1; source = entry; navigating = true
                     }
-                }
-                if (honoLinkAvailable) {
-                    row(
-                        5,
-                        "HonoLink",
-                        honoLinkStatus.ifBlank { stringResource(R.string.honolink_summary) },
-                        Icons.Default.Link,
-                        itemRs[4],
-                        itemRs[6],
-                        action = onHonoLink,
-                    )
                 }
             }
             // Section 2: Media Library (Jellyfin + SMB)
@@ -420,7 +411,7 @@ fun ConnectionSettingsContent(
                 }
                 row(6, "Jellyfin", jellyfinStatus,
                     ImageVector.vectorResource(com.beeregg2001.komorebi.R.drawable.ic_jellyfin_logo),
-                    if (honoLinkAvailable) itemRs[5] else itemRs[4],
+                    itemRs[4],
                     itemRs[7]) {
                     origin = 6; jellyfinDetail = true; navigating = true
                 }
@@ -479,15 +470,19 @@ fun ConnectionSettingsContent(
             SettingsSection(context.getString(R.string.mobile_initial_setup_access_security)) {
                 row(10, context.getString(R.string.mobile_header_profiles_title),
                     context.getString(R.string.setting_text_8b8e9508a75e),
-                    Icons.Default.QrCode, itemRs[9], itemRs[11]) {
+                    Icons.Default.QrCode, itemRs[9], if (honoLinkAvailable) itemRs[5] else itemRs[11]) {
                     onRequireOwnerGuard(onEditCloudflareAccess)
+                }
+                if (honoLinkAvailable) {
+                    row(5, "HonoLink", honoLinkStatus.ifBlank { stringResource(R.string.honolink_summary) },
+                        Icons.Default.Link, itemRs[10], itemRs[11], action = onHonoLink)
                 }
                 row(
                     11,
                     context.getString(R.string.setting_text_9333a38bb0cd),
                     if (prefs.trustLocalSelfSignedCerts) "ON" else "OFF",
                     Icons.Default.Security,
-                    itemRs[10],
+                    if (honoLinkAvailable) itemRs[5] else itemRs[10],
                     FocusRequester.Cancel,
                 ) {
                     onRequireOwnerGuard {

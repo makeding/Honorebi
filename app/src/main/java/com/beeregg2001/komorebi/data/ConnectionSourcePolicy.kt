@@ -67,6 +67,7 @@ object ConnectionSourcePolicy {
         val trimmedHost = host.trim()
         if (trimmedHost.isEmpty() || trimmedHost == KONOMI_PLACEHOLDER) return ""
         val hostPart = trimmedHost.toHttpUrlOrNull()?.host ?: trimmedHost
+        if (hostPart.endsWith(".honolink.invalid", ignoreCase = true)) return "HonoLink"
         val trimmedPort = port.trim()
         val endpoint = if (trimmedPort.isNotBlank()) "$hostPart:$trimmedPort" else hostPart
         val cleanUser = username?.trim().orEmpty()

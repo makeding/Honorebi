@@ -175,6 +175,8 @@ private val artworkByteCache = LruCache<String, ByteArray>(8)
 
 private fun String?.toArtworkUriOrNull(): Uri? =
     this?.trim()?.takeIf { it.isNotEmpty() }?.let(Uri::parse)
+        // Only the app's image loader can route this origin. Publish its bytes, not a DNS URL.
+        ?.takeUnless { it.host?.endsWith(".honolink.invalid", ignoreCase = true) == true }
 
 private suspend fun loadArtworkData(
     context: Context,

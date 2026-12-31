@@ -174,6 +174,9 @@ class HonoLinkClient @Inject constructor(
     internal fun connectAutomatically(session: HonomiSession): Deferred<DirectPeer?>? {
         if (session.honoLink == null || session.token == pausedLogin || profiles.isProfileGateLocked.value ||
             sessions.sessionFlow.value != session) return null
+        HonoLinkRoute.active.value?.takeIf { it.session == session }?.let {
+            return CompletableDeferred(it)
+        }
         if (job?.isActive != true) start(false, automatic = true)
         return pending
     }
@@ -385,12 +388,12 @@ class HonoLinkClient @Inject constructor(
                             login.getString("user_name"), sessions.sealBinding(token, route.toString()))
                         ensureActive()
                         if (sessions.currentProfileId() != profile || sessions.current() != previous) throw IOException("profile")
+                        active = DirectPeer(session, rtc)
+                        HonoLinkRoute.active.value = active
                         if (previous == null) {
                             coordinator.updateHonomiBackendConfig(profile, false, virtualHost, "7000")
                         }
                         if (sessions.currentProfileId() != profile) throw IOException("profile")
-                        active = DirectPeer(session, rtc)
-                        HonoLinkRoute.active.value = active
                         if (binding == null) {
                             sessions.save(session)
                             settings.setHonomiSessionExpired(false)

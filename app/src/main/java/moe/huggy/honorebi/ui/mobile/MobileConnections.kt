@@ -267,25 +267,6 @@ internal fun MobileConnectionSettingsScreen(
                 }
             }
 
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                MobileSectionLabel(stringResource(R.string.honolink_remote))
-                MobileGroupedCard {
-                    val honoLinkSupporting = when {
-                        honoLinkState == LinkState.Connected -> stringResource(R.string.honolink_status_connected)
-                        honomi?.honoLink != null -> stringResource(R.string.honolink_status_paired)
-                        else -> stringResource(R.string.honolink_summary)
-                    }
-                    MobileGroupedNavRow(
-                        icon = Icons.Outlined.Link,
-                        label = "HonoLink",
-                        supporting = honoLinkSupporting,
-                        iconHighlight = honoLinkState == LinkState.Connected || honomi?.honoLink != null,
-                        enabled = !saving,
-                        onClick = { showLink = true },
-                    )
-                }
-            }
-
             // Section 2: Media Library (Jellyfin)
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 MobileSectionLabel(stringResource(R.string.mobile_initial_setup_media_library))
@@ -350,6 +331,20 @@ internal fun MobileConnectionSettingsScreen(
                         supporting = headerSummary,
                         enabled = !saving,
                         onClick = onOpenHeaderProfiles,
+                    )
+                    MobileCardDivider()
+                    val honoLinkSupporting = when {
+                        honoLinkState == LinkState.Connected -> stringResource(R.string.honolink_status_connected)
+                        honomi?.honoLink != null -> stringResource(R.string.honolink_status_paired)
+                        else -> stringResource(R.string.honolink_summary)
+                    }
+                    MobileGroupedNavRow(
+                        icon = Icons.Outlined.Link,
+                        label = "HonoLink",
+                        supporting = honoLinkSupporting,
+                        iconHighlight = honoLinkState == LinkState.Connected || honomi?.honoLink != null,
+                        enabled = !saving,
+                        onClick = { showLink = true },
                     )
                     MobileCardDivider()
                     MobileSwitchRow(
@@ -451,7 +446,7 @@ internal fun ServerSourceEditDialog(
     onDismiss: () -> Unit,
     onSave: (ConnectionSourceSettings, String) -> Unit,
 ) {
-    var host by remember(source) { mutableStateOf(source.host) }
+    var host by remember(source) { mutableStateOf(source.host.takeUnless { it.endsWith(".honolink.invalid") }.orEmpty()) }
     var port by remember(source) { mutableStateOf(source.port) }
     var httpPort by remember(source) { mutableStateOf(source.httpPort.orEmpty()) }
     var playMethod by remember(edcbPlayMethod) { mutableStateOf(edcbPlayMethod) }

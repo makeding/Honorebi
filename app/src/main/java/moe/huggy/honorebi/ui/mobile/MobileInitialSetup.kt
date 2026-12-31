@@ -290,7 +290,9 @@ internal fun MobileInitialSetupScreen(
                             }
                         }
 
-                        if (ConnectionSource.KONOMITV in configured) {
+                        val konomiHost = current.sources.firstOrNull { it.id == ConnectionSource.KONOMITV.backend }?.host.orEmpty()
+                        val hasLocalKonomi = ConnectionSource.KONOMITV in configured && !konomiHost.endsWith(".honolink.invalid")
+                        if (hasLocalKonomi) {
                             MobileCardDivider()
                             MobileGroupedNavRow(
                                 icon = Icons.Outlined.AccountCircle,
@@ -311,35 +313,6 @@ internal fun MobileInitialSetupScreen(
                                 onClick = { if (honomi == null) showLink = true },
                             )
                         }
-                    }
-                }
-
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    MobileSectionLabel(stringResource(R.string.honolink_remote))
-                    MobileGroupedCard {
-                        val honoLinkDone = honoLinkState == LinkState.Connected || honomi?.honoLink != null
-                        MobileGroupedNavRow(
-                            icon = Icons.Outlined.Link,
-                            label = "HonoLink",
-                            supporting = when {
-                                honoLinkState == LinkState.Connected -> stringResource(R.string.honolink_status_connected)
-                                honomi?.honoLink != null -> stringResource(R.string.honolink_status_paired)
-                                else -> stringResource(R.string.honolink_summary)
-                            },
-                            iconHighlight = honoLinkDone,
-                            enabled = !saving,
-                            trailing = if (honoLinkDone) {
-                                {
-                                    Icon(
-                                        Icons.Outlined.CheckCircle,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(20.dp),
-                                        tint = MaterialTheme.colorScheme.primary,
-                                    )
-                                }
-                            } else null,
-                            onClick = { showLink = true },
-                        )
                     }
                 }
 
@@ -417,6 +390,36 @@ internal fun MobileInitialSetupScreen(
                             supporting = headerSummary,
                             enabled = !saving,
                             onClick = { showHeaderProfiles = true },
+                        )
+                        MobileCardDivider()
+                        val honoLinkDone = honoLinkState == LinkState.Connected || honomi?.honoLink != null
+                        MobileGroupedNavRow(
+                            icon = Icons.Outlined.Link,
+                            label = "HonoLink",
+                            supporting = when {
+                                honoLinkState == LinkState.Connected -> listOfNotNull(
+                                    honomi?.userName?.takeIf { it.isNotBlank() },
+                                    stringResource(R.string.honolink_status_connected),
+                                ).joinToString(" · ")
+                                honomi?.honoLink != null -> listOfNotNull(
+                                    honomi?.userName?.takeIf { it.isNotBlank() },
+                                    stringResource(R.string.honolink_status_paired),
+                                ).joinToString(" · ")
+                                else -> stringResource(R.string.honolink_summary)
+                            },
+                            iconHighlight = honoLinkDone,
+                            enabled = !saving,
+                            trailing = if (honoLinkDone) {
+                                {
+                                    Icon(
+                                        Icons.Outlined.CheckCircle,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(20.dp),
+                                        tint = MaterialTheme.colorScheme.primary,
+                                    )
+                                }
+                            } else null,
+                            onClick = { showLink = true },
                         )
                         MobileCardDivider()
                         MobileSwitchRow(
