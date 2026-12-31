@@ -15,8 +15,10 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -38,6 +40,8 @@ import com.beeregg2001.komorebi.data.network.HeaderProfileBackends
 import com.beeregg2001.komorebi.data.profile.UserProfile
 import com.beeregg2001.komorebi.setup.DiscoveredServer
 import com.beeregg2001.komorebi.setup.discoverServers
+import com.beeregg2001.komorebi.ui.main.NetworkTransport
+import com.beeregg2001.komorebi.ui.main.rememberNetworkConnectionStatus
 import com.beeregg2001.komorebi.viewmodel.SettingsViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
@@ -45,6 +49,15 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import moe.huggy.honorebi.data.honolink.LinkState
 import java.util.UUID
+
+@Composable
+internal fun mobileServerIcon(id: String): ImageVector = when (id) {
+    ConnectionSource.KONOMITV.backend -> ImageVector.vectorResource(R.drawable.ic_konomitv_logo)
+    ConnectionSource.MIRAKURUN.backend -> ImageVector.vectorResource(R.drawable.ic_mirakurun_logo)
+    HeaderProfileBackends.JELLYFIN -> ImageVector.vectorResource(R.drawable.ic_jellyfin_logo)
+    ConnectionSource.EDCB.backend -> Icons.AutoMirrored.Outlined.Dvr
+    else -> Icons.Outlined.Storage
+}
 
 private val HEADER_PROFILE_BACKEND_OPTIONS = listOf(
     HeaderProfileBackends.KONOMITV to "KonomiTV",
@@ -174,13 +187,15 @@ internal fun MobileConnectionSettingsScreen(
                 }
             }
 
-            // Section 1: TV Servers + HonomiTV Account
+            // Section 1: TV Servers
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 MobileSectionLabel(stringResource(R.string.mobile_initial_setup_tv_backends))
                 MobileGroupedCard {
                     current.sources.forEachIndexed { index, source ->
                         if (index > 0) MobileCardDivider()
-                        val endpoint = ConnectionSourcePolicy.sourceEndpointLabel(source.host, source.port)
+                        val endpoint = ConnectionSourcePolicy.sourceEndpointLabel(
+                            source.host, source.port, honomi?.userName.takeIf { source.id == ConnectionSource.KONOMITV.backend },
+                        )
                         val isConfigured = endpoint.isNotBlank()
                         val isMain = isConfigured && current.mainSystem == source.id
                         val detail = when {
@@ -199,12 +214,7 @@ internal fun MobileConnectionSettingsScreen(
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
                             Icon(
-                                imageVector = when (source.id) {
-                                    ConnectionSource.KONOMITV.backend -> Icons.Outlined.LiveTv
-                                    ConnectionSource.EDCB.backend -> Icons.AutoMirrored.Outlined.Dvr
-                                    ConnectionSource.EPGSTATION.backend -> Icons.Outlined.Storage
-                                    else -> Icons.Outlined.Sensors
-                                },
+                                imageVector = mobileServerIcon(source.id),
                                 contentDescription = null,
                                 tint = if (isMain) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.size(22.dp),
@@ -252,18 +262,6 @@ internal fun MobileConnectionSettingsScreen(
                             )
                         }
                     }
-                    val hasKonomi = ConnectionSource.KONOMITV in configured
-                    if (hasKonomi) {
-                        MobileCardDivider()
-                        MobileGroupedNavRow(
-                            icon = Icons.Outlined.AccountCircle,
-                            label = stringResource(R.string.profile_service_honomitv),
-                            supporting = honomi?.userName ?: stringResource(R.string.setting_text_927fa2b923b8),
-                            iconHighlight = honomi != null,
-                            enabled = !saving,
-                            onClick = { if (honomi != null) logoutOpen = true else showLink = true },
-                        )
-                    }
                 }
             }
 
@@ -272,7 +270,7 @@ internal fun MobileConnectionSettingsScreen(
                 MobileSectionLabel(stringResource(R.string.mobile_initial_setup_media_library))
                 MobileGroupedCard {
                     MobileGroupedNavRow(
-                        icon = Icons.Outlined.VideoLibrary,
+                        icon = mobileServerIcon(HeaderProfileBackends.JELLYFIN),
                         label = stringResource(R.string.profile_service_jellyfin),
                         supporting = if (jellyfin.isConfigured) {
                             jellyfin.username + " · " + ConnectionSourcePolicy.jellyfinHostLabel(jellyfin.url)
@@ -373,6 +371,11 @@ internal fun MobileConnectionSettingsScreen(
         val canClear = configured.any { it.backend != source.id } || jellyfin.isConfigured
         ServerSourceEditDialog(
             source = source,
+            honomiUserName = honomi?.userName,
+            onHonomiAccount = {
+                editingSource = null
+                if (honomi != null) logoutOpen = true else showLink = true
+            },
             edcbPlayMethod = current.edcbRecordPlayMethod,
             canClear = canClear && source.host.isNotBlank(),
             saving = saving,
@@ -421,32 +424,36 @@ internal fun MobileConnectionSettingsScreen(
     }
     if (pairingOpen) HonomiPairing(settings) { pairingOpen = false }
     if (jellyfinOpen) JellyfinSignIn(settings, canEditUrl = true) { jellyfinOpen = false }
-    if (logoutOpen) {
-        AlertDialog(
-            onDismissRequest = { logoutOpen = false },
-            title = { Text(stringResource(R.string.setting_text_e552b9aaf4c6)) },
-            confirmButton = {
-                TextButton(onClick = { settings.logoutHonomi(); logoutOpen = false }) {
-                    Text(stringResource(R.string.setting_text_33dedd9357ad))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { logoutOpen = false }) { Text(stringResource(R.string.components_cancel)) }
-            },
-        )
-    }
+    if (logoutOpen) MobileHonomiLogout(settings) { logoutOpen = false }
+}
+
+@Composable
+internal fun MobileHonomiLogout(settings: SettingsViewModel, dismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = dismiss,
+        title = { Text(stringResource(R.string.setting_text_e552b9aaf4c6)) },
+        confirmButton = {
+            TextButton(onClick = { settings.logoutHonomi(); dismiss() }) {
+                Text(stringResource(R.string.setting_text_33dedd9357ad))
+            }
+        },
+        dismissButton = { TextButton(onClick = dismiss) { Text(stringResource(R.string.components_cancel)) } },
+    )
 }
 
 @Composable
 internal fun ServerSourceEditDialog(
     source: ConnectionSourceSettings,
+    honomiUserName: String?,
+    onHonomiAccount: () -> Unit,
     edcbPlayMethod: String,
     canClear: Boolean,
     saving: Boolean,
     onDismiss: () -> Unit,
     onSave: (ConnectionSourceSettings, String) -> Unit,
 ) {
-    var host by remember(source) { mutableStateOf(source.host.takeUnless { it.endsWith(".honolink.invalid") }.orEmpty()) }
+    val savedHost = source.host.takeUnless { it.endsWith(".honolink.invalid") }.orEmpty()
+    var host by remember(source) { mutableStateOf(savedHost) }
     var port by remember(source) { mutableStateOf(source.port) }
     var httpPort by remember(source) { mutableStateOf(source.httpPort.orEmpty()) }
     var playMethod by remember(edcbPlayMethod) { mutableStateOf(edcbPlayMethod) }
@@ -466,6 +473,22 @@ internal fun ServerSourceEditDialog(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
+                if (isKonomi && ConnectionSourcePolicy.sourceEndpointLabel(source.host, source.port).isNotBlank()) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Icon(Icons.Outlined.AccountCircle, contentDescription = null)
+                        Text(
+                            honomiUserName ?: stringResource(R.string.profile_service_honomitv),
+                            modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        )
+                        TextButton(
+                            enabled = !saving && host == savedHost && port == source.port,
+                            onClick = onHonomiAccount,
+                        ) {
+                            Text(stringResource(if (honomiUserName == null) R.string.setting_text_417181d1aebb else R.string.setting_text_33dedd9357ad))
+                        }
+                    }
+                    HorizontalDivider()
+                }
                 if (isKonomi && !saving) {
                     MobileServerDiscovery("HONOMITV") { server ->
                         host = server.address
@@ -1017,6 +1040,11 @@ private fun HeaderProfileEditorDialog(
 
 @Composable
 internal fun MobileServerDiscovery(type: String, onSelect: (DiscoveredServer) -> Unit) {
+    val network by rememberNetworkConnectionStatus()
+    if (!network.isAvailable || (network.transport != NetworkTransport.WIFI && network.transport != NetworkTransport.ETHERNET)) {
+        TextButton(enabled = false, onClick = {}) { Text(stringResource(R.string.setting_text_ce86cb5673ac)) }
+        return
+    }
     var scan by remember { mutableIntStateOf(0) }
     var results by remember(type, scan) { mutableStateOf<List<DiscoveredServer>?>(null) }
     var error by remember(type, scan) { mutableStateOf<String?>(null) }
@@ -1114,7 +1142,7 @@ internal fun MobileAccountRows(
         }
     }
     MobileGroupedNavRow(
-        icon = Icons.Outlined.VideoLibrary,
+        icon = mobileServerIcon(HeaderProfileBackends.JELLYFIN),
         label = stringResource(R.string.profile_service_jellyfin),
         supporting = if (jellyfin.isConfigured) {
             jellyfin.username + " · " + ConnectionSourcePolicy.jellyfinHostLabel(jellyfin.url)
@@ -1126,14 +1154,7 @@ internal fun MobileAccountRows(
 
     if (pairing) HonomiPairing(settings) { pairing = false }
     if (jellyfinOpen) JellyfinSignIn(settings, profile.isOwner || !profile.jellyfinAccount.useSharedServer) { jellyfinOpen = false }
-    if (logout) AlertDialog(
-        onDismissRequest = { logout = false },
-        title = { Text(stringResource(R.string.setting_text_e552b9aaf4c6)) },
-        confirmButton = {
-            TextButton(onClick = { settings.logoutHonomi(); logout = false }) { Text(stringResource(R.string.setting_text_33dedd9357ad)) }
-        },
-        dismissButton = { TextButton(onClick = { logout = false }) { Text(stringResource(R.string.components_cancel)) } },
-    )
+    if (logout) MobileHonomiLogout(settings) { logout = false }
 }
 
 @Composable

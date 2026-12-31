@@ -9,7 +9,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.automirrored.outlined.Dvr
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -29,6 +28,7 @@ import com.beeregg2001.komorebi.data.ConnectionSettingsSnapshot
 import com.beeregg2001.komorebi.data.ConnectionSource
 import com.beeregg2001.komorebi.data.ConnectionSourcePolicy
 import com.beeregg2001.komorebi.data.ConnectionSourceSettings
+import com.beeregg2001.komorebi.data.network.HeaderProfileBackends
 import com.beeregg2001.komorebi.data.profile.UserProfile
 import com.beeregg2001.komorebi.ui.components.HonorebiMark
 import com.beeregg2001.komorebi.viewmodel.SettingsViewModel
@@ -51,6 +51,7 @@ internal fun MobileInitialSetupScreen(
     val honoLinkState by settings.honoLink.state.collectAsStateWithLifecycle()
     var snapshot by remember { mutableStateOf<ConnectionSettingsSnapshot?>(null) }
     var editingSource by remember { mutableStateOf<ConnectionSourceSettings?>(null) }
+    var logoutOpen by remember { mutableStateOf(false) }
     var jellyfinOpen by remember { mutableStateOf(false) }
     var pairingOpen by remember { mutableStateOf(false) }
     var showLink by remember { mutableStateOf(false) }
@@ -208,7 +209,9 @@ internal fun MobileInitialSetupScreen(
                     MobileGroupedCard {
                         current.sources.forEachIndexed { index, source ->
                             if (index > 0) MobileCardDivider()
-                            val endpoint = ConnectionSourcePolicy.sourceEndpointLabel(source.host, source.port)
+                            val endpoint = ConnectionSourcePolicy.sourceEndpointLabel(
+                                source.host, source.port, honomi?.userName.takeIf { source.id == ConnectionSource.KONOMITV.backend },
+                            )
                             val isConfigured = endpoint.isNotBlank()
                             val isMain = isConfigured && current.mainSystem == source.id
                             val detail = when {
@@ -227,12 +230,7 @@ internal fun MobileInitialSetupScreen(
                                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                             ) {
                                 Icon(
-                                    imageVector = when (source.id) {
-                                        ConnectionSource.KONOMITV.backend -> Icons.Outlined.LiveTv
-                                        ConnectionSource.EDCB.backend -> Icons.AutoMirrored.Outlined.Dvr
-                                        ConnectionSource.EPGSTATION.backend -> Icons.Outlined.Storage
-                                        else -> Icons.Outlined.Sensors
-                                    },
+                                    imageVector = mobileServerIcon(source.id),
                                     contentDescription = null,
                                     tint = if (isConfigured) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.size(22.dp),
@@ -289,30 +287,6 @@ internal fun MobileInitialSetupScreen(
                                 }
                             }
                         }
-
-                        val konomiHost = current.sources.firstOrNull { it.id == ConnectionSource.KONOMITV.backend }?.host.orEmpty()
-                        val hasLocalKonomi = ConnectionSource.KONOMITV in configured && !konomiHost.endsWith(".honolink.invalid")
-                        if (hasLocalKonomi) {
-                            MobileCardDivider()
-                            MobileGroupedNavRow(
-                                icon = Icons.Outlined.AccountCircle,
-                                label = stringResource(R.string.profile_service_honomitv),
-                                supporting = honomi?.userName ?: stringResource(R.string.mobile_initial_setup_account_optional),
-                                iconHighlight = honomi != null,
-                                enabled = !saving,
-                                trailing = if (honomi != null) {
-                                    {
-                                        Icon(
-                                            Icons.Outlined.CheckCircle,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(20.dp),
-                                            tint = MaterialTheme.colorScheme.primary,
-                                        )
-                                    }
-                                } else null,
-                                onClick = { if (honomi == null) showLink = true },
-                            )
-                        }
                     }
                 }
 
@@ -356,7 +330,7 @@ internal fun MobileInitialSetupScreen(
                     MobileSectionLabel(stringResource(R.string.mobile_initial_setup_media_library))
                     MobileGroupedCard {
                         MobileGroupedNavRow(
-                            icon = Icons.Outlined.VideoLibrary,
+                            icon = mobileServerIcon(HeaderProfileBackends.JELLYFIN),
                             label = stringResource(R.string.profile_service_jellyfin),
                             supporting = if (jellyfin.isConfigured) {
                                 jellyfin.username + " · " + ConnectionSourcePolicy.jellyfinHostLabel(jellyfin.url)
@@ -397,14 +371,8 @@ internal fun MobileInitialSetupScreen(
                             icon = Icons.Outlined.Link,
                             label = "HonoLink",
                             supporting = when {
-                                honoLinkState == LinkState.Connected -> listOfNotNull(
-                                    honomi?.userName?.takeIf { it.isNotBlank() },
-                                    stringResource(R.string.honolink_status_connected),
-                                ).joinToString(" · ")
-                                honomi?.honoLink != null -> listOfNotNull(
-                                    honomi?.userName?.takeIf { it.isNotBlank() },
-                                    stringResource(R.string.honolink_status_paired),
-                                ).joinToString(" · ")
+                                honoLinkState == LinkState.Connected -> stringResource(R.string.honolink_status_connected)
+                                honomi?.honoLink != null -> stringResource(R.string.honolink_status_paired)
                                 else -> stringResource(R.string.honolink_summary)
                             },
                             iconHighlight = honoLinkDone,
@@ -489,6 +457,11 @@ internal fun MobileInitialSetupScreen(
         val canClear = configured.any { it.backend != source.id } || jellyfin.isConfigured
         ServerSourceEditDialog(
             source = source,
+            honomiUserName = honomi?.userName,
+            onHonomiAccount = {
+                editingSource = null
+                if (honomi != null) logoutOpen = true else showLink = true
+            },
             edcbPlayMethod = current.edcbRecordPlayMethod,
             canClear = canClear && source.host.isNotBlank(),
             saving = saving,
@@ -522,6 +495,7 @@ internal fun MobileInitialSetupScreen(
         )
     }
 
+    if (logoutOpen) MobileHonomiLogout(settings) { logoutOpen = false }
     if (jellyfinOpen) {
         JellyfinSignIn(settings = settings, canEditUrl = true) {
             jellyfinOpen = false

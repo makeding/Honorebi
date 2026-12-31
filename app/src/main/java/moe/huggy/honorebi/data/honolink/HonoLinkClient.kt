@@ -330,8 +330,9 @@ class HonoLinkClient @Inject constructor(
                             sendSignal(JSONObject().put("type", "approved"))
                         }
                         val prefix = "HonoLink/e2e/1/sdp\n${cipher.context.hex()}\n"
-                        val ice = PeerConnection.IceServer.builder("stun:stun.cloudflare.com:3478").createIceServer()
-                        val rtc = factory.createPeerConnection(PeerConnection.RTCConfiguration(listOf(ice)), negotiation)
+                        val ice = listOf("stun:stun.cloudflare.com:3478", "stun:stun.l.google.com:19302")
+                            .map { PeerConnection.IceServer.builder(it).createIceServer() }
+                        val rtc = factory.createPeerConnection(PeerConnection.RTCConfiguration(ice), negotiation)
                             ?: throw IOException("webrtc")
                         pc = rtc
                         val channel = LinkChannel(rtc.createDataChannel("control", DataChannel.Init())) {
