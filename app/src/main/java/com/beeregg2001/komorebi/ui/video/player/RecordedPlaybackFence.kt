@@ -6,6 +6,7 @@ import com.beeregg2001.komorebi.util.mmts.B60ApplicationResource
 import com.beeregg2001.komorebi.util.mmts.B60BroadcastClock
 import com.beeregg2001.komorebi.util.mmts.B60DataBroadcastingCallback
 import com.beeregg2001.komorebi.util.mmts.B60EventInfo
+import com.beeregg2001.komorebi.util.mmts.B60StreamEvent
 
 class RecordedPlaybackFence(
     private val token: RecordedPlaybackToken?,
@@ -32,6 +33,7 @@ internal class FencedB60DataBroadcastingCallback(
 ) : B60DataBroadcastingCallback {
     override fun onBroadcastClock(clock: B60BroadcastClock) { if (fence.accepts()) delegate.onBroadcastClock(clock) }
     override fun onEventInfo(event: B60EventInfo) { if (fence.accepts()) delegate.onEventInfo(event) }
+    override fun onStreamEvent(event: B60StreamEvent) { if (fence.accepts()) delegate.onStreamEvent(event) }
     override fun onLayoutConfiguration(contextId: Long, backgroundColorRgb: Int?) { if (fence.accepts()) delegate.onLayoutConfiguration(contextId, backgroundColorRgb) }
     override fun onApplicationState(contextId: Long, applicationType: Int, organizationId: Int, applicationId: Long, controlCode: Int, applicationPriority: Int, entryPath: String, transportUrls: List<String>, collectionState: Int, resourceCount: Long, entryReady: Boolean) {
         if (fence.accepts()) delegate.onApplicationState(contextId, applicationType, organizationId, applicationId, controlCode, applicationPriority, entryPath, transportUrls, collectionState, resourceCount, entryReady)

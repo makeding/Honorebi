@@ -101,6 +101,15 @@ class NativeTlvDemuxer(
             description: String
         )
 
+        fun onStreamEvent(
+            contextId: Long,
+            eventMessageTag: Int,
+            messageGroupId: Int,
+            messageId: Int,
+            messageVersion: Int,
+            privateData: ByteArray
+        )
+
         fun onLayoutConfiguration(contextId: Long, backgroundColorRgb: Int)
 
         fun onApplicationState(

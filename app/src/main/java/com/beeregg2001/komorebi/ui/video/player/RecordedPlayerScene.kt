@@ -145,7 +145,7 @@ internal fun BoxScope.RecordedMediaSurface(
             plane.visible && plane.width > 0f && plane.height > 0f -> Modifier
                 .fillMaxSize()
                 .b60MediaPlane(plane)
-                .zIndex(2f)
+                .zIndex(if (plane.isFullScreen) 0f else 2f)
 
             else -> Modifier
                 .align(Alignment.TopEnd)

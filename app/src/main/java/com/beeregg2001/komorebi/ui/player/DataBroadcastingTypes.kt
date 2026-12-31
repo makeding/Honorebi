@@ -18,7 +18,10 @@ data class B60MediaPlane(
     val height: Float,
     val screenWidth: Float,
     val screenHeight: Float,
-)
+) {
+    val isFullScreen: Boolean
+        get() = x == 0f && y == 0f && width == screenWidth && height == screenHeight
+}
 
 val B60_INITIAL_MEDIA_PLANE = B60MediaPlane(
     visible = true,

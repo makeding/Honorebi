@@ -725,6 +725,22 @@ class TlvExtractor(
         )
     }
 
+    override fun onStreamEvent(
+        contextId: Long,
+        eventMessageTag: Int,
+        messageGroupId: Int,
+        messageId: Int,
+        messageVersion: Int,
+        privateData: ByteArray
+    ) {
+        dataBroadcastingCallback?.onStreamEvent(
+            B60StreamEvent(
+                contextId, eventMessageTag, messageGroupId, messageId, messageVersion,
+                String(privateData, Charsets.ISO_8859_1)
+            )
+        )
+    }
+
     override fun onApplicationState(
         contextId: Long,
         applicationType: Int,

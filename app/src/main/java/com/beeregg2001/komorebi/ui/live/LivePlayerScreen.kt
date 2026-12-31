@@ -1007,7 +1007,7 @@ fun LivePlayerScreen(
                         Modifier
                             .fillMaxSize()
                             .b60MediaPlane(plane)
-                            .zIndex(2f)
+                            .zIndex(if (isB60Channel && plane.isFullScreen) 0f else 2f)
                     } else {
                         Modifier
                             .align(Alignment.TopEnd)

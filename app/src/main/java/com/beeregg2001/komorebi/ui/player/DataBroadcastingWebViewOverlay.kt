@@ -41,6 +41,7 @@ import com.beeregg2001.komorebi.util.mmts.B60ApplicationStatus
 import com.beeregg2001.komorebi.util.mmts.B60BroadcastClock
 import com.beeregg2001.komorebi.util.mmts.B60DataBroadcastingStore
 import com.beeregg2001.komorebi.util.mmts.B60EventInfo
+import com.beeregg2001.komorebi.util.mmts.B60StreamEvent
 import kotlinx.coroutines.delay
 import org.json.JSONArray
 import org.json.JSONObject
@@ -224,7 +225,7 @@ fun DataBroadcastingWebViewOverlay(
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.MATCH_PARENT
                 )
-                setBackgroundColor(Color.BLACK)
+                setBackgroundColor(Color.TRANSPARENT)
                 isFocusable = false
                 isFocusableInTouchMode = false
 
@@ -302,6 +303,7 @@ fun DataBroadcastingWebViewOverlay(
         if (!shellReady) return@LaunchedEffect
         var startedKey: Triple<Long, Boolean, String?>? = null
         var lastProgramPair: Pair<B60EventInfo?, B60EventInfo?>? = null
+        var lastStreamEvents = emptyList<B60StreamEvent>()
         var lastLctKey: Pair<Long, Int?>? = null
         var lastCaptionTagsKey: Pair<Long, List<Int>>? = null
         var lastClockSentAtMs = 0L
@@ -315,6 +317,7 @@ fun DataBroadcastingWebViewOverlay(
                 lastLctKey = status.generation to status.lctBackgroundColorRgb
                 lastCaptionTagsKey = status.generation to status.captionComponentTags
                 lastClockSentAtMs = System.currentTimeMillis()
+                lastStreamEvents = emptyList()
                 val payload = buildStartPayload(status, latestChannel)
                 Log.d(
                     TAG,
@@ -324,7 +327,19 @@ fun DataBroadcastingWebViewOverlay(
                     "window.aribb60?.start?.(${JSONObject.quote(payload.toString())})",
                     null
                 )
-                return@collect
+            }
+
+            // 起動時に現在の EMT をまとめて復元し、以降は変更のあったメッセージだけを渡す。
+            if (status.entryReady && status.streamEvents !== lastStreamEvents) {
+                for (event in status.streamEvents) {
+                    if (event.contextId != status.contextId || event in lastStreamEvents) continue
+                    val message = buildStreamEvent(event, status.presentEvent, latestChannel)
+                    webView.evaluateJavascript(
+                        "window.aribb60.setCurrentStreamEvent(${JSONObject.quote(message.toString())})",
+                        null
+                    )
+                }
+                lastStreamEvents = status.streamEvents
             }
 
             val captionTagsKey = status.generation to status.captionComponentTags
@@ -466,7 +481,11 @@ private class B60WebViewClient(
                     Log.w(TAG, "B60 resource missing after wait: path=$broadcastPath, url=$url")
                     notFoundResponse(externalAllowed)
                 } else {
-                    broadcastResourceResponse(resource, externalAllowed)
+                    if (broadcastPath.endsWith('/')) {
+                        response(204, "No Content", "application/octet-stream", byteArrayOf(), externalAllowed)
+                    } else {
+                        broadcastResourceResponse(resource, externalAllowed)
+                    }
                 }
             }
             else -> forbiddenResponse(externalAllowed)
@@ -753,6 +772,20 @@ private fun buildBroadcastClock(clock: B60BroadcastClock): JSONObject? {
         )
     }
 }
+
+private fun buildStreamEvent(event: B60StreamEvent, present: B60EventInfo?, channel: Channel): JSONObject =
+    JSONObject().apply {
+        put("source", JSONObject().apply {
+            put("event_message_tag", event.eventMessageTag)
+            put("original_network_id", present?.originalNetworkId ?: channel.networkId)
+            put("tlv_stream_id", present?.tlvStreamId ?: channel.transportStreamId)
+            put("service_id", present?.serviceId ?: channel.serviceId)
+        })
+        put("message_group_id", event.messageGroupId)
+        put("message_id", event.messageId)
+        put("message_version", event.messageVersion)
+        put("private_data_byte", event.privateData)
+    }
 
 private fun buildProgramInfo(status: B60ApplicationStatus, channel: Channel): JSONObject {
     val present = status.presentEvent

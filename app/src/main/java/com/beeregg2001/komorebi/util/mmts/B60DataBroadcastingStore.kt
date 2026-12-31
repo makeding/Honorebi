@@ -25,6 +25,7 @@ data class B60ApplicationStatus(
     val broadcastClock: B60BroadcastClock? = null,
     val presentEvent: B60EventInfo? = null,
     val followingEvent: B60EventInfo? = null,
+    val streamEvents: List<B60StreamEvent> = emptyList(),
     val captionComponentTags: List<Int> = emptyList()
 ) {
     companion object {
@@ -67,6 +68,15 @@ data class B60EventInfo(
     val description: String
 )
 
+data class B60StreamEvent(
+    val contextId: Long,
+    val eventMessageTag: Int,
+    val messageGroupId: Int,
+    val messageId: Int,
+    val messageVersion: Int,
+    val privateData: String
+)
+
 data class B60ApplicationResource(
     val contextId: Long,
     val path: String,
@@ -92,6 +102,7 @@ data class B60CaptionPacket(
 interface B60DataBroadcastingCallback {
     fun onBroadcastClock(clock: B60BroadcastClock) = Unit
     fun onEventInfo(event: B60EventInfo) = Unit
+    fun onStreamEvent(event: B60StreamEvent) = Unit
     fun onLayoutConfiguration(contextId: Long, backgroundColorRgb: Int?) = Unit
     fun onApplicationState(
         contextId: Long,
@@ -167,6 +178,18 @@ class B60DataBroadcastingStore : B60DataBroadcastingCallback {
             0 -> _status.value.copy(presentEvent = event)
             1 -> _status.value.copy(followingEvent = event)
             else -> _status.value
+        }
+    }
+
+    // 同じ版の即時 EMT は一度だけ届く。d ボタンから後で起動した WebView にも最新値を渡す。
+    override fun onStreamEvent(event: B60StreamEvent) {
+        synchronized(monitor) {
+            val current = _status.value
+            val retained = current.streamEvents.filterNot {
+                it.contextId == event.contextId && it.eventMessageTag == event.eventMessageTag &&
+                    it.messageGroupId == event.messageGroupId && it.messageId == event.messageId
+            }
+            _status.value = current.copy(streamEvents = retained + event)
         }
     }
 
@@ -323,7 +346,15 @@ class B60DataBroadcastingStore : B60DataBroadcastingCallback {
         val deadline = System.currentTimeMillis() + timeoutMillis.coerceAtLeast(0L)
         synchronized(monitor) {
             while (true) {
-                findResourceLocked(requestedPath)?.let { return it }
+                if (path.endsWith('/')) {
+                    // ディレクトリの蓄積要求は同じサービスの配下のファイルが届いた時点で成立する。
+                    val contextId = _status.value.contextId
+                    resources.entries.firstOrNull { (key, _) ->
+                        key.contextId == contextId && key.path.startsWith("$requestedPath/")
+                    }?.let { return it.value }
+                } else {
+                    findResourceLocked(requestedPath)?.let { return it }
+                }
                 if (_status.value.generation != expectedGeneration) return null
                 val remaining = deadline - System.currentTimeMillis()
                 if (remaining <= 0L) return null
@@ -378,42 +409,13 @@ class B60DataBroadcastingStore : B60DataBroadcastingCallback {
                 add("$transportUrl/$declaredEntryPath".normalizeBroadcastPath())
             }
         }
-        val aitEntry = candidates.firstOrNull {
+        // 透明な起動画面も放送局の EMT 購読とページ遷移を担当する。
+        return candidates.firstOrNull {
             resources.containsKey(ResourceKey(contextId, it))
-        } ?: return null
-        return resolveTransparentStartupCompatibilityEntryLocked(contextId, aitEntry) ?: aitEntry
-    }
-
-    /**
-     * Some B60 services publish a transparent AIT startup page which only waits for the D key.
-     * If that same carousel exposes one unambiguous top-page entry, open it directly. The mount
-     * and path both come from collected resources; broadcaster directory names are not assumed.
-     */
-    private fun resolveTransparentStartupCompatibilityEntryLocked(
-        contextId: Long,
-        aitEntry: String
-    ): String? {
-        if (aitEntry.split('/').none { it.equals("startup", ignoreCase = true) }) return null
-        val mount = aitEntry.substringBefore('/', missingDelimiterValue = "")
-        if (mount.isBlank()) return null
-        val candidates = resources.keys.asSequence()
-            .filter { key ->
-                key.contextId == contextId &&
-                    key.path.startsWith("$mount/") &&
-                    B60_TOP_ENTRY_PATH.containsMatchIn(key.path)
-            }
-            .map(ResourceKey::path)
-            .take(2)
-            .toList()
-        return candidates.singleOrNull()
+        }
     }
 }
 
 private fun String.normalizeBroadcastPath(): String =
     replace('\\', '/').split('/').filter { it.isNotBlank() && it != "." && it != ".." }
         .joinToString("/")
-
-private val B60_TOP_ENTRY_PATH = Regex(
-    "/top/(?:[^/]+/)*index(?:4k|8k)?\\.html$",
-    RegexOption.IGNORE_CASE
-)

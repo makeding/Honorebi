@@ -4,6 +4,7 @@ import com.beeregg2001.komorebi.util.mmts.B60ApplicationResource
 import com.beeregg2001.komorebi.util.mmts.B60BroadcastClock
 import com.beeregg2001.komorebi.util.mmts.B60DataBroadcastingCallback
 import com.beeregg2001.komorebi.util.mmts.B60EventInfo
+import com.beeregg2001.komorebi.util.mmts.B60StreamEvent
 
 enum class LivePlaybackSlot(val streamNumber: Int) {
     MAIN(0),
@@ -54,6 +55,10 @@ class LiveSessionDataBroadcastingCallback(
 
     override fun onEventInfo(event: B60EventInfo) {
         if (sessions.isCurrent(token)) delegate.onEventInfo(event)
+    }
+
+    override fun onStreamEvent(event: B60StreamEvent) {
+        if (sessions.isCurrent(token)) delegate.onStreamEvent(event)
     }
 
     override fun onLayoutConfiguration(contextId: Long, backgroundColorRgb: Int?) {

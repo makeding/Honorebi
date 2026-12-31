@@ -591,6 +591,7 @@ public:
             callbackClass,
             "onEventInfo",
             "(JIZIIIIIJJIZLjava/lang/String;Ljava/lang/String;Ljava/lang/String;)V");
+        onStreamEventMethod_ = env->GetMethodID(callbackClass, "onStreamEvent", "(JIIII[B)V");
         onLayoutConfigurationMethod_ = env->GetMethodID(
             callbackClass,
             "onLayoutConfiguration",
@@ -1036,6 +1037,22 @@ public:
         currentEnv_->DeleteLocalRef(description);
     }
 
+    void onStreamEvent(const aribtlv::StreamEvent& event) override {
+        // The receiver handles immediate EMTs here; timed messages require a playback clock.
+        if (!event.current_next || event.time_mode != 0 || !canCallback(onStreamEventMethod_)) return;
+        jbyteArray data = makeByteArray(event.private_data);
+        if (data == nullptr) return;
+        currentEnv_->CallVoidMethod(
+            callback_, onStreamEventMethod_,
+            static_cast<jlong>(event.context_id),
+            static_cast<jint>(event.event_message_tag),
+            static_cast<jint>(event.message_group_id),
+            static_cast<jint>(event.message_id),
+            static_cast<jint>(event.message_version),
+            data);
+        currentEnv_->DeleteLocalRef(data);
+    }
+
     void onLayoutConfiguration(const aribtlv::LayoutConfiguration& layout) override {
         if (!canCallback(onLayoutConfigurationMethod_)) return;
         currentEnv_->CallVoidMethod(
@@ -1235,6 +1252,7 @@ private:
     jmethodID onBroadcastClockMethod_ = nullptr;
     jmethodID onPlaybackDamageMethod_ = nullptr;
     jmethodID onEventInfoMethod_ = nullptr;
+    jmethodID onStreamEventMethod_ = nullptr;
     jmethodID onLayoutConfigurationMethod_ = nullptr;
     jmethodID onApplicationStateMethod_ = nullptr;
     jmethodID onApplicationResourceMethod_ = nullptr;
