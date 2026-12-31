@@ -54,6 +54,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.beeregg2001.komorebi.R
 import com.beeregg2001.komorebi.ui.components.HonorebiMark
+import kotlinx.coroutines.flow.StateFlow
 import moe.huggy.honorebi.data.BackendCapabilities
 import moe.huggy.honorebi.ui.display.LocalOpenExternalDisplay
 
@@ -65,24 +66,19 @@ internal class MobileRefreshAction(
 
 internal class MobileSearchAction(
     val active: Boolean,
-    query: String,
+    private val field: MutableState<TextFieldValue>,
     private val onQueryChange: (String) -> Unit,
     val onSubmit: (String) -> Unit,
     val onOpen: () -> Unit,
     val onClose: () -> Unit,
 ) {
-    var input by mutableStateOf(TextFieldValue(query, TextRange(query.length)))
-        private set
+    val input by field
 
     fun edit(value: TextFieldValue) {
         val changed = value.text != input.text
         // Keep IME composition and selection synchronous, even when the page uses a StateFlow.
-        input = value
+        field.value = value
         if (changed) onQueryChange(value.text)
-    }
-
-    fun syncQuery(query: String) {
-        if (query != input.text) input = TextFieldValue(query, TextRange(query.length))
     }
 }
 
@@ -126,10 +122,23 @@ internal fun RegisterMobileRefresh(enabled: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
+internal fun rememberMobileSearchInput(query: StateFlow<String>): MutableState<TextFieldValue> {
+    fun atEnd(text: String) = TextFieldValue(text, TextRange(text.length))
+    val field = remember(query) { mutableStateOf(atEnd(query.value)) }
+    LaunchedEffect(query) {
+        query.collect { text ->
+            // Apply external changes (e.g. clearing a search), not echoes of our own edits.
+            if (text != field.value.text) field.value = atEnd(text)
+        }
+    }
+    return field
+}
+
+@Composable
 internal fun RegisterMobileSearch(
     active: Boolean,
-    query: String,
-    onQueryChange: (String) -> Unit,
+    field: MutableState<TextFieldValue>,
+    onQueryChange: (String) -> Unit = {},
     onSubmit: (String) -> Unit,
     onOpen: () -> Unit,
     onClose: () -> Unit,
@@ -139,17 +148,16 @@ internal fun RegisterMobileSearch(
     val latestSubmit by rememberUpdatedState(onSubmit)
     val latestOpen by rememberUpdatedState(onOpen)
     val latestClose by rememberUpdatedState(onClose)
-    val action = remember(active) {
+    val action = remember(active, field) {
         MobileSearchAction(
             active = active,
-            query = query,
+            field = field,
             onQueryChange = { latestQueryChange(it) },
             onSubmit = { latestSubmit(it) },
             onOpen = { latestOpen() },
             onClose = { latestClose() },
         )
     }
-    LaunchedEffect(action, query) { action.syncQuery(query) }
     DisposableEffect(actions, action) {
         actions.registerSearch(action)
         onDispose { actions.clearSearch(action) }

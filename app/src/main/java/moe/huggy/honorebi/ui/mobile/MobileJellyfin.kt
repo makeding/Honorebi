@@ -41,13 +41,17 @@ import kotlinx.coroutines.launch
 internal typealias MusicQueuePages = kotlinx.coroutines.flow.Flow<List<JellyfinVodItem>>
 
 @Composable
-internal fun MobileJellyfin(playback: PlayerPresentationState, onQueuePages: (MusicQueuePages) -> Unit, vm: JellyfinLibraryViewModel = hiltViewModel()) {
+internal fun MobileJellyfin(
+    playback: PlayerPresentationState,
+    onQueuePages: (MusicQueuePages) -> Unit,
+    searchEnabled: Boolean,
+    vm: JellyfinLibraryViewModel = hiltViewModel(),
+) {
     val modes by vm.availableModes.collectAsStateWithLifecycle()
     val mode by vm.mode.collectAsStateWithLifecycle()
     val filters by vm.modeFilters.collectAsStateWithLifecycle()
     val filter by vm.selectedFilterId.collectAsStateWithLifecycle()
     val category by vm.activeMusicCategory.collectAsStateWithLifecycle()
-    val query by vm.searchQuery.collectAsStateWithLifecycle()
     val activeQuery by vm.activeSearchQuery.collectAsStateWithLifecycle()
     val data by vm.items.collectAsStateWithLifecycle()
     val total by vm.totalCount.collectAsStateWithLifecycle()
@@ -144,17 +148,19 @@ internal fun MobileJellyfin(playback: PlayerPresentationState, onQueuePages: (Mu
         }
     }
     var searchOpen by rememberSaveable { mutableStateOf(false) }
-    RegisterMobileSearch(
-        active = searchOpen || activeQuery.isNotEmpty(),
-        query = query,
-        onQueryChange = vm::updateSearchQuery,
-        onSubmit = vm::executeSearch,
-        onOpen = { searchOpen = true },
-        onClose = {
-            searchOpen = false
-            vm.clearSearch()
-        },
-    )
+    if (searchEnabled) {
+        RegisterMobileSearch(
+            active = searchOpen || activeQuery.isNotEmpty(),
+            field = rememberMobileSearchInput(vm.searchQuery),
+            onQueryChange = vm::updateSearchQuery,
+            onSubmit = vm::executeSearch,
+            onOpen = { searchOpen = true },
+            onClose = {
+                searchOpen = false
+                vm.clearSearch()
+            },
+        )
+    }
     if (nested) TextButton(onClick = ::back) {
         Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.mobile_back))
         Spacer(Modifier.width(4.dp))

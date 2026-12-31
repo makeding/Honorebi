@@ -50,8 +50,8 @@ internal fun MobileLibrary(caps: BackendCapabilities, settings: SettingsViewMode
             ) { page ->
                 Column(Modifier.fillMaxSize()) {
                     when {
-                        page == 1 -> MobileSmb(settings, profile, playback)
-                        caps.jellyfin -> MobileJellyfin(playback, onQueuePages)
+                        page == 1 -> MobileSmb(settings, profile, playback, searchEnabled = pagerState.currentPage == page)
+                        caps.jellyfin -> MobileJellyfin(playback, onQueuePages, searchEnabled = pagerState.currentPage == page)
                         else -> {
                             var signIn by rememberSaveable { mutableStateOf(false) }
                             Column(
@@ -72,13 +72,19 @@ internal fun MobileLibrary(caps: BackendCapabilities, settings: SettingsViewMode
                 }
             }
         } else {
-            MobileSmb(settings, profile, playback)
+            MobileSmb(settings, profile, playback, searchEnabled = true)
         }
     }
 }
 
 @Composable
-private fun MobileSmb(settings: SettingsViewModel, profile: UserProfile, playback: PlayerPresentationState, vm: SmbViewModel = hiltViewModel()) {
+private fun MobileSmb(
+    settings: SettingsViewModel,
+    profile: UserProfile,
+    playback: PlayerPresentationState,
+    searchEnabled: Boolean,
+    vm: SmbViewModel = hiltViewModel(),
+) {
     val servers by settings.smbServerList.collectAsStateWithLifecycle()
     val drives by vm.drives.collectAsStateWithLifecycle()
     val pinned by vm.pinnedFolders.collectAsStateWithLifecycle()
@@ -87,17 +93,16 @@ private fun MobileSmb(settings: SettingsViewModel, profile: UserProfile, playbac
     val files by vm.fileList.collectAsStateWithLifecycle()
     val busy by vm.isLoading.collectAsStateWithLifecycle()
     val error by vm.errorMessage.collectAsStateWithLifecycle()
-    val query by vm.searchQuery.collectAsStateWithLifecycle()
     val search by vm.activeSearchQuery.collectAsStateWithLifecycle()
     val order by vm.sortOrder.collectAsStateWithLifecycle()
     val sort by vm.sortType.collectAsStateWithLifecycle()
     var editing by remember { mutableStateOf<SmbServer?>(null) }
     var manage by rememberSaveable { mutableStateOf(false) }
     var searchOpen by rememberSaveable { mutableStateOf(false) }
-    if (servers.isNotEmpty()) {
+    if (searchEnabled && servers.isNotEmpty()) {
         RegisterMobileSearch(
             active = searchOpen || search.isNotEmpty(),
-            query = query,
+            field = rememberMobileSearchInput(vm.searchQuery),
             onQueryChange = vm::updateSearchQuery,
             onSubmit = vm::searchFiles,
             onOpen = { searchOpen = true },

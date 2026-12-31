@@ -68,7 +68,6 @@ internal fun MobileGuide(
     epg: EpgViewModel = hiltViewModel(), reservations: ReserveViewModel = hiltViewModel(),
 ) {
     val type by epg.selectedBroadcastingType.collectAsStateWithLifecycle()
-    val query by epg.searchQuery.collectAsStateWithLifecycle()
     val active by epg.activeSearchQuery.collectAsStateWithLifecycle()
     val results by epg.searchResults.collectAsStateWithLifecycle()
     val busy by epg.isSearching.collectAsStateWithLifecycle()
@@ -83,7 +82,7 @@ internal fun MobileGuide(
 
     RegisterMobileSearch(
         active = searchOpen || active.isNotEmpty(),
-        query = query,
+        field = rememberMobileSearchInput(epg.searchQuery),
         onQueryChange = epg::updateSearchQuery,
         onSubmit = { epg.executeSearch(it) },
         onOpen = { searchOpen = true },

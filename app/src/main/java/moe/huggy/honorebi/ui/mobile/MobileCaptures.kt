@@ -16,6 +16,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -43,20 +44,21 @@ internal fun MobileCaptures(vm: RecordViewModel) {
     val cursor by vm.capturesNextCursor.collectAsStateWithLifecycle()
     val failure by vm.capturesError.collectAsStateWithLifecycle()
     var selected by remember { mutableStateOf<Int?>(null) }
-    var query by rememberSaveable { mutableStateOf(vm.captureSearchQuery.value) }
+    val searchInput = rememberSaveable(stateSaver = TextFieldValue.Saver) {
+        mutableStateOf(TextFieldValue(vm.captureSearchQuery.value))
+    }
     var searchOpen by rememberSaveable { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     fun report(t: Throwable?) { error = t?.let { userFacingFailure(it, "CAPTURES").message } }
     RegisterMobileRefresh(enabled = !busy) { vm.loadCaptures() }
     RegisterMobileSearch(
-        active = searchOpen || query.isNotEmpty(),
-        query = query,
-        onQueryChange = { query = it },
+        active = searchOpen || searchInput.value.text.isNotEmpty(),
+        field = searchInput,
         onSubmit = vm::setCaptureSearchQuery,
         onOpen = { searchOpen = true },
         onClose = {
             searchOpen = false
-            query = ""
+            searchInput.value = TextFieldValue()
             vm.resetCaptureFilters()
         },
     )

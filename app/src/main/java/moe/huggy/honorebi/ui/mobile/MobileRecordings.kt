@@ -60,7 +60,6 @@ internal fun MobileRecordings(
     vm: RecordViewModel = hiltViewModel(),
 ) {
     val selected by vm.selectedCategory.collectAsStateWithLifecycle()
-    val query by vm.searchQuery.collectAsStateWithLifecycle()
     val search by vm.activeSearchQuery.collectAsStateWithLifecycle()
     val title by vm.activeSeriesTitle.collectAsStateWithLifecycle()
     val list by vm.isListView.collectAsStateWithLifecycle()
@@ -90,16 +89,18 @@ internal fun MobileRecordings(
         searchOpen = false
         category = vm.selectedCategory.value
     }
-    RegisterMobileSearch(
-        active = searchOpen || search.isNotEmpty(),
-        query = query,
-        onQueryChange = vm::updateSearchQuery,
-        onSubmit = {
-            if (it.isBlank()) clearSearch() else { category = RecordCategory.ALL; vm.searchRecordings(it) }
-        },
-        onOpen = { searchOpen = true },
-        onClose = ::clearSearch,
-    )
+    if (category != RecordCategory.CAPTURES) {
+        RegisterMobileSearch(
+            active = searchOpen || search.isNotEmpty(),
+            field = rememberMobileSearchInput(vm.searchQuery),
+            onQueryChange = vm::updateSearchQuery,
+            onSubmit = {
+                if (it.isBlank()) clearSearch() else { category = RecordCategory.ALL; vm.searchRecordings(it) }
+            },
+            onOpen = { searchOpen = true },
+            onClose = ::clearSearch,
+        )
+    }
     BackHandler(search.isNotBlank() || searchOpen || category != RecordCategory.ALL) {
         if (search.isNotBlank() || searchOpen) clearSearch() else select(RecordCategory.ALL)
     }

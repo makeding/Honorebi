@@ -66,6 +66,8 @@
     <string name="mobile_videos">影片</string>
     <string name="mobile_queue">播放佇列</string>
     <string name="mobile_lyrics">歌詞</string>
+    <string name="mobile_fullscreen_lyrics">全螢幕歌詞</string>
+    <string name="mobile_music_controls">播放控制</string>
     <string name="mobile_karaoke">卡拉 OK</string>
     <string name="mobile_audio">音軌</string>
     <string name="mobile_speed">播放速度</string>

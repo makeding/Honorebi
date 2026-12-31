@@ -17,6 +17,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.beeregg2001.komorebi.R
@@ -38,17 +39,17 @@ internal fun MobileCatalogue(
     val live = page == MobileDestination.LIVE
     val pinnedIds by channels.pinnedChannelIds.collectAsStateWithLifecycle()
     var searchOpen by rememberSaveable { mutableStateOf(false) }
-    var searchQuery by rememberSaveable { mutableStateOf("") }
+    val searchInput = rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue()) }
+    val searchQuery = searchInput.value.text
     if (live) {
         RegisterMobileSearch(
             active = searchOpen,
-            query = searchQuery,
-            onQueryChange = { searchQuery = it },
+            field = searchInput,
             onSubmit = {},
             onOpen = { searchOpen = true },
             onClose = {
                 searchOpen = false
-                searchQuery = ""
+                searchInput.value = TextFieldValue()
             },
         )
     }
