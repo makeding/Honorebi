@@ -134,7 +134,11 @@ internal fun MobileJellyfin(
                     artist != null -> JellyfinAudioOrigin.LIBRARY_ARTIST
                     else -> JellyfinAudioOrigin.LIBRARY_TRACKS
                 }
-                val pages = if (current == null && !hub && music && data.size < total) vm.remainingMusicPages() else null
+                val pages = when {
+                    current != null -> vm.remainingDetailTracks(current, displayed.count { it.isAudio })
+                    !hub && music && data.size < total -> vm.remainingMusicPages()
+                    else -> null
+                }
                 playback.enterJellyfinAudio(displayed.filter { it.isAudio }, start, origin = origin)
                 if (pages != null) onQueuePages(pages)
             }

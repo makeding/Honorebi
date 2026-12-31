@@ -21,6 +21,8 @@ import com.beeregg2001.komorebi.data.api.jellyfin.androidTvVodDeviceProfile
 import com.google.gson.Gson
 import okhttp3.RequestBody.Companion.toRequestBody
 import java.util.UUID
+import moe.huggy.honorebi.device.isTelevisionDevice
+import moe.huggy.honorebi.data.jellyfin.MobileJellyfinProfiles
 
 internal class JellyfinPlaybackService(
     private val context: Context,
@@ -28,6 +30,8 @@ internal class JellyfinPlaybackService(
     private val mapper: JellyfinDtoMapper,
     private val gson: Gson,
 ) {
+    private val television by lazy { context.isTelevisionDevice() }
+
     suspend fun resolveVodPlayback(
         config: JellyfinServerConfig,
         itemId: String,
@@ -36,7 +40,7 @@ internal class JellyfinPlaybackService(
         config = config,
         itemId = itemId,
         startPositionTicks = startPositionTicks,
-        deviceProfile = androidTvVodDeviceProfile(),
+        deviceProfile = if (television) androidTvVodDeviceProfile() else MobileJellyfinProfiles.video,
         staticStreamBasePath = "Videos",
         assumeTranscodeIsHls = true,
     )
@@ -49,7 +53,7 @@ internal class JellyfinPlaybackService(
         config = config,
         itemId = itemId,
         startPositionTicks = startPositionTicks,
-        deviceProfile = androidTvAudioDeviceProfile(),
+        deviceProfile = if (television) androidTvAudioDeviceProfile() else MobileJellyfinProfiles.audio,
         staticStreamBasePath = "Audio",
         assumeTranscodeIsHls = false,
     )

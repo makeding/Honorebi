@@ -46,8 +46,11 @@ class MobileDisplayHostTest {
         compose.setContent {
             MobileTheme(AppTheme.MONOTONE) {
                 MobileDisplayHost(promptBlocked = false) {
-                    MobileScaffold(BackendCapabilities("KONOMITV", primary = true, jellyfin = false,
-                        smb = false, honomi = false)) { page, _ -> Text(page.name) }
+                    MobileScaffold(
+                        BackendCapabilities("KONOMITV", primary = true, jellyfin = false, smb = false, honomi = false),
+                        showMusicBar = false,
+                        canConnectLibrary = false,
+                    ) { page, _ -> Text(page.name) }
                 }
             }
         }

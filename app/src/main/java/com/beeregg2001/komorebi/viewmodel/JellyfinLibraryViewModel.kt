@@ -671,6 +671,31 @@ class JellyfinLibraryViewModel @Inject constructor(
         }
     }
 
+    fun remainingDetailTracks(parent: JellyfinVodItem, loaded: Int): Flow<List<JellyfinVodItem>>? {
+        if (loaded < 200) return null
+        val config = _serverConfig.value
+        return flow {
+            var offset = loaded
+            while (config == _serverConfig.value) {
+                val page = when {
+                    parent.isPlaylist -> jellyfinRepository.getPlaylistItems(config, parent.id, offset, 200).getOrThrow()
+                    parent.isMusicAlbum -> jellyfinRepository.getMusicTracks(
+                        config, albumId = parent.id, sortBy = "ParentIndexNumber,IndexNumber,SortName",
+                        startIndex = offset, limit = 200,
+                    ).getOrThrow().items
+                    parent.isMusicArtist -> jellyfinRepository.getMusicTracks(
+                        config, artistId = parent.id, startIndex = offset, limit = 200,
+                    ).getOrThrow().items
+                    else -> break
+                }
+                if (page.isEmpty() || config != _serverConfig.value) break
+                emit(page.filter { it.isAudio })
+                offset += page.size
+                if (page.size < 200) break
+            }
+        }
+    }
+
     /** Capture the tapped list before navigation changes its filters or sort order. */
     fun remainingMusicPages(): Flow<List<JellyfinVodItem>> {
         val config = _serverConfig.value

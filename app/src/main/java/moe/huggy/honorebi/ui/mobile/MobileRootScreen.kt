@@ -151,15 +151,17 @@ private fun MobileContent(
     val root = rememberMainRootState()
     val playback = root.playbackState
     val context = LocalContext.current
-    var musicPages by remember { mutableStateOf<Pair<Long?, MusicQueuePages>?>(null) }
-    val epoch = playback.session.playbackSessionEpoch
-    LaunchedEffect(epoch, musicPages) {
+    var musicPages by remember { mutableStateOf<Pair<Long, MusicQueuePages>?>(null) }
+    val queueOwner = playback.jellyfinAudioPlayback?.let { playback.session.jellyfinAudioLaunchSerial }
+    LaunchedEffect(queueOwner, musicPages) {
         val (owner, pages) = musicPages ?: return@LaunchedEffect
-        if (owner == epoch) {
+        if (owner == queueOwner) {
             pages.catch { error ->
                 root.showToast(error.message ?: context.getString(R.string.jellyfin_music_library_fetch_failed))
             }.collect { tracks ->
-                if (playback.session.playbackSessionEpoch == owner) playback.session.enqueueJellyfin(tracks, next = false)
+                if (playback.jellyfinAudioPlayback != null && playback.session.jellyfinAudioLaunchSerial == owner) {
+                    playback.session.enqueueJellyfin(tracks, next = false)
+                }
             }
         }
         musicPages = null
@@ -419,7 +421,7 @@ private fun MobileContent(
                         )
                         page == MobileDestination.ABOUT -> MobileAbout(settings)
                         page == MobileDestination.LIBRARY -> MobileLibrary(capabilities, settings, profile, playback) { pages ->
-                            musicPages = playback.session.playbackSessionEpoch to pages
+                            musicPages = playback.session.jellyfinAudioLaunchSerial to pages
                         }
                         page == MobileDestination.REMOTE -> MobileRemote(stations = onAir.values.flatten(), openLocal = receive)
                         page == MobileDestination.GUIDE && capabilities.guide -> MobileGuide(
