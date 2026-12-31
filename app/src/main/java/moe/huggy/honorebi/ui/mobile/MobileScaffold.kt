@@ -40,6 +40,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
@@ -52,6 +53,7 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.beeregg2001.komorebi.R
 import com.beeregg2001.komorebi.ui.components.HonorebiMark
 import kotlinx.coroutines.flow.StateFlow
@@ -107,6 +109,17 @@ internal class MobileTopBarActions {
 
 private val LocalMobileTopBarActions = staticCompositionLocalOf<MobileTopBarActions?> { null }
 internal val LocalOfflineActiveCount = staticCompositionLocalOf { 0 }
+
+@Composable
+internal fun KeepScreenOnWhileLoading(loading: Boolean) {
+    if (!loading) return
+    val view = LocalView.current
+    LifecycleResumeEffect(view) {
+        val previous = view.keepScreenOn
+        view.keepScreenOn = true
+        onPauseOrDispose { view.keepScreenOn = previous }
+    }
+}
 
 @Composable
 internal fun RegisterMobileRefresh(enabled: Boolean, onClick: () -> Unit) {
@@ -186,6 +199,7 @@ internal fun MobileScaffold(
     openOfflineTick: Int = 0,
     showMusicBar: Boolean,
     canConnectLibrary: Boolean,
+    connecting: Boolean = false,
     content: @Composable (MobileDestination, (MobileDestination) -> Unit) -> Unit,
 ) {
     // Keep the media library accessible alongside broadcast destinations.
@@ -371,6 +385,7 @@ internal fun MobileScaffold(
                     }
                 }
                 val refreshAction = topBarActions.refresh
+                KeepScreenOnWhileLoading(connecting || refreshAction?.enabled == false)
                 @OptIn(ExperimentalMaterial3Api::class)
                 val pullState = rememberPullToRefreshState()
                 @OptIn(ExperimentalMaterial3Api::class)

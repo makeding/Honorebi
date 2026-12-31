@@ -67,6 +67,7 @@ import moe.huggy.honorebi.viewmodel.PlaybackOpenResolver
 import moe.huggy.honorebi.viewmodel.PlaybackOpenResult
 import moe.huggy.honorebi.viewmodel.resolveFile
 import moe.huggy.honorebi.ui.display.MobileDisplayHost
+import moe.huggy.honorebi.data.honolink.LinkState
 
 @Composable
 internal fun MobileRootScreen(
@@ -89,6 +90,7 @@ internal fun MobileRootScreen(
             val ready = startup as? SettingsViewModel.UpgradeCheckState.Ready
             when {
                 ready == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    KeepScreenOnWhileLoading(true)
                     CircularProgressIndicator()
                 }
                 recovery.isPending -> AlertDialog(
@@ -387,7 +389,9 @@ private fun MobileContent(
         LocalPlayOffline provides ::playOffline,
     ) {
     Box(Modifier.fillMaxSize()) {
+        val linkState by settings.honoLink.state.collectAsStateWithLifecycle()
         if (!isInOsPip && showInitialSetup) {
+            KeepScreenOnWhileLoading(linkState == LinkState.Connecting)
             MobileInitialSetupScreen(
                 settings = settings,
                 profile = profile,
@@ -400,6 +404,7 @@ private fun MobileContent(
                     capabilities, openOfflineTick = openOfflineDownloadsTick,
                     showMusicBar = playback.isMiniPlayerMode && playback.jellyfinAudioPlayback != null,
                     canConnectLibrary = !profile.isGuest,
+                    connecting = linkState == LinkState.Connecting,
                 ) { page, select ->
                     val logos by channels.channelLogoUrls.collectAsStateWithLifecycle()
                     val pinnedIds by channels.pinnedChannelIds.collectAsStateWithLifecycle()
