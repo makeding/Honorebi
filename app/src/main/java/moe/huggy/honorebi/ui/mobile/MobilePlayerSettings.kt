@@ -77,10 +77,18 @@ internal class MobileSettingsHostState {
     var isOpen by mutableStateOf(false)
     var config by mutableStateOf<MobilePlayerSettingsConfig?>(null)
     var subPage by mutableStateOf(MobileSettingsSubPage.MAIN)
+    var openedDirectly by mutableStateOf(false)
+
+    fun open(page: MobileSettingsSubPage = MobileSettingsSubPage.MAIN, direct: Boolean = false) {
+        subPage = page
+        openedDirectly = direct && page != MobileSettingsSubPage.MAIN
+        isOpen = true
+    }
 
     fun close() {
         isOpen = false
         subPage = MobileSettingsSubPage.MAIN
+        openedDirectly = false
     }
 }
 
@@ -160,10 +168,12 @@ internal fun MobilePlayerSettingsPanel(
     modifier: Modifier = Modifier,
     bottomInset: Dp = 0.dp,
     subPage: MobileSettingsSubPage = MobileSettingsSubPage.MAIN,
+    openedDirectly: Boolean = false,
     onSubPageChange: (MobileSettingsSubPage) -> Unit = {},
 ) {
+    val canNavigateBackToMain = subPage != MobileSettingsSubPage.MAIN && !openedDirectly
     BackHandler(enabled = true) {
-        if (subPage != MobileSettingsSubPage.MAIN) {
+        if (canNavigateBackToMain) {
             onSubPageChange(MobileSettingsSubPage.MAIN)
         } else {
             onClose()
@@ -226,7 +236,7 @@ internal fun MobilePlayerSettingsPanel(
                 .padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (subPage != MobileSettingsSubPage.MAIN) {
+            if (canNavigateBackToMain) {
                 IconButton(onClick = { onSubPageChange(MobileSettingsSubPage.MAIN) }, modifier = Modifier.size(40.dp)) {
                     Icon(
                         Icons.AutoMirrored.Filled.ArrowBack,
@@ -503,10 +513,7 @@ internal fun MobilePlayerSettingsPanel(
                                 textSecondary = textSecondary,
                                 accent = accent,
                                 activeBg = tileActiveBg,
-                                onClick = {
-                                    config.selectQuality?.invoke(option)
-                                    onSubPageChange(MobileSettingsSubPage.MAIN)
-                                },
+                                onClick = { config.selectQuality?.invoke(option) },
                             )
                         }
                     }
@@ -521,10 +528,7 @@ internal fun MobilePlayerSettingsPanel(
                                 textSecondary = textSecondary,
                                 accent = accent,
                                 activeBg = tileActiveBg,
-                                onClick = {
-                                    option.onSelect()
-                                    onSubPageChange(MobileSettingsSubPage.MAIN)
-                                },
+                                onClick = { option.onSelect() },
                             )
                         }
                     }
@@ -553,10 +557,7 @@ internal fun MobilePlayerSettingsPanel(
                                 textSecondary = textSecondary,
                                 accent = accent,
                                 activeBg = tileActiveBg,
-                                onClick = {
-                                    option.onSelect()
-                                    onSubPageChange(MobileSettingsSubPage.MAIN)
-                                },
+                                onClick = { option.onSelect() },
                             )
                         }
                     }
@@ -571,10 +572,7 @@ internal fun MobilePlayerSettingsPanel(
                                 textSecondary = textSecondary,
                                 accent = accent,
                                 activeBg = tileActiveBg,
-                                onClick = {
-                                    option.onSelect()
-                                    onSubPageChange(MobileSettingsSubPage.MAIN)
-                                },
+                                onClick = { option.onSelect() },
                             )
                         }
                         if (config.onSubtitleStyleCycle != null || config.onSubtitleSizeCycle != null || config.onSubtitleShiftDelta != null) {

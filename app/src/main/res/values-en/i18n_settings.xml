@@ -1,4 +1,8 @@
 <resources>
+    <string name="honomi_pair_remaining">Expires in %1$d:%2$02d</string>
+    <string name="honomi_pair_scan">Scan with your phone</string>
+    <string name="honomi_pair_confirm">Check the device name and code below, then approve the sign-in.</string>
+    <string name="honomi_pair_manual">Enter the code manually at</string>
     <string name="setting_text_5213848aa02c">Retry</string>
     <string name="setting_text_dfae45766f7a">Use Built-in TV Input</string>
     <string name="setting_text_a2341cf69c47">Finish Setup</string>

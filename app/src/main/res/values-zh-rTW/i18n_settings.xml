@@ -1,4 +1,8 @@
 <resources>
+    <string name="honomi_pair_remaining">剩餘 %1$d:%2$02d</string>
+    <string name="honomi_pair_scan">用手機掃描 QR 碼</string>
+    <string name="honomi_pair_confirm">確認裝置名稱與下方代碼，然後允許登入。</string>
+    <string name="honomi_pair_manual">手動輸入配對碼的網址</string>
     <string name="setting_text_5213848aa02c">重試</string>
     <string name="setting_text_dfae45766f7a">使用本機電視輸入</string>
     <string name="setting_text_a2341cf69c47">完成設定</string>

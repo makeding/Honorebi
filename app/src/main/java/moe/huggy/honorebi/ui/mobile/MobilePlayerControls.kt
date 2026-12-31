@@ -39,6 +39,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.*
@@ -252,15 +253,16 @@ internal fun MobilePlayerControls(
     }
     fun openSettings() {
         if (remoteOpen) {
-            mode.settingsHost.subPage = MobileSettingsSubPage.MAIN
+            mode.settingsHost.open(MobileSettingsSubPage.MAIN, direct = false)
             visible = false
         } else if (mode.mini) {
             mode.expand()
-            mode.settingsHost.isOpen = true
+            mode.settingsHost.open(MobileSettingsSubPage.MAIN, direct = false)
+        } else if (mode.settingsHost.isOpen) {
+            mode.settingsHost.close()
         } else {
-            val next = !mode.settingsHost.isOpen
-            mode.settingsHost.isOpen = next
-            if (next && mode.fullScreen) visible = false
+            mode.settingsHost.open(MobileSettingsSubPage.MAIN, direct = false)
+            if (mode.fullScreen) visible = false
         }
     }
     var dragging by remember(player) { mutableStateOf(false) }
@@ -939,17 +941,22 @@ internal fun MobilePlayerControls(
                                 cornerRadius = 3.dp,
                                 modifier = Modifier.padding(end = 8.dp),
                             )
-                        } else if (effectiveLogo.isNotBlank()) {
-                            ChannelLogoBox(
+                        } else {
+                            Control(
+                                Icons.AutoMirrored.Filled.ArrowBack,
+                                R.string.mobile_exit_fullscreen,
+                                mode.toggleFullScreen,
+                                iconSize = barIconSize,
+                                buttonSize = barButtonSize,
+                            )
+                            if (effectiveLogo.isNotBlank()) ChannelLogoBox(
                                 logoUrl = effectiveLogo,
                                 isIptv = mode.channelIsIptv,
-                                width = 58.dp,
-                                height = 33.dp,
+                                width = 54.dp,
+                                height = 31.dp,
                                 cornerRadius = 4.dp,
-                                modifier = Modifier.padding(start = 4.dp, end = 12.dp),
+                                modifier = Modifier.padding(end = 10.dp),
                             )
-                        } else {
-                            Spacer(Modifier.width(8.dp))
                         }
                         DecoratedProgramText(
                             title,
@@ -967,8 +974,7 @@ internal fun MobilePlayerControls(
                                     Icons.Default.VideoLibrary,
                                     R.string.home_series,
                                     {
-                                        mode.settingsHost.subPage = MobileSettingsSubPage.SERIES
-                                        mode.settingsHost.isOpen = true
+                                        mode.settingsHost.open(MobileSettingsSubPage.SERIES, direct = true)
                                         visible = false
                                     },
                                     iconSize = barIconSize,
@@ -1103,8 +1109,7 @@ internal fun MobilePlayerControls(
                                 R.string.live_menu_data_broadcast,
                                 {
                                     if (!effectiveSettings.dataBroadcastingActive) effectiveSettings.onDataBroadcastingKey.invoke("data")
-                                    mode.settingsHost.subPage = MobileSettingsSubPage.DATA_BROADCASTING
-                                    mode.settingsHost.isOpen = true
+                                    mode.settingsHost.open(MobileSettingsSubPage.DATA_BROADCASTING, direct = true)
                                     visible = false
                                 },
                                 iconSize = barIconSize,

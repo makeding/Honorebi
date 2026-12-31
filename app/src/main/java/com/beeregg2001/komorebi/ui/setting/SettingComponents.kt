@@ -550,7 +550,16 @@ fun HonomiLoginDialog(
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val colors = KomorebiTheme.colors
-    val qrBitmap = verificationUrl?.let { rememberQrBitmap(it, 260, margin = 1) }
+    val qrBitmap = verificationUrl?.let { rememberQrBitmap(it, 360, margin = 2) }
+    var remaining by remember(pairing) { mutableIntStateOf(pairing?.expiresIn ?: 0) }
+    LaunchedEffect(pairing, error) {
+        if (pairing == null || error != null) return@LaunchedEffect
+        val deadline = android.os.SystemClock.elapsedRealtime() + pairing.expiresIn * 1000L
+        while (remaining > 0) {
+            delay(1000)
+            remaining = ((deadline - android.os.SystemClock.elapsedRealtime() + 999) / 1000).toInt().coerceAtLeast(0)
+        }
+    }
     val cancelRequester = remember { FocusRequester() }
     var isClosing by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { onStart() }
@@ -575,27 +584,36 @@ fun HonomiLoginDialog(
             },
         contentAlignment = Alignment.Center,
     ) {
-        ThemedDialogSurface(width = 640.dp) {
+        ThemedDialogSurface(width = 680.dp) {
             Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
-                Text(stringResource(R.string.setting_text_927fa2b923b8), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(stringResource(R.string.setting_text_927fa2b923b8), Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                    if (pairing != null && error == null) {
+                        Text(stringResource(R.string.honomi_pair_remaining, remaining / 60, remaining % 60),
+                            style = MaterialTheme.typography.labelLarge.tnum, color = colors.textSecondary)
+                    }
+                }
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 212.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(28.dp),
                 ) {
+                    if (error == null) {
+                        DialogQrCard(
+                            bitmap = qrBitmap,
+                            contentDescription = context.getString(R.string.setting_text_65ca85866812),
+                            size = 212.dp,
+                        )
+                    }
                     Column(
                         modifier = Modifier.weight(1f),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        Text(
-                            context.getString(R.string.setting_text_7f5962766d70),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = colors.textSecondary,
-                        )
-                        if (!verificationUrl.isNullOrBlank()) {
-                            DialogUrlBox(url = verificationUrl, label = context.getString(R.string.setting_text_f9a310eb42e0))
-                        }
-                        if (pairing != null) {
+                        if (error != null) {
+                            Text(error, color = colors.danger, style = MaterialTheme.typography.bodyMedium)
+                        } else if (pairing != null) {
+                            Text(stringResource(R.string.honomi_pair_scan), style = MaterialTheme.typography.titleMedium)
+                            Text(stringResource(R.string.honomi_pair_confirm), style = MaterialTheme.typography.bodyMedium, color = colors.textSecondary)
                             Text(
                                 text = pairing.userCode.chunked(4).joinToString(" "),
                                 style = MaterialTheme.typography.displaySmall.tnum,
@@ -603,16 +621,9 @@ fun HonomiLoginDialog(
                                 letterSpacing = 4.sp,
                                 color = colors.accent,
                             )
-                        }
-                        if (error != null) {
-                            Text(error, color = colors.danger, style = MaterialTheme.typography.bodyMedium)
+                            DialogUrlBox(url = pairing.verificationUrl.substringBefore('?'), label = stringResource(R.string.honomi_pair_manual))
                         }
                     }
-                    DialogQrCard(
-                        bitmap = qrBitmap,
-                        contentDescription = context.getString(R.string.setting_text_65ca85866812),
-                        size = 200.dp,
-                    )
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     DialogActionButton(
@@ -621,6 +632,11 @@ fun HonomiLoginDialog(
                         Modifier.weight(1f).focusRequester(cancelRequester),
                         enabled = !isLoading,
                     ) { Text(stringResource(R.string.setting_text_269b0f92e460)) }
+                    if (error != null) {
+                        DialogActionButton(DialogActionRole.Primary, onStart, Modifier.weight(1f), enabled = !isLoading) {
+                            Text(stringResource(R.string.setting_text_5213848aa02c))
+                        }
+                    }
                     if (isLoading) CircularProgressIndicator(Modifier.size(36.dp).align(Alignment.CenterVertically))
                 }
             }

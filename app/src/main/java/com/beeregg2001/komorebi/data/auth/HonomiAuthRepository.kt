@@ -1,6 +1,11 @@
 package com.beeregg2001.komorebi.data.auth
 
 import com.beeregg2001.komorebi.data.SettingsRepository
+import android.content.Context
+import android.os.Build
+import android.provider.Settings
+import com.beeregg2001.komorebi.data.network.HeaderProfileBackend
+import com.beeregg2001.komorebi.data.network.HeaderProfileBackends
 import com.beeregg2001.komorebi.data.model.*
 import com.google.gson.Gson
 import kotlinx.coroutines.Dispatchers
@@ -18,6 +23,13 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import javax.inject.Inject
 import javax.inject.Singleton
 
+internal fun Context.honomiDeviceName(): String {
+    val name = Settings.Global.getString(contentResolver, "device_name")
+        ?: Settings.Secure.getString(contentResolver, "bluetooth_name")
+    return (name?.takeIf { it.isNotBlank() } ?: listOf(Build.MANUFACTURER, Build.MODEL)
+        .filter { it.isNotBlank() }.joinToString(" ").ifBlank { "Honorebi" }).take(100)
+}
+
 @Singleton
 class HonomiAuthRepository @Inject constructor(
     private val settingsRepository: SettingsRepository,
@@ -28,12 +40,12 @@ class HonomiAuthRepository @Inject constructor(
     private val loginClient = okHttpClient
     val session: StateFlow<HonomiSession?> = sessionStore.sessionFlow
 
-    suspend fun createPairing(): Result<DeviceAuthRequest> = withContext(Dispatchers.IO) {
+    suspend fun createPairing(deviceName: String): Result<DeviceAuthRequest> = withContext(Dispatchers.IO) {
         runCatching {
             val origin = currentOrigin()
             val request = Request.Builder()
                 .url(origin.newBuilder().addPathSegments("api/users/device-auth").build())
-                .post(gson.toJson(DeviceAuthCreateRequest("Komorebi")).toRequestBody(JSON))
+                .post(gson.toJson(DeviceAuthCreateRequest(deviceName)).toRequestBody(JSON))
                 .build()
             loginClient.newCall(request).execute().use { response ->
                 if (!response.isSuccessful) error("ペアリングを開始できませんでした (HTTP ${response.code})")
@@ -80,11 +92,28 @@ class HonomiAuthRepository @Inject constructor(
         sessionStore.reloadFromAccount()
     }
 
-    suspend fun logout() {
-        synchronized(sessionStore) {
+    suspend fun logout(): HonomiSession? {
+        val previous = synchronized(sessionStore) {
+            val session = sessionStore.current()
             sessionStore.clear()
+            session
         }
         settingsRepository.setHonomiSessionExpired(false)
+        return previous
+    }
+
+    suspend fun revokeLogin(session: HonomiSession, client: OkHttpClient) = withContext(Dispatchers.IO) {
+        // ログアウト中にプロフィールが切り替わっても、元の接続先とトークンの組だけを使う。
+        val request = Request.Builder()
+            .url(session.origin.toHttpUrl().newBuilder().addPathSegments("api/users/me/sessions/current").build())
+            .header("Authorization", "Bearer ${session.token}")
+            .tag(HeaderProfileBackend::class.java, HeaderProfileBackend(HeaderProfileBackends.KONOMITV))
+            .delete().build()
+        try {
+            client.newCall(request).execute().close()
+        } catch (_: java.io.IOException) {
+            // オフラインでも端末のログアウトは完了している。
+        }
     }
 
     suspend fun expireSession(session: HonomiSession) {

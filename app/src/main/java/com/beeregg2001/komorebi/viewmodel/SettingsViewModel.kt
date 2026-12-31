@@ -47,6 +47,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 import dagger.hilt.android.qualifiers.ApplicationContext
+import com.beeregg2001.komorebi.data.auth.honomiDeviceName
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.asStateFlow
@@ -195,7 +196,7 @@ class SettingsViewModel @Inject constructor(
     suspend fun createHonomiPairing(): Result<DeviceAuthRequest> {
         _honomiLoginInProgress.value = true
         return try {
-            honomiAuthRepository.get().createPairing()
+            honomiAuthRepository.get().createPairing(context.honomiDeviceName())
         } finally {
             _honomiLoginInProgress.value = false
         }
@@ -208,7 +209,11 @@ class SettingsViewModel @Inject constructor(
     }
 
     fun logoutHonomi() {
-        viewModelScope.launch { honomiAuthRepository.get().logout() }
+        viewModelScope.launch {
+            val auth = honomiAuthRepository.get()
+            val session = auth.logout() ?: return@launch
+            auth.revokeLogin(session, accessOkHttpClient)
+        }
     }
 
     val mobileCapabilities = settingsRepository.mobileCapabilities

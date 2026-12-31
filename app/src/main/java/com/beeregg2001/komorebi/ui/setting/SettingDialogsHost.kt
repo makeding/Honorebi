@@ -190,6 +190,8 @@ internal fun BoxScope.SettingDialogsHost(
             honomiLoginError,
             { if (!honomiLoginInProgress) onCloseDialog() },
             {
+                onHonomiLoginErrorChange(null)
+                onHonomiPairingChange(null)
                 scope.launch {
                     viewModel.createHonomiPairing()
                         .onSuccess { onHonomiPairingChange(it) }

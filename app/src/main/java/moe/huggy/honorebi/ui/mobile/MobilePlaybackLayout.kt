@@ -305,9 +305,10 @@ internal fun MobilePlaybackLayout(
             ),
             label = "landscapeSettingsDrawer",
         )
-        // L-crop adjustment overlays semi-transparently over the full unshifted video for accurate preview.
+        // Only data broadcasting remote runs side-by-side so BML screens stay unobscured;
+        // all settings & L-crop drawers overlay the right edge consistently without jumping video size.
         val videoAvoidProgress by animateFloatAsState(
-            targetValue = if (drawerOpen && settingsHost.subPage != MobileSettingsSubPage.LCROP) 1f else 0f,
+            targetValue = if (remoteOpen) 1f else 0f,
             animationSpec = spring(
                 dampingRatio = Spring.DampingRatioNoBouncy,
                 stiffness = Spring.StiffnessMediumLow,
@@ -748,7 +749,11 @@ internal fun MobilePlaybackLayout(
                             modifier = Modifier.fillMaxSize(),
                             bottomInset = panelInnerBottomInset,
                             subPage = settingsHost.subPage,
-                            onSubPageChange = { settingsHost.subPage = it },
+                            openedDirectly = settingsHost.openedDirectly,
+                            onSubPageChange = {
+                                if (it == MobileSettingsSubPage.MAIN) settingsHost.openedDirectly = false
+                                settingsHost.subPage = it
+                            },
                         )
                     }
                 }
@@ -886,6 +891,9 @@ internal fun MobilePlaybackLayout(
         }
         if (full && !mini && !osPip && drawerProgress > 0.001f) {
             settingsHost.config?.let { cfg ->
+                val allowDrawerSwipeClose = !remoteOpen &&
+                    settingsHost.subPage != MobileSettingsSubPage.LCROP &&
+                    !(settingsHost.subPage == MobileSettingsSubPage.MAIN && cfg.commentOpacity != null)
                 Box(
                     Modifier
                         .align(Alignment.CenterEnd)
@@ -895,8 +903,8 @@ internal fun MobilePlaybackLayout(
                         .graphicsLayer {
                             translationX = with(density) { (drawerWidth * (1f - drawerProgress)).toPx() }
                         }
-                        .pointerInput(remoteOpen) {
-                            if (remoteOpen) return@pointerInput
+                        .pointerInput(allowDrawerSwipeClose) {
+                            if (!allowDrawerSwipeClose) return@pointerInput
                             var dragX = 0f
                             detectHorizontalDragGestures(
                                 onDragStart = { dragX = 0f },
@@ -908,14 +916,18 @@ internal fun MobilePlaybackLayout(
                     val drawerBg = when (settingsHost.subPage) {
                         MobileSettingsSubPage.DATA_BROADCASTING -> Color.Transparent
                         MobileSettingsSubPage.LCROP -> Color(0xFF14161A).copy(alpha = 0.52f)
-                        else -> Color(0xFF14161A)
+                        else -> Color(0xFF14161A).copy(alpha = 0.90f)
                     }
                     MobilePlayerSettingsPanel(
                         config = cfg.copy(seriesOptions = fullscreenSeriesOptions),
                         isOverlayDark = true,
                         onClose = { settingsHost.close() },
                         subPage = settingsHost.subPage,
-                        onSubPageChange = { settingsHost.subPage = it },
+                        openedDirectly = settingsHost.openedDirectly,
+                        onSubPageChange = {
+                            if (it == MobileSettingsSubPage.MAIN) settingsHost.openedDirectly = false
+                            settingsHost.subPage = it
+                        },
                         modifier = Modifier
                             .fillMaxSize()
                             .background(drawerBg)

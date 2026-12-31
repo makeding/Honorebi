@@ -45,8 +45,13 @@ import kotlinx.coroutines.launch
 import moe.huggy.honorebi.media.local.LocalRecording
 import moe.huggy.honorebi.ui.input.RemoteDialog
 import moe.huggy.honorebi.ui.input.isConfirmOrNumpadEnter
+import com.beeregg2001.komorebi.ui.player.PlayerPlaybackSpeedEffect
+import com.beeregg2001.komorebi.ui.video.player.PLAYBACK_SPEEDS
+import com.beeregg2001.komorebi.ui.video.player.playerCropTransform
 import moe.huggy.honorebi.ui.mobile.LocalMobilePlayer
 import moe.huggy.honorebi.ui.mobile.MobilePlayerControls
+import moe.huggy.honorebi.ui.mobile.MobilePlayerSettingsConfig
+import moe.huggy.honorebi.ui.mobile.rememberMobileAudioTrackOptions
 
 internal fun localBroadcastTime(event: B60EventInfo): String? {
     val start = event.startTimeUnixMilliseconds?.let(Instant::ofEpochMilli)?.atZone(ZoneId.systemDefault()) ?: return null
@@ -79,6 +84,7 @@ internal fun LocalRecordingScreen(
     val title = event?.title?.takeIf { it.isNotBlank() } ?: recording.name
     val broadcastTime = remember(event) { event?.let(::localBroadcastTime) }
     val subtitleDefault by settings.videoSubtitleDefault.collectAsStateWithLifecycle()
+    val videoPlaybackSpeedStr by settings.videoPlaybackSpeed.collectAsStateWithLifecycle()
     LaunchedEffect(subtitleDefault) { state.isSubtitleEnabled = subtitleDefault == "ON" }
     var duration by remember { mutableLongStateOf(0L) }
     var buffering by remember { mutableStateOf(true) }
@@ -114,6 +120,12 @@ internal fun LocalRecordingScreen(
         player.prepare()
         player.play()
     }
+    PlayerPlaybackSpeedEffect(
+        player = player,
+        savedSpeedStr = videoPlaybackSpeedStr,
+        playbackSpeeds = PLAYBACK_SPEEDS,
+        onSpeedApplied = { state.currentSpeed = it },
+    )
     val scheduler = remember(player) { RawMmtsSeekScheduler() }
     var activeSeek by remember(player) { mutableStateOf<Long?>(null) }
     fun scheduleSeek() = scheduler.scheduleCommit(scope, { activeSeek = it }) {
@@ -201,14 +213,27 @@ internal fun LocalRecordingScreen(
         }
         .focusRequester(rootFocus).focusable()
     Box(Modifier.fillMaxSize().background(Color.Black).then(remote), contentAlignment = Alignment.Center) {
-        PlayerSurface(player, Modifier.fillMaxSize())
+        PlayerSurface(player, Modifier.fillMaxSize().playerCropTransform(state.crop))
         PlayerShellSubtitleLayer(PlayerSubtitleMode.Arib(captions.caption.value, captions.superimpose.value, state.isSubtitleEnabled))
         if (mobile != null) {
+            val (audioOptions, currentAudioLabel) = rememberMobileAudioTrackOptions(player)
             MobilePlayerControls(
                 mode = mobile, player = player, title = title, buffering = buffering,
                 failure = failure?.message, retry = ::retry, subtitles = state.isSubtitleEnabled,
                 toggleSubtitles = { state.isSubtitleEnabled = !state.isSubtitleEnabled },
+                speed = state.currentSpeed,
+                changeSpeed = { speed ->
+                    state.currentSpeed = speed
+                    player.setPlaybackSpeed(speed)
+                    settings.updateVideoPlaybackSpeed(speed)
+                },
                 durationMs = duration, position = ::position, seek = ::seek,
+                settings = MobilePlayerSettingsConfig(
+                    audioOptions = audioOptions,
+                    currentAudioLabel = currentAudioLabel,
+                    crop = state.crop,
+                    onPiP = { playback.enterMiniPlayer() },
+                ),
             )
         } else if (!suppressChrome && !playback.isMiniPlayerMode) {
             if (failure != null) {

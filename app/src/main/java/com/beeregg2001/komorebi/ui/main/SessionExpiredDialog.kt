@@ -87,6 +87,7 @@ internal fun SessionExpiredDialog(viewModel: SettingsViewModel) {
             },
             onStart = {
                 loginError = null
+                pairing = null
                 scope.launch {
                     viewModel.createHonomiPairing()
                         .onSuccess { pairing = it }

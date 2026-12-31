@@ -8,7 +8,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.media.AudioManager
 import android.os.Build
-import android.provider.Settings
+import com.beeregg2001.komorebi.data.auth.honomiDeviceName
 import android.util.Base64
 import androidx.media3.common.util.Log
 import com.beeregg2001.komorebi.data.auth.HonomiAuthRepository
@@ -581,12 +581,7 @@ class HonomiRemoteControlClient @Inject constructor(
                             }
 
                             val completed = CompletableDeferred<Unit>()
-                            val configuredDeviceName = Settings.Global.getString(context.contentResolver, "device_name")
-                                ?: Settings.Secure.getString(context.contentResolver, "bluetooth_name")
-                            val deviceName = configuredDeviceName?.takeIf { it.isNotBlank() } ?: listOf(Build.MANUFACTURER, Build.MODEL)
-                                .filter { it.isNotBlank() }
-                                .joinToString(" ")
-                                .ifBlank { "Komorebi TV" }
+                            val deviceName = context.honomiDeviceName()
                             val url = session.origin.toHttpUrl().newBuilder()
                                 .addPathSegments("api/remote/receiver")
                                 .addPathSegment(deviceId)
@@ -628,6 +623,11 @@ class HonomiRemoteControlClient @Inject constructor(
                                         }
                                         null -> Unit
                                     }
+                                }
+
+                                override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
+                                    if (code == 4001) scope.launch { honomiAuthRepository.expireSession(session) }
+                                    webSocket.close(code, null)
                                 }
 
                                 override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
