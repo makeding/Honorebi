@@ -47,6 +47,7 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import com.beeregg2001.komorebi.R
 import com.beeregg2001.komorebi.common.safeRequestFocusWithRetry
+import com.beeregg2001.komorebi.data.auth.HonomiSession
 import com.beeregg2001.komorebi.ui.components.DialogActionButton
 import com.beeregg2001.komorebi.ui.components.DialogActionRole
 import com.beeregg2001.komorebi.ui.components.ThemedDialogSurface
@@ -60,13 +61,33 @@ import moe.huggy.honorebi.ui.input.RemoteDialog
 private const val HONOLINK_PIN_TTL_SECONDS = 300
 
 @Composable
-internal fun HonoLinkDialog(settings: SettingsViewModel, tv: Boolean, dismiss: () -> Unit) {
+internal fun HonoLinkDialog(settings: SettingsViewModel, tv: Boolean, dismiss: () -> Unit, localSignIn: (() -> Unit)? = null) {
     val client = settings.honoLink
     val state by client.state.collectAsStateWithLifecycle()
     val login by settings.honomiSession.collectAsStateWithLifecycle()
+    DisposableEffect(client) {
+        onDispose { if (client.state.value != LinkState.Connected) client.disconnect() }
+    }
+    HonoLinkDialogContent(
+        current = state, login = login, tv = tv, localSignIn = localSignIn, dismiss = dismiss,
+        start = { pair, upgrade -> client.start(pair = pair, upgrade = upgrade) },
+        confirm = client::confirm, disconnect = client::disconnect,
+    )
+}
+
+@Composable
+internal fun HonoLinkDialogContent(
+    current: LinkState,
+    login: HonomiSession?,
+    tv: Boolean,
+    localSignIn: (() -> Unit)?,
+    dismiss: () -> Unit,
+    start: (pair: Boolean, upgrade: Boolean) -> Unit,
+    confirm: () -> Unit,
+    disconnect: () -> Unit,
+) {
     val paired = login?.honoLink != null
     val localLogin = login?.origin?.let { !it.endsWith(".honolink.invalid:7000") } == true
-    val current = state
     val description = when (current) {
         LinkState.Idle -> stringResource(when {
             paired -> R.string.honolink_resume
@@ -107,9 +128,13 @@ internal fun HonoLinkDialog(settings: SettingsViewModel, tv: Boolean, dismiss: (
     val cancel = stringResource(if (current == LinkState.Connected || current == LinkState.Enabled) R.string.setting_text_3da5c1855151 else R.string.components_cancel)
     val accept = {
         when (current) {
-            is LinkState.Verify -> client.confirm()
-            LinkState.Connected -> { client.disconnect(); dismiss() }
-            else -> client.start(pair = !paired, upgrade = localLogin && !paired)
+            is LinkState.Verify -> confirm()
+            LinkState.Connected -> { disconnect(); dismiss() }
+            else -> if (localSignIn != null && current is LinkState.Failed && current.reason == "HONOLINK_CAPABILITY_REQUIRED") {
+                localSignIn()
+            } else {
+                start(!paired, localLogin && !paired)
+            }
         }
     }
 
@@ -125,10 +150,6 @@ internal fun HonoLinkDialog(settings: SettingsViewModel, tv: Boolean, dismiss: (
         }
     }
 
-    DisposableEffect(client) {
-        onDispose { if (client.state.value != LinkState.Connected) client.disconnect() }
-    }
-
     if (tv) {
         HonoLinkTvDialog(
             current = current,
@@ -139,20 +160,21 @@ internal fun HonoLinkDialog(settings: SettingsViewModel, tv: Boolean, dismiss: (
             action = action,
             cancel = cancel,
             onAccept = accept,
-            onIssueNewPin = { client.start(true) },
+            onIssueNewPin = { start(true, false) },
             onDismiss = dismiss,
         )
     } else {
         HonoLinkMobileDialog(
             current = current,
             paired = paired,
+            localSignIn = requireNotNull(localSignIn),
             description = description,
             code = code,
             remainingSeconds = remainingSeconds,
             action = action,
             cancel = cancel,
             onAccept = accept,
-            onIssueNewPin = { client.start(true) },
+            onIssueNewPin = { start(true, false) },
             onDismiss = dismiss,
         )
     }
@@ -389,6 +411,7 @@ private fun HonoLinkTvDialog(
 private fun HonoLinkMobileDialog(
     current: LinkState,
     paired: Boolean,
+    localSignIn: () -> Unit,
     description: String,
     code: String?,
     remainingSeconds: Int,
@@ -420,18 +443,29 @@ private fun HonoLinkMobileDialog(
                 tint = iconTint,
             )
         },
-        title = {
-            androidx.compose.material3.Text(
-                text = "HonoLink",
-                fontWeight = FontWeight.SemiBold,
-            )
-        },
+        title = { androidx.compose.material3.Text("HonoLink", fontWeight = FontWeight.SemiBold) },
         text = {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 when (current) {
+                    LinkState.Idle -> {
+                        androidx.compose.material3.Text(
+                            stringResource(R.string.honolink_summary),
+                            style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
+                        )
+                        if (!paired) {
+                            OutlinedButton(onClick = localSignIn, modifier = Modifier.fillMaxWidth()) {
+                                androidx.compose.material3.Text(stringResource(R.string.honolink_normal_pairing))
+                            }
+                        }
+                        FilledTonalButton(onClick = onAccept, modifier = Modifier.fillMaxWidth()) {
+                            androidx.compose.material3.Text(stringResource(
+                                if (paired) R.string.honolink_connect else R.string.honolink_via,
+                            ))
+                        }
+                    }
                     LinkState.Connecting, LinkState.Pending -> {
                         LinearProgressIndicator(Modifier.fillMaxWidth())
                         androidx.compose.material3.Text(
@@ -476,22 +510,11 @@ private fun HonoLinkMobileDialog(
                             )
                         }
                     }
-                    else -> {
-                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            androidx.compose.material3.Text(
-                                text = description,
-                                style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
-                                color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            if (current == LinkState.Idle) {
-                                androidx.compose.material3.Text(
-                                    text = stringResource(R.string.honolink_disclaimer),
-                                    style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
-                                    color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.78f),
-                                )
-                            }
-                        }
-                    }
+                    is LinkState.Pin, is LinkState.Verify -> androidx.compose.material3.Text(
+                        text = description,
+                        style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
+                        color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
 
                 if (code != null) {
@@ -570,7 +593,7 @@ private fun HonoLinkMobileDialog(
             }
         },
         confirmButton = {
-            if (action != null) {
+            if (action != null && current != LinkState.Idle) {
                 if (current == LinkState.Connected) {
                     androidx.compose.material3.TextButton(
                         onClick = onAccept,
@@ -588,8 +611,10 @@ private fun HonoLinkMobileDialog(
             }
         },
         dismissButton = {
-            androidx.compose.material3.TextButton(onClick = onDismiss) {
-                androidx.compose.material3.Text(cancel)
+            if (current != LinkState.Idle || paired) {
+                androidx.compose.material3.TextButton(onClick = onDismiss) {
+                    androidx.compose.material3.Text(cancel)
+                }
             }
         },
     )

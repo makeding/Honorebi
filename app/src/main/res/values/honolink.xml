@@ -1,4 +1,7 @@
 <resources>
+    <string name="honolink_normal_pairing">通常のペアリング</string>
+    <string name="honolink_via">HonoLink で接続</string>
+    <string name="honolink_summary">HonoLink なら、外出先でも自宅のテレビや録画を楽しめます。</string>
     <string name="honolink_upgrade">HonoLink を有効にする</string>
     <string name="honolink_upgrade_description">外出先からでも自宅のライブや録画をそのまま視聴できます（ルーターのポート開放は不要です）。自宅にいるときは従来通り LAN で直接接続し、つながらないときだけ自動で HonoLink の P2P 接続を使います（映像は中継サーバーを通りません）。</string>
     <string name="honolink_upgraded">HonoLink を有効にしました。自宅ではこれまで通り LAN で直接接続し、外出時だけ自動で HonoLink を使います。</string>

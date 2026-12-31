@@ -1007,7 +1007,7 @@ internal fun MobileAccountRows(
         onClick = {
             when {
                 honomi != null -> logout = true
-                hasHonomi -> pairing = true
+                hasHonomi -> showLink = true
                 else -> onConfigureServer()
             }
         },
@@ -1018,6 +1018,7 @@ internal fun MobileAccountRows(
             honoLinkState == LinkState.Connected -> stringResource(R.string.honolink_status_connected)
             honomi?.honoLink != null ->
                 stringResource(R.string.honolink_status_paired) + " · " + stringResource(R.string.honolink_remote)
+            hasHonomi -> stringResource(R.string.honolink_upgrade)
             else -> stringResource(R.string.honolink_remote)
         }
         MobileGroupedNavRow(
@@ -1027,7 +1028,18 @@ internal fun MobileAccountRows(
             onClick = { showLink = true },
         )
         MobileCardDivider()
-        if (showLink) moe.huggy.honorebi.ui.setting.HonoLinkDialog(settings, false) { showLink = false }
+        if (showLink) {
+            moe.huggy.honorebi.ui.setting.HonoLinkDialog(
+                settings = settings,
+                tv = false,
+                dismiss = { showLink = false },
+                localSignIn = {
+                    showLink = false
+                    if (hasHonomi && !address.endsWith(".honolink.invalid")) pairing = true
+                    else onConfigureServer()
+                },
+            )
+        }
     }
     MobileGroupedNavRow(
         icon = Icons.Outlined.VideoLibrary,

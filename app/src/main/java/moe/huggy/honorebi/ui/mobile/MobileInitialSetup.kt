@@ -34,6 +34,7 @@ import com.beeregg2001.komorebi.ui.components.HonorebiMark
 import com.beeregg2001.komorebi.viewmodel.SettingsViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import moe.huggy.honorebi.data.honolink.LinkState
 
 @Composable
 internal fun MobileInitialSetupScreen(
@@ -47,15 +48,17 @@ internal fun MobileInitialSetupScreen(
     val accessConfig by settings.cloudflareAccessConfiguration.collectAsStateWithLifecycle()
     val jellyfin by settings.jellyfinSettings.collectAsStateWithLifecycle()
     val honomi by settings.honomiSession.collectAsStateWithLifecycle()
+    val honoLinkState by settings.honoLink.state.collectAsStateWithLifecycle()
     var snapshot by remember { mutableStateOf<ConnectionSettingsSnapshot?>(null) }
     var editingSource by remember { mutableStateOf<ConnectionSourceSettings?>(null) }
     var jellyfinOpen by remember { mutableStateOf(false) }
     var pairingOpen by remember { mutableStateOf(false) }
+    var showLink by remember { mutableStateOf(false) }
     var showHeaderProfiles by rememberSaveable { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
 
-    LaunchedEffect(settings, jellyfin, showHeaderProfiles) {
+    LaunchedEffect(settings, jellyfin, honomi, showHeaderProfiles) {
         snapshot = settings.loadConnectionSettings()
     }
 
@@ -305,9 +308,33 @@ internal fun MobileInitialSetupScreen(
                                         )
                                     }
                                 } else null,
-                                onClick = { if (honomi == null) pairingOpen = true },
+                                onClick = { if (honomi == null) showLink = true },
                             )
                         }
+                        MobileCardDivider()
+                        val honoLinkDone = honoLinkState == LinkState.Connected || honomi?.honoLink != null
+                        MobileGroupedNavRow(
+                            icon = Icons.Outlined.Link,
+                            label = "HonoLink",
+                            supporting = when {
+                                honoLinkState == LinkState.Connected -> stringResource(R.string.honolink_status_connected)
+                                honomi?.honoLink != null -> stringResource(R.string.honolink_status_paired)
+                                else -> stringResource(R.string.honolink_summary)
+                            },
+                            iconHighlight = honoLinkDone,
+                            enabled = !saving,
+                            trailing = if (honoLinkDone) {
+                                {
+                                    Icon(
+                                        Icons.Outlined.CheckCircle,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(20.dp),
+                                        tint = MaterialTheme.colorScheme.primary,
+                                    )
+                                }
+                            } else null,
+                            onClick = { showLink = true },
+                        )
                     }
                 }
 
@@ -491,6 +518,18 @@ internal fun MobileInitialSetupScreen(
         JellyfinSignIn(settings = settings, canEditUrl = true) {
             jellyfinOpen = false
         }
+    }
+
+    if (showLink) {
+        moe.huggy.honorebi.ui.setting.HonoLinkDialog(
+            settings = settings,
+            tv = false,
+            dismiss = { showLink = false },
+            localSignIn = if (ConnectionSource.KONOMITV in configured) ({
+                showLink = false
+                pairingOpen = true
+            }) else null,
+        )
     }
 
     if (pairingOpen) {

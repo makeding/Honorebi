@@ -1,4 +1,7 @@
 <resources>
+    <string name="honolink_normal_pairing">Pair normally</string>
+    <string name="honolink_via">Use HonoLink</string>
+    <string name="honolink_summary">HonoLink lets you watch live TV and recordings away from home.</string>
     <string name="honolink_upgrade">Enable HonoLink</string>
     <string name="honolink_upgrade_description">Watch live TV and recordings from your home HonomiTV while away—no router port forwarding needed. Direct home network access is always preferred; HonoLink steps in automatically only when you\'re away, streaming video directly between your devices.</string>
     <string name="honolink_upgraded">HonoLink is now enabled! Direct home network access remains preferred at home, and HonoLink will take over automatically when you\'re away.</string>

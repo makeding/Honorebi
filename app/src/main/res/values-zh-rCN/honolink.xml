@@ -1,4 +1,7 @@
 <resources>
+    <string name="honolink_normal_pairing">普通配对</string>
+    <string name="honolink_via">通过 HonoLink</string>
+    <string name="honolink_summary">HonoLink 让你在外也能看家里的直播和录像。</string>
     <string name="honolink_upgrade">启用 HonoLink</string>
     <string name="honolink_upgrade_description">出门在外也能直接看家里的直播和录像，无需配置路由器端口转发。在家时依然优先局域网直连，连不上家里时才会自动通过 HonoLink 建立点对点连接（视频不经过中转服务器）。</string>
     <string name="honolink_upgraded">已启用 HonoLink！在家时依然优先局域网直连，外出时会自动切换为 HonoLink 连接。</string>
