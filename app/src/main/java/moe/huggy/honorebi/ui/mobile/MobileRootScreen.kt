@@ -385,8 +385,17 @@ private fun MobileContent(
                             settings = settings,
                             profile = profile,
                             network = network,
-                            onOpenAbout = { select(MobileDestination.ABOUT) },
-                            onSaved = { select(MobileDestination.LIVE) },
+                            onOpenConnections = { select(MobileDestination.CONNECTION_SETTINGS) },
+                            onOpenHeaderProfiles = { select(MobileDestination.HEADER_PROFILES) },
+                        )
+                        page == MobileDestination.CONNECTION_SETTINGS -> MobileConnectionSettingsScreen(
+                            settings = settings,
+                            profile = profile,
+                            onOpenHeaderProfiles = { select(MobileDestination.HEADER_PROFILES) },
+                        )
+                        page == MobileDestination.HEADER_PROFILES -> MobileHeaderProfilesScreen(
+                            settings = settings,
+                            profile = profile,
                         )
                         page == MobileDestination.ABOUT -> MobileAbout(settings)
                         page == MobileDestination.LIBRARY -> MobileLibrary(capabilities, settings, profile, playback)
@@ -410,7 +419,7 @@ private fun MobileContent(
                             capabilities, settings, logos, ::playRecording,
                         )
                         !available -> MobileMessage(R.string.appstrings_setup_required_message, R.string.onair_open_connection_settings) {
-                            select(MobileDestination.SETTINGS)
+                            select(if (profile.isOwner) MobileDestination.CONNECTION_SETTINGS else MobileDestination.SETTINGS)
                         }
                         else -> MobileCatalogue(
                             page = page, channels = channels, grouped = onAir, recent = recent,

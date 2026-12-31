@@ -110,6 +110,7 @@
             android:exported="true"
             android:launchMode="singleInstance"
             android:hardwareAccelerated="true"
+            android:windowSoftInputMode="adjustResize"
             android:supportsPictureInPicture="true"
             android:resizeableActivity="true"
             android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation|locale|layoutDirection">

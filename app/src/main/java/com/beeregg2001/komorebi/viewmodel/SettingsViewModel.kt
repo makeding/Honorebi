@@ -946,18 +946,27 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch { forceSyncStreamQualities() }
     }
 
-    internal suspend fun networkSources(): List<ConnectionSourceSettings> =
-        withContext(Dispatchers.IO) { settingsRepository.connectionSettings().sources }
+    internal suspend fun loadConnectionSettings(): com.beeregg2001.komorebi.data.ConnectionSettingsSnapshot =
+        withContext(Dispatchers.IO) { settingsRepository.connectionSettings() }
 
-    internal suspend fun saveNetworkSource(source: ConnectionSourceSettings) = withContext(Dispatchers.IO) {
+    internal suspend fun saveConnectionSettings(
+        snapshot: com.beeregg2001.komorebi.data.ConnectionSettingsSnapshot,
+    ): com.beeregg2001.komorebi.data.ConnectionSettingsSnapshot = withContext(Dispatchers.IO) {
         connectionUpdateMutex.withLock {
             val before = settingsRepository.connectionSettings()
-            val updated = before.copy(
-                sources = before.sources.map { if (it.id == source.id) source else it },
-                mainSystem = source.id,
-            )
-            val saved = settingsRepository.saveConnectionSettings(updated)
+            val saved = settingsRepository.saveConnectionSettings(snapshot)
             connectionConfigurationChanged(before, saved)
+            saved
+        }
+    }
+
+    internal suspend fun saveHeaderProfiles(
+        headerProfiles: ConnectionHeaderProfiles,
+    ): ConnectionHeaderProfiles = withContext(Dispatchers.IO) {
+        connectionUpdateMutex.withLock {
+            val saved = settingsRepository.saveHeaderProfiles(headerProfiles)
+            _dataRefreshRevision.value++
+            saved
         }
     }
 

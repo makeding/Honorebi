@@ -1,6 +1,7 @@
 package moe.huggy.honorebi.ui.mobile
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -50,18 +51,13 @@ internal fun MobileMyPage(
     val backendLabel = when {
         backend == ConnectionSource.EPGSTATION.backend -> ConnectionSource.EPGSTATION.label
         capabilities.honomi -> "HonomiTV"
-        capabilities.primary -> backend
+        capabilities.primary -> ConnectionSource.entries.firstOrNull { it.backend == backend }?.label ?: backend
         else -> stringResource(R.string.appstrings_settings_value_unset)
     }
-    val networkLabel = when {
-        !network.isAvailable -> "オフライン"
-        network.transport == NetworkTransport.WIFI -> "Wi-Fi"
-        network.transport == NetworkTransport.CELLULAR -> "モバイル回線"
-        network.transport == NetworkTransport.ETHERNET -> "有線 LAN"
-        else -> "オンライン"
-    }
+    val networkLabel = localizedNetworkName(network)
     val avatarColor = avatarColorFor(profile)
     val initial = profile.name.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "?"
+    val hasUpdate = updateState is UpdateState.UpdateAvailable
 
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         Column(
@@ -70,23 +66,23 @@ internal fun MobileMyPage(
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp, vertical = 14.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            // Profile card (mirrors HonomiTV MyPage.vue .account)
+            // Profile summary card
             Surface(
                 onClick = { switchProfile?.invoke() ?: select(MobileDestination.SETTINGS) },
-                shape = RoundedCornerShape(8.dp),
+                shape = RoundedCornerShape(14.dp),
                 color = MaterialTheme.colorScheme.surfaceContainer,
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 16.dp),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(58.dp)
+                            .size(54.dp)
                             .clip(CircleShape)
                             .background(if (profile.isGuest) MaterialTheme.colorScheme.surfaceVariant else avatarColor),
                         contentAlignment = Alignment.Center,
@@ -95,7 +91,7 @@ internal fun MobileMyPage(
                             Icon(
                                 Icons.Outlined.PersonOutline,
                                 contentDescription = null,
-                                modifier = Modifier.size(30.dp),
+                                modifier = Modifier.size(28.dp),
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         } else {
@@ -158,102 +154,88 @@ internal fun MobileMyPage(
                 }
             }
 
-            // Primary Settings button right below account card (mirrors MyPage.vue)
-            MyPageNavRow(
-                icon = Icons.Outlined.Settings,
-                label = stringResource(R.string.appstrings_settings_title),
-                onClick = { select(MobileDestination.SETTINGS) },
-            )
-
-            Spacer(Modifier.height(6.dp))
-
-            // Secondary navigation group (Offline, Home, Guide, Library, Remote)
-            MyPageNavRow(
-                icon = Icons.Outlined.Download,
-                label = stringResource(R.string.mobile_offline_download),
-                supporting = if (offlineSavedCount > 0) "$offlineSavedCount" else null,
-                badgeCount = offlineActiveCount,
-                onClick = { select(MobileDestination.OFFLINE) },
-            )
-            if (capabilities.guide) {
-                MyPageNavRow(
-                    icon = Icons.Outlined.CalendarMonth,
-                    label = stringResource(R.string.home_tab_epg),
-                    onClick = { select(MobileDestination.GUIDE) },
-                )
-            }
-            if (capabilities.library || !profile.isGuest) {
-                MyPageNavRow(
-                    icon = Icons.Outlined.Folder,
-                    label = stringResource(R.string.mobile_library),
-                    supporting = stringResource(R.string.mobile_mypage_library_summary),
-                    onClick = { select(MobileDestination.LIBRARY) },
-                )
-            }
-            if (capabilities.honomi) {
-                MyPageNavRow(
-                    icon = Icons.Outlined.Cast,
-                    label = stringResource(R.string.mobile_remote),
-                    onClick = { select(MobileDestination.REMOTE) },
-                )
-            }
-
-            if (openDisplay != null) {
-                Spacer(Modifier.height(6.dp))
-                MyPageNavRow(
-                    icon = Icons.Outlined.Tv,
-                    label = stringResource(R.string.output_start),
-                    accent = true,
-                    onClick = openDisplay,
-                )
-            }
-
-            Spacer(Modifier.height(6.dp))
-
-            // Version / About row (mirrors MyPage.vue .settings-navigation__button--version)
-            val hasUpdate = updateState is UpdateState.UpdateAvailable
-            Surface(
-                onClick = { select(MobileDestination.ABOUT) },
-                shape = RoundedCornerShape(8.dp),
-                color = MaterialTheme.colorScheme.surfaceContainer,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(horizontal = 16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(16.dp),
-                ) {
-                    Icon(
-                        Icons.Outlined.Info,
-                        contentDescription = null,
-                        modifier = Modifier.size(24.dp),
-                        tint = if (hasUpdate) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            stringResource(R.string.appstrings_settings_category_app_info),
-                            style = MaterialTheme.typography.bodyLarge,
-                            fontWeight = FontWeight.Medium,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        Text(
-                            if (hasUpdate) {
-                                "v${BuildConfig.VERSION_NAME} · ${stringResource(R.string.setting_text_a0388a116647)}"
-                            } else {
-                                "version ${BuildConfig.VERSION_NAME}"
-                            },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = if (hasUpdate) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
+            // Features & Tools group
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                MobileSectionLabel(stringResource(R.string.mobile_mypage_section_features))
+                MobileGroupedCard {
+                    val items = buildList<@Composable () -> Unit> {
+                        add {
+                            MobileGroupedNavRow(
+                                icon = Icons.Outlined.Download,
+                                label = stringResource(R.string.mobile_offline_download),
+                                supporting = if (offlineSavedCount > 0) "$offlineSavedCount" else null,
+                                badgeCount = offlineActiveCount,
+                                onClick = { select(MobileDestination.OFFLINE) },
+                            )
+                        }
+                        if (capabilities.guide) {
+                            add {
+                                MobileGroupedNavRow(
+                                    icon = Icons.Outlined.CalendarMonth,
+                                    label = stringResource(R.string.home_tab_epg),
+                                    onClick = { select(MobileDestination.GUIDE) },
+                                )
+                            }
+                        }
+                        if (capabilities.library || !profile.isGuest) {
+                            add {
+                                MobileGroupedNavRow(
+                                    icon = Icons.Outlined.Folder,
+                                    label = stringResource(R.string.mobile_library),
+                                    supporting = stringResource(R.string.mobile_mypage_library_summary),
+                                    onClick = { select(MobileDestination.LIBRARY) },
+                                )
+                            }
+                        }
+                        if (capabilities.honomi) {
+                            add {
+                                MobileGroupedNavRow(
+                                    icon = Icons.Outlined.Cast,
+                                    label = stringResource(R.string.mobile_remote),
+                                    onClick = { select(MobileDestination.REMOTE) },
+                                )
+                            }
+                        }
+                        if (openDisplay != null) {
+                            add {
+                                MobileGroupedNavRow(
+                                    icon = Icons.Outlined.Tv,
+                                    label = stringResource(R.string.output_start),
+                                    accent = true,
+                                    onClick = openDisplay,
+                                )
+                            }
+                        }
                     }
-                    Icon(
-                        Icons.Outlined.ChevronRight,
-                        contentDescription = null,
-                        modifier = Modifier.size(20.dp),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                    items.forEachIndexed { index, row ->
+                        if (index > 0) MobileCardDivider()
+                        row()
+                    }
+                }
+            }
+
+            // App group (Settings + single About entry)
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                MobileSectionLabel(stringResource(R.string.mobile_mypage_section_app))
+                MobileGroupedCard {
+                    MobileGroupedNavRow(
+                        icon = Icons.Outlined.Settings,
+                        label = stringResource(R.string.appstrings_settings_title),
+                        supporting = stringResource(R.string.mobile_mypage_settings_summary),
+                        onClick = { select(MobileDestination.SETTINGS) },
+                    )
+                    MobileCardDivider()
+                    MobileGroupedNavRow(
+                        icon = Icons.Outlined.Info,
+                        label = stringResource(R.string.appstrings_settings_category_app_info),
+                        supporting = if (hasUpdate) {
+                            "v${BuildConfig.VERSION_NAME} · ${stringResource(R.string.setting_text_a0388a116647)}"
+                        } else {
+                            "v${BuildConfig.VERSION_NAME}"
+                        },
+                        supportingHighlight = hasUpdate,
+                        iconHighlight = hasUpdate,
+                        onClick = { select(MobileDestination.ABOUT) },
                     )
                 }
             }
@@ -262,57 +244,114 @@ internal fun MobileMyPage(
 }
 
 @Composable
-private fun MyPageNavRow(
+internal fun localizedNetworkName(network: NetworkConnectionStatus): String = when {
+    !network.isAvailable -> stringResource(R.string.mobile_network_offline)
+    network.transport == NetworkTransport.WIFI -> stringResource(R.string.mobile_network_wifi)
+    network.transport == NetworkTransport.CELLULAR -> stringResource(R.string.mobile_network_cellular)
+    network.transport == NetworkTransport.ETHERNET -> stringResource(R.string.mobile_network_ethernet)
+    else -> stringResource(R.string.mobile_network_online)
+}
+
+@Composable
+internal fun MobileSectionLabel(title: String, modifier: Modifier = Modifier) {
+    Text(
+        text = title,
+        style = MaterialTheme.typography.labelLarge,
+        fontWeight = FontWeight.SemiBold,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = modifier.padding(horizontal = 4.dp),
+    )
+}
+
+@Composable
+internal fun MobileGroupedCard(
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Surface(
+        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        modifier = modifier.fillMaxWidth(),
+    ) {
+        Column(modifier = Modifier.fillMaxWidth(), content = content)
+    }
+}
+
+@Composable
+internal fun MobileCardDivider() {
+    HorizontalDivider(
+        modifier = Modifier.padding(horizontal = 16.dp),
+        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
+    )
+}
+
+@Composable
+internal fun MobileGroupedNavRow(
     icon: ImageVector,
     label: String,
     supporting: String? = null,
     badgeCount: Int = 0,
     accent: Boolean = false,
+    iconHighlight: Boolean = accent,
+    supportingHighlight: Boolean = false,
+    enabled: Boolean = true,
+    trailing: (@Composable () -> Unit)? = null,
     onClick: () -> Unit,
 ) {
-    val contentTint = if (accent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
-    Surface(
-        onClick = onClick,
-        shape = RoundedCornerShape(8.dp),
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        modifier = Modifier.fillMaxWidth(),
+    val labelTint = when {
+        !enabled -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f)
+        accent -> MaterialTheme.colorScheme.primary
+        else -> MaterialTheme.colorScheme.onSurface
+    }
+    val iconTint = when {
+        !enabled -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
+        iconHighlight -> MaterialTheme.colorScheme.primary
+        else -> MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(enabled = enabled, onClick = onClick)
+            .heightIn(min = 54.dp)
+            .padding(horizontal = 16.dp, vertical = 11.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp).padding(horizontal = 16.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            if (badgeCount > 0) {
-                BadgedBox(badge = { Badge { Text(badgeCount.toString()) } }) {
-                    Icon(icon, contentDescription = null, modifier = Modifier.size(24.dp), tint = contentTint)
-                }
-            } else {
-                Icon(icon, contentDescription = null, modifier = Modifier.size(24.dp), tint = contentTint)
+        if (badgeCount > 0) {
+            BadgedBox(badge = { Badge { Text(badgeCount.toString()) } }) {
+                Icon(icon, contentDescription = null, modifier = Modifier.size(22.dp), tint = iconTint)
             }
-            Column(Modifier.weight(1f)) {
+        } else {
+            Icon(icon, contentDescription = null, modifier = Modifier.size(22.dp), tint = iconTint)
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                label,
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = if (accent) FontWeight.SemiBold else FontWeight.Medium,
+                color = labelTint,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (!supporting.isNullOrBlank()) {
                 Text(
-                    label,
-                    style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = if (accent) FontWeight.SemiBold else FontWeight.Medium,
-                    color = contentTint,
-                    maxLines = 1,
+                    supporting,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (supportingHighlight) MaterialTheme.colorScheme.primary
+                        else MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
-                if (!supporting.isNullOrBlank()) {
-                    Text(
-                        supporting,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
             }
+        }
+        if (trailing != null) {
+            trailing()
+        } else {
             Icon(
                 Icons.Outlined.ChevronRight,
                 contentDescription = null,
                 modifier = Modifier.size(20.dp),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
             )
         }
     }

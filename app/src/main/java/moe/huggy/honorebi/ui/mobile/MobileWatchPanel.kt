@@ -518,6 +518,26 @@ internal fun MobileWatchPanel(
                         },
                         details = recorded.detail,
                     )
+                } else if (local?.offlineProgram != null) {
+                    val offline = local.offlineProgram
+                    programmeDetails(
+                        title = offline.title,
+                        subtitle = offline.subtitle,
+                        headerAfterTitle = {
+                            offline.channel?.let { station ->
+                                Text(
+                                    station.name,
+                                    Modifier.padding(top = 12.dp),
+                                    fontSize = 14.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        },
+                        timeText = formatBroadcastTime(offline.startTime, offline.endTime, timeFormat),
+                        description = offline.description,
+                        genres = offline.genres?.map { "${it.major} / ${it.middle}" }.orEmpty(),
+                        details = offline.detail,
+                    )
                 } else if (current != null) {
                     item { Text(current.name, fontSize = 19.sp, fontWeight = FontWeight.Bold) }
                     item { Text(current.overview, fontSize = 13.sp, lineHeight = 21.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }

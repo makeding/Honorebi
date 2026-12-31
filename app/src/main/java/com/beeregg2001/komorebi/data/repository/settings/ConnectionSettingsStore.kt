@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import com.beeregg2001.komorebi.R
 import com.beeregg2001.komorebi.common.UrlBuilder
+import com.beeregg2001.komorebi.data.ConnectionHeaderProfiles
 import com.beeregg2001.komorebi.data.ConnectionSettingsSnapshot
 import com.beeregg2001.komorebi.data.ConnectionSource
 import com.beeregg2001.komorebi.data.ConnectionSourcePolicy
@@ -31,6 +32,7 @@ import com.beeregg2001.komorebi.data.profile.DEFAULT_OWNER_PROFILE_ID
 import com.beeregg2001.komorebi.data.resolve
 import com.beeregg2001.komorebi.data.storedSmbServers
 import com.beeregg2001.komorebi.data.toCloudflareAccessConfiguration
+import com.beeregg2001.komorebi.data.toConnectionHeaderProfiles
 import com.beeregg2001.komorebi.data.toJellyfinSettingsSnapshot
 import com.beeregg2001.komorebi.data.visibleSmbServers
 import com.beeregg2001.komorebi.util.SharedGson
@@ -406,6 +408,21 @@ internal class ConnectionSettingsStore(
             ),
         )
         saved.connectionSettingsSnapshot(profiles)
+    }
+
+    suspend fun saveHeaderProfiles(
+        headerProfiles: ConnectionHeaderProfiles,
+    ): ConnectionHeaderProfiles = mutex.withLock {
+        val account = KomorebiAccount(context)
+        val previousProfiles = account.readHeaderProfiles() ?: HeaderProfileSettings()
+        val resolved = headerProfiles.resolve(previousProfiles, context)
+        val saved = dataStore.edit {
+            account.saveHeaderProfiles(resolved)
+            it.syncAccount(account)
+            it[HEADER_PROFILES_REVISION] = (it[HEADER_PROFILES_REVISION] ?: 0L) + 1L
+        }
+        awaitNetworkConfig(buildNetworkConfiguration(saved))
+        resolved.toConnectionHeaderProfiles()
     }
 
     suspend fun getOrCreateJellyfinDeviceId(): String = mutex.withLock {

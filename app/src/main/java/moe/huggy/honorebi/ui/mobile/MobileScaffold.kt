@@ -16,6 +16,7 @@ import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.CalendarToday
 import androidx.compose.material.icons.outlined.Cast
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Dns
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Info
@@ -25,6 +26,7 @@ import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Tv
 import androidx.compose.material.icons.outlined.VideoLibrary
+import androidx.compose.material.icons.outlined.VpnKey
 import androidx.compose.material3.*
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.pullToRefresh
@@ -152,6 +154,8 @@ internal enum class MobileDestination(@StringRes val title: Int, val icon: Image
     REMOTE(R.string.mobile_remote, Icons.Outlined.Cast),
     MY_PAGE(R.string.mobile_my_page, Icons.Outlined.PersonOutline),
     SETTINGS(R.string.appstrings_settings_title, Icons.Outlined.Settings),
+    CONNECTION_SETTINGS(R.string.mobile_connection_title, Icons.Outlined.Dns),
+    HEADER_PROFILES(R.string.mobile_header_profiles_title, Icons.Outlined.VpnKey),
     ABOUT(R.string.appstrings_settings_category_app_info, Icons.Outlined.Info),
 }
 
@@ -161,38 +165,48 @@ internal fun MobileScaffold(
     openOfflineTick: Int = 0,
     content: @Composable (MobileDestination, (MobileDestination) -> Unit) -> Unit,
 ) {
-    // Mirrors HonomiTV BottomNavigation.vue: TV / Videos / Reservations / On-Air (or Guide) / MyPage
+    // Keep the media library accessible alongside broadcast destinations.
     val tabs = buildList {
         if (capabilities.live) add(MobileDestination.LIVE)
         if (capabilities.recordings) add(MobileDestination.RECORDINGS)
         if (capabilities.reservations) add(MobileDestination.RESERVATIONS)
         if (capabilities.extras) add(MobileDestination.ON_AIR)
         else if (capabilities.guide) add(MobileDestination.GUIDE)
-        if (!capabilities.live && capabilities.library) add(MobileDestination.LIBRARY)
+        if (capabilities.library) add(MobileDestination.LIBRARY)
         add(MobileDestination.MY_PAGE)
     }
     val initial = tabs.first()
-    var selected by rememberSaveable { mutableStateOf(initial) }
-    var parent by rememberSaveable { mutableStateOf(initial) }
-    val auxiliary = remember(tabs) { MobileDestination.entries.filter { it !in tabs } }
-    val isAuxiliary = selected in auxiliary
+    var stack by rememberSaveable { mutableStateOf(listOf(initial)) }
+    val selected = stack.lastOrNull() ?: initial
+    val rootTab = stack.firstOrNull()?.takeIf { it in tabs } ?: initial
+    val canPop = stack.size > 1
+    val isAuxiliary = canPop || selected !in tabs
     LaunchedEffect(capabilities) {
-        if (selected !in tabs && selected !in auxiliary) selected = initial
-        if (parent !in tabs) parent = initial
+        if (stack.isEmpty() || (stack.first() !in tabs && selected in tabs)) {
+            stack = listOf(initial)
+        }
     }
     fun open(page: MobileDestination) {
-        if (selected in tabs) parent = selected
-        selected = page
+        stack = when {
+            page in tabs -> listOf(page)
+            page == selected -> stack
+            else -> {
+                val existingIndex = stack.indexOf(page)
+                if (existingIndex >= 0) stack.take(existingIndex + 1) else stack + page
+            }
+        }
     }
     LaunchedEffect(openOfflineTick) {
         if (openOfflineTick > 0) open(MobileDestination.OFFLINE)
     }
-    fun back() { selected = if (isAuxiliary && parent in tabs) parent else initial }
+    fun back() {
+        stack = if (stack.size > 1) stack.dropLast(1) else listOf(initial)
+    }
     val pages = rememberSaveableStateHolder()
     val topBarActions = remember { MobileTopBarActions() }
     val offlineActiveCount = LocalOfflineActiveCount.current
     val openDisplay = LocalOpenExternalDisplay.current
-    BackHandler(selected != initial || (isAuxiliary && parent in tabs)) { back() }
+    BackHandler(canPop || selected != initial) { back() }
     BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(
         WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
     )) {
@@ -205,7 +219,7 @@ internal fun MobileScaffold(
                     windowInsets = WindowInsets(0),
                 ) {
                     tabs.forEach { page ->
-                        val active = selected == page || (isAuxiliary && parent == page)
+                        val active = selected == page || (isAuxiliary && rootTab == page)
                         NavigationRailItem(
                             selected = active,
                             onClick = { open(page) },
@@ -286,7 +300,7 @@ internal fun MobileScaffold(
                         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(end = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        if (isAuxiliary && parent in tabs) {
+                        if (isAuxiliary) {
                             IconButton(onClick = ::back) {
                                 Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.mobile_back))
                             }
@@ -295,7 +309,7 @@ internal fun MobileScaffold(
                         }
                         Text(
                             stringResource(selected.title),
-                            Modifier.weight(1f).padding(start = if (isAuxiliary && parent in tabs) 4.dp else 10.dp),
+                            Modifier.weight(1f).padding(start = if (isAuxiliary) 4.dp else 10.dp),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
@@ -364,7 +378,7 @@ internal fun MobileScaffold(
                 if (!rail) {
                     WebStyleBottomNavigation(
                         tabs = tabs,
-                        selected = if (isAuxiliary && parent in tabs) parent else selected,
+                        selected = if (isAuxiliary) rootTab else selected,
                         bottomInsets = bottom,
                         onSelect = ::open,
                     )

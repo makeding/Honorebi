@@ -3,38 +3,30 @@ package moe.huggy.honorebi.ui.mobile
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.appcompat.app.AppCompatDelegate
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.CellTower
-import androidx.compose.material.icons.outlined.Check
-import androidx.compose.material.icons.outlined.ChevronRight
-import androidx.compose.material.icons.outlined.SettingsEthernet
-import androidx.compose.material.icons.outlined.Wifi
-import androidx.compose.material.icons.outlined.WifiOff
+import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.os.LocaleListCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.beeregg2001.komorebi.BuildConfig
 import com.beeregg2001.komorebi.R
 import com.beeregg2001.komorebi.data.BackgroundPlaybackMode
 import com.beeregg2001.komorebi.data.ConnectionSource
 import com.beeregg2001.komorebi.data.ConnectionSourcePolicy
-import com.beeregg2001.komorebi.data.ConnectionSourceSettings
 import com.beeregg2001.komorebi.data.model.StreamQuality
 import com.beeregg2001.komorebi.data.profile.UserProfile
 import com.beeregg2001.komorebi.ui.main.NetworkConnectionStatus
@@ -42,7 +34,6 @@ import com.beeregg2001.komorebi.ui.main.NetworkTransport
 import com.beeregg2001.komorebi.ui.theme.AppTheme
 import com.beeregg2001.komorebi.ui.theme.KomorebiTheme
 import com.beeregg2001.komorebi.viewmodel.SettingsViewModel
-import kotlinx.coroutines.launch
 import moe.huggy.honorebi.ui.display.ExternalDisplayPrefs
 
 @Composable
@@ -50,13 +41,22 @@ internal fun MobileSettings(
     settings: SettingsViewModel,
     profile: UserProfile,
     network: NetworkConnectionStatus,
-    onOpenAbout: () -> Unit,
-    onSaved: () -> Unit,
+    onOpenConnections: () -> Unit,
+    onOpenHeaderProfiles: () -> Unit,
 ) {
     val theme = KomorebiTheme.theme
     val offlineMetered = LocalOfflineMeteredSetting.current
-    var editing by rememberSaveable { mutableStateOf<String?>(null) }
     val backend by settings.backendType.collectAsStateWithLifecycle()
+    val isReady by settings.isSettingsInitialized.collectAsStateWithLifecycle()
+    val konomiIp by settings.konomiIp.collectAsStateWithLifecycle()
+    val konomiPort by settings.konomiPort.collectAsStateWithLifecycle()
+    val edcbIp by settings.edcbIp.collectAsStateWithLifecycle()
+    val edcbPort by settings.edcbPort.collectAsStateWithLifecycle()
+    val epgStationIp by settings.epgStationIp.collectAsStateWithLifecycle()
+    val epgStationPort by settings.epgStationPort.collectAsStateWithLifecycle()
+    val mirakurunIp by settings.mirakurunIp.collectAsStateWithLifecycle()
+    val mirakurunPort by settings.mirakurunPort.collectAsStateWithLifecycle()
+    val accessConfig by settings.cloudflareAccessConfiguration.collectAsStateWithLifecycle()
     val features by settings.deepTvFeatureSettings.collectAsStateWithLifecycle()
     val availableQualities by settings.availableQualities.collectAsStateWithLifecycle()
     val liveQualityWifi by settings.liveQuality.collectAsStateWithLifecycle()
@@ -66,6 +66,7 @@ internal fun MobileSettings(
     val liveSubtitleDefault by settings.liveSubtitleDefault.collectAsStateWithLifecycle()
     val videoSubtitleDefault by settings.videoSubtitleDefault.collectAsStateWithLifecycle()
     val commentDefaultDisplay by settings.commentDefaultDisplay.collectAsStateWithLifecycle()
+
     val context = LocalContext.current
     val pipSupported = remember(context) {
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
@@ -74,11 +75,22 @@ internal fun MobileSettings(
     val language = AppCompatDelegate.getApplicationLocales().toLanguageTags()
     val languages = listOf(
         "" to stringResource(R.string.setting_language_system),
-        "ja" to "日本語", "en" to "English", "zh-CN" to "简体中文", "zh-TW" to "繁體中文",
+        "ja" to "日本語",
+        "en" to "English",
+        "zh-CN" to "简体中文",
+        "zh-TW" to "繁體中文",
     )
-    val themes = AppTheme.entries.filterNot { it in listOf(
-        AppTheme.KOMOREBI_DAY, AppTheme.KOMOREBI_NIGHT, AppTheme.KYLE_DAY, AppTheme.KYLE_NIGHT,
-    ) }
+    val themes = remember {
+        AppTheme.entries.filterNot {
+            it in listOf(
+                AppTheme.KOMOREBI_DAY,
+                AppTheme.KOMOREBI_NIGHT,
+                AppTheme.KYLE_DAY,
+                AppTheme.KYLE_NIGHT,
+            )
+        }
+    }
+
     val isEpgStation = backend == ConnectionSource.EPGSTATION.backend
     val qualityList = if (isEpgStation) availableQualities else availableQualities.ifEmpty { StreamQuality.DEFAULT_QUALITIES }
     val qualityOptions = remember(qualityList) { qualityList.map { it.value to it.label } }
@@ -86,264 +98,393 @@ internal fun MobileSettings(
     fun qualityLabel(options: List<Pair<String, String>>, value: String): String =
         options.firstOrNull { it.first == value }?.second
             ?: if (isEpgStation) options.firstOrNull()?.second.orEmpty() else value
+
     var qualityTab by rememberSaveable { mutableIntStateOf(if (network.transport == NetworkTransport.CELLULAR) 1 else 0) }
-    val (netIcon, netLabel) = when {
-        !network.isAvailable -> Icons.Outlined.WifiOff to "オフライン"
-        network.transport == NetworkTransport.WIFI -> Icons.Outlined.Wifi to "Wi-Fi 接続中"
-        network.transport == NetworkTransport.CELLULAR -> Icons.Outlined.CellTower to "モバイル回線接続中"
-        network.transport == NetworkTransport.ETHERNET -> Icons.Outlined.SettingsEthernet to "有線 LAN 接続中"
-        else -> Icons.Outlined.Wifi to "ネットワーク接続中"
+    val netIcon = when {
+        !network.isAvailable -> Icons.Outlined.WifiOff
+        network.transport == NetworkTransport.WIFI -> Icons.Outlined.Wifi
+        network.transport == NetworkTransport.CELLULAR -> Icons.Outlined.CellTower
+        network.transport == NetworkTransport.ETHERNET -> Icons.Outlined.SettingsEthernet
+        else -> Icons.Outlined.Wifi
     }
+    val netName = localizedNetworkName(network)
+    val netStatusText = if (network.isAvailable) {
+        stringResource(R.string.mobile_network_status_connected, netName)
+    } else {
+        netName
+    }
+
+    val connectionSummary = run {
+        if (!isReady) {
+            stringResource(R.string.appstrings_settings_value_unset)
+        } else {
+            val activeSource = ConnectionSource.entries.firstOrNull { it.backend == backend }
+            val endpoint = when (backend) {
+                ConnectionSource.KONOMITV.backend -> ConnectionSourcePolicy.sourceEndpointLabel(konomiIp, konomiPort)
+                ConnectionSource.EDCB.backend -> ConnectionSourcePolicy.sourceEndpointLabel(edcbIp, edcbPort)
+                ConnectionSource.EPGSTATION.backend -> ConnectionSourcePolicy.sourceEndpointLabel(epgStationIp, epgStationPort)
+                ConnectionSource.MIRAKURUN.backend -> ConnectionSourcePolicy.sourceEndpointLabel(mirakurunIp, mirakurunPort)
+                else -> ""
+            }
+            val label = activeSource?.label ?: backend
+            if (endpoint.isNotBlank()) "$label · $endpoint" else label
+        }
+    }
+    val headerProfilesSettings = accessConfig.headerProfiles?.settings
+    val headerProfileCount = headerProfilesSettings?.profiles?.size ?: 0
+    val headerAssignedCount = headerProfilesSettings?.assignments?.size ?: 0
+    val headerSummary = when {
+        headerProfileCount == 0 -> stringResource(R.string.appstrings_settings_value_unset)
+        headerAssignedCount > 0 -> stringResource(R.string.mobile_header_profiles_summary, headerProfileCount, headerAssignedCount)
+        else -> stringResource(R.string.mobile_header_profiles_count, headerProfileCount)
+    }
+
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         Column(
-            Modifier.widthIn(max = 680.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier
+                .widthIn(max = 680.dp)
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Text(profile.name, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
-            if (offlineMetered != null) {
-                ListItem(headlineContent = { Text(stringResource(R.string.mobile_offline_allow_metered)) },
-                    trailingContent = { Switch(checked = offlineMetered.first, onCheckedChange = offlineMetered.second) })
-            }
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                var autoExternalTv by remember { mutableStateOf(ExternalDisplayPrefs.isAutoLaunch(context)) }
-                ListItem(
-                    headlineContent = { Text(stringResource(R.string.mobile_output_auto_launch_setting)) },
-                    trailingContent = {
-                        Switch(
-                            checked = autoExternalTv,
-                            onCheckedChange = { enabled ->
-                                autoExternalTv = enabled
-                                ExternalDisplayPrefs.setAutoLaunch(context, enabled)
-                            },
-                        )
-                    },
-                )
-            }
-            Surface(
-                shape = RoundedCornerShape(10.dp),
-                color = MaterialTheme.colorScheme.surfaceContainer,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
-            ) {
-                Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+            if (profile.isGuest) {
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f),
+                    modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Icon(netIcon, null, tint = if (network.isAvailable) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)
-                    Column(Modifier.weight(1f)) {
-                        Text(netLabel, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Icon(
+                            Icons.Outlined.Lock,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                            modifier = Modifier.size(20.dp),
+                        )
                         Text(
-                            "視聴開始時の画質は Wi-Fi / モバイル回線に応じて自動選択されます",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            stringResource(R.string.profile_guest_settings_readonly),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer,
                         )
                     }
                 }
             }
-            if (profile.isOwner) {
-                ListItem(
-                    headlineContent = { Text(stringResource(R.string.appstrings_settings_category_connection)) },
-                    supportingContent = {
-                        val ready by settings.isSettingsInitialized.collectAsStateWithLifecycle()
-                        Text(when {
-                            !ready -> stringResource(R.string.appstrings_settings_value_unset)
-                            isEpgStation -> ConnectionSource.EPGSTATION.label
-                            else -> backend
-                        })
-                    },
-                    modifier = Modifier.clickable { editing = backend },
-                )
-                val epgStationIp by settings.epgStationIp.collectAsStateWithLifecycle()
-                val epgStationPort by settings.epgStationPort.collectAsStateWithLifecycle()
-                ListItem(
-                    headlineContent = { Text(ConnectionSource.EPGSTATION.label) },
-                    supportingContent = {
-                        val endpoint = ConnectionSourcePolicy.sourceEndpointLabel(epgStationIp, epgStationPort)
-                        Text(endpoint.ifBlank { stringResource(R.string.appstrings_settings_value_unset) })
-                    },
-                    modifier = Modifier.clickable { editing = ConnectionSource.EPGSTATION.backend },
-                )
+
+            // Section 1: Connections & Accounts
+            if (profile.isOwner || !profile.isGuest) {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    MobileSectionLabel(stringResource(R.string.mobile_settings_section_connection))
+                    MobileGroupedCard {
+                        if (profile.isOwner) {
+                            MobileGroupedNavRow(
+                                icon = Icons.Outlined.Dns,
+                                label = stringResource(R.string.mobile_connection_title),
+                                supporting = connectionSummary,
+                                onClick = onOpenConnections,
+                            )
+                            MobileCardDivider()
+                            MobileGroupedNavRow(
+                                icon = Icons.Outlined.VpnKey,
+                                label = stringResource(R.string.mobile_header_profiles_title),
+                                supporting = headerSummary,
+                                onClick = onOpenHeaderProfiles,
+                            )
+                        }
+                        if (!profile.isGuest) {
+                            if (profile.isOwner) MobileCardDivider()
+                            MobileAccountRows(
+                                settings = settings,
+                                profile = profile,
+                                onConfigureServer = onOpenConnections,
+                            )
+                        }
+                    }
+                }
             }
-            if (profile.isGuest) {
-                Text(stringResource(R.string.profile_guest_settings_readonly))
-            } else {
-                MobileAccounts(settings, profile) { editing = ConnectionSource.KONOMITV.backend }
-                HorizontalDivider(Modifier.padding(vertical = 4.dp))
-                Text("画質", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
-                ChoiceStrip(listOf("Wi-Fi 時", "モバイル回線時"), qualityTab) { qualityTab = it }
-                if (qualityTab == 0) {
-                    OptionMenu(
-                        "ライブのデフォルト画質 (Wi-Fi)",
-                        qualityLabel(qualityOptions, liveQualityWifi),
-                        qualityOptions,
-                        settings::updateLiveQuality,
-                    )
-                    OptionMenu(
-                        "録画のデフォルト画質 (Wi-Fi)",
-                        qualityLabel(videoOptions, videoQualityWifi),
-                        videoOptions,
-                        settings::updateVideoQuality,
-                    )
-                } else {
-                    OptionMenu(
-                        "ライブのデフォルト画質 (モバイル回線)",
-                        qualityLabel(qualityOptions, liveQualityCellular),
-                        qualityOptions,
-                        settings::updateLiveQualityCellular,
-                    )
-                    OptionMenu(
-                        "録画のデフォルト画質 (モバイル回線)",
-                        qualityLabel(videoOptions, videoQualityCellular),
-                        videoOptions,
-                        settings::updateVideoQualityCellular,
-                    )
+
+            // Section 2: Quality & Network
+            if (!profile.isGuest || offlineMetered != null) {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    MobileSectionLabel(stringResource(R.string.mobile_settings_section_quality))
+                    MobileGroupedCard {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Icon(
+                                netIcon,
+                                contentDescription = null,
+                                tint = if (network.isAvailable) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+                                modifier = Modifier.size(22.dp),
+                            )
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(
+                                    netStatusText,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                                Text(
+                                    stringResource(R.string.mobile_settings_quality_hint),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                        if (!profile.isGuest) {
+                            MobileCardDivider()
+                            SingleChoiceSegmentedButtonRow(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                            ) {
+                                val tabs = listOf(
+                                    stringResource(R.string.mobile_settings_quality_tab_wifi),
+                                    stringResource(R.string.mobile_settings_quality_tab_cellular),
+                                )
+                                tabs.forEachIndexed { index, label ->
+                                    SegmentedButton(
+                                        selected = qualityTab == index,
+                                        onClick = { qualityTab = index },
+                                        shape = SegmentedButtonDefaults.itemShape(index = index, count = tabs.size),
+                                        label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                                    )
+                                }
+                            }
+                            if (qualityTab == 0) {
+                                MobileOptionRow(
+                                    title = stringResource(R.string.mobile_settings_live_quality),
+                                    current = qualityLabel(qualityOptions, liveQualityWifi),
+                                    options = qualityOptions,
+                                    onSelect = settings::updateLiveQuality,
+                                )
+                                MobileCardDivider()
+                                MobileOptionRow(
+                                    title = stringResource(R.string.mobile_settings_video_quality),
+                                    current = qualityLabel(videoOptions, videoQualityWifi),
+                                    options = videoOptions,
+                                    onSelect = settings::updateVideoQuality,
+                                )
+                            } else {
+                                MobileOptionRow(
+                                    title = stringResource(R.string.mobile_settings_live_quality),
+                                    current = qualityLabel(qualityOptions, liveQualityCellular),
+                                    options = qualityOptions,
+                                    onSelect = settings::updateLiveQualityCellular,
+                                )
+                                MobileCardDivider()
+                                MobileOptionRow(
+                                    title = stringResource(R.string.mobile_settings_video_quality),
+                                    current = qualityLabel(videoOptions, videoQualityCellular),
+                                    options = videoOptions,
+                                    onSelect = settings::updateVideoQualityCellular,
+                                )
+                            }
+                        }
+                        if (offlineMetered != null) {
+                            MobileCardDivider()
+                            MobileSwitchRow(
+                                title = stringResource(R.string.mobile_offline_allow_metered),
+                                checked = offlineMetered.first,
+                                onCheckedChange = offlineMetered.second,
+                            )
+                        }
+                    }
                 }
-                HorizontalDivider(Modifier.padding(vertical = 4.dp))
-                Text("再生・字幕・コメント", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
-                ToggleRow("ライブ字幕をデフォルトで表示", liveSubtitleDefault == "ON") {
-                    settings.updateLiveSubtitleDefault(if (it) "ON" else "OFF")
-                }
-                ToggleRow("録画字幕をデフォルトで表示", videoSubtitleDefault == "ON") {
-                    settings.updateVideoSubtitleDefault(if (it) "ON" else "OFF")
-                }
-                ToggleRow("コメントをデフォルトで表示", commentDefaultDisplay == "ON") {
-                    settings.updateCommentDefaultDisplay(if (it) "ON" else "OFF")
-                }
-                val modes = BackgroundPlaybackMode.entries.filter { pipSupported || it != BackgroundPlaybackMode.PIP }
-                val current = features.backgroundPlaybackMode.takeIf { it in modes } ?: BackgroundPlaybackMode.OFF
-                OptionMenu(
-                    stringResource(R.string.setting_text_281da7dce794), stringResource(current.labelRes),
-                    modes.map { it.name to stringResource(it.labelRes) },
-                ) { settings.setBackgroundPlaybackMode(BackgroundPlaybackMode.valueOf(it)) }
-                HorizontalDivider(Modifier.padding(vertical = 4.dp))
-                Text("表示・一般", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
-                OptionMenu(
-                    stringResource(R.string.appstrings_settings_item_app_theme), stringResource(theme.label),
-                    themes.map { it.name to stringResource(it.label) }, settings::updateAppTheme,
-                )
-                OptionMenu(
-                    stringResource(R.string.setting_language),
-                    languages.firstOrNull { it.first == language }?.second ?: languages.first().second,
-                    languages,
-                ) { AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(it)) }
             }
-            HorizontalDivider(Modifier.padding(vertical = 4.dp))
-            ListItem(
-                headlineContent = { Text(stringResource(R.string.appstrings_settings_category_app_info)) },
-                supportingContent = { Text("Version ${BuildConfig.VERSION_NAME}") },
-                trailingContent = { Icon(Icons.Outlined.ChevronRight, null) },
-                modifier = Modifier.clickable(onClick = onOpenAbout),
-            )
+
+            // Section 3: Playback, Subtitles & Comments
+            if (!profile.isGuest || Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    MobileSectionLabel(stringResource(R.string.mobile_settings_section_playback))
+                    MobileGroupedCard {
+                        var hasPrevious = false
+                        if (!profile.isGuest) {
+                            MobileSwitchRow(
+                                title = stringResource(R.string.mobile_settings_live_subtitle),
+                                checked = liveSubtitleDefault == "ON",
+                                onCheckedChange = { settings.updateLiveSubtitleDefault(if (it) "ON" else "OFF") },
+                            )
+                            MobileCardDivider()
+                            MobileSwitchRow(
+                                title = stringResource(R.string.mobile_settings_video_subtitle),
+                                checked = videoSubtitleDefault == "ON",
+                                onCheckedChange = { settings.updateVideoSubtitleDefault(if (it) "ON" else "OFF") },
+                            )
+                            MobileCardDivider()
+                            MobileSwitchRow(
+                                title = stringResource(R.string.mobile_settings_comment_default),
+                                checked = commentDefaultDisplay == "ON",
+                                onCheckedChange = { settings.updateCommentDefaultDisplay(if (it) "ON" else "OFF") },
+                            )
+                            MobileCardDivider()
+                            val modes = BackgroundPlaybackMode.entries.filter { pipSupported || it != BackgroundPlaybackMode.PIP }
+                            val currentMode = features.backgroundPlaybackMode.takeIf { it in modes } ?: BackgroundPlaybackMode.OFF
+                            MobileOptionRow(
+                                title = stringResource(R.string.setting_text_281da7dce794),
+                                current = stringResource(currentMode.labelRes),
+                                options = modes.map { it.name to stringResource(it.labelRes) },
+                                onSelect = { settings.setBackgroundPlaybackMode(BackgroundPlaybackMode.valueOf(it)) },
+                            )
+                            hasPrevious = true
+                        }
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                            if (hasPrevious) MobileCardDivider()
+                            var autoExternalTv by remember { mutableStateOf(ExternalDisplayPrefs.isAutoLaunch(context)) }
+                            MobileSwitchRow(
+                                title = stringResource(R.string.mobile_output_auto_launch_setting),
+                                checked = autoExternalTv,
+                                onCheckedChange = { enabled ->
+                                    autoExternalTv = enabled
+                                    ExternalDisplayPrefs.setAutoLaunch(context, enabled)
+                                },
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Section 4: Display & General
+            if (!profile.isGuest) {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    MobileSectionLabel(stringResource(R.string.mobile_settings_section_general))
+                    MobileGroupedCard {
+                        MobileOptionRow(
+                            icon = Icons.Outlined.Palette,
+                            title = stringResource(R.string.appstrings_settings_item_app_theme),
+                            current = stringResource(theme.label),
+                            options = themes.map { it.name to stringResource(it.label) },
+                            onSelect = settings::updateAppTheme,
+                        )
+                        MobileCardDivider()
+                        MobileOptionRow(
+                            icon = Icons.Outlined.Language,
+                            title = stringResource(R.string.setting_language),
+                            current = languages.firstOrNull { it.first == language }?.second ?: languages.first().second,
+                            options = languages,
+                            onSelect = { AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(it)) },
+                        )
+                    }
+                }
+            }
         }
-    }
-    editing?.takeIf { profile.isOwner }?.let { source ->
-        NetworkSourceEditor(settings, source, onDismiss = { editing = null }, onSaved = {
-            editing = null
-            onSaved()
-        })
     }
 }
 
 @Composable
-private fun OptionMenu(
+internal fun MobileSwitchRow(
+    title: String,
+    checked: Boolean,
+    supporting: String? = null,
+    enabled: Boolean = true,
+    onCheckedChange: (Boolean) -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(enabled = enabled) { onCheckedChange(!checked) }
+            .heightIn(min = 54.dp)
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                title,
+                style = MaterialTheme.typography.bodyLarge,
+                color = if (enabled) MaterialTheme.colorScheme.onSurface
+                    else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f),
+            )
+            if (!supporting.isNullOrBlank()) {
+                Text(
+                    supporting,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        Switch(
+            checked = checked,
+            enabled = enabled,
+            onCheckedChange = onCheckedChange,
+        )
+    }
+}
+
+@Composable
+internal fun MobileOptionRow(
     title: String,
     current: String,
     options: List<Pair<String, String>>,
+    icon: ImageVector? = null,
+    enabled: Boolean = true,
     onSelect: (String) -> Unit,
 ) {
     var expanded by remember { mutableStateOf(false) }
     Box {
-        ListItem(
-            headlineContent = { Text(title) },
-            supportingContent = { Text(current) },
-            modifier = Modifier.clickable { expanded = true },
-        )
-        DropdownMenu(expanded, onDismissRequest = { expanded = false }) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(enabled = enabled) { expanded = true }
+                .heightIn(min = 54.dp)
+                .padding(horizontal = 16.dp, vertical = 11.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            if (icon != null) {
+                Icon(
+                    icon,
+                    contentDescription = null,
+                    modifier = Modifier.size(22.dp),
+                    tint = if (enabled) MaterialTheme.colorScheme.onSurfaceVariant
+                        else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
+                )
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    title,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = if (enabled) MaterialTheme.colorScheme.onSurface
+                        else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    current,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Icon(
+                Icons.Outlined.UnfoldMore,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
+            )
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             options.forEach { (key, label) ->
                 DropdownMenuItem(
                     text = { Text(label) },
-                    trailingIcon = { if (label == current) Icon(Icons.Outlined.Check, null) },
-                    onClick = { expanded = false; onSelect(key) },
+                    trailingIcon = {
+                        if (label == current) {
+                            Icon(Icons.Outlined.Check, contentDescription = null)
+                        }
+                    },
+                    onClick = {
+                        expanded = false
+                        onSelect(key)
+                    },
                 )
             }
         }
     }
-}
-
-@Composable
-private fun NetworkSourceEditor(
-    settings: SettingsViewModel,
-    backend: String,
-    onDismiss: () -> Unit,
-    onSaved: () -> Unit,
-) {
-    var sources by remember { mutableStateOf<List<ConnectionSourceSettings>>(emptyList()) }
-    var selected by remember { mutableStateOf(backend) }
-    var error by remember { mutableStateOf<String?>(null) }
-    var saving by remember { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
-    LaunchedEffect(settings) {
-        sources = settings.networkSources()
-        if (sources.none { it.id == selected }) selected = sources.first().id
-    }
-    val source = sources.firstOrNull { it.id == selected }
-    fun change(updated: ConnectionSourceSettings) {
-        sources = sources.map { if (it.id == updated.id) updated else it }
-        error = null
-    }
-    AlertDialog(
-        onDismissRequest = { if (!saving) onDismiss() },
-        title = { Text(stringResource(R.string.appstrings_settings_category_connection)) },
-        text = {
-            if (source == null) CircularProgressIndicator() else Column(
-                Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                OptionMenu(
-                    stringResource(R.string.setting_text_38c8f72777e6), source.label,
-                    sources.map { it.id to it.label },
-                ) { selected = it; error = null }
-                if (source.id == ConnectionSource.KONOMITV.backend && !saving) {
-                    MobileServerDiscovery("HONOMITV") { server ->
-                        change(source.copy(host = server.address, port = server.port.toString()))
-                    }
-                }
-                OutlinedTextField(
-                    source.host, { change(source.copy(host = it)) }, singleLine = true,
-                    enabled = !saving, label = { Text(stringResource(R.string.appstrings_settings_item_address)) },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-                )
-                OutlinedTextField(
-                    source.port, { change(source.copy(port = it)) }, singleLine = true,
-                    enabled = !saving, label = { Text(stringResource(R.string.appstrings_settings_item_port)) },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                )
-                source.httpPort?.let { httpPort ->
-                    OutlinedTextField(
-                        httpPort, { change(source.copy(httpPort = it)) }, singleLine = true, enabled = !saving,
-                        label = { Text("HTTP / HTTPS") },
-                    )
-                }
-                error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-            }
-        },
-        confirmButton = {
-            TextButton(enabled = !saving && source != null && source.host.isNotBlank(), onClick = {
-                if (source != null) scope.launch {
-                    saving = true
-                    try {
-                        settings.saveNetworkSource(source)
-                        onSaved()
-                    } catch (invalid: IllegalArgumentException) {
-                        error = invalid.message
-                    } finally {
-                        saving = false
-                    }
-                }
-            }) { Text(stringResource(R.string.components_save)) }
-        },
-        dismissButton = {
-            TextButton(enabled = !saving, onClick = onDismiss) { Text(stringResource(R.string.components_cancel)) }
-        },
-    )
 }

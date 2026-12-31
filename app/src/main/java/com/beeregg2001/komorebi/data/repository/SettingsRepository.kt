@@ -979,6 +979,10 @@ class SettingsRepository @Inject constructor(
         beforeCommit = beforeCommit,
     )
 
+    suspend fun saveHeaderProfiles(
+        headerProfiles: ConnectionHeaderProfiles,
+    ): ConnectionHeaderProfiles = connectionStore.saveHeaderProfiles(headerProfiles)
+
     suspend fun saveInt(
         key: androidx.datastore.preferences.core.Preferences.Key<Int>,
         value: Int
