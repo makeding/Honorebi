@@ -43,6 +43,7 @@ import com.beeregg2001.komorebi.navigation.PlaybackOpenRequest
 import com.beeregg2001.komorebi.navigation.PlaybackOpenSource
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.merge
+import kotlinx.coroutines.flow.catch
 import com.beeregg2001.komorebi.ui.main.*
 import com.beeregg2001.komorebi.ui.theme.AppTheme
 import com.beeregg2001.komorebi.ui.theme.KomorebiTheme
@@ -149,6 +150,20 @@ private fun MobileContent(
 ) {
     val root = rememberMainRootState()
     val playback = root.playbackState
+    val context = LocalContext.current
+    var musicPages by remember { mutableStateOf<Pair<Long?, MusicQueuePages>?>(null) }
+    val epoch = playback.session.playbackSessionEpoch
+    LaunchedEffect(epoch, musicPages) {
+        val (owner, pages) = musicPages ?: return@LaunchedEffect
+        if (owner == epoch) {
+            pages.catch { error ->
+                root.showToast(error.message ?: context.getString(R.string.jellyfin_music_library_fetch_failed))
+            }.collect { tracks ->
+                if (playback.session.playbackSessionEpoch == owner) playback.session.enqueueJellyfin(tracks, next = false)
+            }
+        }
+        musicPages = null
+    }
     val remoteOpens = remember { MutableSharedFlow<PlaybackOpenRequest>(extraBufferCapacity = 1) }
     var sendTarget by remember { mutableStateOf<PlaybackOpenRequest.Castable?>(null) }
     val receive: (PlaybackOpenRequest) -> Unit = {
@@ -156,7 +171,6 @@ private fun MobileContent(
         remoteOpens.tryEmit(it)
     }
     val capabilities = settings.mobileCapabilities.collectAsStateWithLifecycle(initialValue = null).value ?: return
-    val context = LocalContext.current
     val offline: OfflineDownloadsViewModel = hiltViewModel()
     var pendingNotificationAction by remember { mutableStateOf<(() -> Unit)?>(null) }
     var notificationDenied by remember { mutableStateOf(false) }
@@ -346,7 +360,7 @@ private fun MobileContent(
     // Keep the player outside the responsive layout: resizing only remeasures its Surface.
     val navigation = rememberSaveableStateHolder()
     var revealCatalogue by remember { mutableStateOf(false) }
-    LaunchedEffect(playback.isPlaybackActive) {
+    LaunchedEffect(playback.isPlaybackActive, playback.jellyfinAudioPlayback != null) {
         if (!playback.isPlaybackActive || playback.jellyfinAudioPlayback != null) revealCatalogue = false
     }
     LaunchedEffect(openOfflineDownloadsTick) {
@@ -404,7 +418,9 @@ private fun MobileContent(
                             profile = profile,
                         )
                         page == MobileDestination.ABOUT -> MobileAbout(settings)
-                        page == MobileDestination.LIBRARY -> MobileLibrary(capabilities, settings, profile, playback)
+                        page == MobileDestination.LIBRARY -> MobileLibrary(capabilities, settings, profile, playback) { pages ->
+                            musicPages = playback.session.playbackSessionEpoch to pages
+                        }
                         page == MobileDestination.REMOTE -> MobileRemote(stations = onAir.values.flatten(), openLocal = receive)
                         page == MobileDestination.GUIDE && capabilities.guide -> MobileGuide(
                             onAir.values.flatten(), logos, pinnedIds, capabilities.reservations,

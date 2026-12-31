@@ -38,8 +38,10 @@ import moe.huggy.honorebi.ui.player.PlayerPresentationState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
+internal typealias MusicQueuePages = kotlinx.coroutines.flow.Flow<List<JellyfinVodItem>>
+
 @Composable
-internal fun MobileJellyfin(playback: PlayerPresentationState, vm: JellyfinLibraryViewModel = hiltViewModel()) {
+internal fun MobileJellyfin(playback: PlayerPresentationState, onQueuePages: (MusicQueuePages) -> Unit, vm: JellyfinLibraryViewModel = hiltViewModel()) {
     val modes by vm.availableModes.collectAsStateWithLifecycle()
     val mode by vm.mode.collectAsStateWithLifecycle()
     val filters by vm.modeFilters.collectAsStateWithLifecycle()
@@ -73,7 +75,7 @@ internal fun MobileJellyfin(playback: PlayerPresentationState, vm: JellyfinLibra
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var message by remember { mutableStateOf<String?>(null) }
-    var selected by remember { mutableStateOf<JellyfinVodItem?>(null) }
+    var selected by remember(config) { mutableStateOf<JellyfinVodItem?>(null) }
     val current = album ?: playlist ?: artist ?: series
     val music = mode == JellyfinLibraryMode.MUSIC
     val hub = music && category == null && current == null && activeQuery.isBlank()
@@ -128,17 +130,9 @@ internal fun MobileJellyfin(playback: PlayerPresentationState, vm: JellyfinLibra
                     artist != null -> JellyfinAudioOrigin.LIBRARY_ARTIST
                     else -> JellyfinAudioOrigin.LIBRARY_TRACKS
                 }
-                if (current == null && !hub && music && data.size < total) {
-                    scope.launch {
-                        try {
-                            playback.enterJellyfinAudio(vm.completeMusicQueue(), start, origin = origin)
-                        } catch (cancelled: CancellationException) {
-                            throw cancelled
-                        } catch (failure: Exception) {
-                            message = failure.message ?: context.getString(R.string.jellyfin_music_library_fetch_failed)
-                        }
-                    }
-                } else playback.enterJellyfinAudio(displayed.filter { it.isAudio }, start, origin = origin)
+                val pages = if (current == null && !hub && music && data.size < total) vm.remainingMusicPages() else null
+                playback.enterJellyfinAudio(displayed.filter { it.isAudio }, start, origin = origin)
+                if (pages != null) onQueuePages(pages)
             }
             else -> {
                 val active = playback.jellyfinPlayback
@@ -266,7 +260,13 @@ internal fun MobileJellyfin(playback: PlayerPresentationState, vm: JellyfinLibra
                 if (currentId == item.id) playback.exitMiniPlayer()
                 else playback.enterJellyfin(item, if (item.isEpisode) episodes else emptyList())
             }) { Text(stringResource(if (item.playbackPositionMs > 0) R.string.mobile_resume else R.string.video_play)) }
-            Text(item.overview)
+            if (item.playbackPositionMs > 0L) {
+                OutlinedButton(onClick = {
+                    selected = null
+                    playback.enterJellyfin(item, if (item.isEpisode) episodes else emptyList(), initialPositionMs = 0L)
+                }) { Text(stringResource(R.string.video_play_from_start)) }
+            }
+            if (item.overview.isNotBlank()) Text(item.overview)
         }
     }
 }

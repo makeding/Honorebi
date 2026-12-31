@@ -44,9 +44,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -62,14 +64,27 @@ internal class MobileRefreshAction(
 )
 
 internal class MobileSearchAction(
-    val owner: Any,
     val active: Boolean,
-    val query: String,
-    val onQueryChange: (String) -> Unit,
+    query: String,
+    private val onQueryChange: (String) -> Unit,
     val onSubmit: (String) -> Unit,
     val onOpen: () -> Unit,
     val onClose: () -> Unit,
-)
+) {
+    var input by mutableStateOf(TextFieldValue(query, TextRange(query.length)))
+        private set
+
+    fun edit(value: TextFieldValue) {
+        val changed = value.text != input.text
+        // Keep IME composition and selection synchronous, even when the page uses a StateFlow.
+        input = value
+        if (changed) onQueryChange(value.text)
+    }
+
+    fun syncQuery(query: String) {
+        if (query != input.text) input = TextFieldValue(query, TextRange(query.length))
+    }
+}
 
 internal class MobileTopBarActions {
     var refresh by mutableStateOf<MobileRefreshAction?>(null)
@@ -89,8 +104,8 @@ internal class MobileTopBarActions {
         search = action
     }
 
-    fun clearSearch(owner: Any) {
-        if (search?.owner === owner) search = null
+    fun clearSearch(action: MobileSearchAction) {
+        if (search === action) search = null
     }
 }
 
@@ -120,26 +135,24 @@ internal fun RegisterMobileSearch(
     onClose: () -> Unit,
 ) {
     val actions = LocalMobileTopBarActions.current ?: return
-    val owner = remember { Any() }
     val latestQueryChange by rememberUpdatedState(onQueryChange)
     val latestSubmit by rememberUpdatedState(onSubmit)
     val latestOpen by rememberUpdatedState(onOpen)
     val latestClose by rememberUpdatedState(onClose)
-    LaunchedEffect(actions, owner, active, query) {
-        actions.registerSearch(
-            MobileSearchAction(
-                owner = owner,
-                active = active,
-                query = query,
-                onQueryChange = { latestQueryChange(it) },
-                onSubmit = { latestSubmit(it) },
-                onOpen = { latestOpen() },
-                onClose = { latestClose() },
-            )
+    val action = remember(active) {
+        MobileSearchAction(
+            active = active,
+            query = query,
+            onQueryChange = { latestQueryChange(it) },
+            onSubmit = { latestSubmit(it) },
+            onOpen = { latestOpen() },
+            onClose = { latestClose() },
         )
     }
-    DisposableEffect(actions, owner) {
-        onDispose { actions.clearSearch(owner) }
+    LaunchedEffect(action, query) { action.syncQuery(query) }
+    DisposableEffect(actions, action) {
+        actions.registerSearch(action)
+        onDispose { actions.clearSearch(action) }
     }
 }
 
@@ -244,7 +257,7 @@ internal fun MobileScaffold(
                 val searchAction = topBarActions.search
                 if (searchAction != null && searchAction.active) {
                     val focusRequester = remember { FocusRequester() }
-                    LaunchedEffect(searchAction.owner) {
+                    LaunchedEffect(searchAction) {
                         runCatching { focusRequester.requestFocus() }
                     }
                     BackHandler { searchAction.onClose() }
@@ -264,7 +277,7 @@ internal fun MobileScaffold(
                                     modifier = Modifier.weight(1f).padding(horizontal = 4.dp),
                                     contentAlignment = Alignment.CenterStart,
                                 ) {
-                                    if (searchAction.query.isEmpty()) {
+                                    if (searchAction.input.text.isEmpty()) {
                                         Text(
                                             stringResource(R.string.mobile_search),
                                             style = MaterialTheme.typography.bodyLarge,
@@ -272,8 +285,8 @@ internal fun MobileScaffold(
                                         )
                                     }
                                     BasicTextField(
-                                        value = searchAction.query,
-                                        onValueChange = searchAction.onQueryChange,
+                                        value = searchAction.input,
+                                        onValueChange = searchAction::edit,
                                         singleLine = true,
                                         textStyle = TextStyle(
                                             color = MaterialTheme.colorScheme.onSurface,
@@ -281,13 +294,13 @@ internal fun MobileScaffold(
                                         ),
                                         cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                                        keyboardActions = KeyboardActions(onSearch = { searchAction.onSubmit(searchAction.query) }),
+                                        keyboardActions = KeyboardActions(onSearch = { searchAction.onSubmit(searchAction.input.text) }),
                                         modifier = Modifier.fillMaxWidth().focusRequester(focusRequester),
                                     )
                                 }
                                 IconButton(
                                     onClick = {
-                                        if (searchAction.query.isNotEmpty()) searchAction.onQueryChange("")
+                                        if (searchAction.input.text.isNotEmpty()) searchAction.edit(TextFieldValue())
                                         else searchAction.onClose()
                                     },
                                 ) {

@@ -17,6 +17,8 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -669,20 +671,29 @@ class JellyfinLibraryViewModel @Inject constructor(
         }
     }
 
-    suspend fun completeMusicQueue(): List<JellyfinVodItem> {
-        val config = ensureConfig()
+    /** Capture the tapped list before navigation changes its filters or sort order. */
+    fun remainingMusicPages(): Flow<List<JellyfinVodItem>> {
+        val config = _serverConfig.value
         val filter = currentFilter()
         val category = _activeMusicCategory.value ?: JellyfinMusicCategory.TRACKS
         val search = _activeSearchQuery.value.takeIf { it.isNotBlank() }
-        val items = _items.value.toMutableList()
-        var total = _totalCount.value
-        while (items.size < total) {
-            val page = loadMusicCategoryPage(config, filter, category, search, items.size).getOrThrow()
-            if (page.items.isEmpty()) break
-            items.addAll(page.items)
-            total = page.totalRecordCount
+        val sort = _sortBy.value.apiSortBy
+        val order = _sortOrder.value.apiSortOrder
+        val loaded = _items.value.size
+        val count = _totalCount.value
+        return flow {
+            var offset = loaded
+            var total = count
+            while (offset < total && config == _serverConfig.value) {
+                val page = loadMusicCategoryPage(
+                    config, filter, category, search, offset, limit = 500, sort = sort, order = order,
+                ).getOrThrow()
+                if (page.items.isEmpty() || config != _serverConfig.value) break
+                emit(page.items.filter { it.isAudio })
+                offset += page.items.size
+                total = page.totalRecordCount
+            }
         }
-        return items.filter { it.isAudio }
     }
 
     fun loadMore() {
@@ -1220,13 +1231,15 @@ class JellyfinLibraryViewModel @Inject constructor(
         search: String?,
         startIndex: Int,
         limit: Int = PAGE_SIZE,
+        sort: String = _sortBy.value.apiSortBy,
+        order: String = _sortOrder.value.apiSortOrder,
     ) = when (category) {
         JellyfinMusicCategory.ALBUMS -> jellyfinRepository.getMusicAlbums(
             config = config,
             parentId = resolveMusicParentId(filter, category),
             searchTerm = search,
-            sortBy = _sortBy.value.apiSortBy,
-            sortOrder = _sortOrder.value.apiSortOrder,
+            sortBy = sort,
+            sortOrder = order,
             startIndex = startIndex,
             limit = limit,
         )
@@ -1234,8 +1247,8 @@ class JellyfinLibraryViewModel @Inject constructor(
             config = config,
             parentId = resolveMusicParentId(filter, category),
             searchTerm = search,
-            sortBy = _sortBy.value.apiSortBy,
-            sortOrder = _sortOrder.value.apiSortOrder,
+            sortBy = sort,
+            sortOrder = order,
             startIndex = startIndex,
             limit = limit,
         )
@@ -1243,8 +1256,8 @@ class JellyfinLibraryViewModel @Inject constructor(
             config = config,
             parentId = resolveMusicParentId(filter, category),
             searchTerm = search,
-            sortBy = _sortBy.value.apiSortBy,
-            sortOrder = _sortOrder.value.apiSortOrder,
+            sortBy = sort,
+            sortOrder = order,
             startIndex = startIndex,
             limit = limit,
         )
@@ -1253,8 +1266,8 @@ class JellyfinLibraryViewModel @Inject constructor(
             parentId = resolveMusicParentId(filter, category),
             favoritesOnly = true,
             searchTerm = search,
-            sortBy = _sortBy.value.apiSortBy,
-            sortOrder = _sortOrder.value.apiSortOrder,
+            sortBy = sort,
+            sortOrder = order,
             startIndex = startIndex,
             limit = limit,
         )
@@ -1263,8 +1276,8 @@ class JellyfinLibraryViewModel @Inject constructor(
                 parentId = resolveMusicParentId(filter, category),
                 favoritesOnly = true,
                 searchTerm = search,
-                sortBy = _sortBy.value.apiSortBy,
-                sortOrder = _sortOrder.value.apiSortOrder,
+                sortBy = sort,
+                sortOrder = order,
                 startIndex = startIndex,
                 limit = limit,
             )
@@ -1272,8 +1285,8 @@ class JellyfinLibraryViewModel @Inject constructor(
                 config = config,
                 parentId = resolveMusicParentId(filter, category),
                 searchTerm = search,
-                sortBy = _sortBy.value.apiSortBy,
-                sortOrder = _sortOrder.value.apiSortOrder,
+                sortBy = sort,
+                sortOrder = order,
                 startIndex = startIndex,
                 limit = limit,
             )
