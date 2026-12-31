@@ -85,6 +85,20 @@ class NativeCaptionRenderingDeviceTest {
         } finally { output.recycle() }
     }
 
+    @Test fun emptySegmentBodyClearsPreviousCaption() = withDecoder { handle ->
+        fun segment(xml: ByteArray, pts: Long) = native.decodeB62Captions(
+            handle, xml, pts, 1, 15, Long.MIN_VALUE, 0L,
+            intArrayOf(), intArrayOf(), emptyArray(), false,
+        ).toList()
+        val visible = segment(document("""<p region="text" tts:fontSize="36px">Test</p>"""), 1000L)
+        assertTrue(visible.any { it.images.isNotEmpty() })
+        val clear = segment(document("<p><span/></p>"), 2000L)
+        assertEquals(1, clear.size)
+        assertEquals(2000L, clear.single().ptsMs)
+        assertTrue(clear.single().clearScreen)
+        assertTrue(clear.single().images.isEmpty())
+    }
+
     @Test fun imageOnlyPngAndSvgKeepTimingAlphaAndClearGaps() {
         for (type in listOf(NativeCaptionCue.TYPE_CAPTION, NativeCaptionCue.TYPE_SUPERIMPOSE)) {
             withDecoder(type) { handle ->
