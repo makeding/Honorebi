@@ -13,6 +13,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import android.net.Uri
 import android.Manifest
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
@@ -182,14 +183,19 @@ private fun MobileContent(
     val offline: OfflineDownloadsViewModel = hiltViewModel()
     var pendingNotificationAction by remember { mutableStateOf<(() -> Unit)?>(null) }
     var notificationDenied by remember { mutableStateOf(false) }
+    val notificationPrefs = remember(context) {
+        context.getSharedPreferences("notification_permission", Context.MODE_PRIVATE)
+    }
     val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        pendingNotificationAction?.invoke()
+        val download = pendingNotificationAction
         pendingNotificationAction = null
-        if (!granted) notificationDenied = true
+        download?.invoke()
+        if (!granted && download != null) notificationDenied = true
     }
     fun withDownloadNotification(action: () -> Unit) {
         if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
             pendingNotificationAction = action
+            notificationPrefs.edit().putBoolean("requested", true).apply()
             notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
         } else action()
     }
@@ -424,6 +430,16 @@ private fun MobileContent(
     ) {
     Box(Modifier.fillMaxSize()) {
         val linkState by settings.honoLink.state.collectAsStateWithLifecycle()
+        LaunchedEffect(linkState, wake.isAwake, isInOsPip) {
+            if (Build.VERSION.SDK_INT >= 33 && wake.isAwake && !isInOsPip && linkState == LinkState.Connected &&
+                !notificationPrefs.getBoolean("requested", false)
+            ) {
+                notificationPrefs.edit().putBoolean("requested", true).apply()
+                if (ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                    notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                }
+            }
+        }
         if (!isInOsPip && showInitialSetup) {
             KeepScreenOnWhileLoading(linkState == LinkState.Connecting)
             MobileInitialSetupScreen(
