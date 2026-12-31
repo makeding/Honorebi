@@ -211,6 +211,11 @@ internal fun MobilePlayerControls(
     var radialSelectedIndex by remember(player, mode.fullScreen) { mutableIntStateOf(-1) }
     var radialAimedChannel by remember(player, mode.fullScreen) { mutableStateOf<MobileQuickChannel?>(null) }
     val menuOpen = mode.settingsHost.isOpen
+    val remoteOpen = menuOpen && mode.settingsHost.subPage == MobileSettingsSubPage.DATA_BROADCASTING
+    // リモコンはプレイヤーと並べて使う。画面回転時も映像側の操作表示だけを閉じる。
+    LaunchedEffect(remoteOpen, mode.fullScreen) {
+        if (remoteOpen) visible = false
+    }
     val currentScreenLocked by rememberUpdatedState(screenLocked)
     LaunchedEffect(mode.fullScreen, mode.mini) {
         if (!mode.fullScreen || mode.mini) {
@@ -246,7 +251,10 @@ internal fun MobilePlayerControls(
         }
     }
     fun openSettings() {
-        if (mode.mini) {
+        if (remoteOpen) {
+            mode.settingsHost.subPage = MobileSettingsSubPage.MAIN
+            visible = false
+        } else if (mode.mini) {
             mode.expand()
             mode.settingsHost.isOpen = true
         } else {
@@ -329,8 +337,9 @@ internal fun MobilePlayerControls(
     val currentEdgeRight by rememberUpdatedState(edgeRightPx)
     val currentEdgeTop by rememberUpdatedState(edgeTopPx)
     val currentEdgeBottom by rememberUpdatedState(edgeBottomPx)
-    LaunchedEffect(visible, playing, buffering, dragging, menuOpen, radialOpen, interaction, mode.mini, mode.fullScreen) {
-        if (visible && playing && !buffering && !dragging && !menuOpen && !radialOpen) {
+    val keepControlsVisible = menuOpen && !remoteOpen
+    LaunchedEffect(visible, playing, buffering, dragging, keepControlsVisible, radialOpen, interaction, mode.mini, mode.fullScreen) {
+        if (visible && playing && !buffering && !dragging && !keepControlsVisible && !radialOpen) {
             delay(3000)
             visible = false
         }

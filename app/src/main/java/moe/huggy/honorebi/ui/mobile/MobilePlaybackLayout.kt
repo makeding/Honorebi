@@ -766,14 +766,13 @@ internal fun MobilePlaybackLayout(
                     }
                 }
             }
-            if (drawerOpen) {
+            if (drawerOpen && !remoteOpen) {
                 Box(
                     Modifier
                         .fillMaxSize()
                         .zIndex(20f)
-                        .pointerInput(remoteOpen) {
-                            // リモコン操作中の映像タップはパネルを開いたまま受け止める。
-                            detectTapGestures { if (!remoteOpen) settingsHost.close() }
+                        .pointerInput(Unit) {
+                            detectTapGestures { settingsHost.close() }
                         }
                 )
             }
