@@ -857,23 +857,67 @@ private fun JellyfinPlayerContent(
         }
 
         if (mobile != null) {
-            val (audioOptions, currentAudioLabel) = moe.huggy.honorebi.ui.mobile.rememberMobileAudioTrackOptions(player)
-            val subtitleOptions = textGroups.mapIndexed { index, group ->
-                val format = group.mediaTrackGroup.getFormat(0)
-                val label = format.label ?: format.language ?: (index + 1).toString()
+            mobile.watch.JellyfinFeed(
+                item = item,
+                episodes = episodes,
+                serverConfig = serverConfig,
+                imageUrl = jellyfinPlayerViewModel::getImageUrl,
+                onSelectEpisode = { target -> onSwitchEpisode(target, false) },
+                onNextEpisode = nextEpisode?.let { playNextEpisodeNow },
+            )
+            val audioOptions = audioGroups.mapIndexed { index, group ->
+                val label = resolveAudioLabel(context, group, index, playbackInfo)
                 moe.huggy.honorebi.ui.mobile.MobileSettingsOption(
-                    id = "jf_sub_$index",
+                    id = "jf_audio_$index",
                     label = label,
-                    selected = state.isSubtitleEnabled && group.isSelected,
+                    selected = group.isSelected,
                     onSelect = {
-                        subtitleCues = emptyList()
-                        state.isSubtitleEnabled = true
                         player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
-                            .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
                             .setOverrideForType(TrackSelectionOverride(group.mediaTrackGroup, 0)).build()
                     },
                 )
             }
+            val currentAudioLabel = audioOptions.firstOrNull { it.selected }?.label ?: audioOptions.firstOrNull()?.label
+            val subtitleOptions = buildList {
+                if (textGroups.isNotEmpty()) {
+                    add(
+                        moe.huggy.honorebi.ui.mobile.MobileSettingsOption(
+                            id = "jf_sub_off",
+                            label = stringResource(R.string.player_sleep_timer_off),
+                            selected = !state.isSubtitleEnabled,
+                            onSelect = {
+                                state.isSubtitleEnabled = false
+                                subtitleCues = emptyList()
+                                player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+                                    .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true).build()
+                            },
+                        ),
+                    )
+                }
+                textGroups.forEachIndexed { index, group ->
+                    val format = group.mediaTrackGroup.getFormat(0)
+                    val label = format.label?.takeIf { it.isNotBlank() }
+                        ?: playbackInfo?.subtitleStreams?.getOrNull(index)?.displayTitle
+                        ?: format.language?.takeIf { it.isNotBlank() && it != C.LANGUAGE_UNDETERMINED }
+                        ?: context.getString(R.string.smb_player_embedded_subtitle, index + 1)
+                    add(
+                        moe.huggy.honorebi.ui.mobile.MobileSettingsOption(
+                            id = "jf_sub_$index",
+                            label = label,
+                            selected = state.isSubtitleEnabled && group.isSelected,
+                            onSelect = {
+                                subtitleCues = emptyList()
+                                state.isSubtitleEnabled = true
+                                player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+                                    .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
+                                    .setOverrideForType(TrackSelectionOverride(group.mediaTrackGroup, 0)).build()
+                            },
+                        ),
+                    )
+                }
+            }
+            val activeSubtitleLabel = subtitleOptions.firstOrNull { it.selected }?.label
+                ?: stringResource(R.string.player_sleep_timer_off)
             moe.huggy.honorebi.ui.mobile.MobilePlayerControls(
                 mode = mobile, player = player, title = displayTitle, buffering = isResolving || isBuffering,
                 failure = activeError, retry = {
@@ -888,15 +932,38 @@ private fun JellyfinPlayerContent(
                 },
                 subtitles = state.isSubtitleEnabled, toggleSubtitles = toggleSubtitleTrack,
                 durationMs = durationMs, position = { currentPositionMs(player, positionMs) },
-                seek = { player.seekTo(it) },
+                seek = { target ->
+                    val clamped = if (durationMs > 0L) target.coerceIn(0L, durationMs) else target.coerceAtLeast(0L)
+                    positionMs = clamped
+                    player.seekTo(clamped)
+                },
                 settings = moe.huggy.honorebi.ui.mobile.MobilePlayerSettingsConfig(
                     audioOptions = audioOptions,
                     currentAudioLabel = currentAudioLabel,
                     subtitleOptions = subtitleOptions,
-                    currentSubtitleLabel = subtitleOptions.firstOrNull { it.selected }?.label,
+                    currentSubtitleLabel = activeSubtitleLabel,
+                    subtitleStyleLabel = stringResource(smbSubtitleStyle.label),
+                    onSubtitleStyleCycle = {
+                        val next = smbSubtitleStyle.next()
+                        settingsViewModel.updateSmbSubtitleStyle(next.key)
+                    },
+                    subtitleSizeLabel = stringResource(smbSubtitleSize.label),
+                    onSubtitleSizeCycle = {
+                        val next = smbSubtitleSize.next()
+                        settingsViewModel.updateSmbSubtitleSize(next.key)
+                    },
                     crop = state.crop,
                     onPiP = onPiPRequested,
+                    onNextEpisode = nextEpisode?.let { playNextEpisodeNow },
                 ),
+            )
+            moe.huggy.honorebi.ui.mobile.MobileNextEpisodeBanner(
+                visible = showNextEpisodeCountdown && !mobile.mini && !mobile.osPip,
+                title = nextEpisodeTitle,
+                progress = nextEpisodeCountdownProgress,
+                onPlayNow = playNextEpisodeNow,
+                onCancel = cancelNextEpisodeCountdown,
+                modifier = Modifier.align(Alignment.BottomEnd),
             )
             return@Box
         }

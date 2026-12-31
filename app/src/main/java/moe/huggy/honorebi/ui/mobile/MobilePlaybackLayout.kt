@@ -331,7 +331,15 @@ internal fun MobilePlaybackLayout(
 
         val videoHeight = minOf(height, width * 9 / 16)
         val fontSize = (videoHeight * .065f).coerceIn(7.dp, 26.dp)
-        val fullscreenSeriesOptions = remember(target, watch.series, playback.returnState.lastPlayedJellyfinItemId, timeFormat) {
+        val fullscreenSeriesOptions = remember(
+            target,
+            watch.series,
+            watch.jellyfinItem,
+            watch.jellyfinEpisodes,
+            watch.smbSections,
+            playback.returnState.lastPlayedJellyfinItemId,
+            timeFormat,
+        ) {
             when (target) {
                 is PlaybackTarget.Recorded -> {
                     val rec = target.program
@@ -352,18 +360,46 @@ internal fun MobilePlaybackLayout(
                     } else emptyList()
                 }
                 is PlaybackTarget.Jellyfin -> {
-                    val currentId = playback.returnState.lastPlayedJellyfinItemId ?: target.item.id
-                    if (target.episodes.size > 1) {
-                        target.episodes.map { ep ->
+                    val episodes = watch.jellyfinEpisodes.ifEmpty { target.episodes }
+                    val currentId = watch.jellyfinItem?.id ?: playback.returnState.lastPlayedJellyfinItemId ?: target.item.id
+                    if (episodes.size > 1) {
+                        episodes.map { ep ->
+                            val epLabel = buildString {
+                                if (ep.parentIndexNumber != null && episodes.mapNotNull { it.parentIndexNumber }.distinct().size > 1) {
+                                    append("S").append(ep.parentIndexNumber).append(" ")
+                                }
+                                ep.indexNumber?.let { append("#$it ") }
+                                append(ep.name)
+                            }
                             MobileSettingsOption(
                                 id = "jf_${ep.id}",
-                                label = ep.indexNumber?.let { "#$it ${ep.name}" } ?: ep.name,
+                                label = epLabel,
                                 subtitle = (ep.durationMs / 60_000L).takeIf { it > 0 }?.let { "${it}分" },
                                 selected = ep.id == currentId,
-                                onSelect = { if (ep.id != currentId) playback.enterJellyfin(ep, target.episodes) },
+                                onSelect = {
+                                    if (ep.id != currentId) {
+                                        watch.onSelectJellyfinEpisode?.invoke(ep)
+                                            ?: playback.enterJellyfin(ep, episodes)
+                                    }
+                                },
                             )
                         }
                     } else emptyList()
+                }
+                is PlaybackTarget.Smb -> {
+                    val multiSeason = watch.smbSections.size > 1
+                    val allItems = watch.smbSections.flatMap { section ->
+                        section.items.map { ep ->
+                            MobileSettingsOption(
+                                id = "smb_${ep.id}",
+                                label = ep.title,
+                                subtitle = if (multiSeason) section.title else ep.subtitle.takeIf { it.isNotBlank() },
+                                selected = ep.isCurrent,
+                                onSelect = ep.onSelect,
+                            )
+                        }
+                    }
+                    if (allItems.size > 1) allItems else emptyList()
                 }
                 else -> emptyList()
             }
@@ -374,7 +410,19 @@ internal fun MobilePlaybackLayout(
                 settingsHost.config = existing.copy(seriesOptions = fullscreenSeriesOptions)
             }
         }
-        val quickChannelGroups = remember(target, channel?.id, grouped, logos, pinnedIds, watch.series, playback.returnState.lastPlayedJellyfinItemId, timeFormat) {
+        val quickChannelGroups = remember(
+            target,
+            channel?.id,
+            grouped,
+            logos,
+            pinnedIds,
+            watch.series,
+            watch.jellyfinItem,
+            watch.jellyfinEpisodes,
+            watch.smbSections,
+            playback.returnState.lastPlayedJellyfinItemId,
+            timeFormat,
+        ) {
             val active = channel
             if (active != null) {
                 val nowMs = Instant.now().toEpochMilli()
@@ -449,8 +497,8 @@ internal fun MobilePlaybackLayout(
                     )
                 }
                 is PlaybackTarget.Jellyfin -> {
-                    val currentId = playback.returnState.lastPlayedJellyfinItemId ?: target.item.id
-                    val all = target.episodes
+                    val all = watch.jellyfinEpisodes.ifEmpty { target.episodes }
+                    val currentId = watch.jellyfinItem?.id ?: playback.returnState.lastPlayedJellyfinItemId ?: target.item.id
                     val curIdx = all.indexOfFirst { it.id == currentId }.coerceAtLeast(0)
                     val window = if (all.size <= 14) {
                         all
@@ -477,7 +525,43 @@ internal fun MobilePlaybackLayout(
                                     programTitle = ep.name,
                                     timeRange = if (durMin > 0) "${durMin}分" else "",
                                     progress = ep.progressFraction?.takeIf { it > 0f },
-                                    onSelect = { if (ep.id != currentId) playback.enterJellyfin(ep, target.episodes) },
+                                    onSelect = {
+                                        if (ep.id != currentId) {
+                                            watch.onSelectJellyfinEpisode?.invoke(ep)
+                                                ?: playback.enterJellyfin(ep, all)
+                                        }
+                                    },
+                                )
+                            },
+                        ),
+                    )
+                }
+                is PlaybackTarget.Smb -> {
+                    val all = watch.smbSections.flatMap { it.items }
+                    val curIdx = all.indexOfFirst { it.isCurrent }.coerceAtLeast(0)
+                    val window = if (all.size <= 14) {
+                        all
+                    } else {
+                        val start = (curIdx - 7).coerceIn(0, (all.size - 14).coerceAtLeast(0))
+                        all.subList(start, (start + 14).coerceAtMost(all.size))
+                    }
+                    if (window.size <= 1) emptyList()
+                    else listOf(
+                        MobileQuickChannelGroup(
+                            name = "",
+                            isEpisodeGroup = true,
+                            channels = window.mapIndexed { idx, ep ->
+                                val label = "#${idx + 1}"
+                                MobileQuickChannel(
+                                    id = "smb_${ep.id}",
+                                    name = label,
+                                    channelNumber = label,
+                                    logoUrl = "",
+                                    isIptv = false,
+                                    isEpisode = true,
+                                    isCurrent = ep.isCurrent,
+                                    programTitle = ep.title,
+                                    onSelect = ep.onSelect,
                                 )
                             },
                         ),

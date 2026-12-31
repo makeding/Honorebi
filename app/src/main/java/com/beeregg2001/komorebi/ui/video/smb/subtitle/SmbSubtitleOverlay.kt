@@ -4,6 +4,7 @@ import android.view.accessibility.CaptioningManager
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -36,6 +37,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Text
+import moe.huggy.honorebi.ui.mobile.LocalMobilePlayer
 import kotlin.math.roundToInt
 
 private val VERTICAL_ROTATE_CHARS = setOf(
@@ -109,6 +111,8 @@ fun SmbSubtitleOverlay(
     modifier: Modifier = Modifier,
 ) {
     if (!visible) return
+    val mobile = LocalMobilePlayer.current
+    if (mobile?.mini == true) return
 
     val activeCues = if (isEmbeddedSelected) {
         embeddedCueTexts.map {
@@ -123,7 +127,7 @@ fun SmbSubtitleOverlay(
     val systemStyle = if (subtitleStyle == SmbSubtitleStyle.SYSTEM) rememberSystemCaptionStyle() else null
     val density = LocalDensity.current
     val obstacleTopPx = avoidanceObstacles.minOfOrNull { it.top }
-    val bottomLiftDp = if (obstacleTopPx != null && avoidanceProgress > 0f) {
+    val bottomLiftDp = if (mobile == null && obstacleTopPx != null && avoidanceProgress > 0f) {
         with(density) {
             val liftPx = (1080f - obstacleTopPx).coerceAtLeast(0f) * avoidanceProgress
             liftPx.toDp().coerceIn(0.dp, 180.dp)
@@ -137,7 +141,12 @@ fun SmbSubtitleOverlay(
     }
     val cuesByCell = gridCues.groupBy { it.verticalAlign to it.horizontalAlign }
 
-    Box(modifier = modifier.fillMaxSize()) {
+    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+        val viewportScale = if (mobile != null) {
+            (maxHeight.value / 540f).coerceIn(0.42f, 1f)
+        } else {
+            1f
+        }
         // Standard 3x3 alignment grid
         cuesByCell.forEach { (cell, cellCues) ->
             val (vAlign, hAlign) = cell
@@ -163,17 +172,20 @@ fun SmbSubtitleOverlay(
                 SmbSubtitleHorizontalAlign.CENTER -> Alignment.CenterHorizontally
                 SmbSubtitleHorizontalAlign.RIGHT -> Alignment.End
             }
-            val baseBottomPadding = if (subtitleStyle == SmbSubtitleStyle.ARIB) 48.dp else 36.dp
+            val baseBottomPadding = (if (subtitleStyle == SmbSubtitleStyle.ARIB) 48f else 36f) * viewportScale
+            val topPadding = (36f * viewportScale).dp
+            val horizontalPadding = (48f * viewportScale).dp
             val cellPadding = when (vAlign) {
-                SmbSubtitleVerticalAlign.TOP -> Modifier.padding(top = 36.dp, start = 48.dp, end = 48.dp)
-                SmbSubtitleVerticalAlign.MIDDLE -> Modifier.padding(horizontal = 48.dp)
-                SmbSubtitleVerticalAlign.BOTTOM -> Modifier.padding(bottom = baseBottomPadding + bottomLiftDp, start = 48.dp, end = 48.dp)
+                SmbSubtitleVerticalAlign.TOP -> Modifier.padding(top = topPadding, start = horizontalPadding, end = horizontalPadding)
+                SmbSubtitleVerticalAlign.MIDDLE -> Modifier.padding(horizontal = horizontalPadding)
+                SmbSubtitleVerticalAlign.BOTTOM -> Modifier.padding(bottom = baseBottomPadding.dp + bottomLiftDp, start = horizontalPadding, end = horizontalPadding)
             }
             SubtitleCueStack(
                 cues = cellCues,
                 subtitleStyle = subtitleStyle,
                 subtitleSize = subtitleSize,
                 systemStyle = systemStyle,
+                viewportScale = viewportScale,
                 horizontalAlignment = columnAlign,
                 modifier = Modifier
                     .align(boxAlignment)
@@ -211,6 +223,7 @@ fun SmbSubtitleOverlay(
                     subtitleStyle = subtitleStyle,
                     subtitleSize = subtitleSize,
                     systemStyle = systemStyle,
+                    viewportScale = viewportScale,
                 )
             }
         }
@@ -223,6 +236,7 @@ private fun SubtitleCueStack(
     subtitleStyle: SmbSubtitleStyle,
     subtitleSize: SmbSubtitleSize,
     systemStyle: ResolvedSystemCaptionStyle?,
+    viewportScale: Float = 1f,
     horizontalAlignment: Alignment.Horizontal = Alignment.CenterHorizontally,
     modifier: Modifier = Modifier,
 ) {
@@ -237,6 +251,7 @@ private fun SubtitleCueStack(
                 subtitleStyle = subtitleStyle,
                 subtitleSize = subtitleSize,
                 systemStyle = systemStyle,
+                viewportScale = viewportScale,
             )
         }
     }
@@ -248,6 +263,7 @@ private fun SubtitleCueItem(
     subtitleStyle: SmbSubtitleStyle,
     subtitleSize: SmbSubtitleSize,
     systemStyle: ResolvedSystemCaptionStyle?,
+    viewportScale: Float = 1f,
 ) {
     val primaryColor = cue.primaryColorArgb?.let(::Color) ?: Color.White
     val outlineColor = cue.outlineColorArgb?.let(::Color) ?: Color.Black
@@ -256,7 +272,7 @@ private fun SubtitleCueItem(
     } else {
         1f
     }
-    val effectiveScale = sysScale * subtitleStyle.fontScale * cue.fontScale
+    val effectiveScale = sysScale * subtitleStyle.fontScale * cue.fontScale * viewportScale
     val textAlign = when (cue.horizontalAlign) {
         SmbSubtitleHorizontalAlign.LEFT -> TextAlign.Start
         SmbSubtitleHorizontalAlign.CENTER -> TextAlign.Center

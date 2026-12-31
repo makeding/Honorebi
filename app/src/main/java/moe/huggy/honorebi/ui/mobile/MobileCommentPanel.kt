@@ -36,10 +36,15 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.beeregg2001.komorebi.R
+import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinServerConfig
+import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinVodItem
 import com.beeregg2001.komorebi.data.model.ArchivedComment
+import com.beeregg2001.komorebi.data.model.ChapterInfo
 import com.beeregg2001.komorebi.data.model.RecordedProgram
+import com.beeregg2001.komorebi.data.smb.SmbItem
 import com.beeregg2001.komorebi.media.live.LiveChannelSessionToken
 import com.beeregg2001.komorebi.media.live.LiveComment
+import com.beeregg2001.komorebi.ui.video.player.QuickSwitchSection
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.launch
@@ -95,6 +100,32 @@ internal class MobileWatchState {
         private set
     var postComment: (suspend (text: String, color: String, position: String, size: String) -> Result<Unit>)? by mutableStateOf(null)
         private set
+    var jellyfinItem by mutableStateOf<JellyfinVodItem?>(null)
+        private set
+    var jellyfinEpisodes by mutableStateOf<List<JellyfinVodItem>>(emptyList())
+        private set
+    var jellyfinServerConfig by mutableStateOf<JellyfinServerConfig?>(null)
+        private set
+    var jellyfinImageUrl: ((itemId: String, imageType: String, maxWidth: Int, maxHeight: Int) -> String)? by mutableStateOf(null)
+        private set
+    var onSelectJellyfinEpisode: ((JellyfinVodItem) -> Unit)? by mutableStateOf(null)
+        private set
+    var onNextJellyfinEpisode: (() -> Unit)? by mutableStateOf(null)
+        private set
+    var smbItem by mutableStateOf<SmbItem?>(null)
+        private set
+    var smbTitle by mutableStateOf("")
+        private set
+    var smbLocation by mutableStateOf("")
+        private set
+    var smbSections by mutableStateOf<List<QuickSwitchSection>>(emptyList())
+        private set
+    var smbChapters by mutableStateOf<List<ChapterInfo>>(emptyList())
+        private set
+    var smbSeekToChapter: ((Long) -> Unit)? by mutableStateOf(null)
+        private set
+    var onNextSmbEpisode: (() -> Unit)? by mutableStateOf(null)
+        private set
 
     @Composable
     fun LiveFeed(
@@ -140,6 +171,46 @@ internal class MobileWatchState {
             position = currentPosition
             seek = performSeek
             postComment = null
+        }
+    }
+
+    @Composable
+    fun JellyfinFeed(
+        item: JellyfinVodItem,
+        episodes: List<JellyfinVodItem>,
+        serverConfig: JellyfinServerConfig,
+        imageUrl: (itemId: String, imageType: String, maxWidth: Int, maxHeight: Int) -> String,
+        onSelectEpisode: (JellyfinVodItem) -> Unit,
+        onNextEpisode: (() -> Unit)?,
+    ) {
+        SideEffect {
+            jellyfinItem = item
+            jellyfinEpisodes = episodes
+            jellyfinServerConfig = serverConfig
+            jellyfinImageUrl = imageUrl
+            onSelectJellyfinEpisode = onSelectEpisode
+            onNextJellyfinEpisode = onNextEpisode
+        }
+    }
+
+    @Composable
+    fun SmbFeed(
+        item: SmbItem,
+        title: String,
+        location: String,
+        sections: List<QuickSwitchSection>,
+        chapters: List<ChapterInfo>,
+        onSeekToChapter: (Long) -> Unit,
+        onNextEpisode: (() -> Unit)?,
+    ) {
+        SideEffect {
+            smbItem = item
+            smbTitle = title
+            smbLocation = location
+            smbSections = sections
+            smbChapters = chapters
+            smbSeekToChapter = onSeekToChapter
+            onNextSmbEpisode = onNextEpisode
         }
     }
 }

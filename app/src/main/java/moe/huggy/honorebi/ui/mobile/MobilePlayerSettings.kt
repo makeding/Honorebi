@@ -93,6 +93,13 @@ internal data class MobilePlayerSettingsConfig(
     val toggleSubtitles: (() -> Unit)? = null,
     val subtitleOptions: List<MobileSettingsOption> = emptyList(),
     val currentSubtitleLabel: String? = null,
+    val subtitleStyleLabel: String? = null,
+    val onSubtitleStyleCycle: (() -> Unit)? = null,
+    val subtitleSizeLabel: String? = null,
+    val onSubtitleSizeCycle: (() -> Unit)? = null,
+    val subtitleShiftLabel: String? = null,
+    val onSubtitleShiftDelta: ((Long) -> Unit)? = null,
+    val onSubtitleShiftReset: (() -> Unit)? = null,
     val comments: Boolean = false,
     val toggleComments: (() -> Unit)? = null,
     val commentOpacity: MobileCommentOpacity? = null,
@@ -362,8 +369,8 @@ internal fun MobilePlayerSettingsPanel(
                             )
                         }
 
-                        // Subtitle track / language selector
-                        if (config.subtitleOptions.size > 1) {
+                        // Subtitle track / language / appearance selector
+                        if (config.subtitleOptions.isNotEmpty() || config.onSubtitleStyleCycle != null || config.onSubtitleSizeCycle != null) {
                             SettingsNavRow(
                                 icon = Icons.Default.Translate,
                                 title = stringResource(R.string.player_subtitle_language),
@@ -569,6 +576,67 @@ internal fun MobilePlayerSettingsPanel(
                                     onSubPageChange(MobileSettingsSubPage.MAIN)
                                 },
                             )
+                        }
+                        if (config.onSubtitleStyleCycle != null || config.onSubtitleSizeCycle != null || config.onSubtitleShiftDelta != null) {
+                            if (config.subtitleOptions.isNotEmpty()) {
+                                HorizontalDivider(color = dividerColor, modifier = Modifier.padding(vertical = 4.dp))
+                            }
+                            if (config.onSubtitleStyleCycle != null) {
+                                SettingsActionRow(
+                                    icon = Icons.Default.Palette,
+                                    title = stringResource(R.string.video_subtitle_style, config.subtitleStyleLabel.orEmpty()),
+                                    value = "",
+                                    textPrimary = textPrimary,
+                                    textSecondary = textSecondary,
+                                    valueColor = accent,
+                                    onClick = config.onSubtitleStyleCycle,
+                                )
+                            }
+                            if (config.onSubtitleSizeCycle != null) {
+                                SettingsActionRow(
+                                    icon = Icons.Default.FormatSize,
+                                    title = stringResource(R.string.video_subtitle_size, config.subtitleSizeLabel.orEmpty()),
+                                    value = "",
+                                    textPrimary = textPrimary,
+                                    textSecondary = textSecondary,
+                                    valueColor = accent,
+                                    onClick = config.onSubtitleSizeCycle,
+                                )
+                            }
+                            if (config.onSubtitleShiftDelta != null) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    Icon(Icons.Default.Timer, contentDescription = null, tint = textSecondary, modifier = Modifier.size(20.dp))
+                                    Text(
+                                        text = stringResource(R.string.video_subtitle_adjust, config.subtitleShiftLabel ?: "0.0s"),
+                                        color = textPrimary,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    OutlinedButton(
+                                        onClick = { config.onSubtitleShiftDelta.invoke(-500L) },
+                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
+                                        modifier = Modifier.height(34.dp),
+                                    ) { Text("-0.5s", fontSize = 12.sp, color = textPrimary) }
+                                    if (config.onSubtitleShiftReset != null) {
+                                        OutlinedButton(
+                                            onClick = config.onSubtitleShiftReset,
+                                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
+                                            modifier = Modifier.height(34.dp),
+                                        ) { Text("0", fontSize = 12.sp, color = textSecondary) }
+                                    }
+                                    OutlinedButton(
+                                        onClick = { config.onSubtitleShiftDelta.invoke(500L) },
+                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
+                                        modifier = Modifier.height(34.dp),
+                                    ) { Text("+0.5s", fontSize = 12.sp, color = textPrimary) }
+                                }
+                            }
                         }
                     }
 

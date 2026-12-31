@@ -2,8 +2,11 @@ package moe.huggy.honorebi.ui.mobile
 
 import com.beeregg2001.komorebi.ui.components.isRecordingInProgress
 
+import android.text.format.DateUtils
+import android.text.format.Formatter
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
@@ -12,6 +15,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChatBubble
@@ -21,7 +25,10 @@ import androidx.compose.material.icons.outlined.CellTower
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Download
+import androidx.compose.material.icons.outlined.FormatListNumbered
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Movie
+import androidx.compose.material.icons.outlined.SkipNext
 import androidx.compose.material.icons.outlined.VideoLibrary
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
@@ -43,7 +50,11 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
+import coil.request.ImageRequest
 import com.beeregg2001.komorebi.R
+import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinAuthHeader
+import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinServerConfig
+import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinVodItem
 import com.beeregg2001.komorebi.data.model.Channel
 import com.beeregg2001.komorebi.data.model.Program
 import com.beeregg2001.komorebi.data.model.RecordedProgram
@@ -95,9 +106,17 @@ internal fun MobileWatchPanel(
     val currentOffline = offlineItems.firstOrNull { local?.uri?.path == OfflineGenerationStore(context).directory(it.generation).resolve("playlist.m3u8").path }
     val event = local?.program?.collectAsStateWithLifecycle()?.value
     val jellyfin = target as? PlaybackTarget.Jellyfin
-    val current = jellyfin?.let { show ->
-        show.episodes.find { it.id == playback.returnState.lastPlayedJellyfinItemId } ?: show.item
+    val jellyfinEpisodes = remember(jellyfin?.episodes, watch.jellyfinEpisodes) {
+        watch.jellyfinEpisodes.ifEmpty { jellyfin?.episodes.orEmpty() }
     }
+    val current = jellyfin?.let { show ->
+        watch.jellyfinItem
+            ?: jellyfinEpisodes.find { it.id == playback.returnState.lastPlayedJellyfinItemId }
+            ?: show.item
+    }
+    val activeSmb = if (target is PlaybackTarget.Smb) watch.smbItem ?: target.item else null
+    val hasSmbSeries = target is PlaybackTarget.Smb && watch.smbSections.sumOf { it.items.size } > 1
+    val hasSmbChapters = target is PlaybackTarget.Smb && watch.smbChapters.isNotEmpty()
     var recordedLogoUrl by remember(recorded?.channel?.id) {
         mutableStateOf(recorded?.channel?.id?.let { logos[it] }.orEmpty())
     }
@@ -113,7 +132,8 @@ internal fun MobileWatchPanel(
     val tabs = buildList {
         add(R.string.mobile_program_info)
         if (channel != null) add(R.string.video_info_channel)
-        if (recorded != null || !jellyfin?.episodes.isNullOrEmpty()) add(R.string.home_series)
+        if (recorded != null || jellyfinEpisodes.size > 1 || hasSmbSeries) add(R.string.home_series)
+        if (hasSmbChapters) add(R.string.mobile_chapters)
         if (recorded != null || local?.offlineProgram != null) add(R.string.mobile_offline_completed)
         if (channel != null || recorded != null) add(R.string.guide_comments)
     }
@@ -279,31 +299,172 @@ internal fun MobileWatchPanel(
                         }
                     }
                 } else if (jellyfin != null) {
-                    LazyColumn(state = panel.series, modifier = Modifier.fillMaxSize()) {
-                        items(jellyfin.episodes, key = { it.id }) { episode ->
-                            val active = episode.id == current?.id
+                    val seasonNumbers = remember(jellyfinEpisodes) {
+                        jellyfinEpisodes.mapNotNull { it.parentIndexNumber }.distinct().sorted()
+                    }
+                    var selectedSeason by remember(current?.id, seasonNumbers) {
+                        mutableStateOf(current?.parentIndexNumber ?: seasonNumbers.firstOrNull())
+                    }
+                    val visibleEpisodes = remember(jellyfinEpisodes, selectedSeason, seasonNumbers) {
+                        if (seasonNumbers.size <= 1 || selectedSeason == null) jellyfinEpisodes
+                        else jellyfinEpisodes.filter { it.parentIndexNumber == selectedSeason }
+                    }
+                    LaunchedEffect(current?.id, visibleEpisodes) {
+                        val activeIdx = visibleEpisodes.indexOfFirst { it.id == current?.id }
+                        if (activeIdx > 1) panel.series.scrollToItem((activeIdx - 1).coerceAtLeast(0))
+                    }
+                    Column(Modifier.fillMaxSize()) {
+                        if (seasonNumbers.size > 1) {
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .background(if (active) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface)
-                                    .clickable(enabled = !active) {
-                                        playback.enterJellyfin(episode, jellyfin.episodes)
-                                    }
-                                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                                    .horizontalScroll(rememberScrollState())
+                                    .padding(horizontal = 14.dp, vertical = 8.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                Text(
-                                    text = episode.name,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f),
-                                )
+                                seasonNumbers.forEach { seasonNum ->
+                                    FilterChip(
+                                        selected = selectedSeason == seasonNum,
+                                        onClick = { selectedSeason = seasonNum },
+                                        label = {
+                                            Text(
+                                                stringResource(R.string.video_season_spaced, seasonNum),
+                                                fontSize = 12.sp,
+                                            )
+                                        },
+                                    )
+                                }
                             }
                             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.22f))
                         }
+                        LazyColumn(state = panel.series, modifier = Modifier.weight(1f).fillMaxWidth()) {
+                            items(visibleEpisodes, key = { it.id }) { episode ->
+                                WatchJellyfinEpisodeRow(
+                                    episode = episode,
+                                    active = episode.id == current?.id,
+                                    serverConfig = watch.jellyfinServerConfig,
+                                    imageUrl = watch.jellyfinImageUrl,
+                                    onClick = {
+                                        watch.onSelectJellyfinEpisode?.invoke(episode)
+                                            ?: playback.enterJellyfin(episode, jellyfinEpisodes)
+                                    },
+                                )
+                                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.22f))
+                            }
+                        }
+                    }
+                } else if (hasSmbSeries) {
+                    val sections = watch.smbSections
+                    val defaultSectionIdx = remember(sections) {
+                        sections.indexOfFirst { sec -> sec.items.any { it.isCurrent } }.coerceAtLeast(0)
+                    }
+                    var selectedSectionIdx by remember(sections, defaultSectionIdx) {
+                        mutableIntStateOf(defaultSectionIdx)
+                    }
+                    val activeSection = sections.getOrNull(selectedSectionIdx) ?: sections.firstOrNull()
+                    val visibleItems = activeSection?.items.orEmpty()
+                    LaunchedEffect(activeSection?.title, visibleItems) {
+                        val activeIdx = visibleItems.indexOfFirst { it.isCurrent }
+                        if (activeIdx > 1) panel.series.scrollToItem((activeIdx - 1).coerceAtLeast(0))
+                    }
+                    Column(Modifier.fillMaxSize()) {
+                        if (sections.size > 1) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState())
+                                    .padding(horizontal = 14.dp, vertical = 8.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                sections.forEachIndexed { idx, section ->
+                                    FilterChip(
+                                        selected = selectedSectionIdx == idx,
+                                        onClick = { selectedSectionIdx = idx },
+                                        label = { Text(section.title, fontSize = 12.sp) },
+                                    )
+                                }
+                            }
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.22f))
+                        }
+                        LazyColumn(state = panel.series, modifier = Modifier.weight(1f).fillMaxWidth()) {
+                            items(visibleItems, key = { it.id }) { ep ->
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .background(
+                                            if (ep.isCurrent) MaterialTheme.colorScheme.secondaryContainer
+                                            else MaterialTheme.colorScheme.surface,
+                                        )
+                                        .clickable(enabled = !ep.isCurrent, onClick = ep.onSelect)
+                                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                ) {
+                                    Icon(
+                                        Icons.Outlined.Movie,
+                                        contentDescription = null,
+                                        tint = if (ep.isCurrent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(20.dp),
+                                    )
+                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Text(
+                                            text = ep.title,
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            fontWeight = if (ep.isCurrent) FontWeight.SemiBold else FontWeight.Normal,
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                        if (ep.subtitle.isNotBlank()) {
+                                            Text(
+                                                text = ep.subtitle,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.primary,
+                                                maxLines = 1,
+                                            )
+                                        }
+                                    }
+                                }
+                                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.22f))
+                            }
+                        }
+                    }
+                }
+            }
+            R.string.mobile_chapters -> {
+                LazyColumn(Modifier.fillMaxSize()) {
+                    items(watch.smbChapters, key = { "${it.startTimeMs}_${it.label}" }) { chapter ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { watch.smbSeekToChapter?.invoke(chapter.startTimeMs) }
+                                .padding(horizontal = 16.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Surface(
+                                shape = RoundedCornerShape(4.dp),
+                                color = MaterialTheme.colorScheme.surfaceVariant,
+                            ) {
+                                Text(
+                                    text = DateUtils.formatElapsedTime(chapter.startTimeMs / 1000L),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                )
+                            }
+                            Text(
+                                text = chapter.label,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.22f))
                     }
                 }
             }
@@ -578,8 +739,42 @@ internal fun MobileWatchPanel(
                         details = offline.detail,
                     )
                 } else if (current != null) {
-                    item { Text(current.name, fontSize = 19.sp, fontWeight = FontWeight.Bold) }
-                    item { Text(current.overview, fontSize = 13.sp, lineHeight = 21.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    val seriesMeta = buildList {
+                        current.seriesName?.takeIf { it.isNotBlank() && it != current.name }?.let(::add)
+                        val epCode = buildString {
+                            current.parentIndexNumber?.let { append("S$it") }
+                            current.indexNumber?.let {
+                                if (isNotEmpty()) append(" ")
+                                append("E$it")
+                            }
+                        }
+                        if (epCode.isNotEmpty()) add(epCode)
+                        (current.durationMs / 60_000L).takeIf { it > 0L }?.let { add("${it}分") }
+                        current.productionYear?.let { add(it.toString()) }
+                        current.communityRating?.takeIf { it > 0f }?.let { add(String.format("★ %.1f", it)) }
+                    }.joinToString(" · ")
+                    programmeDetails(
+                        title = current.name,
+                        subtitle = seriesMeta.ifBlank { null },
+                        timeText = null,
+                        description = current.overview,
+                        genres = emptyList(),
+                        details = null,
+                        middleContent = watch.onNextJellyfinEpisode?.let { nextAction ->
+                            {
+                                FilledTonalButton(
+                                    onClick = nextAction,
+                                    modifier = Modifier.padding(top = 6.dp).height(36.dp),
+                                    shape = RoundedCornerShape(8.dp),
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+                                ) {
+                                    Icon(Icons.Outlined.SkipNext, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(stringResource(R.string.home_ui_14), fontSize = 12.5.sp)
+                                }
+                            }
+                        },
+                    )
                 } else if (local != null) {
                     programmeDetails(
                         title = event?.title?.takeIf { it.isNotBlank() } ?: local.name,
@@ -589,8 +784,34 @@ internal fun MobileWatchPanel(
                         details = null,
                         subtitle = local.name.takeIf { !event?.title.isNullOrBlank() },
                     )
-                } else if (target is PlaybackTarget.Smb) {
-                    item { Text(target.item.name, fontSize = 19.sp, fontWeight = FontWeight.Bold) }
+                } else if (activeSmb != null) {
+                    val smbTitle = watch.smbTitle.ifBlank { activeSmb.name }
+                    val smbMeta = buildList {
+                        watch.smbLocation.takeIf { it.isNotBlank() }?.let(::add)
+                        activeSmb.size.takeIf { it > 0L }?.let { add(Formatter.formatShortFileSize(context, it)) }
+                    }.joinToString(" · ")
+                    programmeDetails(
+                        title = smbTitle,
+                        subtitle = activeSmb.name.takeIf { it != smbTitle },
+                        timeText = smbMeta.ifBlank { null },
+                        description = "",
+                        genres = emptyList(),
+                        details = null,
+                        middleContent = watch.onNextSmbEpisode?.let { nextAction ->
+                            {
+                                FilledTonalButton(
+                                    onClick = nextAction,
+                                    modifier = Modifier.padding(top = 6.dp).height(36.dp),
+                                    shape = RoundedCornerShape(8.dp),
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+                                ) {
+                                    Icon(Icons.Outlined.SkipNext, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(stringResource(R.string.home_ui_14), fontSize = 12.5.sp)
+                                }
+                            }
+                        },
+                    )
                 }
             }
         }
@@ -697,6 +918,115 @@ private fun WatchChannelRow(
                 trackColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.18f),
                 drawStopIndicator = {},
             )
+        }
+    }
+}
+
+@Composable
+private fun WatchJellyfinEpisodeRow(
+    episode: JellyfinVodItem,
+    active: Boolean,
+    serverConfig: JellyfinServerConfig?,
+    imageUrl: ((itemId: String, imageType: String, maxWidth: Int, maxHeight: Int) -> String)?,
+    onClick: () -> Unit,
+) {
+    val context = LocalContext.current
+    val durationMin = (episode.durationMs / 60_000L).toInt()
+    val containerColor = if (active) {
+        MaterialTheme.colorScheme.secondaryContainer
+    } else {
+        MaterialTheme.colorScheme.surface
+    }
+    val thumbRequest = remember(episode.id, serverConfig, imageUrl) {
+        if (serverConfig?.isReady == true && imageUrl != null) {
+            ImageRequest.Builder(context)
+                .data(imageUrl(episode.id, "Primary", 320, 180))
+                .addHeader(JellyfinAuthHeader.HEADER_NAME, JellyfinAuthHeader.build(serverConfig))
+                .build()
+        } else null
+    }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(containerColor)
+            .clickable(enabled = !active, onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (thumbRequest != null) {
+            Box(
+                Modifier
+                    .size(96.dp, 54.dp)
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(MaterialTheme.colorScheme.surfaceVariant),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    Icons.Outlined.Movie,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.outline,
+                    modifier = Modifier.size(20.dp),
+                )
+                AsyncImage(
+                    model = thumbRequest,
+                    contentDescription = null,
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Crop,
+                )
+                if (durationMin > 0) {
+                    Box(
+                        Modifier
+                            .align(Alignment.BottomEnd)
+                            .padding(4.dp)
+                            .clip(RoundedCornerShape(3.dp))
+                            .background(Color.Black.copy(alpha = 0.72f))
+                            .padding(horizontal = 4.dp, vertical = 1.dp),
+                    ) {
+                        Text("${durationMin}分", fontSize = 10.sp, color = Color.White)
+                    }
+                }
+                episode.progressFraction?.takeIf { it > 0f }?.let { fraction ->
+                    Box(
+                        Modifier
+                            .align(Alignment.BottomStart)
+                            .fillMaxWidth(fraction)
+                            .height(3.dp)
+                            .background(MaterialTheme.colorScheme.primary),
+                    )
+                }
+            }
+            Spacer(Modifier.width(12.dp))
+        }
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(3.dp),
+        ) {
+            val titleText = buildString {
+                episode.indexNumber?.let { append("#$it ") }
+                append(episode.name)
+            }
+            Text(
+                text = titleText,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            val meta = listOfNotNull(
+                if (active) stringResource(R.string.video_playing) else null,
+                if (durationMin > 0 && thumbRequest == null) "${durationMin}分" else null,
+                episode.overview.takeIf { it.isNotBlank() },
+            ).joinToString(" · ")
+            if (meta.isNotEmpty()) {
+                Text(
+                    text = meta,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
     }
 }
@@ -818,6 +1148,7 @@ private fun WatchPanelBottomNavigation(
                         R.string.mobile_program_info -> if (active) Icons.Filled.Info else Icons.Outlined.Info
                         R.string.video_info_channel -> Icons.Outlined.CellTower
                         R.string.home_series -> Icons.Outlined.VideoLibrary
+                        R.string.mobile_chapters -> Icons.Outlined.FormatListNumbered
                         R.string.mobile_offline_completed -> Icons.Outlined.Download
                         R.string.guide_comments -> if (active) Icons.Filled.ChatBubble else Icons.Outlined.ChatBubbleOutline
                         else -> Icons.Outlined.Info

@@ -625,7 +625,7 @@ private fun SmbPlayerContent(
     val cancelNextEpisodeCountdown: () -> Unit = {
         isNextEpisodeCountdownCancelled = true
     }
-    BackHandler(enabled = showNextEpisodeCountdown && !isSubOverlayOpen) {
+    BackHandler(enabled = mobile == null && showNextEpisodeCountdown && !isSubOverlayOpen) {
         cancelNextEpisodeCountdown()
     }
     LaunchedEffect(item.path, smbServers) {
@@ -919,19 +919,55 @@ private fun SmbPlayerContent(
             ) {
                 if (server != null && durationMs > 0L) value = chaptersVm.loadChaptersForSmbItem(item, server, durationMs / 1000.0)
             }
-            val (audioOptions, currentAudioLabel) = moe.huggy.honorebi.ui.mobile.rememberMobileAudioTrackOptions(player)
-            val subtitleOptions = allSmbSubtitleTracks.map { track ->
-                moe.huggy.honorebi.ui.mobile.MobileSettingsOption(
-                    id = "smb_sub_${track.id}",
-                    label = track.label,
-                    selected = state.isSubtitleEnabled && selectedSmbSubtitleId == track.id,
-                    onSelect = {
-                        selectedSmbSubtitleId = track.id
-                        state.isSubtitleEnabled = true
-                        settingsViewModel.updateSmbSubtitleEnabled(true)
-                    },
-                )
+            val performSmbSeek: (Long) -> Unit = { target ->
+                val clamped = smbSeekTarget(target, durationMs)
+                captions.seek()
+                positionMs = clamped
+                player.seekTo(clamped)
             }
+            mobile.watch.SmbFeed(
+                item = item,
+                title = displayMetadata.title,
+                location = displayMetadata.location,
+                sections = smbQuickSwitchSections,
+                chapters = mobileChapters,
+                onSeekToChapter = performSmbSeek,
+                onNextEpisode = nextEpisodeItem?.let { playNextEpisodeNow },
+            )
+            val (audioOptions, currentAudioLabel) = moe.huggy.honorebi.ui.mobile.rememberMobileAudioTrackOptions(player)
+            val subtitleOptions = buildList {
+                if (allSmbSubtitleTracks.isNotEmpty()) {
+                    add(
+                        moe.huggy.honorebi.ui.mobile.MobileSettingsOption(
+                            id = "smb_sub_off",
+                            label = stringResource(R.string.player_sleep_timer_off),
+                            selected = !state.isSubtitleEnabled,
+                            onSelect = {
+                                state.isSubtitleEnabled = false
+                                settingsViewModel.updateSmbSubtitleEnabled(false)
+                            },
+                        ),
+                    )
+                }
+                allSmbSubtitleTracks.forEach { track ->
+                    add(
+                        moe.huggy.honorebi.ui.mobile.MobileSettingsOption(
+                            id = "smb_sub_${track.id}",
+                            label = track.label,
+                            selected = state.isSubtitleEnabled && selectedSmbSubtitleId == track.id,
+                            onSelect = {
+                                selectedSmbSubtitleId = track.id
+                                state.isSubtitleEnabled = true
+                                settingsViewModel.updateSmbSubtitleEnabled(true)
+                            },
+                        ),
+                    )
+                }
+            }
+            val activeSubtitleLabel = subtitleOptions.firstOrNull { it.selected }?.label
+                ?: stringResource(R.string.player_sleep_timer_off)
+            val isExternalSubActive = activeSmbSubtitleTrack != null &&
+                activeSmbSubtitleTrack.sourceType != SmbSubtitleSourceType.EMBEDDED
             moe.huggy.honorebi.ui.mobile.MobilePlayerControls(
                 mode = mobile, player = player, title = displayMetadata.title,
                 buffering = buffering || sourceRequest is PlaybackSourceRequest.Pending,
@@ -957,18 +993,39 @@ private fun SmbPlayerContent(
                     settingsViewModel.updateSmbSubtitleEnabled(state.isSubtitleEnabled)
                 },
                 durationMs = durationMs, position = { currentPositionMs(player, positionMs) },
-                seek = { player.seekTo(smbSeekTarget(it, durationMs)) },
+                seek = performSmbSeek,
                 settings = moe.huggy.honorebi.ui.mobile.MobilePlayerSettingsConfig(
                     audioOptions = audioOptions,
                     currentAudioLabel = currentAudioLabel,
                     subtitleOptions = subtitleOptions,
-                    currentSubtitleLabel = subtitleOptions.firstOrNull { it.selected }?.label,
+                    currentSubtitleLabel = activeSubtitleLabel,
+                    subtitleStyleLabel = stringResource(smbSubtitleStyle.label),
+                    onSubtitleStyleCycle = {
+                        val next = smbSubtitleStyle.next()
+                        settingsViewModel.updateSmbSubtitleStyle(next.key)
+                    },
+                    subtitleSizeLabel = stringResource(smbSubtitleSize.label),
+                    onSubtitleSizeCycle = {
+                        val next = smbSubtitleSize.next()
+                        settingsViewModel.updateSmbSubtitleSize(next.key)
+                    },
+                    subtitleShiftLabel = if (isExternalSubActive) formatSubtitleShift(smbSubtitleShiftMs) else null,
+                    onSubtitleShiftDelta = if (isExternalSubActive) ({ delta -> smbSubtitleShiftMs += delta }) else null,
+                    onSubtitleShiftReset = if (isExternalSubActive && smbSubtitleShiftMs != 0L) ({ smbSubtitleShiftMs = 0L }) else null,
                     crop = state.crop,
                     onPiP = onPiPRequested,
                     chapters = mobileChapters,
-                    onSelectChapter = { player.seekTo(smbSeekTarget(it, durationMs)) },
+                    onSelectChapter = performSmbSeek,
                     onNextEpisode = nextEpisodeItem?.let { playNextEpisodeNow },
                 ),
+            )
+            moe.huggy.honorebi.ui.mobile.MobileNextEpisodeBanner(
+                visible = showNextEpisodeCountdown && !mobile.mini && !mobile.osPip,
+                title = nextEpisodeTitle,
+                progress = nextEpisodeCountdownProgress,
+                onPlayNow = playNextEpisodeNow,
+                onCancel = cancelNextEpisodeCountdown,
+                modifier = Modifier.align(Alignment.BottomEnd),
             )
             return@Box
         }
