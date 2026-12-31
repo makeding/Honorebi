@@ -347,7 +347,7 @@ private fun MobileContent(
     val navigation = rememberSaveableStateHolder()
     var revealCatalogue by remember { mutableStateOf(false) }
     LaunchedEffect(playback.isPlaybackActive) {
-        if (!playback.isPlaybackActive) revealCatalogue = false
+        if (!playback.isPlaybackActive || playback.jellyfinAudioPlayback != null) revealCatalogue = false
     }
     LaunchedEffect(openOfflineDownloadsTick) {
         if (openOfflineDownloadsTick > 0 && playback.isPlaybackActive && !playback.isMiniPlayerMode) {
@@ -365,7 +365,11 @@ private fun MobileContent(
     Box(Modifier.fillMaxSize()) {
         if (!isInOsPip && (!playback.isPlaybackActive || playback.isMiniPlayerMode || revealCatalogue)) {
             navigation.SaveableStateProvider("catalogue") {
-                MobileScaffold(capabilities, openOfflineTick = openOfflineDownloadsTick) { page, select ->
+                MobileScaffold(
+                    capabilities, openOfflineTick = openOfflineDownloadsTick,
+                    showMusicBar = playback.isMiniPlayerMode && playback.jellyfinAudioPlayback != null,
+                    canConnectLibrary = !profile.isGuest,
+                ) { page, select ->
                     val logos by channels.channelLogoUrls.collectAsStateWithLifecycle()
                     val pinnedIds by channels.pinnedChannelIds.collectAsStateWithLifecycle()
                     when {
@@ -453,7 +457,7 @@ private fun MobileContent(
                 state = root, homeViewModel = home, defaultSystemChannel = null,
                 isInOsPip = isInOsPip, osPipDismissEvents = dismissPip,
                 isOsPipEligible = !audio && sendTarget == null,
-                osPipAutoEnter = backgroundMode == BackgroundPlaybackMode.PIP && !isFullScreen,
+                osPipAutoEnter = !audio && backgroundMode == BackgroundPlaybackMode.PIP && !isFullScreen,
                 effectivePipIsPlaying = playing, systemPlaybackCanSeek = canSeek,
                 onOsPipStateChanged = onPipState,
             )
@@ -498,13 +502,7 @@ private fun MobileContent(
                         }
                     }
                 } else null
-                MobilePlaybackLayout(
-                    playback, channels, onAir, timeFormat, capabilities.reservations, isInOsPip,
-                    onRecording = ::playRecording,
-                    cast = cast,
-                    onRevealCatalogue = { revealCatalogue = it },
-                    onFullScreenChanged = { isFullScreen = it },
-                ) {
+                val player: @Composable () -> Unit = {
                     KomorebiTheme(KomorebiTheme.theme) {
                         MainRootPlaybackHost(
                             state = root,
@@ -520,6 +518,18 @@ private fun MobileContent(
                             jellyfinConnections = remote.jellyfinClient.connections,
                         )
                     }
+                }
+                if (audio) {
+                    MobileMusicLayout(playback, player)
+                } else {
+                    MobilePlaybackLayout(
+                        playback, channels, onAir, timeFormat, capabilities.reservations, isInOsPip,
+                        onRecording = ::playRecording,
+                        cast = cast,
+                        onRevealCatalogue = { revealCatalogue = it },
+                        onFullScreenChanged = { isFullScreen = it },
+                        player = player,
+                    )
                 }
             }
         }

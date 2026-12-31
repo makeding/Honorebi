@@ -1095,7 +1095,7 @@ private fun HonomiPairing(settings: SettingsViewModel, dismiss: () -> Unit) {
 private enum class SignInMethod { PASSWORD, QUICK_CONNECT }
 
 @Composable
-private fun JellyfinSignIn(settings: SettingsViewModel, canEditUrl: Boolean, dismiss: () -> Unit) {
+internal fun JellyfinSignIn(settings: SettingsViewModel, canEditUrl: Boolean, dismiss: () -> Unit) {
     val saved by settings.jellyfinSettings.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var url by remember { mutableStateOf(saved.url) }

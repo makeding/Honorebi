@@ -122,19 +122,30 @@ internal fun MobileJellyfin(playback: PlayerPresentationState, vm: JellyfinLibra
             item.isPlaylist -> vm.openPlaylist(item)
             item.isAudio -> {
                 val start = displayed.take(index).count { it.isAudio }
-                playback.enterJellyfinAudio(displayed.filter { it.isAudio }, start, origin = when {
+                val origin = when {
                     playlist != null -> JellyfinAudioOrigin.LIBRARY_PLAYLIST
                     album != null -> JellyfinAudioOrigin.LIBRARY_ALBUM
                     artist != null -> JellyfinAudioOrigin.LIBRARY_ARTIST
                     else -> JellyfinAudioOrigin.LIBRARY_TRACKS
-                })
+                }
+                if (current == null && !hub && music && data.size < total) {
+                    scope.launch {
+                        try {
+                            playback.enterJellyfinAudio(vm.completeMusicQueue(), start, origin = origin)
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (failure: Exception) {
+                            message = failure.message ?: context.getString(R.string.jellyfin_music_library_fetch_failed)
+                        }
+                    }
+                } else playback.enterJellyfinAudio(displayed.filter { it.isAudio }, start, origin = origin)
             }
             else -> {
                 val active = playback.jellyfinPlayback
                 val currentId = active?.episodes?.find { it.id == playback.returnState.lastPlayedJellyfinItemId }?.id
                     ?: active?.item?.id
                 if (currentId == item.id) playback.exitMiniPlayer()
-                else playback.enterJellyfin(item, if (item.isEpisode) episodes else emptyList())
+                else selected = item
             }
         }
     }

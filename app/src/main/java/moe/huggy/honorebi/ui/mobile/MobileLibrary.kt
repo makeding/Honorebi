@@ -37,10 +37,10 @@ import moe.huggy.honorebi.ui.player.PlayerPresentationState
 import moe.huggy.honorebi.data.BackendCapabilities
 
 @Composable
-internal fun MobileLibrary(caps: BackendCapabilities, settings: SettingsViewModel, profile: UserProfile, playback: PlayerPresentationState) {
-    var jellyfin by rememberSaveable { mutableStateOf(caps.jellyfin) }
+internal fun MobileLibrary(caps: BackendCapabilities, settings: SettingsViewModel, profile: UserProfile, playback: PlayerPresentationState, onQueuePages: (MusicQueuePages) -> Unit) {
+    var jellyfin by rememberSaveable(caps.jellyfin) { mutableStateOf(caps.jellyfin || !caps.smb) }
     Column(Modifier.fillMaxSize()) {
-        if (caps.jellyfin) {
+        if (caps.jellyfin || !profile.isGuest) {
             val pagerState = rememberSyncedPagerState(2, if (jellyfin) 0 else 1) { jellyfin = it == 0 }
             WebTabStrip(listOf("Jellyfin", "SMB"), pagerState.currentPage) { jellyfin = it == 0 }
             HorizontalPager(
@@ -49,8 +49,26 @@ internal fun MobileLibrary(caps: BackendCapabilities, settings: SettingsViewMode
                 verticalAlignment = Alignment.Top,
             ) { page ->
                 Column(Modifier.fillMaxSize()) {
-                    if (page == 0) MobileJellyfin(playback)
-                    else MobileSmb(settings, profile, playback)
+                    when {
+                        page == 1 -> MobileSmb(settings, profile, playback)
+                        caps.jellyfin -> MobileJellyfin(playback, onQueuePages)
+                        else -> {
+                            var signIn by rememberSaveable { mutableStateOf(false) }
+                            Column(
+                                Modifier.fillMaxSize().padding(24.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
+                            ) {
+                                Text(stringResource(R.string.jellyfin_connection_not_configured))
+                                Button(onClick = { signIn = true }) {
+                                    Text(stringResource(R.string.mobile_connection_title))
+                                }
+                            }
+                            if (signIn) JellyfinSignIn(settings, profile.isOwner || !profile.jellyfinAccount.useSharedServer) {
+                                signIn = false
+                            }
+                        }
+                    }
                 }
             }
         } else {

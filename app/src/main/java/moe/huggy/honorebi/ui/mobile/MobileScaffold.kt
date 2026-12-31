@@ -163,6 +163,8 @@ internal enum class MobileDestination(@StringRes val title: Int, val icon: Image
 internal fun MobileScaffold(
     capabilities: BackendCapabilities,
     openOfflineTick: Int = 0,
+    showMusicBar: Boolean,
+    canConnectLibrary: Boolean,
     content: @Composable (MobileDestination, (MobileDestination) -> Unit) -> Unit,
 ) {
     // Keep the media library accessible alongside broadcast destinations.
@@ -172,7 +174,7 @@ internal fun MobileScaffold(
         if (capabilities.reservations) add(MobileDestination.RESERVATIONS)
         if (capabilities.extras) add(MobileDestination.ON_AIR)
         else if (capabilities.guide) add(MobileDestination.GUIDE)
-        if (capabilities.library) add(MobileDestination.LIBRARY)
+        if (capabilities.library || canConnectLibrary) add(MobileDestination.LIBRARY)
         add(MobileDestination.MY_PAGE)
     }
     val initial = tabs.first()
@@ -375,6 +377,7 @@ internal fun MobileScaffold(
                         )
                     }
                 }
+                if (showMusicBar) Spacer(Modifier.height(MusicBarHeight))
                 if (!rail) {
                     WebStyleBottomNavigation(
                         tabs = tabs,
@@ -403,7 +406,7 @@ private fun WebStyleBottomNavigation(
         Column(Modifier.fillMaxWidth().windowInsetsPadding(bottomInsets)) {
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f))
             Row(
-                modifier = Modifier.fillMaxWidth().height(58.dp).padding(horizontal = 4.dp),
+                modifier = Modifier.fillMaxWidth().height(MobileNavigationHeight).padding(horizontal = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 tabs.forEach { page ->

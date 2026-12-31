@@ -684,11 +684,20 @@ fun JellyfinAudioPlayerScreen(
         ),
     )
 
-    val mobile = moe.huggy.honorebi.ui.mobile.LocalMobilePlayer.current
+    val backdropUrl = remember(currentTrack.id, currentTrack.albumId, artworkUrl, serverConfig.normalizedUrl) {
+        artworkUrl.ifBlank {
+            currentTrack.albumId?.takeIf { it.isNotBlank() }?.let { albumId ->
+                viewModel.getImageUrl(albumId, maxWidth = 720, maxHeight = 720)
+            }.orEmpty()
+        }
+    }
+    val mobile = moe.huggy.honorebi.ui.mobile.LocalMobileMusic.current
     if (mobile != null) {
         moe.huggy.honorebi.ui.mobile.MobileMusic(
-            mode = mobile, queue = queue, index = safeIndex, playing = isPlaying,
-            position = positionMs, duration = durationMs, artwork = artworkUrl, headers = artworkHeaders,
+            playback = mobile, queue = queue, index = safeIndex, playing = isPlaying,
+            position = positionMs, duration = durationMs, artwork = backdropUrl, headers = artworkHeaders,
+            serverConfig = serverConfig, artistLogoUrl = artistLogoUrl, lyricsLoading = effectiveLyricsLoading,
+            offset = currentLyricOffsetMs, changeOffset = { lyricOffsetsByTrack[currentTrack.id] = it },
             lyrics = effectiveLyrics, favorite = isCurrentFavorite, shuffle = isShuffled, repeat = repeatModeName,
             karaoke = isKaraokeMode, toggleKaraoke = {
                 autoKaraokeDoneForSession = true
@@ -720,37 +729,10 @@ fun JellyfinAudioPlayerScreen(
         handleAudioBack()
     }
 
-    val backdropUrl = remember(currentTrack.id, currentTrack.albumId, artworkUrl, serverConfig.normalizedUrl) {
-        artworkUrl.ifBlank {
-            currentTrack.albumId?.takeIf { it.isNotBlank() }?.let { albumId ->
-                viewModel.getImageUrl(albumId, maxWidth = 720, maxHeight = 720)
-            }.orEmpty()
-        }
-    }
-    var extractedThemeColor by remember(backdropUrl) { mutableStateOf(Color(0xFF0E1320)) }
-    val animatedBackdropColor by animateColorAsState(
-        targetValue = extractedThemeColor,
-        animationSpec = tween(durationMillis = 480),
-        label = "audioBackdropColor",
-    )
-    val coroutineScope = rememberCoroutineScope()
-    val backdropRequest = remember(backdropUrl, serverConfig) {
-        if (backdropUrl.isBlank()) {
-            null
-        } else {
-            ImageRequest.Builder(context)
-                .data(backdropUrl)
-                .addHeader(JellyfinAuthHeader.HEADER_NAME, JellyfinAuthHeader.build(serverConfig))
-                .size(480, 480)
-                .allowHardware(false)
-                .build()
-        }
-    }
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(animatedBackdropColor)
             .focusProperties { canFocus = !isMiniPlayerMode }
             .onPreviewKeyEvent { event ->
                 if (isMiniPlayerMode) return@onPreviewKeyEvent false
@@ -811,53 +793,7 @@ fun JellyfinAudioPlayerScreen(
                 }
             },
     ) {
-        // Ambient cover-tinted blurred artwork backdrop with KaraFin-style color extraction + vignette
-        if (backdropRequest != null) {
-            key(currentTrack.id, backdropUrl) {
-                AsyncImage(
-                    model = backdropRequest,
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    onSuccess = { success ->
-                        val bitmap = (success.result.drawable as? BitmapDrawable)?.bitmap
-                        if (bitmap != null) {
-                            val urlKey = backdropUrl
-                            coroutineScope.launch {
-                                val sampled = extractCoverThemeColor(bitmap)
-                                if (urlKey == backdropUrl) {
-                                    extractedThemeColor = sampled
-                                }
-                            }
-                        }
-                    },
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .blur(48.dp),
-                )
-            }
-        }
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.verticalGradient(
-                        0f to Color.Black.copy(alpha = 0.58f),
-                        0.48f to animatedBackdropColor.copy(alpha = 0.50f),
-                        1f to Color.Black.copy(alpha = 0.82f),
-                    ),
-                ),
-        )
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.horizontalGradient(
-                        0f to Color.Black.copy(alpha = 0.34f),
-                        0.5f to animatedBackdropColor.copy(alpha = 0.14f),
-                        1f to Color.Black.copy(alpha = 0.44f),
-                    ),
-                ),
-        )
+        JellyfinAudioBackdrop(currentTrack.id, backdropUrl, serverConfig)
 
         if (isKaraokeMode) {
             val canGoPreviousTrack = queue.size > 1 || positionMs > AUDIO_PREVIOUS_RESTART_THRESHOLD_MS
@@ -2142,4 +2078,82 @@ private suspend fun extractCoverThemeColor(bitmap: Bitmap): Color = withContext(
     hsv[1] = hsv[1].coerceIn(0.20f, 0.85f)
     hsv[2] = (hsv[2] * 0.65f).coerceIn(0.12f, 0.38f)
     Color(android.graphics.Color.HSVToColor(hsv))
+}
+
+@Composable
+internal fun JellyfinAudioBackdrop(
+    trackId: String,
+    backdropUrl: String,
+    serverConfig: JellyfinServerConfig,
+) {
+    val context = LocalContext.current
+    var extractedThemeColor by remember(backdropUrl) { mutableStateOf(Color(0xFF0E1320)) }
+    val animatedBackdropColor by animateColorAsState(
+        targetValue = extractedThemeColor,
+        animationSpec = tween(durationMillis = 480),
+        label = "audioBackdropColor",
+    )
+    val coroutineScope = rememberCoroutineScope()
+    val backdropRequest = remember(backdropUrl, serverConfig) {
+        if (backdropUrl.isBlank()) {
+            null
+        } else {
+            ImageRequest.Builder(context)
+                .data(backdropUrl)
+                .addHeader(JellyfinAuthHeader.HEADER_NAME, JellyfinAuthHeader.build(serverConfig))
+                .size(480, 480)
+                .allowHardware(false)
+                .build()
+        }
+    }
+
+    Box(Modifier.fillMaxSize().background(animatedBackdropColor)) {
+        // Ambient cover-tinted blurred artwork backdrop with KaraFin-style color extraction + vignette
+        if (backdropRequest != null) {
+            key(trackId, backdropUrl) {
+                AsyncImage(
+                    model = backdropRequest,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    onSuccess = { success ->
+                        val bitmap = (success.result.drawable as? BitmapDrawable)?.bitmap
+                        if (bitmap != null) {
+                            val urlKey = backdropUrl
+                            coroutineScope.launch {
+                                val sampled = extractCoverThemeColor(bitmap)
+                                if (urlKey == backdropUrl) {
+                                    extractedThemeColor = sampled
+                                }
+                            }
+                        }
+                    },
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .blur(48.dp),
+                )
+            }
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        0f to Color.Black.copy(alpha = 0.58f),
+                        0.48f to animatedBackdropColor.copy(alpha = 0.50f),
+                        1f to Color.Black.copy(alpha = 0.82f),
+                    ),
+                ),
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.horizontalGradient(
+                        0f to Color.Black.copy(alpha = 0.34f),
+                        0.5f to animatedBackdropColor.copy(alpha = 0.14f),
+                        1f to Color.Black.copy(alpha = 0.44f),
+                    ),
+                ),
+        )
+    }
 }

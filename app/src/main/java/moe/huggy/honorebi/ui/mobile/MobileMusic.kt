@@ -25,6 +25,11 @@ import com.beeregg2001.komorebi.data.model.*
 import com.beeregg2001.komorebi.viewmodel.*
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.ui.platform.LocalContext
+import androidx.activity.compose.LocalActivity
+import androidx.compose.ui.platform.LocalView
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.compose.ui.text.style.TextOverflow
 import coil.request.ImageRequest
 import com.beeregg2001.komorebi.data.api.jellyfin.JellyfinLyricLine
@@ -69,6 +74,48 @@ internal fun MobileMusic(
     val lyricScroll = rememberLazyListState()
     LaunchedEffect(active, karaoke, showQueue) {
         if ((karaoke || !showQueue) && active >= 0) lyricScroll.animateScrollToItem((active - 1).coerceAtLeast(0))
+    }
+    if (karaoke) {
+        val window = LocalActivity.current?.window
+        val view = LocalView.current
+        DisposableEffect(window, view) {
+            val bars = window?.let { WindowCompat.getInsetsController(it, view) }
+            val previous = bars?.systemBarsBehavior
+            bars?.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            bars?.hide(WindowInsetsCompat.Type.systemBars())
+            onDispose {
+                bars?.show(WindowInsetsCompat.Type.systemBars())
+                if (previous != null) bars.systemBarsBehavior = previous
+            }
+        }
+        Surface(Modifier.fillMaxSize()) {
+            Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = toggleKaraoke) { Icon(Icons.Outlined.ArrowBack, stringResource(R.string.mobile_back)) }
+                    Text(track.name, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (toggleVariant != null) TextButton(onClick = toggleVariant) { Text(stringResource(R.string.mobile_instrumental)) }
+                }
+                LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = lyricScroll, contentPadding = PaddingValues(horizontal = 24.dp, vertical = 32.dp)) {
+                    if (lyrics.isEmpty()) item { Text(stringResource(R.string.mobile_empty)) }
+                    items(lyrics.size) { i ->
+                        val line = lyrics[i]
+                        Text(line.text, Modifier.fillMaxWidth().clickable(enabled = line.startMs != null) { line.startMs?.let(seek) }.padding(vertical = 12.dp),
+                            style = MaterialTheme.typography.headlineMedium,
+                            color = if (i == active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+                Slider(value = preview ?: (position.toFloat() / duration.coerceAtLeast(1L)).coerceIn(0f, 1f),
+                    onValueChange = { preview = it }, enabled = duration > 0,
+                    onValueChangeFinished = { preview?.let { seek((duration * it).toLong()) }; preview = null },
+                    modifier = Modifier.padding(horizontal = 16.dp))
+                Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
+                    IconButton(onClick = previous) { Icon(Icons.Outlined.SkipPrevious, stringResource(R.string.mobile_prev_track)) }
+                    IconButton(onClick = toggle) { Icon(playIcon, label) }
+                    IconButton(onClick = next) { Icon(Icons.Outlined.SkipNext, stringResource(R.string.mobile_next_track)) }
+                }
+            }
+        }
+        return
     }
     Surface(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {

@@ -669,6 +669,22 @@ class JellyfinLibraryViewModel @Inject constructor(
         }
     }
 
+    suspend fun completeMusicQueue(): List<JellyfinVodItem> {
+        val config = ensureConfig()
+        val filter = currentFilter()
+        val category = _activeMusicCategory.value ?: JellyfinMusicCategory.TRACKS
+        val search = _activeSearchQuery.value.takeIf { it.isNotBlank() }
+        val items = _items.value.toMutableList()
+        var total = _totalCount.value
+        while (items.size < total) {
+            val page = loadMusicCategoryPage(config, filter, category, search, items.size).getOrThrow()
+            if (page.items.isEmpty()) break
+            items.addAll(page.items)
+            total = page.totalRecordCount
+        }
+        return items.filter { it.isAudio }
+    }
+
     fun loadMore() {
         if (_isLoading.value || _isLoadingMore.value) return
         val currentFilter = currentFilter()

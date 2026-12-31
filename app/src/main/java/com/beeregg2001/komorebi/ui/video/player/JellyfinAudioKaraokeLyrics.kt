@@ -12,6 +12,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
@@ -1008,87 +1009,10 @@ fun JellyfinAudioKaraokeStage(
                 }
                 .padding(horizontal = 36.dp)
 
-            Box(modifier = stageModifier) {
-                when {
-                    isLyricsLoading -> {
-                        CircularProgressIndicator(
-                            color = colors.accent,
-                            modifier = Modifier.align(Alignment.Center).size(24.dp),
-                            strokeWidth = 2.dp,
-                        )
-                    }
-
-                    timeline != null -> {
-                        KaraFinCenteredLyricsViewport(
-                            timeline = timeline,
-                            adjustedPositionMsProvider = { adjustedPosMs },
-                            accentColor = colors.accent,
-                            artistLogoUrl = artistLogoUrl,
-                            serverConfig = serverConfig,
-                            modifier = Modifier.fillMaxSize(),
-                        )
-                    }
-
-                    mode == LyricsPresentationMode.PLAIN -> {
-                        val plainLines = remember(lyrics) { lyrics.filter { it.text.isNotEmpty() } }
-                        val plainListState = rememberLazyListState()
-                        val targetPlainIndex = remember(adjustedPosMs, durationMs, plainLines.size) {
-                            if (durationMs <= 0L || plainLines.isEmpty()) {
-                                0
-                            } else {
-                                val fraction = computePlainLyricsScrollFraction(adjustedPosMs, durationMs)
-                                ((plainLines.size - 1) * fraction).toInt().coerceIn(0, plainLines.lastIndex)
-                            }
-                        }
-                        LaunchedEffect(targetPlainIndex) {
-                            if (plainLines.isNotEmpty()) {
-                                plainListState.scrollToItem(targetPlainIndex)
-                            }
-                        }
-                        LazyColumn(
-                            state = plainListState,
-                            modifier = Modifier.fillMaxSize(),
-                            contentPadding = PaddingValues(vertical = 24.dp),
-                            verticalArrangement = Arrangement.spacedBy(14.dp),
-                        ) {
-                            itemsIndexed(
-                                items = plainLines,
-                                key = { index, _ -> "plain:$index" },
-                            ) { _, line ->
-                                RubyLyricText(
-                                    text = line.text,
-                                    spans = line.ruby,
-                                    fontSize = 28.sp,
-                                    lineHeight = 38.sp,
-                                    fontWeight = FontWeight.Normal,
-                                    color = Color.White.copy(alpha = 0.88f),
-                                )
-                            }
-                        }
-                    }
-
-                    else -> {
-                        Column(
-                            modifier = Modifier.align(Alignment.Center),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Lyrics,
-                                contentDescription = null,
-                                tint = Color.White.copy(alpha = 0.35f),
-                                modifier = Modifier.size(52.dp),
-                            )
-                            Text(
-                                text = stringResource(R.string.video_control_b32dda861371),
-                                fontSize = 24.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = Color.White.copy(alpha = 0.82f),
-                            )
-                        }
-                    }
-                }
-            }
+            KaraokeLyricsViewport(
+                lyrics, isLyricsLoading, mode, timeline, adjustedPosMs, durationMs,
+                artistLogoUrl, serverConfig, stageModifier,
+            )
 
             Spacer(Modifier.height(12.dp))
         }
@@ -1427,7 +1351,106 @@ private fun KaraFinLyricsHeader(
  * any focus border, box outline, or character sweep.
  */
 @Composable
+internal fun KaraokeLyricsViewport(
+    lyrics: List<JellyfinLyricLine>,
+    isLyricsLoading: Boolean,
+    mode: LyricsPresentationMode,
+    timeline: KaraokeTimeline?,
+    adjustedPosMs: Long,
+    durationMs: Long,
+    artistLogoUrl: String?,
+    serverConfig: JellyfinServerConfig,
+    modifier: Modifier,
+    onLineSeek: ((Long) -> Unit)? = null,
+) {
+    val colors = KomorebiTheme.colors
+    Box(modifier = modifier) {
+        when {
+            isLyricsLoading -> {
+                CircularProgressIndicator(
+                    color = colors.accent,
+                    modifier = Modifier.align(Alignment.Center).size(24.dp),
+                    strokeWidth = 2.dp,
+                )
+            }
+
+            timeline != null -> {
+                KaraFinCenteredLyricsViewport(
+                    timeline = timeline,
+                    adjustedPositionMsProvider = { adjustedPosMs },
+                    accentColor = colors.accent,
+                    onLineSeek = onLineSeek,
+                    artistLogoUrl = artistLogoUrl,
+                    serverConfig = serverConfig,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+
+            mode == LyricsPresentationMode.PLAIN -> {
+                val plainLines = remember(lyrics) { lyrics.filter { it.text.isNotEmpty() } }
+                val plainListState = rememberLazyListState()
+                val targetPlainIndex = remember(adjustedPosMs, durationMs, plainLines.size) {
+                    if (durationMs <= 0L || plainLines.isEmpty()) {
+                        0
+                    } else {
+                        val fraction = computePlainLyricsScrollFraction(adjustedPosMs, durationMs)
+                        ((plainLines.size - 1) * fraction).toInt().coerceIn(0, plainLines.lastIndex)
+                    }
+                }
+                LaunchedEffect(targetPlainIndex) {
+                    if (plainLines.isNotEmpty()) {
+                        plainListState.scrollToItem(targetPlainIndex)
+                    }
+                }
+                LazyColumn(
+                    state = plainListState,
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(vertical = 24.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    itemsIndexed(
+                        items = plainLines,
+                        key = { index, _ -> "plain:$index" },
+                    ) { _, line ->
+                        RubyLyricText(
+                            text = line.text,
+                            spans = line.ruby,
+                            fontSize = if (onLineSeek == null) 28.sp else 21.sp,
+                            lineHeight = if (onLineSeek == null) 38.sp else 31.sp,
+                            fontWeight = FontWeight.Normal,
+                            color = Color.White.copy(alpha = 0.88f),
+                        )
+                    }
+                }
+            }
+
+            else -> {
+                Column(
+                    modifier = Modifier.align(Alignment.Center),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Lyrics,
+                        contentDescription = null,
+                        tint = Color.White.copy(alpha = 0.35f),
+                        modifier = Modifier.size(52.dp),
+                    )
+                    Text(
+                        text = stringResource(R.string.video_control_b32dda861371),
+                        fontSize = 24.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White.copy(alpha = 0.82f),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun KaraFinCenteredLyricsViewport(
+    onLineSeek: ((Long) -> Unit)?,
     timeline: KaraokeTimeline,
     adjustedPositionMsProvider: () -> Long,
     accentColor: Color,
@@ -1435,6 +1458,9 @@ private fun KaraFinCenteredLyricsViewport(
     serverConfig: JellyfinServerConfig,
     modifier: Modifier = Modifier,
 ) {
+    val touch = onLineSeek != null
+    val timeWidth = if (touch) 54.dp else LyricsLineTimeSlotWidth
+    val rowHeight = if (touch) 54.dp else LyricsMinimumRowHeight
     val entries = timeline.entries
     val currentPosMs = adjustedPositionMsProvider()
     val displayState = remember(timeline, currentPosMs) { timeline.displayStateAt(currentPosMs) }
@@ -1469,31 +1495,32 @@ private fun KaraFinCenteredLyricsViewport(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(min = LyricsMinimumRowHeight)
+                        .heightIn(min = rowHeight)
+                        .then(if (onLineSeek != null) Modifier.clickable { onLineSeek(entry.line.startMs) } else Modifier)
                         .padding(vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     RubyLyricText(
                         text = entry.line.text,
                         spans = entry.line.ruby,
-                        fontSize = if (isActive) 34.sp else 26.sp,
-                        lineHeight = if (isActive) 44.sp else 36.sp,
+                        fontSize = if (touch) { if (isActive) 23.sp else 18.sp } else if (isActive) 34.sp else 26.sp,
+                        lineHeight = if (touch) { if (isActive) 32.sp else 26.sp } else if (isActive) 44.sp else 36.sp,
                         fontWeight = if (isActive) FontWeight.Bold else FontWeight.Normal,
                         color = if (isActive) Color.White else Color.White.copy(alpha = 0.48f),
                         modifier = Modifier
                             .weight(1f)
-                            .padding(end = 24.dp),
+                            .padding(end = if (touch) 8.dp else 24.dp),
                     )
                     if (artistLogoUrl != null && entry.key == uppermostKey) {
-                        ArtistLyricsLogo(artistLogoUrl, serverConfig, Modifier.width(LyricsLineTimeSlotWidth))
+                        ArtistLyricsLogo(artistLogoUrl, serverConfig, Modifier.width(timeWidth))
                     } else {
                         Text(
                             text = formatPlayerDurationMillis(entry.line.startMs),
                             style = MaterialTheme.typography.titleMedium.tnum,
-                            fontSize = 18.sp,
+                            fontSize = if (touch) 12.sp else 18.sp,
                             color = Color.White.copy(alpha = if (isActive) 0.72f else 0.40f),
                             textAlign = TextAlign.End,
-                            modifier = Modifier.width(LyricsLineTimeSlotWidth),
+                            modifier = Modifier.width(timeWidth),
                         )
                     }
                 }
@@ -1509,7 +1536,7 @@ private fun KaraFinCenteredLyricsViewport(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(min = LyricsMinimumRowHeight)
+                        .heightIn(min = rowHeight)
                         .padding(vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -1520,12 +1547,12 @@ private fun KaraFinCenteredLyricsViewport(
                         accentColor = accentColor,
                         modifier = Modifier
                             .weight(1f)
-                            .padding(end = 24.dp),
+                            .padding(end = if (touch) 8.dp else 24.dp),
                     )
                     if (artistLogoUrl != null && entry.key == uppermostKey) {
-                        ArtistLyricsLogo(artistLogoUrl, serverConfig, Modifier.width(LyricsLineTimeSlotWidth))
+                        ArtistLyricsLogo(artistLogoUrl, serverConfig, Modifier.width(timeWidth))
                     } else {
-                        Spacer(Modifier.width(LyricsLineTimeSlotWidth))
+                        Spacer(Modifier.width(timeWidth))
                     }
                 }
             }
@@ -2033,7 +2060,7 @@ internal fun isBackOrEscapeKey(event: androidx.compose.ui.input.key.KeyEvent): B
         event.nativeKeyEvent.keyCode == android.view.KeyEvent.KEYCODE_BACK ||
         event.nativeKeyEvent.keyCode == android.view.KeyEvent.KEYCODE_ESCAPE
 
-private fun formatLyricOffsetSeconds(offsetMs: Long): String {
+internal fun formatLyricOffsetSeconds(offsetMs: Long): String {
     if (offsetMs == 0L) return "±0.00"
     val sign = if (offsetMs > 0L) "+" else "-"
     val absHundredths = abs(offsetMs) / 10L

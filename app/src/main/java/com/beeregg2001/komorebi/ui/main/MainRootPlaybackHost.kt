@@ -79,7 +79,8 @@ fun MainRootPlaybackHost(
 ) {
     val context = LocalContext.current
     val exclusion by settingsViewModel.nhkExclusionState.collectAsStateWithLifecycle()
-    val mobile = moe.huggy.honorebi.ui.mobile.LocalMobilePlayer.current != null
+    val mobile = moe.huggy.honorebi.ui.mobile.LocalMobilePlayer.current != null ||
+        moe.huggy.honorebi.ui.mobile.LocalMobileMusic.current != null
     val controller = state.playbackState.session.controller
     val target = state.playbackState.session.renderPlaybackTarget
     if (!exclusion.isLoaded || when (target) {
