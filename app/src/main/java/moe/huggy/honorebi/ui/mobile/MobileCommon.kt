@@ -55,6 +55,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import moe.huggy.honorebi.data.honolink.HonoLinkRoute
 import coil.compose.AsyncImage
 import com.beeregg2001.komorebi.MainActivity
 import com.beeregg2001.komorebi.R
@@ -213,12 +214,15 @@ internal fun ChannelLogoBox(
         contentAlignment = Alignment.Center,
     ) {
         if (logoUrl.isNotBlank()) {
-            AsyncImage(
-                model = logoUrl,
-                contentDescription = null,
-                modifier = Modifier.fillMaxSize(),
-                contentScale = if (isIptv) ContentScale.Fit else ContentScale.Crop,
-            )
+            val peer by HonoLinkRoute.active.collectAsStateWithLifecycle()
+            key(peer?.takeIf { logoUrl.startsWith(it.session.origin + "/") }) {
+                AsyncImage(
+                    model = logoUrl,
+                    contentDescription = null,
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = if (isIptv) ContentScale.Fit else ContentScale.Crop,
+                )
+            }
         } else if (fallbackText.isNotBlank()) {
             Text(
                 fallbackText,

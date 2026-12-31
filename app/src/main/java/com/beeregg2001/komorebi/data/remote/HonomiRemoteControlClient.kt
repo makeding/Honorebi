@@ -579,7 +579,9 @@ class HonomiRemoteControlClient @Inject constructor(
                     if (isLocked || session == null) return@collectLatest
                     val viaLink = remote?.takeIf { it.session == session }
                     if (viaLink == null && session.origin.endsWith(".honolink.invalid:7000")) {
-                        if (session.honoLink != null) honoLink.get().connectAutomatically(session)
+                        if (session.honoLink != null && context.getSystemService(android.os.PowerManager::class.java).isInteractive) {
+                            honoLink.get().connectAutomatically(session)
+                        }
                         return@collectLatest
                     }
                     while (currentCoroutineContext().isActive) {

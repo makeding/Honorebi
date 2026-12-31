@@ -36,6 +36,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.SharingStarted
+import moe.huggy.honorebi.data.honolink.HonoLinkRoute
 
 private const val TAG = "AppContentStore"
 private const val CHANNEL_REFRESH_INTERVAL_MS = 60_000L
@@ -176,6 +177,14 @@ class AppContentStore internal constructor(
         }
         startMaintenance()
         scope.launch {
+            HonoLinkRoute.active.collect { peer ->
+                if (peer != null && appAwake && networkAvailable && activeBackend == "KONOMITV" &&
+                    (_connectionError.value || _recordingError.value != null)) {
+                    refreshAfterRecovery()
+                }
+            }
+        }
+        scope.launch {
             withContext(ioDispatcher) {
                 settingsRepository.awaitCloudflareAccessConfiguration()
             }
@@ -219,6 +228,7 @@ class AppContentStore internal constructor(
         }
         appAwake = awake
         wakeGeneration.value++
+        if (awake) HonoLinkRoute.onWake()
         if (awake && isChannelPollingActive()) refreshProgress()
     }
 

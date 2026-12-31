@@ -15,6 +15,8 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import moe.huggy.honorebi.data.honolink.HonoLinkRoute
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.drawable.toBitmap
 import androidx.media3.common.ForwardingPlayer
@@ -67,8 +69,9 @@ fun SystemMediaSession(
     val artworkDataState = androidx.compose.runtime.remember(artworkUrl, artworkHeaders) {
         androidx.compose.runtime.mutableStateOf<ByteArray?>(null)
     }
-    LaunchedEffect(artworkUrl, artworkHeaders) {
-        artworkDataState.value = loadArtworkData(context, artworkUrl, artworkHeaders)
+    val artworkPeer by HonoLinkRoute.active.collectAsStateWithLifecycle()
+    LaunchedEffect(artworkUrl, artworkHeaders, artworkPeer?.takeIf { artworkUrl?.startsWith(it.session.origin + "/") == true }) {
+        if (artworkDataState.value == null) artworkDataState.value = loadArtworkData(context, artworkUrl, artworkHeaders)
     }
     val artworkData = artworkDataState.value
     val metadata = remember(title, subtitle, albumTitle, artworkUrl, artworkData, mediaType) {

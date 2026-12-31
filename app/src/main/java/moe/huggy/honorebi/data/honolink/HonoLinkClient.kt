@@ -16,6 +16,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.*
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.selects.select
 import okhttp3.OkHttpClient
@@ -62,10 +63,12 @@ private fun String.digest() = MessageDigest.getInstance("SHA-256").digest(toByte
 private class Negotiation : PeerConnection.Observer {
     val gathered = CompletableDeferred<Unit>()
     val disconnected = CompletableDeferred<Unit>()
+    val interrupted = MutableStateFlow(false)
     override fun onIceGatheringChange(state: PeerConnection.IceGatheringState) {
         if (state == PeerConnection.IceGatheringState.COMPLETE) gathered.complete(Unit)
     }
     override fun onConnectionChange(state: PeerConnection.PeerConnectionState) {
+        interrupted.value = state == PeerConnection.PeerConnectionState.DISCONNECTED
         if (state == PeerConnection.PeerConnectionState.FAILED || state == PeerConnection.PeerConnectionState.CLOSED) {
             disconnected.complete(Unit)
         }
@@ -222,7 +225,8 @@ class HonoLinkClient @Inject constructor(
         val profile = sessions.currentProfileId()
         val initial = sessions.sessionFlow.value
         job = scope.launch {
-            try {
+            suspend fun connectOnce() {
+                ensureActive()
                 val previous = sessions.current()
                 if (previous != initial || profile != sessions.currentProfileId() || profiles.isProfileGateLocked.value) {
                     throw IOException("profile")
@@ -330,12 +334,18 @@ class HonoLinkClient @Inject constructor(
                         val rtc = factory.createPeerConnection(PeerConnection.RTCConfiguration(listOf(ice)), negotiation)
                             ?: throw IOException("webrtc")
                         pc = rtc
-                        val channel = LinkChannel(rtc.createDataChannel("control", DataChannel.Init()))
+                        val channel = LinkChannel(rtc.createDataChannel("control", DataChannel.Init())) {
+                            negotiation.disconnected.complete(Unit)
+                        }
                         control = channel
                         val offer = withTimeout(45000) {
                             val desc = requireNotNull(sdp { rtc.createOffer(it, MediaConstraints()) })
                             sdp { rtc.setLocalDescription(it, desc) }
-                            negotiation.gathered.await()
+                            select<Unit> {
+                                negotiation.gathered.onAwait { }
+                                negotiation.disconnected.onAwait { throw IOException("disconnected") }
+                                listener.disconnected.onAwait { throw IOException("disconnected") }
+                            }
                             requireNotNull(rtc.localDescription).description
                         }
                         sendSignal(JSONObject().put("type", "offer").put("sdp", offer)
@@ -351,7 +361,11 @@ class HonoLinkClient @Inject constructor(
                             }
                             if (!valid) throw IOException("identity")
                             sdp { rtc.setRemoteDescription(it, SessionDescription(SessionDescription.Type.ANSWER, text)) }
-                            channel.opened.await()
+                            select<Unit> {
+                                channel.opened.onAwait { }
+                                negotiation.disconnected.onAwait { throw IOException("disconnected") }
+                                listener.disconnected.onAwait { throw IOException("disconnected") }
+                            }
                             text
                         }
                         val transcript = prefix + offer + "\n" + answer
@@ -403,10 +417,18 @@ class HonoLinkClient @Inject constructor(
                         session
                     }
                     signal.close(1000, null)
-                    if (established == null) return@launch
+                    if (established == null) return
                     val watchLogin = launch {
                         sessions.sessionFlow.first { it != established }
                         negotiation.disconnected.complete(Unit)
+                    }
+                    val watchIce = launch {
+                        negotiation.interrupted.collectLatest { interrupted ->
+                            if (interrupted) {
+                                delay(3_000)
+                                negotiation.disconnected.complete(Unit)
+                            }
+                        }
                     }
                     // 次のネットワークでは宅内経路を優先し直す。
                     val manager = context.getSystemService(ConnectivityManager::class.java)
@@ -415,24 +437,53 @@ class HonoLinkClient @Inject constructor(
                         override fun onAvailable(current: Network) {
                             if (current != network) negotiation.disconnected.complete(Unit)
                         }
+                        override fun onLost(lost: Network) {
+                            if (lost == network) negotiation.disconnected.complete(Unit)
+                        }
                     }
-                    val watchNetwork = automatic && !established.origin.endsWith(".honolink.invalid:7000")
-                    if (watchNetwork) manager.registerDefaultNetworkCallback(callback)
+                    manager.registerDefaultNetworkCallback(callback)
                     try {
                         negotiation.disconnected.await()
                     } finally {
-                        if (watchNetwork) manager.unregisterNetworkCallback(callback)
+                        manager.unregisterNetworkCallback(callback)
+                        watchIce.cancel()
                         watchLogin.cancel()
                     }
                     state.value = LinkState.Idle
                 } finally {
                     signal.cancel()
                     active?.let {
-                        HonoLinkRoute.active.compareAndSet(it, null)
+                        // Drop the completed flight before observers see the peer go away.
+                        synchronized(this@HonoLinkClient) {
+                            if (job == coroutineContext.job) {
+                                job = null
+                                pending = null
+                            }
+                            HonoLinkRoute.active.compareAndSet(it, null)
+                        }
                         it.close()
                     }
                     control?.close()
                     pc?.dispose()
+                }
+            }
+            try {
+                // The host returns to discovery only after the old WebRTC connection closes.
+                // Hold all callers on one flight; no HTTP request has been sent at this point.
+                val backoff = longArrayOf(1_000, 2_000, 4_000, 8_000, 15_000, 15_000)
+                var retry = 0
+                while (true) {
+                    try {
+                        connectOnce()
+                        break
+                    } catch (error: Exception) {
+                        ensureActive()
+                        val transient = error is TimeoutCancellationException ||
+                            (error is IOException && error.message in setOf("offline", "disconnected", "Channel closed"))
+                        if (!automatic || result.isCompleted || !transient || retry == backoff.size ||
+                            initial != sessions.sessionFlow.value || profiles.isProfileGateLocked.value) throw error
+                        delay(backoff[retry++])
+                    }
                 }
             } catch (_: TimeoutCancellationException) {
                 state.value = LinkState.Failed("timeout")

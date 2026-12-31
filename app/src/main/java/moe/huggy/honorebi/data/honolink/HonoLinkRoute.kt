@@ -36,6 +36,13 @@ internal object HonoLinkRoute : Interceptor {
         client = connector
     }
 
+    fun onWake() {
+        val session = sessions?.get()?.sessionFlow?.value ?: return
+        if (session.honoLink != null && session.origin.endsWith(".honolink.invalid:7000")) {
+            client.get().connectAutomatically(session)
+        }
+    }
+
     // OkHttp runs network interceptors after DNS, TCP and TLS but before sending
     // the request. Once reached, never replay a write or turn a read error into a dial.
     private class Attempt { var connected = false }
@@ -87,7 +94,10 @@ internal object HonoLinkRoute : Interceptor {
     }
 }
 
-internal class LinkChannel(private val dc: DataChannel) : DataChannel.Observer {
+internal class LinkChannel(
+    private val dc: DataChannel,
+    private val onClosed: (() -> Unit)? = null,
+) : DataChannel.Observer {
     val opened = CompletableDeferred<Unit>()
     val inbox = Channel<Any>(Channel.UNLIMITED)
     private val closed = java.util.concurrent.atomic.AtomicBoolean()
@@ -103,6 +113,7 @@ internal class LinkChannel(private val dc: DataChannel) : DataChannel.Observer {
             DataChannel.State.CLOSING, DataChannel.State.CLOSED -> {
                 opened.completeExceptionally(IOException("Channel closed"))
                 inbox.close(IOException("Channel closed"))
+                onClosed?.invoke()
             }
             else -> Unit
         }
