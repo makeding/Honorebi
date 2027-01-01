@@ -258,7 +258,8 @@ android {
 
     packaging {
         resources {
-            excludes += "org/bouncycastle/pqc/crypto/picnic/**"
+            excludes += "org/bouncycastle/pqc/**"
+            excludes += "org/bouncycastle/x509/**"
         }
     }
 

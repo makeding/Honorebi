@@ -99,8 +99,18 @@
 
 # jcifs-ng (SMB) — suppress optional JDK Kerberos/JAAS/JGSS and Servlet API references
 -keep class jcifs.** { *; }
-# BouncyCastle provider loads algorithm implementations by class name at runtime.
--keep class org.bouncycastle.** { *; }
+# jcifs-ng (SMB) loads MD4/MD5/SHA/RC4/DES/AES/HMAC through BouncyCastleProvider via reflection.
+# HonoLinkCipher uses BouncyCastle's lightweight API directly (no reflection), so keep only the
+# JCA provider algorithms SMB needs and let R8 strip the rest of bcprov.
+-keep class org.bouncycastle.jce.provider.BouncyCastleProvider { *; }
+-keep class org.bouncycastle.jcajce.provider.digest.MD4** { *; }
+-keep class org.bouncycastle.jcajce.provider.digest.MD5** { *; }
+-keep class org.bouncycastle.jcajce.provider.digest.SHA1** { *; }
+-keep class org.bouncycastle.jcajce.provider.digest.SHA256** { *; }
+-keep class org.bouncycastle.jcajce.provider.digest.SHA512** { *; }
+-keep class org.bouncycastle.jcajce.provider.symmetric.ARC4** { *; }
+-keep class org.bouncycastle.jcajce.provider.symmetric.DES** { *; }
+-keep class org.bouncycastle.jcajce.provider.symmetric.AES** { *; }
 -dontwarn javax.security.auth.callback.NameCallback
 -dontwarn javax.security.auth.kerberos.**
 -dontwarn javax.security.auth.login.**
