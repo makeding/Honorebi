@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.*
 import com.beeregg2001.komorebi.data.model.RecordedProgram
+import com.beeregg2001.komorebi.data.model.ThumbnailInfo
 import com.beeregg2001.komorebi.data.api.interceptor.CloudflareAccessConfiguration
 import com.beeregg2001.komorebi.data.api.interceptor.CloudflareAccessUrlConnection
 import com.beeregg2001.komorebi.util.PlaybackHttpEntryPoint
@@ -69,6 +70,24 @@ import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.floor
 
 private const val TAG = "SceneSearchOverlay"
+
+internal data class TileAddress(val url: String, val column: Int, val row: Int)
+
+// 章の境界はサーバーの実際のサンプリング位置を使う。旧形式と SMB は元の URL を維持する。
+internal fun ThumbnailInfo?.tileAddress(url: String, index: Int): TileAddress {
+    val columns = this?.tile?.columnCount ?: 1
+    val last = this?.tile?.totalTiles?.takeIf { it > 0 }?.minus(1) ?: Int.MAX_VALUE
+    val global = index.coerceIn(0, last)
+    if (this == null || version != 2 || url.isBlank()) {
+        return TileAddress(url, global % columns, global / columns)
+    }
+    val starts = requireNotNull(chapterStarts)
+    val chapter = starts.indexOfLast { it <= global }
+    val local = global - starts[chapter]
+    val separator = if ('?' in url) '&' else '?'
+    val chapterUrl = "$url${separator}chapter=$chapter&revision=${requireNotNull(representative).revision}"
+    return TileAddress(chapterUrl, local % columns, local / columns)
+}
 
 internal data class TileBounds(
     val left: Int,
@@ -110,18 +129,15 @@ class TileSheetLoader(
 
     @OptIn(ExperimentalCoroutinesApi::class)
     private val decodeDispatcher = Dispatchers.IO.limitedParallelism(2)
-    private var fullSheetBitmap: Bitmap? = null
-
-    // フルシートを何分の1に縮小してデコードしたか (1 = 等倍)。タイル座標の換算に使う。
-    private var sheetSampleSize: Int = 1
+    // 章境界では隣り合う 2 枚を同時に表示する。表示中の Bitmap は追い出し時も Compose が保持する。
+    private val sheets = LinkedHashMap<String, TileSheetBitmapDecoder.Decoded>(2, 1f, true)
     private val sheetLoadingMutex = Mutex()
 
     fun release() {
         isReleased.set(true)
         if (sheetLoadingMutex.tryLock()) {
             try {
-                fullSheetBitmap?.recycle()
-                fullSheetBitmap = null
+                sheets.clear()
             } finally {
                 sheetLoadingMutex.unlock()
             }
@@ -140,15 +156,16 @@ class TileSheetLoader(
         return withContext(decodeDispatcher) {
             if (!isActive || isReleased.get()) return@withContext null
             try {
-                val sheet = getOrLoadFullSheet(url) ?: run {
+                val decoded = getOrLoadFullSheet(url) ?: run {
                     Log.w(TAG, "[TileLoader] Failed to get or load full sheet!")
                     return@withContext null
                 }
+                val sheet = decoded.bitmap
                 if (isReleased.get() || sheet.isRecycled) return@withContext null
 
                 // シートを縮小デコードしている場合はタイルサイズも同じ比率で換算する
-                val sample = sheetSampleSize.coerceAtLeast(1)
-                val bounds = tileBoundsFor(col, row, tileW / sample, tileH / sample, sheet.width, sheet.height)
+                val sample = decoded.sampleSize
+                val bounds = tileBoundsFor(col, row, tileW, tileH, sheet.width * sample, sheet.height * sample)
                 if (bounds == null) {
                     Log.e(
                         TAG,
@@ -157,7 +174,13 @@ class TileSheetLoader(
                     )
                     return@withContext null
                 }
-                TileSheetRegion(sheet, bounds)
+                // 座標を先に求め、270 / 4 などの端数が行ごとに積み重なるのを防ぐ。
+                TileSheetRegion(sheet, TileBounds(
+                    left = bounds.left / sample,
+                    top = bounds.top / sample,
+                    width = (bounds.left + bounds.width) / sample - bounds.left / sample,
+                    height = (bounds.top + bounds.height) / sample - bounds.top / sample,
+                ))
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -167,16 +190,14 @@ class TileSheetLoader(
         }
     }
 
-    private suspend fun getOrLoadFullSheet(url: String): Bitmap? {
+    private suspend fun getOrLoadFullSheet(url: String): TileSheetBitmapDecoder.Decoded? {
         if (isReleased.get()) return null
         return sheetLoadingMutex.withLock {
             if (isReleased.get()) {
-                fullSheetBitmap?.recycle()
-                fullSheetBitmap = null
+                sheets.clear()
                 return@withLock null
             }
-            val existing = fullSheetBitmap
-            if (existing != null && !existing.isRecycled) return@withLock existing
+            sheets[url]?.let { return@withLock it }
             try {
                 Log.i(TAG, "[TileLoader] Start loading full sheet from: $url")
 
@@ -231,30 +252,26 @@ class TileSheetLoader(
                 if (isReleased.get()) return@withLock null
 
                 // シートは録画長に応じて非常に大きくなるため、端末RAMに応じた上限ポリシーで等比縮小 + RGB_565 デコードする。
+                val capacity = if (url.contains("chapter=")) 2 else 1
+                while (sheets.size >= capacity) sheets.remove(sheets.keys.first())
                 val decoded = TileSheetBitmapDecoder.decode(
                     file = file,
-                    maxBytes = TileSheetBitmapDecoder.budgetBytesForDevice(context),
+                    maxBytes = TileSheetBitmapDecoder.budgetBytesForDevice(context) / capacity,
                 )
 
                 if (decoded != null) {
                     if (isReleased.get()) {
                         decoded.bitmap.recycle()
-                        fullSheetBitmap?.recycle()
-                        fullSheetBitmap = null
+                        sheets.clear()
                         return@withLock null
                     }
-                    val previous = fullSheetBitmap
-                    if (previous != null && previous !== decoded.bitmap && !previous.isRecycled) {
-                        previous.recycle()
-                    }
-                    fullSheetBitmap = decoded.bitmap
-                    sheetSampleSize = decoded.sampleSize
+                    sheets[url] = decoded
                     Log.i(
                         TAG,
                         "[TileLoader] Successfully decoded sheet. Size: ${decoded.bitmap.width}x${decoded.bitmap.height} " +
                             "(sampleSize=${decoded.sampleSize})"
                     )
-                    decoded.bitmap
+                    decoded
                 } else {
                     Log.e(
                         TAG,
@@ -319,10 +336,6 @@ fun SceneSearchOverlay(
         Log.i(TAG, "[SceneSearch] Overlay opened. TileInfo: $tileInfo, URL: $tiledThumbnailUrl")
     }
 
-    val tileColumns = tileInfo?.columnCount ?: 1
-    val tileInterval = tileInfo?.intervalSec ?: 10.0
-    val tileWidth = tileInfo?.tileWidth ?: 320
-    val tileHeight = tileInfo?.tileHeight ?: 180
 
     val intervals = VideoPlayerConstants.SEARCH_INTERVALS
     var intervalIndex by remember { mutableIntStateOf(1) }
@@ -415,10 +428,7 @@ fun SceneSearchOverlay(
                         time = time,
                         imageUrl = tiledThumbnailUrl ?: "", // ★ 変更
                         loader = loader,
-                        tileColumns = tileColumns,
-                        tileInterval = tileInterval,
-                        tileWidth = tileWidth,
-                        tileHeight = tileHeight,
+                        thumbnailInfo = program.recordedVideo.thumbnailInfo,
                         onClick = { onSeekRequested(time * 1000) },
                         onFocused = { focusedTime = time },
                         modifier = if (index == targetIndex) Modifier.focusRequester(focusRequester) else Modifier
@@ -475,10 +485,8 @@ fun TiledThumbnailItem(
     time: Long,
     imageUrl: String,
     loader: TileSheetLoader,
-    tileColumns: Int,
-    tileInterval: Double,
-    tileWidth: Int,
-    tileHeight: Int,
+    thumbnailInfo: ThumbnailInfo?,
+    sampleIndex: Int? = null,
     onClick: () -> Unit,
     onFocused: () -> Unit,
     modifier: Modifier = Modifier,
@@ -487,30 +495,19 @@ fun TiledThumbnailItem(
     imageTimeOffsetSec: Long = 0L,
     overlayContent: @Composable BoxScope.() -> Unit = {}
 ) {
-    var region by remember { mutableStateOf<TileSheetRegion?>(null) }
-
+    val tile = thumbnailInfo?.tile
     val fetchTime = time + imageTimeOffsetSec
-    val tileIndex = floor(fetchTime / tileInterval).toInt()
-    val col = tileIndex % tileColumns
-    val row = tileIndex / tileColumns
+    val tileIndex = sampleIndex ?: floor(fetchTime / (tile?.intervalSec ?: 10.0)).toInt()
+    val address = thumbnailInfo.tileAddress(imageUrl, tileIndex)
+    var region by remember(address) { mutableStateOf<TileSheetRegion?>(null) }
 
-    LaunchedEffect(imageUrl, col, row) {
-        if (imageUrl.isBlank()) {
-            Log.w(TAG, "[TiledItem] Image URL is blank. Cannot load thumbnail for time: $fetchTime")
-            return@LaunchedEffect
-        }
+    LaunchedEffect(address) {
+        if (address.url.isBlank()) return@LaunchedEffect
         delay(50)
-        if (isActive) {
-            val result = loader.loadRegion(imageUrl, col, row, tileWidth, tileHeight)
-            if (result != null && isActive) {
-                region = result
-            } else {
-                Log.w(
-                    TAG,
-                    "[TiledItem] loadTile returned null for time: $fetchTime (col=$col, row=$row)"
-                )
-            }
-        }
+        region = loader.loadRegion(
+            address.url, address.column, address.row,
+            tile?.tileWidth ?: 320, tile?.tileHeight ?: 180,
+        )
     }
 
     Surface(
@@ -578,14 +575,12 @@ fun KeyframeGridOverlay(
     DisposableEffect(Unit) { onDispose { loader.release() } }
 
     val tileInfo = program.recordedVideo.thumbnailInfo?.tile
-    val tileColumns = tileInfo?.columnCount ?: 1
     val tileInterval = tileInfo?.intervalSec ?: 10.0
-    val tileWidth = tileInfo?.tileWidth ?: 320
-    val tileHeight = tileInfo?.tileHeight ?: 180
 
     val totalSec = program.recordedVideo.duration.toLong().coerceAtLeast(0L)
-    val itemCount = remember(totalSec, tileInterval) {
-        if (totalSec <= 0L || tileInterval <= 0.0) 1
+    val itemCount = remember(totalSec, tileInterval, tileInfo) {
+        if (tileInfo != null && tileInfo.totalTiles > 0) tileInfo.totalTiles
+        else if (totalSec <= 0L || tileInterval <= 0.0) 1
         else (floor(totalSec / tileInterval).toInt() + 1).coerceAtLeast(1)
     }
     val initialIndex = remember(currentPositionMs, tileInterval, itemCount) {
@@ -711,13 +706,11 @@ fun KeyframeGridOverlay(
                             time = time,
                             imageUrl = tiledThumbnailUrl ?: "",
                             loader = loader,
-                            tileColumns = tileColumns,
-                            tileInterval = tileInterval,
-                            tileWidth = tileWidth,
-                            tileHeight = tileHeight,
+                            thumbnailInfo = program.recordedVideo.thumbnailInfo,
+                            sampleIndex = index,
                             itemWidth = itemWidth,
                             itemHeight = itemHeight,
-                            onClick = { onSeekRequested(time * 1000) },
+                            onClick = { onSeekRequested((index * tileInterval * 1000).toLong()) },
                             onFocused = { focusedIndex = index },
                             modifier = if (index == requestedFocusIndex) {
                                 Modifier.focusRequester(focusRequester)
@@ -770,10 +763,6 @@ fun ChapterListOverlay(
         Log.i(TAG, "[ChapterList] Overlay opened. TileInfo: $tileInfo, URL: $tiledThumbnailUrl")
     }
 
-    val tileColumns = tileInfo?.columnCount ?: 1
-    val tileInterval = tileInfo?.intervalSec ?: 10.0
-    val tileWidth = tileInfo?.tileWidth ?: 320
-    val tileHeight = tileInfo?.tileHeight ?: 180
 
     val durationMs = (program.recordedVideo.duration * 1000).toLong()
 
@@ -866,10 +855,7 @@ fun ChapterListOverlay(
                             time = chapter.startTimeMs / 1000,
                             imageUrl = tiledThumbnailUrl ?: "", // ★ 変更
                             loader = loader,
-                            tileColumns = tileColumns,
-                            tileInterval = tileInterval,
-                            tileWidth = tileWidth,
-                            tileHeight = tileHeight,
+                            thumbnailInfo = program.recordedVideo.thumbnailInfo,
                             imageTimeOffsetSec = offsetSec,
                             onClick = { onSeekRequested(chapter.startTimeMs) },
                             onFocused = { focusedTime = chapter.startTimeMs / 1000 },

@@ -137,8 +137,12 @@ data class RecordedVideo(
 
 data class ThumbnailInfo(
     val version: Int,
-    val tile: TileInfo?
+    val tile: TileInfo?,
+    @SerializedName("chapter_starts") val chapterStarts: List<Int>? = null,
+    val representative: ThumbnailRepresentative? = null,
 )
+
+data class ThumbnailRepresentative(val revision: Long)
 
 data class TileInfo(
     @SerializedName("image_width") val imageWidth: Int,

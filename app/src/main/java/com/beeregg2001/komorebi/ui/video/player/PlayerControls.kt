@@ -3,6 +3,7 @@
 package com.beeregg2001.komorebi.ui.video.player
 
 import com.beeregg2001.komorebi.data.model.ChapterInfo
+import com.beeregg2001.komorebi.data.model.ThumbnailInfo
 import androidx.compose.ui.res.stringResource
 import com.beeregg2001.komorebi.R
 
@@ -206,11 +207,6 @@ fun PlayerControls(
         }
     }
 
-    val tileInfo = mediaInfo.thumbnailInfo?.tile
-    val tileColumns = tileInfo?.columnCount ?: 1
-    val tileInterval = tileInfo?.intervalSec ?: 10.0
-    val tileWidth = tileInfo?.tileWidth ?: 320
-    val tileHeight = tileInfo?.tileHeight ?: 180
 
     var isSeekBarFocused by remember { mutableStateOf(false) }
     val trackHeight by animateDpAsState(if (isSeekBarFocused) 8.dp else 6.dp, label = "trackHeight")
@@ -240,10 +236,7 @@ fun PlayerControls(
             displayProgress = displayProgress,
             totalDurationMs = totalDurationMs,
             tiledThumbnailUrl = tiledThumbnailUrl,
-            tileColumns = tileColumns,
-            tileInterval = tileInterval,
-            tileWidth = tileWidth,
-            tileHeight = tileHeight,
+            thumbnailInfo = mediaInfo.thumbnailInfo,
             loader = loader,
         )
 
@@ -419,10 +412,7 @@ private fun BoxScope.RecordedSeekingPreview(
     displayProgress: State<RecordedControlsDisplayProgress>,
     totalDurationMs: Long,
     tiledThumbnailUrl: String?,
-    tileColumns: Int,
-    tileInterval: Double,
-    tileWidth: Int,
-    tileHeight: Int,
+    thumbnailInfo: ThumbnailInfo?,
     loader: TileSheetLoader,
 ) {
     AnimatedVisibility(
@@ -438,17 +428,16 @@ private fun BoxScope.RecordedSeekingPreview(
             (displayPositionMs.toFloat() / totalDurationMs).coerceIn(0f, 1f)
         } else 0f
         val horizontalBias = (progress * 2f) - 1f
-        var thumbnailRegion by remember { mutableStateOf<TileSheetRegion?>(null) }
-        val timeSec = displayPositionMs / 1000
-        val tileIndex = floor(timeSec / tileInterval).toInt()
-        val col = tileIndex % tileColumns
-        val row = tileIndex / tileColumns
-
-        LaunchedEffect(tiledThumbnailUrl, col, row) {
-            if (tiledThumbnailUrl.isNullOrBlank()) return@LaunchedEffect
-            loader.loadRegion(tiledThumbnailUrl, col, row, tileWidth, tileHeight)?.let {
-                thumbnailRegion = it
-            }
+        val tile = thumbnailInfo?.tile
+        val index = floor(displayPositionMs / 1000.0 / (tile?.intervalSec ?: 10.0)).toInt()
+        val address = thumbnailInfo.tileAddress(tiledThumbnailUrl.orEmpty(), index)
+        var thumbnailRegion by remember(address) { mutableStateOf<TileSheetRegion?>(null) }
+        LaunchedEffect(address) {
+            if (address.url.isBlank()) return@LaunchedEffect
+            thumbnailRegion = loader.loadRegion(
+                address.url, address.column, address.row,
+                tile?.tileWidth ?: 320, tile?.tileHeight ?: 180,
+            )
         }
 
         Box(
