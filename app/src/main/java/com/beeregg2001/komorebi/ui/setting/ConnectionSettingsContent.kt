@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
-import androidx.compose.material.icons.outlined.Link
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -218,7 +217,7 @@ fun ConnectionSettingsContent(
                 }
                 if (showLink) {
                     row(4, "HonoLink · Quick Connect", stringResource(if (jellyfinConnected) R.string.honolink_status_paired else R.string.honolink_remote),
-                        Icons.Outlined.Link, itemRs[3], FocusRequester.Cancel) {
+                        ImageVector.vectorResource(R.drawable.ic_honolink_logo), itemRs[3], FocusRequester.Cancel) {
                         if (jellyfinUseSharedServer && !jellyfinConnected) onRequireOwnerGuard(onJellyfinHonoLink)
                         else onJellyfinHonoLink()
                     }
@@ -342,7 +341,8 @@ fun ConnectionSettingsContent(
                         honomiUserName ?: context.getString(R.string.setting_text_c9dfbb095c85), Icons.Default.AccountCircle,
                         accountUp, if (honoLinkAvailable) itemRs[5] else FocusRequester.Cancel, action = onHonomiAccountClick)
                     if (honoLinkAvailable) {
-                        row(5, "HonoLink", honoLinkStatus.ifBlank { stringResource(R.string.honolink_remote) }, Icons.Outlined.Link,
+                        row(5, "HonoLink", honoLinkStatus.ifBlank { stringResource(R.string.honolink_remote) },
+                            ImageVector.vectorResource(R.drawable.ic_honolink_logo),
                             itemRs[4], FocusRequester.Cancel, action = onHonoLink)
                     }
                 }
@@ -486,7 +486,7 @@ fun ConnectionSettingsContent(
                 }
                 if (honoLinkAvailable) {
                     row(5, "HonoLink", honoLinkStatus.ifBlank { stringResource(R.string.honolink_status_ready) },
-                        Icons.Outlined.Link, itemRs[10], itemRs[11], action = onHonoLink)
+                        ImageVector.vectorResource(R.drawable.ic_honolink_logo), itemRs[10], itemRs[11], action = onHonoLink)
                 }
                 row(
                     11,

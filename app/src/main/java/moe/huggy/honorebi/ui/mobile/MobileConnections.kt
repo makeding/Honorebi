@@ -340,7 +340,7 @@ internal fun MobileConnectionSettingsScreen(
                         else -> stringResource(R.string.honolink_summary)
                     }
                     MobileGroupedNavRow(
-                        icon = Icons.Outlined.Link,
+                        icon = ImageVector.vectorResource(R.drawable.ic_honolink_logo),
                         label = "HonoLink",
                         supporting = honoLinkSupporting,
                         iconHighlight = hasLink && (honoLinkState == LinkState.Connected || honomi?.honoLink != null),
@@ -1131,7 +1131,7 @@ internal fun MobileAccountRows(
             else -> stringResource(R.string.honolink_remote)
         }
         MobileGroupedNavRow(
-            icon = Icons.Outlined.Link,
+            icon = ImageVector.vectorResource(R.drawable.ic_honolink_logo),
             label = "HonoLink",
             supporting = honoLinkSupporting,
             onClick = { showLink = true },

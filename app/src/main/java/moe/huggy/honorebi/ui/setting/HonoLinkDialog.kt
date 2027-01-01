@@ -32,8 +32,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -196,7 +198,8 @@ private fun HonoLinkPluginInstallTvDialog(
 ) {
     val colors = KomorebiTheme.colors
     val primaryFocus = remember { FocusRequester() }
-    val headerIcon = if (state is HonoLinkInstallState.Error) Icons.Outlined.ErrorOutline else Icons.Outlined.Download
+    val headerIcon = if (state is HonoLinkInstallState.Error) Icons.Outlined.ErrorOutline
+        else ImageVector.vectorResource(R.drawable.ic_honolink_logo)
     val headerTint = if (state is HonoLinkInstallState.Error) colors.danger else colors.accent
 
     RemoteDialog(onDismissRequest = onDismiss) {
@@ -291,7 +294,8 @@ private fun HonoLinkPluginInstallMobileDialog(
     onInstall: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val iconVector = if (state is HonoLinkInstallState.Error) Icons.Outlined.ErrorOutline else Icons.Outlined.Download
+    val iconVector = if (state is HonoLinkInstallState.Error) Icons.Outlined.ErrorOutline
+        else ImageVector.vectorResource(R.drawable.ic_honolink_logo)
     val iconTint = if (state is HonoLinkInstallState.Error) {
         androidx.compose.material3.MaterialTheme.colorScheme.error
     } else {
@@ -478,7 +482,7 @@ private fun HonoLinkTvDialog(
         LinkState.Connected, LinkState.Enabled -> Icons.Outlined.CheckCircle
         is LinkState.Verify -> Icons.Outlined.VerifiedUser
         is LinkState.Failed -> Icons.Outlined.ErrorOutline
-        else -> Icons.Outlined.Link
+        else -> ImageVector.vectorResource(R.drawable.ic_honolink_logo)
     }
     val headerTint = when (current) {
         is LinkState.Failed -> colors.danger
@@ -643,7 +647,7 @@ private fun HonoLinkMobileDialog(
         LinkState.Connected, LinkState.Enabled -> Icons.Outlined.CheckCircle
         is LinkState.Verify -> Icons.Outlined.VerifiedUser
         is LinkState.Failed -> Icons.Outlined.ErrorOutline
-        else -> Icons.Outlined.Link
+        else -> ImageVector.vectorResource(R.drawable.ic_honolink_logo)
     }
     val iconTint = when (current) {
         is LinkState.Failed -> androidx.compose.material3.MaterialTheme.colorScheme.error
