@@ -484,7 +484,7 @@ fun ConnectionSettingsContent(
                     onRequireOwnerGuard(onEditCloudflareAccess)
                 }
                 if (honoLinkAvailable) {
-                    row(5, "HonoLink", honoLinkStatus.ifBlank { stringResource(R.string.honolink_summary) },
+                    row(5, "HonoLink", honoLinkStatus.ifBlank { stringResource(R.string.honolink_status_ready) },
                         Icons.Default.Link, itemRs[10], itemRs[11], action = onHonoLink)
                 }
                 row(

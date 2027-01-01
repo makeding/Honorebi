@@ -49,9 +49,8 @@ internal fun ColumnScope.ConnectionCategorySection(
     val honoLinkStatus = when {
         !honoLinkInstalled -> context.getString(R.string.honolink_plugin_not_installed)
         honoLinkState == LinkState.Connected -> context.getString(R.string.honolink_status_connected)
-        honomiSession?.honoLink != null ->
-            context.getString(R.string.honolink_status_paired) + " · " + context.getString(R.string.honolink_remote)
-        else -> context.getString(R.string.honolink_summary)
+        honomiSession?.honoLink != null -> context.getString(R.string.honolink_status_paired)
+        else -> context.getString(R.string.honolink_status_ready)
     }
     val cloudflareAccessConfig by viewModel.cloudflareAccessConfiguration.collectAsStateWithLifecycle()
     val availableHeaderProfiles = remember(cloudflareAccessConfig) {
