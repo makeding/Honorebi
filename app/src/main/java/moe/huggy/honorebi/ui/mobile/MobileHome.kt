@@ -102,6 +102,7 @@ internal fun MobileHome(
     LaunchedEffect(canReserve) { if (canReserve) reservations.fetchReserves() }
     LaunchedEffect(stations.map { it.id }) { channels.prefetchChannelLogoUrls(stations) }
     fun refresh() {
+        moe.huggy.honorebi.data.honolink.HonoLinkRoute.retryPermission()
         channels.fetchChannels()
         channels.refreshPinnedChannels()
         if (allowRecordings && sections.showRecentRecordings) channels.fetchRecentRecordings()

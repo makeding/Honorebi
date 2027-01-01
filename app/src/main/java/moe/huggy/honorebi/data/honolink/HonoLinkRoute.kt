@@ -31,6 +31,13 @@ internal object HonoLinkRoute : Interceptor {
         jellyfin = jellyfinConnector
     }
 
+    fun retryPermission() {
+        if (HonoLinkPlugin.installed.value && state.value == LinkState.Failed("denied") &&
+            sessions?.get()?.sessionFlow?.value?.honoLink != null) {
+            honomiClient?.start(pair = false)
+        }
+    }
+
     fun onWake() {
         val session = sessions?.get()?.sessionFlow?.value ?: return
         if (session.honoLink != null && session.origin.endsWith(".honolink.invalid:7000")) {

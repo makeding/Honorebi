@@ -42,9 +42,10 @@ internal object HonoLinkPlugin {
     val service = ComponentName(PACKAGE, "$PACKAGE.LinkService")
     val installed = MutableStateFlow(false)
     private val grantLock = Mutex()
-    private val requests = Channel<CompletableDeferred<Boolean>>(Channel.CONFLATED)
-    private var pending: CompletableDeferred<Boolean>? = null
-    private var declined = false
+    private class Request(val automatic: Boolean, val result: CompletableDeferred<Int> = CompletableDeferred())
+    private val requests = Channel<Request>(Channel.CONFLATED)
+    private var pending: Request? = null
+    @Volatile private var declined = false
 
     fun trusted(context: Context): Boolean {
         val pm = context.packageManager
@@ -61,7 +62,7 @@ internal object HonoLinkPlugin {
                 declined = false
                 HonoLinkRoute.onWake()
             } else {
-                pending?.complete(false)
+                pending?.result?.complete(Activity.RESULT_CANCELED)
                 client.get().pluginRemoved()
                 jellyfin.get().pluginRemoved()
             }
@@ -93,34 +94,47 @@ internal object HonoLinkPlugin {
 
     fun attach(activity: ComponentActivity) {
         val prompt = activity.registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-            pending?.complete(result.resultCode == Activity.RESULT_OK)
+            pending?.result?.complete(result.resultCode)
             pending = null
         }
         activity.lifecycleScope.launch {
             activity.repeatOnLifecycle(Lifecycle.State.RESUMED) {
                 for (request in requests) {
-                    if (!request.isActive) continue
+                    if (!request.result.isActive) continue
                     if (!trusted(activity)) {
-                        request.complete(false)
+                        request.result.complete(Activity.RESULT_CANCELED)
                         continue
                     }
                     pending = request
-                    prompt.launch(Intent().setClassName(PACKAGE, "$PACKAGE.ConsentActivity"))
+                    prompt.launch(Intent().setClassName(PACKAGE, "$PACKAGE.ConsentActivity")
+                        .putExtra("automatic", request.automatic))
                 }
             }
         }
     }
 
     suspend fun authorize(context: Context, remote: IHonoLink, automatic: Boolean) = grantLock.withLock {
-        if (remote.isAuthorized(context.packageName)) return@withLock
+        if (remote.isAuthorized(context.packageName)) {
+            declined = false
+            return@withLock
+        }
         if (automatic && declined) throw IOException("denied")
-        val result = CompletableDeferred<Boolean>()
+        val request = Request(automatic)
         try {
-            requests.send(result)
-            declined = !result.await()
-            if (declined || !remote.isAuthorized(context.packageName)) throw IOException("denied")
+            requests.send(request)
+            when (request.result.await()) {
+                Activity.RESULT_OK -> {
+                    if (!remote.isAuthorized(context.packageName)) throw IOException("denied")
+                    declined = false
+                }
+                Activity.RESULT_FIRST_USER -> {
+                    declined = true
+                    throw IOException("denied")
+                }
+                else -> throw IOException("disconnected")
+            }
         } finally {
-            result.cancel()
+            request.result.cancel()
         }
     }
 }

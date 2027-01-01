@@ -97,6 +97,7 @@ internal fun MobileCatalogue(
     val failureMessageRes = honoLinkFailureMessageRes(linkState, R.string.components_server_offline)
     val logos by channels.channelLogoUrls.collectAsStateWithLifecycle()
     fun refresh() {
+        moe.huggy.honorebi.data.honolink.HonoLinkRoute.retryPermission()
         if (live) {
             channels.fetchChannels()
             channels.refreshPinnedChannels()

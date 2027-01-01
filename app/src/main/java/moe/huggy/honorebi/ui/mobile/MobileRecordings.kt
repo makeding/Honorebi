@@ -381,11 +381,16 @@ internal fun MobileRecordings(
         val ip by settings.konomiIp.collectAsStateWithLifecycle()
         val port by settings.konomiPort.collectAsStateWithLifecycle()
         val refresh = programs.loadState.refresh
+        fun retry() {
+            if (caps.honomi) moe.huggy.honorebi.data.honolink.HonoLinkRoute.retryPermission()
+            programs.retry()
+        }
         RegisterMobileRefresh(enabled = refresh !is LoadState.Loading) {
+            if (caps.honomi) moe.huggy.honorebi.data.honolink.HonoLinkRoute.retryPermission()
             vm.refreshIndexesAfterRecovery()
             programs.refresh()
         }
-        if (refresh is LoadState.Error) MobileError(userFacingFailure(refresh.error, "RECORDINGS").message, programs::retry)
+        if (refresh is LoadState.Error) MobileError(userFacingFailure(refresh.error, "RECORDINGS").message, ::retry)
         if (refresh is LoadState.NotLoading && programs.itemCount == 0) Text(stringResource(R.string.mobile_empty), Modifier.padding(16.dp))
         key(category, search, channelId, genre, weekday, order) {
             LazyVerticalGrid(
@@ -585,7 +590,7 @@ internal fun MobileRecordings(
                 }
                 item(span = { GridItemSpan(maxLineSpan) }) {
                     when (val append = programs.loadState.append) {
-                        is LoadState.Error -> MobileError(userFacingFailure(append.error, "RECORDINGS").message, programs::retry)
+                        is LoadState.Error -> MobileError(userFacingFailure(append.error, "RECORDINGS").message, ::retry)
                         is LoadState.Loading -> LinearProgressIndicator(Modifier.fillMaxWidth())
                         else -> Unit
                     }
