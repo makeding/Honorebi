@@ -12,11 +12,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import okhttp3.Interceptor
 import okhttp3.Response
-import org.bouncycastle.crypto.params.Ed25519PrivateKeyParameters
 import org.json.JSONObject
 import java.io.IOException
 import java.security.MessageDigest
-import java.security.SecureRandom
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -87,8 +85,13 @@ internal class JellyfinHonoLink @Inject constructor(
                     val encrypted = storage.getString(before.url, null) ?: throw IOException("identity")
                     JSONObject(keys.openBinding(before.accessToken, encrypted))
                 }
-                val key = if (binding == null) Ed25519PrivateKeyParameters(SecureRandom())
-                    else Ed25519PrivateKeyParameters(binding.getString("key").decoded(), 0)
+                val key = if (binding == null) generateMlDsa65Key()
+                else {
+                    if (binding.optString("key_alg") != HONOLINK_KEY_ALG || binding.optString("peer_alg") != HONOLINK_KEY_ALG) {
+                        throw IOException("identity")
+                    }
+                    loadMlDsa65Key(binding.getString("key").decoded())
+                }
                 plugin.bind(automatic)
                 ensureActive()
                 if (!unlocked(profile)) throw IOException("profile")

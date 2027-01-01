@@ -26,9 +26,9 @@ import okhttp3.Request
 import okhttp3.Response
 import okhttp3.WebSocket
 import okhttp3.WebSocketListener
-import org.bouncycastle.crypto.params.Ed25519PrivateKeyParameters
-import org.bouncycastle.crypto.params.Ed25519PublicKeyParameters
-import org.bouncycastle.crypto.signers.Ed25519Signer
+import org.bouncycastle.pqc.crypto.mldsa.MLDSAParameters
+import org.bouncycastle.pqc.crypto.mldsa.MLDSAPrivateKeyParameters
+import org.bouncycastle.pqc.crypto.mldsa.MLDSAPublicKeyParameters
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.IOException
@@ -99,7 +99,7 @@ private fun WebSocket.action(type: String, vararg args: Pair<String, Any>) {
 internal class LinkExchange(
     private val application: String,
     val plugin: PluginPeer,
-    private val key: Ed25519PrivateKeyParameters,
+    private val key: MLDSAPrivateKeyParameters,
     private val binding: JSONObject?,
     val signal: WebSocket,
     val listener: Signal,
@@ -111,26 +111,19 @@ internal class LinkExchange(
         private set
     lateinit var serverKey: String
         private set
-    private lateinit var peer: Ed25519PublicKeyParameters
+    private lateinit var peer: MLDSAPublicKeyParameters
     private lateinit var cipher: HonoLinkCipher
     lateinit var control: LinkChannel
         private set
-    val publicKey = key.generatePublicKey().encoded.encoded()
-    private fun sign(text: String): String {
-        val bytes = text.toByteArray()
-        return Ed25519Signer().run {
-            init(true, key)
-            update(bytes, 0, bytes.size)
-            generateSignature().encoded()
-        }
-    }
+    val publicKey = key.publicKey.encoded()
+    private fun sign(text: String): String = signMlDsa65(key, text.toByteArray()).encoded()
 
     suspend fun authenticate(invitation: JSONObject? = null) {
         state.value = LinkState.Connecting(LinkStage.HANDSHAKE)
         val challenge = listener.receive("challenge")
-        val proof = sign("HonoLink/v1/device\n$applet\nhonorebi\n$publicKey\n${challenge.getString("nonce")}")
+        val proof = sign("HonoLink/v1/device\n$HONOLINK_KEY_ALG\n$applet\nhonorebi\n$publicKey\n${challenge.getString("nonce")}")
         signal.action("auth", "application_id" to "honorebi", "applet_id" to applet,
-            "public_key" to publicKey, "signature" to proof)
+            "key_alg" to HONOLINK_KEY_ALG, "public_key" to publicKey, "signature" to proof)
         listener.receive("ready")
         val match = if (invitation != null) {
             signal.action("claim", "pin" to invitation.getString("pin"))
@@ -145,14 +138,17 @@ internal class LinkExchange(
         }
         id = match.getString("connection_id")
         serverKey = match.getString("public_key")
-        if (invitation != null && serverKey != invitation.getString("public_key")) throw IOException("identity")
-        if (binding != null && serverKey != binding.getString("peer")) throw IOException("identity")
+        if (match.optString("key_alg") != HONOLINK_KEY_ALG) throw IOException("identity")
+        if (invitation != null && (serverKey != invitation.getString("public_key") ||
+                invitation.optString("key_alg", HONOLINK_KEY_ALG) != HONOLINK_KEY_ALG)) throw IOException("identity")
+        if (binding != null && (serverKey != binding.getString("peer") ||
+                binding.optString("peer_alg") != HONOLINK_KEY_ALG)) throw IOException("identity")
         val peerBytes = serverKey.decoded()
-        if (peerBytes.size != 32 || peerBytes.encoded() != serverKey) throw IOException("identity")
-        peer = Ed25519PublicKeyParameters(peerBytes, 0)
+        if (peerBytes.size != ML_DSA_65_PUBLIC_KEY_SIZE || peerBytes.encoded() != serverKey) throw IOException("identity")
+        peer = MLDSAPublicKeyParameters(MLDSAParameters.ml_dsa_65, peerBytes)
         cipher = withTimeout(30000) {
             val exchange = HonoLinkHandshake(id, binding == null, publicKey, serverKey, key, peer, application)
-            signal.action("handshake", "connection_id" to id, "data" to exchange.commitment.encoded())
+            signal.action("handshake", "connection_id" to id, "data" to exchange.initial.encoded())
             val response = listener.receive("handshake")
             if (response.getString("connection_id") != id) throw IOException("identity")
             val (reveal, channelKeys) = exchange.finish(response.getString("data").decoded())
@@ -207,11 +203,7 @@ internal class LinkExchange(
                 val payload = receiveSignal("answer")
                 val text = payload.getString("sdp")
                 val bytes = (prefix + "answer\n" + text).toByteArray()
-                val valid = Ed25519Signer().run {
-                    init(false, peer)
-                    update(bytes, 0, bytes.size)
-                    verifySignature(payload.getString("signature").decoded())
-                }
+                val valid = verifyMlDsa65(peer, bytes, payload.getString("signature").decoded())
                 if (!valid) throw IOException("identity")
                 channel.answer(text)
                 select<Unit> {
@@ -231,7 +223,8 @@ internal class LinkExchange(
         signal.action("confirm", "connection_id" to id)
         val bound = listener.receive("bound")
         if (bound.getString("connection_id") != id) throw IOException("identity")
-        return JSONObject().put("key", key.encoded.encoded()).put("peer", serverKey)
+        return JSONObject().put("key_alg", HONOLINK_KEY_ALG).put("peer_alg", HONOLINK_KEY_ALG)
+            .put("key", key.seed.encoded()).put("peer", serverKey)
             .put("session", bound.getString("session"))
     }
 
@@ -303,7 +296,7 @@ internal class HonoLinkClient @Inject constructor(
             .url(session.origin + "/api/users/me/honolink-upgrade")
             .tag(HeaderProfileBackend::class.java, HeaderProfileBackend(HeaderProfileBackends.KONOMITV))
             .header("Authorization", "Bearer ${session.token}")
-            .post(JSONObject().put("public_key", publicKey).toString().toRequestBody("application/json".toMediaType()))
+            .post(JSONObject().put("key_alg", HONOLINK_KEY_ALG).put("public_key", publicKey).toString().toRequestBody("application/json".toMediaType()))
             .build()
         return access.newBuilder().followRedirects(false).build().newCall(request).execute().use {
             if (!it.isSuccessful) {
@@ -348,15 +341,20 @@ internal class HonoLinkClient @Inject constructor(
                     throw IOException("profile")
                 }
                 val binding = if (pair) null else JSONObject(sessions.openBinding(requireNotNull(previous)))
-                val key = if (binding == null) Ed25519PrivateKeyParameters(SecureRandom())
-                    else Ed25519PrivateKeyParameters(binding.getString("key").decoded(), 0)
+                val key = if (binding == null) generateMlDsa65Key()
+                else {
+                    if (binding.optString("key_alg") != HONOLINK_KEY_ALG || binding.optString("peer_alg") != HONOLINK_KEY_ALG) {
+                        throw IOException("identity")
+                    }
+                    loadMlDsa65Key(binding.getString("key").decoded())
+                }
                 plugin.bind(automatic)
                 ensureActive()
                 if (sessions.currentProfileId() != profile || profiles.isProfileGateLocked.value || sessions.sessionFlow.value != previous) {
                     throw IOException("profile")
                 }
                 // 問い合わせを許可したログインだけが公開サービスに接続する。
-                val invitation = if (upgrade) requestUpgrade(requireNotNull(previous), key.generatePublicKey().encoded.encoded()) else null
+                val invitation = if (upgrade) requestUpgrade(requireNotNull(previous), key.publicKey.encoded()) else null
                 ensureActive()
                 val (signal, listener) = openSignal()
                 val exchange = LinkExchange("honomitv", plugin, key, binding, signal, listener, state, approval)
@@ -373,7 +371,8 @@ internal class HonoLinkClient @Inject constructor(
                             val bound = listener.receive("bound")
                             if (bound.getString("connection_id") != id) throw IOException("identity")
                             exchange.receiveSignal("enabled")
-                            val route = JSONObject().put("key", key.encoded.encoded()).put("peer", serverKey)
+                            val route = JSONObject().put("key_alg", HONOLINK_KEY_ALG).put("peer_alg", HONOLINK_KEY_ALG)
+                                .put("key", key.seed.encoded()).put("peer", serverKey)
                                 .put("session", bound.getString("session"))
                             ensureActive()
                             if (sessions.currentProfileId() != profile || !sessions.isCurrent(previous)) throw IOException("profile")
@@ -413,7 +412,8 @@ internal class HonoLinkClient @Inject constructor(
                             direct("approved")
                             val bound = listener.receive("bound")
                             if (bound.getString("connection_id") != id) throw IOException("identity")
-                            JSONObject().put("key", key.encoded.encoded()).put("peer", serverKey).put("session", bound.getString("session"))
+                            JSONObject().put("key_alg", HONOLINK_KEY_ALG).put("peer_alg", HONOLINK_KEY_ALG)
+                                .put("key", key.seed.encoded()).put("peer", serverKey).put("session", bound.getString("session"))
                         } else {
                             channel.send(JSONObject().put("type", "resume").put("token", previous!!.token).toString())
                             binding
