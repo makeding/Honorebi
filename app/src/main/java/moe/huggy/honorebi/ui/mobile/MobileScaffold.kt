@@ -2,10 +2,14 @@ package moe.huggy.honorebi.ui.mobile
 
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -58,6 +62,7 @@ import com.beeregg2001.komorebi.R
 import com.beeregg2001.komorebi.ui.components.HonorebiMark
 import kotlinx.coroutines.flow.StateFlow
 import moe.huggy.honorebi.data.BackendCapabilities
+import moe.huggy.honorebi.data.honolink.LinkStage
 import moe.huggy.honorebi.data.honolink.LinkState
 import moe.huggy.honorebi.ui.display.LocalOpenExternalDisplay
 import moe.huggy.honorebi.ui.setting.LocalHonoLinkState
@@ -393,29 +398,22 @@ internal fun MobileScaffold(
                 }
                 val refreshAction = topBarActions.refresh
                 val linkState = LocalHonoLinkState.current
-                KeepScreenOnWhileLoading(connecting || refreshAction?.enabled == false)
+                val isLinkConnecting = linkState is LinkState.Connecting
+                var lastConnectingStage by remember { mutableStateOf(LinkStage.SIGNAL) }
                 if (linkState is LinkState.Connecting) {
-                    Column(Modifier.fillMaxWidth()) {
-                        LinearProgressIndicator(Modifier.fillMaxWidth())
-                        Text(
-                            text = stringResource(honoLinkStageMessageRes(linkState.stage)),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
-                        )
-                    }
+                    lastConnectingStage = linkState.stage
                 }
+                KeepScreenOnWhileLoading(connecting || refreshAction?.enabled == false)
                 @OptIn(ExperimentalMaterial3Api::class)
                 val pullState = rememberPullToRefreshState()
+                val showPullIndicator = refreshAction != null && !refreshAction.enabled && !isLinkConnecting
                 @OptIn(ExperimentalMaterial3Api::class)
                 Box(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxWidth()
                         .pullToRefresh(
-                            isRefreshing = refreshAction != null && !refreshAction.enabled,
+                            isRefreshing = showPullIndicator,
                             state = pullState,
                             enabled = refreshAction != null,
                             onRefresh = { refreshAction?.onClick?.invoke() },
@@ -426,12 +424,53 @@ internal fun MobileScaffold(
                             content(selected, ::open)
                         }
                     }
+                    if (isLinkConnecting) {
+                        LinearProgressIndicator(
+                            modifier = Modifier
+                                .align(Alignment.TopCenter)
+                                .fillMaxWidth()
+                                .height(2.dp),
+                        )
+                    }
                     if (refreshAction != null) {
                         PullToRefreshDefaults.Indicator(
                             state = pullState,
-                            isRefreshing = !refreshAction.enabled,
+                            isRefreshing = showPullIndicator,
                             modifier = Modifier.align(Alignment.TopCenter),
                         )
+                    }
+                    androidx.compose.animation.AnimatedVisibility(
+                        visible = isLinkConnecting,
+                        enter = fadeIn(),
+                        exit = fadeOut(),
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                    ) {
+                        Surface(
+                            shape = RoundedCornerShape(20.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                            shadowElevation = 4.dp,
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(14.dp),
+                                    strokeWidth = 2.dp,
+                                )
+                                Text(
+                                    text = stringResource(honoLinkStageMessageRes(lastConnectingStage)),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
                     }
                 }
                 if (showMusicBar) Spacer(Modifier.height(MusicBarHeight))

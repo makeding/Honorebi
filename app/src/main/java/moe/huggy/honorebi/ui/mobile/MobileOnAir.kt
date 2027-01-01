@@ -51,6 +51,8 @@ import com.beeregg2001.komorebi.ui.onair.isOnAirSeriesInAttentionWindow
 import com.beeregg2001.komorebi.viewmodel.OnAirLoadState
 import com.beeregg2001.komorebi.viewmodel.OnAirViewModel
 import com.beeregg2001.komorebi.viewmodel.SettingsViewModel
+import moe.huggy.honorebi.data.honolink.LinkState
+import moe.huggy.honorebi.ui.setting.LocalHonoLinkState
 import kotlinx.coroutines.delay
 import moe.huggy.honorebi.data.BackendCapabilities
 import java.time.ZoneId
@@ -135,6 +137,11 @@ internal fun MobileOnAirScreen(
                     )
                 }
             }
+        }
+        val linkState = LocalHonoLinkState.current
+        if (state.series.isEmpty() && (isLoading || linkState is LinkState.Connecting)) {
+            MobileOnAirSkeleton()
+            return@Column
         }
         val listError = state.listStatus as? OnAirLoadState.Error
         if (listError != null) {

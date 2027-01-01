@@ -40,6 +40,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.sp
 import com.beeregg2001.komorebi.common.UserFacingFailure
 import com.beeregg2001.komorebi.ui.components.DecoratedProgramText
+import moe.huggy.honorebi.data.honolink.LinkState
+import moe.huggy.honorebi.ui.setting.LocalHonoLinkState
 import java.time.OffsetDateTime
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
@@ -97,18 +99,30 @@ internal fun MobileReservations(
             verticalAlignment = Alignment.Top,
         ) { page ->
             Column(Modifier.fillMaxSize()) {
+        val linkConnecting = LocalHonoLinkState.current is LinkState.Connecting
         val failure = when (page) {
             0 -> error?.message
             1 -> ruleError?.message
             rankTabIndex -> rankError
             else -> null
         }
-        if (failure != null) MobileError(failure) { if (page == rankTabIndex) vm.refreshToruRanking() else vm.refreshAll() }
+        val showSkeleton = when (page) {
+            0 -> items.isEmpty() && (busy || pending || linkConnecting)
+            1 -> rules.isEmpty() && (busy || pending || linkConnecting)
+            rankTabIndex -> ranked.isEmpty() && (rankLoading || linkConnecting)
+            picksTabIndex -> picks.isEmpty() && linkConnecting
+            else -> false
+        }
+        if (failure != null && !showSkeleton) MobileError(failure) { if (page == rankTabIndex) vm.refreshToruRanking() else vm.refreshAll() }
         if (ranking && page == rankTabIndex) {
             val filters = ToruRankingFilterOption.entries
             ChoiceStrip(filters.map { it.genre ?: it.channelType ?: stringResource(R.string.mobile_all) }, rankFilter.ordinal) {
                 vm.selectToruRankingFilter(filters[it])
             }
+        }
+        if (showSkeleton) {
+            MobileReservationsSkeleton()
+            return@Column
         }
         LazyColumn(
             modifier = Modifier.fillMaxSize(),

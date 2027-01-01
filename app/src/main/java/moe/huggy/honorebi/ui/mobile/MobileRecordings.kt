@@ -25,6 +25,8 @@ import coil.compose.AsyncImage
 import com.beeregg2001.komorebi.R
 import com.beeregg2001.komorebi.data.model.*
 import com.beeregg2001.komorebi.viewmodel.*
+import moe.huggy.honorebi.data.honolink.LinkState
+import moe.huggy.honorebi.ui.setting.LocalHonoLinkState
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -189,12 +191,18 @@ internal fun MobileRecordings(
                 val ip by settings.konomiIp.collectAsStateWithLifecycle()
                 val port by settings.konomiPort.collectAsStateWithLifecycle()
                 RegisterMobileRefresh(enabled = !busy, onClick = vm::retrySeries)
+                val linkState = LocalHonoLinkState.current
+                val flatSeries = remember(series) { series.values.flatten().distinctBy { it.seriesId ?: it.displayTitle } }
+                if (flatSeries.isEmpty() && (busy || linkState is LinkState.Connecting)) {
+                    MobileSeriesSkeleton()
+                    return@Column
+                }
                 failure?.let { MobileError(it, vm::retrySeries) }
                 LazyColumn(
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    items(series.values.flatten().distinctBy { it.seriesId ?: it.displayTitle }) { item ->
+                    items(flatSeries) { item ->
                         val thumbId = item.thumbnailVideoIds.firstOrNull() ?: item.representativeVideoId
                         val thumbUrl = item.directThumbnailUrl ?: item.apiThumbnailUrl
                             ?: UrlBuilder.getThumbnailUrl(caps.backend, ip, port, thumbId.toString())
@@ -381,6 +389,7 @@ internal fun MobileRecordings(
         val ip by settings.konomiIp.collectAsStateWithLifecycle()
         val port by settings.konomiPort.collectAsStateWithLifecycle()
         val refresh = programs.loadState.refresh
+        val linkState = LocalHonoLinkState.current
         fun retry() {
             if (caps.honomi) moe.huggy.honorebi.data.honolink.HonoLinkRoute.retryPermission()
             programs.retry()
@@ -389,6 +398,10 @@ internal fun MobileRecordings(
             if (caps.honomi) moe.huggy.honorebi.data.honolink.HonoLinkRoute.retryPermission()
             vm.refreshIndexesAfterRecovery()
             programs.refresh()
+        }
+        if (programs.itemCount == 0 && (refresh is LoadState.Loading || linkState is LinkState.Connecting)) {
+            MobileRecordingsSkeleton(list = list)
+            return@Column
         }
         if (refresh is LoadState.Error) MobileError(userFacingFailure(refresh.error, "RECORDINGS").message, ::retry)
         if (refresh is LoadState.NotLoading && programs.itemCount == 0) Text(stringResource(R.string.mobile_empty), Modifier.padding(16.dp))

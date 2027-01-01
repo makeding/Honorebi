@@ -263,9 +263,12 @@ internal fun MobileJellyfin(
     if (series != null && seasons.isNotEmpty()) {
         ChoiceStrip(seasons.map { it.name }, seasons.indexOfFirst { it.id == season }) { vm.selectSeason(seasons[it].id) }
     }
-    if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
     message?.let { Text(it, Modifier.clickable { message = null }.padding(12.dp)) }
     if (failure != null) MobileError(failure) { if (current != null) open(current, 0) else vm.refresh() }
+    if (!hub && loading && displayed.isEmpty() && failure == null) {
+        MobileJellyfinSkeleton()
+        return
+    }
     if (!hub && !loading && displayed.isEmpty() && failure == null) Text(stringResource(R.string.mobile_empty), Modifier.padding(12.dp))
     val artwork: @Composable (JellyfinVodItem, Modifier) -> Unit = { item, modifier ->
         val request = remember(item.effectiveArtworkItemId, config) {

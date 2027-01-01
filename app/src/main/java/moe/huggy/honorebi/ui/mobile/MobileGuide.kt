@@ -106,15 +106,15 @@ internal fun MobileGuide(
 
     Column(Modifier.fillMaxSize()) {
         if (active.isNotEmpty() || busy) {
-            if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-            else if (results.isEmpty()) MobileMessage(R.string.mobile_empty, R.string.mobile_back, epg::clearSearch)
-            LazyColumn {
+            if (busy && results.isEmpty()) MobileReservationsSkeleton()
+            else if (!busy && results.isEmpty()) MobileMessage(R.string.mobile_empty, R.string.mobile_back, epg::clearSearch)
+            else LazyColumn {
                 items(results) { row ->
                     GuideRow(row.program, row.channel.name, reserved.any { it.program.id == row.program.id }) { detail = row }
                 }
             }
         } else when (val ui = epg.uiState) {
-            EpgUiState.Loading -> LinearProgressIndicator(Modifier.fillMaxWidth())
+            EpgUiState.Loading -> MobileGuideSkeleton()
             is EpgUiState.Error -> MobileError(ui.message) { epg.refreshEpgData() }
             is EpgUiState.Success -> {
                 val pinnedRows = remember(ui.data, pinnedIds) {
