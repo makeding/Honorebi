@@ -16,7 +16,6 @@ sealed interface LinkState {
     data class Connecting(val stage: LinkStage = LinkStage.SIGNAL) : LinkState
     data class Pin(val value: String) : LinkState
     data class Verify(val server: String, val code: String) : LinkState
-    data object Pending : LinkState
     data object Enabled : LinkState
     data object Connected : LinkState
     data class Failed(val reason: String) : LinkState
@@ -33,7 +32,6 @@ internal interface HonomiConnector {
     fun start(pair: Boolean, automatic: Boolean = false, upgrade: Boolean = false)
     fun connectAutomatically(session: HonomiSession): Deferred<LinkPeer?>?
     fun disconnect()
-    fun confirm()
 }
 
 internal interface JellyfinConnector {
@@ -42,6 +40,5 @@ internal interface JellyfinConnector {
     fun request(chain: Interceptor.Chain): Response
     suspend fun forget(): Boolean
     fun disconnect()
-    fun confirm()
 }
 

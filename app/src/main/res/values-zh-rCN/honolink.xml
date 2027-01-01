@@ -20,15 +20,13 @@
     <string name="honolink_error_ice">已完成设备握手，但 ICE 连接失败（服务器在线，当前网络环境可能无法完成打洞直连）。</string>
     <string name="honolink_error_api">DataChannel 已建立，但 HonomiTV 接口响应异常。</string>
     <string name="honolink_pin">请在家里的 HonomiTV 网页端打开「設定 → アカウント → ログイン中の端末」，点击 HonoLink 并在 5 分钟内输入下方配对码。</string>
-    <string name="honolink_check">请确认「%1$s」上显示的核对码与下方完全一致，确认无误后再点击允许。</string>
-    <string name="honolink_pending">等待另一台设备确认…</string>
+    <string name="honolink_check">请确认「%1$s」上显示的核对码与下方一致，并在「%1$s」上点击允许。</string>
     <string name="honolink_connected">已通过 HonoLink 与家里的 HonomiTV 建立直连，可以正常收看直播和录像。</string>
     <string name="honolink_identity">设备身份校验未通过，请确认配对的是同一台设备并重试。</string>
     <string name="honolink_offline">暂时联系不上家里的 HonomiTV，请确认家里服务器在线且已开启 HonoLink。</string>
     <string name="honolink_failed">未能建立连接，当前网络环境可能不支持直连，或配对码已失效。请检查网络后重试。</string>
     <string name="honolink_connect">连接</string>
     <string name="honolink_start">获取配对码</string>
-    <string name="honolink_allow">允许</string>
     <string name="honolink_disconnect">断开</string>
     <string name="honolink_status_connected">已连接</string>
     <string name="honolink_status_paired">已配对</string>

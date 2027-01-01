@@ -20,15 +20,13 @@
     <string name="honolink_error_ice">機器のハンドシェイクは完了しましたが、P2P 接続（ICE）に失敗しました。サーバーはオンラインですが、現在のネットワークでは直接接続できない可能性があります。</string>
     <string name="honolink_error_api">HonoLink 経路は確立しましたが、HonomiTV の応答に異常があります。</string>
     <string name="honolink_pin">自宅の HonomiTV で「設定 → アカウント → ログイン中の端末」を開き、HonoLink を選んで 5 分以内に下の PIN を入力してください。</string>
-    <string name="honolink_check">「%1$s」に表示されている確認番号が下と一致していることを確認してから許可してください。</string>
-    <string name="honolink_pending">もう一方の端末での許可を待っています…</string>
+    <string name="honolink_check">「%1$s」に表示されている確認番号と一致することを確認し、「%1$s」側で許可してください。</string>
     <string name="honolink_connected">HonoLink で自宅の HonomiTV に接続しています。ライブや録画をそのまま視聴できます。</string>
     <string name="honolink_identity">端末の認証情報が一致しませんでした。連携先の端末をご確認のうえ再試行してください。</string>
     <string name="honolink_offline">自宅の HonomiTV に接続できません。サーバーが起動していて HonoLink が有効か確認してください。</string>
     <string name="honolink_failed">接続できませんでした。通信環境または PIN の有効期限をご確認のうえ再試行してください。</string>
     <string name="honolink_connect">接続</string>
     <string name="honolink_start">PIN を発行</string>
-    <string name="honolink_allow">許可</string>
     <string name="honolink_disconnect">切断</string>
     <string name="honolink_status_connected">接続中</string>
     <string name="honolink_status_paired">連携済み</string>

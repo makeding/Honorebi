@@ -97,7 +97,7 @@ internal fun HonoLinkDialog(settings: SettingsViewModel, tv: Boolean, dismiss: (
     HonoLinkDialogContent(
         current = state, login = login, tv = tv, localSignIn = localSignIn, dismiss = dismiss,
         start = { pair, upgrade -> client.start(pair = pair, upgrade = upgrade) },
-        confirm = client::confirm, disconnect = client::disconnect,
+        disconnect = client::disconnect,
     )
 }
 
@@ -112,7 +112,7 @@ internal fun JellyfinHonoLinkDialog(settings: SettingsViewModel, tv: Boolean, di
     }
     HonoLinkDialogContent(
         current = state, login = null, tv = tv, localSignIn = null, dismiss = dismiss,
-        start = { pair, _ -> client.start(pair) }, confirm = client::confirm, disconnect = client::disconnect,
+        start = { pair, _ -> client.start(pair) }, disconnect = client::disconnect,
         jellyfinPaired = paired,
     )
 }
@@ -125,7 +125,6 @@ internal fun HonoLinkDialogContent(
     localSignIn: (() -> Unit)?,
     dismiss: () -> Unit,
     start: (pair: Boolean, upgrade: Boolean) -> Unit,
-    confirm: () -> Unit,
     disconnect: () -> Unit,
     jellyfinPaired: Boolean? = null,
 ) {
@@ -144,7 +143,6 @@ internal fun HonoLinkDialogContent(
         is LinkState.Connecting -> stringResource(honoLinkStageMessageRes(current.stage))
         is LinkState.Pin -> stringResource(if (jellyfin) R.string.honolink_jellyfin_pin else R.string.honolink_pin)
         is LinkState.Verify -> stringResource(R.string.honolink_check, current.server)
-        LinkState.Pending -> stringResource(R.string.honolink_pending)
         LinkState.Connected -> stringResource(if (jellyfin) R.string.honolink_jellyfin_connected else R.string.honolink_connected)
         is LinkState.Failed -> stringResource(honoLinkFailureMessageRes(current, R.string.honolink_failed, jellyfin))
     }
@@ -159,7 +157,6 @@ internal fun HonoLinkDialogContent(
             localLogin -> R.string.honolink_upgrade
             else -> R.string.honolink_start
         }
-        is LinkState.Verify -> R.string.honolink_allow
         LinkState.Connected -> R.string.honolink_disconnect
         is LinkState.Failed -> R.string.setting_text_5213848aa02c
         else -> null
@@ -167,7 +164,6 @@ internal fun HonoLinkDialogContent(
     val cancel = stringResource(if (current == LinkState.Connected || current == LinkState.Enabled) R.string.setting_text_3da5c1855151 else R.string.components_cancel)
     val accept = {
         when (current) {
-            is LinkState.Verify -> confirm()
             LinkState.Connected -> { disconnect(); dismiss() }
             else -> if (localSignIn != null && current is LinkState.Failed && current.reason == "HONOLINK_CAPABILITY_REQUIRED") {
                 localSignIn()
@@ -307,7 +303,7 @@ private fun HonoLinkTvDialog(
                 }
 
                 when (current) {
-                    is LinkState.Connecting, LinkState.Pending -> {
+                    is LinkState.Connecting -> {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -505,7 +501,7 @@ private fun HonoLinkMobileDialog(
                             ))
                         }
                     }
-                    is LinkState.Connecting, LinkState.Pending -> {
+                    is LinkState.Connecting -> {
                         LinearProgressIndicator(Modifier.fillMaxWidth())
                         androidx.compose.material3.Text(
                             text = description,
@@ -549,11 +545,19 @@ private fun HonoLinkMobileDialog(
                             )
                         }
                     }
-                    is LinkState.Pin, is LinkState.Verify -> androidx.compose.material3.Text(
+                    is LinkState.Pin -> androidx.compose.material3.Text(
                         text = description,
                         style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
                         color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                    is LinkState.Verify -> {
+                        androidx.compose.material3.Text(
+                            text = description,
+                            style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
+                            color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        LinearProgressIndicator(Modifier.fillMaxWidth())
+                    }
                 }
 
                 if (code != null) {

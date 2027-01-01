@@ -30,14 +30,9 @@ internal class JellyfinHonoLink @Inject constructor(
     private val storage = context.getSharedPreferences("jellyfin_honolink", Context.MODE_PRIVATE)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     override val state = MutableStateFlow<LinkState>(LinkState.Idle)
-    private var approval = CompletableDeferred<Unit>()
     private var job: Job? = null
     private var flight: CompletableDeferred<DirectTransport>? = null
     private var paused = false
-
-    override fun confirm() {
-        if (state.value is LinkState.Verify) approval.complete(Unit)
-    }
 
     @Synchronized internal fun pluginRemoved() {
         disconnect()
@@ -70,8 +65,6 @@ internal class JellyfinHonoLink @Inject constructor(
         paused = false
         val profile = profiles.activeProfileId.value
         val pending = CompletableDeferred<DirectTransport>()
-        val accepted = CompletableDeferred<Unit>()
-        approval = accepted
         flight = pending
         state.value = LinkState.Connecting(LinkStage.SIGNAL)
         job = scope.launch {
@@ -96,7 +89,7 @@ internal class JellyfinHonoLink @Inject constructor(
                 ensureActive()
                 if (!unlocked(profile)) throw IOException("profile")
                 val (signal, listener) = transport.openSignal()
-                val link = LinkExchange("jellyfin", plugin, key, binding, signal, listener, state, accepted)
+                val link = LinkExchange("jellyfin", plugin, key, binding, signal, listener, state)
                 exchange = link
                 val established = withTimeout(if (pair) 300000L else 60000L) {
                     link.authenticate()

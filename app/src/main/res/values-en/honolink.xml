@@ -20,15 +20,13 @@
     <string name="honolink_error_ice">Device handshake succeeded, but peer connection (ICE) failed. Your server is online, but this network may block direct P2P traversal.</string>
     <string name="honolink_error_api">HonoLink data channel is connected, but HonomiTV returned an application error.</string>
     <string name="honolink_pin">On your home HonomiTV, open Settings → Account → Signed-in devices, choose HonoLink, and enter this PIN within 5 minutes.</string>
-    <string name="honolink_check">Confirm that %1$s shows the exact same verification code below before allowing.</string>
-    <string name="honolink_pending">Waiting for approval on the other device…</string>
+    <string name="honolink_check">Confirm that %1$s shows the same verification code below, then approve on %1$s.</string>
     <string name="honolink_connected">Connected to your home HonomiTV via HonoLink. You can now watch live TV and recordings.</string>
     <string name="honolink_identity">Device verification failed. Make sure you are pairing the right device and try again.</string>
     <string name="honolink_offline">Your home HonomiTV appears offline. Check that the server is running and HonoLink is enabled.</string>
     <string name="honolink_failed">Could not connect. Your network may block direct connections, or the PIN may have expired. Please try again.</string>
     <string name="honolink_connect">Connect</string>
     <string name="honolink_start">Get PIN</string>
-    <string name="honolink_allow">Allow</string>
     <string name="honolink_disconnect">Disconnect</string>
     <string name="honolink_status_connected">Connected</string>
     <string name="honolink_status_paired">Paired</string>

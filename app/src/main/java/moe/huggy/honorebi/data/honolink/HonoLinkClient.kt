@@ -104,7 +104,6 @@ internal class LinkExchange(
     val signal: WebSocket,
     val listener: Signal,
     private val state: MutableStateFlow<LinkState>,
-    private val approval: Deferred<Unit>,
 ) {
     private val applet = "$application-honorebi"
     lateinit var id: String
@@ -171,16 +170,11 @@ internal class LinkExchange(
     }
 
     suspend fun establish(deviceName: String, fastProbe: Boolean = false): String {
-        // 相手の鍵を初めて信頼する前に両画面で照合し、双方の許可後に ICE を開始する。
+        // 相手の鍵を初めて信頼する前に確認番号を提示し、家庭側の許可後に ICE を開始する。
         if (binding == null) {
             sendSignal(JSONObject().put("type", "device").put("name", deviceName))
             val server = receiveSignal("host").getString("name")
             state.value = LinkState.Verify(server, cipher.verification)
-            select<Unit> {
-                listener.disconnected.onAwait { throw IOException("disconnected") }
-                approval.onAwait { }
-            }
-            state.value = LinkState.Pending
             receiveSignal("approved")
             sendSignal(JSONObject().put("type", "approved"))
         }
@@ -250,11 +244,6 @@ internal class HonoLinkClient @Inject constructor(
     private var pending: CompletableDeferred<DirectPeer?>? = null
     private var pausedLogin: String? = null
     private var backgroundIdle = false
-    private var approval = CompletableDeferred<Unit>()
-
-    override fun confirm() {
-        if (state.value is LinkState.Verify) approval.complete(Unit)
-    }
 
     @Synchronized internal fun pluginRemoved() {
         job?.cancel()
@@ -328,7 +317,6 @@ internal class HonoLinkClient @Inject constructor(
         val result = CompletableDeferred<DirectPeer?>()
         pending = if (pair) null else result
         state.value = LinkState.Connecting(LinkStage.SIGNAL)
-        approval = CompletableDeferred()
         val profile = sessions.currentProfileId()
         val initial = sessions.sessionFlow.value
         job = scope.launch {
@@ -357,7 +345,7 @@ internal class HonoLinkClient @Inject constructor(
                 val invitation = if (upgrade) requestUpgrade(requireNotNull(previous), key.publicKey.encoded()) else null
                 ensureActive()
                 val (signal, listener) = openSignal()
-                val exchange = LinkExchange("honomitv", plugin, key, binding, signal, listener, state, approval)
+                val exchange = LinkExchange("honomitv", plugin, key, binding, signal, listener, state)
                 var active: DirectPeer? = null
                 try {
                     val established = withTimeout(if (pair && !upgrade) 300000L else 60000L) {

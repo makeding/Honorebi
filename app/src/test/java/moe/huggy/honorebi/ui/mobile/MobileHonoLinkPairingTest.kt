@@ -36,7 +36,7 @@ class MobileHonoLinkPairingTest {
                     current = LinkState.Idle, login = login.value, tv = false,
                     localSignIn = { actions.add("local") }, dismiss = {},
                     start = { pair, upgrade -> actions.add(if (upgrade) "upgrade" else if (pair) "pin" else "resume") },
-                    confirm = {}, disconnect = {},
+                    disconnect = {},
                 )
             }
         }
