@@ -3,14 +3,14 @@
     <string name="honolink_via">Use HonoLink</string>
     <string name="honolink_summary">HonoLink lets you watch live TV and recordings away from home. Connection speed may vary depending on your network.</string>
     <string name="honolink_upgrade">Enable HonoLink</string>
-    <string name="honolink_upgrade_description">Watch live TV and recordings from your home HonomiTV while away—no router port forwarding needed. Direct home network access is always preferred; HonoLink steps in automatically only when you\'re away, streaming video directly between your devices.</string>
+    <string name="honolink_upgrade_description">Uses direct LAN at home and switches to HonoLink P2P automatically when away.</string>
     <string name="honolink_upgraded">HonoLink is now enabled! Direct home network access remains preferred at home, and HonoLink will take over automatically when you\'re away.</string>
     <string name="honolink_disabled">HonoLink is turned off on your home HonomiTV. Ask an administrator to enable it under Settings → Account → Signed-in devices.</string>
     <string name="honolink_lan_required">Please connect to your home network first to enable HonoLink for the first time.</string>
     <string name="honolink_relogin">Your current sign-in needs to be refreshed. Please sign in to HonomiTV again to enable HonoLink.</string>
     <string name="honolink_remote">Watch away from home</string>
-    <string name="honolink_description">Watch live TV and recordings from your home HonomiTV while away—no router port forwarding needed. Generate a PIN below and approve it on your home HonomiTV to establish a direct peer-to-peer connection (video never passes through a relay server).</string>
-    <string name="honolink_resume">Paired with your home HonomiTV. Tap Connect to stream live TV and recordings directly between your devices.</string>
+    <string name="honolink_description">Generate a PIN and approve it on your home HonomiTV to watch away from home.</string>
+    <string name="honolink_resume">Connect to your paired home HonomiTV.</string>
     <string name="honolink_connecting">Connecting… (may take a moment depending on your network)</string>
     <string name="honolink_stage_signal">Connecting to HonoLink signaling…</string>
     <string name="honolink_stage_handshake">Handshaking with your home HonomiTV…</string>

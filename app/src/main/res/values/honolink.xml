@@ -3,14 +3,14 @@
     <string name="honolink_via">HonoLink で接続</string>
     <string name="honolink_summary">HonoLink なら、外出先でも自宅のテレビや録画を楽しめます。通信環境によって接続に時間がかかる場合があります。</string>
     <string name="honolink_upgrade">HonoLink を有効にする</string>
-    <string name="honolink_upgrade_description">外出先からでも自宅のライブや録画をそのまま視聴できます（ルーターのポート開放は不要です）。自宅にいるときは従来通り LAN で直接接続し、つながらないときだけ自動で HonoLink の P2P 接続を使います（映像は中継サーバーを通りません）。</string>
+    <string name="honolink_upgrade_description">自宅では LAN で直接接続し、外出時だけ自動で HonoLink の P2P 接続を使います。</string>
     <string name="honolink_upgraded">HonoLink を有効にしました。自宅ではこれまで通り LAN で直接接続し、外出時だけ自動で HonoLink を使います。</string>
     <string name="honolink_disabled">自宅の HonomiTV で HonoLink がオフになっています。管理者に「設定 → アカウント → ログイン中の端末」から有効にしてもらってください。</string>
     <string name="honolink_lan_required">初めて HonoLink を有効にするときは、自宅のネットワークに接続した状態で行ってください。</string>
     <string name="honolink_relogin">現在のログイン情報では HonoLink を利用できません。HonomiTV にログインし直してからお試しください。</string>
     <string name="honolink_remote">外出先から視聴</string>
-    <string name="honolink_description">外出先からでも自宅のライブや録画をそのまま視聴できます（ルーターのポート開放は不要です）。下のボタンで PIN を発行し、自宅の HonomiTV で許可すると端末同士が直接つながります（映像は中継サーバーを通りません）。</string>
-    <string name="honolink_resume">自宅の HonomiTV と連携済みです。「接続」を押すと、自宅のライブや録画をそのまま視聴できます（映像は端末へ直接届きます）。</string>
+    <string name="honolink_description">PIN を発行して自宅の HonomiTV で許可すると、外出先から直接視聴できます。</string>
+    <string name="honolink_resume">連携済みの自宅 HonomiTV に接続します。</string>
     <string name="honolink_connecting">接続しています…（通信環境によっては少し時間がかかります）</string>
     <string name="honolink_stage_signal">HonoLink シグナリングサーバーに接続しています…</string>
     <string name="honolink_stage_handshake">自宅の HonomiTV とハンドシェイクしています…</string>

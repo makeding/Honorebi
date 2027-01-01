@@ -3,14 +3,14 @@
     <string name="honolink_via">透過 HonoLink</string>
     <string name="honolink_summary">HonoLink 讓你在外也能看家中的直播和錄影。依網路環境不同，建立連線的速度可能會有所差異。</string>
     <string name="honolink_upgrade">啟用 HonoLink</string>
-    <string name="honolink_upgrade_description">出門在外也能直接看家中的直播與錄影，無需設定路由器連接埠轉發。在家時仍會優先透過區域網路直連，連不上家中時才會自動透過 HonoLink 建立點對點連線（影片不經過中轉伺服器）。</string>
+    <string name="honolink_upgrade_description">在家優先區域網路直連，外出時自動切換 HonoLink 點對點連線。</string>
     <string name="honolink_upgraded">已啟用 HonoLink！在家時仍會優先區域網路直連，外出時會自動切換為 HonoLink 連線。</string>
     <string name="honolink_disabled">家中的 HonomiTV 尚未開啟 HonoLink。請管理員在網頁端的「設定 → アカウント → ログイン中の端末」中開啟後再試。</string>
     <string name="honolink_lan_required">首次啟用 HonoLink 需要在家中的區域網路內完成，請先連上家中的 Wi-Fi 後再試。</string>
     <string name="honolink_relogin">目前的登入資訊不支援 HonoLink，請重新登入 HonomiTV 後再啟用。</string>
     <string name="honolink_remote">外出遠端觀看</string>
-    <string name="honolink_description">出門在外也能直接看家中的直播與錄影，無需設定路由器連接埠轉發。點選下方取得配對碼並於家中的 HonomiTV 確認後，兩端將建立點對點連線（影片不經過中轉伺服器）。</string>
-    <string name="honolink_resume">已與家中的 HonomiTV 完成配對。點選連線即可直接收看家中的直播與錄影（影片於兩端直傳，不經過中轉伺服器）。</string>
+    <string name="honolink_description">取得配對碼並於家中 HonomiTV 允許後，即可在外直接觀看。</string>
+    <string name="honolink_resume">連線至已配對的家中 HonomiTV。</string>
     <string name="honolink_connecting">正在連線…（依網路環境不同，可能需要稍候片刻）</string>
     <string name="honolink_stage_signal">正在連線至 HonoLink 信令服務…</string>
     <string name="honolink_stage_handshake">正在與家中的 HonomiTV 進行裝置交握…</string>

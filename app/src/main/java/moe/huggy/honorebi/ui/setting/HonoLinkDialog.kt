@@ -13,11 +13,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.ErrorOutline
-import androidx.compose.material.icons.filled.Link
-import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Download
@@ -201,34 +196,26 @@ private fun HonoLinkPluginInstallTvDialog(
 ) {
     val colors = KomorebiTheme.colors
     val primaryFocus = remember { FocusRequester() }
-    val headerIcon = if (state is HonoLinkInstallState.Error) Icons.Default.ErrorOutline else Icons.Default.Download
+    val headerIcon = if (state is HonoLinkInstallState.Error) Icons.Outlined.ErrorOutline else Icons.Outlined.Download
     val headerTint = if (state is HonoLinkInstallState.Error) colors.danger else colors.accent
-    val headerBadgeBg = if (state is HonoLinkInstallState.Error) colors.danger.copy(alpha = 0.16f) else colors.accentSoft
 
     RemoteDialog(onDismissRequest = onDismiss) {
         LaunchedEffect(Unit) {
             primaryFocus.safeRequestFocusWithRetry("HonoLink_install_primary")
         }
-        ThemedDialogSurface(width = 460.dp) {
+        ThemedDialogSurface(width = 440.dp) {
             Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(40.dp)
-                            .background(headerBadgeBg, RoundedCornerShape(10.dp)),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = headerIcon,
-                            contentDescription = null,
-                            tint = headerTint,
-                            modifier = Modifier.size(22.dp),
-                        )
-                    }
+                    Icon(
+                        imageVector = headerIcon,
+                        contentDescription = null,
+                        tint = headerTint,
+                        modifier = Modifier.size(24.dp),
+                    )
                     Text(
                         text = "HonoLink",
                         modifier = Modifier.weight(1f),
@@ -240,27 +227,11 @@ private fun HonoLinkPluginInstallTvDialog(
 
                 when (state) {
                     is HonoLinkInstallState.Error -> {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .background(colors.danger.copy(alpha = 0.14f), RoundedCornerShape(12.dp))
-                                .border(1.dp, colors.danger.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
-                                .padding(horizontal = 16.dp, vertical = 14.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.ErrorOutline,
-                                contentDescription = null,
-                                tint = colors.danger,
-                                modifier = Modifier.size(22.dp),
-                            )
-                            Text(
-                                text = state.message,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = colors.danger,
-                            )
-                        }
+                        Text(
+                            text = state.message,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = colors.danger,
+                        )
                     }
                     HonoLinkInstallState.Cancelled -> {
                         Text(
@@ -500,50 +471,37 @@ private fun HonoLinkTvDialog(
     val cancelFocus = remember { FocusRequester() }
     val statusBadge = when (current) {
         LinkState.Connected -> stringResource(R.string.honolink_status_connected)
-        LinkState.Enabled -> stringResource(R.string.honolink_status_paired)
         is LinkState.Pin -> stringResource(R.string.honolink_remaining, remainingSeconds / 60, remainingSeconds % 60)
-        LinkState.Idle -> stringResource(if (paired) R.string.honolink_status_paired else R.string.honolink_status_ready)
         else -> null
     }
     val headerIcon = when (current) {
-        LinkState.Connected, LinkState.Enabled -> Icons.Default.CheckCircle
-        is LinkState.Verify -> Icons.Default.VerifiedUser
-        is LinkState.Failed -> Icons.Default.ErrorOutline
-        else -> Icons.Default.Link
+        LinkState.Connected, LinkState.Enabled -> Icons.Outlined.CheckCircle
+        is LinkState.Verify -> Icons.Outlined.VerifiedUser
+        is LinkState.Failed -> Icons.Outlined.ErrorOutline
+        else -> Icons.Outlined.Link
     }
     val headerTint = when (current) {
         is LinkState.Failed -> colors.danger
         else -> colors.accent
-    }
-    val headerBadgeBg = when (current) {
-        is LinkState.Failed -> colors.danger.copy(alpha = 0.16f)
-        else -> colors.accentSoft
     }
 
     RemoteDialog(onDismissRequest = onDismiss) {
         LaunchedEffect(current) {
             cancelFocus.safeRequestFocusWithRetry("HonoLink_cancel")
         }
-        ThemedDialogSurface(width = 560.dp) {
-            Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
+        ThemedDialogSurface(width = 480.dp) {
+            Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(40.dp)
-                            .background(headerBadgeBg, RoundedCornerShape(10.dp)),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = headerIcon,
-                            contentDescription = null,
-                            tint = headerTint,
-                            modifier = Modifier.size(22.dp),
-                        )
-                    }
+                    Icon(
+                        imageVector = headerIcon,
+                        contentDescription = null,
+                        tint = headerTint,
+                        modifier = Modifier.size(24.dp),
+                    )
                     Text(
                         text = "HonoLink",
                         modifier = Modifier.weight(1f),
@@ -573,87 +531,42 @@ private fun HonoLinkTvDialog(
                 when (current) {
                     is LinkState.Connecting -> {
                         Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .background(colors.surface2, RoundedCornerShape(12.dp))
-                                .border(1.dp, colors.borderSubtle, RoundedCornerShape(12.dp))
-                                .padding(horizontal = 18.dp, vertical = 18.dp),
+                            modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(16.dp),
+                            horizontalArrangement = Arrangement.spacedBy(14.dp),
                         ) {
                             CircularProgressIndicator(
-                                modifier = Modifier.size(26.dp),
+                                modifier = Modifier.size(22.dp),
                                 color = colors.accent,
-                                strokeWidth = 3.dp,
+                                strokeWidth = 2.5.dp,
                             )
-                            Text(
-                                text = description,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = colors.textPrimary,
-                            )
-                        }
-                    }
-                    is LinkState.Failed -> {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .background(colors.danger.copy(alpha = 0.14f), RoundedCornerShape(12.dp))
-                                .border(1.dp, colors.danger.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
-                                .padding(horizontal = 16.dp, vertical = 14.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.ErrorOutline,
-                                contentDescription = null,
-                                tint = colors.danger,
-                                modifier = Modifier.size(22.dp),
-                            )
-                            Text(
-                                text = description,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = colors.danger,
-                            )
-                        }
-                    }
-                    LinkState.Connected, LinkState.Enabled -> {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .background(colors.surface2, RoundedCornerShape(12.dp))
-                                .border(1.dp, colors.accent.copy(alpha = 0.4f), RoundedCornerShape(12.dp))
-                                .padding(horizontal = 16.dp, vertical = 16.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.CheckCircle,
-                                contentDescription = null,
-                                tint = colors.accent,
-                                modifier = Modifier.size(22.dp),
-                            )
-                            Text(
-                                text = description,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = colors.textPrimary,
-                            )
-                        }
-                    }
-                    else -> {
-                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Text(
                                 text = description,
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = colors.textSecondary,
                             )
-                            if (current == LinkState.Idle) {
-                                Text(
-                                    text = stringResource(R.string.honolink_disclaimer),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = colors.textMuted,
-                                )
-                            }
                         }
+                    }
+                    is LinkState.Failed -> {
+                        Text(
+                            text = description,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = colors.danger,
+                        )
+                    }
+                    LinkState.Connected, LinkState.Enabled -> {
+                        Text(
+                            text = description,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = colors.textPrimary,
+                        )
+                    }
+                    else -> {
+                        Text(
+                            text = description,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = colors.textSecondary,
+                        )
                     }
                 }
 
@@ -692,16 +605,16 @@ private fun HonoLinkTvDialog(
                         DialogActionRole.Secondary,
                         onDismiss,
                         Modifier.weight(1f).focusRequester(cancelFocus),
-                    ) { Text(cancel) }
+                    ) { Text(cancel, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) }
                     if (current is LinkState.Failed && paired) {
                         DialogActionButton(DialogActionRole.Secondary, onIssueNewPin, Modifier.weight(1f)) {
-                            Text(stringResource(R.string.honolink_start))
+                            Text(stringResource(R.string.honolink_start), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                         }
                     }
                     if (action != null) {
                         val role = if (current == LinkState.Connected) DialogActionRole.Destructive else DialogActionRole.Primary
                         DialogActionButton(role, onAccept, Modifier.weight(1f)) {
-                            Text(stringResource(action))
+                            Text(stringResource(action), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                         }
                     }
                 }
