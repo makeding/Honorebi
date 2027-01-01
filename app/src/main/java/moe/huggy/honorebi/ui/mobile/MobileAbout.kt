@@ -431,68 +431,102 @@ internal fun MobileUpdateHost(
         )
     }
 
-    if (updateState is UpdateState.Downloading ||
+    val honoLinkInstallState by settings.honoLinkInstaller.state.collectAsStateWithLifecycle()
+    val showAppUpdateBanner = updateState is UpdateState.Downloading ||
         updateState is UpdateState.ReadyToInstall ||
         updateState is UpdateState.Installing ||
         updateState is UpdateState.AwaitingInstallConfirmation
-    ) {
+
+    if (showAppUpdateBanner) {
         val isDownloading = updateState is UpdateState.Downloading
-        val progress = (updateState as? UpdateState.Downloading)?.progressPercentage ?: 100
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .windowInsetsPadding(WindowInsets.navigationBars)
-                .padding(horizontal = 16.dp, vertical = 72.dp),
-            contentAlignment = Alignment.BottomCenter,
+        val progress = (updateState as? UpdateState.Downloading)?.progressPercentage
+        val title = when (updateState) {
+            UpdateState.Installing -> stringResource(R.string.components_installing)
+            is UpdateState.AwaitingInstallConfirmation -> stringResource(R.string.components_confirming_install)
+            UpdateState.ReadyToInstall -> stringResource(R.string.components_opening_installer)
+            else -> stringResource(R.string.components_downloading_update)
+        }
+        MobileUpdateProgressBanner(title = title, progress = progress, isDownloading = isDownloading)
+    } else if (honoLinkInstallState is moe.huggy.honorebi.data.honolink.HonoLinkInstallState.Resolving ||
+        honoLinkInstallState is moe.huggy.honorebi.data.honolink.HonoLinkInstallState.Downloading ||
+        honoLinkInstallState is moe.huggy.honorebi.data.honolink.HonoLinkInstallState.Preparing ||
+        honoLinkInstallState is moe.huggy.honorebi.data.honolink.HonoLinkInstallState.AwaitingConfirmation ||
+        honoLinkInstallState is moe.huggy.honorebi.data.honolink.HonoLinkInstallState.Installing
+    ) {
+        val state = honoLinkInstallState
+        val isDownloading = state is moe.huggy.honorebi.data.honolink.HonoLinkInstallState.Downloading ||
+            state is moe.huggy.honorebi.data.honolink.HonoLinkInstallState.Resolving
+        val progress = (state as? moe.huggy.honorebi.data.honolink.HonoLinkInstallState.Downloading)?.progress
+        val title = when (state) {
+            is moe.huggy.honorebi.data.honolink.HonoLinkInstallState.Downloading ->
+                if (state.version.isNotBlank()) "HonoLink ${state.version}" else "HonoLink"
+            moe.huggy.honorebi.data.honolink.HonoLinkInstallState.Resolving ->
+                stringResource(R.string.honolink_plugin_resolving)
+            moe.huggy.honorebi.data.honolink.HonoLinkInstallState.Preparing ->
+                stringResource(R.string.components_opening_installer)
+            is moe.huggy.honorebi.data.honolink.HonoLinkInstallState.AwaitingConfirmation ->
+                stringResource(R.string.components_confirming_install)
+            else -> stringResource(R.string.components_installing)
+        }
+        MobileUpdateProgressBanner(title = title, progress = progress, isDownloading = isDownloading)
+    }
+}
+
+@Composable
+private fun MobileUpdateProgressBanner(
+    title: String,
+    progress: Int?,
+    isDownloading: Boolean,
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .windowInsetsPadding(WindowInsets.navigationBars)
+            .padding(horizontal = 16.dp, vertical = 72.dp),
+        contentAlignment = Alignment.BottomCenter,
+    ) {
+        Surface(
+            modifier = Modifier.widthIn(max = 420.dp).fillMaxWidth(),
+            shape = RoundedCornerShape(14.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
+            shadowElevation = 8.dp,
         ) {
-            Surface(
-                modifier = Modifier.widthIn(max = 420.dp).fillMaxWidth(),
-                shape = RoundedCornerShape(14.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
-                shadowElevation = 8.dp,
+            Column(
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Column(
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        Icon(
-                            imageVector = if (isDownloading) Icons.Outlined.Download else Icons.Outlined.CheckCircle,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(20.dp),
-                        )
+                    Icon(
+                        imageVector = if (isDownloading) Icons.Outlined.Download else Icons.Outlined.CheckCircle,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(20.dp),
+                    )
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.weight(1f),
+                    )
+                    if (progress != null) {
                         Text(
-                            text = when (updateState) {
-                                UpdateState.Installing -> stringResource(R.string.components_installing)
-                                is UpdateState.AwaitingInstallConfirmation -> stringResource(R.string.components_confirming_install)
-                                UpdateState.ReadyToInstall -> stringResource(R.string.components_opening_installer)
-                                else -> stringResource(R.string.components_downloading_update)
-                            },
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier.weight(1f),
+                            text = "$progress%",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                        if (isDownloading) {
-                            Text(
-                                text = "$progress%",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
                     }
-                    if (isDownloading) {
-                        LinearProgressIndicator(
-                            progress = { (progress / 100f).coerceIn(0f, 1f) },
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    } else {
-                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-                    }
+                }
+                if (progress != null) {
+                    LinearProgressIndicator(
+                        progress = { (progress / 100f).coerceIn(0f, 1f) },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                } else {
+                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                 }
             }
         }

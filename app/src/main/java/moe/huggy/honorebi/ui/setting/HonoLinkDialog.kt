@@ -42,6 +42,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -147,13 +148,25 @@ internal fun HonoLinkPluginInstallDialog(
     dismiss: () -> Unit,
 ) {
     val state by installer.state.collectAsStateWithLifecycle()
+    val inProgress = state is HonoLinkInstallState.Resolving ||
+        state is HonoLinkInstallState.Downloading ||
+        state is HonoLinkInstallState.Preparing ||
+        state is HonoLinkInstallState.AwaitingConfirmation ||
+        state is HonoLinkInstallState.Installing
+    LaunchedEffect(inProgress) {
+        if (inProgress) dismiss()
+    }
     DisposableEffect(installer) {
         onDispose { installer.reset() }
     }
+    if (inProgress) return
     HonoLinkPluginInstallContent(
         state = state,
         tv = tv,
-        onInstall = installer::startInstall,
+        onInstall = {
+            installer.startInstall()
+            dismiss()
+        },
         onDismiss = dismiss,
     )
 }
@@ -188,26 +201,16 @@ private fun HonoLinkPluginInstallTvDialog(
 ) {
     val colors = KomorebiTheme.colors
     val primaryFocus = remember { FocusRequester() }
-    val cancelFocus = remember { FocusRequester() }
-    val canStart = state is HonoLinkInstallState.Idle ||
-        state is HonoLinkInstallState.Cancelled ||
-        state is HonoLinkInstallState.Error
     val headerIcon = if (state is HonoLinkInstallState.Error) Icons.Default.ErrorOutline else Icons.Default.Download
     val headerTint = if (state is HonoLinkInstallState.Error) colors.danger else colors.accent
     val headerBadgeBg = if (state is HonoLinkInstallState.Error) colors.danger.copy(alpha = 0.16f) else colors.accentSoft
-    val statusBadge = when (state) {
-        is HonoLinkInstallState.Downloading -> state.version.takeIf { it.isNotBlank() }
-        HonoLinkInstallState.Idle -> stringResource(R.string.honolink_plugin_badge_missing)
-        else -> null
-    }
 
     RemoteDialog(onDismissRequest = onDismiss) {
-        LaunchedEffect(canStart) {
-            if (canStart) primaryFocus.safeRequestFocusWithRetry("HonoLink_install_primary")
-            else cancelFocus.safeRequestFocusWithRetry("HonoLink_install_cancel")
+        LaunchedEffect(Unit) {
+            primaryFocus.safeRequestFocusWithRetry("HonoLink_install_primary")
         }
-        ThemedDialogSurface(width = 560.dp) {
-            Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
+        ThemedDialogSurface(width = 460.dp) {
+            Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -233,106 +236,9 @@ private fun HonoLinkPluginInstallTvDialog(
                         fontWeight = FontWeight.Bold,
                         color = colors.textPrimary,
                     )
-                    if (statusBadge != null) {
-                        Box(
-                            modifier = Modifier
-                                .background(colors.surface2, RoundedCornerShape(6.dp))
-                                .border(1.dp, colors.borderSubtle, RoundedCornerShape(6.dp))
-                                .padding(horizontal = 10.dp, vertical = 4.dp),
-                        ) {
-                            Text(
-                                text = statusBadge,
-                                style = MaterialTheme.typography.labelMedium.tnum,
-                                fontWeight = FontWeight.SemiBold,
-                                color = colors.textSecondary,
-                            )
-                        }
-                    }
                 }
 
                 when (state) {
-                    HonoLinkInstallState.Idle -> {
-                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Text(
-                                text = stringResource(R.string.honolink_plugin_install_description),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = colors.textSecondary,
-                            )
-                            Text(
-                                text = stringResource(R.string.honolink_disclaimer),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = colors.textMuted,
-                            )
-                        }
-                    }
-                    HonoLinkInstallState.Resolving,
-                    HonoLinkInstallState.Preparing,
-                    is HonoLinkInstallState.AwaitingConfirmation,
-                    HonoLinkInstallState.Installing -> {
-                        val message = stringResource(
-                            if (state == HonoLinkInstallState.Resolving) R.string.honolink_plugin_resolving
-                            else R.string.honolink_plugin_installing,
-                        )
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .background(colors.surface2, RoundedCornerShape(12.dp))
-                                .border(1.dp, colors.borderSubtle, RoundedCornerShape(12.dp))
-                                .padding(horizontal = 18.dp, vertical = 18.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(16.dp),
-                        ) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(26.dp),
-                                color = colors.accent,
-                                strokeWidth = 3.dp,
-                            )
-                            Text(
-                                text = message,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = colors.textPrimary,
-                            )
-                        }
-                    }
-                    is HonoLinkInstallState.Downloading -> {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .background(colors.surface2, RoundedCornerShape(12.dp))
-                                .border(1.dp, colors.borderSubtle, RoundedCornerShape(12.dp))
-                                .padding(horizontal = 18.dp, vertical = 18.dp),
-                            verticalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            Text(
-                                text = stringResource(R.string.honolink_plugin_downloading, state.version, state.progress),
-                                style = MaterialTheme.typography.bodyMedium.tnum,
-                                color = colors.textPrimary,
-                            )
-                            LinearProgressIndicator(
-                                progress = { state.progress / 100f },
-                                modifier = Modifier.fillMaxWidth(),
-                                color = colors.accent,
-                                trackColor = colors.borderSubtle,
-                            )
-                        }
-                    }
-                    HonoLinkInstallState.Cancelled -> {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .background(colors.surface2, RoundedCornerShape(12.dp))
-                                .border(1.dp, colors.borderSubtle, RoundedCornerShape(12.dp))
-                                .padding(horizontal = 16.dp, vertical = 14.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            Text(
-                                text = stringResource(R.string.honolink_plugin_cancelled),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = colors.textSecondary,
-                            )
-                        }
-                    }
                     is HonoLinkInstallState.Error -> {
                         Row(
                             modifier = Modifier
@@ -356,25 +262,51 @@ private fun HonoLinkPluginInstallTvDialog(
                             )
                         }
                     }
+                    HonoLinkInstallState.Cancelled -> {
+                        Text(
+                            text = stringResource(R.string.honolink_plugin_cancelled),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = colors.textSecondary,
+                        )
+                    }
+                    else -> {
+                        Text(
+                            text = stringResource(R.string.honolink_plugin_install_description),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = colors.textSecondary,
+                        )
+                    }
                 }
 
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     DialogActionButton(
                         DialogActionRole.Secondary,
                         onDismiss,
-                        Modifier.weight(1f).focusRequester(cancelFocus),
-                    ) { Text(stringResource(R.string.components_cancel)) }
-                    if (canStart) {
-                        val actionLabel = if (state == HonoLinkInstallState.Idle) {
-                            R.string.honolink_plugin_install_action
-                        } else {
-                            R.string.setting_text_5213848aa02c
-                        }
-                        DialogActionButton(
-                            DialogActionRole.Primary,
-                            onInstall,
-                            Modifier.weight(1f).focusRequester(primaryFocus),
-                        ) { Text(stringResource(actionLabel)) }
+                        Modifier.weight(1f),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.components_cancel),
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    val actionLabel = if (state == HonoLinkInstallState.Idle) {
+                        R.string.honolink_plugin_install_action
+                    } else {
+                        R.string.setting_text_5213848aa02c
+                    }
+                    DialogActionButton(
+                        DialogActionRole.Primary,
+                        onInstall,
+                        Modifier.weight(1f).focusRequester(primaryFocus),
+                    ) {
+                        Text(
+                            text = stringResource(actionLabel),
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                     }
                 }
             }
@@ -388,9 +320,6 @@ private fun HonoLinkPluginInstallMobileDialog(
     onInstall: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val canStart = state is HonoLinkInstallState.Idle ||
-        state is HonoLinkInstallState.Cancelled ||
-        state is HonoLinkInstallState.Error
     val iconVector = if (state is HonoLinkInstallState.Error) Icons.Outlined.ErrorOutline else Icons.Outlined.Download
     val iconTint = if (state is HonoLinkInstallState.Error) {
         androidx.compose.material3.MaterialTheme.colorScheme.error
@@ -409,87 +338,43 @@ private fun HonoLinkPluginInstallMobileDialog(
         },
         title = { androidx.compose.material3.Text("HonoLink", fontWeight = FontWeight.SemiBold) },
         text = {
-            Column(
-                modifier = Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                when (state) {
-                    HonoLinkInstallState.Idle -> {
+            when (state) {
+                is HonoLinkInstallState.Error -> {
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = androidx.compose.material3.MaterialTheme.colorScheme.errorContainer,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
                         androidx.compose.material3.Text(
-                            text = stringResource(R.string.honolink_plugin_install_description),
+                            text = state.message,
+                            color = androidx.compose.material3.MaterialTheme.colorScheme.onErrorContainer,
                             style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
-                        )
-                        androidx.compose.material3.Text(
-                            text = stringResource(R.string.honolink_disclaimer),
-                            style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
-                            color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
                         )
                     }
-                    HonoLinkInstallState.Resolving,
-                    HonoLinkInstallState.Preparing,
-                    is HonoLinkInstallState.AwaitingConfirmation,
-                    HonoLinkInstallState.Installing -> {
-                        LinearProgressIndicator(Modifier.fillMaxWidth())
-                        androidx.compose.material3.Text(
-                            text = stringResource(
-                                if (state == HonoLinkInstallState.Resolving) R.string.honolink_plugin_resolving
-                                else R.string.honolink_plugin_installing,
-                            ),
-                            style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
-                            color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    is HonoLinkInstallState.Downloading -> {
-                        LinearProgressIndicator(
-                            progress = { state.progress / 100f },
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                        androidx.compose.material3.Text(
-                            text = stringResource(R.string.honolink_plugin_downloading, state.version, state.progress),
-                            style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
-                            color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    HonoLinkInstallState.Cancelled -> {
-                        Surface(
-                            shape = RoundedCornerShape(10.dp),
-                            color = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHighest,
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            androidx.compose.material3.Text(
-                                text = stringResource(R.string.honolink_plugin_cancelled),
-                                style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-                            )
-                        }
-                    }
-                    is HonoLinkInstallState.Error -> {
-                        Surface(
-                            shape = RoundedCornerShape(10.dp),
-                            color = androidx.compose.material3.MaterialTheme.colorScheme.errorContainer,
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            androidx.compose.material3.Text(
-                                text = state.message,
-                                color = androidx.compose.material3.MaterialTheme.colorScheme.onErrorContainer,
-                                style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-                            )
-                        }
-                    }
+                }
+                HonoLinkInstallState.Cancelled -> {
+                    androidx.compose.material3.Text(
+                        text = stringResource(R.string.honolink_plugin_cancelled),
+                        style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
+                    )
+                }
+                else -> {
+                    androidx.compose.material3.Text(
+                        text = stringResource(R.string.honolink_plugin_install_description),
+                        style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
+                    )
                 }
             }
         },
         confirmButton = {
-            if (canStart) {
-                val actionLabel = if (state == HonoLinkInstallState.Idle) {
-                    R.string.honolink_plugin_install_action
-                } else {
-                    R.string.setting_text_5213848aa02c
-                }
-                FilledTonalButton(onClick = onInstall) {
-                    androidx.compose.material3.Text(stringResource(actionLabel))
-                }
+            val actionLabel = if (state == HonoLinkInstallState.Idle) {
+                R.string.honolink_plugin_install_action
+            } else {
+                R.string.setting_text_5213848aa02c
+            }
+            FilledTonalButton(onClick = onInstall) {
+                androidx.compose.material3.Text(stringResource(actionLabel))
             }
         },
         dismissButton = {

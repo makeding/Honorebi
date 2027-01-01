@@ -402,10 +402,25 @@ fun UpdateDialog(
 
 @Composable
 fun UpdateProgressBanner(updateState: UpdateState, modifier: Modifier = Modifier) {
-    val colors = KomorebiTheme.colors
     val isReady = updateState !is UpdateState.Downloading
-    val progress =
-        if (updateState is UpdateState.Downloading) updateState.progressPercentage else 100
+    val progress = (updateState as? UpdateState.Downloading)?.progressPercentage
+    val title = when (updateState) {
+        UpdateState.Installing -> stringResource(R.string.components_installing)
+        is UpdateState.AwaitingInstallConfirmation -> stringResource(R.string.components_confirming_install)
+        UpdateState.ReadyToInstall -> stringResource(R.string.components_opening_installer)
+        else -> stringResource(R.string.components_downloading_update)
+    }
+    UpdateProgressBanner(title = title, progress = progress, isReady = isReady, modifier = modifier)
+}
+
+@Composable
+fun UpdateProgressBanner(
+    title: String,
+    progress: Int?,
+    isReady: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val colors = KomorebiTheme.colors
 
     Surface(
         modifier = modifier.width(280.dp),
@@ -425,41 +440,48 @@ fun UpdateProgressBanner(updateState: UpdateState, modifier: Modifier = Modifier
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = when (updateState) {
-                        UpdateState.Installing -> stringResource(R.string.components_installing)
-                        is UpdateState.AwaitingInstallConfirmation -> stringResource(R.string.components_confirming_install)
-                        UpdateState.ReadyToInstall -> stringResource(R.string.components_opening_installer)
-                        else -> stringResource(R.string.components_downloading_update)
-                    },
+                    text = title,
                     style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
             if (!isReady) {
                 Spacer(modifier = Modifier.height(12.dp))
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(4.dp)
-                        .background(
-                            colors.textSecondary.copy(alpha = 0.2f),
-                            RoundedCornerShape(2.dp)
-                        )
-                ) {
+                if (progress != null) {
                     Box(
                         modifier = Modifier
-                            .fillMaxWidth(progress / 100f)
-                            .fillMaxHeight()
-                            .background(colors.accent, RoundedCornerShape(2.dp))
+                            .fillMaxWidth()
+                            .height(4.dp)
+                            .background(
+                                colors.textSecondary.copy(alpha = 0.2f),
+                                RoundedCornerShape(2.dp)
+                            )
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth(progress / 100f)
+                                .fillMaxHeight()
+                                .background(colors.accent, RoundedCornerShape(2.dp))
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = "$progress %",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colors.textSecondary,
+                        modifier = Modifier.align(Alignment.End)
+                    )
+                } else {
+                    LinearProgressIndicator(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(4.dp),
+                        color = colors.accent,
+                        trackColor = colors.textSecondary.copy(alpha = 0.2f),
                     )
                 }
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = "$progress %",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = colors.textSecondary,
-                    modifier = Modifier.align(Alignment.End)
-                )
             }
         }
     }

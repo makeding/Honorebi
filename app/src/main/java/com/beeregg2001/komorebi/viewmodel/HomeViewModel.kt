@@ -104,6 +104,7 @@ class HomeViewModel @Inject constructor(
     private val watchHistoryRepository: WatchHistoryRepository,
     private val launcherAppRepository: LauncherAppRepository,
     private val appUpdater: AppUpdater,
+    private val honoLinkInstaller: moe.huggy.honorebi.data.honolink.HonoLinkInstaller,
     private val nhkExclusionRepository: com.beeregg2001.komorebi.data.repository.NHKExclusionRepository,
     private val recordProvider: com.beeregg2001.komorebi.data.repository.RecordProvider,
     private val smbWatchHistoryStore: com.beeregg2001.komorebi.data.repository.SmbWatchHistoryStore,
@@ -437,6 +438,8 @@ class HomeViewModel @Inject constructor(
     private val _sharedEpgData = MutableStateFlow<List<EpgChannelWrapper>>(emptyList())
 
     val updateState: StateFlow<UpdateState> = appUpdater.updateState
+    val honoLinkInstallState: StateFlow<moe.huggy.honorebi.data.honolink.HonoLinkInstallState> =
+        honoLinkInstaller.state
 
     private var lastBackendHealthCheckMillis = 0L
     private var genrePickupJob: Job? = null

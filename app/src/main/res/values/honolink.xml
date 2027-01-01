@@ -42,14 +42,11 @@
     <string name="honolink_jellyfin_resume">ペアリング済みの Jellyfin に直接接続します。</string>
     <string name="honolink_jellyfin_connected">Jellyfin に接続しました。</string>
     <string name="honolink_jellyfin_offline">Jellyfin に接続できません。サーバーと HonoLink プラグインを確認してください。</string>
-    <string name="honolink_plugin_not_installed">プラグイン未インストール · ダウンロードして利用</string>
-    <string name="honolink_plugin_badge_missing">未インストール</string>
-    <string name="honolink_plugin_install_description">HonoLink を使うには、専用の HonoLink プラグインが必要です。GitHub Releases から最新版の APK を自動でダウンロードしてインストールできます（ホーム画面にアイコンは追加されません）。</string>
-    <string name="honolink_plugin_install_action">ダウンロードしてインストール</string>
-    <string name="honolink_plugin_resolving">最新の HonoLink プラグインを確認しています…</string>
-    <string name="honolink_plugin_downloading">HonoLink %1$s をダウンロードしています… (%2$d%%)</string>
-    <string name="honolink_plugin_installing">HonoLink をインストールしています…</string>
-    <string name="honolink_plugin_cancelled">HonoLink のインストールがキャンセルされました。</string>
-    <string name="honolink_plugin_release_not_found">HonoLink の最新リリースからインストール可能な APK が見つかりませんでした。</string>
-    <string name="honolink_plugin_digest_mismatch">ダウンロードした APK の検証（SHA-256）に失敗しました。再度お試しください。</string>
+    <string name="honolink_plugin_not_installed">未インストール</string>
+    <string name="honolink_plugin_install_description">HonoLink プラグインをインストールして利用します。</string>
+    <string name="honolink_plugin_install_action">インストール</string>
+    <string name="honolink_plugin_resolving">最新バージョンを確認中…</string>
+    <string name="honolink_plugin_cancelled">インストールをキャンセルしました。</string>
+    <string name="honolink_plugin_release_not_found">インストール可能な APK が見つかりませんでした。</string>
+    <string name="honolink_plugin_digest_mismatch">APK の検証に失敗しました。</string>
 </resources>

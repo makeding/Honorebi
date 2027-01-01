@@ -21,6 +21,7 @@ import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.media3.common.util.UnstableApi
@@ -570,11 +571,45 @@ fun MainRootDialogs(
         )
     }
 
-    if (updateState is UpdateState.Downloading || updateState is UpdateState.ReadyToInstall ||
-        updateState is UpdateState.Installing || updateState is UpdateState.AwaitingInstallConfirmation) {
+    val honoLinkInstallState by homeViewModel.honoLinkInstallState.collectAsStateWithLifecycle()
+    val showAppUpdateBanner = updateState is UpdateState.Downloading || updateState is UpdateState.ReadyToInstall ||
+        updateState is UpdateState.Installing || updateState is UpdateState.AwaitingInstallConfirmation
+    if (showAppUpdateBanner) {
         Box(modifier = Modifier.fillMaxSize()) {
             UpdateProgressBanner(
                 updateState = updateState,
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(48.dp)
+            )
+        }
+    } else if (honoLinkInstallState is moe.huggy.honorebi.data.honolink.HonoLinkInstallState.Resolving ||
+        honoLinkInstallState is moe.huggy.honorebi.data.honolink.HonoLinkInstallState.Downloading ||
+        honoLinkInstallState is moe.huggy.honorebi.data.honolink.HonoLinkInstallState.Preparing ||
+        honoLinkInstallState is moe.huggy.honorebi.data.honolink.HonoLinkInstallState.AwaitingConfirmation ||
+        honoLinkInstallState is moe.huggy.honorebi.data.honolink.HonoLinkInstallState.Installing
+    ) {
+        val state = honoLinkInstallState
+        val isReady = state is moe.huggy.honorebi.data.honolink.HonoLinkInstallState.Preparing ||
+            state is moe.huggy.honorebi.data.honolink.HonoLinkInstallState.AwaitingConfirmation ||
+            state is moe.huggy.honorebi.data.honolink.HonoLinkInstallState.Installing
+        val progress = (state as? moe.huggy.honorebi.data.honolink.HonoLinkInstallState.Downloading)?.progress
+        val title = when (state) {
+            is moe.huggy.honorebi.data.honolink.HonoLinkInstallState.Downloading ->
+                if (state.version.isNotBlank()) "HonoLink ${state.version}" else "HonoLink"
+            moe.huggy.honorebi.data.honolink.HonoLinkInstallState.Resolving ->
+                stringResource(R.string.honolink_plugin_resolving)
+            moe.huggy.honorebi.data.honolink.HonoLinkInstallState.Preparing ->
+                stringResource(R.string.components_opening_installer)
+            is moe.huggy.honorebi.data.honolink.HonoLinkInstallState.AwaitingConfirmation ->
+                stringResource(R.string.components_confirming_install)
+            else -> stringResource(R.string.components_installing)
+        }
+        Box(modifier = Modifier.fillMaxSize()) {
+            UpdateProgressBanner(
+                title = title,
+                progress = progress,
+                isReady = isReady,
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
                     .padding(48.dp)
