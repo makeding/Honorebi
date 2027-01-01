@@ -353,3 +353,52 @@ internal fun MobileJellyfinSkeleton(modifier: Modifier = Modifier) {
         }
     }
 }
+
+@Composable
+internal fun MobileRemoteSkeleton(modifier: Modifier = Modifier) {
+    val pulse = rememberSkeletonPulseAlpha()
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            MobileSkeletonBox(Modifier.size(96.dp, 36.dp), alpha = pulse, shape = RoundedCornerShape(10.dp))
+            MobileSkeletonBox(Modifier.size(84.dp, 36.dp), alpha = pulse, shape = RoundedCornerShape(10.dp))
+        }
+        Surface(
+            shape = RoundedCornerShape(14.dp),
+            color = MaterialTheme.colorScheme.surfaceContainer,
+        ) {
+            Row(
+                Modifier.fillMaxWidth().padding(14.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                MobileSkeletonBox(Modifier.size(48.dp), alpha = pulse, shape = RoundedCornerShape(10.dp))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    MobileSkeletonBox(Modifier.fillMaxWidth(0.32f).height(11.dp), alpha = pulse)
+                    MobileSkeletonBox(Modifier.fillMaxWidth(0.78f).height(15.dp), alpha = pulse)
+                    MobileSkeletonBox(Modifier.fillMaxWidth(0.52f).height(12.dp), alpha = pulse)
+                }
+            }
+        }
+        Surface(
+            shape = RoundedCornerShape(14.dp),
+            color = MaterialTheme.colorScheme.surfaceContainer,
+        ) {
+            Row(
+                Modifier.fillMaxWidth().padding(16.dp),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                repeat(4) { idx ->
+                    MobileSkeletonBox(
+                        Modifier.size(if (idx == 1) 48.dp else 36.dp),
+                        alpha = pulse,
+                        shape = RoundedCornerShape(24.dp),
+                    )
+                }
+            }
+        }
+    }
+}
