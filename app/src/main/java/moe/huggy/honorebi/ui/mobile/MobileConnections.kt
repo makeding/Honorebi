@@ -49,6 +49,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import moe.huggy.honorebi.data.honolink.LinkState
+import moe.huggy.honorebi.ui.setting.recoveryActionRes
 import java.util.UUID
 
 @Composable
@@ -333,8 +334,10 @@ internal fun MobileConnectionSettingsScreen(
                         onClick = onOpenHeaderProfiles,
                     )
                     MobileCardDivider()
+                    val recovery = honoLinkState.recoveryActionRes()
                     val honoLinkSupporting = when {
                         !hasLink -> stringResource(R.string.honolink_plugin_not_installed)
+                        recovery != null -> stringResource(recovery)
                         honoLinkState == LinkState.Connected -> stringResource(R.string.honolink_status_connected)
                         honomi?.honoLink != null -> stringResource(R.string.honolink_status_paired)
                         else -> stringResource(R.string.honolink_summary)
@@ -343,7 +346,7 @@ internal fun MobileConnectionSettingsScreen(
                         icon = ImageVector.vectorResource(R.drawable.ic_honolink_logo),
                         label = "HonoLink",
                         supporting = honoLinkSupporting,
-                        iconHighlight = hasLink && (honoLinkState == LinkState.Connected || honomi?.honoLink != null),
+                        iconHighlight = hasLink && recovery == null && (honoLinkState == LinkState.Connected || honomi?.honoLink != null),
                         enabled = !saving,
                         onClick = { showLink = true },
                     )
@@ -1122,8 +1125,10 @@ internal fun MobileAccountRows(
     )
     MobileCardDivider()
     if (!profile.isGuest) {
+        val recovery = honoLinkState.recoveryActionRes()
         val honoLinkSupporting = when {
             !hasLink -> stringResource(R.string.honolink_plugin_not_installed)
+            recovery != null -> stringResource(recovery)
             honoLinkState == LinkState.Connected -> stringResource(R.string.honolink_status_connected)
             honomi?.honoLink != null ->
                 stringResource(R.string.honolink_status_paired) + " · " + stringResource(R.string.honolink_remote)

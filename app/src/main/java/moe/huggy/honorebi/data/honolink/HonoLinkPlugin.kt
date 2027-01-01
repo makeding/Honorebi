@@ -41,44 +41,56 @@ internal object HonoLinkPlugin {
     val service = ComponentName(PACKAGE, "$PACKAGE.LinkService")
     val installed = MutableStateFlow(false)
     private val grantLock = Mutex()
-    private class Request(val automatic: Boolean, val result: CompletableDeferred<Int> = CompletableDeferred())
+    private class Request(val result: CompletableDeferred<Int> = CompletableDeferred())
     private val requests = Channel<Request>(Channel.CONFLATED)
     private var pending: Request? = null
-    @Volatile private var declined = false
+    @Volatile private var permissionRequired = false
     @Volatile private var refreshCallback: (() -> Unit)? = null
 
     fun isAvailable(context: Context): Boolean =
         context.packageManager.resolveService(Intent().setComponent(service), 0)?.serviceInfo?.exported == true
+
+    fun automaticFailure(lastState: LinkState, sameLogin: Boolean): LinkState.Failed? = when {
+        !installed.value -> LinkState.Failed("plugin_missing")
+        sameLogin && lastState is LinkState.Failed &&
+            (lastState.reason == "identity" || lastState.reason == "plugin_version") -> lastState
+        permissionRequired -> LinkState.Failed("plugin_permission")
+        else -> null
+    }
 
     fun refresh() {
         refreshCallback?.invoke()
     }
 
     fun observe(context: Context, client: Lazy<HonoLinkClient>, jellyfin: Lazy<JellyfinHonoLink>, television: Boolean) {
-        fun refresh() {
+        fun refresh(action: String? = null) {
             val available = isAvailable(context)
-            if (installed.value == available) return
+            val cleared = action == Intent.ACTION_PACKAGE_DATA_CLEARED
+            if (installed.value == available && !cleared && action != Intent.ACTION_PACKAGE_ADDED) return
             installed.value = available
-            if (available) {
-                declined = false
-                HonoLinkRoute.onWake()
-            } else {
+            permissionRequired = cleared && available
+            if (action != null) {
                 pending?.result?.complete(Activity.RESULT_CANCELED)
-                client.get().pluginRemoved()
-                jellyfin.get().pluginRemoved()
+                val failure = automaticFailure(LinkState.Idle, false)
+                client.get().pluginChanged(failure)
+                jellyfin.get().pluginChanged(failure)
             }
+            if (available && !cleared) HonoLinkRoute.onWake()
         }
-        refreshCallback = ::refresh
+        refreshCallback = { refresh() }
         refresh()
         val filter = IntentFilter().apply {
             addAction(Intent.ACTION_PACKAGE_ADDED)
             addAction(Intent.ACTION_PACKAGE_REMOVED)
             addAction(Intent.ACTION_PACKAGE_CHANGED)
+            addAction(Intent.ACTION_PACKAGE_DATA_CLEARED)
             addDataScheme("package")
         }
         context.registerReceiver(object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
-                if (intent.data?.schemeSpecificPart == PACKAGE) refresh()
+                if (intent.data?.schemeSpecificPart != PACKAGE) return
+                if (intent.action == Intent.ACTION_PACKAGE_REMOVED && intent.getBooleanExtra(Intent.EXTRA_REPLACING, false)) return
+                refresh(intent.action)
             }
         }, filter)
         if (television) return
@@ -108,8 +120,7 @@ internal object HonoLinkPlugin {
                         continue
                     }
                     pending = request
-                    prompt.launch(Intent().setClassName(PACKAGE, "$PACKAGE.ConsentActivity")
-                        .putExtra("automatic", request.automatic))
+                    prompt.launch(Intent().setClassName(PACKAGE, "$PACKAGE.ConsentActivity"))
                 }
             }
         }
@@ -117,24 +128,18 @@ internal object HonoLinkPlugin {
 
     suspend fun authorize(context: Context, remote: IHonoLink, automatic: Boolean) = grantLock.withLock {
         if (remote.isAuthorized(context.packageName)) {
-            declined = false
+            permissionRequired = false
             return@withLock
         }
-        if (automatic && declined) throw IOException("denied")
-        val request = Request(automatic)
+        permissionRequired = true
+        if (automatic) throw IOException("plugin_permission")
+        val request = Request()
         try {
             requests.send(request)
-            when (request.result.await()) {
-                Activity.RESULT_OK -> {
-                    if (!remote.isAuthorized(context.packageName)) throw IOException("denied")
-                    declined = false
-                }
-                Activity.RESULT_FIRST_USER -> {
-                    declined = true
-                    throw IOException("denied")
-                }
-                else -> throw IOException("disconnected")
+            if (request.result.await() != Activity.RESULT_OK || !remote.isAuthorized(context.packageName)) {
+                throw IOException("plugin_permission")
             }
+            permissionRequired = false
         } finally {
             request.result.cancel()
         }

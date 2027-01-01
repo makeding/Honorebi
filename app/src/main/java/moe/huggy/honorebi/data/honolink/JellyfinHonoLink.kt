@@ -1,6 +1,7 @@
 package moe.huggy.honorebi.data.honolink
 
 import android.content.Context
+import com.beeregg2001.komorebi.data.JellyfinSettingsSnapshot
 import com.beeregg2001.komorebi.data.SettingsRepository
 import com.beeregg2001.komorebi.data.auth.HonomiSessionStore
 import com.beeregg2001.komorebi.data.auth.honomiDeviceName
@@ -34,9 +35,15 @@ internal class JellyfinHonoLink @Inject constructor(
     private var flight: CompletableDeferred<DirectTransport>? = null
     private var paused = false
 
-    @Synchronized internal fun pluginRemoved() {
-        disconnect()
-        paused = false
+    private var attemptedLogin: Pair<String, JellyfinSettingsSnapshot>? = null
+
+    @Synchronized internal fun pluginChanged(failure: LinkState.Failed?) {
+        val wasActive = state.value != LinkState.Idle
+        job?.cancel()
+        job = null
+        flight?.completeExceptionally(IOException("Jellyfin HonoLink unavailable"))
+        flight = null
+        state.value = if (wasActive && failure != null) failure else LinkState.Idle
     }
 
     @Synchronized override fun disconnect() {
@@ -58,36 +65,42 @@ internal class JellyfinHonoLink @Inject constructor(
     private fun unlocked(profile: String): Boolean = profiles.activeProfileId.value == profile &&
         !profiles.activeProfile.value.isGuest && !profiles.isProfileGateLocked.value
 
-    @Synchronized override fun start(pair: Boolean, automatic: Boolean): Deferred<DirectTransport> {
-        if (!HonoLinkPlugin.installed.value) throw IOException("plugin_missing")
+    override fun start(pair: Boolean): Deferred<DirectTransport> = connect(pair, null)
+
+    @Synchronized private fun connect(pair: Boolean, login: JellyfinSettingsSnapshot?): Deferred<DirectTransport> {
+        val automatic = login != null
         if (automatic && paused) throw IOException("HonoLink paused")
         flight?.let { return it }
         paused = false
         val profile = profiles.activeProfileId.value
+        if (automatic) {
+            HonoLinkPlugin.automaticFailure(state.value, attemptedLogin == (profile to login))?.let {
+                state.value = it
+                throw IOException(it.reason)
+            }
+        }
         val pending = CompletableDeferred<DirectTransport>()
         flight = pending
-        state.value = LinkState.Connecting(LinkStage.SIGNAL)
+        if (!automatic) state.value = LinkState.Connecting(LinkStage.SIGNAL)
         job = scope.launch {
             val plugin = PluginPeer(context)
             var exchange: LinkExchange? = null
             var active: DirectTransport? = null
             try {
                 val before = settings.jellyfinSettingsSnapshot()
-                if (!unlocked(profile)) throw IOException("profile")
-                val binding = if (pair) null else {
-                    val encrypted = storage.getString(before.url, null) ?: throw IOException("identity")
-                    JSONObject(keys.openBinding(before.accessToken, encrypted))
+                if (!unlocked(profile) || (login != null && login != before)) throw IOException("profile")
+                synchronized(this@JellyfinHonoLink) {
+                    ensureActive()
+                    attemptedLogin = profile to before
                 }
-                val key = if (binding == null) generateMlDsa65Key()
-                else {
-                    if (binding.optString("key_alg") != HONOLINK_KEY_ALG || binding.optString("peer_alg") != HONOLINK_KEY_ALG) {
-                        throw IOException("identity")
-                    }
-                    loadMlDsa65Key(binding.getString("key").decoded())
+                val (binding, key) = if (pair) null to generateMlDsa65Key() else {
+                    val encrypted = storage.getString(before.url, null) ?: throw IOException("identity")
+                    keys.restoreLink(before.accessToken, encrypted)
                 }
                 plugin.bind(automatic)
                 ensureActive()
                 if (!unlocked(profile)) throw IOException("profile")
+                state.value = LinkState.Connecting(LinkStage.SIGNAL)
                 val (signal, listener) = transport.openSignal()
                 val link = LinkExchange("jellyfin", plugin, key, binding, signal, listener, state)
                 exchange = link
@@ -168,7 +181,7 @@ internal class JellyfinHonoLink @Inject constructor(
             val auth = request.header("Authorization")
             if (!unlocked(profile) || !login.isConfigured || login.url != "${url.scheme}://${url.host}:${url.port}" ||
                 (auth != null && !auth.contains("Token=\"${login.accessToken}\""))) throw IOException("Jellyfin login changed")
-            val current = start(false, automatic = true)
+            val current = connect(false, login)
             while (!current.isCompleted && !chain.call().isCanceled()) delay(100)
             if (chain.call().isCanceled() || !unlocked(profile) || settings.jellyfinSettingsSnapshot() != login)
                 throw IOException("Jellyfin request canceled")

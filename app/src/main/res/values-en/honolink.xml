@@ -22,7 +22,11 @@
     <string name="honolink_pin">On your home HonomiTV, open Settings → Account → Signed-in devices, choose HonoLink, and enter this PIN within 5 minutes.</string>
     <string name="honolink_check">Confirm that %1$s shows the same verification code below, then approve on %1$s.</string>
     <string name="honolink_connected">Connected to your home HonomiTV via HonoLink. You can now watch live TV and recordings.</string>
-    <string name="honolink_identity">Device verification failed. Make sure you are pairing the right device and try again.</string>
+    <string name="honolink_identity">Device verification failed. Pair again.</string>
+    <string name="honolink_plugin_permission">HonoLink needs your permission.</string>
+    <string name="honolink_plugin_version">HonoLink needs an update.</string>
+    <string name="honolink_authorize">Allow access</string>
+    <string name="honolink_pair_again">Pair again</string>
     <string name="honolink_offline">Your home HonomiTV appears offline. Check that the server is running and HonoLink is enabled.</string>
     <string name="honolink_failed">Could not connect. Your network may block direct connections, or the PIN may have expired. Please try again.</string>
     <string name="honolink_connect">Connect</string>

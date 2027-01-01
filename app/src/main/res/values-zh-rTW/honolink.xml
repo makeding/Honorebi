@@ -22,7 +22,11 @@
     <string name="honolink_pin">請在家中的 HonomiTV 網頁端開啟「設定 → アカウント → ログイン中の端末」，點選 HonoLink 並於 5 分鐘內輸入下方配對碼。</string>
     <string name="honolink_check">請確認「%1$s」上顯示的驗證碼與下方一致，並在「%1$s」上點選允許。</string>
     <string name="honolink_connected">已透過 HonoLink 與家中的 HonomiTV 建立直連，可以正常收看直播與錄影。</string>
-    <string name="honolink_identity">裝置身分驗證未通過，請確認配對的是同一台裝置並重試。</string>
+    <string name="honolink_identity">裝置驗證失敗，請重新配對。</string>
+    <string name="honolink_plugin_permission">需要授權使用 HonoLink。</string>
+    <string name="honolink_plugin_version">請更新 HonoLink 外掛。</string>
+    <string name="honolink_authorize">允許存取</string>
+    <string name="honolink_pair_again">重新配對</string>
     <string name="honolink_offline">暫時聯絡不上家中的 HonomiTV，請確認家中伺服器在線且已開啟 HonoLink。</string>
     <string name="honolink_failed">未能建立連線，目前的網路環境可能不支援直連，或配對碼已失效。請檢查網路後重試。</string>
     <string name="honolink_connect">連線</string>

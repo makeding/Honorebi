@@ -48,6 +48,21 @@ internal fun String.decoded(): ByteArray = Base64.decode(this, ENCODING)
 private fun ByteArray.hex() = joinToString("") { "%02x".format(it.toInt() and 255) }
 private fun String.digest() = MessageDigest.getInstance("SHA-256").digest(toByteArray())
 
+internal fun HonomiSessionStore.restoreLink(token: String, encrypted: String): Pair<JSONObject, MLDSAPrivateKeyParameters> {
+    try {
+        val binding = JSONObject(openBinding(token, encrypted))
+        if (binding.optString("key_alg") != HONOLINK_KEY_ALG || binding.optString("peer_alg") != HONOLINK_KEY_ALG ||
+            binding.optString("session").isBlank() || binding.optString("peer").isBlank()) throw IOException("identity")
+        return binding to loadMlDsa65Key(binding.getString("key").decoded())
+    } catch (error: javax.crypto.BadPaddingException) {
+        throw IOException("identity", error)
+    } catch (error: org.json.JSONException) {
+        throw IOException("identity", error)
+    } catch (error: IllegalArgumentException) {
+        throw IOException("identity", error)
+    }
+}
+
 internal class Signal : WebSocketListener() {
     val opened = CompletableDeferred<Boolean>()
     val disconnected = CompletableDeferred<Unit>()
@@ -82,7 +97,12 @@ internal class Signal : WebSocketListener() {
             when (message.getString("type")) {
                 type -> return message
                 "pending", "sent" -> continue
-                "error" -> throw IOException(message.getString("code"))
+                "error" -> {
+                    val code = message.getString("code")
+                    // Only discovery refers to a saved pairing. A PIN can also be unavailable.
+                    if (type == "found" && code == "unavailable") throw IOException("identity")
+                    throw IOException(code)
+                }
                 else -> throw IOException("disconnected")
             }
         }
@@ -243,11 +263,17 @@ internal class HonoLinkClient @Inject constructor(
     private var job: Job? = null
     private var pending: CompletableDeferred<DirectPeer?>? = null
     private var pausedLogin: String? = null
+    private var attemptedLogin: Pair<String, HonomiSession?>? = null
     private var backgroundIdle = false
 
-    @Synchronized internal fun pluginRemoved() {
+    @Synchronized internal fun pluginChanged(failure: LinkState.Failed?) {
         job?.cancel()
-        state.value = LinkState.Idle
+        pending?.complete(null)
+        pending = null
+        HonoLinkRoute.active.value = null
+        state.value = if (failure != null && (state.value != LinkState.Idle || sessions.sessionFlow.value?.honoLink != null)) {
+            failure
+        } else LinkState.Idle
     }
 
     @Synchronized override fun disconnect() {
@@ -271,8 +297,15 @@ internal class HonoLinkClient @Inject constructor(
 
     @Synchronized
     override fun connectAutomatically(session: HonomiSession): Deferred<LinkPeer?>? {
-        if (!HonoLinkPlugin.installed.value || backgroundIdle || session.honoLink == null || session.token == pausedLogin || profiles.isProfileGateLocked.value ||
+        if (backgroundIdle || session.honoLink == null || session.token == pausedLogin || profiles.isProfileGateLocked.value ||
             sessions.sessionFlow.value != session) return null
+        if (job?.isActive != true) {
+            val sameLogin = attemptedLogin == (sessions.currentProfileId() to session)
+            HonoLinkPlugin.automaticFailure(state.value, sameLogin)?.let {
+                state.value = it
+                return null
+            }
+        }
         HonoLinkRoute.active.value?.takeIf { it.session == session }?.let {
             return CompletableDeferred(it)
         }
@@ -316,9 +349,10 @@ internal class HonoLinkClient @Inject constructor(
         if (!automatic) pausedLogin = null
         val result = CompletableDeferred<DirectPeer?>()
         pending = if (pair) null else result
-        state.value = LinkState.Connecting(LinkStage.SIGNAL)
+        if (!automatic) state.value = LinkState.Connecting(LinkStage.SIGNAL)
         val profile = sessions.currentProfileId()
         val initial = sessions.sessionFlow.value
+        attemptedLogin = profile to initial
         job = scope.launch {
             var iceRetries = 0
             val iceDelays = longArrayOf(350, 1_000)
@@ -328,13 +362,9 @@ internal class HonoLinkClient @Inject constructor(
                 if (previous != initial || profile != sessions.currentProfileId() || profiles.isProfileGateLocked.value) {
                     throw IOException("profile")
                 }
-                val binding = if (pair) null else JSONObject(sessions.openBinding(requireNotNull(previous)))
-                val key = if (binding == null) generateMlDsa65Key()
-                else {
-                    if (binding.optString("key_alg") != HONOLINK_KEY_ALG || binding.optString("peer_alg") != HONOLINK_KEY_ALG) {
-                        throw IOException("identity")
-                    }
-                    loadMlDsa65Key(binding.getString("key").decoded())
+                val (binding, key) = if (pair) null to generateMlDsa65Key() else {
+                    val encrypted = previous?.honoLink ?: throw IOException("identity")
+                    sessions.restoreLink(previous.token, encrypted)
                 }
                 plugin.bind(automatic)
                 ensureActive()
@@ -342,6 +372,7 @@ internal class HonoLinkClient @Inject constructor(
                     throw IOException("profile")
                 }
                 // 問い合わせを許可したログインだけが公開サービスに接続する。
+                state.value = LinkState.Connecting(LinkStage.SIGNAL)
                 val invitation = if (upgrade) requestUpgrade(requireNotNull(previous), key.publicKey.encoded()) else null
                 ensureActive()
                 val (signal, listener) = openSignal()
@@ -476,7 +507,6 @@ internal class HonoLinkClient @Inject constructor(
                 var offlineRetries = 0
                 while (true) {
                     try {
-                        state.value = LinkState.Connecting(LinkStage.SIGNAL)
                         connectOnce()
                         break
                     } catch (error: Exception) {
@@ -506,6 +536,9 @@ internal class HonoLinkClient @Inject constructor(
             } catch (error: Exception) {
                 state.value = LinkState.Failed(error.message.orEmpty())
             } finally {
+                synchronized(this@HonoLinkClient) {
+                    if (pending === result) pending = null
+                }
                 result.complete(null)
             }
         }

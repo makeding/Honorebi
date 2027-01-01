@@ -24,6 +24,7 @@ import com.beeregg2001.komorebi.viewmodel.ProfileViewModel
 import com.beeregg2001.komorebi.viewmodel.SettingsViewModel
 import kotlinx.coroutines.launch
 import moe.huggy.honorebi.data.honolink.LinkState
+import moe.huggy.honorebi.ui.setting.recoveryActionRes
 
 @Composable
 internal fun ColumnScope.ConnectionCategorySection(
@@ -46,8 +47,10 @@ internal fun ColumnScope.ConnectionCategorySection(
     val honomiSession by viewModel.honomiSession.collectAsStateWithLifecycle()
     val honoLinkInstalled by moe.huggy.honorebi.data.honolink.HonoLinkPlugin.installed.collectAsStateWithLifecycle()
     val honoLinkState by viewModel.honoLinkState.collectAsStateWithLifecycle()
+    val recovery = honoLinkState.recoveryActionRes()
     val honoLinkStatus = when {
         !honoLinkInstalled -> context.getString(R.string.honolink_plugin_not_installed)
+        recovery != null -> context.getString(recovery)
         honoLinkState == LinkState.Connected -> context.getString(R.string.honolink_status_connected)
         honomiSession?.honoLink != null -> context.getString(R.string.honolink_status_paired)
         else -> context.getString(R.string.honolink_status_ready)

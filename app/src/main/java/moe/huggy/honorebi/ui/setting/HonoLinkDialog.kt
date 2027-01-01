@@ -80,11 +80,22 @@ internal fun honoLinkFailureMessageRes(linkState: LinkState, fallback: Int, jell
         "HONOLINK_DISABLED" -> R.string.honolink_disabled
         "HONOLINK_LAN_REQUIRED" -> R.string.honolink_lan_required
         "HONOLINK_CAPABILITY_REQUIRED" -> R.string.honolink_relogin
+        "plugin_missing" -> R.string.honolink_plugin_install_description
+        "plugin_permission" -> R.string.honolink_plugin_permission
+        "plugin_version" -> R.string.honolink_plugin_version
         "identity" -> R.string.honolink_identity
         else -> fallback
     }
     LinkState.Connected -> R.string.honolink_error_api
     else -> fallback
+}
+
+internal fun LinkState.recoveryActionRes(): Int? = when ((this as? LinkState.Failed)?.reason) {
+    "plugin_missing" -> R.string.honolink_plugin_install_action
+    "plugin_permission" -> R.string.honolink_authorize
+    "plugin_version" -> R.string.components_update_now
+    "identity" -> R.string.honolink_pair_again
+    else -> null
 }
 
 private const val HONOLINK_PIN_TTL_SECONDS = 300
@@ -104,11 +115,15 @@ internal fun HonoLinkDialog(settings: SettingsViewModel, tv: Boolean, dismiss: (
     val state by client.state.collectAsStateWithLifecycle()
     val login by settings.honomiSession.collectAsStateWithLifecycle()
     DisposableEffect(client) {
-        onDispose { if (client.state.value != LinkState.Connected) client.disconnect() }
+        onDispose {
+            val current = client.state.value
+            if (current != LinkState.Connected && current.recoveryActionRes() == null) client.disconnect()
+        }
     }
     HonoLinkDialogContent(
         current = state, login = login, tv = tv, localSignIn = localSignIn, dismiss = dismiss,
         start = { pair, upgrade -> client.start(pair = pair, upgrade = upgrade) },
+        installPlugin = settings.honoLinkInstaller::startInstall,
         disconnect = client::disconnect,
     )
 }
@@ -129,11 +144,15 @@ internal fun JellyfinHonoLinkDialog(settings: SettingsViewModel, tv: Boolean, di
     val login by settings.jellyfinSettings.collectAsStateWithLifecycle()
     val paired = login.isConfigured && login.url.endsWith(".jellyfin.honolink.invalid:8096")
     DisposableEffect(client) {
-        onDispose { if (client.state.value != LinkState.Connected) client.disconnect() }
+        onDispose {
+            val current = client.state.value
+            if (current != LinkState.Connected && current.recoveryActionRes() == null) client.disconnect()
+        }
     }
     HonoLinkDialogContent(
         current = state, login = null, tv = tv, localSignIn = null, dismiss = dismiss,
         start = { pair, _ -> client.start(pair) }, disconnect = client::disconnect,
+        installPlugin = settings.honoLinkInstaller::startInstall,
         jellyfinPaired = paired,
     )
 }
@@ -368,6 +387,7 @@ internal fun HonoLinkDialogContent(
     localSignIn: (() -> Unit)?,
     dismiss: () -> Unit,
     start: (pair: Boolean, upgrade: Boolean) -> Unit,
+    installPlugin: () -> Unit,
     disconnect: () -> Unit,
     jellyfinPaired: Boolean? = null,
 ) {
@@ -401,18 +421,20 @@ internal fun HonoLinkDialogContent(
             else -> R.string.honolink_start
         }
         LinkState.Connected -> R.string.honolink_disconnect
-        is LinkState.Failed -> R.string.setting_text_5213848aa02c
+        is LinkState.Failed -> current.recoveryActionRes() ?: R.string.setting_text_5213848aa02c
         else -> null
     }
     val cancel = stringResource(if (current == LinkState.Connected || current == LinkState.Enabled) R.string.setting_text_3da5c1855151 else R.string.components_cancel)
     val accept = {
-        when (current) {
-            LinkState.Connected -> { disconnect(); dismiss() }
-            else -> if (localSignIn != null && current is LinkState.Failed && current.reason == "HONOLINK_CAPABILITY_REQUIRED") {
-                localSignIn()
-            } else {
-                start(!paired, localLogin && !paired)
+        when {
+            current == LinkState.Connected -> { disconnect(); dismiss() }
+            current == LinkState.Failed("plugin_version") || current == LinkState.Failed("plugin_missing") -> {
+                installPlugin()
+                dismiss()
             }
+            current == LinkState.Failed("identity") && paired -> start(true, false)
+            localSignIn != null && current == LinkState.Failed("HONOLINK_CAPABILITY_REQUIRED") -> localSignIn()
+            else -> start(!paired, localLogin && !paired)
         }
     }
 
@@ -610,7 +632,7 @@ private fun HonoLinkTvDialog(
                         onDismiss,
                         Modifier.weight(1f).focusRequester(cancelFocus),
                     ) { Text(cancel, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) }
-                    if (current is LinkState.Failed && paired) {
+                    if (current is LinkState.Failed && paired && current.recoveryActionRes() == null) {
                         DialogActionButton(DialogActionRole.Secondary, onIssueNewPin, Modifier.weight(1f)) {
                             Text(stringResource(R.string.honolink_start), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                         }
@@ -707,7 +729,7 @@ private fun HonoLinkMobileDialog(
                                 modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
                             )
                         }
-                        if (paired) {
+                        if (paired && current.recoveryActionRes() == null) {
                             OutlinedButton(
                                 onClick = onIssueNewPin,
                                 modifier = Modifier.fillMaxWidth(),

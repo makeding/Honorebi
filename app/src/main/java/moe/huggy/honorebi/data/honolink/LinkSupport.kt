@@ -36,7 +36,7 @@ internal interface HonomiConnector {
 
 internal interface JellyfinConnector {
     val state: StateFlow<LinkState>
-    fun start(pair: Boolean, automatic: Boolean = false): Deferred<*>
+    fun start(pair: Boolean): Deferred<*>
     fun request(chain: Interceptor.Chain): Response
     suspend fun forget(): Boolean
     fun disconnect()

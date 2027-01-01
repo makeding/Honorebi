@@ -22,7 +22,11 @@
     <string name="honolink_pin">自宅の HonomiTV で「設定 → アカウント → ログイン中の端末」を開き、HonoLink を選んで 5 分以内に下の PIN を入力してください。</string>
     <string name="honolink_check">「%1$s」に表示されている確認番号と一致することを確認し、「%1$s」側で許可してください。</string>
     <string name="honolink_connected">HonoLink で自宅の HonomiTV に接続しています。ライブや録画をそのまま視聴できます。</string>
-    <string name="honolink_identity">端末の認証情報が一致しませんでした。連携先の端末をご確認のうえ再試行してください。</string>
+    <string name="honolink_identity">端末を確認できません。再ペアリングしてください。</string>
+    <string name="honolink_plugin_permission">HonoLink へのアクセス許可が必要です。</string>
+    <string name="honolink_plugin_version">HonoLink の更新が必要です。</string>
+    <string name="honolink_authorize">アクセスを許可</string>
+    <string name="honolink_pair_again">再ペアリング</string>
     <string name="honolink_offline">自宅の HonomiTV に接続できません。サーバーが起動していて HonoLink が有効か確認してください。</string>
     <string name="honolink_failed">接続できませんでした。通信環境または PIN の有効期限をご確認のうえ再試行してください。</string>
     <string name="honolink_connect">接続</string>

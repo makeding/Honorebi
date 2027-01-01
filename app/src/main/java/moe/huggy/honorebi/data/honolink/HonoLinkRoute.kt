@@ -32,7 +32,7 @@ internal object HonoLinkRoute : Interceptor {
     }
 
     fun retryPermission() {
-        if (HonoLinkPlugin.installed.value && state.value == LinkState.Failed("denied") &&
+        if (HonoLinkPlugin.installed.value && state.value == LinkState.Failed("plugin_permission") &&
             sessions?.get()?.sessionFlow?.value?.honoLink != null) {
             honomiClient?.start(pair = false)
         }

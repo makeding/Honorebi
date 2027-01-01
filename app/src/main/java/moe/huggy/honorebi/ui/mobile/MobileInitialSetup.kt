@@ -38,6 +38,7 @@ import com.beeregg2001.komorebi.viewmodel.SettingsViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import moe.huggy.honorebi.data.honolink.LinkState
+import moe.huggy.honorebi.ui.setting.recoveryActionRes
 
 @Composable
 internal fun MobileInitialSetupScreen(
@@ -370,12 +371,14 @@ internal fun MobileInitialSetupScreen(
                             onClick = { showHeaderProfiles = true },
                         )
                         MobileCardDivider()
-                        val honoLinkDone = hasLink && (honoLinkState == LinkState.Connected || honomi?.honoLink != null)
+                        val recovery = honoLinkState.recoveryActionRes()
+                        val honoLinkDone = hasLink && recovery == null && (honoLinkState == LinkState.Connected || honomi?.honoLink != null)
                         MobileGroupedNavRow(
                             icon = ImageVector.vectorResource(R.drawable.ic_honolink_logo),
                             label = "HonoLink",
                             supporting = when {
                                 !hasLink -> stringResource(R.string.honolink_plugin_not_installed)
+                                recovery != null -> stringResource(recovery)
                                 honoLinkState == LinkState.Connected -> stringResource(R.string.honolink_status_connected)
                                 honomi?.honoLink != null -> stringResource(R.string.honolink_status_paired)
                                 else -> stringResource(R.string.honolink_summary)

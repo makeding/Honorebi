@@ -42,6 +42,8 @@ import com.beeregg2001.komorebi.viewmodel.HomeViewModel
 import com.beeregg2001.komorebi.viewmodel.ReserveViewModel
 import com.beeregg2001.komorebi.viewmodel.SettingsViewModel
 import moe.huggy.honorebi.ui.setting.LocalHonoLinkState
+import moe.huggy.honorebi.ui.setting.HonoLinkDialog
+import moe.huggy.honorebi.ui.setting.recoveryActionRes
 import moe.huggy.honorebi.ui.setting.honoLinkFailureMessageRes
 import java.time.OffsetDateTime
 import java.time.ZoneId
@@ -71,6 +73,9 @@ internal fun MobileHome(
     val failed by channels.connectionError.collectAsStateWithLifecycle()
     val linkState = LocalHonoLinkState.current
     val failureMessageRes = honoLinkFailureMessageRes(linkState, R.string.components_server_offline)
+    val recovery = if (online) linkState.recoveryActionRes() else null
+    var showLink by remember { mutableStateOf(false) }
+    if (showLink) HonoLinkDialog(settings, tv = false, dismiss = { showLink = false })
     val backend by settings.backendType.collectAsStateWithLifecycle()
     val ip by settings.konomiIp.collectAsStateWithLifecycle()
     val port by settings.konomiPort.collectAsStateWithLifecycle()
@@ -187,10 +192,14 @@ internal fun MobileHome(
     }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
         item {
-            if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
+            if (loading && recovery == null) LinearProgressIndicator(Modifier.fillMaxWidth())
             if (!online || failed) ListItem(
                 headlineContent = { Text(stringResource(if (!online) R.string.mobile_offline else failureMessageRes)) },
-                trailingContent = { TextButton(onClick = ::refresh) { Text(stringResource(R.string.home_retry)) } },
+                trailingContent = {
+                    TextButton(onClick = { if (recovery != null) showLink = true else refresh() }) {
+                        Text(stringResource(recovery ?: R.string.home_retry))
+                    }
+                },
             )
         }
         if (allowRecordings && sections.showHistory && resume.isNotEmpty()) item("resume") {
