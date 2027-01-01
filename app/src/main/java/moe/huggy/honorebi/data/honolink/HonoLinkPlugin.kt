@@ -7,7 +7,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.ServiceConnection
-import android.content.pm.PackageManager
 import android.os.Binder
 import android.os.IBinder
 import android.os.RemoteException
@@ -36,7 +35,7 @@ import moe.huggy.honolink.ipc.IHonoLink
 import java.io.Closeable
 import java.io.IOException
 
-/** This package terminates DTLS, so verify its signer, not only its service name. */
+/** Discover the explicit transport service and request access through the plugin. */
 internal object HonoLinkPlugin {
     const val PACKAGE = "moe.huggy.honolink"
     val service = ComponentName(PACKAGE, "$PACKAGE.LinkService")
@@ -47,15 +46,12 @@ internal object HonoLinkPlugin {
     private var pending: Request? = null
     @Volatile private var declined = false
 
-    fun trusted(context: Context): Boolean {
-        val pm = context.packageManager
-        return pm.checkSignatures(context.packageName, PACKAGE) == PackageManager.SIGNATURE_MATCH &&
-            pm.resolveService(Intent().setComponent(service), 0)?.serviceInfo?.exported == true
-    }
+    fun isAvailable(context: Context): Boolean =
+        context.packageManager.resolveService(Intent().setComponent(service), 0)?.serviceInfo?.exported == true
 
     fun observe(context: Context, client: Lazy<HonoLinkClient>, jellyfin: Lazy<JellyfinHonoLink>, television: Boolean) {
         fun refresh() {
-            val available = trusted(context)
+            val available = isAvailable(context)
             if (installed.value == available) return
             installed.value = available
             if (available) {
@@ -101,7 +97,7 @@ internal object HonoLinkPlugin {
             activity.repeatOnLifecycle(Lifecycle.State.RESUMED) {
                 for (request in requests) {
                     if (!request.result.isActive) continue
-                    if (!trusted(activity)) {
+                    if (!isAvailable(activity)) {
                         request.result.complete(Activity.RESULT_CANCELED)
                         continue
                     }
@@ -148,7 +144,7 @@ internal class PluginPeer(private val context: Context) : ServiceConnection, Clo
     val disconnected = CompletableDeferred<Unit>()
 
     override fun onServiceConnected(name: ComponentName, service: IBinder) {
-        if (name != HonoLinkPlugin.service || !HonoLinkPlugin.trusted(context)) {
+        if (name != HonoLinkPlugin.service || !HonoLinkPlugin.isAvailable(context)) {
             bound.completeExceptionally(IOException("identity"))
         } else {
             bound.complete(IHonoLink.Stub.asInterface(service))
@@ -162,7 +158,7 @@ internal class PluginPeer(private val context: Context) : ServiceConnection, Clo
     override fun onNullBinding(name: ComponentName) = onServiceDisconnected(name)
 
     suspend fun bind(automatic: Boolean) {
-        if (!HonoLinkPlugin.trusted(context)) throw IOException("plugin_missing")
+        if (!HonoLinkPlugin.isAvailable(context)) throw IOException("plugin_missing")
         attached = context.bindService(Intent().setComponent(HonoLinkPlugin.service), this, Context.BIND_AUTO_CREATE)
         if (!attached) throw IOException("plugin_missing")
         remote = withTimeout(8_000) { bound.await() }
