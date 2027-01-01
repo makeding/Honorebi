@@ -53,6 +53,8 @@ import com.beeregg2001.komorebi.viewmodel.RecordViewModel
 import dagger.hilt.android.AndroidEntryPoint
 import com.beeregg2001.komorebi.util.AppUpdater
 import com.beeregg2001.komorebi.util.UpdateState
+import moe.huggy.honorebi.data.honolink.HonoLinkInstallState
+import moe.huggy.honorebi.data.honolink.HonoLinkInstaller
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
@@ -62,6 +64,7 @@ import kotlinx.coroutines.launch
 class MainActivity : AppCompatActivity() {
 
     @Inject lateinit var appUpdater: AppUpdater
+    @Inject lateinit var honoLinkInstaller: HonoLinkInstaller
     @Inject lateinit var deepLinkDispatcher: DeepLinkDispatcher
 
     private val television by lazy { isTelevisionDevice() }
@@ -211,9 +214,18 @@ class MainActivity : AppCompatActivity() {
 
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.RESUMED) {
-                appUpdater.updateState.collect { update ->
-                    if (update is UpdateState.AwaitingInstallConfirmation) {
-                        appUpdater.launchInstallConfirmation(this@MainActivity)
+                launch {
+                    appUpdater.updateState.collect { update ->
+                        if (update is UpdateState.AwaitingInstallConfirmation) {
+                            appUpdater.launchInstallConfirmation(this@MainActivity)
+                        }
+                    }
+                }
+                launch {
+                    honoLinkInstaller.state.collect { install ->
+                        if (install is HonoLinkInstallState.AwaitingConfirmation) {
+                            honoLinkInstaller.launchInstallConfirmation(this@MainActivity)
+                        }
                     }
                 }
             }
@@ -471,6 +483,7 @@ class MainActivity : AppCompatActivity() {
         exitingOsPipAwaitingResume = false
         stoppedWhileInPip = false
         appUpdater.onHostResumed()
+        honoLinkInstaller.onHostResumed()
     }
 
     override fun onStop() {

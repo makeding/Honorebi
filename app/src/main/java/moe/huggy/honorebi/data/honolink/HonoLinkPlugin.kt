@@ -45,9 +45,14 @@ internal object HonoLinkPlugin {
     private val requests = Channel<Request>(Channel.CONFLATED)
     private var pending: Request? = null
     @Volatile private var declined = false
+    @Volatile private var refreshCallback: (() -> Unit)? = null
 
     fun isAvailable(context: Context): Boolean =
         context.packageManager.resolveService(Intent().setComponent(service), 0)?.serviceInfo?.exported == true
+
+    fun refresh() {
+        refreshCallback?.invoke()
+    }
 
     fun observe(context: Context, client: Lazy<HonoLinkClient>, jellyfin: Lazy<JellyfinHonoLink>, television: Boolean) {
         fun refresh() {
@@ -63,6 +68,7 @@ internal object HonoLinkPlugin {
                 jellyfin.get().pluginRemoved()
             }
         }
+        refreshCallback = ::refresh
         refresh()
         val filter = IntentFilter().apply {
             addAction(Intent.ACTION_PACKAGE_ADDED)

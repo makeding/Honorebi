@@ -368,32 +368,31 @@ internal fun MobileInitialSetupScreen(
                             onClick = { showHeaderProfiles = true },
                         )
                         MobileCardDivider()
-                        if (hasLink) {
-                            val honoLinkDone = honoLinkState == LinkState.Connected || honomi?.honoLink != null
-                            MobileGroupedNavRow(
-                                icon = Icons.Outlined.Link,
-                                label = "HonoLink",
-                                supporting = when {
-                                    honoLinkState == LinkState.Connected -> stringResource(R.string.honolink_status_connected)
-                                    honomi?.honoLink != null -> stringResource(R.string.honolink_status_paired)
-                                    else -> stringResource(R.string.honolink_summary)
-                                },
-                                iconHighlight = honoLinkDone,
-                                enabled = !saving,
-                                trailing = if (honoLinkDone) {
-                                    {
-                                        Icon(
-                                            Icons.Outlined.CheckCircle,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(20.dp),
-                                            tint = MaterialTheme.colorScheme.primary,
-                                        )
-                                    }
-                                } else null,
-                                onClick = { showLink = true },
-                            )
-                            MobileCardDivider()
-                        }
+                        val honoLinkDone = hasLink && (honoLinkState == LinkState.Connected || honomi?.honoLink != null)
+                        MobileGroupedNavRow(
+                            icon = Icons.Outlined.Link,
+                            label = "HonoLink",
+                            supporting = when {
+                                !hasLink -> stringResource(R.string.honolink_plugin_not_installed)
+                                honoLinkState == LinkState.Connected -> stringResource(R.string.honolink_status_connected)
+                                honomi?.honoLink != null -> stringResource(R.string.honolink_status_paired)
+                                else -> stringResource(R.string.honolink_summary)
+                            },
+                            iconHighlight = honoLinkDone,
+                            enabled = !saving,
+                            trailing = if (honoLinkDone) {
+                                {
+                                    Icon(
+                                        Icons.Outlined.CheckCircle,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(20.dp),
+                                        tint = MaterialTheme.colorScheme.primary,
+                                    )
+                                }
+                            } else null,
+                            onClick = { showLink = true },
+                        )
+                        MobileCardDivider()
                         MobileSwitchRow(
                             title = stringResource(R.string.mobile_connection_trust_self_signed),
                             supporting = stringResource(R.string.mobile_connection_trust_self_signed_desc),

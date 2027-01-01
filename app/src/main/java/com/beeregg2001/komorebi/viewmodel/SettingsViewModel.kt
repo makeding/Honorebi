@@ -92,6 +92,7 @@ class SettingsViewModel @Inject constructor(
     private val playbackQualityCatalog: PlaybackQualityCatalog,
     private val cacheManager: CacheManager,
     private val appUpdater: AppUpdater,
+    val honoLinkInstaller: moe.huggy.honorebi.data.honolink.HonoLinkInstaller,
     val nhkExclusionRepository: com.beeregg2001.komorebi.data.repository.NHKExclusionRepository,
     private val smbWatchHistoryStore: com.beeregg2001.komorebi.data.repository.SmbWatchHistoryStore,
     private val profileRepository: com.beeregg2001.komorebi.data.profile.ProfileRepository,

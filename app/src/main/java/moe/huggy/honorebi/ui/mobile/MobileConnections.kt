@@ -333,22 +333,21 @@ internal fun MobileConnectionSettingsScreen(
                         onClick = onOpenHeaderProfiles,
                     )
                     MobileCardDivider()
-                    if (hasLink) {
-                        val honoLinkSupporting = when {
-                            honoLinkState == LinkState.Connected -> stringResource(R.string.honolink_status_connected)
-                            honomi?.honoLink != null -> stringResource(R.string.honolink_status_paired)
-                            else -> stringResource(R.string.honolink_summary)
-                        }
-                        MobileGroupedNavRow(
-                            icon = Icons.Outlined.Link,
-                            label = "HonoLink",
-                            supporting = honoLinkSupporting,
-                            iconHighlight = honoLinkState == LinkState.Connected || honomi?.honoLink != null,
-                            enabled = !saving,
-                            onClick = { showLink = true },
-                        )
-                        MobileCardDivider()
+                    val honoLinkSupporting = when {
+                        !hasLink -> stringResource(R.string.honolink_plugin_not_installed)
+                        honoLinkState == LinkState.Connected -> stringResource(R.string.honolink_status_connected)
+                        honomi?.honoLink != null -> stringResource(R.string.honolink_status_paired)
+                        else -> stringResource(R.string.honolink_summary)
                     }
+                    MobileGroupedNavRow(
+                        icon = Icons.Outlined.Link,
+                        label = "HonoLink",
+                        supporting = honoLinkSupporting,
+                        iconHighlight = hasLink && (honoLinkState == LinkState.Connected || honomi?.honoLink != null),
+                        enabled = !saving,
+                        onClick = { showLink = true },
+                    )
+                    MobileCardDivider()
                     MobileSwitchRow(
                         title = stringResource(R.string.mobile_connection_trust_self_signed),
                         supporting = stringResource(R.string.mobile_connection_trust_self_signed_desc),
@@ -1122,8 +1121,9 @@ internal fun MobileAccountRows(
         },
     )
     MobileCardDivider()
-    if (hasLink && !profile.isGuest) {
+    if (!profile.isGuest) {
         val honoLinkSupporting = when {
+            !hasLink -> stringResource(R.string.honolink_plugin_not_installed)
             honoLinkState == LinkState.Connected -> stringResource(R.string.honolink_status_connected)
             honomi?.honoLink != null ->
                 stringResource(R.string.honolink_status_paired) + " · " + stringResource(R.string.honolink_remote)
@@ -1284,7 +1284,7 @@ internal fun JellyfinSignIn(settings: SettingsViewModel, canEditUrl: Boolean, di
                     LinearProgressIndicator(Modifier.fillMaxWidth())
                     code?.let { SelectionContainer { Text(stringResource(R.string.setting_jellyfin_quick_code, it)) } }
                 } else {
-                    if (hasLink && ((canEditUrl && !saved.isConfigured) || saved.url.endsWith(".jellyfin.honolink.invalid:8096"))) {
+                    if ((canEditUrl && !saved.isConfigured) || saved.url.endsWith(".jellyfin.honolink.invalid:8096")) {
                         Button(onClick = { remote = true }) { Text("HonoLink · Quick Connect") }
                     }
                     if (canEditUrl) MobileServerDiscovery("JELLYFIN") { url = it.address }

@@ -42,4 +42,14 @@
     <string name="honolink_jellyfin_resume">Connect directly to the paired Jellyfin server.</string>
     <string name="honolink_jellyfin_connected">Connected to Jellyfin.</string>
     <string name="honolink_jellyfin_offline">Jellyfin is offline. Check the server and its HonoLink plugin.</string>
+    <string name="honolink_plugin_not_installed">Plugin not installed · Download to use</string>
+    <string name="honolink_plugin_badge_missing">Not installed</string>
+    <string name="honolink_plugin_install_description">HonoLink requires the HonoLink plugin app. Honorebi can automatically download and install the latest release from GitHub Releases (no launcher icon will be added).</string>
+    <string name="honolink_plugin_install_action">Download &amp; install</string>
+    <string name="honolink_plugin_resolving">Checking for the latest HonoLink release…</string>
+    <string name="honolink_plugin_downloading">Downloading HonoLink %1$s… (%2$d%%)</string>
+    <string name="honolink_plugin_installing">Installing HonoLink…</string>
+    <string name="honolink_plugin_cancelled">HonoLink installation was cancelled.</string>
+    <string name="honolink_plugin_release_not_found">No installable APK was found in the latest HonoLink release.</string>
+    <string name="honolink_plugin_digest_mismatch">Downloaded APK verification (SHA-256) failed. Please try again.</string>
 </resources>

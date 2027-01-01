@@ -42,4 +42,14 @@
     <string name="honolink_jellyfin_resume">直接连接已配对的 Jellyfin 服务器。</string>
     <string name="honolink_jellyfin_connected">已连接到 Jellyfin。</string>
     <string name="honolink_jellyfin_offline">Jellyfin 离线，请检查服务器和 HonoLink 插件。</string>
+    <string name="honolink_plugin_not_installed">尚未安装插件 · 下载后即可使用</string>
+    <string name="honolink_plugin_badge_missing">未安装</string>
+    <string name="honolink_plugin_install_description">使用 HonoLink 需要安装专用的 HonoLink 插件。Honorebi 可自动从 GitHub Releases 下载并安装最新版本（不会在桌面添加图标）。</string>
+    <string name="honolink_plugin_install_action">下载并安装</string>
+    <string name="honolink_plugin_resolving">正在获取最新版 HonoLink…</string>
+    <string name="honolink_plugin_downloading">正在下载 HonoLink %1$s… (%2$d%%)</string>
+    <string name="honolink_plugin_installing">正在安装 HonoLink…</string>
+    <string name="honolink_plugin_cancelled">已取消安装 HonoLink。</string>
+    <string name="honolink_plugin_release_not_found">未在最新的 HonoLink 发布版本中找到可安装的 APK。</string>
+    <string name="honolink_plugin_digest_mismatch">下载的 APK 校验（SHA-256）失败，请重试。</string>
 </resources>
