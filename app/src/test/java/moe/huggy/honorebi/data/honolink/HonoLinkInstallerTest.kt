@@ -197,6 +197,5 @@ class HonoLinkRecordingSession : ShadowPackageInstaller.ShadowSession() {
     @Implementation
     override fun commit(statusReceiver: IntentSender) {
         committed = true
-        super.commit(statusReceiver)
     }
 }
