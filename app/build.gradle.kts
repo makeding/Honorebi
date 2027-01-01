@@ -263,6 +263,7 @@ android {
     }
 
     buildFeatures {
+        aidl = true
         compose = true
         buildConfig = true // ★ BuildConfigクラスの生成を有効化
     }
@@ -365,7 +366,6 @@ dependencies {
 
     // --- OkHttp ---
     implementation(libs.okhttp)
-    implementation("io.github.webrtc-sdk:android-prefixed-stripped:150.7871.10")
     implementation("org.bouncycastle:bcprov-jdk18on:1.85")
     implementation(libs.okhttp.sse)
 

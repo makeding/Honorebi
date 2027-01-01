@@ -27,6 +27,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import moe.huggy.honorebi.data.honolink.HonoLinkPlugin
 import com.beeregg2001.komorebi.R
 import com.beeregg2001.komorebi.data.ConnectionHeader
 import com.beeregg2001.komorebi.data.ConnectionHeaderProfile
@@ -77,7 +78,8 @@ internal fun MobileConnectionSettingsScreen(
     val scope = rememberCoroutineScope()
     val accessConfig by settings.cloudflareAccessConfiguration.collectAsStateWithLifecycle()
     val honomi by settings.honomiSession.collectAsStateWithLifecycle()
-    val honoLinkState by settings.honoLink.state.collectAsStateWithLifecycle()
+    val hasLink by HonoLinkPlugin.installed.collectAsStateWithLifecycle()
+    val honoLinkState by settings.honoLinkState.collectAsStateWithLifecycle()
     val jellyfin by settings.jellyfinSettings.collectAsStateWithLifecycle()
     var snapshot by remember { mutableStateOf<ConnectionSettingsSnapshot?>(null) }
     var editingSource by remember { mutableStateOf<ConnectionSourceSettings?>(null) }
@@ -331,20 +333,22 @@ internal fun MobileConnectionSettingsScreen(
                         onClick = onOpenHeaderProfiles,
                     )
                     MobileCardDivider()
-                    val honoLinkSupporting = when {
-                        honoLinkState == LinkState.Connected -> stringResource(R.string.honolink_status_connected)
-                        honomi?.honoLink != null -> stringResource(R.string.honolink_status_paired)
-                        else -> stringResource(R.string.honolink_summary)
+                    if (hasLink) {
+                        val honoLinkSupporting = when {
+                            honoLinkState == LinkState.Connected -> stringResource(R.string.honolink_status_connected)
+                            honomi?.honoLink != null -> stringResource(R.string.honolink_status_paired)
+                            else -> stringResource(R.string.honolink_summary)
+                        }
+                        MobileGroupedNavRow(
+                            icon = Icons.Outlined.Link,
+                            label = "HonoLink",
+                            supporting = honoLinkSupporting,
+                            iconHighlight = honoLinkState == LinkState.Connected || honomi?.honoLink != null,
+                            enabled = !saving,
+                            onClick = { showLink = true },
+                        )
+                        MobileCardDivider()
                     }
-                    MobileGroupedNavRow(
-                        icon = Icons.Outlined.Link,
-                        label = "HonoLink",
-                        supporting = honoLinkSupporting,
-                        iconHighlight = honoLinkState == LinkState.Connected || honomi?.honoLink != null,
-                        enabled = !saving,
-                        onClick = { showLink = true },
-                    )
-                    MobileCardDivider()
                     MobileSwitchRow(
                         title = stringResource(R.string.mobile_connection_trust_self_signed),
                         supporting = stringResource(R.string.mobile_connection_trust_self_signed_desc),
@@ -374,7 +378,9 @@ internal fun MobileConnectionSettingsScreen(
             honomiUserName = honomi?.userName,
             onHonomiAccount = {
                 editingSource = null
-                if (honomi != null) logoutOpen = true else showLink = true
+                if (honomi != null) logoutOpen = true
+                else if (hasLink) showLink = true
+                else pairingOpen = true
             },
             edcbPlayMethod = current.edcbRecordPlayMethod,
             canClear = canClear && source.host.isNotBlank(),
@@ -1088,10 +1094,12 @@ internal fun MobileAccountRows(
     onConfigureServer: () -> Unit,
 ) {
     val honomi by settings.honomiSession.collectAsStateWithLifecycle()
-    val honoLinkState by settings.honoLink.state.collectAsStateWithLifecycle()
+    val hasLink by HonoLinkPlugin.installed.collectAsStateWithLifecycle()
+    val honoLinkState by settings.honoLinkState.collectAsStateWithLifecycle()
     val address by settings.konomiIp.collectAsStateWithLifecycle()
     val jellyfin by settings.jellyfinSettings.collectAsStateWithLifecycle()
-    val hasHonomi = address.isNotBlank() && address != ConnectionSourcePolicy.KONOMI_PLACEHOLDER
+    val hasHonomi = address.isNotBlank() && address != ConnectionSourcePolicy.KONOMI_PLACEHOLDER &&
+        (hasLink || !address.endsWith(".honolink.invalid"))
     var pairing by remember { mutableStateOf(false) }
     var jellyfinOpen by remember { mutableStateOf(false) }
     var showLink by remember { mutableStateOf(false) }
@@ -1107,13 +1115,14 @@ internal fun MobileAccountRows(
         onClick = {
             when {
                 honomi != null -> logout = true
-                hasHonomi -> showLink = true
+                hasHonomi && hasLink -> showLink = true
+                hasHonomi -> pairing = true
                 else -> onConfigureServer()
             }
         },
     )
     MobileCardDivider()
-    if (!profile.isGuest) {
+    if (hasLink && !profile.isGuest) {
         val honoLinkSupporting = when {
             honoLinkState == LinkState.Connected -> stringResource(R.string.honolink_status_connected)
             honomi?.honoLink != null ->
@@ -1220,9 +1229,12 @@ private enum class SignInMethod { PASSWORD, QUICK_CONNECT }
 
 @Composable
 internal fun JellyfinSignIn(settings: SettingsViewModel, canEditUrl: Boolean, dismiss: () -> Unit) {
+    val hasLink by HonoLinkPlugin.installed.collectAsStateWithLifecycle()
     val saved by settings.jellyfinSettings.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    var url by remember { mutableStateOf(saved.url) }
+    var url by remember {
+        mutableStateOf(saved.url.takeUnless { !hasLink && it.endsWith(".jellyfin.honolink.invalid:8096") }.orEmpty())
+    }
     var user by remember { mutableStateOf(saved.username) }
     var password by remember { mutableStateOf("") }
     var remote by remember { mutableStateOf(false) }
@@ -1272,7 +1284,7 @@ internal fun JellyfinSignIn(settings: SettingsViewModel, canEditUrl: Boolean, di
                     LinearProgressIndicator(Modifier.fillMaxWidth())
                     code?.let { SelectionContainer { Text(stringResource(R.string.setting_jellyfin_quick_code, it)) } }
                 } else {
-                    if ((canEditUrl && !saved.isConfigured) || saved.url.endsWith(".jellyfin.honolink.invalid:8096")) {
+                    if (hasLink && ((canEditUrl && !saved.isConfigured) || saved.url.endsWith(".jellyfin.honolink.invalid:8096"))) {
                         Button(onClick = { remote = true }) { Text("HonoLink · Quick Connect") }
                     }
                     if (canEditUrl) MobileServerDiscovery("JELLYFIN") { url = it.address }

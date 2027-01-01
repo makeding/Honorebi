@@ -2,7 +2,10 @@ package com.beeregg2001.komorebi
 
 import moe.huggy.honorebi.device.enableTelevisionComponents
 import moe.huggy.honorebi.device.isTelevisionDevice
-import moe.huggy.honorebi.service.HonoLinkConnectionService
+import moe.huggy.honorebi.data.honolink.HonoLinkClient
+import moe.huggy.honorebi.data.honolink.HonoLinkPlugin
+import moe.huggy.honorebi.data.honolink.HonoLinkRoute
+import moe.huggy.honorebi.data.honolink.JellyfinHonoLink
 
 import android.app.ActivityManager
 import android.app.Application
@@ -32,9 +35,9 @@ import javax.inject.Named
 @HiltAndroidApp
 class MainApplication : Application(), Configuration.Provider, ImageLoaderFactory {
 
-    @Inject lateinit var jellyfinHonoLink: dagger.Lazy<moe.huggy.honorebi.data.honolink.JellyfinHonoLink>
-    @Inject lateinit var honoLinkClient: dagger.Lazy<moe.huggy.honorebi.data.honolink.HonoLinkClient>
-    @Inject lateinit var honomiSessions: dagger.Lazy<com.beeregg2001.komorebi.data.auth.HonomiSessionStore>
+    @Inject internal lateinit var jellyfinHonoLink: dagger.Lazy<JellyfinHonoLink>
+    @Inject internal lateinit var honoLinkClient: dagger.Lazy<HonoLinkClient>
+    @Inject internal lateinit var honomiSessions: dagger.Lazy<com.beeregg2001.komorebi.data.auth.HonomiSessionStore>
 
     @Inject
     lateinit var workerFactory: HiltWorkerFactory
@@ -112,10 +115,10 @@ class MainApplication : Application(), Configuration.Provider, ImageLoaderFactor
         super.onCreate()
         com.beeregg2001.komorebi.data.api.jellyfin.JellyfinAuthHeader.initialize(this)
         if (AppRestart.isRestartProcess(this)) return
-        moe.huggy.honorebi.data.honolink.HonoLinkRoute.install(honomiSessions, honoLinkClient, jellyfinHonoLink)
         val television = isTelevisionDevice()
         if (television) enableTelevisionComponents()
-        if (!television) HonoLinkConnectionService.observe(this, honoLinkClient)
+        HonoLinkRoute.install(honomiSessions, honoLinkClient, jellyfinHonoLink)
+        HonoLinkPlugin.observe(this, honoLinkClient, jellyfinHonoLink, television)
 
         appScope.launch {
             runCatching {

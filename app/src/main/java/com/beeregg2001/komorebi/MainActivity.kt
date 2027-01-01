@@ -165,6 +165,7 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         setTheme(R.style.Theme_Komorebi)
         super.onCreate(savedInstanceState)
+        moe.huggy.honorebi.data.honolink.HonoLinkPlugin.attach(this)
         useTvUi = television || savedInstanceState?.getBoolean("useTvUi") == true
         if (!useTvUi) {
             val transparent = SystemBarStyle.auto(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)

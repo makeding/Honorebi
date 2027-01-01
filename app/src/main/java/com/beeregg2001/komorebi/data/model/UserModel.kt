@@ -47,7 +47,8 @@ data class DeviceAuthCreateRequest(
 
 data class DeviceAuthTokenRequest(
     @com.google.gson.annotations.SerializedName("device_code") val deviceCode: String,
-    @com.google.gson.annotations.SerializedName("capabilities") val capabilities: List<String> = listOf("honolink"),
+    @com.google.gson.annotations.SerializedName("capabilities") val capabilities: List<String>? =
+        if (moe.huggy.honorebi.data.honolink.HonoLinkPlugin.installed.value) listOf("honolink") else null,
 )
 
 data class DeviceAuthRequest(

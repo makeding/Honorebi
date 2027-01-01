@@ -1767,7 +1767,7 @@ fun AppInfoContent(
 
         SettingItem(
             title = "Version",
-            value = BuildConfig.VERSION_NAME,
+            value = BuildConfig.VERSION_NAME + if (moe.huggy.honorebi.data.honolink.HonoLinkPlugin.installed.collectAsState().value) " · HonoLink" else "",
             icon = Icons.Default.Info,
             modifier = Modifier
                 .width(420.dp)

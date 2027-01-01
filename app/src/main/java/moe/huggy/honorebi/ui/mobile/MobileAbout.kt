@@ -199,7 +199,7 @@ internal fun MobileAbout(settings: SettingsViewModel) {
                 fontWeight = FontWeight.Bold,
             )
             Text(
-                text = "Version ${BuildConfig.VERSION_NAME}",
+                text = "Version ${BuildConfig.VERSION_NAME}" + if (moe.huggy.honorebi.data.honolink.HonoLinkPlugin.installed.collectAsStateWithLifecycle().value) " · HonoLink" else "",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

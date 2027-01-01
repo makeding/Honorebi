@@ -88,7 +88,7 @@ private const val HONOLINK_PIN_TTL_SECONDS = 300
 
 @Composable
 internal fun HonoLinkDialog(settings: SettingsViewModel, tv: Boolean, dismiss: () -> Unit, localSignIn: (() -> Unit)? = null) {
-    val client = settings.honoLink
+    val client = settings.honoLink ?: return
     val state by client.state.collectAsStateWithLifecycle()
     val login by settings.honomiSession.collectAsStateWithLifecycle()
     DisposableEffect(client) {
@@ -103,7 +103,7 @@ internal fun HonoLinkDialog(settings: SettingsViewModel, tv: Boolean, dismiss: (
 
 @Composable
 internal fun JellyfinHonoLinkDialog(settings: SettingsViewModel, tv: Boolean, dismiss: () -> Unit) {
-    val client = settings.jellyfinHonoLink
+    val client = settings.jellyfinHonoLink ?: return
     val state by client.state.collectAsStateWithLifecycle()
     val login by settings.jellyfinSettings.collectAsStateWithLifecycle()
     val paired = login.isConfigured && login.url.endsWith(".jellyfin.honolink.invalid:8096")

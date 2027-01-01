@@ -222,7 +222,6 @@ class HonomiRemoteControlClient @Inject constructor(
     private val settingsRepository: SettingsRepository,
     private val honomiAuthRepository: HonomiAuthRepository,
     private val profileRepository: ProfileRepository,
-    private val honoLink: dagger.Lazy<moe.huggy.honorebi.data.honolink.HonoLinkClient>,
 ) {
     private val webSocketClient = okHttpClient.newBuilder()
         .followRedirects(false)
@@ -580,7 +579,7 @@ class HonomiRemoteControlClient @Inject constructor(
                     val viaLink = remote?.takeIf { it.session == session }
                     if (viaLink == null && session.origin.endsWith(".honolink.invalid:7000")) {
                         if (session.honoLink != null && context.getSystemService(android.os.PowerManager::class.java).isInteractive) {
-                            honoLink.get().connectAutomatically(session)
+                            HonoLinkRoute.honomiClient?.connectAutomatically(session)
                         }
                         return@collectLatest
                     }
@@ -646,7 +645,7 @@ class HonomiRemoteControlClient @Inject constructor(
 
                                 override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
                                     if (viaLink == null && session.honoLink != null && response == null && HonoLinkRoute.unavailable(t)) {
-                                        scope.launch(Dispatchers.IO) { honoLink.get().connectAutomatically(session) }
+                                        scope.launch(Dispatchers.IO) { HonoLinkRoute.honomiClient?.connectAutomatically(session) }
                                     }
                                     Log.w(TAG, "Remote control connection failed; reconnecting.", t)
                                     completed.complete(Unit)

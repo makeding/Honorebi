@@ -21,6 +21,7 @@ object ConnectionSourcePolicy {
                    epgStationIp: String, epgStationPort: String,
                    mirakurunIp: String, mirakurunPort: String): List<ConnectionSource> {
         fun ready(host: String, port: String) = host.isNotBlank() &&
+            (moe.huggy.honorebi.data.honolink.HonoLinkPlugin.installed.value || !host.endsWith(".honolink.invalid")) &&
             host.trim() != KONOMI_PLACEHOLDER && port.trim().toIntOrNull() in 1..65535
         return buildList {
             if (ready(konomiIp, konomiPort)) add(ConnectionSource.KONOMITV)
@@ -67,6 +68,7 @@ object ConnectionSourcePolicy {
         val trimmedHost = host.trim()
         if (trimmedHost.isEmpty() || trimmedHost == KONOMI_PLACEHOLDER) return ""
         val hostPart = trimmedHost.toHttpUrlOrNull()?.host ?: trimmedHost
+        if (!moe.huggy.honorebi.data.honolink.HonoLinkPlugin.installed.value && hostPart.endsWith(".honolink.invalid")) return ""
         val trimmedPort = port.trim()
         val endpoint = when {
             hostPart.endsWith(".honolink.invalid", ignoreCase = true) -> "HonoLink"

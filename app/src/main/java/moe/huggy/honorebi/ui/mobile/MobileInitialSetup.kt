@@ -23,6 +23,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import moe.huggy.honorebi.data.honolink.HonoLinkPlugin
 import com.beeregg2001.komorebi.R
 import com.beeregg2001.komorebi.data.ConnectionSettingsSnapshot
 import com.beeregg2001.komorebi.data.ConnectionSource
@@ -48,7 +49,8 @@ internal fun MobileInitialSetupScreen(
     val accessConfig by settings.cloudflareAccessConfiguration.collectAsStateWithLifecycle()
     val jellyfin by settings.jellyfinSettings.collectAsStateWithLifecycle()
     val honomi by settings.honomiSession.collectAsStateWithLifecycle()
-    val honoLinkState by settings.honoLink.state.collectAsStateWithLifecycle()
+    val hasLink by HonoLinkPlugin.installed.collectAsStateWithLifecycle()
+    val honoLinkState by settings.honoLinkState.collectAsStateWithLifecycle()
     var snapshot by remember { mutableStateOf<ConnectionSettingsSnapshot?>(null) }
     var editingSource by remember { mutableStateOf<ConnectionSourceSettings?>(null) }
     var logoutOpen by remember { mutableStateOf(false) }
@@ -366,30 +368,32 @@ internal fun MobileInitialSetupScreen(
                             onClick = { showHeaderProfiles = true },
                         )
                         MobileCardDivider()
-                        val honoLinkDone = honoLinkState == LinkState.Connected || honomi?.honoLink != null
-                        MobileGroupedNavRow(
-                            icon = Icons.Outlined.Link,
-                            label = "HonoLink",
-                            supporting = when {
-                                honoLinkState == LinkState.Connected -> stringResource(R.string.honolink_status_connected)
-                                honomi?.honoLink != null -> stringResource(R.string.honolink_status_paired)
-                                else -> stringResource(R.string.honolink_summary)
-                            },
-                            iconHighlight = honoLinkDone,
-                            enabled = !saving,
-                            trailing = if (honoLinkDone) {
-                                {
-                                    Icon(
-                                        Icons.Outlined.CheckCircle,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(20.dp),
-                                        tint = MaterialTheme.colorScheme.primary,
-                                    )
-                                }
-                            } else null,
-                            onClick = { showLink = true },
-                        )
-                        MobileCardDivider()
+                        if (hasLink) {
+                            val honoLinkDone = honoLinkState == LinkState.Connected || honomi?.honoLink != null
+                            MobileGroupedNavRow(
+                                icon = Icons.Outlined.Link,
+                                label = "HonoLink",
+                                supporting = when {
+                                    honoLinkState == LinkState.Connected -> stringResource(R.string.honolink_status_connected)
+                                    honomi?.honoLink != null -> stringResource(R.string.honolink_status_paired)
+                                    else -> stringResource(R.string.honolink_summary)
+                                },
+                                iconHighlight = honoLinkDone,
+                                enabled = !saving,
+                                trailing = if (honoLinkDone) {
+                                    {
+                                        Icon(
+                                            Icons.Outlined.CheckCircle,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(20.dp),
+                                            tint = MaterialTheme.colorScheme.primary,
+                                        )
+                                    }
+                                } else null,
+                                onClick = { showLink = true },
+                            )
+                            MobileCardDivider()
+                        }
                         MobileSwitchRow(
                             title = stringResource(R.string.mobile_connection_trust_self_signed),
                             supporting = stringResource(R.string.mobile_connection_trust_self_signed_desc),
@@ -460,7 +464,9 @@ internal fun MobileInitialSetupScreen(
             honomiUserName = honomi?.userName,
             onHonomiAccount = {
                 editingSource = null
-                if (honomi != null) logoutOpen = true else showLink = true
+                if (honomi != null) logoutOpen = true
+                else if (hasLink) showLink = true
+                else pairingOpen = true
             },
             edcbPlayMethod = current.edcbRecordPlayMethod,
             canClear = canClear && source.host.isNotBlank(),

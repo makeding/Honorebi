@@ -21,27 +21,32 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 @Singleton
-class JellyfinHonoLink @Inject constructor(
+internal class JellyfinHonoLink @Inject constructor(
     @ApplicationContext private val context: Context,
     private val transport: HonoLinkClient,
     private val keys: HonomiSessionStore,
     private val settings: SettingsRepository,
     private val profiles: ProfileRepository,
     private val coordinator: ProfileSessionCoordinator,
-) {
+) : JellyfinConnector {
     private val storage = context.getSharedPreferences("jellyfin_honolink", Context.MODE_PRIVATE)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    val state = MutableStateFlow<LinkState>(LinkState.Idle)
+    override val state = MutableStateFlow<LinkState>(LinkState.Idle)
     private var approval = CompletableDeferred<Unit>()
     private var job: Job? = null
     private var flight: CompletableDeferred<DirectTransport>? = null
     private var paused = false
 
-    fun confirm() {
+    override fun confirm() {
         if (state.value is LinkState.Verify) approval.complete(Unit)
     }
 
-    @Synchronized fun disconnect() {
+    @Synchronized internal fun pluginRemoved() {
+        disconnect()
+        paused = false
+    }
+
+    @Synchronized override fun disconnect() {
         paused = state.value == LinkState.Connected
         job?.cancel()
         job = null
@@ -49,7 +54,7 @@ class JellyfinHonoLink @Inject constructor(
         state.value = LinkState.Idle
     }
 
-    internal suspend fun forget(): Boolean {
+    override suspend fun forget(): Boolean {
         val url = settings.jellyfinSettingsSnapshot().url
         if (!url.endsWith(".jellyfin.honolink.invalid:8096")) return false
         disconnect()
@@ -60,7 +65,8 @@ class JellyfinHonoLink @Inject constructor(
     private fun unlocked(profile: String): Boolean = profiles.activeProfileId.value == profile &&
         !profiles.activeProfile.value.isGuest && !profiles.isProfileGateLocked.value
 
-    @Synchronized internal fun start(pair: Boolean, automatic: Boolean = false): Deferred<DirectTransport> {
+    @Synchronized override fun start(pair: Boolean, automatic: Boolean): Deferred<DirectTransport> {
+        if (!HonoLinkPlugin.installed.value) throw IOException("plugin_missing")
         if (automatic && paused) throw IOException("HonoLink paused")
         flight?.let { return it }
         paused = false
@@ -71,6 +77,7 @@ class JellyfinHonoLink @Inject constructor(
         flight = pending
         state.value = LinkState.Connecting(LinkStage.SIGNAL)
         job = scope.launch {
+            val plugin = PluginPeer(context)
             var exchange: LinkExchange? = null
             var active: DirectTransport? = null
             try {
@@ -82,12 +89,15 @@ class JellyfinHonoLink @Inject constructor(
                 }
                 val key = if (binding == null) Ed25519PrivateKeyParameters(SecureRandom())
                     else Ed25519PrivateKeyParameters(binding.getString("key").decoded(), 0)
+                plugin.bind(automatic)
+                ensureActive()
+                if (!unlocked(profile)) throw IOException("profile")
                 val (signal, listener) = transport.openSignal()
-                val link = LinkExchange("jellyfin", key, binding, signal, listener, state, accepted)
+                val link = LinkExchange("jellyfin", plugin, key, binding, signal, listener, state, accepted)
                 exchange = link
                 val established = withTimeout(if (pair) 300000L else 60000L) {
                     link.authenticate()
-                    link.establish(context.honomiDeviceName(), transport.factory)
+                    link.establish(context.honomiDeviceName())
                     val route = if (binding == null) {
                         val result = link.confirm()
                         link.control.send(JSONObject().put("type", "approved").toString())
@@ -118,19 +128,20 @@ class JellyfinHonoLink @Inject constructor(
                     } else before
                 }
                 signal.close(1000, null)
-                val peer = DirectTransport(link.pc)
+                plugin.connected()
+                val peer = DirectTransport(plugin)
                 active = peer
                 state.value = LinkState.Connected
                 pending.complete(peer)
                 val watch = launch {
                     settings.jellyfinSettings.first { it != established }
-                    link.negotiation.disconnected.complete(Unit)
+                    plugin.disconnected.complete(Unit)
                 }
                 val gate = launch {
                     profiles.activeProfileId.first { it != profile }
-                    link.negotiation.disconnected.complete(Unit)
+                    plugin.disconnected.complete(Unit)
                 }
-                link.negotiation.disconnected.await()
+                plugin.disconnected.await()
                 watch.cancel()
                 gate.cancel()
                 state.value = LinkState.Idle
@@ -140,6 +151,7 @@ class JellyfinHonoLink @Inject constructor(
             } finally {
                 active?.close()
                 exchange?.close()
+                plugin.close()
                 synchronized(this@JellyfinHonoLink) {
                     if (flight === pending) {
                         job = null
@@ -151,7 +163,7 @@ class JellyfinHonoLink @Inject constructor(
         return pending
     }
 
-    internal fun request(chain: Interceptor.Chain): Response {
+    override fun request(chain: Interceptor.Chain): Response {
         val request = chain.request()
         val url = request.url
         val profile = profiles.activeProfileId.value

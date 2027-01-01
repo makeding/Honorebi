@@ -44,7 +44,7 @@ internal fun ColumnScope.ConnectionCategorySection(
     val showToast = LocalShowToast.current
     val focusRequesters = controller.focusRequesters
     val honomiSession by viewModel.honomiSession.collectAsStateWithLifecycle()
-    val honoLinkState by viewModel.honoLink.state.collectAsStateWithLifecycle()
+    val honoLinkState by viewModel.honoLinkState.collectAsStateWithLifecycle()
     val honoLinkStatus = when {
         honoLinkState == LinkState.Connected -> context.getString(R.string.honolink_status_connected)
         honomiSession?.honoLink != null ->
@@ -111,7 +111,7 @@ internal fun ColumnScope.ConnectionCategorySection(
         },
         honomiUserName = honomiUserName,
         onHonoLink = { controller.activeDialog = SettingDialogState.HonoLink },
-        honoLinkAvailable = !activeProfile.isGuest,
+        honoLinkAvailable = moe.huggy.honorebi.data.honolink.HonoLinkPlugin.installed.collectAsStateWithLifecycle().value && !activeProfile.isGuest,
         honoLinkStatus = honoLinkStatus,
         onHonomiAccountClick = onHonomiAccountClick,
         onAddSmbServer = { controller.activeDialog = SettingDialogState.SmbSetup(null) },
