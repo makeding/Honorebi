@@ -25,6 +25,7 @@ import androidx.compose.material.icons.outlined.Dns
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.PersonOutline
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Search
@@ -199,6 +200,7 @@ internal enum class MobileDestination(@StringRes val title: Int, val icon: Image
     SETTINGS(R.string.appstrings_settings_title, Icons.Outlined.Settings),
     CONNECTION_SETTINGS(R.string.mobile_connection_title, Icons.Outlined.Dns),
     HEADER_PROFILES(R.string.mobile_header_profiles_title, Icons.Outlined.VpnKey),
+    HONOLINK(R.string.mobile_honolink_title, Icons.Outlined.Link),
     ABOUT(R.string.appstrings_settings_category_app_info, Icons.Outlined.Info),
 }
 

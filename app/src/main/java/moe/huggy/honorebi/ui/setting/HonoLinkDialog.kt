@@ -101,7 +101,13 @@ internal fun LinkState.recoveryActionRes(): Int? = when ((this as? LinkState.Fai
 private const val HONOLINK_PIN_TTL_SECONDS = 300
 
 @Composable
-internal fun HonoLinkDialog(settings: SettingsViewModel, tv: Boolean, dismiss: () -> Unit, localSignIn: (() -> Unit)? = null) {
+internal fun HonoLinkDialog(
+    settings: SettingsViewModel,
+    tv: Boolean,
+    dismiss: () -> Unit,
+    localSignIn: (() -> Unit)? = null,
+    compactIntro: Boolean = false,
+) {
     val installed by HonoLinkPlugin.installed.collectAsStateWithLifecycle()
     if (!installed) {
         HonoLinkPluginInstallDialog(
@@ -125,11 +131,17 @@ internal fun HonoLinkDialog(settings: SettingsViewModel, tv: Boolean, dismiss: (
         start = { pair, upgrade -> client.start(pair = pair, upgrade = upgrade) },
         installPlugin = settings.honoLinkInstaller::startInstall,
         disconnect = client::disconnect,
+        compactIntro = compactIntro,
     )
 }
 
 @Composable
-internal fun JellyfinHonoLinkDialog(settings: SettingsViewModel, tv: Boolean, dismiss: () -> Unit) {
+internal fun JellyfinHonoLinkDialog(
+    settings: SettingsViewModel,
+    tv: Boolean,
+    dismiss: () -> Unit,
+    compactIntro: Boolean = false,
+) {
     val installed by HonoLinkPlugin.installed.collectAsStateWithLifecycle()
     if (!installed) {
         HonoLinkPluginInstallDialog(
@@ -154,6 +166,7 @@ internal fun JellyfinHonoLinkDialog(settings: SettingsViewModel, tv: Boolean, di
         start = { pair, _ -> client.start(pair) }, disconnect = client::disconnect,
         installPlugin = settings.honoLinkInstaller::startInstall,
         jellyfinPaired = paired,
+        compactIntro = compactIntro,
     )
 }
 
@@ -390,6 +403,7 @@ internal fun HonoLinkDialogContent(
     installPlugin: () -> Unit,
     disconnect: () -> Unit,
     jellyfinPaired: Boolean? = null,
+    compactIntro: Boolean = false,
 ) {
     val jellyfin = jellyfinPaired != null
     val paired = jellyfinPaired ?: (login?.honoLink != null)
@@ -473,6 +487,7 @@ internal fun HonoLinkDialogContent(
             remainingSeconds = remainingSeconds,
             action = action,
             cancel = cancel,
+            compactIntro = compactIntro,
             onAccept = accept,
             onIssueNewPin = { start(true, false) },
             onDismiss = dismiss,
@@ -489,6 +504,7 @@ private fun HonoLinkTvDialog(
     remainingSeconds: Int,
     action: Int?,
     cancel: String,
+    compactIntro: Boolean = false,
     onAccept: () -> Unit,
     onIssueNewPin: () -> Unit,
     onDismiss: () -> Unit,
@@ -659,6 +675,7 @@ private fun HonoLinkMobileDialog(
     remainingSeconds: Int,
     action: Int?,
     cancel: String,
+    compactIntro: Boolean = false,
     onAccept: () -> Unit,
     onIssueNewPin: () -> Unit,
     onDismiss: () -> Unit,
@@ -693,10 +710,18 @@ private fun HonoLinkMobileDialog(
             ) {
                 when (current) {
                     LinkState.Idle -> {
-                        androidx.compose.material3.Text(
-                            stringResource(R.string.honolink_summary),
-                            style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
-                        )
+                        if (!compactIntro) {
+                            androidx.compose.material3.Text(
+                                stringResource(R.string.honolink_summary),
+                                style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
+                            )
+                        } else {
+                            androidx.compose.material3.Text(
+                                text = description,
+                                style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
+                                color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                         if (!paired && localSignIn != null) {
                             OutlinedButton(onClick = localSignIn, modifier = Modifier.fillMaxWidth()) {
                                 androidx.compose.material3.Text(stringResource(R.string.honolink_normal_pairing))

@@ -185,4 +185,10 @@
     <string name="mobile_cast_idle">待機中</string>
     <string name="mobile_cast_mode">投放模式</string>
     <string name="mobile_remote_mode">遙控器</string>
+    <string name="mobile_honolink_title">HonoLink</string>
+    <string name="mobile_honolink_desc">在外網安全連線家中的 KonomiTV 與 Jellyfin 服務。</string>
+    <string name="mobile_honolink_section_plugin">外掛狀態</string>
+    <string name="mobile_honolink_section_backends">支援的服務</string>
+    <string name="mobile_honolink_plugin_installed">已安裝</string>
+    <string name="mobile_honolink_paired_count">已配對 %1$d 項</string>
 </resources>

@@ -74,6 +74,7 @@ internal fun MobileConnectionSettingsScreen(
     settings: SettingsViewModel,
     profile: UserProfile,
     onOpenHeaderProfiles: () -> Unit,
+    onOpenHonoLink: () -> Unit,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -332,20 +333,23 @@ internal fun MobileConnectionSettingsScreen(
                     )
                     MobileCardDivider()
                     val recovery = honoLinkState.recoveryActionRes()
+                    val konomiPaired = honomi?.honoLink != null
+                    val jellyfinPaired = jellyfin.isConfigured && jellyfin.url.endsWith(".jellyfin.honolink.invalid:8096")
+                    val pairedCount = (if (konomiPaired) 1 else 0) + (if (jellyfinPaired) 1 else 0)
                     val honoLinkSupporting = when {
                         !hasLink -> stringResource(R.string.honolink_plugin_not_installed)
                         recovery != null -> stringResource(recovery)
                         honoLinkState == LinkState.Connected -> stringResource(R.string.honolink_status_connected)
-                        honomi?.honoLink != null -> stringResource(R.string.honolink_status_paired)
+                        pairedCount > 0 -> stringResource(R.string.mobile_honolink_paired_count, pairedCount)
                         else -> stringResource(R.string.honolink_summary)
                     }
                     MobileGroupedNavRow(
                         icon = ImageVector.vectorResource(R.drawable.ic_honolink_logo),
-                        label = "HonoLink",
+                        label = stringResource(R.string.mobile_honolink_title),
                         supporting = honoLinkSupporting,
-                        iconHighlight = hasLink && recovery == null && (honoLinkState == LinkState.Connected || honomi?.honoLink != null),
+                        iconHighlight = hasLink && recovery == null && (honoLinkState == LinkState.Connected || pairedCount > 0),
                         enabled = !saving,
-                        onClick = { showLink = true },
+                        onClick = onOpenHonoLink,
                     )
                     MobileCardDivider()
                     MobileSwitchRow(
@@ -1102,10 +1106,186 @@ internal fun MobileServerDiscovery(type: String, onSelect: (DiscoveredServer) ->
 }
 
 @Composable
+internal fun MobileHonoLinkSettingsScreen(
+    settings: SettingsViewModel,
+    profile: UserProfile,
+    onConfigureServer: () -> Unit,
+) {
+    val hasLink by HonoLinkPlugin.installed.collectAsStateWithLifecycle()
+    val honomi by settings.honomiSession.collectAsStateWithLifecycle()
+    val konomiState by settings.honoLinkState.collectAsStateWithLifecycle()
+    val jellyfin by settings.jellyfinSettings.collectAsStateWithLifecycle()
+    val jellyfinClient = settings.jellyfinHonoLink
+    val jellyfinState by (jellyfinClient?.state ?: remember { kotlinx.coroutines.flow.MutableStateFlow<LinkState>(LinkState.Idle) }).collectAsStateWithLifecycle()
+    val address by settings.konomiIp.collectAsStateWithLifecycle()
+    val hasLocalKonomi = address.isNotBlank() &&
+        address != ConnectionSourcePolicy.KONOMI_PLACEHOLDER &&
+        !address.endsWith(".honolink.invalid")
+    val konomiPaired = honomi?.honoLink != null
+    val jellyfinPaired = jellyfin.isConfigured && jellyfin.url.endsWith(".jellyfin.honolink.invalid:8096")
+
+    var openKonomiDialog by remember { mutableStateOf(false) }
+    var openJellyfinDialog by remember { mutableStateOf(false) }
+    var openPairing by remember { mutableStateOf(false) }
+
+    if (profile.isGuest) {
+        Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
+            Text(
+                stringResource(R.string.profile_backend_shared_edit_owner_only),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        return
+    }
+
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+        Column(
+            modifier = Modifier
+                .widthIn(max = 680.dp)
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            // Overview card with HonoLink introduction
+            MobileGroupedCard {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Icon(
+                            imageVector = ImageVector.vectorResource(R.drawable.ic_honolink_logo),
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(24.dp),
+                        )
+                        Text(
+                            stringResource(R.string.mobile_honolink_title),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+                    Text(
+                        stringResource(R.string.honolink_summary),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Text(
+                        stringResource(R.string.honolink_upgrade_description),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+
+            // Section 1: Plugin status
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                MobileSectionLabel(stringResource(R.string.mobile_honolink_section_plugin))
+                MobileGroupedCard {
+                    val recovery = konomiState.recoveryActionRes() ?: jellyfinState.recoveryActionRes()
+                    MobileGroupedNavRow(
+                        icon = ImageVector.vectorResource(R.drawable.ic_honolink_logo),
+                        label = stringResource(R.string.mobile_honolink_title),
+                        supporting = when {
+                            !hasLink -> stringResource(R.string.honolink_plugin_not_installed)
+                            recovery != null -> stringResource(recovery)
+                            else -> stringResource(R.string.mobile_honolink_plugin_installed)
+                        },
+                        iconHighlight = hasLink && recovery == null,
+                        onClick = { openKonomiDialog = true },
+                    )
+                }
+            }
+
+            // Section 2: Supported Backends (KonomiTV & Jellyfin)
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                MobileSectionLabel(stringResource(R.string.mobile_honolink_section_backends))
+                MobileGroupedCard {
+                    val konomiRecovery = konomiState.recoveryActionRes()
+                    val konomiSupporting = when {
+                        !hasLink -> stringResource(R.string.honolink_plugin_not_installed)
+                        konomiRecovery != null -> stringResource(konomiRecovery)
+                        konomiState == LinkState.Connected -> stringResource(R.string.honolink_status_connected)
+                        konomiPaired -> listOfNotNull(
+                            honomi?.userName?.takeIf { it.isNotBlank() },
+                            stringResource(R.string.honolink_status_paired),
+                        ).joinToString(" · ")
+                        hasLocalKonomi -> stringResource(R.string.honolink_upgrade)
+                        else -> stringResource(R.string.appstrings_settings_value_unset)
+                    }
+                    MobileGroupedNavRow(
+                        icon = mobileServerIcon(ConnectionSource.KONOMITV.backend),
+                        label = stringResource(R.string.profile_service_honomitv),
+                        supporting = konomiSupporting,
+                        iconHighlight = hasLink && konomiRecovery == null && (konomiState == LinkState.Connected || konomiPaired),
+                        onClick = { openKonomiDialog = true },
+                    )
+                    MobileCardDivider()
+                    val jellyfinRecovery = jellyfinState.recoveryActionRes()
+                    val jellyfinSupporting = when {
+                        !hasLink -> stringResource(R.string.honolink_plugin_not_installed)
+                        jellyfinRecovery != null -> stringResource(jellyfinRecovery)
+                        jellyfinState == LinkState.Connected -> stringResource(R.string.honolink_status_connected)
+                        jellyfinPaired -> listOfNotNull(
+                            jellyfin.username.takeIf { it.isNotBlank() },
+                            stringResource(R.string.honolink_status_paired),
+                        ).joinToString(" · ")
+                        jellyfin.isConfigured -> jellyfin.username + " · " + ConnectionSourcePolicy.jellyfinHostLabel(jellyfin.url)
+                        else -> stringResource(R.string.appstrings_settings_value_unset)
+                    }
+                    MobileGroupedNavRow(
+                        icon = mobileServerIcon(HeaderProfileBackends.JELLYFIN),
+                        label = stringResource(R.string.profile_service_jellyfin),
+                        supporting = jellyfinSupporting,
+                        iconHighlight = hasLink && jellyfinRecovery == null && (jellyfinState == LinkState.Connected || jellyfinPaired),
+                        onClick = { openJellyfinDialog = true },
+                    )
+                }
+            }
+
+            Text(
+                stringResource(R.string.honolink_disclaimer),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 4.dp),
+            )
+        }
+    }
+
+    if (openKonomiDialog) {
+        moe.huggy.honorebi.ui.setting.HonoLinkDialog(
+            settings = settings,
+            tv = false,
+            dismiss = { openKonomiDialog = false },
+            localSignIn = {
+                openKonomiDialog = false
+                if (hasLocalKonomi) openPairing = true else onConfigureServer()
+            },
+            compactIntro = true,
+        )
+    }
+    if (openJellyfinDialog) {
+        moe.huggy.honorebi.ui.setting.JellyfinHonoLinkDialog(
+            settings = settings,
+            tv = false,
+            dismiss = { openJellyfinDialog = false },
+            compactIntro = true,
+        )
+    }
+    if (openPairing) HonomiPairing(settings) { openPairing = false }
+}
+
+@Composable
 internal fun MobileAccountRows(
     settings: SettingsViewModel,
     profile: UserProfile,
     onConfigureServer: () -> Unit,
+    onOpenHonoLink: () -> Unit = {},
 ) {
     val honomi by settings.honomiSession.collectAsStateWithLifecycle()
     val hasLink by HonoLinkPlugin.installed.collectAsStateWithLifecycle()
@@ -1138,34 +1318,23 @@ internal fun MobileAccountRows(
     MobileCardDivider()
     if (!profile.isGuest) {
         val recovery = honoLinkState.recoveryActionRes()
+        val jellyfinPaired = jellyfin.isConfigured && jellyfin.url.endsWith(".jellyfin.honolink.invalid:8096")
+        val pairedCount = (if (honomi?.honoLink != null) 1 else 0) + (if (jellyfinPaired) 1 else 0)
         val honoLinkSupporting = when {
             !hasLink -> stringResource(R.string.honolink_plugin_not_installed)
             recovery != null -> stringResource(recovery)
             honoLinkState == LinkState.Connected -> stringResource(R.string.honolink_status_connected)
-            honomi?.honoLink != null ->
-                stringResource(R.string.honolink_status_paired) + " · " + stringResource(R.string.honolink_remote)
+            pairedCount > 0 -> stringResource(R.string.mobile_honolink_paired_count, pairedCount)
             hasHonomi -> stringResource(R.string.honolink_upgrade)
             else -> stringResource(R.string.honolink_remote)
         }
         MobileGroupedNavRow(
             icon = ImageVector.vectorResource(R.drawable.ic_honolink_logo),
-            label = "HonoLink",
+            label = stringResource(R.string.mobile_honolink_title),
             supporting = honoLinkSupporting,
-            onClick = { showLink = true },
+            onClick = onOpenHonoLink,
         )
         MobileCardDivider()
-        if (showLink) {
-            moe.huggy.honorebi.ui.setting.HonoLinkDialog(
-                settings = settings,
-                tv = false,
-                dismiss = { showLink = false },
-                localSignIn = {
-                    showLink = false
-                    if (hasHonomi && !address.endsWith(".honolink.invalid")) pairing = true
-                    else onConfigureServer()
-                },
-            )
-        }
     }
     MobileGroupedNavRow(
         icon = mobileServerIcon(HeaderProfileBackends.JELLYFIN),

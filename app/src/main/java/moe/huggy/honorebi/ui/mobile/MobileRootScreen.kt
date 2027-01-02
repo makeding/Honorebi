@@ -577,15 +577,22 @@ private fun MobileContent(
                             network = network,
                             onOpenConnections = { select(MobileDestination.CONNECTION_SETTINGS) },
                             onOpenHeaderProfiles = { select(MobileDestination.HEADER_PROFILES) },
+                            onOpenHonoLink = { select(MobileDestination.HONOLINK) },
                         )
                         page == MobileDestination.CONNECTION_SETTINGS -> MobileConnectionSettingsScreen(
                             settings = settings,
                             profile = profile,
                             onOpenHeaderProfiles = { select(MobileDestination.HEADER_PROFILES) },
+                            onOpenHonoLink = { select(MobileDestination.HONOLINK) },
                         )
                         page == MobileDestination.HEADER_PROFILES -> MobileHeaderProfilesScreen(
                             settings = settings,
                             profile = profile,
+                        )
+                        page == MobileDestination.HONOLINK -> MobileHonoLinkSettingsScreen(
+                            settings = settings,
+                            profile = profile,
+                            onConfigureServer = { select(MobileDestination.CONNECTION_SETTINGS) },
                         )
                         page == MobileDestination.ABOUT -> MobileAbout(settings)
                         page == MobileDestination.LIBRARY -> MobileLibrary(capabilities, settings, profile, playback) { pages ->

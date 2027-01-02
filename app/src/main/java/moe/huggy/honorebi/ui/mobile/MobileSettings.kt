@@ -43,6 +43,7 @@ internal fun MobileSettings(
     network: NetworkConnectionStatus,
     onOpenConnections: () -> Unit,
     onOpenHeaderProfiles: () -> Unit,
+    onOpenHonoLink: () -> Unit = {},
 ) {
     val theme = KomorebiTheme.theme
     val offlineMetered = LocalOfflineMeteredSetting.current
@@ -191,6 +192,7 @@ internal fun MobileSettings(
                                 settings = settings,
                                 profile = profile,
                                 onConfigureServer = onOpenConnections,
+                                onOpenHonoLink = onOpenHonoLink,
                             )
                         }
                     }

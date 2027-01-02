@@ -185,4 +185,10 @@
     <string name="mobile_cast_idle">Idle</string>
     <string name="mobile_cast_mode">Cast mode</string>
     <string name="mobile_remote_mode">Remote</string>
+    <string name="mobile_honolink_title">HonoLink</string>
+    <string name="mobile_honolink_desc">Connect securely to your home KonomiTV and Jellyfin servers from anywhere.</string>
+    <string name="mobile_honolink_section_plugin">Plugin</string>
+    <string name="mobile_honolink_section_backends">Supported services</string>
+    <string name="mobile_honolink_plugin_installed">Installed</string>
+    <string name="mobile_honolink_paired_count">%1$d paired</string>
 </resources>
