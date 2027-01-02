@@ -175,4 +175,12 @@
     <string name="mobile_initial_setup_account_optional">Sign in (optional)</string>
     <string name="mobile_quick_search_recordings">Search recordings</string>
     <string name="mobile_quick_search_epg">Search guide</string>
+    <string name="mobile_cast_connect">Connect</string>
+    <string name="mobile_cast_disconnect">Disconnect</string>
+    <string name="mobile_cast_connected">Cast connected</string>
+    <string name="mobile_cast_sent">Sent to %1$s</string>
+    <string name="mobile_cast_handoff">Handed off to %1$s</string>
+    <string name="mobile_cast_playing">Playing</string>
+    <string name="mobile_cast_paused">Paused</string>
+    <string name="mobile_cast_idle">Idle</string>
 </resources>

@@ -180,6 +180,24 @@ private fun MobileContent(
     }
     val capabilities = settings.mobileCapabilities.collectAsStateWithLifecycle(initialValue = null).value ?: return
     val offline: OfflineDownloadsViewModel = hiltViewModel()
+    val tvControl: moe.huggy.honorebi.viewmodel.TvControlViewModel = hiltViewModel()
+    var connectedCastId by rememberSaveable { mutableStateOf<String?>(null) }
+    var connectedCastDevice by remember { mutableStateOf<moe.huggy.honorebi.data.remote.TvReceiver?>(null) }
+    LaunchedEffect(connectedCastId, capabilities.honomi) {
+        val id = connectedCastId
+        if (id == null || !capabilities.honomi) {
+            connectedCastDevice = null
+            return@LaunchedEffect
+        }
+        while (true) {
+            runCatching { tvControl.receivers() }
+                .onSuccess { list ->
+                    val found = list.firstOrNull { it.id == id }
+                    if (found != null) connectedCastDevice = found
+                }
+            kotlinx.coroutines.delay(5000)
+        }
+    }
     var pendingNotificationAction by remember { mutableStateOf<(() -> Unit)?>(null) }
     var notificationDenied by remember { mutableStateOf(false) }
     val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -306,18 +324,62 @@ private fun MobileContent(
     LaunchedEffect(exclusions) {
         excludeCurrentNHKContent(root, settings.nhkExclusionRepository, onSendIdleState = {})
     }
+    fun connectCast(receiver: moe.huggy.honorebi.data.remote.TvReceiver) {
+        connectedCastId = receiver.id
+        connectedCastDevice = receiver
+        val handoffRequest: PlaybackOpenRequest.Castable? = when (val target = playback.session.renderPlaybackTarget) {
+            is PlaybackTarget.Live -> PlaybackOpenRequest.Live(target.channel.displayChannelId, PlaybackOpenSource.Remote)
+            is PlaybackTarget.Recorded -> {
+                val posSec = playback.returnState.lastRecordedPlaybackPositionMs / 1000.0
+                PlaybackOpenRequest.Recording(target.program.id, posSec, PlaybackOpenSource.Remote)
+            }
+            else -> null
+        }
+        if (handoffRequest != null) {
+            scope.launch {
+                runCatching { tvControl.open(receiver, handoffRequest) }
+                    .onSuccess {
+                        playback.leavePlayback()
+                        sendTarget = null
+                        root.showToast(context.getString(R.string.mobile_cast_handoff, receiver.name))
+                    }
+                    .onFailure { err ->
+                        root.showToast(com.beeregg2001.komorebi.common.userFacingFailure(err, "REMOTE").message)
+                    }
+            }
+        }
+    }
+    fun disconnectCast() {
+        connectedCastId = null
+        connectedCastDevice = null
+    }
+    fun castToConnected(request: PlaybackOpenRequest.Castable): Boolean {
+        val target = connectedCastDevice ?: return false
+        scope.launch {
+            runCatching { tvControl.open(target, request) }
+                .onSuccess {
+                    root.showToast(context.getString(R.string.mobile_cast_sent, target.name))
+                }
+                .onFailure { err ->
+                    root.showToast(com.beeregg2001.komorebi.common.userFacingFailure(err, "REMOTE").message)
+                }
+        }
+        return true
+    }
     fun playLive(channel: Channel) {
+        if (castToConnected(PlaybackOpenRequest.Live(channel.displayChannelId, PlaybackOpenSource.Remote))) return
         val activeLive = playback.session.renderPlaybackTarget as? PlaybackTarget.Live
         if (activeLive?.channel?.id == channel.id) playback.exitMiniPlayer()
         else playback.enterLive(channel)
     }
     fun playRecording(program: RecordedProgram) {
+        val position = playbackResumePositionMs(program, history)
+        if (castToConnected(PlaybackOpenRequest.Recording(program.id, position / 1000.0, PlaybackOpenSource.Remote))) return
         val activeRecorded = playback.session.renderPlaybackTarget as? PlaybackTarget.Recorded
         if (activeRecorded?.program?.id == program.id) {
             playback.exitMiniPlayer()
             return
         }
-        val position = playbackResumePositionMs(program, history)
         if (!playback.session.beginRecordedSwitch(program, position, PlaybackSwitchReason.QuickSelect)) {
             playback.enterRecorded(program, position)
         } else {
@@ -447,6 +509,24 @@ private fun MobileContent(
                     showMusicBar = playback.isMiniPlayerMode && playback.jellyfinAudioPlayback != null,
                     canConnectLibrary = !profile.isGuest,
                     connecting = linkState is LinkState.Connecting,
+                    isCastConnected = connectedCastDevice != null,
+                    castBar = connectedCastDevice?.let { activeCast ->
+                        { openDest ->
+                            MobileCastMiniBar(
+                                device = activeCast,
+                                onOpenRemote = { openDest(MobileDestination.REMOTE) },
+                                onTogglePlayPause = {
+                                    scope.launch {
+                                        runCatching {
+                                            tvControl.control(activeCast, if (activeCast.playing) "Pause" else "Play")
+                                            tvControl.receivers().firstOrNull { it.id == activeCast.id }?.let { connectedCastDevice = it }
+                                        }
+                                    }
+                                },
+                                onDisconnect = ::disconnectCast,
+                            )
+                        }
+                    },
                 ) { page, select ->
                     val logos by channels.channelLogoUrls.collectAsStateWithLifecycle()
                     val pinnedIds by channels.pinnedChannelIds.collectAsStateWithLifecycle()
@@ -496,13 +576,19 @@ private fun MobileContent(
                         page == MobileDestination.LIBRARY -> MobileLibrary(capabilities, settings, profile, playback) { pages ->
                             musicPages = playback.session.jellyfinAudioLaunchSerial to pages
                         }
-                        page == MobileDestination.REMOTE -> MobileRemote(stations = onAir.values.flatten(), openLocal = receive)
+                        page == MobileDestination.REMOTE -> MobileRemote(
+                            stations = onAir.values.flatten(),
+                            openLocal = receive,
+                            connectedDeviceId = connectedCastId,
+                            onConnectDevice = ::connectCast,
+                            onDisconnectDevice = ::disconnectCast,
+                        )
                         page == MobileDestination.GUIDE && capabilities.guide -> MobileGuide(
                             onAir.values.flatten(), logos, pinnedIds, capabilities.reservations,
-                            ::playLive, { playback.enterRecorded(it, 0L) },
+                            ::playLive, ::playRecording,
                         )
                         page == MobileDestination.RESERVATIONS && capabilities.reservations -> MobileReservations(
-                            onAir.values.flatten(), logos, capabilities.extras, ::playLive, { playback.enterRecorded(it, 0L) },
+                            onAir.values.flatten(), logos, capabilities.extras, ::playLive, ::playRecording,
                             home = home,
                         )
                         page == MobileDestination.ON_AIR && capabilities.extras -> MobileOnAirScreen(
@@ -658,7 +744,14 @@ private fun MobileContent(
                             }
                         }
                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
-                        MobileRemote(request, onAir.values.flatten(), receive)
+                        MobileRemote(
+                            sending = request,
+                            stations = onAir.values.flatten(),
+                            openLocal = receive,
+                            connectedDeviceId = connectedCastId,
+                            onConnectDevice = ::connectCast,
+                            onDisconnectDevice = ::disconnectCast,
+                        )
                     }
                 }
             }

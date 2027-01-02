@@ -175,4 +175,12 @@
     <string name="mobile_initial_setup_account_optional">登录（可选）</string>
     <string name="mobile_quick_search_recordings">搜录像</string>
     <string name="mobile_quick_search_epg">搜节目表</string>
+    <string name="mobile_cast_connect">连接</string>
+    <string name="mobile_cast_disconnect">断开</string>
+    <string name="mobile_cast_connected">已连接投屏</string>
+    <string name="mobile_cast_sent">已发送到 %1$s</string>
+    <string name="mobile_cast_handoff">已将播放移交至 %1$s</string>
+    <string name="mobile_cast_playing">播放中</string>
+    <string name="mobile_cast_paused">已暂停</string>
+    <string name="mobile_cast_idle">待机中</string>
 </resources>

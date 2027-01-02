@@ -12,6 +12,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.VolumeOff
 import androidx.compose.material.icons.automirrored.outlined.VolumeUp
+import androidx.compose.material.icons.filled.CastConnected
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
@@ -85,13 +86,19 @@ internal fun MobileRemote(
     sending: PlaybackOpenRequest.Castable? = null,
     stations: List<Channel>,
     openLocal: (PlaybackOpenRequest) -> Unit,
+    connectedDeviceId: String? = null,
+    onConnectDevice: ((TvReceiver) -> Unit)? = null,
+    onDisconnectDevice: (() -> Unit)? = null,
     vm: TvControlViewModel = hiltViewModel(),
 ) {
     val owner = LocalLifecycleOwner.current
     val scope = rememberCoroutineScope()
     val linkState = LocalHonoLinkState.current
     var devices by remember { mutableStateOf<List<TvReceiver>?>(null) }
-    var selected by rememberSaveable { mutableStateOf<String?>(null) }
+    var selected by rememberSaveable { mutableStateOf(connectedDeviceId) }
+    LaunchedEffect(connectedDeviceId) {
+        if (connectedDeviceId != null) selected = connectedDeviceId
+    }
     var refresh by remember { mutableIntStateOf(0) }
     var error by remember { mutableStateOf<String?>(null) }
     var accepted by remember { mutableStateOf(false) }
@@ -239,12 +246,19 @@ internal fun MobileRemote(
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             list.forEach { item ->
                 val isSelected = item.id == device.id
+                val isCastActive = connectedDeviceId == item.id
                 Surface(
-                    onClick = { selected = item.id; accepted = false },
+                    onClick = {
+                        selected = item.id
+                        accepted = false
+                        if (sending == null && onConnectDevice != null && !isCastActive) {
+                            onConnectDevice(item)
+                        }
+                    },
                     shape = RoundedCornerShape(12.dp),
-                    color = if (isSelected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainer,
-                    border = if (isSelected) {
-                        BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f))
+                    color = if (isCastActive || isSelected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainer,
+                    border = if (isCastActive || isSelected) {
+                        BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = if (isCastActive) 0.85f else 0.45f))
                     } else null,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
@@ -254,28 +268,49 @@ internal fun MobileRemote(
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         Icon(
-                            Icons.Outlined.Tv,
+                            if (isCastActive) Icons.Filled.CastConnected else Icons.Outlined.Tv,
                             contentDescription = null,
                             modifier = Modifier.size(22.dp),
-                            tint = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            tint = if (isCastActive || isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         Column(Modifier.weight(1f)) {
                             Text(
                                 text = item.name,
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.SemiBold,
-                                color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                                color = if (isCastActive || isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
                             Text(
-                                text = stringResource(R.string.mobile_network_online),
+                                text = stringResource(if (isCastActive) R.string.mobile_cast_connected else R.string.mobile_network_online),
                                 style = MaterialTheme.typography.bodySmall,
-                                color = if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.85f) else MaterialTheme.colorScheme.onSurfaceVariant,
+                                color = if (isCastActive || isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.85f) else MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,
                             )
                         }
-                        if (isSelected) {
+                        if (onConnectDevice != null && onDisconnectDevice != null) {
+                            if (isCastActive) {
+                                OutlinedButton(
+                                    onClick = onDisconnectDevice,
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                    modifier = Modifier.height(32.dp),
+                                ) {
+                                    Text(stringResource(R.string.mobile_cast_disconnect), style = MaterialTheme.typography.labelSmall)
+                                }
+                            } else {
+                                FilledTonalButton(
+                                    onClick = {
+                                        selected = item.id
+                                        onConnectDevice(item)
+                                    },
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                    modifier = Modifier.height(32.dp),
+                                ) {
+                                    Text(stringResource(R.string.mobile_cast_connect), style = MaterialTheme.typography.labelSmall)
+                                }
+                            }
+                        } else if (isSelected) {
                             Icon(
                                 Icons.Filled.Check,
                                 contentDescription = null,
@@ -1258,4 +1293,85 @@ private fun formatRemoteTime(seconds: Double): String {
     val secs = total % 60
     return if (hours > 0) "%d:%02d:%02d".format(hours, minutes, secs)
     else "%02d:%02d".format(minutes, secs)
+}
+
+@Composable
+internal fun MobileCastMiniBar(
+    device: TvReceiver,
+    onOpenRemote: () -> Unit,
+    onTogglePlayPause: () -> Unit,
+    onDisconnect: () -> Unit,
+) {
+    val statusText = when {
+        !device.isMediaActive -> stringResource(R.string.mobile_cast_idle)
+        device.playing -> stringResource(R.string.mobile_cast_playing)
+        else -> stringResource(R.string.mobile_cast_paused)
+    }
+    val progress = if (device.seekable && device.duration > 0.0) {
+        (device.position / device.duration).toFloat().coerceIn(0f, 1f)
+    } else null
+
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        tonalElevation = 4.dp,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(Modifier.fillMaxWidth()) {
+            if (progress != null) {
+                LinearProgressIndicator(
+                    progress = { progress },
+                    modifier = Modifier.fillMaxWidth().height(2.dp),
+                )
+            } else {
+                HorizontalDivider(color = MaterialTheme.colorScheme.primary.copy(alpha = 0.35f))
+            }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(onClick = onOpenRemote)
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Icon(
+                    Icons.Filled.CastConnected,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(20.dp),
+                )
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                    Text(
+                        text = device.title.ifBlank { device.name },
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = "${device.name} · $statusText",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                if (device.isMediaActive && ("Play" in device.commands || "Pause" in device.commands)) {
+                    IconButton(onClick = onTogglePlayPause, modifier = Modifier.size(36.dp)) {
+                        Icon(
+                            if (device.playing) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                }
+                IconButton(onClick = onDisconnect, modifier = Modifier.size(36.dp)) {
+                    Icon(
+                        Icons.Outlined.Close,
+                        contentDescription = stringResource(R.string.mobile_cast_disconnect),
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+            }
+        }
+    }
 }

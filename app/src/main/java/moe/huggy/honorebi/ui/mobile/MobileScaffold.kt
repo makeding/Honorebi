@@ -16,6 +16,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.filled.CastConnected
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.CalendarToday
 import androidx.compose.material.icons.outlined.Cast
@@ -209,6 +210,8 @@ internal fun MobileScaffold(
     showMusicBar: Boolean,
     canConnectLibrary: Boolean,
     connecting: Boolean = false,
+    isCastConnected: Boolean = false,
+    castBar: (@Composable ((MobileDestination) -> Unit) -> Unit)? = null,
     content: @Composable (MobileDestination, (MobileDestination) -> Unit) -> Unit,
 ) {
     // Keep the media library accessible alongside broadcast destinations.
@@ -380,9 +383,9 @@ internal fun MobileScaffold(
                             val directDisplayOnly = !capabilities.honomi && openDisplay != null
                             IconButton(onClick = { if (directDisplayOnly) openDisplay() else open(MobileDestination.REMOTE) }) {
                                 Icon(
-                                    Icons.Outlined.Cast,
+                                    if (isCastConnected) Icons.Filled.CastConnected else Icons.Outlined.Cast,
                                     stringResource(if (directDisplayOnly) R.string.output_start else R.string.mobile_remote),
-                                    tint = if (openDisplay != null) MaterialTheme.colorScheme.primary else LocalContentColor.current,
+                                    tint = if (isCastConnected || openDisplay != null) MaterialTheme.colorScheme.primary else LocalContentColor.current,
                                 )
                             }
                         }
@@ -472,6 +475,9 @@ internal fun MobileScaffold(
                             }
                         }
                     }
+                }
+                if (selected != MobileDestination.REMOTE && castBar != null) {
+                    castBar(::open)
                 }
                 if (showMusicBar) Spacer(Modifier.height(MusicBarHeight))
                 if (!rail) {
