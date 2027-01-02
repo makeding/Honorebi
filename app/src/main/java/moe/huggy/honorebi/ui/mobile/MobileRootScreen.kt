@@ -327,10 +327,10 @@ private fun MobileContent(
     fun connectCast(receiver: moe.huggy.honorebi.data.remote.TvReceiver) {
         connectedCastId = receiver.id
         connectedCastDevice = receiver
-        val handoffRequest: PlaybackOpenRequest.Castable? = when (val target = playback.session.renderPlaybackTarget) {
+        val handoffRequest: PlaybackOpenRequest.Castable? = sendTarget ?: when (val target = playback.session.renderPlaybackTarget) {
             is PlaybackTarget.Live -> PlaybackOpenRequest.Live(target.channel.displayChannelId, PlaybackOpenSource.Remote)
             is PlaybackTarget.Recorded -> {
-                val posSec = playback.returnState.lastRecordedPlaybackPositionMs / 1000.0
+                val posSec = playbackResumePositionMs(target.program, history) / 1000.0
                 PlaybackOpenRequest.Recording(target.program.id, posSec, PlaybackOpenSource.Remote)
             }
             else -> null
@@ -353,7 +353,13 @@ private fun MobileContent(
         connectedCastId = null
         connectedCastDevice = null
     }
+    val externalDisplayCast = moe.huggy.honorebi.ui.display.LocalExternalDisplayCast.current
     fun castToConnected(request: PlaybackOpenRequest.Castable): Boolean {
+        if (externalDisplayCast != null) {
+            externalDisplayCast.onOpen(request)
+            root.showToast(context.getString(R.string.mobile_cast_sent, externalDisplayCast.displayName))
+            return true
+        }
         val target = connectedCastDevice ?: return false
         scope.launch {
             runCatching { tvControl.open(target, request) }
@@ -509,9 +515,17 @@ private fun MobileContent(
                     showMusicBar = playback.isMiniPlayerMode && playback.jellyfinAudioPlayback != null,
                     canConnectLibrary = !profile.isGuest,
                     connecting = linkState is LinkState.Connecting,
-                    isCastConnected = connectedCastDevice != null,
-                    castBar = connectedCastDevice?.let { activeCast ->
-                        { openDest ->
+                    isCastConnected = externalDisplayCast != null || connectedCastDevice != null,
+                    castBar = when {
+                        externalDisplayCast != null -> { _ ->
+                            MobileExternalDisplayCastBar(
+                                displayName = externalDisplayCast.displayName,
+                                onSwitchToRemote = externalDisplayCast.onSwitchToRemote,
+                                onDisconnect = externalDisplayCast.onDisconnect,
+                            )
+                        }
+                        connectedCastDevice != null -> { openDest ->
+                            val activeCast = connectedCastDevice!!
                             MobileCastMiniBar(
                                 device = activeCast,
                                 onOpenRemote = { openDest(MobileDestination.REMOTE) },
@@ -526,6 +540,7 @@ private fun MobileContent(
                                 onDisconnect = ::disconnectCast,
                             )
                         }
+                        else -> null
                     },
                 ) { page, select ->
                     val logos by channels.channelLogoUrls.collectAsStateWithLifecycle()

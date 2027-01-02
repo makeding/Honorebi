@@ -50,7 +50,11 @@ private enum class RemoteMenu { Display, Audio }
 
 @RequiresApi(Build.VERSION_CODES.O)
 @Composable
-internal fun PhoneRemote(output: TvOutput, onDisconnect: () -> Unit) {
+internal fun PhoneRemote(
+    output: TvOutput,
+    onSwitchToCastMode: (() -> Unit)? = null,
+    onDisconnect: () -> Unit,
+) {
     val input = output.input
     val audio = output.audio
     var gestures by rememberSaveable { mutableStateOf(false) }
@@ -124,6 +128,15 @@ internal fun PhoneRemote(output: TvOutput, onDisconnect: () -> Unit) {
             AudioOutputMenu(audio, devices, menu == RemoteMenu.Audio) {
                 menu = if (it) RemoteMenu.Audio else null
                 restartTimeout()
+            }
+            if (onSwitchToCastMode != null && input != null) {
+                IconButton(onClick = {
+                    timeout?.cancel()
+                    input.cancel()
+                    onSwitchToCastMode()
+                }) {
+                    Icon(Icons.Default.Cast, stringResource(R.string.mobile_cast_mode))
+                }
             }
             if (input == null) {
                 TextButton(onClick = onDisconnect) { Text(stringResource(R.string.output_disconnect)) }

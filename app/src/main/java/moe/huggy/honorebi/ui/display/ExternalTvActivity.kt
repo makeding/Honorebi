@@ -27,11 +27,14 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.util.UnstableApi
 import com.beeregg2001.komorebi.navigation.DeepLinkDispatcher
+import com.beeregg2001.komorebi.navigation.PlaybackOpenRequest
 import com.beeregg2001.komorebi.ui.main.MainRootScreen
 import com.beeregg2001.komorebi.ui.screensaver.ScreensaverInteractionTracker
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
 import moe.huggy.honorebi.ui.input.LocalRemoteInputHost
 import moe.huggy.honorebi.ui.input.RemoteInputDispatcher
@@ -43,11 +46,16 @@ import moe.huggy.honorebi.media.PlaybackAudioOutput
 /** A display id may be reused. Only the activity launched for this connection may own input. */
 internal class TvOutput(val displayId: Int, val name: String, val generation: Long) {
     val audio = PlaybackAudioOutput()
+    val openRequests = MutableSharedFlow<PlaybackOpenRequest>(extraBufferCapacity = 4)
     var homeIntentVersion by mutableIntStateOf(0)
         private set
 
     fun returnHome() {
         homeIntentVersion++
+    }
+
+    fun open(request: PlaybackOpenRequest) {
+        openRequests.tryEmit(request)
     }
 
     var currentMode by mutableStateOf<Display.Mode?>(null)
@@ -164,6 +172,9 @@ internal class ExternalTvActivity : AppCompatActivity() {
                 LocalPlaybackAudioOutput provides connection.audio,
             ) {
                 ExternalTvLayout {
+                    val combinedRequests = androidx.compose.runtime.remember(deepLinks, connection) {
+                        merge(deepLinks.requests, connection.openRequests)
+                    }
                     MainRootScreen(
                         channelViewModel = hiltViewModel(),
                         epgViewModel = hiltViewModel(),
@@ -171,7 +182,7 @@ internal class ExternalTvActivity : AppCompatActivity() {
                         recordViewModel = hiltViewModel(),
                         homeIntentVersion = connection.homeIntentVersion,
                         latestHomeIntentVersion = { connection.homeIntentVersion },
-                        deepLinkRequests = deepLinks.requests,
+                        deepLinkRequests = combinedRequests,
                         onExitApp = { ExternalDisplaySession.end(connection) },
                     )
                 }

@@ -183,4 +183,6 @@
     <string name="mobile_cast_playing">播放中</string>
     <string name="mobile_cast_paused">已暫停</string>
     <string name="mobile_cast_idle">待機中</string>
+    <string name="mobile_cast_mode">投放模式</string>
+    <string name="mobile_remote_mode">遙控器</string>
 </resources>

@@ -43,6 +43,15 @@ import moe.huggy.honorebi.ui.mobile.MobileTheme
 
 internal val LocalOpenExternalDisplay = staticCompositionLocalOf<(() -> Unit)?> { null }
 
+internal data class ExternalDisplayCastController(
+    val displayName: String,
+    val onOpen: (com.beeregg2001.komorebi.navigation.PlaybackOpenRequest) -> Unit,
+    val onSwitchToRemote: () -> Unit,
+    val onDisconnect: () -> Unit,
+)
+
+internal val LocalExternalDisplayCast = staticCompositionLocalOf<ExternalDisplayCastController?> { null }
+
 internal data class OutputDisplay(val id: Int, val name: String)
 
 private const val OUTPUT_START_TIMEOUT_MS = 5_000L
@@ -150,8 +159,30 @@ internal fun MobileDisplayHost(promptBlocked: Boolean, content: @Composable () -
 
     val state = rememberSaveableStateHolder()
     val active = session.current
+    var externalCastMode by rememberSaveable(active?.generation) { mutableStateOf(false) }
     if (active != null && active.restoreTask != null) {
-        PhoneRemote(active, onDisconnect = { session.end(active) })
+        if (externalCastMode) {
+            val controller = remember(active) {
+                ExternalDisplayCastController(
+                    displayName = active.name,
+                    onOpen = active::open,
+                    onSwitchToRemote = { externalCastMode = false },
+                    onDisconnect = {
+                        externalCastMode = false
+                        session.end(active)
+                    },
+                )
+            }
+            CompositionLocalProvider(LocalExternalDisplayCast provides controller) {
+                state.SaveableStateProvider("phone", content)
+            }
+        } else {
+            PhoneRemote(
+                output = active,
+                onDisconnect = { session.end(active) },
+                onSwitchToCastMode = { externalCastMode = true },
+            )
+        }
         return
     }
 
