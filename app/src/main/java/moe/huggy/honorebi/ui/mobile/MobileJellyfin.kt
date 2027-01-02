@@ -266,7 +266,9 @@ internal fun MobileJellyfin(
     message?.let { Text(it, Modifier.clickable { message = null }.padding(12.dp)) }
     if (failure != null) MobileError(failure) { if (current != null) open(current, 0) else vm.refresh() }
     if (!hub && loading && displayed.isEmpty() && failure == null) {
-        MobileJellyfinSkeleton()
+        val skeletonPosters = !music && series == null
+        val skeletonGrid = (skeletonPosters || category == JellyfinMusicCategory.ALBUMS || category == JellyfinMusicCategory.ARTISTS) && current == null
+        MobileJellyfinSkeleton(grid = skeletonGrid, posters = skeletonPosters, music = music)
         return
     }
     if (!hub && !loading && displayed.isEmpty() && failure == null) Text(stringResource(R.string.mobile_empty), Modifier.padding(12.dp))

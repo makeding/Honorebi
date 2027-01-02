@@ -38,9 +38,48 @@ internal object HonoLinkRoute : Interceptor {
         }
     }
 
+    fun isPrivateLanHost(host: String): Boolean {
+        val h = host.trim().lowercase()
+        if (h.isEmpty()) return false
+        if (h == "localhost" || h.endsWith(".local") || h.endsWith(".lan") || h.endsWith(".local.konomi.tv")) {
+            return true
+        }
+        val parts = h.split('.')
+        if (parts.size == 4) {
+            val a = parts[0].toIntOrNull()
+            val b = parts[1].toIntOrNull()
+            val c = parts[2].toIntOrNull()
+            val d = parts[3].toIntOrNull()
+            if (a != null && b != null && c != null && d != null &&
+                a in 0..255 && b in 0..255 && c in 0..255 && d in 0..255) {
+                return a == 10 ||
+                    (a == 192 && b == 168) ||
+                    (a == 172 && b in 16..31) ||
+                    (a == 169 && b == 254) ||
+                    a == 127
+            }
+        }
+        return false
+    }
+
+    private fun originHost(origin: String): String =
+        runCatching { java.net.URI(origin).host.orEmpty() }.getOrDefault("")
+
     fun onWake() {
         val session = sessions?.get()?.sessionFlow?.value ?: return
-        if (session.honoLink != null && session.origin.endsWith(".honolink.invalid:7000")) {
+        if (session.honoLink == null) return
+        val isRemoteOnly = session.origin.endsWith(".honolink.invalid:7000")
+        val isCellularLan = honomiClient?.isCellularOnly() == true && isPrivateLanHost(originHost(session.origin))
+        if (isRemoteOnly || isCellularLan) {
+            honomiClient?.connectAutomatically(session)
+        }
+    }
+
+    fun onNetworkChanged(isCellularOnly: Boolean = honomiClient?.isCellularOnly() == true) {
+        val session = sessions?.get()?.sessionFlow?.value ?: return
+        if (session.honoLink == null) return
+        val isRemoteOnly = session.origin.endsWith(".honolink.invalid:7000")
+        if (isRemoteOnly || (isCellularOnly && isPrivateLanHost(originHost(session.origin)))) {
             honomiClient?.connectAutomatically(session)
         }
     }
@@ -79,12 +118,14 @@ internal object HonoLinkRoute : Interceptor {
         if (auth != null && auth != "Bearer ${session.token}") throw IOException("HonoLink login changed")
         val peer = active.value?.takeIf { it.session == session }
         if (peer != null) return peer.request(chain)
-        if (!remoteOnly) {
+        val skipDirectLan = !remoteOnly && isPrivateLanHost(url.host) && honomiClient?.isCellularOnly() == true
+        if (!remoteOnly && !skipDirectLan) {
             val attempt = Attempt()
             try {
                 val direct = request.newBuilder().tag(Attempt::class.java, attempt).build()
                 val timeout = chain.connectTimeoutMillis()
-                return chain.withConnectTimeout(if (timeout in 1..3000) timeout else 3000, TimeUnit.MILLISECONDS).proceed(direct)
+                val maxDirectTimeout = if (isPrivateLanHost(url.host)) 1500 else 3000
+                return chain.withConnectTimeout(if (timeout in 1..maxDirectTimeout) timeout else maxDirectTimeout, TimeUnit.MILLISECONDS).proceed(direct)
             } catch (failure: IOException) {
                 if (attempt.connected || !unavailable(failure) || chain.call().isCanceled()) throw failure
             }

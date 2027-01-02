@@ -270,6 +270,7 @@ private fun MobileContent(
             when {
                 physicalRecovery || switchedTransport -> {
                     physicalRecovery = false
+                    moe.huggy.honorebi.data.honolink.HonoLinkRoute.onNetworkChanged()
                     channels.onPhysicalNetworkRestored()
                     if (capabilities.recordings) home?.refreshHomeData()
                 }

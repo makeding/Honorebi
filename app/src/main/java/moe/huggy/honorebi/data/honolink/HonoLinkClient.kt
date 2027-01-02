@@ -3,6 +3,7 @@ package moe.huggy.honorebi.data.honolink
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.Network
+import android.net.NetworkCapabilities
 import android.util.Base64
 import moe.huggy.honolink.ipc.FrameSocket
 import com.beeregg2001.komorebi.data.SettingsRepository
@@ -274,6 +275,15 @@ internal class HonoLinkClient @Inject constructor(
         state.value = if (failure != null && (state.value != LinkState.Idle || sessions.sessionFlow.value?.honoLink != null)) {
             failure
         } else LinkState.Idle
+    }
+
+    override fun isCellularOnly(): Boolean {
+        val manager = context.getSystemService(ConnectivityManager::class.java) ?: return false
+        val capabilities = manager.getNetworkCapabilities(manager.activeNetwork) ?: return false
+        return capabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) &&
+            !capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) &&
+            !capabilities.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) &&
+            !capabilities.hasTransport(NetworkCapabilities.TRANSPORT_VPN)
     }
 
     @Synchronized override fun disconnect() {

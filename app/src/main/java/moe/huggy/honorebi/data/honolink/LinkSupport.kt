@@ -32,6 +32,7 @@ internal interface HonomiConnector {
     fun start(pair: Boolean, automatic: Boolean = false, upgrade: Boolean = false)
     fun connectAutomatically(session: HonomiSession): Deferred<LinkPeer?>?
     fun disconnect()
+    fun isCellularOnly(): Boolean = false
 }
 
 internal interface JellyfinConnector {

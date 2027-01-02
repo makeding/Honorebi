@@ -91,10 +91,13 @@ internal fun MobileOnAirScreen(
         state.series.count { it.recordedEpisodesCount > 0 && it.missingEpisodesCount == 0 && it.partiallyRecordedEpisodesCount == 0 }
     }
 
+    val linkState = LocalHonoLinkState.current
+    val showSkeleton = state.series.isEmpty() && (isLoading || linkState is LinkState.Connecting)
+
     Column(Modifier.fillMaxSize()) {
         // Header matching Web Series/OnAir.vue (season switcher + total/complete stats)
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 4.dp),
+            Modifier.fillMaxWidth().heightIn(min = 42.dp).padding(horizontal = 10.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (state.seasons.size > 1) {
@@ -121,6 +124,11 @@ internal fun MobileOnAirScreen(
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.padding(start = 4.dp),
                 )
+            } else if (showSkeleton) {
+                MobileSkeletonBox(
+                    modifier = Modifier.padding(start = 4.dp).size(104.dp, 16.dp),
+                    shape = RoundedCornerShape(4.dp),
+                )
             }
             Spacer(Modifier.weight(1f))
             if (totalCount > 0) {
@@ -136,10 +144,14 @@ internal fun MobileOnAirScreen(
                         color = MaterialTheme.colorScheme.primary,
                     )
                 }
+            } else if (showSkeleton) {
+                MobileSkeletonBox(
+                    modifier = Modifier.size(86.dp, 13.dp),
+                    shape = RoundedCornerShape(4.dp),
+                )
             }
         }
-        val linkState = LocalHonoLinkState.current
-        if (state.series.isEmpty() && (isLoading || linkState is LinkState.Connecting)) {
+        if (showSkeleton) {
             MobileOnAirSkeleton()
             return@Column
         }
