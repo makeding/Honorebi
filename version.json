@@ -9,14 +9,14 @@
     "x86_64": "https://github.com/makeding/Honorebi/releases/download/v2.0.3-huggy/app-x86_64-release.apk"
   },
   "beta": {
-    "versionCode": 77,
-    "versionName": "2.1.0-beta2-huggy",
-    "releaseNotes": "Honorebi 2.1.0 beta2。オフライン保存のシリーズ一括ダウンロード・シリーズ別一覧・ストレージ管理、モバイルからのキャスト接続・再生引き継ぎと外付けディスプレイのキャスト／リモコン切替、専用の HonoLink 設定画面と LAN 判定改善を追加しました。",
-    "apkUrl": "https://github.com/makeding/Honorebi/releases/download/v2.1.0-beta2-huggy/app-universal-release.apk",
+    "versionCode": 78,
+    "versionName": "2.1.0-beta3-huggy",
+    "releaseNotes": "Honorebi 2.1.0 beta3。外付けディスプレイ接続時のスマホ↔テレビ双方向再生引き継ぎ（接触不良の誤検知を防ぐ穏やかな再開バー付き）とキャストモードでのオフライン／SMB／Jellyfin 直送に対応しました。あわせて録画のチャンネル別グリッド選択・シリーズ一覧高速化・Jellyfin プル更新とスケルトン改善・SMB 空画面整理を行っています。",
+    "apkUrl": "https://github.com/makeding/Honorebi/releases/download/v2.1.0-beta3-huggy/app-universal-release.apk",
     "apkUrls": {
-      "arm64-v8a": "https://github.com/makeding/Honorebi/releases/download/v2.1.0-beta2-huggy/app-arm64-v8a-release.apk",
-      "armeabi-v7a": "https://github.com/makeding/Honorebi/releases/download/v2.1.0-beta2-huggy/app-armeabi-v7a-release.apk",
-      "x86_64": "https://github.com/makeding/Honorebi/releases/download/v2.1.0-beta2-huggy/app-x86_64-release.apk"
+      "arm64-v8a": "https://github.com/makeding/Honorebi/releases/download/v2.1.0-beta3-huggy/app-arm64-v8a-release.apk",
+      "armeabi-v7a": "https://github.com/makeding/Honorebi/releases/download/v2.1.0-beta3-huggy/app-armeabi-v7a-release.apk",
+      "x86_64": "https://github.com/makeding/Honorebi/releases/download/v2.1.0-beta3-huggy/app-x86_64-release.apk"
     }
   }
 }
