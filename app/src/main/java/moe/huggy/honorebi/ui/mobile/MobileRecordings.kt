@@ -472,9 +472,12 @@ internal fun MobileRecordings(
                 val port by settings.konomiPort.collectAsStateWithLifecycle()
                 RegisterMobileRefresh(enabled = !busy, onClick = vm::loadMylistPrograms)
                 failure?.let { MobileError(it.message, vm::loadMylistPrograms) }
-                LazyColumn(
+                key(list) {
+                LazyVerticalGrid(
+                    columns = if (list) GridCells.Fixed(1) else GridCells.Adaptive(170.dp),
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(if (list) 8.dp else 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     items(mylist, key = { it.id }) { show ->
                         val playable = show.isPlayableForBrowse()
@@ -482,19 +485,89 @@ internal fun MobileRecordings(
                             ?: UrlBuilder.getThumbnailUrl(caps.backend, ip, port, show.id.toString())
                         val durationMin = (show.recordedVideo.duration / 60.0).toInt()
                         val ch = show.channel
-                        Surface(
-                            onClick = { if (playable) play(show) },
-                            enabled = playable,
-                            shape = RoundedCornerShape(8.dp),
-                            color = MaterialTheme.colorScheme.surfaceContainer,
-                        ) {
-                            Row(
-                                Modifier.fillMaxWidth().padding(10.dp),
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                verticalAlignment = Alignment.CenterVertically,
+                        if (list) {
+                            Surface(
+                                onClick = { if (playable) play(show) },
+                                enabled = playable,
+                                shape = RoundedCornerShape(8.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainer,
                             ) {
+                                Row(
+                                    Modifier.fillMaxWidth().padding(10.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Box(
+                                        Modifier.size(112.dp, 63.dp).clip(RoundedCornerShape(6.dp))
+                                            .background(MaterialTheme.colorScheme.surfaceVariant),
+                                    ) {
+                                        AsyncImage(show.recordedThumbnailModel(url), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                                        if (durationMin > 0) {
+                                            Box(
+                                                Modifier.align(Alignment.BottomEnd).padding(4.dp)
+                                                    .clip(RoundedCornerShape(3.dp))
+                                                    .background(Color.Black.copy(alpha = 0.72f))
+                                                    .padding(horizontal = 4.dp, vertical = 1.dp),
+                                            ) {
+                                                Text("${durationMin}分", fontSize = 9.5.sp, color = Color.White)
+                                            }
+                                        }
+                                    }
+                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                        DecoratedProgramText(
+                                            text = show.title,
+                                            style = MaterialTheme.typography.titleSmall,
+                                            fontWeight = FontWeight.SemiBold,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                            if (ch != null) {
+                                                ChannelLogoBox(
+                                                    logoUrl = logos[ch.id].orEmpty(),
+                                                    isIptv = ch.type.equals("IPTV", ignoreCase = true),
+                                                    fallbackText = ch.channelNumber,
+                                                    width = 28.dp,
+                                                    height = 16.dp,
+                                                    cornerRadius = 2.dp,
+                                                )
+                                                Text(
+                                                    if (ch.type.equals("IPTV", ignoreCase = true)) ch.name else "Ch: ${ch.channelNumber} ${ch.name}",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                )
+                                            }
+                                        }
+                                        Text(
+                                            mobileTime(show.startTime),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1,
+                                        )
+                                    }
+                                    if (download != null && !show.isRecordingInProgress()) {
+                                        IconButton(onClick = { download(show) }, modifier = Modifier.size(36.dp)) {
+                                            Icon(Icons.Outlined.Download, stringResource(R.string.mobile_offline_download))
+                                        }
+                                    }
+                                    IconButton(
+                                        onClick = {
+                                            vm.toggleMylist(show) { result ->
+                                                if (result.isSuccess) vm.loadMylistPrograms()
+                                            }
+                                        },
+                                        modifier = Modifier.size(36.dp),
+                                    ) {
+                                        Icon(Icons.Outlined.Delete, stringResource(R.string.appstrings_button_delete))
+                                    }
+                                }
+                            }
+                        } else {
+                            Column(Modifier.clickable(enabled = playable) { play(show) }) {
                                 Box(
-                                    Modifier.size(112.dp, 63.dp).clip(RoundedCornerShape(6.dp))
+                                    Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(8.dp))
                                         .background(MaterialTheme.colorScheme.surfaceVariant),
                                 ) {
                                     AsyncImage(show.recordedThumbnailModel(url), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
@@ -508,59 +581,80 @@ internal fun MobileRecordings(
                                             Text("${durationMin}分", fontSize = 9.5.sp, color = Color.White)
                                         }
                                     }
-                                }
-                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                    DecoratedProgramText(
-                                        text = show.title,
-                                        style = MaterialTheme.typography.titleSmall,
-                                        fontWeight = FontWeight.SemiBold,
-                                        maxLines = 2,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                                        if (ch != null) {
-                                            ChannelLogoBox(
-                                                logoUrl = logos[ch.id].orEmpty(),
-                                                isIptv = ch.type.equals("IPTV", ignoreCase = true),
-                                                fallbackText = ch.channelNumber,
-                                                width = 28.dp,
-                                                height = 16.dp,
-                                                cornerRadius = 2.dp,
-                                            )
-                                            Text(
-                                                if (ch.type.equals("IPTV", ignoreCase = true)) ch.name else "Ch: ${ch.channelNumber} ${ch.name}",
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis,
+                                    if (download != null && !show.isRecordingInProgress()) {
+                                        Surface(
+                                            onClick = { download(show) },
+                                            shape = RoundedCornerShape(6.dp),
+                                            color = Color.Black.copy(alpha = 0.62f),
+                                            modifier = Modifier.align(Alignment.TopStart).padding(4.dp).size(28.dp),
+                                        ) {
+                                            Box(contentAlignment = Alignment.Center) {
+                                                Icon(
+                                                    Icons.Outlined.Download,
+                                                    stringResource(R.string.mobile_offline_download),
+                                                    tint = Color.White,
+                                                    modifier = Modifier.size(16.dp),
+                                                )
+                                            }
+                                        }
+                                    }
+                                    Surface(
+                                        onClick = {
+                                            vm.toggleMylist(show) { result ->
+                                                if (result.isSuccess) vm.loadMylistPrograms()
+                                            }
+                                        },
+                                        shape = RoundedCornerShape(6.dp),
+                                        color = Color.Black.copy(alpha = 0.62f),
+                                        modifier = Modifier.align(Alignment.TopEnd).padding(4.dp).size(28.dp),
+                                    ) {
+                                        Box(contentAlignment = Alignment.Center) {
+                                            Icon(
+                                                Icons.Outlined.Delete,
+                                                stringResource(R.string.appstrings_button_delete),
+                                                tint = Color.White,
+                                                modifier = Modifier.size(16.dp),
                                             )
                                         }
                                     }
-                                    Text(
-                                        mobileTime(show.startTime),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        maxLines = 1,
-                                    )
                                 }
-                                if (download != null && !show.isRecordingInProgress()) {
-                                    IconButton(onClick = { download(show) }, modifier = Modifier.size(36.dp)) {
-                                        Icon(Icons.Outlined.Download, stringResource(R.string.mobile_offline_download))
+                                DecoratedProgramText(
+                                    text = show.title,
+                                    modifier = Modifier.padding(top = 6.dp),
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Medium,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Row(Modifier.padding(top = 3.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                    if (ch != null) {
+                                        ChannelLogoBox(
+                                            logoUrl = logos[ch.id].orEmpty(),
+                                            isIptv = ch.type.equals("IPTV", ignoreCase = true),
+                                            fallbackText = ch.channelNumber,
+                                            width = 24.dp,
+                                            height = 14.dp,
+                                            cornerRadius = 2.dp,
+                                        )
                                     }
-                                }
-                                IconButton(
-                                    onClick = {
-                                        vm.toggleMylist(show) { result ->
-                                            if (result.isSuccess) vm.loadMylistPrograms()
-                                        }
-                                    },
-                                    modifier = Modifier.size(36.dp),
-                                ) {
-                                    Icon(Icons.Outlined.Delete, stringResource(R.string.appstrings_button_delete))
+                                    val meta = listOfNotNull(
+                                        ch?.name?.takeIf { it.isNotBlank() },
+                                        mobileTime(show.startTime).takeIf { it.isNotBlank() },
+                                    ).joinToString(" · ")
+                                    if (meta.isNotEmpty()) {
+                                        Text(
+                                            meta,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
                                 }
                             }
                         }
                     }
+                }
                 }
                 return@Column
             }

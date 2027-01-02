@@ -4,7 +4,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.beeregg2001.komorebi.data.model.RecordedProgram
 import com.beeregg2001.komorebi.data.repository.RecordProvider
-import com.beeregg2001.komorebi.ui.components.isRecordingInProgress
 import com.google.gson.Gson
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -52,7 +51,7 @@ class OfflineDownloadsViewModel @Inject constructor(
                 }
                 val existing = manager.store.items.value
                 val targets = programs.filter { program ->
-                    !program.isRecordingInProgress() &&
+                    !(program.isRecording || program.recordedVideo.status.equals("Recording", ignoreCase = true)) &&
                         OfflineDownloadManager.canEnqueue(existing, normalizedServer, profile, program.id) &&
                         existing.none {
                             it.server == normalizedServer &&

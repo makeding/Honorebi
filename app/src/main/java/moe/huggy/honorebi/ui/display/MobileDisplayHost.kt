@@ -46,6 +46,7 @@ internal val LocalOpenExternalDisplay = staticCompositionLocalOf<(() -> Unit)?> 
 internal data class ExternalDisplayCastController(
     val displayName: String,
     val onOpen: (com.beeregg2001.komorebi.navigation.PlaybackOpenRequest) -> Unit,
+    val onHandoff: (ExternalPlaybackSnapshot) -> Unit,
     val onSwitchToRemote: () -> Unit,
     val onDisconnect: () -> Unit,
 )
@@ -190,6 +191,7 @@ internal fun MobileDisplayHost(promptBlocked: Boolean, content: @Composable () -
                 ExternalDisplayCastController(
                     displayName = active.name,
                     onOpen = active::open,
+                    onHandoff = active::handoff,
                     onSwitchToRemote = { externalCastMode = false },
                     onDisconnect = {
                         externalCastMode = false

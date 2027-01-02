@@ -82,6 +82,7 @@ internal fun MobileJellyfin(
     val lists by vm.hubPlaylists.collectAsStateWithLifecycle()
     val config by vm.serverConfig.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val externalDisplayCast = moe.huggy.honorebi.ui.display.LocalExternalDisplayCast.current
     val scope = rememberCoroutineScope()
     var message by remember { mutableStateOf<String?>(null) }
     var selected by remember(config) { mutableStateOf<JellyfinVodItem?>(null) }
@@ -144,8 +145,29 @@ internal fun MobileJellyfin(
                     !hub && music && data.size < total -> vm.remainingMusicPages()
                     else -> null
                 }
-                playback.enterJellyfinAudio(displayed.filter { it.isAudio }, start, origin = origin)
-                if (pages != null) onQueuePages(pages)
+                val audioQueue = displayed.filter { it.isAudio }
+                if (externalDisplayCast != null) {
+                    externalDisplayCast.onHandoff(
+                        moe.huggy.honorebi.ui.display.ExternalPlaybackSnapshot(
+                            target = com.beeregg2001.komorebi.media.session.PlaybackTarget.JellyfinAudio(
+                                queue = audioQueue,
+                                currentIndex = start.coerceIn(0, (audioQueue.size - 1).coerceAtLeast(0)),
+                                origin = origin,
+                                unshuffledQueue = audioQueue,
+                            ),
+                            positionMs = 0L,
+                            title = item.name,
+                        ),
+                    )
+                    android.widget.Toast.makeText(
+                        context,
+                        context.getString(R.string.mobile_cast_sent, externalDisplayCast.displayName),
+                        android.widget.Toast.LENGTH_SHORT,
+                    ).show()
+                } else {
+                    playback.enterJellyfinAudio(audioQueue, start, origin = origin)
+                    if (pages != null) onQueuePages(pages)
+                }
             }
             else -> {
                 val active = playback.jellyfinPlayback
@@ -356,16 +378,48 @@ internal fun MobileJellyfin(
         MobileDialog(item.name, { selected = null }) {
             Button(onClick = {
                 selected = null
-                val active = playback.jellyfinPlayback
-                val currentId = active?.episodes?.find { it.id == playback.returnState.lastPlayedJellyfinItemId }?.id
-                    ?: active?.item?.id
-                if (currentId == item.id) playback.exitMiniPlayer()
-                else playback.enterJellyfin(item, if (item.isEpisode && series != null) episodes else emptyList())
+                val epList = if (item.isEpisode && series != null) episodes else emptyList()
+                if (externalDisplayCast != null) {
+                    externalDisplayCast.onHandoff(
+                        moe.huggy.honorebi.ui.display.ExternalPlaybackSnapshot(
+                            target = com.beeregg2001.komorebi.media.session.PlaybackTarget.Jellyfin(item, epList),
+                            positionMs = item.playbackPositionMs,
+                            title = item.name,
+                        ),
+                    )
+                    android.widget.Toast.makeText(
+                        context,
+                        context.getString(R.string.mobile_cast_sent, externalDisplayCast.displayName),
+                        android.widget.Toast.LENGTH_SHORT,
+                    ).show()
+                } else {
+                    val active = playback.jellyfinPlayback
+                    val currentId = active?.episodes?.find { it.id == playback.returnState.lastPlayedJellyfinItemId }?.id
+                        ?: active?.item?.id
+                    if (currentId == item.id) playback.exitMiniPlayer()
+                    else playback.enterJellyfin(item, epList)
+                }
             }) { Text(stringResource(if (item.playbackPositionMs > 0) R.string.mobile_resume else R.string.video_play)) }
             if (item.playbackPositionMs > 0L) {
                 OutlinedButton(onClick = {
                     selected = null
-                    playback.enterJellyfin(item, if (item.isEpisode) episodes else emptyList(), initialPositionMs = 0L)
+                    val epList = if (item.isEpisode) episodes else emptyList()
+                    if (externalDisplayCast != null) {
+                        externalDisplayCast.onHandoff(
+                            moe.huggy.honorebi.ui.display.ExternalPlaybackSnapshot(
+                                target = com.beeregg2001.komorebi.media.session.PlaybackTarget.Jellyfin(item, epList),
+                                positionMs = 0L,
+                                title = item.name,
+                            ),
+                        )
+                        android.widget.Toast.makeText(
+                            context,
+                            context.getString(R.string.mobile_cast_sent, externalDisplayCast.displayName),
+                            android.widget.Toast.LENGTH_SHORT,
+                        ).show()
+                    } else {
+                        playback.enterJellyfin(item, epList, initialPositionMs = 0L)
+                    }
                 }) { Text(stringResource(R.string.video_play_from_start)) }
             }
             if (item.overview.isNotBlank()) Text(item.overview)

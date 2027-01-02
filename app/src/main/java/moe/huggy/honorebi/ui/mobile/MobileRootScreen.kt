@@ -418,7 +418,19 @@ private fun MobileContent(
             val playlist = OfflineGenerationStore(context).directory(item.generation).resolve("playlist.m3u8")
             if (item.state == moe.huggy.honorebi.data.offline.OfflineDownloadState.COMPLETED) {
                 if (playlist.isFile) {
-                    playback.enterLocalFile(LocalRecording(Uri.fromFile(playlist), item.title, isOfflineHls = true, offlineProgram = program))
+                    val local = LocalRecording(Uri.fromFile(playlist), item.title, isOfflineHls = true, offlineProgram = program)
+                    if (externalDisplayCast != null) {
+                        externalDisplayCast.onHandoff(
+                            moe.huggy.honorebi.ui.display.ExternalPlaybackSnapshot(
+                                target = PlaybackTarget.LocalFile(local),
+                                positionMs = 0L,
+                                title = item.title,
+                            ),
+                        )
+                        root.showToast(context.getString(R.string.mobile_cast_sent, externalDisplayCast.displayName))
+                    } else {
+                        playback.enterLocalFile(local)
+                    }
                 } else {
                     offline.showError(context.getString(R.string.local_bs4k_open_error))
                 }

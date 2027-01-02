@@ -96,6 +96,8 @@ private fun MobileSmb(
     val search by vm.activeSearchQuery.collectAsStateWithLifecycle()
     val order by vm.sortOrder.collectAsStateWithLifecycle()
     val sort by vm.sortType.collectAsStateWithLifecycle()
+    val externalDisplayCast = moe.huggy.honorebi.ui.display.LocalExternalDisplayCast.current
+    val context = androidx.compose.ui.platform.LocalContext.current
     var editing by remember { mutableStateOf<SmbServer?>(null) }
     var manage by rememberSaveable { mutableStateOf(false) }
     var searchOpen by rememberSaveable { mutableStateOf(false) }
@@ -197,7 +199,22 @@ private fun MobileSmb(
                     leadingContent = { Icon(if (file.isDirectory) Icons.Outlined.Folder else Icons.Outlined.Movie, null) },
                     modifier = Modifier.clickable {
                         if (file.isDirectory) vm.loadDirectory(file.path)
-                        else if (playback.smbPlayback?.item?.path == file.path) playback.exitMiniPlayer()
+                        else if (externalDisplayCast != null) {
+                            val save = !profile.isGuest && !vm.isHistoryDisabledForPath(file.path)
+                            val pos = if (save) vm.resumePositionMs(file.path) else 0L
+                            externalDisplayCast.onHandoff(
+                                moe.huggy.honorebi.ui.display.ExternalPlaybackSnapshot(
+                                    target = com.beeregg2001.komorebi.media.session.PlaybackTarget.Smb(file, save),
+                                    positionMs = pos,
+                                    title = file.name,
+                                ),
+                            )
+                            android.widget.Toast.makeText(
+                                context,
+                                context.getString(R.string.mobile_cast_sent, externalDisplayCast.displayName),
+                                android.widget.Toast.LENGTH_SHORT,
+                            ).show()
+                        } else if (playback.smbPlayback?.item?.path == file.path) playback.exitMiniPlayer()
                         else {
                             val save = !profile.isGuest && !vm.isHistoryDisabledForPath(file.path)
                             playback.enterSmb(file, if (save) vm.resumePositionMs(file.path) else 0L, save)
