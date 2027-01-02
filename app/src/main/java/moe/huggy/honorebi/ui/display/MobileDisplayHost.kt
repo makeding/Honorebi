@@ -55,6 +55,8 @@ internal val LocalExternalDisplayCast = staticCompositionLocalOf<ExternalDisplay
 internal data class OutputDisplay(val id: Int, val name: String)
 
 private const val OUTPUT_START_TIMEOUT_MS = 5_000L
+internal const val EXTERNAL_HANDOFF_GRACE_MS = 1_500L
+internal const val EXTERNAL_HANDOFF_AUTO_DISMISS_MS = 20_000L
 
 internal fun DisplayManager.externalDisplays(): List<OutputDisplay> =
     getDisplays(DisplayManager.DISPLAY_CATEGORY_PRESENTATION)
@@ -137,7 +139,7 @@ internal fun MobileDisplayHost(promptBlocked: Boolean, content: @Composable () -
             session.current?.let { active ->
                 val display = manager.getDisplay(active.displayId)
                 if (display == null || monitors.none { it.id == active.displayId }) {
-                    session.end(active)
+                    session.end(active, ExternalDisplayEndReason.UNPLUGGED)
                 } else {
                     active.updateModes(display)
                 }
@@ -159,6 +161,28 @@ internal fun MobileDisplayHost(promptBlocked: Boolean, content: @Composable () -
 
     val state = rememberSaveableStateHolder()
     val active = session.current
+    val rawPendingHandoff = session.rawPendingPhoneHandoff
+    var visiblePhoneHandoff by remember { mutableStateOf<PendingPhoneHandoff?>(null) }
+    LaunchedEffect(rawPendingHandoff, active, monitors.isEmpty()) {
+        if (rawPendingHandoff == null || active != null || monitors.isNotEmpty()) {
+            visiblePhoneHandoff = null
+            return@LaunchedEffect
+        }
+        // Grace period absorbs brief cable contact bounce before showing the gentle resume bar.
+        delay(EXTERNAL_HANDOFF_GRACE_MS)
+        visiblePhoneHandoff = rawPendingHandoff
+        delay(EXTERNAL_HANDOFF_AUTO_DISMISS_MS)
+        if (session.rawPendingPhoneHandoff?.generation == rawPendingHandoff.generation) {
+            session.dismissPhoneHandoff()
+        }
+    }
+    val handoffController = remember(visiblePhoneHandoff) {
+        ExternalDisplayHandoffController(
+            pendingPhoneHandoff = visiblePhoneHandoff,
+            consumePhoneHandoff = session::consumePhoneHandoff,
+            dismissPhoneHandoff = session::dismissPhoneHandoff,
+        )
+    }
     var externalCastMode by rememberSaveable(active?.generation) { mutableStateOf(false) }
     if (active != null && active.restoreTask != null) {
         if (externalCastMode) {
@@ -169,17 +193,20 @@ internal fun MobileDisplayHost(promptBlocked: Boolean, content: @Composable () -
                     onSwitchToRemote = { externalCastMode = false },
                     onDisconnect = {
                         externalCastMode = false
-                        session.end(active)
+                        session.end(active, ExternalDisplayEndReason.MANUAL)
                     },
                 )
             }
-            CompositionLocalProvider(LocalExternalDisplayCast provides controller) {
+            CompositionLocalProvider(
+                LocalExternalDisplayCast provides controller,
+                LocalExternalDisplayHandoff provides null,
+            ) {
                 state.SaveableStateProvider("phone", content)
             }
         } else {
             PhoneRemote(
                 output = active,
-                onDisconnect = { session.end(active) },
+                onDisconnect = { session.end(active, ExternalDisplayEndReason.MANUAL) },
                 onSwitchToCastMode = { externalCastMode = true },
             )
         }
@@ -201,7 +228,10 @@ internal fun MobileDisplayHost(promptBlocked: Boolean, content: @Composable () -
             }
         }
     }
-    CompositionLocalProvider(LocalOpenExternalDisplay provides open) {
+    CompositionLocalProvider(
+        LocalOpenExternalDisplay provides open,
+        LocalExternalDisplayHandoff provides handoffController,
+    ) {
         state.SaveableStateProvider("mobile") { content() }
     }
     if (active != null) {

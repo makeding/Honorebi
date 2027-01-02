@@ -354,6 +354,24 @@ private fun MobileContent(
         connectedCastDevice = null
     }
     val externalDisplayCast = moe.huggy.honorebi.ui.display.LocalExternalDisplayCast.current
+    val externalDisplayHandoff = moe.huggy.honorebi.ui.display.LocalExternalDisplayHandoff.current
+    val phonePositionReaderRef = remember { java.util.concurrent.atomic.AtomicReference<(() -> Long?)?>(null) }
+    DisposableEffect(playback) {
+        val unregister = moe.huggy.honorebi.ui.display.ExternalDisplaySession.registerPhonePlayback(
+            capture = {
+                moe.huggy.honorebi.ui.display.captureExternalPlaybackSnapshot(playback) {
+                    phonePositionReaderRef.get()?.invoke()
+                }
+            },
+            leave = { playback.leavePlayback(returningFromPlayer = false) },
+        )
+        onDispose { unregister() }
+    }
+    LaunchedEffect(playback.isPlaybackActive, externalDisplayHandoff?.pendingPhoneHandoff) {
+        if (playback.isPlaybackActive && externalDisplayHandoff?.pendingPhoneHandoff != null) {
+            externalDisplayHandoff.dismissPhoneHandoff()
+        }
+    }
     fun castToConnected(request: PlaybackOpenRequest.Castable): Boolean {
         if (externalDisplayCast != null) {
             externalDisplayCast.onOpen(request)
@@ -540,6 +558,19 @@ private fun MobileContent(
                                 onDisconnect = ::disconnectCast,
                             )
                         }
+                        externalDisplayHandoff?.pendingPhoneHandoff != null -> { _ ->
+                            val pending = externalDisplayHandoff.pendingPhoneHandoff
+                            MobileExternalHandoffResumeBar(
+                                title = pending.snapshot.title,
+                                displayName = pending.displayName,
+                                onResume = {
+                                    externalDisplayHandoff.consumePhoneHandoff()?.let { snapshot ->
+                                        moe.huggy.honorebi.ui.display.applyExternalPlaybackSnapshot(playback, snapshot)
+                                    }
+                                },
+                                onDismiss = externalDisplayHandoff.dismissPhoneHandoff,
+                            )
+                        }
                         else -> null
                     },
                 ) { page, select ->
@@ -690,6 +721,7 @@ private fun MobileContent(
                 isPlaybackSwitchingNow = { playback.session.playbackPhase is PlaybackPhase.Switching },
                 onSystemPlaybackSnapshotChanged = { active, seekable -> playing = active; canSeek = seekable },
                 onRegisterTransportActions = { toggle, seek, _ -> onPipActions(toggle, seek) },
+                onRegisterPositionReader = { phonePositionReaderRef.set(it) },
                 isDeviceInteractiveFlow = if (backgroundAudio) null else wake.isInteractiveFlow,
             ) {
                 val cast: ((Long) -> Unit)? = if (capabilities.honomi && (playback.livePlayback != null || playback.recordedPlayback != null)) {

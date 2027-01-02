@@ -193,4 +193,7 @@
     <string name="mobile_honolink_paired_count">已配对 %1$d 项</string>
     <string name="mobile_connection_section_advanced">高级</string>
     <string name="mobile_header_profiles_hint">适用于 Cloudflare Access 等反向代理鉴权请求头，可按需只分配给指定的后端服务。</string>
+    <string name="mobile_external_handoff_disconnected">与电视的连接已断开</string>
+    <string name="mobile_external_handoff_resume">在手机继续</string>
+    <string name="mobile_external_handoff_dismiss">关闭</string>
 </resources>

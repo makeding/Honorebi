@@ -193,4 +193,7 @@
     <string name="mobile_honolink_paired_count">%1$d paired</string>
     <string name="mobile_connection_section_advanced">Advanced</string>
     <string name="mobile_header_profiles_hint">Useful for reverse-proxy authentication headers such as Cloudflare Access; assign profiles only to the backends that need them.</string>
+    <string name="mobile_external_handoff_disconnected">Disconnected from TV</string>
+    <string name="mobile_external_handoff_resume">Continue</string>
+    <string name="mobile_external_handoff_dismiss">Dismiss</string>
 </resources>

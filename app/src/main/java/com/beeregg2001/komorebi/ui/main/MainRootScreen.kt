@@ -89,6 +89,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import java.time.LocalTime
 
@@ -121,6 +122,9 @@ fun MainRootScreen(
     settingsIntentVersion: Int = 0,
     launchedFromDeepLink: Boolean = false,
     deepLinkRequests: Flow<PlaybackOpenRequest> = emptyFlow(),
+    externalHandoffRequests: Flow<moe.huggy.honorebi.ui.display.ExternalPlaybackSnapshot> = emptyFlow(),
+    onExternalHandoffConsumed: () -> Unit = {},
+    onRegisterExternalPlaybackCapture: (((() -> moe.huggy.honorebi.ui.display.ExternalPlaybackSnapshot?)?) -> Unit)? = null,
     onRemotePlaybackOpened: () -> Unit = {},
     isInOsPip: Boolean = false,
     osPipDismissEvents: Flow<Unit> = emptyFlow(),
@@ -153,6 +157,29 @@ fun MainRootScreen(
     var remotePlaybackActive by remember { mutableStateOf(false) }
     LaunchedEffect(state.playbackState.isPlaybackActive) {
         if (!state.playbackState.isPlaybackActive) remotePlaybackActive = false
+    }
+    val positionReaderRef = remember { java.util.concurrent.atomic.AtomicReference<(() -> Long?)?>(null) }
+    val currentProfileGateLocked by rememberUpdatedState(profileUiState.isGateLocked)
+    androidx.compose.runtime.DisposableEffect(onRegisterExternalPlaybackCapture) {
+        if (onRegisterExternalPlaybackCapture != null) {
+            onRegisterExternalPlaybackCapture {
+                moe.huggy.honorebi.ui.display.captureExternalPlaybackSnapshot(state.playbackState) {
+                    positionReaderRef.get()?.invoke()
+                }
+            }
+        }
+        onDispose { onRegisterExternalPlaybackCapture?.invoke(null) }
+    }
+    LaunchedEffect(externalHandoffRequests) {
+        externalHandoffRequests.collect { snapshot ->
+            androidx.compose.runtime.snapshotFlow {
+                state.hasEvaluatedStartupGate && !currentProfileGateLocked && !state.isProfilePickerOpen
+            }.first { it }
+            state.hasAppliedStartupChannel = true
+            state.bringRemotePlaybackToFront()
+            moe.huggy.honorebi.ui.display.applyExternalPlaybackSnapshot(state.playbackState, snapshot)
+            onExternalHandoffConsumed()
+        }
     }
 
     MainRootRemotePlaybackEffects(
@@ -663,6 +690,7 @@ fun MainRootScreen(
                         systemNext = next
                         systemStop = stop
                     },
+                    onRegisterPositionReader = { positionReaderRef.set(it) },
                 ) {
                     val colors = KomorebiTheme.colors
                     val backPressedDispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher

@@ -152,4 +152,134 @@ class MobileDisplayHostTest {
             assertFalse(input.release(RemoteKey.RIGHT))
         }
     }
+
+    @Test fun phonePlaybackHandsOffToExternalTvOnAttachAndRecoversOnLooseCableReconnect() {
+        val sampleChannel = com.beeregg2001.komorebi.data.model.Channel(
+            id = "gr011",
+            displayChannelId = "gr011",
+            networkId = 32736,
+            serviceId = 1024,
+            transportStreamId = 32736,
+            remoconId = 1,
+            channelNumber = "011",
+            type = "GR",
+            name = "NHK総合",
+            jikkyoForce = 0,
+            isSubchannel = false,
+            isRadiochannel = false,
+            isWatchable = true,
+        )
+        val initialSnapshot = ExternalPlaybackSnapshot(
+            target = com.beeregg2001.komorebi.media.session.PlaybackTarget.Live(sampleChannel),
+            positionMs = 0L,
+            title = "NHK総合",
+        )
+        var leftPhone = false
+        val unregister = session.registerPhonePlayback(
+            capture = { if (leftPhone) null else initialSnapshot },
+            leave = { leftPhone = true },
+        )
+        try {
+            val id = attachDisplay()
+            val output = session.begin(id, "Living Room TV")
+            assertTrue(output.hasInitialHandoff)
+            assertFalse(leftPhone)
+
+            val callback = object : Window.Callback by compose.activity {}
+            val input = RemoteInputDispatcher { callback }
+            output.attach(input) {}
+            assertTrue(leftPhone)
+            assertEquals(initialSnapshot, output.handoffRequests.replayCache.lastOrNull())
+
+            // Simulate TV playing at a new position, then cable unplugged.
+            val tvSnapshot = initialSnapshot.copy(positionMs = 45_000L)
+            output.setPlaybackCapture { tvSnapshot }
+            session.end(output, ExternalDisplayEndReason.UNPLUGGED)
+            assertEquals(tvSnapshot, session.rawPendingPhoneHandoff?.snapshot)
+
+            // Reconnecting before dismissal hands the TV snapshot straight back to the TV.
+            val reconnected = session.begin(id, "Living Room TV")
+            assertTrue(reconnected.hasInitialHandoff)
+            reconnected.attach(input) {}
+            assertEquals(tvSnapshot, reconnected.handoffRequests.replayCache.lastOrNull())
+            assertNull(session.rawPendingPhoneHandoff)
+
+            session.end(reconnected, ExternalDisplayEndReason.MANUAL)
+            assertNull(session.rawPendingPhoneHandoff)
+            ShadowDisplayManager.removeDisplay(id)
+        } finally {
+            unregister()
+            session.dismissPhoneHandoff()
+        }
+    }
+
+    @Test fun unplugDelaysGentleResumeBarUntilGracePeriodElapses() {
+        val sampleChannel = com.beeregg2001.komorebi.data.model.Channel(
+            id = "gr011",
+            displayChannelId = "gr011",
+            networkId = 32736,
+            serviceId = 1024,
+            transportStreamId = 32736,
+            remoconId = 1,
+            channelNumber = "011",
+            type = "GR",
+            name = "NHK総合",
+            jikkyoForce = 0,
+            isSubchannel = false,
+            isRadiochannel = false,
+            isWatchable = true,
+        )
+        val tvSnapshot = ExternalPlaybackSnapshot(
+            target = com.beeregg2001.komorebi.media.session.PlaybackTarget.Live(sampleChannel),
+            positionMs = 0L,
+            title = "ニュース7",
+        )
+        var resumed: ExternalPlaybackSnapshot? = null
+        val id = attachDisplay()
+        compose.setContent {
+            MobileTheme(AppTheme.MONOTONE) {
+                MobileDisplayHost(promptBlocked = false) {
+                    val handoff = LocalExternalDisplayHandoff.current
+                    MobileScaffold(
+                        BackendCapabilities("KONOMITV", primary = true, jellyfin = false, smb = false, honomi = false),
+                        showMusicBar = false,
+                        canConnectLibrary = false,
+                        castBar = handoff?.pendingPhoneHandoff?.let { pending ->
+                            {
+                                moe.huggy.honorebi.ui.mobile.MobileExternalHandoffResumeBar(
+                                    title = pending.snapshot.title,
+                                    displayName = pending.displayName,
+                                    onResume = { resumed = handoff.consumePhoneHandoff() },
+                                    onDismiss = handoff.dismissPhoneHandoff,
+                                )
+                            }
+                        },
+                    ) { page, _ -> Text(page.name) }
+                }
+            }
+        }
+        try {
+            label(R.string.mobile_keep_touch_mode).performClick()
+            val callback = object : Window.Callback by compose.activity {}
+            val input = RemoteInputDispatcher { callback }
+            compose.runOnIdle {
+                val output = session.begin(id, "Living Room TV")
+                output.setPlaybackCapture { tvSnapshot }
+                output.attach(input) {}
+            }
+            compose.runOnIdle { ShadowDisplayManager.removeDisplay(id) }
+            // Immediately after unplugging, the gentle resume bar must not flash yet.
+            compose.onNodeWithText("ニュース7").assertDoesNotExist()
+            // After the anti-flicker grace period, the gentle resume bar appears.
+            compose.mainClock.advanceTimeBy(EXTERNAL_HANDOFF_GRACE_MS + 100L)
+            compose.onNodeWithText("ニュース7").assertIsDisplayed()
+            label(R.string.mobile_external_handoff_resume).performClick()
+            compose.runOnIdle {
+                assertEquals(tvSnapshot, resumed)
+                assertNull(session.rawPendingPhoneHandoff)
+            }
+        } finally {
+            session.dismissPhoneHandoff()
+        }
+    }
 }

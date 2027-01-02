@@ -193,4 +193,7 @@
     <string name="mobile_honolink_paired_count">%1$d 件ペアリング済み</string>
     <string name="mobile_connection_section_advanced">詳細設定</string>
     <string name="mobile_header_profiles_hint">リバースプロキシの認証ヘッダー（Cloudflare Access など）をまとめて管理でき、必要な接続先だけに割り当てられます。</string>
+    <string name="mobile_external_handoff_disconnected">テレビとの接続が切れました</string>
+    <string name="mobile_external_handoff_resume">スマホで続行</string>
+    <string name="mobile_external_handoff_dismiss">閉じる</string>
 </resources>

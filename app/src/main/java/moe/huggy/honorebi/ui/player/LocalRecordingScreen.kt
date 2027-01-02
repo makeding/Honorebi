@@ -117,6 +117,8 @@ internal fun LocalRecordingScreen(
     }
     LaunchedEffect(player) {
         player.setMediaItem(MediaItem.fromUri(recording.uri))
+        val initialPositionMs = playback.session.initialPlaybackPositionMs
+        if (initialPositionMs > 0L) player.seekTo(initialPositionMs)
         player.prepare()
         player.play()
     }

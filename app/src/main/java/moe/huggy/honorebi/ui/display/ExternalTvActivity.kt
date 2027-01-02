@@ -44,9 +44,15 @@ import moe.huggy.honorebi.media.LocalPlaybackAudioOutput
 import moe.huggy.honorebi.media.PlaybackAudioOutput
 
 /** A display id may be reused. Only the activity launched for this connection may own input. */
-internal class TvOutput(val displayId: Int, val name: String, val generation: Long) {
+internal class TvOutput(
+    val displayId: Int,
+    val name: String,
+    val generation: Long,
+    val hasInitialHandoff: Boolean = false,
+) {
     val audio = PlaybackAudioOutput()
     val openRequests = MutableSharedFlow<PlaybackOpenRequest>(extraBufferCapacity = 4)
+    val handoffRequests = MutableSharedFlow<ExternalPlaybackSnapshot>(replay = 1, extraBufferCapacity = 2)
     var homeIntentVersion by mutableIntStateOf(0)
         private set
 
@@ -57,6 +63,25 @@ internal class TvOutput(val displayId: Int, val name: String, val generation: Lo
     fun open(request: PlaybackOpenRequest) {
         openRequests.tryEmit(request)
     }
+
+    fun handoff(snapshot: ExternalPlaybackSnapshot) {
+        handoffRequests.tryEmit(snapshot)
+    }
+
+    fun clearPendingHandoff() {
+        handoffRequests.resetReplayCache()
+    }
+
+    private var playbackCapture: (() -> ExternalPlaybackSnapshot?)? = null
+    var lastPlayback: ExternalPlaybackSnapshot? = null
+        private set
+
+    fun setPlaybackCapture(capture: (() -> ExternalPlaybackSnapshot?)?) {
+        playbackCapture = capture
+    }
+
+    fun snapshotPlayback(): ExternalPlaybackSnapshot? =
+        playbackCapture?.invoke()?.also { lastPlayback = it } ?: lastPlayback
 
     var currentMode by mutableStateOf<Display.Mode?>(null)
         private set
@@ -85,8 +110,10 @@ internal class TvOutput(val displayId: Int, val name: String, val generation: Lo
         private set
 
     fun attach(dispatcher: RemoteInputDispatcher, restore: () -> Unit) {
+        val firstAttach = restoreTask == null
         restoreTask = restore
         input = dispatcher
+        if (firstAttach) ExternalDisplaySession.onOutputAttached(this)
     }
 
     fun detach(dispatcher: RemoteInputDispatcher) {
@@ -105,18 +132,73 @@ internal object ExternalDisplaySession {
         private set
     var launchFailed by mutableStateOf(false)
         private set
+    var rawPendingPhoneHandoff by mutableStateOf<PendingPhoneHandoff?>(null)
+        private set
+    private var phonePlaybackCapture: (() -> ExternalPlaybackSnapshot?)? = null
+    private var phonePlaybackLeave: (() -> Unit)? = null
+
+    fun registerPhonePlayback(
+        capture: () -> ExternalPlaybackSnapshot?,
+        leave: () -> Unit,
+    ): () -> Unit {
+        phonePlaybackCapture = capture
+        phonePlaybackLeave = leave
+        return {
+            if (phonePlaybackCapture === capture) phonePlaybackCapture = null
+            if (phonePlaybackLeave === leave) phonePlaybackLeave = null
+        }
+    }
 
     fun begin(displayId: Int, name: String): TvOutput {
         launchFailed = false
-        return TvOutput(displayId, name, ++generation).also { current = it }
+        val hasHandoff = phonePlaybackCapture?.invoke() != null || rawPendingPhoneHandoff != null
+        return TvOutput(displayId, name, ++generation, hasInitialHandoff = hasHandoff).also { current = it }
+    }
+
+    internal fun onOutputAttached(output: TvOutput) {
+        if (current !== output) return
+        val phoneSnapshot = phonePlaybackCapture?.invoke()
+        if (phoneSnapshot != null) {
+            phonePlaybackLeave?.invoke()
+            rawPendingPhoneHandoff = null
+            output.handoff(phoneSnapshot)
+            return
+        }
+        val pending = rawPendingPhoneHandoff
+        if (pending != null) {
+            rawPendingPhoneHandoff = null
+            output.handoff(pending.snapshot)
+        }
+    }
+
+    fun consumePhoneHandoff(): ExternalPlaybackSnapshot? {
+        val pending = rawPendingPhoneHandoff ?: return null
+        rawPendingPhoneHandoff = null
+        return pending.snapshot
+    }
+
+    fun dismissPhoneHandoff() {
+        rawPendingPhoneHandoff = null
     }
 
     fun end(output: TvOutput, failed: Boolean = false) {
+        end(output, if (failed) ExternalDisplayEndReason.FAILED else ExternalDisplayEndReason.MANUAL)
+    }
+
+    fun end(output: TvOutput, reason: ExternalDisplayEndReason) {
         if (current !== output) return
         if (output.restoreTask != null) hasHostedTask = true
+        val captured = if (reason == ExternalDisplayEndReason.UNPLUGGED) output.snapshotPlayback() else null
         output.input?.let(output::detach)
         current = null
-        launchFailed = failed
+        launchFailed = reason == ExternalDisplayEndReason.FAILED
+        if (captured != null) {
+            rawPendingPhoneHandoff = PendingPhoneHandoff(
+                snapshot = captured,
+                displayName = output.name,
+                generation = output.generation,
+            )
+        }
     }
 
     fun dismissFailure() {
@@ -182,8 +264,12 @@ internal class ExternalTvActivity : AppCompatActivity() {
                         recordViewModel = hiltViewModel(),
                         homeIntentVersion = connection.homeIntentVersion,
                         latestHomeIntentVersion = { connection.homeIntentVersion },
+                        launchedFromDeepLink = connection.hasInitialHandoff,
                         deepLinkRequests = combinedRequests,
-                        onExitApp = { ExternalDisplaySession.end(connection) },
+                        externalHandoffRequests = connection.handoffRequests,
+                        onExternalHandoffConsumed = connection::clearPendingHandoff,
+                        onRegisterExternalPlaybackCapture = connection::setPlaybackCapture,
+                        onExitApp = { ExternalDisplaySession.end(connection, ExternalDisplayEndReason.MANUAL) },
                     )
                 }
             }
@@ -240,13 +326,16 @@ internal class ExternalTvActivity : AppCompatActivity() {
     }
 
     override fun onStop() {
+        output?.snapshotPlayback()
         output?.detach(host.dispatcher)
         host.stop()
         super.onStop()
     }
 
     override fun onDestroy() {
-        if (!isChangingConfigurations) output?.let { ExternalDisplaySession.end(it) }
+        if (!isChangingConfigurations) {
+            output?.let { ExternalDisplaySession.end(it, ExternalDisplayEndReason.UNPLUGGED) }
+        }
         super.onDestroy()
     }
 

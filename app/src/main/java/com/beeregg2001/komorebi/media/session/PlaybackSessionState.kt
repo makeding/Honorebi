@@ -173,9 +173,9 @@ class PlaybackSessionState : PlaybackSelection {
         returnState.lastPlayedRecordingId = program.id
     }
 
-    fun enterLocalFile(recording: moe.huggy.honorebi.media.local.LocalRecording) {
+    fun enterLocalFile(recording: moe.huggy.honorebi.media.local.LocalRecording, initialPositionMs: Long = 0L) {
         invalidatePlaybackOpenIntents()
-        startPlayback(PlaybackTarget.LocalFile(recording), 0L)
+        startPlayback(PlaybackTarget.LocalFile(recording), initialPositionMs)
     }
 
     fun enterSmb(item: SmbItem, initialPositionMs: Long = 0L, saveHistory: Boolean = true) {

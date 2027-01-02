@@ -145,10 +145,18 @@ fun RootSystemMediaSessionHost(
         next: () -> Unit,
         stop: () -> Unit,
     ) -> Unit)? = null,
+    onRegisterPositionReader: (((() -> Long?)?) -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
     val context = LocalContext.current.applicationContext
     val controller = remember(context) { SystemMediaSessionController(context) }
+    val currentRegisterPositionReader by rememberUpdatedState(onRegisterPositionReader)
+    DisposableEffect(controller) {
+        currentRegisterPositionReader?.invoke {
+            controller.playbackState()?.positionSeconds?.let { (it * 1_000.0).toLong() }
+        }
+        onDispose { currentRegisterPositionReader?.invoke(null) }
+    }
     val audioManager = remember(context) { context.getSystemService(AudioManager::class.java) }
     val currentVolumeControlMode by rememberUpdatedState(remoteVolumeControlMode)
     val volumeScope = rememberCoroutineScope()

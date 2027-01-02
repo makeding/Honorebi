@@ -45,9 +45,9 @@ class PlayerPresentationState(
         exitMiniPlayer()
     }
 
-    fun enterLocalFile(recording: moe.huggy.honorebi.media.local.LocalRecording) {
+    fun enterLocalFile(recording: moe.huggy.honorebi.media.local.LocalRecording, initialPositionMs: Long = 0L) {
         dismissPlayerOverlaysForRemoteControl()
-        session.enterLocalFile(recording)
+        session.enterLocalFile(recording, initialPositionMs)
         showPlayerControls = true
         exitMiniPlayer()
     }
