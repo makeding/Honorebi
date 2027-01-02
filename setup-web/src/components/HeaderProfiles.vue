@@ -44,7 +44,7 @@ function headerCountLabel(profile: HeaderProfile): string {
   <section class="detail-section">
     <div class="block-title">
       <p>
-        Cloudflare Access などの HTTP リクエストヘッダーをプロファイルとして管理し、接続先ごとに適用できます。
+        Cloudflare Access などのリバースプロキシ認証用 HTTP リクエストヘッダーをプロファイルとして管理し、必要な接続先だけに割り当てられます。
       </p>
       <button
         class="secondary"

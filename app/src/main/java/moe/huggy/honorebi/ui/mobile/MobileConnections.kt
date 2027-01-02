@@ -320,18 +320,10 @@ internal fun MobileConnectionSettingsScreen(
                 }
             }
 
-            // Section 4: Access & Security
+            // Section 4: Advanced (HonoLink, Header Profiles, Trust self-signed SSL)
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                MobileSectionLabel(stringResource(R.string.mobile_initial_setup_access_security))
+                MobileSectionLabel(stringResource(R.string.mobile_connection_section_advanced))
                 MobileGroupedCard {
-                    MobileGroupedNavRow(
-                        icon = Icons.Outlined.VpnKey,
-                        label = stringResource(R.string.mobile_header_profiles_title),
-                        supporting = headerSummary,
-                        enabled = !saving,
-                        onClick = onOpenHeaderProfiles,
-                    )
-                    MobileCardDivider()
                     val recovery = honoLinkState.recoveryActionRes()
                     val konomiPaired = honomi?.honoLink != null
                     val jellyfinPaired = jellyfin.isConfigured && jellyfin.url.endsWith(".jellyfin.honolink.invalid:8096")
@@ -350,6 +342,14 @@ internal fun MobileConnectionSettingsScreen(
                         iconHighlight = hasLink && recovery == null && (honoLinkState == LinkState.Connected || pairedCount > 0),
                         enabled = !saving,
                         onClick = onOpenHonoLink,
+                    )
+                    MobileCardDivider()
+                    MobileGroupedNavRow(
+                        icon = Icons.Outlined.VpnKey,
+                        label = stringResource(R.string.mobile_header_profiles_title),
+                        supporting = headerSummary,
+                        enabled = !saving,
+                        onClick = onOpenHeaderProfiles,
                     )
                     MobileCardDivider()
                     MobileSwitchRow(
@@ -664,12 +664,40 @@ internal fun MobileHeaderProfilesScreen(
                 .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Text(
-                stringResource(R.string.mobile_header_profiles_desc),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 4.dp),
-            )
+            // Overview card explaining Header Profiles
+            MobileGroupedCard {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.VpnKey,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(22.dp),
+                        )
+                        Text(
+                            stringResource(R.string.mobile_header_profiles_title),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+                    Text(
+                        stringResource(R.string.mobile_header_profiles_desc),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Text(
+                        stringResource(R.string.mobile_header_profiles_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
 
             error?.let { err ->
                 Surface(

@@ -135,7 +135,7 @@
     <string name="mobile_connection_main_system_empty">請先在下方至少設定一個伺服器</string>
     <string name="mobile_connection_servers">伺服器設定</string>
     <string name="mobile_connection_active_badge">主後端</string>
-    <string name="mobile_connection_advanced">直播與進階設定</string>
+    <string name="mobile_connection_advanced">主系統與直播</string>
     <string name="mobile_connection_preferred_live">直播優先來源</string>
     <string name="mobile_connection_preferred_main">跟隨主系統（轉碼）</string>
     <string name="mobile_connection_edcb_http_port">EDCB HTTP 連接埠</string>
@@ -191,4 +191,6 @@
     <string name="mobile_honolink_section_backends">支援的服務</string>
     <string name="mobile_honolink_plugin_installed">已安裝</string>
     <string name="mobile_honolink_paired_count">已配對 %1$d 項</string>
+    <string name="mobile_connection_section_advanced">進階</string>
+    <string name="mobile_header_profiles_hint">適用於 Cloudflare Access 等反向代理驗證標頭，可依需求只套用到指定的後端服務。</string>
 </resources>

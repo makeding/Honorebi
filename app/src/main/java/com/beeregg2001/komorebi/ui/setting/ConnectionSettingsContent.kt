@@ -473,27 +473,27 @@ fun ConnectionSettingsContent(
                     else -> context.getString(R.string.setting_text_21d8a7da1640)
                 }, Icons.Default.PriorityHigh,
                     if (selected == ConnectionSource.TIF.backend) tifLast else itemRs[8],
-                    itemRs[10]) {
+                    if (honoLinkAvailable) itemRs[5] else itemRs[10]) {
                     onRequireOwnerGuard(onSelectSrc)
                 }
             }
-            // Section 4: Access & Security
-            SettingsSection(context.getString(R.string.mobile_initial_setup_access_security)) {
-                row(10, context.getString(R.string.mobile_header_profiles_title),
-                    context.getString(R.string.setting_text_8b8e9508a75e),
-                    Icons.Default.QrCode, itemRs[9], if (honoLinkAvailable) itemRs[5] else itemRs[11]) {
-                    onRequireOwnerGuard(onEditCloudflareAccess)
-                }
+            // Section 4: Advanced (HonoLink, Header Profiles, Trust self-signed SSL)
+            SettingsSection(context.getString(R.string.mobile_connection_section_advanced)) {
                 if (honoLinkAvailable) {
                     row(5, "HonoLink", honoLinkStatus.ifBlank { stringResource(R.string.honolink_status_ready) },
-                        ImageVector.vectorResource(R.drawable.ic_honolink_logo), itemRs[10], itemRs[11], action = onHonoLink)
+                        ImageVector.vectorResource(R.drawable.ic_honolink_logo), itemRs[9], itemRs[10], action = onHonoLink)
+                }
+                row(10, context.getString(R.string.mobile_header_profiles_title),
+                    context.getString(R.string.setting_text_8b8e9508a75e),
+                    Icons.Default.QrCode, if (honoLinkAvailable) itemRs[5] else itemRs[9], itemRs[11]) {
+                    onRequireOwnerGuard(onEditCloudflareAccess)
                 }
                 row(
                     11,
                     context.getString(R.string.setting_text_9333a38bb0cd),
                     if (prefs.trustLocalSelfSignedCerts) "ON" else "OFF",
                     Icons.Default.Security,
-                    if (honoLinkAvailable) itemRs[5] else itemRs[10],
+                    itemRs[10],
                     FocusRequester.Cancel,
                 ) {
                     onRequireOwnerGuard {
