@@ -153,24 +153,24 @@ class MobileDisplayHostTest {
         }
     }
 
+    private fun sampleChannel() = com.beeregg2001.komorebi.data.model.Channel(
+        id = "gr011",
+        displayChannelId = "gr011",
+        name = "NHK総合",
+        channelNumber = "011",
+        networkId = 32736,
+        serviceId = 1024,
+        transportStreamId = 32736,
+        type = "GR",
+        isWatchable = true,
+        isDisplay = true,
+        programPresent = null,
+        programFollowing = null,
+    )
+
     @Test fun phonePlaybackHandsOffToExternalTvOnAttachAndRecoversOnLooseCableReconnect() {
-        val sampleChannel = com.beeregg2001.komorebi.data.model.Channel(
-            id = "gr011",
-            displayChannelId = "gr011",
-            networkId = 32736,
-            serviceId = 1024,
-            transportStreamId = 32736,
-            remoconId = 1,
-            channelNumber = "011",
-            type = "GR",
-            name = "NHK総合",
-            jikkyoForce = 0,
-            isSubchannel = false,
-            isRadiochannel = false,
-            isWatchable = true,
-        )
         val initialSnapshot = ExternalPlaybackSnapshot(
-            target = com.beeregg2001.komorebi.media.session.PlaybackTarget.Live(sampleChannel),
+            target = com.beeregg2001.komorebi.media.session.PlaybackTarget.Live(sampleChannel()),
             positionMs = 0L,
             title = "NHK総合",
         )
@@ -214,23 +214,8 @@ class MobileDisplayHostTest {
     }
 
     @Test fun unplugDelaysGentleResumeBarUntilGracePeriodElapses() {
-        val sampleChannel = com.beeregg2001.komorebi.data.model.Channel(
-            id = "gr011",
-            displayChannelId = "gr011",
-            networkId = 32736,
-            serviceId = 1024,
-            transportStreamId = 32736,
-            remoconId = 1,
-            channelNumber = "011",
-            type = "GR",
-            name = "NHK総合",
-            jikkyoForce = 0,
-            isSubchannel = false,
-            isRadiochannel = false,
-            isWatchable = true,
-        )
         val tvSnapshot = ExternalPlaybackSnapshot(
-            target = com.beeregg2001.komorebi.media.session.PlaybackTarget.Live(sampleChannel),
+            target = com.beeregg2001.komorebi.media.session.PlaybackTarget.Live(sampleChannel()),
             positionMs = 0L,
             title = "ニュース7",
         )

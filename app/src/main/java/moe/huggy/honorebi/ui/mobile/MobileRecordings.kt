@@ -104,8 +104,12 @@ internal fun MobileRecordings(
             onClose = ::clearSearch,
         )
     }
-    BackHandler(search.isNotBlank() || searchOpen || category != RecordCategory.ALL) {
-        if (search.isNotBlank() || searchOpen) clearSearch() else select(RecordCategory.ALL)
+    BackHandler(search.isNotBlank() || searchOpen || (category == RecordCategory.CHANNEL && channelId != null) || category != RecordCategory.ALL) {
+        when {
+            search.isNotBlank() || searchOpen -> clearSearch()
+            category == RecordCategory.CHANNEL && channelId != null -> vm.updateChannel(null)
+            else -> select(RecordCategory.ALL)
+        }
     }
     LaunchedEffect(vm) { vm.triggerSmartSync() }
     LaunchedEffect(search) { if (search.isNotEmpty() && category == RecordCategory.CAPTURES) category = RecordCategory.ALL }
@@ -141,6 +145,11 @@ internal fun MobileRecordings(
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Box(Modifier.weight(1f)) {
+                val activeChannelName = remember(category, channelId, channels) {
+                    if (category == RecordCategory.CHANNEL && channelId != null) {
+                        channels.values.flatten().firstOrNull { it.second == channelId }?.first
+                    } else null
+                }
                 if (title != null) {
                     val activeSeriesId = search.removePrefix("series:").toIntOrNull().takeIf { search.startsWith("series:") }
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -164,6 +173,13 @@ internal fun MobileRecordings(
                             }
                         }
                     }
+                } else if (activeChannelName != null) {
+                    InputChip(
+                        selected = true,
+                        onClick = { vm.updateChannel(null) },
+                        label = { Text(activeChannelName, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        trailingIcon = { Icon(Icons.Outlined.Clear, stringResource(R.string.components_close), Modifier.size(16.dp)) },
+                    )
                 }
             }
             Surface(
@@ -215,30 +231,80 @@ internal fun MobileRecordings(
                     return@Column
                 }
                 failure?.let { MobileError(it, vm::retrySeries) }
-                LazyColumn(
+                key(list) {
+                LazyVerticalGrid(
+                    columns = if (list) GridCells.Fixed(1) else GridCells.Adaptive(170.dp),
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(if (list) 8.dp else 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    items(flatSeries) { item ->
+                    items(flatSeries, key = { it.seriesId?.toString() ?: it.displayTitle }) { item ->
                         val thumbId = item.thumbnailVideoIds.firstOrNull() ?: item.representativeVideoId
                         val thumbUrl = item.directThumbnailUrl ?: item.apiThumbnailUrl
                             ?: UrlBuilder.getThumbnailUrl(caps.backend, ip, port, thumbId.toString())
-                        Surface(
-                            onClick = {
-                                category = RecordCategory.ALL
-                                val id = item.seriesId
-                                if (id != null) vm.openSeriesRecordings(id, item.displayTitle) else vm.searchRecordings(item.searchKeyword)
-                            },
-                            shape = RoundedCornerShape(8.dp),
-                            color = MaterialTheme.colorScheme.surfaceContainer,
-                        ) {
-                            Row(
-                                Modifier.fillMaxWidth().padding(10.dp),
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                verticalAlignment = Alignment.CenterVertically,
+                        val openSeries = {
+                            category = RecordCategory.ALL
+                            val id = item.seriesId
+                            if (id != null) vm.openSeriesRecordings(id, item.displayTitle) else vm.searchRecordings(item.searchKeyword)
+                        }
+                        if (list) {
+                            Surface(
+                                onClick = openSeries,
+                                shape = RoundedCornerShape(8.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainer,
                             ) {
+                                Row(
+                                    Modifier.fillMaxWidth().padding(10.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Box(
+                                        Modifier.size(104.dp, 58.dp).clip(RoundedCornerShape(6.dp))
+                                            .background(MaterialTheme.colorScheme.surfaceVariant),
+                                    ) {
+                                        AsyncImage(thumbUrl, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                                        Box(
+                                            Modifier.align(Alignment.BottomEnd).padding(4.dp)
+                                                .clip(RoundedCornerShape(3.dp))
+                                                .background(Color.Black.copy(alpha = 0.72f))
+                                                .padding(horizontal = 5.dp, vertical = 1.dp),
+                                        ) {
+                                            Text("${item.programCount}件", fontSize = 9.5.sp, color = Color.White)
+                                        }
+                                    }
+                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                        DecoratedProgramText(
+                                            text = item.displayTitle,
+                                            style = MaterialTheme.typography.titleSmall,
+                                            fontWeight = FontWeight.SemiBold,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                        if (item.description.isNotBlank()) {
+                                            Text(
+                                                item.description,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                maxLines = 2,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
+                                        }
+                                    }
+                                    val sid = item.seriesId
+                                    if (seriesDownload != null && sid != null) {
+                                        IconButton(
+                                            onClick = { seriesDownload(sid, item.displayTitle, item.programCount) },
+                                            modifier = Modifier.size(36.dp),
+                                        ) {
+                                            Icon(Icons.Outlined.Download, stringResource(R.string.mobile_offline_download_series))
+                                        }
+                                    }
+                                }
+                            }
+                        } else {
+                            Column(Modifier.clickable(onClick = openSeries)) {
                                 Box(
-                                    Modifier.size(104.dp, 58.dp).clip(RoundedCornerShape(6.dp))
+                                    Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(8.dp))
                                         .background(MaterialTheme.colorScheme.surfaceVariant),
                                 ) {
                                     AsyncImage(thumbUrl, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
@@ -250,37 +316,37 @@ internal fun MobileRecordings(
                                     ) {
                                         Text("${item.programCount}件", fontSize = 9.5.sp, color = Color.White)
                                     }
-                                }
-                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                    DecoratedProgramText(
-                                        text = item.displayTitle,
-                                        style = MaterialTheme.typography.titleSmall,
-                                        fontWeight = FontWeight.SemiBold,
-                                        maxLines = 2,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                    if (item.description.isNotBlank()) {
-                                        Text(
-                                            item.description,
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            maxLines = 2,
-                                            overflow = TextOverflow.Ellipsis,
-                                        )
+                                    val sid = item.seriesId
+                                    if (seriesDownload != null && sid != null) {
+                                        Surface(
+                                            onClick = { seriesDownload(sid, item.displayTitle, item.programCount) },
+                                            shape = RoundedCornerShape(6.dp),
+                                            color = Color.Black.copy(alpha = 0.62f),
+                                            modifier = Modifier.align(Alignment.TopStart).padding(4.dp).size(28.dp),
+                                        ) {
+                                            Box(contentAlignment = Alignment.Center) {
+                                                Icon(
+                                                    Icons.Outlined.Download,
+                                                    stringResource(R.string.mobile_offline_download_series),
+                                                    tint = Color.White,
+                                                    modifier = Modifier.size(16.dp),
+                                                )
+                                            }
+                                        }
                                     }
                                 }
-                                val sid = item.seriesId
-                                if (seriesDownload != null && sid != null) {
-                                    IconButton(
-                                        onClick = { seriesDownload(sid, item.displayTitle, item.programCount) },
-                                        modifier = Modifier.size(36.dp),
-                                    ) {
-                                        Icon(Icons.Outlined.Download, stringResource(R.string.mobile_offline_download_series))
-                                    }
-                                }
+                                DecoratedProgramText(
+                                    text = item.displayTitle,
+                                    modifier = Modifier.padding(top = 6.dp),
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Medium,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
                             }
                         }
                     }
+                }
                 }
                 return@Column
             }
@@ -289,9 +355,113 @@ internal fun MobileRecordings(
                 if (genre == null) return@Column
             }
             RecordCategory.CHANNEL -> {
-                val stations = channels.values.flatten()
-                ChoiceStrip(stations.map { it.first }, stations.indexOfFirst { it.second == channelId }) { vm.updateChannel(stations[it].second) }
-                if (channelId == null) return@Column
+                if (channelId == null) {
+                    val channelItems = remember(channels) {
+                        channels.entries.flatMap { (group, listItems) ->
+                            listItems.map { (name, id) -> Triple(group, name, id) }
+                        }.distinctBy { it.third }
+                    }
+                    val busy by vm.isSeriesLoading.collectAsStateWithLifecycle()
+                    val linkState = LocalHonoLinkState.current
+                    RegisterMobileRefresh(enabled = !busy, onClick = vm::refreshIndexesAfterRecovery)
+                    if (channelItems.isEmpty() && (busy || linkState is LinkState.Connecting)) {
+                        MobileRecordingsSkeleton(list = list)
+                        return@Column
+                    }
+                    if (channelItems.isEmpty()) {
+                        Text(stringResource(R.string.mobile_empty), Modifier.padding(16.dp))
+                        return@Column
+                    }
+                    key(list) {
+                        LazyVerticalGrid(
+                            columns = if (list) GridCells.Fixed(1) else GridCells.Adaptive(156.dp),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                            verticalArrangement = Arrangement.spacedBy(if (list) 8.dp else 10.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            items(channelItems, key = { it.third }) { (group, name, id) ->
+                                val isIptv = group.equals("IPTV", ignoreCase = true)
+                                Surface(
+                                    onClick = { vm.updateChannel(id) },
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = MaterialTheme.colorScheme.surfaceContainer,
+                                ) {
+                                    if (list) {
+                                        Row(
+                                            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                        ) {
+                                            ChannelLogoBox(
+                                                logoUrl = logos[id].orEmpty(),
+                                                isIptv = isIptv,
+                                                fallbackText = name.take(4),
+                                                width = 48.dp,
+                                                height = 28.dp,
+                                                cornerRadius = 4.dp,
+                                            )
+                                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                                Text(
+                                                    name,
+                                                    style = MaterialTheme.typography.titleSmall,
+                                                    fontWeight = FontWeight.Medium,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                )
+                                                Text(
+                                                    group,
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    maxLines = 1,
+                                                )
+                                            }
+                                            Icon(
+                                                Icons.Outlined.ChevronRight,
+                                                contentDescription = null,
+                                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                modifier = Modifier.size(18.dp),
+                                            )
+                                        }
+                                    } else {
+                                        Column(
+                                            Modifier.fillMaxWidth().padding(12.dp),
+                                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                                        ) {
+                                            Row(
+                                                Modifier.fillMaxWidth(),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.SpaceBetween,
+                                            ) {
+                                                ChannelLogoBox(
+                                                    logoUrl = logos[id].orEmpty(),
+                                                    isIptv = isIptv,
+                                                    fallbackText = name.take(4),
+                                                    width = 46.dp,
+                                                    height = 26.dp,
+                                                    cornerRadius = 4.dp,
+                                                )
+                                                Text(
+                                                    group,
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    maxLines = 1,
+                                                )
+                                            }
+                                            Text(
+                                                name,
+                                                style = MaterialTheme.typography.titleSmall,
+                                                fontWeight = FontWeight.Medium,
+                                                maxLines = 2,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    return@Column
+                }
             }
             RecordCategory.TIME -> ChoiceStrip(stringArrayResource(R.array.epg_weekdays_short).toList(), weekday) { weekday = it }
             RecordCategory.MYLIST -> {
@@ -431,7 +601,7 @@ internal fun MobileRecordings(
         }
         if (refresh is LoadState.Error) MobileError(userFacingFailure(refresh.error, "RECORDINGS").message, ::retry)
         if (refresh is LoadState.NotLoading && programs.itemCount == 0) Text(stringResource(R.string.mobile_empty), Modifier.padding(16.dp))
-        key(category, search, channelId, genre, weekday, order) {
+        key(category, search, channelId, genre, weekday, order, list) {
             LazyVerticalGrid(
                 columns = if (list) GridCells.Fixed(1) else GridCells.Adaptive(170.dp),
                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),

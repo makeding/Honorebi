@@ -158,6 +158,9 @@ internal fun MobileJellyfin(
     }
     var searchOpen by rememberSaveable { mutableStateOf(false) }
     if (searchEnabled) {
+        RegisterMobileRefresh(enabled = !loading) {
+            if (current != null) open(current, 0) else vm.refresh()
+        }
         RegisterMobileSearch(
             active = searchOpen || activeQuery.isNotEmpty(),
             field = rememberMobileSearchInput(vm.searchQuery),
@@ -265,10 +268,18 @@ internal fun MobileJellyfin(
     }
     message?.let { Text(it, Modifier.clickable { message = null }.padding(12.dp)) }
     if (failure != null) MobileError(failure) { if (current != null) open(current, 0) else vm.refresh() }
-    if (!hub && loading && displayed.isEmpty() && failure == null) {
-        val skeletonPosters = !music && series == null
-        val skeletonGrid = (skeletonPosters || category == JellyfinMusicCategory.ALBUMS || category == JellyfinMusicCategory.ARTISTS) && current == null
-        MobileJellyfinSkeleton(grid = skeletonGrid, posters = skeletonPosters, music = music)
+    if (loading && displayed.isEmpty() && failure == null) {
+        val isResume = filter == JellyfinLibraryFilter.Resume.id
+        val skeletonPosters = !music && series == null && !isResume
+        val skeletonArtists = music && category == JellyfinMusicCategory.ARTISTS && current == null
+        val skeletonGrid = (skeletonPosters || category == JellyfinMusicCategory.ALBUMS || skeletonArtists) && current == null
+        MobileJellyfinSkeleton(
+            grid = skeletonGrid,
+            posters = skeletonPosters,
+            music = music,
+            hub = hub,
+            artists = skeletonArtists,
+        )
         return
     }
     if (!hub && !loading && displayed.isEmpty() && failure == null) Text(stringResource(R.string.mobile_empty), Modifier.padding(12.dp))

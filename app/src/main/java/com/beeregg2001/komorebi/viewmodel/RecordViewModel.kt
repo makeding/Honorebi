@@ -39,6 +39,8 @@ import com.beeregg2001.komorebi.data.watchnext.WatchProgressPolicy
 import com.beeregg2001.komorebi.data.model.RecordCategory
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -875,22 +877,19 @@ class RecordViewModel @Inject constructor(
         _seriesError.value = null
         onlineFilterIndexJob = viewModelScope.launch(Dispatchers.IO) {
             try {
-                val channelsResponse = try {
-                    liveProvider.getChannels()
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (_: Exception) {
-                    null
+                val channelsDeferred = async {
+                    try {
+                        liveProvider.getChannels()?.let { buildOnlineChannelMap(it) }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        null
+                    }
                 }
-                val newGroupedChannels = channelsResponse?.let { buildOnlineChannelMap(it) }
 
                 val grouped = mutableMapOf<String, MutableList<SeriesInfo>>()
                 val rawSeries = mutableListOf<com.beeregg2001.komorebi.data.model.SeriesProgram>()
-                var page = 1
-                var loaded = 0
-                do {
-                    val response = recordProvider.getSeriesList(page = page, order = "desc")
-                    val seriesList = response.seriesList
+                suspend fun appendSeries(seriesList: List<com.beeregg2001.komorebi.data.model.SeriesProgram>) {
                     rawSeries += seriesList
                     seriesList.forEach { series ->
                         val visibleSeries = buildVisibleSeriesInfo(series) ?: return@forEach
@@ -898,31 +897,64 @@ class RecordViewModel @Inject constructor(
                             ?: "その他"
                         grouped.getOrPut(majorGenre) { mutableListOf() }.add(visibleSeries)
                     }
-                    loaded += seriesList.size
-                    val isFinalPage = seriesList.isEmpty() || loaded >= response.total
-                    if (page == 1 && !isFinalPage && seriesList.isNotEmpty()) {
-                        val partialGrouped = grouped.mapValues { (_, list) ->
-                            list.distinctBy { it.seriesId ?: it.displayTitle }.sortedBy { it.displayTitle }
-                        }.filterValues { it.isNotEmpty() }
-                        val partialRaw = rawSeries.toList()
-                        withContext(Dispatchers.Main.immediate) {
-                            if (isActive && exclusion == nhkExclusionRepository.state.value) {
-                                newGroupedChannels?.let {
-                                    rawGroupedChannels = it
-                                    publishVisibleChannels()
+                }
+                fun snapshotGrouped(): Map<String, List<SeriesInfo>> =
+                    grouped.mapValues { (_, list) ->
+                        list.distinctBy { it.seriesId ?: it.displayTitle }.sortedBy { it.displayTitle }
+                    }.filterValues { it.isNotEmpty() }
+
+                val firstResponse = recordProvider.getSeriesList(page = 1, order = "desc")
+                val firstPageList = firstResponse.seriesList
+                appendSeries(firstPageList)
+                val pageSize = firstPageList.size.coerceAtLeast(1)
+                val totalPages = if (firstPageList.isEmpty() || firstPageList.size >= firstResponse.total) {
+                    1
+                } else {
+                    (firstResponse.total + pageSize - 1) / pageSize
+                }
+
+                if (totalPages > 1 && firstPageList.isNotEmpty()) {
+                    val partialGrouped = snapshotGrouped()
+                    val partialRaw = rawSeries.toList()
+                    withContext(Dispatchers.Main.immediate) {
+                        if (isActive && exclusion == nhkExclusionRepository.state.value) {
+                            rawOnlineSeries = partialRaw
+                            rawGroupedSeries = partialGrouped
+                            publishVisibleSeries()
+                        }
+                    }
+                    // Fetch remaining pages in bounded parallel batches instead of serial round-trips.
+                    (2..totalPages).toList().chunked(3).forEach { batch ->
+                        val responses = coroutineScope {
+                            batch.map { pageNum ->
+                                async {
+                                    recordProvider.getSeriesList(page = pageNum, order = "desc")
                                 }
-                                rawOnlineSeries = partialRaw
-                                rawGroupedSeries = partialGrouped
-                                publishVisibleSeries()
+                            }.map { it.await() }
+                        }
+                        var addedAny = false
+                        responses.forEach { resp ->
+                            if (resp.seriesList.isNotEmpty()) {
+                                appendSeries(resp.seriesList)
+                                addedAny = true
+                            }
+                        }
+                        if (addedAny) {
+                            val progressGrouped = snapshotGrouped()
+                            val progressRaw = rawSeries.toList()
+                            withContext(Dispatchers.Main.immediate) {
+                                if (isActive && exclusion == nhkExclusionRepository.state.value) {
+                                    rawOnlineSeries = progressRaw
+                                    rawGroupedSeries = progressGrouped
+                                    publishVisibleSeries()
+                                }
                             }
                         }
                     }
-                    page += 1
-                } while (seriesList.isNotEmpty() && loaded < response.total)
+                }
 
-                val newRawGroupedSeries = grouped.mapValues { (_, list) ->
-                    list.distinctBy { it.seriesId ?: it.displayTitle }.sortedBy { it.displayTitle }
-                }.filterValues { it.isNotEmpty() }
+                val newGroupedChannels = channelsDeferred.await()
+                val newRawGroupedSeries = snapshotGrouped()
 
                 withContext(Dispatchers.Main.immediate) {
                     if (!isActive || exclusion != nhkExclusionRepository.state.value) return@withContext

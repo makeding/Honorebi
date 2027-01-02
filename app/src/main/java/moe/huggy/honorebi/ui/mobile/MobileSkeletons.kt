@@ -136,6 +136,7 @@ internal fun MobileRecordingsSkeleton(
     modifier: Modifier = Modifier,
 ) {
     val pulse = rememberSkeletonPulseAlpha()
+    androidx.compose.runtime.key(list) {
     LazyVerticalGrid(
         columns = if (list) GridCells.Fixed(1) else GridCells.Adaptive(170.dp),
         modifier = modifier.fillMaxSize(),
@@ -176,6 +177,7 @@ internal fun MobileRecordingsSkeleton(
                 }
             }
         }
+    }
     }
 }
 
@@ -453,9 +455,64 @@ internal fun MobileJellyfinSkeleton(
     grid: Boolean = true,
     posters: Boolean = true,
     music: Boolean = false,
+    hub: Boolean = false,
+    artists: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val pulse = rememberSkeletonPulseAlpha()
+    if (hub) {
+        LazyColumn(
+            modifier = modifier.fillMaxSize(),
+            contentPadding = PaddingValues(top = 6.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(20.dp),
+            userScrollEnabled = false,
+        ) {
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    repeat(3) {
+                        MobileSkeletonBox(
+                            modifier = Modifier.width(108.dp).height(44.dp),
+                            alpha = pulse,
+                            shape = RoundedCornerShape(12.dp),
+                        )
+                    }
+                }
+            }
+            items(3) { shelfIndex ->
+                val isArtistShelf = shelfIndex == 2
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).heightIn(min = 36.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        MobileSkeletonBox(Modifier.width(120.dp).height(20.dp), alpha = pulse)
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    ) {
+                        repeat(3) {
+                            Column(Modifier.width(if (shelfIndex == 0) 168.dp else 136.dp)) {
+                                MobileSkeletonBox(
+                                    modifier = Modifier.fillMaxWidth().aspectRatio(1f),
+                                    alpha = pulse,
+                                    shape = if (isArtistShelf) androidx.compose.foundation.shape.CircleShape else RoundedCornerShape(12.dp),
+                                )
+                                Spacer(Modifier.height(6.dp))
+                                MobileSkeletonBox(Modifier.fillMaxWidth(0.82f).height(13.dp), alpha = pulse)
+                                Spacer(Modifier.height(4.dp))
+                                MobileSkeletonBox(Modifier.fillMaxWidth(0.54f).height(10.dp), alpha = pulse)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        return
+    }
     if (grid) {
         LazyVerticalGrid(
             columns = GridCells.Adaptive(144.dp),
@@ -466,16 +523,26 @@ internal fun MobileJellyfinSkeleton(
             userScrollEnabled = false,
         ) {
             items(8) {
-                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(Modifier.fillMaxWidth()) {
                     MobileSkeletonBox(
                         modifier = Modifier
                             .fillMaxWidth()
                             .aspectRatio(if (posters) 2f / 3f else 1f),
                         alpha = pulse,
-                        shape = RoundedCornerShape(10.dp),
+                        shape = if (artists) androidx.compose.foundation.shape.CircleShape else RoundedCornerShape(12.dp),
                     )
-                    MobileSkeletonBox(Modifier.fillMaxWidth(0.84f).height(13.dp), alpha = pulse)
-                    MobileSkeletonBox(Modifier.fillMaxWidth(0.52f).height(10.dp), alpha = pulse)
+                    Row(
+                        Modifier.fillMaxWidth().padding(top = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            MobileSkeletonBox(Modifier.fillMaxWidth(0.84f).height(13.dp), alpha = pulse)
+                            MobileSkeletonBox(Modifier.fillMaxWidth(0.46f).height(10.dp), alpha = pulse)
+                        }
+                        Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) {
+                            MobileSkeletonBox(Modifier.size(18.dp, 4.dp), alpha = pulse, shape = RoundedCornerShape(2.dp))
+                        }
+                    }
                 }
             }
         }
@@ -500,6 +567,9 @@ internal fun MobileJellyfinSkeleton(
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         MobileSkeletonBox(Modifier.fillMaxWidth(0.78f).height(14.dp), alpha = pulse)
                         MobileSkeletonBox(Modifier.fillMaxWidth(0.45f).height(11.dp), alpha = pulse)
+                    }
+                    Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) {
+                        MobileSkeletonBox(Modifier.size(18.dp, 4.dp), alpha = pulse, shape = RoundedCornerShape(2.dp))
                     }
                 }
             }

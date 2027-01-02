@@ -100,6 +100,7 @@ private fun MobileSmb(
     var manage by rememberSaveable { mutableStateOf(false) }
     var searchOpen by rememberSaveable { mutableStateOf(false) }
     if (searchEnabled && servers.isNotEmpty()) {
+        RegisterMobileRefresh(enabled = !busy) { vm.retryCurrentRequest() }
         RegisterMobileSearch(
             active = searchOpen || search.isNotEmpty(),
             field = rememberMobileSearchInput(vm.searchQuery),
@@ -118,15 +119,62 @@ private fun MobileSmb(
     }
     val canGoUp = path.isNotBlank() && (search.isNotBlank() || drives.none { it.path == path })
     BackHandler(canGoUp && !manage) { up() }
-    Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        if (canGoUp) IconButton(onClick = ::up) { Icon(Icons.Outlined.KeyboardArrowUp, stringResource(R.string.mobile_back)) }
-        Text(path.ifBlank { stringResource(R.string.mobile_smb) }, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
-        if (!profile.isGuest) IconButton(onClick = { manage = true }) { Icon(Icons.Outlined.Settings, stringResource(R.string.mobile_smb)) }
-    }
     if (servers.isEmpty()) {
-        if (profile.isGuest) Text(stringResource(R.string.profile_guest_settings_readonly))
-        else Button(onClick = { manage = true }) { Text(stringResource(R.string.mobile_add_share)) }
+        Box(
+            modifier = Modifier.fillMaxSize().padding(horizontal = 24.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Surface(
+                    shape = androidx.compose.foundation.shape.CircleShape,
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    modifier = Modifier.size(56.dp),
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            Icons.Outlined.Folder,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(28.dp),
+                        )
+                    }
+                }
+                Text(
+                    text = stringResource(if (profile.isGuest) R.string.profile_guest_settings_readonly else R.string.mobile_empty),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                if (!profile.isGuest) {
+                    FilledTonalButton(
+                        onClick = {
+                            editing = SmbServer(
+                                name = "",
+                                ip = "",
+                                port = "445",
+                                user = "",
+                                password = "",
+                                isShared = false,
+                                ownerProfileId = profile.id,
+                            )
+                            manage = true
+                        },
+                    ) {
+                        Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(stringResource(R.string.mobile_add_share))
+                    }
+                }
+            }
+        }
     } else {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (canGoUp) IconButton(onClick = ::up) { Icon(Icons.Outlined.KeyboardArrowUp, stringResource(R.string.mobile_back)) }
+            Text(path.ifBlank { stringResource(R.string.mobile_smb) }, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+            if (!profile.isGuest) IconButton(onClick = { manage = true }) { Icon(Icons.Outlined.Dns, stringResource(R.string.mobile_smb)) }
+        }
         val roots = (drives + pinned).distinctBy { it.path }
         ChoiceStrip(roots.map { it.name }, roots.indexOfFirst { it.path == path }) { vm.loadDirectory(roots[it].path) }
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -178,7 +226,10 @@ private fun MobileSmb(
             }
             Button(onClick = { editing = SmbServer(name = "", ip = "", port = "445", user = "", password = "",
                 isShared = false, ownerProfileId = profile.id) }) { Text(stringResource(R.string.mobile_add_share)) }
-        } else SmbEditor(server, servers.any { it.id == server.id }, profile.isOwner, settings) { editing = null }
+        } else SmbEditor(server, servers.any { it.id == server.id }, profile.isOwner, settings) {
+            editing = null
+            if (servers.isEmpty()) manage = false
+        }
     }
 }
 
