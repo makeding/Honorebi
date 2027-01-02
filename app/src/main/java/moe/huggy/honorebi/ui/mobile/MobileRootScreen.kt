@@ -202,6 +202,7 @@ private fun MobileContent(
     val policy = remember(context) { OfflineNetworkPolicy(context) }
     val exclusionState by settings.nhkExclusionState.collectAsStateWithLifecycle()
     var downloadProgram by remember { mutableStateOf<RecordedProgram?>(null) }
+    var downloadSeries by remember { mutableStateOf<OfflineSeriesDownloadRequest?>(null) }
     var resumeDownload by remember { mutableStateOf<OfflineDownload?>(null) }
     val ip by settings.konomiIp.collectAsStateWithLifecycle()
     val port by settings.konomiPort.collectAsStateWithLifecycle()
@@ -417,6 +418,9 @@ private fun MobileContent(
     val linkState by settings.honoLinkState.collectAsStateWithLifecycle()
     CompositionLocalProvider(
         LocalOfflineDownload provides if (capabilities.honomi) ({ program: RecordedProgram -> downloadProgram = program }) else null,
+        LocalOfflineSeriesDownload provides if (capabilities.honomi) ({ id: Int, seriesTitle: String, count: Int ->
+            downloadSeries = OfflineSeriesDownloadRequest(id, seriesTitle, count)
+        }) else null,
         LocalOfflineMeteredSetting provides (allowMetered to manager::setAllowMetered),
         LocalOfflineActiveCount provides visibleDownloads.count { it.state in OfflineDownloadManager.activeStates },
         LocalOfflineItems provides visibleDownloads.filter { it.server == server.trimEnd('/') },
@@ -447,10 +451,21 @@ private fun MobileContent(
                     val pinnedIds by channels.pinnedChannelIds.collectAsStateWithLifecycle()
                     when {
                         page == MobileDestination.OFFLINE -> MobileOfflineList(
-                            visibleDownloads, ::playOffline,
-                            onDelete = { manager.delete(it.id) }, onCancel = { manager.cancel(it.id) }, onPause = { manager.pause(it.id) },
+                            downloads = visibleDownloads,
+                            logos = logos,
+                            onPlay = ::playOffline,
+                            onDelete = { manager.delete(it.id) },
+                            onDeleteMany = { targets ->
+                                targets.forEach { target ->
+                                    if (target.state in OfflineDownloadManager.pendingStates) manager.cancel(target.id)
+                                    else manager.delete(target.id)
+                                }
+                            },
+                            onCancel = { manager.cancel(it.id) },
+                            onPause = { manager.pause(it.id) },
                             onContinue = { if (policy.requiresApproval() && !allowMetered) resumeDownload = it else withDownloadNotification { manager.resume(it.id) } },
-                            allowMetered = allowMetered, onAllowMetered = manager::setAllowMetered,
+                            allowMetered = allowMetered,
+                            onAllowMetered = manager::setAllowMetered,
                         )
                         page == MobileDestination.MY_PAGE -> MobileMyPage(
                             capabilities = capabilities,
@@ -655,6 +670,19 @@ private fun MobileContent(
                 withDownloadNotification { offline.start(server, profile.id, program, quality, approved) }
                 downloadProgram = null
             })
+    }
+    downloadSeries?.let { seriesReq ->
+        MobileOfflineSeriesDownloadDialog(
+            seriesTitle = seriesReq.title,
+            episodeCount = seriesReq.programCount,
+            isMetered = policy.requiresApproval(),
+            allowMetered = allowMetered,
+            onDismiss = { downloadSeries = null },
+            onStart = { quality, approved ->
+                withDownloadNotification { offline.startSeries(server, profile.id, seriesReq.seriesId, quality, approved) }
+                downloadSeries = null
+            },
+        )
     }
     resumeDownload?.let { item ->
         AlertDialog(onDismissRequest = { resumeDownload = null },

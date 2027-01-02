@@ -25,4 +25,21 @@
     <string name="mobile_offline_failed">失敗</string>
     <string name="mobile_offline_cancelled">已取消</string>
     <string name="mobile_offline_paused">行動或計費網路下已暫停</string>
+    <string name="mobile_offline_storage_title">儲存空間管理</string>
+    <string name="mobile_offline_storage_free">裝置可用空間：%1$s / %2$s</string>
+    <string name="mobile_offline_active_count">下載中 %1$d 項</string>
+    <string name="mobile_offline_storage_delete_title">刪除離線影片</string>
+    <string name="mobile_offline_delete_all_saved">刪除全部已儲存</string>
+    <string name="mobile_offline_delete_all_saved_confirm">確定刪除全部 %1$d 項已儲存影片（%2$s）嗎？</string>
+    <string name="mobile_offline_clear_failed">清理失敗項目</string>
+    <string name="mobile_offline_tab_all">全部 (%1$d)</string>
+    <string name="mobile_offline_tab_series">系列 (%1$d)</string>
+    <string name="mobile_offline_standalone_section">單集・其他 (%1$d)</string>
+    <string name="mobile_offline_series_count_badge">%1$d集</string>
+    <string name="mobile_offline_series_summary">已儲存 %1$d / %2$d 項 · %3$s</string>
+    <string name="mobile_offline_delete_series_confirm">確定刪除「%1$s」的全部 %2$d 項離線影片（%3$s）嗎？</string>
+    <string name="mobile_offline_duration_minutes">%1$d分鐘</string>
+    <string name="mobile_offline_download_series">整套系列離線下載</string>
+    <string name="mobile_offline_series_download_hint">將批次下載該系列中尚未儲存的錄影節目。</string>
+    <string name="mobile_offline_series_download_hint_count">共 %1$d 項，將批次下載該系列中尚未儲存的錄影節目。</string>
 </resources>

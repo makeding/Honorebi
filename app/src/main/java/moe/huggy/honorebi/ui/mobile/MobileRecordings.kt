@@ -75,6 +75,7 @@ internal fun MobileRecordings(
     var searchOpen by rememberSaveable { mutableStateOf(false) }
     val bookmarks by vm.mylistEntries.collectAsStateWithLifecycle()
     val download = LocalOfflineDownload.current
+    val seriesDownload = LocalOfflineSeriesDownload.current
     val categories = RecordCategory.entries.filter { caps.extras || it !in listOf(RecordCategory.MYLIST, RecordCategory.CAPTURES) }
     val heading = categories.map { stringResource(it.label) }
     fun select(c: RecordCategory) {
@@ -141,12 +142,28 @@ internal fun MobileRecordings(
         ) {
             Box(Modifier.weight(1f)) {
                 if (title != null) {
-                    InputChip(
-                        selected = true,
-                        onClick = ::clearSearch,
-                        label = { Text(title.orEmpty(), maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                        trailingIcon = { Icon(Icons.Outlined.Clear, stringResource(R.string.components_close), Modifier.size(16.dp)) },
-                    )
+                    val activeSeriesId = search.removePrefix("series:").toIntOrNull().takeIf { search.startsWith("series:") }
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        InputChip(
+                            selected = true,
+                            onClick = ::clearSearch,
+                            modifier = Modifier.weight(1f, fill = false),
+                            label = { Text(title.orEmpty(), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                            trailingIcon = { Icon(Icons.Outlined.Clear, stringResource(R.string.components_close), Modifier.size(16.dp)) },
+                        )
+                        if (seriesDownload != null && activeSeriesId != null) {
+                            IconButton(
+                                onClick = { seriesDownload(activeSeriesId, title.orEmpty(), 0) },
+                                modifier = Modifier.size(34.dp),
+                            ) {
+                                Icon(
+                                    Icons.Outlined.Download,
+                                    stringResource(R.string.mobile_offline_download_series),
+                                    modifier = Modifier.size(19.dp),
+                                )
+                            }
+                        }
+                    }
                 }
             }
             Surface(
@@ -250,6 +267,15 @@ internal fun MobileRecordings(
                                             maxLines = 2,
                                             overflow = TextOverflow.Ellipsis,
                                         )
+                                    }
+                                }
+                                val sid = item.seriesId
+                                if (seriesDownload != null && sid != null) {
+                                    IconButton(
+                                        onClick = { seriesDownload(sid, item.displayTitle, item.programCount) },
+                                        modifier = Modifier.size(36.dp),
+                                    ) {
+                                        Icon(Icons.Outlined.Download, stringResource(R.string.mobile_offline_download_series))
                                     }
                                 }
                             }

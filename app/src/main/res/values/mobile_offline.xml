@@ -25,4 +25,21 @@
     <string name="mobile_offline_failed">失敗</string>
     <string name="mobile_offline_cancelled">キャンセル済み</string>
     <string name="mobile_offline_paused">モバイル・従量制通信のため一時停止</string>
+    <string name="mobile_offline_storage_title">ストレージ管理</string>
+    <string name="mobile_offline_storage_free">端末の空き容量: %1$s / %2$s</string>
+    <string name="mobile_offline_active_count">保存中 %1$d 件</string>
+    <string name="mobile_offline_storage_delete_title">オフライン保存を削除</string>
+    <string name="mobile_offline_delete_all_saved">保存済みをすべて削除</string>
+    <string name="mobile_offline_delete_all_saved_confirm">保存済みの動画 %1$d 件 (%2$s) をすべて削除しますか？</string>
+    <string name="mobile_offline_clear_failed">失敗を削除</string>
+    <string name="mobile_offline_tab_all">すべて (%1$d)</string>
+    <string name="mobile_offline_tab_series">シリーズ (%1$d)</string>
+    <string name="mobile_offline_standalone_section">単発・その他 (%1$d)</string>
+    <string name="mobile_offline_series_count_badge">%1$d件</string>
+    <string name="mobile_offline_series_summary">保存済み %1$d / %2$d 件 · %3$s</string>
+    <string name="mobile_offline_delete_series_confirm">「%1$s」のオフライン保存 %2$d 件 (%3$s) をすべて削除しますか？</string>
+    <string name="mobile_offline_duration_minutes">%1$d分</string>
+    <string name="mobile_offline_download_series">シリーズを一括保存</string>
+    <string name="mobile_offline_series_download_hint">未保存の録画をまとめてオフライン保存します。</string>
+    <string name="mobile_offline_series_download_hint_count">全 %1$d 件のうち、未保存の録画をまとめてオフライン保存します。</string>
 </resources>

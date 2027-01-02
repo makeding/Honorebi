@@ -79,6 +79,7 @@ class OfflineDownloadWorker @AssistedInject constructor(
             val started = store.update(id) { if (it.state == OfflineDownloadState.WAITING && it.generation == item.generation) it.copy(state = OfflineDownloadState.DOWNLOADING) else it }
             check(started?.state == OfflineDownloadState.DOWNLOADING && started.generation == item.generation)
             if (!files.directory(item.generation).resolve("thumbnail.webp").isFile) saveThumbnail(item, files, policy)
+            if (!files.directory(item.generation).resolve("channel_logo.png").isFile) saveChannelLogo(item, files, policy)
             coroutineContext.ensureActive()
             val index = OfflineSegmentIndex(files.directory(item.generation))
             val url = item.server.toHttpUrl().newBuilder().addPathSegments("api/streams/video").addPathSegment(item.videoId.toString()).addPathSegment(item.quality).addPathSegment("offline-stream")
@@ -177,6 +178,38 @@ class OfflineDownloadWorker @AssistedInject constructor(
             // Artwork is optional; the completed media remains usable without it.
         } finally {
             if (!saved) thumbnail.delete()
+        }
+    }
+
+    private fun saveChannelLogo(item: OfflineDownload, files: OfflineGenerationStore, policy: OfflineNetworkPolicy) {
+        if (!policy.canTransfer(store.allowMetered, item.meteredApproved)) return
+        val displayChannelId = runCatching {
+            val channel = org.json.JSONObject(item.programJson).optJSONObject("channel")
+            channel?.optString("display_channel_id").orEmpty().ifBlank { channel?.optString("id").orEmpty() }
+        }.getOrDefault("")
+        if (displayChannelId.isBlank()) return
+        val logo = files.directory(item.generation).resolve("channel_logo.png")
+        var saved = false
+        try {
+            val url = item.server.toHttpUrl().newBuilder().addPathSegments("api/channels")
+                .addPathSegment(displayChannelId).addPathSegment("logo").build()
+            val request = Request.Builder().url(url)
+                .tag(OfflineBackendTarget::class.java, OfflineBackendTarget(item.server, item.profile)).build()
+            call = http.newBuilder().callTimeout(10, TimeUnit.SECONDS).build().newCall(request)
+            if (!policy.canTransfer(store.allowMetered, item.meteredApproved)) return
+            call!!.execute().use { response ->
+                if (response.isSuccessful) {
+                    val source = OfflineTransferInputStream(response.body.byteStream(), checkNetwork = {
+                        if (isStopped || !policy.canTransfer(store.allowMetered, item.meteredApproved)) throw IOException("download interrupted")
+                    }, onBytesRead = {})
+                    logo.outputStream().use { source.copyTo(it) }
+                    saved = true
+                }
+            }
+        } catch (_: IOException) {
+            // Channel logo is optional; the completed media remains usable without it.
+        } finally {
+            if (!saved) logo.delete()
         }
     }
 

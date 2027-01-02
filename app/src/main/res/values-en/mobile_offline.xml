@@ -25,4 +25,21 @@
     <string name="mobile_offline_failed">Failed</string>
     <string name="mobile_offline_cancelled">Cancelled</string>
     <string name="mobile_offline_paused">Paused on mobile or metered network</string>
+    <string name="mobile_offline_storage_title">Storage</string>
+    <string name="mobile_offline_storage_free">Device free space: %1$s / %2$s</string>
+    <string name="mobile_offline_active_count">Downloading %1$d</string>
+    <string name="mobile_offline_storage_delete_title">Delete offline videos</string>
+    <string name="mobile_offline_delete_all_saved">Delete all saved</string>
+    <string name="mobile_offline_delete_all_saved_confirm">Delete all %1$d saved videos (%2$s)?</string>
+    <string name="mobile_offline_clear_failed">Clear failed</string>
+    <string name="mobile_offline_tab_all">All (%1$d)</string>
+    <string name="mobile_offline_tab_series">Series (%1$d)</string>
+    <string name="mobile_offline_standalone_section">Other (%1$d)</string>
+    <string name="mobile_offline_series_count_badge">%1$d</string>
+    <string name="mobile_offline_series_summary">Saved %1$d / %2$d · %3$s</string>
+    <string name="mobile_offline_delete_series_confirm">Delete all %2$d offline videos (%3$s) in \"%1$s\"?</string>
+    <string name="mobile_offline_duration_minutes">%1$dm</string>
+    <string name="mobile_offline_download_series">Download series</string>
+    <string name="mobile_offline_series_download_hint">Downloads all unsaved episodes in this series.</string>
+    <string name="mobile_offline_series_download_hint_count">Downloads all unsaved episodes (%1$d total) in this series.</string>
 </resources>
