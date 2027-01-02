@@ -172,9 +172,6 @@ internal fun MobileConnectionSettingsScreen(
                 .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            if (saving) {
-                LinearProgressIndicator(Modifier.fillMaxWidth())
-            }
             error?.let { err ->
                 Surface(
                     shape = RoundedCornerShape(10.dp),
@@ -357,19 +354,29 @@ internal fun MobileConnectionSettingsScreen(
                         checked = current.trustLocalSelfSignedCerts,
                         enabled = !saving,
                         onCheckedChange = { enabled ->
+                            val previous = current.trustLocalSelfSignedCerts
+                            snapshot = current.copy(trustLocalSelfSignedCerts = enabled)
                             scope.launch {
-                                saving = true
                                 try {
                                     settings.actions.setTrustLocalSelfSignedCerts(enabled)
-                                    snapshot = current.copy(trustLocalSelfSignedCerts = enabled)
-                                } finally {
-                                    saving = false
+                                } catch (cancelled: CancellationException) {
+                                    throw cancelled
+                                } catch (_: Exception) {
+                                    snapshot = snapshot?.copy(trustLocalSelfSignedCerts = previous)
                                 }
                             }
                         },
                     )
                 }
             }
+        }
+        if (saving) {
+            LinearProgressIndicator(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .fillMaxWidth()
+                    .height(2.dp),
+            )
         }
     }
 
@@ -497,12 +504,6 @@ internal fun ServerSourceEditDialog(
                     }
                     HorizontalDivider()
                 }
-                if (isKonomi && !saving) {
-                    MobileServerDiscovery("HONOMITV") { server ->
-                        host = server.address
-                        port = server.port.toString()
-                    }
-                }
                 OutlinedTextField(
                     value = host,
                     onValueChange = { host = it },
@@ -522,6 +523,12 @@ internal fun ServerSourceEditDialog(
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     modifier = Modifier.fillMaxWidth(),
                 )
+                if (isKonomi && !saving) {
+                    MobileServerDiscovery("HONOMITV") { server ->
+                        host = server.address
+                        port = server.port.toString()
+                    }
+                }
                 if (isEdcb) {
                     OutlinedTextField(
                         value = httpPort,
@@ -660,9 +667,6 @@ internal fun MobileHeaderProfilesScreen(
                 modifier = Modifier.padding(horizontal = 4.dp),
             )
 
-            if (saving) {
-                LinearProgressIndicator(Modifier.fillMaxWidth())
-            }
             error?.let { err ->
                 Surface(
                     shape = RoundedCornerShape(10.dp),
@@ -793,6 +797,14 @@ internal fun MobileHeaderProfilesScreen(
                     }
                 }
             }
+        }
+        if (saving) {
+            LinearProgressIndicator(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .fillMaxWidth()
+                    .height(2.dp),
+            )
         }
     }
 
@@ -1292,23 +1304,30 @@ internal fun JellyfinSignIn(settings: SettingsViewModel, canEditUrl: Boolean, di
                     if ((canEditUrl && !saved.isConfigured) || saved.url.endsWith(".jellyfin.honolink.invalid:8096")) {
                         Button(onClick = { remote = true }) { Text("HonoLink · Quick Connect") }
                     }
-                    if (canEditUrl) MobileServerDiscovery("JELLYFIN") { url = it.address }
                     OutlinedTextField(
                         url, { url = it }, readOnly = !canEditUrl, singleLine = true,
                         label = { Text(stringResource(R.string.setting_text_9b5458c5d63d)) },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                        modifier = Modifier.fillMaxWidth(),
                     )
                     if (!canEditUrl) Text(stringResource(R.string.profile_backend_shared_edit_owner_only))
                     Button(enabled = normalized.isNotBlank(), onClick = { method = SignInMethod.QUICK_CONNECT }) {
                         Text(stringResource(R.string.setting_text_3344ddaead10))
                     }
-                    OutlinedTextField(user, { user = it }, singleLine = true,
-                        label = { Text(stringResource(R.string.setting_text_7d25d9bcaa8b)) })
-                    OutlinedTextField(password, { password = it }, singleLine = true,
+                    OutlinedTextField(
+                        user, { user = it }, singleLine = true,
+                        label = { Text(stringResource(R.string.setting_text_7d25d9bcaa8b)) },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    OutlinedTextField(
+                        password, { password = it }, singleLine = true,
                         label = { Text(stringResource(R.string.setting_text_a9694dc2e83b)) },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                        visualTransformation = PasswordVisualTransformation())
+                        visualTransformation = PasswordVisualTransformation(),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
                     error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                    if (canEditUrl) MobileServerDiscovery("JELLYFIN") { url = it.address }
                     if (saved.isConfigured) TextButton(onClick = { settings.disconnectJellyfin(); dismiss() }) {
                         Text(stringResource(R.string.setting_text_092575584aa9))
                     }
